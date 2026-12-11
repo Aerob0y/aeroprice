@@ -22,7 +22,7 @@ The engine is ahead of the product. The numbers are traceable, reconciled and we
 
 - **Works:** required revenue by building block with the requirement line; the roll-forward identity stated on screen; capex by cashflow against commissioning and priced against all; return confirmation.
 - **Fails:** no funding view: debt appears only as leverage x cost of debt for the tax deduction, with no cash flow, borrowing, gearing, FFO to debt or interest cover. Revenue billed in dollars is not a guided step. Nominal or real is never stated. No sensitivities without building a version. Number formats: $000 axes topped with "1M"; the revenue chart prints totals (about 1.52m in FY2037) that appear not to match its line (about 790,000).
-- **Top fixes:** finance view; nominal or real and consistent units on every money axis; WACC, CPI and traffic sensitivities.
+- **Top fixes:** revenue billed and the cash figures a funding model needs (debt itself is out of scope); nominal or real and consistent units on every money axis; WACC, CPI and traffic sensitivities.
 
 ### Airport CTO: use of data
 
@@ -85,11 +85,9 @@ Made in this review, so issues stay one purpose each:
 
 7. **Phone view (added by Michael, 2026-12-11):** on a phone, easy to read beats full detail; the phone may show less than the full screen. The layout already built (chart first, folding panels, GRA-FLT-005) stays; the new issue is about what each chart shows.
 
-Open, for Michael:
-
-- Whether a funding and credit view belongs in aeroprice. Its issue is raised so it is not lost, and says to settle scope first.
-- Whether a public summary page should exist, or be left to the airport's website. Not raised.
-- Whether airlines get a reviewer-style read-only file as well as the airline share file. The share-file issue covers only the two audiences built today.
+8. **Debt is out of scope (Michael, 2026-12-11)**, but the CFO has to think about it. aeroprice gives the revenue billed and cash figures their own funding model needs, and says funding is assessed outside it (#62).
+9. **Public summary page: possibly (Michael, 2026-12-11).** Raised as #66, to confirm before building.
+10. **Reviewer read-only file: make it an option (Michael, 2026-12-11).** Raised as #67.
 
 ## Issues
 
@@ -112,7 +110,9 @@ Each new issue links back here and names its row. All are labelled `ai:inbox` fo
 | 13 | Drill-through to rows | #59 | From a chart value to result rows, then input rows | | Accountant, analyst |
 | 14 | Excel export of all results | #60 | One workbook, a sheet per result, with a contents sheet | | Accountant, CFO |
 | 15 | Large asset registers | #61 | Fix "Invalid string length" at about 3,700 lines | | CTO, everyone |
-| 16 | Finance view (scope first) | #62 | Revenue billed, cash flow, debt and credit metrics | | CFO |
+| 16 | Revenue billed and cash figures (no debt) | #62 | Revenue billed by charge, cash figures for the airport's own funding model | #60 Excel export | CFO |
 | 17 | Presentation mode | #63 | Airport logo and colours, no admin controls | #9 share files | CMO, airline |
 | 18 | Reasons on judgement settings | #64 | A reason per allocation rule, tilt, WACC choice and opex forecast | #4 schedules | ComCom, airline |
 | 19 | Phone view: easy to read over full detail | #65 | Simpler charts on phones: fewer series, bigger text, headline numbers first | Chart polish, Overview headline | CEO, airline, public |
+| 20 | Public summary page (possibly) | #66 | One screen for the public from the published share file | #55 share files, #48 glossary | Public, CMO |
+| 21 | Reviewer share file | #67 | Read-only file of the whole model's results, an option per audience | #55, #63 | Analyst, airline |
