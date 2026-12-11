@@ -2,16 +2,21 @@
 
 Choices made where an issue left room for more than one reading. Each is listed for Michael in the pull request.
 
-## Tab bar sections (#10)
+## Story tabs (chart story plan, 2026-12-11)
 
-- **Two rows, not labels in one row:** the top row holds Start, the three sections (with a count of their tabs) and,
-  on the right, Data, Saved charts, Settings and Audit; the chosen section's tabs sit on a second row labelled with the
-  section's name. One row cannot hold 16 tabs (25 once the pricing and chart lanes land) at 1024 px. Both rows wrap
-  instead of scrolling. A section opens on the tab last used in it, else its first.
-- **Asset roll-forward and Assets allocated** sit under Pricing (they feed the building blocks), not Allocation.
-- **Later results** (e.g. "What's in the price", average price, price path from the pricing and chart lanes) land in
-  Pricing, after the known ones; their ids are already in the order list. A "Key charts" page (chart lane) belongs on
-  the top row next to Start, as a page of its own.
+- **Tabs follow the logic chain, inputs and results together:** Overview, 1 Traffic, 2 Opex, 3 Capex, 4 Asset base,
+  5 Allocation, 6 Revenue, 7 Prices, 8 Options, Key charts. They replace the Inputs / Allocation / Pricing sections
+  (#10), which split, for example, traffic inputs from the volumes charges use. Capex comes before Asset base so the
+  Asset base tab shows the whole "assets today plus capex = new asset base" equation.
+- **Guided first, Explore second:** each tab opens on its steps; the dataset tabs and free chart builder sit under
+  the Explore switch, so nothing was dropped. Free-chart steps fold the chart's settings under "Change this chart".
+- **Only built charts are steps for now.** The plan's new charts and decision steps (tilt, price rises, smoothing and
+  the rest) are follow-up issues; the step list is `src/app/story.ts`.
+- **One version bar** for every step and Overview, as the old Key charts page had; Explore keeps its own filters.
+- **Key charts is the old Saved charts**, so there is one list of saved charts. Free-chart steps can be added to it
+  now; ready-made views need a saved-view record in the file format (follow-up).
+- **Data, Settings and Audit stay as tabs on the right** rather than a Model menu: simpler, and they fit at 1024 px.
+  Home is reached from the aeroprice name.
 
 ## Landing page and File menu
 
@@ -20,7 +25,7 @@ Choices made where an issue left room for more than one reading. Each is listed 
   or reload naming another tab still opens Southlake Regional on that tab, so chart links keep working.
 - **File menu:** new empty model, open a saved model, save, the demonstration models, and templates, which used to be
   buttons on the Start page and the top bar. Open and templates are small dialogs. The Start tab is now Home.
-- **A demonstration model opens on Key charts**, to show the model; a new or opened model opens on Data, as before.
+- **A demonstration model opens on Overview** (formerly Key charts), to show the model; a new or opened model opens on Data, as before.
 - **Styling kept minimal** (layout only, existing colour variables) so a later style guide applies cleanly.
 
 ## Last uploaded file

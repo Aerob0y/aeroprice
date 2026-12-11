@@ -20,6 +20,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - [ ] 10. First full run of the four protocols; independent check against the existing engines
 
 ## Done recently
+- 2026-12-11: guided chart stories: tab bar follows the logic chain (Overview, 1 Traffic to 8 Options, Key charts); each tab opens on numbered question steps with Back/Next running across tabs and a Guided / Explore switch over its datasets; one version bar; Overview (7 charts, price first) replaces the old Key charts page; Saved charts renamed Key charts, with Add to Key charts on free-chart steps (UI-001, UI-STORY-001 to 005). Next from the plan: decision steps (tilt, price rises, smoothing and others), the new charts (passengers per movement, asset base waterfall, aeronautical share, cost by charge, cost per airline), saving ready-made views to Key charts, then Key charts ordering and notes
 - 2026-12-11: the landing page offers the last saved model first; the demo drop-down shows only before any model has been opened (UI-LAST-001)
 - 2026-12-11: no zoom slider under charts (wheel or drag still zooms) and one two-handled year slider instead of two (GRA-022); "Clean" left the image form, as images never had a slider
 - 2026-12-11: large models no longer stop with "Horizon checks: Maximum call stack size exceeded": horizon checks, opex forecast, inputs and prices no longer spread whole tables into one call (CALC-HOR-002)

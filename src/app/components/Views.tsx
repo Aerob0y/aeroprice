@@ -1,7 +1,7 @@
 /**
- * Key charts: the named views from the chart catalogue, each a ready-made chart on the engine's results with its
- * own small set of controls. One version picker and one baseline picker at the top apply to every view. Each view
- * keeps Export CSV and Show numbers, so its sums can be checked.
+ * The named views from the chart catalogue, each a ready-made chart on the engine's results with its own small set of
+ * controls, drawn as story steps (`../story.ts`). One version bar applies to every view. Each view keeps Export CSV and
+ * Show numbers, so its sums can be checked.
  */
 import type * as echarts from "echarts";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -14,6 +14,8 @@ import { BACKGROUND_GREYS, INK, SERIES } from "../theme.js";
 import type { RunMix, MixedRun } from "../../contracts/run.js";
 import { averagePriceMeasure, BRIDGE_FALL, BRIDGE_RISE, BRIDGE_TOTAL, bridgeData, bridgeRuns, CAPEX_EFFECT, capexPaxData, capexPaxRuns, chargePriceMeasure, PASSENGER_EFFECT } from "../../graphing/bridge.js";
 import type { RunMixes } from "../useEngine.js";
+import type { ViewName } from "../story.js";
+import { ParametersView } from "./ParametersView.js";
 import { comparedVersions, comparisonYears, requirementBridgeData, sideBySide, TOTAL_REVENUE } from "../../graphing/scenarios.js";
 
 type Results = Readonly<Record<string, Table>>;
@@ -1006,21 +1008,6 @@ interface AllocationProps {
   setFy: (fy: string) => void;
 }
 
-/** The allocation views, sharing one year between the two that show a single year. */
-function AllocationViews({ results, pick }: { results: Results; pick: VersionPick }) {
-  const years = useMemo(() => (results.allocation ? distinctValues(results.allocation, "FY") : []), [results.allocation]);
-  const [year, setYear] = useState("");
-  const fy = years.includes(year) ? year : (years[0] ?? "");
-  const props = { results, pick, fy, years, setFy: setYear };
-  return (
-    <>
-      <PoolSplit {...props} />
-      <PoolPricedShare {...props} />
-      <PoolCarries {...props} />
-    </>
-  );
-}
-
 // ---------------------------------------------------------------- Change from baseline
 
 /** C08: traffic of the chosen version less the baseline, by year and market (or another split), negatives filled. */
@@ -1280,7 +1267,8 @@ function VersionBridge({ results, pick, kind }: { results: Results; pick: Versio
 
 // ---------------------------------------------------------------- The tab
 
-export function ViewsTab({ results, runMixes, versioned = [] }: { results: Results; runMixes?: RunMixes; versioned?: string[] }) {
+/** The version bar (UI-STORY-003): one version and one "compared with" version for every story step and Overview. */
+export function useVersionBar(results: Results): { pick: VersionPick; bar: ReactNode } {
   const versions = useMemo(() => {
     const t = results.prices ?? results.building_blocks ?? results["input:opex"];
     return t ? distinctValues(t, "Version") : [];
@@ -1289,44 +1277,51 @@ export function ViewsTab({ results, runMixes, versioned = [] }: { results: Resul
   const [baseline, setBaseline] = useState("");
   const v = versions.includes(version) ? version : (versions[0] ?? version);
   const pick = useMemo<VersionPick>(() => ({ version: v, baseline: baseline && baseline !== v ? baseline : null }), [v, baseline]);
-
-  return (
-    <div className="views">
-      <section className="panel">
-        <div className="controls">
-          <Pick label="Version" value={v} options={versions} onChange={setVersion} />
-          <Pick label="Compare with (baseline)" value={baseline} options={versions.filter((x) => x !== v)} onChange={setBaseline} none="No baseline" />
-        </div>
-        <p className="hint">The chosen version is solid; the baseline is dashed (lines) or faded (bars). Versions are compared, never added.</p>
-      </section>
-      <h2>Scenario comparison</h2>
-      <ScenarioComparison results={results} pick={pick} />
-      <h2>Prices</h2>
-      <PricePath results={results} pick={pick} />
-      <PricesInYear results={results} pick={pick} />
-      <AveragePrice results={results} pick={pick} />
-      <PriceBridge results={results} pick={pick} runMixes={runMixes} versioned={versioned} />
-      <CapexPax results={results} pick={pick} runMixes={runMixes} versioned={versioned} />
-      <h2>Volumes</h2>
-      <TrafficChange results={results} pick={pick} />
-      <h2>Required revenue</h2>
-      <RequiredRevenue results={results} pick={pick} />
-      <h2>Opex</h2>
-      <OpexByDivision results={results} pick={pick} />
-      <OpexShare results={results} pick={pick} />
-      <OpexPerPassenger results={results} pick={pick} />
-      <VersionBridge results={results} pick={pick} kind="opex" />
-      <h2>Capex</h2>
-      <CapexByProject results={results} pick={pick} />
-      <CapexByGroup results={results} pick={pick} />
-      <VersionBridge results={results} pick={pick} kind="capex" />
-      <LargestProjects results={results} pick={pick} />
-      <CapexMoved results={results} pick={pick} />
-      <h2>Assets</h2>
-      <AssetRoll results={results} pick={pick} />
-      <AssetClasses results={results} pick={pick} />
-      <h2>Allocation</h2>
-      <AllocationViews results={results} pick={pick} />
+  const bar = (
+    <div className="controls version-bar">
+      <Pick label="Version" value={v} options={versions} onChange={setVersion} />
+      <Pick label="Compared with" value={baseline} options={versions.filter((x) => x !== v)} onChange={setBaseline} none="None" />
     </div>
   );
+  return { pick, bar };
+}
+
+/** One allocation view with its own year (the three shared one year on the old Key charts page). */
+function AllocationStep({ results, pick, which }: { results: Results; pick: VersionPick; which: "split" | "share" | "carries" }) {
+  const years = useMemo(() => (results.allocation ? distinctValues(results.allocation, "FY") : []), [results.allocation]);
+  const [year, setYear] = useState("");
+  const fy = years.includes(year) ? year : (years[0] ?? "");
+  const props = { results, pick, fy, years, setFy: setYear };
+  return which === "split" ? <PoolSplit {...props} /> : which === "share" ? <PoolPricedShare {...props} /> : <PoolCarries {...props} />;
+}
+
+/** A story step's ready-made view, by name (UI-STORY-001). */
+export function StoryView({ name, results, pick, runMixes, versioned = [] }: { name: ViewName; results: Results; pick: VersionPick; runMixes?: RunMixes | undefined; versioned?: string[] }) {
+  const p = { results, pick };
+  switch (name) {
+    case "trafficChange": return <TrafficChange {...p} />;
+    case "opexByDivision": return <OpexByDivision {...p} />;
+    case "opexShare": return <OpexShare {...p} />;
+    case "opexPerPassenger": return <OpexPerPassenger {...p} />;
+    case "opexBridge": return <VersionBridge {...p} kind="opex" />;
+    case "capexByGroup": return <CapexByGroup {...p} />;
+    case "capexByProject": return <><CapexByProject {...p} /><LargestProjects {...p} /></>;
+    case "capexPax": return <CapexPax {...p} runMixes={runMixes} versioned={versioned} />;
+    case "capexMoved": return <><CapexMoved {...p} /><VersionBridge {...p} kind="capex" /></>;
+    case "assetClasses": return <AssetClasses {...p} />;
+    case "assetRoll": return <AssetRoll {...p} />;
+    case "poolSplit": return <AllocationStep {...p} which="split" />;
+    case "poolPricedShare": return <AllocationStep {...p} which="share" />;
+    case "poolCarries": return <AllocationStep {...p} which="carries" />;
+    case "requiredRevenue": return <RequiredRevenue {...p} />;
+    case "parameters": {
+      const table = results["input:parameters"];
+      return table ? <ParametersView table={table} node="input:parameters" /> : <p className="hint">No parameters in this model.</p>;
+    }
+    case "pricePath": return <PricePath {...p} />;
+    case "averagePrice": return <AveragePrice {...p} />;
+    case "pricesInYear": return <PricesInYear {...p} />;
+    case "scenarioComparison": return <ScenarioComparison {...p} />;
+    case "priceBridge": return <PriceBridge {...p} runMixes={runMixes} versioned={versioned} />;
+  }
 }
