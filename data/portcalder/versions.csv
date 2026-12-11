@@ -1,0 +1,8 @@
+Version,Parent,Description
+Actuals,,Audited results to FY2026
+Minimal capex,Actuals,Base case: minimal capital plan (renewals and small projects) with slow passenger growth
+Minimal high growth,Minimal capex,Minimal capital plan with high passenger growth
+Minimal negative growth,Minimal capex,"Minimal capital plan with passengers falling for six years, then flat"
+Major redevelopment,Minimal capex,"Major redevelopment (integrated terminal in three stages, Pier C, second runway enabling works) with slow passenger growth"
+Major high growth,Major redevelopment,Major redevelopment with high passenger growth
+Major negative growth,Major redevelopment,"Major redevelopment with passengers falling for six years, then flat"

@@ -1,0 +1,23 @@
+Class group,Asset class,Life years,Method,Revalued
+Land,Land,,None,Y
+Land,Land Improvements,80,Straight line,N
+Airfield,Runway,40,Straight line,N
+Airfield,Taxiways & Aprons,35,Straight line,N
+Airfield,Overlay,15,Straight line,N
+Airfield,Reseals,12,Straight line,N
+Airfield,Lighting,20,Straight line,N
+Airfield,Navigation Aids,15,Straight line,N
+Buildings,Buildings,50,Straight line,N
+Buildings,Furniture & Fittings,10,Straight line,N
+Buildings,Office Equipment,5,Straight line,N
+Terminal Systems,Baggage Handling,20,Straight line,N
+Terminal Systems,Security Screening,10,Straight line,N
+Terminal Systems,Airbridges,25,Straight line,N
+Terminal Systems,Lifts & Escalators,25,Straight line,N
+Landside,Car Parking & Roading,25,Straight line,N
+Landside,Utilities,40,Straight line,N
+Vehicles & Plant,Plant & Equipment,12,Straight line,N
+Vehicles & Plant,Motor Vehicles,8,Straight line,N
+Vehicles & Plant,Crash Fire Services,15,Straight line,N
+Other,Noise Mitigation,15,Straight line,N
+Other,Intangible,5,Straight line,N

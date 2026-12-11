@@ -1,0 +1,8 @@
+Charge,Recovers,Basis,Market,Aircraft,Weight band,Time band,Share,Periods,First charge year,Profile,Hold on zero,Weight
+Domestic passenger,Domestic,Passengers,Domestic,,,,,,,,,
+International passenger,International,Passengers,International,,,,,,,,,
+Landing 5t to 30t,Scheduled airfield,MCTOW,,,5t to 30t,,0.12,,,,,
+Landing 30t and over,Scheduled airfield,MCTOW,,,30t and over,,0.78,,,,,
+Peak movement surcharge,Scheduled airfield,Movements,,,,Peak,0.10,,,,,
+GA fixed wing landing,Fixed wing,Movements,General aviation,Fixed wing,,,,,,,,
+Helicopter landing,Helicopters,Movements,General aviation,Helicopter,,,,,,,,

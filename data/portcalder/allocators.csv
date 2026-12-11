@@ -1,0 +1,19 @@
+Version,Date,From,To,Share
+Actuals,,Corporate,Airfield,0.26
+Actuals,,Corporate,Common terminal,0.3
+Actuals,,Corporate,Commercial,0.44
+Actuals,,Common terminal,International terminal,0.56
+Actuals,,Common terminal,Domestic terminal,0.34
+Actuals,,Common terminal,Regional terminal,0.1
+Actuals,,Airfield,Airfield till,0.95
+Actuals,,Airfield,Commercial,0.05
+Actuals,,Airfield till,Aircraft movement area,0.985
+Actuals,,Airfield till,General aviation,0.015
+Actuals,,General aviation,GA fixed wing,0.6
+Actuals,,General aviation,Helicopters,0.4
+Actuals,,International terminal,International passengers,0.8
+Actuals,,International terminal,Commercial,0.2
+Actuals,,Domestic terminal,Domestic passengers,0.78
+Actuals,,Domestic terminal,Commercial,0.22
+Actuals,,Regional terminal,Regional passengers,0.86
+Actuals,,Regional terminal,Commercial,0.14

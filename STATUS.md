@@ -4,7 +4,7 @@ _Last updated: 2026-12-11 by Claude_
 Issue and PR numbers before 2026-12-11 refer to the archived `Aerob0y/aeroprice-sha256`; this repo's numbers restarted (see `docs/handover.md`).
 
 ## Goal
-A browser-only airport aeronautical pricing app: load an airport's inputs, build the regulated revenue requirement, set prices per charge, and compare pricing options side by side. Dummy data only (Southlake Regional).
+A browser-only airport aeronautical pricing app: load an airport's inputs, build the regulated revenue requirement, set prices per charge, and compare pricing options side by side. Dummy data only (Southlake Regional, plus the fictional Ridgeway Alpine and Port Calder International demonstration airports).
 
 ## Plan
 - [x] 1. Skeleton: contracts, engine core, starter nodes, golden tests, docs and protocols
@@ -21,6 +21,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 
 ## Done recently
 - 2026-12-11: house style (`docs/style.md`) from Michael's brand guide: Inter fonts bundled, navy/teal/ochre chart colours, soft horizontal gridlines, restyled page (GRA-020)
+- 2026-12-11: two fictional demonstration airports on the Start page: Ridgeway Alpine (tourist airport) and Port Calder International (large hub, separate airfield and terminal charges), each with 400+ assets, 100+ capex projects, two capital plans and three passenger forecasts (`data/ridgeway`, `data/portcalder`, made by `npm run demos`)
 - 2026-12-11: tax depreciation per asset class (straight line, diminishing value or none) and tax losses carried forward per end point (issue #6)
 - 2026-12-11: return on work in progress, switchable per version (`WIP return`, CALC-AST-015, issue #5)
 - 2026-12-11: chart and CSV grouping now follows measure aggregation rules (issue #11)

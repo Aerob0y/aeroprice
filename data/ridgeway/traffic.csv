@@ -1,0 +1,763 @@
+Version,Date,Airline,Market,Aircraft,Weight band,Time band,Passengers,Movements,MCTOW
+Actuals,2025-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,369000,2384,185952
+Actuals,2025-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,451000,2913,227214
+Actuals,2025-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,243000,1555,122845
+Actuals,2025-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,297000,1901,150179
+Actuals,2025-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,62000,1169,26887
+Actuals,2025-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,150000,1004,79316
+Actuals,2025-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,150000,1004,79316
+Actuals,2025-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,130000,879,69441
+Actuals,2025-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,130000,879,69441
+Actuals,2025-07-01,Private operators,Business aviation,Business jet,5t to 30t,,9500,1919,40299
+Actuals,2025-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,9800,19600
+Actuals,2025-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,24500,73500
+Minimal capex,2026-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,378225,2444,190632
+Minimal capex,2026-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,462275,2986,232908
+Minimal capex,2027-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,386546,2497,194766
+Minimal capex,2027-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,472445,3052,238056
+Minimal capex,2028-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,394277,2547,198666
+Minimal capex,2028-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,481894,3113,242814
+Minimal capex,2029-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,402162,2598,202644
+Minimal capex,2029-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,491532,3175,247650
+Minimal capex,2030-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,409401,2645,206310
+Minimal capex,2030-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,500380,3232,252096
+Minimal capex,2031-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,416771,2692,209976
+Minimal capex,2031-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,509386,3291,256698
+Minimal capex,2032-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,423439,2736,213408
+Minimal capex,2032-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,517536,3343,260754
+Minimal capex,2033-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,430214,2779,216762
+Minimal capex,2033-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,525817,3397,264966
+Minimal capex,2034-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,436667,2821,220038
+Minimal capex,2034-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,533704,3448,268944
+Minimal capex,2035-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,443217,2863,223314
+Minimal capex,2035-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,541710,3500,273000
+Minimal capex,2036-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,449865,2906,226668
+Minimal capex,2036-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,549836,3552,277056
+Minimal capex,2026-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,249075,1594,125926
+Minimal capex,2026-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,304425,1949,153971
+Minimal capex,2027-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,254555,1629,128691
+Minimal capex,2027-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,311122,1992,157368
+Minimal capex,2028-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,259646,1662,131298
+Minimal capex,2028-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,317345,2031,160449
+Minimal capex,2029-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,264839,1695,133905
+Minimal capex,2029-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,323691,2072,163688
+Minimal capex,2030-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,269606,1726,136354
+Minimal capex,2030-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,329518,2109,166611
+Minimal capex,2031-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,274459,1757,138803
+Minimal capex,2031-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,335449,2147,169613
+Minimal capex,2032-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,278850,1785,141015
+Minimal capex,2032-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,340817,2181,172299
+Minimal capex,2033-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,283311,1814,143306
+Minimal capex,2033-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,346270,2216,175064
+Minimal capex,2034-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,287561,1841,145439
+Minimal capex,2034-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,351464,2249,177671
+Minimal capex,2035-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,291875,1868,147572
+Minimal capex,2035-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,356735,2283,180357
+Minimal capex,2036-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,296253,1896,149784
+Minimal capex,2036-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,362087,2318,183122
+Minimal capex,2026-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,62930,1186,27278
+Minimal capex,2027-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,63761,1202,27646
+Minimal capex,2028-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,64526,1217,27991
+Minimal capex,2029-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,65300,1231,28313
+Minimal capex,2030-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,66005,1244,28612
+Minimal capex,2031-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,66718,1258,28934
+Minimal capex,2032-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,67359,1270,29210
+Minimal capex,2033-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,68005,1282,29486
+Minimal capex,2034-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,68617,1294,29762
+Minimal capex,2035-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,69235,1305,30015
+Minimal capex,2036-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,69858,1317,30291
+Minimal capex,2026-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,154500,1034,81686
+Minimal capex,2026-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,154500,1034,81686
+Minimal capex,2027-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,158579,1062,83898
+Minimal capex,2027-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,158579,1061,83819
+Minimal capex,2028-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,162385,1087,85873
+Minimal capex,2028-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,162384,1087,85873
+Minimal capex,2029-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,166282,1113,87927
+Minimal capex,2029-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,166282,1113,87927
+Minimal capex,2030-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,169874,1137,89823
+Minimal capex,2030-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,169873,1137,89823
+Minimal capex,2031-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,173543,1162,91798
+Minimal capex,2031-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,173543,1161,91719
+Minimal capex,2032-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,176875,1184,93536
+Minimal capex,2032-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,176875,1184,93536
+Minimal capex,2033-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,180271,1207,95353
+Minimal capex,2033-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,180271,1206,95274
+Minimal capex,2034-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,183516,1229,97091
+Minimal capex,2034-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,183516,1228,97012
+Minimal capex,2035-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,186819,1251,98829
+Minimal capex,2035-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,186819,1250,98750
+Minimal capex,2036-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,190182,1273,100567
+Minimal capex,2036-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,190182,1273,100567
+Minimal capex,2026-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,133900,906,71574
+Minimal capex,2026-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,133900,905,71495
+Minimal capex,2027-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,137435,929,73391
+Minimal capex,2027-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,137435,929,73391
+Minimal capex,2028-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,140734,952,75208
+Minimal capex,2028-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,140733,951,75129
+Minimal capex,2029-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,144111,975,77025
+Minimal capex,2029-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,144111,974,76946
+Minimal capex,2030-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,147224,996,78684
+Minimal capex,2030-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,147224,995,78605
+Minimal capex,2031-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,150404,1017,80343
+Minimal capex,2031-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,150404,1017,80343
+Minimal capex,2032-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,153292,1037,81923
+Minimal capex,2032-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,153291,1036,81844
+Minimal capex,2033-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,156235,1057,83503
+Minimal capex,2033-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,156235,1056,83424
+Minimal capex,2034-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,159047,1076,85004
+Minimal capex,2034-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,159047,1075,84925
+Minimal capex,2035-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,161910,1095,86505
+Minimal capex,2035-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,161910,1094,86426
+Minimal capex,2036-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,164824,1115,88085
+Minimal capex,2036-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,164824,1114,88006
+Minimal capex,2028-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,66000,443,34997
+Minimal capex,2028-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,54000,363,28677
+Minimal capex,2029-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,67716,455,35945
+Minimal capex,2029-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,55404,372,29388
+Minimal capex,2030-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,69301,466,36814
+Minimal capex,2030-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,56700,381,30099
+Minimal capex,2031-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,70922,477,37683
+Minimal capex,2031-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,58027,390,30810
+Minimal capex,2032-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,72398,487,38473
+Minimal capex,2032-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,59234,398,31442
+Minimal capex,2033-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,73904,497,39263
+Minimal capex,2033-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,60466,406,32074
+Minimal capex,2034-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,75345,507,40053
+Minimal capex,2034-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,61645,414,32706
+Minimal capex,2035-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,76814,516,40764
+Minimal capex,2035-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,62847,423,33417
+Minimal capex,2036-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,78311,526,41554
+Minimal capex,2036-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,64073,431,34049
+Minimal capex,2026-07-01,Private operators,Business aviation,Business jet,5t to 30t,,9833,1986,41706
+Minimal capex,2027-07-01,Private operators,Business aviation,Business jet,5t to 30t,,10135,2047,42987
+Minimal capex,2028-07-01,Private operators,Business aviation,Business jet,5t to 30t,,10419,2105,44205
+Minimal capex,2029-07-01,Private operators,Business aviation,Business jet,5t to 30t,,10711,2164,45444
+Minimal capex,2030-07-01,Private operators,Business aviation,Business jet,5t to 30t,,10981,2218,46578
+Minimal capex,2031-07-01,Private operators,Business aviation,Business jet,5t to 30t,,11257,2274,47754
+Minimal capex,2032-07-01,Private operators,Business aviation,Business jet,5t to 30t,,11510,2325,48825
+Minimal capex,2033-07-01,Private operators,Business aviation,Business jet,5t to 30t,,11767,2377,49917
+Minimal capex,2034-07-01,Private operators,Business aviation,Business jet,5t to 30t,,12015,2427,50967
+Minimal capex,2035-07-01,Private operators,Business aviation,Business jet,5t to 30t,,12267,2478,52038
+Minimal capex,2036-07-01,Private operators,Business aviation,Business jet,5t to 30t,,12525,2530,53130
+Minimal capex,2026-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,9923,19846
+Minimal capex,2027-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,10032,20064
+Minimal capex,2028-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,10132,20264
+Minimal capex,2029-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,10233,20466
+Minimal capex,2030-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,10325,20650
+Minimal capex,2031-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,10418,20836
+Minimal capex,2032-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,10502,21004
+Minimal capex,2033-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,10586,21172
+Minimal capex,2034-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,10665,21330
+Minimal capex,2035-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,10745,21490
+Minimal capex,2036-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,10826,21652
+Minimal capex,2026-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,24806,74418
+Minimal capex,2027-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,25079,75237
+Minimal capex,2028-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,25330,75990
+Minimal capex,2029-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,25583,76749
+Minimal capex,2030-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,25813,77439
+Minimal capex,2031-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,26046,78138
+Minimal capex,2032-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,26254,78762
+Minimal capex,2033-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,26464,79392
+Minimal capex,2034-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,26663,79989
+Minimal capex,2035-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,26863,80589
+Minimal capex,2036-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,27064,81192
+Minimal high growth,2026-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,396675,2562,199836
+Minimal high growth,2026-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,484825,3132,244296
+Minimal high growth,2027-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,424442,2742,213876
+Minimal high growth,2027-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,518763,3351,261378
+Minimal high growth,2028-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,452031,2920,227760
+Minimal high growth,2028-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,552482,3569,278382
+Minimal high growth,2029-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,479153,3095,241410
+Minimal high growth,2029-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,585631,3783,295074
+Minimal high growth,2030-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,505506,3266,254748
+Minimal high growth,2030-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,617841,3991,311298
+Minimal high growth,2031-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,530782,3429,267462
+Minimal high growth,2031-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,648733,4191,326898
+Minimal high growth,2032-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,554667,3583,279474
+Minimal high growth,2032-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,677926,4379,341562
+Minimal high growth,2033-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,576853,3726,290628
+Minimal high growth,2033-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,705043,4555,355290
+Minimal high growth,2034-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,599927,3875,302250
+Minimal high growth,2034-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,733245,4737,369486
+Minimal high growth,2035-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,620925,4011,312858
+Minimal high growth,2035-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,758908,4903,382434
+Minimal high growth,2036-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,642658,4152,323856
+Minimal high growth,2036-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,785470,5074,395772
+Minimal high growth,2026-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,261225,1672,132088
+Minimal high growth,2026-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,319275,2043,161397
+Minimal high growth,2027-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,279511,1789,141331
+Minimal high growth,2027-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,341624,2187,172773
+Minimal high growth,2028-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,297679,1905,150495
+Minimal high growth,2028-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,363830,2329,183991
+Minimal high growth,2029-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,315540,2020,159580
+Minimal high growth,2029-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,385659,2468,194972
+Minimal high growth,2030-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,332894,2131,168349
+Minimal high growth,2030-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,406871,2604,205716
+Minimal high growth,2031-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,349539,2237,176723
+Minimal high growth,2031-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,427215,2735,216065
+Minimal high growth,2032-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,365268,2338,184702
+Minimal high growth,2032-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,446439,2857,225703
+Minimal high growth,2033-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,379879,2431,192049
+Minimal high growth,2033-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,464297,2972,234788
+Minimal high growth,2034-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,395074,2529,199791
+Minimal high growth,2034-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,482869,3090,244110
+Minimal high growth,2035-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,408902,2617,206743
+Minimal high growth,2035-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,499769,3199,252721
+Minimal high growth,2036-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,423213,2709,214011
+Minimal high growth,2036-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,517261,3310,261490
+Minimal high growth,2026-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,64790,1222,28106
+Minimal high growth,2027-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,67511,1273,29279
+Minimal high growth,2028-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,70144,1322,30406
+Minimal high growth,2029-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,72669,1370,31510
+Minimal high growth,2030-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,75067,1415,32545
+Minimal high growth,2031-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,77319,1458,33534
+Minimal high growth,2032-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,79407,1497,34431
+Minimal high growth,2033-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,81313,1533,35259
+Minimal high growth,2034-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,83264,1570,36110
+Minimal high growth,2035-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,85013,1603,36869
+Minimal high growth,2036-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,86798,1636,37628
+Minimal high growth,2026-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,163500,1095,86505
+Minimal high growth,2026-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,163500,1094,86426
+Minimal high growth,2027-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,177234,1187,93773
+Minimal high growth,2027-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,177234,1186,93694
+Minimal high growth,2028-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,191059,1279,101041
+Minimal high growth,2028-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,191058,1279,101041
+Minimal high growth,2029-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,204815,1371,108309
+Minimal high growth,2029-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,204814,1371,108309
+Minimal high growth,2030-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,218332,1462,115498
+Minimal high growth,2030-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,218332,1461,115419
+Minimal high growth,2031-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,231432,1549,122371
+Minimal high growth,2031-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,231432,1549,122371
+Minimal high growth,2032-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,243930,1633,129007
+Minimal high growth,2032-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,243929,1632,128928
+Minimal high growth,2033-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,255638,1711,135169
+Minimal high growth,2033-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,255638,1711,135169
+Minimal high growth,2034-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,267909,1793,141647
+Minimal high growth,2034-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,267908,1793,141647
+Minimal high growth,2035-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,279161,1869,147651
+Minimal high growth,2035-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,279161,1868,147572
+Minimal high growth,2036-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,290886,1947,153813
+Minimal high growth,2036-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,290885,1947,153813
+Minimal high growth,2026-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,141700,958,75682
+Minimal high growth,2026-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,141700,958,75682
+Minimal high growth,2027-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,153603,1039,82081
+Minimal high growth,2027-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,153603,1038,82002
+Minimal high growth,2028-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,165584,1120,88480
+Minimal high growth,2028-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,165584,1119,88401
+Minimal high growth,2029-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,177506,1200,94800
+Minimal high growth,2029-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,177506,1200,94800
+Minimal high growth,2030-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,189221,1280,101120
+Minimal high growth,2030-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,189221,1279,101041
+Minimal high growth,2031-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,200575,1356,107124
+Minimal high growth,2031-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,200574,1356,107124
+Minimal high growth,2032-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,211406,1430,112970
+Minimal high growth,2032-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,211405,1429,112891
+Minimal high growth,2033-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,221553,1498,118342
+Minimal high growth,2033-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,221553,1498,118342
+Minimal high growth,2034-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,232188,1570,124030
+Minimal high growth,2034-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,232187,1570,124030
+Minimal high growth,2035-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,241940,1636,129244
+Minimal high growth,2035-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,241939,1636,129244
+Minimal high growth,2036-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,252101,1705,134695
+Minimal high growth,2036-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,252101,1704,134616
+Minimal high growth,2028-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,66000,443,34997
+Minimal high growth,2028-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,54000,363,28677
+Minimal high growth,2029-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,71148,478,37762
+Minimal high growth,2029-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,58212,391,30889
+Minimal high growth,2030-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,76235,513,40527
+Minimal high growth,2030-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,62374,419,33101
+Minimal high growth,2031-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,81190,546,43134
+Minimal high growth,2031-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,66429,446,35234
+Minimal high growth,2032-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,85940,578,45662
+Minimal high growth,2032-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,70315,472,37288
+Minimal high growth,2033-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,90409,608,48032
+Minimal high growth,2033-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,73971,497,39263
+Minimal high growth,2034-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,95110,639,50481
+Minimal high growth,2034-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,77818,523,41317
+Minimal high growth,2035-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,99438,668,52772
+Minimal high growth,2035-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,81358,547,43213
+Minimal high growth,2036-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,103962,699,55221
+Minimal high growth,2036-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,85060,571,45109
+Minimal high growth,2026-07-01,Private operators,Business aviation,Business jet,5t to 30t,,10498,2121,44541
+Minimal high growth,2027-07-01,Private operators,Business aviation,Business jet,5t to 30t,,11526,2328,48888
+Minimal high growth,2028-07-01,Private operators,Business aviation,Business jet,5t to 30t,,12575,2540,53340
+Minimal high growth,2029-07-01,Private operators,Business aviation,Business jet,5t to 30t,,13631,2754,57834
+Minimal high growth,2030-07-01,Private operators,Business aviation,Business jet,5t to 30t,,14681,2966,62286
+Minimal high growth,2031-07-01,Private operators,Business aviation,Business jet,5t to 30t,,15709,3174,66654
+Minimal high growth,2032-07-01,Private operators,Business aviation,Business jet,5t to 30t,,16698,3373,70833
+Minimal high growth,2033-07-01,Private operators,Business aviation,Business jet,5t to 30t,,17634,3562,74802
+Minimal high growth,2034-07-01,Private operators,Business aviation,Business jet,5t to 30t,,18621,3762,79002
+Minimal high growth,2035-07-01,Private operators,Business aviation,Business jet,5t to 30t,,19533,3946,82866
+Minimal high growth,2036-07-01,Private operators,Business aviation,Business jet,5t to 30t,,20491,4140,86940
+Minimal high growth,2026-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,10168,20336
+Minimal high growth,2027-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,10523,21046
+Minimal high growth,2028-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,10865,21730
+Minimal high growth,2029-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,11191,22382
+Minimal high growth,2030-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,11499,22998
+Minimal high growth,2031-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,11787,23574
+Minimal high growth,2032-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,12052,24104
+Minimal high growth,2033-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,12293,24586
+Minimal high growth,2034-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,12539,25078
+Minimal high growth,2035-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,12758,25516
+Minimal high growth,2036-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,12981,25962
+Minimal high growth,2026-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,25419,76257
+Minimal high growth,2027-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,26308,78924
+Minimal high growth,2028-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,27163,81489
+Minimal high growth,2029-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,27978,83934
+Minimal high growth,2030-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,28748,86244
+Minimal high growth,2031-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,29466,88398
+Minimal high growth,2032-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,30129,90387
+Minimal high growth,2033-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,30732,92196
+Minimal high growth,2034-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,31347,94041
+Minimal high growth,2035-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,31895,95685
+Minimal high growth,2036-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,32453,97359
+Major high growth,2026-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,396675,2562,199836
+Major high growth,2026-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,484825,3132,244296
+Major high growth,2027-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,424442,2742,213876
+Major high growth,2027-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,518763,3351,261378
+Major high growth,2028-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,452031,2920,227760
+Major high growth,2028-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,552482,3569,278382
+Major high growth,2029-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,479153,3095,241410
+Major high growth,2029-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,585631,3783,295074
+Major high growth,2030-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,505506,3266,254748
+Major high growth,2030-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,617841,3991,311298
+Major high growth,2031-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,530782,3429,267462
+Major high growth,2031-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,648733,4191,326898
+Major high growth,2032-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,554667,3583,279474
+Major high growth,2032-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,677926,4379,341562
+Major high growth,2033-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,576853,3726,290628
+Major high growth,2033-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,705043,4555,355290
+Major high growth,2034-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,599927,3875,302250
+Major high growth,2034-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,733245,4737,369486
+Major high growth,2035-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,620925,4011,312858
+Major high growth,2035-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,758908,4903,382434
+Major high growth,2036-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,642658,4152,323856
+Major high growth,2036-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,785470,5074,395772
+Major high growth,2026-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,261225,1672,132088
+Major high growth,2026-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,319275,2043,161397
+Major high growth,2027-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,279511,1789,141331
+Major high growth,2027-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,341624,2187,172773
+Major high growth,2028-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,297679,1905,150495
+Major high growth,2028-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,363830,2329,183991
+Major high growth,2029-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,315540,2020,159580
+Major high growth,2029-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,385659,2468,194972
+Major high growth,2030-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,332894,2131,168349
+Major high growth,2030-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,406871,2604,205716
+Major high growth,2031-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,349539,2237,176723
+Major high growth,2031-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,427215,2735,216065
+Major high growth,2032-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,365268,2338,184702
+Major high growth,2032-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,446439,2857,225703
+Major high growth,2033-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,379879,2431,192049
+Major high growth,2033-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,464297,2972,234788
+Major high growth,2034-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,395074,2529,199791
+Major high growth,2034-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,482869,3090,244110
+Major high growth,2035-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,408902,2617,206743
+Major high growth,2035-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,499769,3199,252721
+Major high growth,2036-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,423213,2709,214011
+Major high growth,2036-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,517261,3310,261490
+Major high growth,2026-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,64790,1222,28106
+Major high growth,2027-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,67511,1273,29279
+Major high growth,2028-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,70144,1322,30406
+Major high growth,2029-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,72669,1370,31510
+Major high growth,2030-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,75067,1415,32545
+Major high growth,2031-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,77319,1458,33534
+Major high growth,2032-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,79407,1497,34431
+Major high growth,2033-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,81313,1533,35259
+Major high growth,2034-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,83264,1570,36110
+Major high growth,2035-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,85013,1603,36869
+Major high growth,2036-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,86798,1636,37628
+Major high growth,2026-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,163500,1095,86505
+Major high growth,2026-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,163500,1094,86426
+Major high growth,2027-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,177234,1187,93773
+Major high growth,2027-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,177234,1186,93694
+Major high growth,2028-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,191059,1279,101041
+Major high growth,2028-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,191058,1279,101041
+Major high growth,2029-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,204815,1371,108309
+Major high growth,2029-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,204814,1371,108309
+Major high growth,2030-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,218332,1462,115498
+Major high growth,2030-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,218332,1461,115419
+Major high growth,2031-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,231432,1549,122371
+Major high growth,2031-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,231432,1549,122371
+Major high growth,2032-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,243930,1633,129007
+Major high growth,2032-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,243929,1632,128928
+Major high growth,2033-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,255638,1711,135169
+Major high growth,2033-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,255638,1711,135169
+Major high growth,2034-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,267909,1793,141647
+Major high growth,2034-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,267908,1793,141647
+Major high growth,2035-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,279161,1869,147651
+Major high growth,2035-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,279161,1868,147572
+Major high growth,2036-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,290886,1947,153813
+Major high growth,2036-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,290885,1947,153813
+Major high growth,2026-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,141700,958,75682
+Major high growth,2026-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,141700,958,75682
+Major high growth,2027-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,153603,1039,82081
+Major high growth,2027-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,153603,1038,82002
+Major high growth,2028-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,165584,1120,88480
+Major high growth,2028-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,165584,1119,88401
+Major high growth,2029-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,177506,1200,94800
+Major high growth,2029-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,177506,1200,94800
+Major high growth,2030-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,189221,1280,101120
+Major high growth,2030-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,189221,1279,101041
+Major high growth,2031-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,200575,1356,107124
+Major high growth,2031-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,200574,1356,107124
+Major high growth,2032-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,211406,1430,112970
+Major high growth,2032-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,211405,1429,112891
+Major high growth,2033-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,221553,1498,118342
+Major high growth,2033-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,221553,1498,118342
+Major high growth,2034-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,232188,1570,124030
+Major high growth,2034-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,232187,1570,124030
+Major high growth,2035-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,241940,1636,129244
+Major high growth,2035-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,241939,1636,129244
+Major high growth,2036-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,252101,1705,134695
+Major high growth,2036-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,252101,1704,134616
+Major high growth,2028-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,66000,443,34997
+Major high growth,2028-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,54000,363,28677
+Major high growth,2029-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,71148,478,37762
+Major high growth,2029-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,58212,391,30889
+Major high growth,2030-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,76235,513,40527
+Major high growth,2030-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,62374,419,33101
+Major high growth,2031-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,81190,546,43134
+Major high growth,2031-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,66429,446,35234
+Major high growth,2032-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,85940,578,45662
+Major high growth,2032-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,70315,472,37288
+Major high growth,2033-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,90409,608,48032
+Major high growth,2033-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,73971,497,39263
+Major high growth,2034-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,95110,639,50481
+Major high growth,2034-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,77818,523,41317
+Major high growth,2035-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,99438,668,52772
+Major high growth,2035-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,81358,547,43213
+Major high growth,2036-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,103962,699,55221
+Major high growth,2036-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,85060,571,45109
+Major high growth,2026-07-01,Private operators,Business aviation,Business jet,5t to 30t,,10498,2121,44541
+Major high growth,2027-07-01,Private operators,Business aviation,Business jet,5t to 30t,,11526,2328,48888
+Major high growth,2028-07-01,Private operators,Business aviation,Business jet,5t to 30t,,12575,2540,53340
+Major high growth,2029-07-01,Private operators,Business aviation,Business jet,5t to 30t,,13631,2754,57834
+Major high growth,2030-07-01,Private operators,Business aviation,Business jet,5t to 30t,,14681,2966,62286
+Major high growth,2031-07-01,Private operators,Business aviation,Business jet,5t to 30t,,15709,3174,66654
+Major high growth,2032-07-01,Private operators,Business aviation,Business jet,5t to 30t,,16698,3373,70833
+Major high growth,2033-07-01,Private operators,Business aviation,Business jet,5t to 30t,,17634,3562,74802
+Major high growth,2034-07-01,Private operators,Business aviation,Business jet,5t to 30t,,18621,3762,79002
+Major high growth,2035-07-01,Private operators,Business aviation,Business jet,5t to 30t,,19533,3946,82866
+Major high growth,2036-07-01,Private operators,Business aviation,Business jet,5t to 30t,,20491,4140,86940
+Major high growth,2026-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,10168,20336
+Major high growth,2027-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,10523,21046
+Major high growth,2028-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,10865,21730
+Major high growth,2029-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,11191,22382
+Major high growth,2030-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,11499,22998
+Major high growth,2031-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,11787,23574
+Major high growth,2032-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,12052,24104
+Major high growth,2033-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,12293,24586
+Major high growth,2034-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,12539,25078
+Major high growth,2035-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,12758,25516
+Major high growth,2036-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,12981,25962
+Major high growth,2026-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,25419,76257
+Major high growth,2027-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,26308,78924
+Major high growth,2028-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,27163,81489
+Major high growth,2029-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,27978,83934
+Major high growth,2030-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,28748,86244
+Major high growth,2031-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,29466,88398
+Major high growth,2032-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,30129,90387
+Major high growth,2033-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,30732,92196
+Major high growth,2034-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,31347,94041
+Major high growth,2035-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,31895,95685
+Major high growth,2036-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,32453,97359
+Minimal negative growth,2026-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,343170,2217,172926
+Minimal negative growth,2026-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,419430,2709,211302
+Minimal negative growth,2027-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,324296,2095,163410
+Minimal negative growth,2027-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,396361,2560,199680
+Minimal negative growth,2028-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,311324,2011,156858
+Minimal negative growth,2028-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,380507,2458,191724
+Minimal negative growth,2029-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,301984,1951,152178
+Minimal negative growth,2029-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,369092,2384,185952
+Minimal negative growth,2030-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,295944,1912,149136
+Minimal negative growth,2030-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,361710,2336,182208
+Minimal negative growth,2031-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,292985,1893,147654
+Minimal negative growth,2031-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,358093,2313,180414
+Minimal negative growth,2032-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,292985,1893,147654
+Minimal negative growth,2032-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,358093,2313,180414
+Minimal negative growth,2033-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,294450,1902,148356
+Minimal negative growth,2033-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,359883,2325,181350
+Minimal negative growth,2034-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,295922,1912,149136
+Minimal negative growth,2034-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,361683,2336,182208
+Minimal negative growth,2035-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,298290,1927,150306
+Minimal negative growth,2035-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,364576,2355,183690
+Minimal negative growth,2036-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,300676,1942,151476
+Minimal negative growth,2036-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,367493,2374,185172
+Minimal negative growth,2026-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,225990,1446,114234
+Minimal negative growth,2026-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,276210,1768,139672
+Minimal negative growth,2027-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,213561,1367,107993
+Minimal negative growth,2027-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,261018,1671,132009
+Minimal negative growth,2028-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,205018,1312,103648
+Minimal negative growth,2028-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,250578,1604,126716
+Minimal negative growth,2029-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,198868,1273,100567
+Minimal negative growth,2029-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,243060,1556,122924
+Minimal negative growth,2030-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,194890,1247,98513
+Minimal negative growth,2030-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,238199,1525,120475
+Minimal negative growth,2031-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,192942,1235,97565
+Minimal negative growth,2031-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,235817,1509,119211
+Minimal negative growth,2032-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,192942,1235,97565
+Minimal negative growth,2032-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,235817,1509,119211
+Minimal negative growth,2033-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,193906,1241,98039
+Minimal negative growth,2033-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,236996,1517,119843
+Minimal negative growth,2034-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,194876,1247,98513
+Minimal negative growth,2034-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,238181,1525,120475
+Minimal negative growth,2035-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,196434,1257,99303
+Minimal negative growth,2035-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,240087,1537,121423
+Minimal negative growth,2036-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,198006,1267,100093
+Minimal negative growth,2036-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,242007,1549,122371
+Minimal negative growth,2026-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,59396,1120,25760
+Minimal negative growth,2027-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,57436,1083,24909
+Minimal negative growth,2028-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,56057,1057,24311
+Minimal negative growth,2029-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,55048,1038,23874
+Minimal negative growth,2030-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,54388,1025,23575
+Minimal negative growth,2031-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,54062,1019,23437
+Minimal negative growth,2032-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,54062,1019,23437
+Minimal negative growth,2033-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,54224,1022,23506
+Minimal negative growth,2034-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,54386,1025,23575
+Minimal negative growth,2035-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,54647,1030,23690
+Minimal negative growth,2036-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,54910,1035,23805
+Minimal negative growth,2026-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,137400,920,72680
+Minimal negative growth,2026-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,137400,919,72601
+Minimal negative growth,2027-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,128332,859,67861
+Minimal negative growth,2027-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,128331,859,67861
+Minimal negative growth,2028-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,122172,818,64622
+Minimal negative growth,2028-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,122171,817,64543
+Minimal negative growth,2029-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,117774,789,62331
+Minimal negative growth,2029-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,117773,788,62252
+Minimal negative growth,2030-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,114947,770,60830
+Minimal negative growth,2030-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,114947,769,60751
+Minimal negative growth,2031-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,113568,760,60040
+Minimal negative growth,2031-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,113567,760,60040
+Minimal negative growth,2032-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,113568,760,60040
+Minimal negative growth,2032-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,113567,760,60040
+Minimal negative growth,2033-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,114249,765,60435
+Minimal negative growth,2033-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,114249,764,60356
+Minimal negative growth,2034-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,114935,770,60830
+Minimal negative growth,2034-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,114934,769,60751
+Minimal negative growth,2035-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,116038,777,61383
+Minimal negative growth,2035-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,116038,776,61304
+Minimal negative growth,2036-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,117152,784,61936
+Minimal negative growth,2036-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,117152,784,61936
+Minimal negative growth,2026-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,119080,805,63595
+Minimal negative growth,2026-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,119080,805,63595
+Minimal negative growth,2027-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,111221,752,59408
+Minimal negative growth,2027-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,111220,752,59408
+Minimal negative growth,2028-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,105882,716,56564
+Minimal negative growth,2028-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,105882,716,56564
+Minimal negative growth,2029-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,102071,690,54510
+Minimal negative growth,2029-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,102070,690,54510
+Minimal negative growth,2030-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,99621,674,53246
+Minimal negative growth,2030-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,99620,673,53167
+Minimal negative growth,2031-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,98425,666,52614
+Minimal negative growth,2031-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,98425,665,52535
+Minimal negative growth,2032-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,98425,666,52614
+Minimal negative growth,2032-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,98425,665,52535
+Minimal negative growth,2033-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,99016,670,52930
+Minimal negative growth,2033-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,99016,669,52851
+Minimal negative growth,2034-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,99610,674,53246
+Minimal negative growth,2034-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,99610,673,53167
+Minimal negative growth,2035-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,100566,680,53720
+Minimal negative growth,2035-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,100566,680,53720
+Minimal negative growth,2036-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,101532,687,54273
+Minimal negative growth,2036-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,101531,686,54194
+Minimal negative growth,2028-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,66000,443,34997
+Minimal negative growth,2028-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,54000,363,28677
+Minimal negative growth,2029-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,63426,426,33654
+Minimal negative growth,2029-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,51894,349,27571
+Minimal negative growth,2030-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,61777,415,32785
+Minimal negative growth,2030-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,50545,340,26860
+Minimal negative growth,2031-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,60974,410,32390
+Minimal negative growth,2031-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,49887,335,26465
+Minimal negative growth,2032-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,60974,410,32390
+Minimal negative growth,2032-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,49887,335,26465
+Minimal negative growth,2033-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,61370,413,32627
+Minimal negative growth,2033-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,50212,337,26623
+Minimal negative growth,2034-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,61769,415,32785
+Minimal negative growth,2034-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,50538,340,26860
+Minimal negative growth,2035-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,62411,420,33180
+Minimal negative growth,2035-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,51064,343,27097
+Minimal negative growth,2036-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,63061,424,33496
+Minimal negative growth,2036-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,51595,347,27413
+Minimal negative growth,2026-07-01,Private operators,Business aviation,Business jet,5t to 30t,,8569,1731,36351
+Minimal negative growth,2027-07-01,Private operators,Business aviation,Business jet,5t to 30t,,7909,1598,33558
+Minimal negative growth,2028-07-01,Private operators,Business aviation,Business jet,5t to 30t,,7466,1508,31668
+Minimal negative growth,2029-07-01,Private operators,Business aviation,Business jet,5t to 30t,,7153,1445,30345
+Minimal negative growth,2030-07-01,Private operators,Business aviation,Business jet,5t to 30t,,6952,1404,29484
+Minimal negative growth,2031-07-01,Private operators,Business aviation,Business jet,5t to 30t,,6855,1385,29085
+Minimal negative growth,2032-07-01,Private operators,Business aviation,Business jet,5t to 30t,,6855,1385,29085
+Minimal negative growth,2033-07-01,Private operators,Business aviation,Business jet,5t to 30t,,6903,1395,29295
+Minimal negative growth,2034-07-01,Private operators,Business aviation,Business jet,5t to 30t,,6951,1404,29484
+Minimal negative growth,2035-07-01,Private operators,Business aviation,Business jet,5t to 30t,,7029,1420,29820
+Minimal negative growth,2036-07-01,Private operators,Business aviation,Business jet,5t to 30t,,7108,1436,30156
+Minimal negative growth,2026-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,9457,18914
+Minimal negative growth,2027-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,9197,18394
+Minimal negative growth,2028-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,9013,18026
+Minimal negative growth,2029-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,8878,17756
+Minimal negative growth,2030-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,8789,17578
+Minimal negative growth,2031-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,8745,17490
+Minimal negative growth,2032-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,8745,17490
+Minimal negative growth,2033-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,8767,17534
+Minimal negative growth,2034-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,8789,17578
+Minimal negative growth,2035-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,8824,17648
+Minimal negative growth,2036-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,8859,17718
+Minimal negative growth,2026-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,23643,70929
+Minimal negative growth,2027-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,22992,68976
+Minimal negative growth,2028-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,22532,67596
+Minimal negative growth,2029-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,22194,66582
+Minimal negative growth,2030-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,21973,65919
+Minimal negative growth,2031-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,21863,65589
+Minimal negative growth,2032-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,21863,65589
+Minimal negative growth,2033-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,21917,65751
+Minimal negative growth,2034-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,21972,65916
+Minimal negative growth,2035-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,22060,66180
+Minimal negative growth,2036-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,22148,66444
+Major negative growth,2026-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,343170,2217,172926
+Major negative growth,2026-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,419430,2709,211302
+Major negative growth,2027-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,324296,2095,163410
+Major negative growth,2027-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,396361,2560,199680
+Major negative growth,2028-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,311324,2011,156858
+Major negative growth,2028-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,380507,2458,191724
+Major negative growth,2029-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,301984,1951,152178
+Major negative growth,2029-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,369092,2384,185952
+Major negative growth,2030-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,295944,1912,149136
+Major negative growth,2030-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,361710,2336,182208
+Major negative growth,2031-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,292985,1893,147654
+Major negative growth,2031-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,358093,2313,180414
+Major negative growth,2032-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,292985,1893,147654
+Major negative growth,2032-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,358093,2313,180414
+Major negative growth,2033-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,294450,1902,148356
+Major negative growth,2033-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,359883,2325,181350
+Major negative growth,2034-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,295922,1912,149136
+Major negative growth,2034-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,361683,2336,182208
+Major negative growth,2035-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,298290,1927,150306
+Major negative growth,2035-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,364576,2355,183690
+Major negative growth,2036-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Peak,300676,1942,151476
+Major negative growth,2036-07-01,Alpine Air,Domestic,Narrowbody jet,30t and over,Off-peak,367493,2374,185172
+Major negative growth,2026-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,225990,1446,114234
+Major negative growth,2026-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,276210,1768,139672
+Major negative growth,2027-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,213561,1367,107993
+Major negative growth,2027-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,261018,1671,132009
+Major negative growth,2028-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,205018,1312,103648
+Major negative growth,2028-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,250578,1604,126716
+Major negative growth,2029-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,198868,1273,100567
+Major negative growth,2029-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,243060,1556,122924
+Major negative growth,2030-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,194890,1247,98513
+Major negative growth,2030-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,238199,1525,120475
+Major negative growth,2031-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,192942,1235,97565
+Major negative growth,2031-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,235817,1509,119211
+Major negative growth,2032-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,192942,1235,97565
+Major negative growth,2032-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,235817,1509,119211
+Major negative growth,2033-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,193906,1241,98039
+Major negative growth,2033-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,236996,1517,119843
+Major negative growth,2034-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,194876,1247,98513
+Major negative growth,2034-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,238181,1525,120475
+Major negative growth,2035-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,196434,1257,99303
+Major negative growth,2035-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,240087,1537,121423
+Major negative growth,2036-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Peak,198006,1267,100093
+Major negative growth,2036-07-01,Summit Airways,Domestic,Narrowbody jet,30t and over,Off-peak,242007,1549,122371
+Major negative growth,2026-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,59396,1120,25760
+Major negative growth,2027-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,57436,1083,24909
+Major negative growth,2028-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,56057,1057,24311
+Major negative growth,2029-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,55048,1038,23874
+Major negative growth,2030-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,54388,1025,23575
+Major negative growth,2031-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,54062,1019,23437
+Major negative growth,2032-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,54062,1019,23437
+Major negative growth,2033-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,54224,1022,23506
+Major negative growth,2034-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,54386,1025,23575
+Major negative growth,2035-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,54647,1030,23690
+Major negative growth,2036-07-01,Summit Airways,Domestic,Turboprop,5t to 30t,,54910,1035,23805
+Major negative growth,2026-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,137400,920,72680
+Major negative growth,2026-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,137400,919,72601
+Major negative growth,2027-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,128332,859,67861
+Major negative growth,2027-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,128331,859,67861
+Major negative growth,2028-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,122172,818,64622
+Major negative growth,2028-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,122171,817,64543
+Major negative growth,2029-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,117774,789,62331
+Major negative growth,2029-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,117773,788,62252
+Major negative growth,2030-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,114947,770,60830
+Major negative growth,2030-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,114947,769,60751
+Major negative growth,2031-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,113568,760,60040
+Major negative growth,2031-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,113567,760,60040
+Major negative growth,2032-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,113568,760,60040
+Major negative growth,2032-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,113567,760,60040
+Major negative growth,2033-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,114249,765,60435
+Major negative growth,2033-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,114249,764,60356
+Major negative growth,2034-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,114935,770,60830
+Major negative growth,2034-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,114934,769,60751
+Major negative growth,2035-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,116038,777,61383
+Major negative growth,2035-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,116038,776,61304
+Major negative growth,2036-07-01,Alpine Air,International,Narrowbody jet,30t and over,Peak,117152,784,61936
+Major negative growth,2036-07-01,Alpine Air,International,Narrowbody jet,30t and over,Off-peak,117152,784,61936
+Major negative growth,2026-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,119080,805,63595
+Major negative growth,2026-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,119080,805,63595
+Major negative growth,2027-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,111221,752,59408
+Major negative growth,2027-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,111220,752,59408
+Major negative growth,2028-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,105882,716,56564
+Major negative growth,2028-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,105882,716,56564
+Major negative growth,2029-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,102071,690,54510
+Major negative growth,2029-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,102070,690,54510
+Major negative growth,2030-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,99621,674,53246
+Major negative growth,2030-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,99620,673,53167
+Major negative growth,2031-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,98425,666,52614
+Major negative growth,2031-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,98425,665,52535
+Major negative growth,2032-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,98425,666,52614
+Major negative growth,2032-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,98425,665,52535
+Major negative growth,2033-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,99016,670,52930
+Major negative growth,2033-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,99016,669,52851
+Major negative growth,2034-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,99610,674,53246
+Major negative growth,2034-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,99610,673,53167
+Major negative growth,2035-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,100566,680,53720
+Major negative growth,2035-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,100566,680,53720
+Major negative growth,2036-07-01,Tasman Star,International,Narrowbody jet,30t and over,Peak,101532,687,54273
+Major negative growth,2036-07-01,Tasman Star,International,Narrowbody jet,30t and over,Off-peak,101531,686,54194
+Major negative growth,2028-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,66000,443,34997
+Major negative growth,2028-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,54000,363,28677
+Major negative growth,2029-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,63426,426,33654
+Major negative growth,2029-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,51894,349,27571
+Major negative growth,2030-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,61777,415,32785
+Major negative growth,2030-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,50545,340,26860
+Major negative growth,2031-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,60974,410,32390
+Major negative growth,2031-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,49887,335,26465
+Major negative growth,2032-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,60974,410,32390
+Major negative growth,2032-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,49887,335,26465
+Major negative growth,2033-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,61370,413,32627
+Major negative growth,2033-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,50212,337,26623
+Major negative growth,2034-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,61769,415,32785
+Major negative growth,2034-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,50538,340,26860
+Major negative growth,2035-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,62411,420,33180
+Major negative growth,2035-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,51064,343,27097
+Major negative growth,2036-07-01,Coral Sky,International,Narrowbody jet,30t and over,Peak,63061,424,33496
+Major negative growth,2036-07-01,Coral Sky,International,Narrowbody jet,30t and over,Off-peak,51595,347,27413
+Major negative growth,2026-07-01,Private operators,Business aviation,Business jet,5t to 30t,,8569,1731,36351
+Major negative growth,2027-07-01,Private operators,Business aviation,Business jet,5t to 30t,,7909,1598,33558
+Major negative growth,2028-07-01,Private operators,Business aviation,Business jet,5t to 30t,,7466,1508,31668
+Major negative growth,2029-07-01,Private operators,Business aviation,Business jet,5t to 30t,,7153,1445,30345
+Major negative growth,2030-07-01,Private operators,Business aviation,Business jet,5t to 30t,,6952,1404,29484
+Major negative growth,2031-07-01,Private operators,Business aviation,Business jet,5t to 30t,,6855,1385,29085
+Major negative growth,2032-07-01,Private operators,Business aviation,Business jet,5t to 30t,,6855,1385,29085
+Major negative growth,2033-07-01,Private operators,Business aviation,Business jet,5t to 30t,,6903,1395,29295
+Major negative growth,2034-07-01,Private operators,Business aviation,Business jet,5t to 30t,,6951,1404,29484
+Major negative growth,2035-07-01,Private operators,Business aviation,Business jet,5t to 30t,,7029,1420,29820
+Major negative growth,2036-07-01,Private operators,Business aviation,Business jet,5t to 30t,,7108,1436,30156
+Major negative growth,2026-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,9457,18914
+Major negative growth,2027-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,9197,18394
+Major negative growth,2028-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,9013,18026
+Major negative growth,2029-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,8878,17756
+Major negative growth,2030-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,8789,17578
+Major negative growth,2031-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,8745,17490
+Major negative growth,2032-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,8745,17490
+Major negative growth,2033-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,8767,17534
+Major negative growth,2034-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,8789,17578
+Major negative growth,2035-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,8824,17648
+Major negative growth,2036-07-01,Scenic operators,General aviation,Fixed wing,Under 5t,,0,8859,17718
+Major negative growth,2026-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,23643,70929
+Major negative growth,2027-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,22992,68976
+Major negative growth,2028-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,22532,67596
+Major negative growth,2029-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,22194,66582
+Major negative growth,2030-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,21973,65919
+Major negative growth,2031-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,21863,65589
+Major negative growth,2032-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,21863,65589
+Major negative growth,2033-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,21917,65751
+Major negative growth,2034-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,21972,65916
+Major negative growth,2035-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,22060,66180
+Major negative growth,2036-07-01,Heli operators,General aviation,Helicopter,Under 5t,,0,22148,66444

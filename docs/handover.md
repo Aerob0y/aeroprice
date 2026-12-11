@@ -35,6 +35,10 @@ never model data) and speed of improvement.
   built to hit edge cases. Michael's earlier models (for real airports) may contain decisions that were wrong
   or client-specific. Building only on dummy data stops those being carried forward by accident. The design
   starts from first principles: drop any carried-over choice that doesn't make sense.
+- **Demonstration airports are invented too.** Ridgeway Alpine (a tourist airport) and Port Calder International (a
+  large hub) in `data/ridgeway/` and `data/portcalder/` are for showing the product at a realistic size. They take
+  the shape of real airport types (aircraft mix, charge structure) but every name and figure comes from
+  `scripts/make-demos.mjs`; never copy real figures into that script.
 - **Public research is reference, not defaults.** `docs/reference/` (pricing mechanics from the old engines,
   described generically, and NZ/AU regulator research) explains how real pricing works. Use it to understand a
   mechanic; never copy its figures into data, defaults, tests or golden results.
