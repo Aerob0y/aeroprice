@@ -10,7 +10,7 @@ import { Engine } from "../src/engine/engine.js";
 import { southlakeState } from "./southlake.js";
 
 const d = (v: unknown) => new Decimal(String(v));
-const BLOCKS = ["Opex", "Depreciation", "Revaluation", "Return on capital", "Tax"];
+const BLOCKS = ["Opex", "Depreciation", "Revaluation", "Return on capital", "Tax", "Other revenue"];
 
 describe("comparison on Southlake", () => {
   const state = southlakeState();

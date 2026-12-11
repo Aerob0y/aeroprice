@@ -20,6 +20,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - [ ] 10. First full run of the four protocols; independent check against the existing engines
 
 ## Done recently
+- 2026-12-11: scenario comparison view on Key charts: a version beside its base (prices, revenue, differences) and a waterfall of what moved the revenue requirement; `comparison` now includes Other revenue (issue #3)
 - 2026-12-11: tax depreciation per asset class (straight line, diminishing value or none) and tax losses carried forward per end point (issue #6)
 - 2026-12-11: return on work in progress, switchable per version (`WIP return`, CALC-AST-015, issue #5)
 - 2026-12-11: chart and CSV grouping now follows measure aggregation rules (issue #11)
@@ -39,7 +40,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 
 ## Left to do
 - Next: pick from the ai:backlog issues.
-- Then: backlog #4 (ComCom disclosure schedules: needs the Commission's public pricing template saved where Claude can read it; comcom.govt.nz blocks the cloud), #3 (scenario comparison view)
+- Then: backlog #4 (ComCom disclosure schedules: needs the Commission's public pricing template saved where Claude can read it; comcom.govt.nz blocks the cloud)
 - Then: step 9 (licence server) and step 10 (protocol run and independent check)
 
 ## Blockers and decisions for Michael

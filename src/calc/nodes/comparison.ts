@@ -5,6 +5,7 @@
  *   Price, Revenue                    per charge          (from `prices`)
  *   Opex, Depreciation, Revaluation,
  *   Return on capital, Tax,
+ *   Other revenue,
  *   Revenue requirement               per end point       (from `building_blocks`)
  *
  * The base is the version's parent in the `versions` dataset; when the parent
@@ -39,6 +40,7 @@ export const COMPARISON_MEASURES = [
   { measure: "Revaluation", from: BUILDING_BLOCKS, item: "End point", unit: "$000" },
   { measure: "Return on capital", from: BUILDING_BLOCKS, item: "End point", unit: "$000" },
   { measure: "Tax", from: BUILDING_BLOCKS, item: "End point", unit: "$000" },
+  { measure: "Other revenue", from: BUILDING_BLOCKS, item: "End point", unit: "$000" },
   { measure: "Revenue requirement", from: BUILDING_BLOCKS, item: "End point", unit: "$000" },
 ] as const;
 
@@ -132,7 +134,7 @@ export function compareVersions(prices: Table, blocks: Table, pairs: readonly (r
 
 export const comparisonNode: CalcNode = {
   id: COMPARISON,
-  version: 2,
+  version: 3,
   reads: { datasets: ["versions"], settings: [], nodes: [PRICES, BUILDING_BLOCKS] },
   run({ datasets, nodes }) {
     const prices = nodes[PRICES]!;
