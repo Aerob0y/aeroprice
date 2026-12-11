@@ -36,6 +36,8 @@
  *     capitalised WIP return), never revalued; depreciated from the same year and
  *     fraction as above at rate x value (diminishing) or rate x cost (straight line,
  *     cost = Cost, else the opening tax value), never below zero; it leaves on disposal.
+ *     An existing asset's optional "Tax value date" dates its Tax value (CALC-AST-019): the line has
+ *     no tax value or tax depreciation before that year, as when a tax register is a later snapshot.
  *     An assets or capex row MAY set its own "Tax method" and "Tax rate" (CALC-AST-018);
  *     each blank one is taken from the class.
  *   - Work in progress (CALC-AST-015): with the undated parameter "WIP return" = 1, each
@@ -92,6 +94,8 @@ interface Line {
   /** Opening tax value (existing assets) and cost for straight-line tax depreciation. */
   taxOpening: Decimal;
   taxCost: Decimal;
+  /** First year of the tax value (an existing asset's "Tax value date", CALC-AST-019); null = the first model year. */
+  taxFrom: number | null;
 }
 
 /** Values of the optional asset_classes column "Tax method" (blank = as book depreciation). */
@@ -155,7 +159,7 @@ const dec = (v: unknown) => (v === null || v === undefined || v === "" ? ZERO : 
 
 export const assetRollNode: CalcNode = {
   id: ASSET_ROLL,
-  version: 10,
+  version: 11,
   reads: {
     datasets: [],
     settings: ["firstFY", "lastFY", "yearEndMonth", "firstYearDepreciation"],
@@ -241,6 +245,11 @@ export const assetRollNode: CalcNode = {
         taxRate: tax.taxRate,
         taxOpening: blank(a["Tax value"]) ? dec(a["Opening book value"]) : dec(a["Tax value"]),
         taxCost: blank(a.Cost) ? (blank(a["Tax value"]) ? dec(a["Opening book value"]) : dec(a["Tax value"])) : dec(a.Cost),
+        taxFrom: (() => {
+          const at = fyOf(a["Tax value date"]);
+          if (at !== null && (at < first || at > last)) throw new Error(`assets: ${id} has a Tax value date in FY${at}, outside the model years FY${first} to FY${last}`);
+          return at === null || at === first ? null : at;
+        })(),
       });
     }
     // Capex: add up spend by version, project, class, pool and commissioning year.
@@ -278,6 +287,7 @@ export const assetRollNode: CalcNode = {
         taxRate: tax.taxRate,
         taxOpening: ZERO,
         taxCost: ZERO,
+        taxFrom: null,
       };
       const amount = dec(r.Amount);
       const holding = wipOn.get(version) ? holdingCost(params, version, amount, r.FY, when, first) : ZERO;
@@ -313,7 +323,7 @@ export const assetRollNode: CalcNode = {
         let fixed: { charge: Decimal; index: Decimal } | null = null;
         const inScope = opts.profile !== "Straight" && (l.source === "Capital plan" || opts.existing);
         let gross = l.gross;
-        let taxOpening = l.taxOpening;
+        let taxOpening = l.taxFrom === null ? l.taxOpening : ZERO;
         for (let fy = first; fy <= last; fy++) {
           if (l.disposedIn !== null && fy > l.disposedIn) break;
           const additions = fy === l.addedIn ? l.added : ZERO;
@@ -360,8 +370,11 @@ export const assetRollNode: CalcNode = {
             taxDepreciation = ZERO;
             // Capex enters at cost: a capitalised WIP return (CALC-AST-015) is notional, not deductible.
             const taxAdditions = fy === l.addedIn ? additions.minus(l.wip) : additions;
+            // A tax value dated later than the first model year enters at the start of its year (CALC-AST-019).
+            if (fy === l.taxFrom) taxOpening = l.taxOpening;
+            const taxed = l.taxFrom === null || fy >= l.taxFrom;
             const base = taxOpening.plus(taxAdditions);
-            if (l.taxMethod !== "None" && fy >= l.lifeFrom) {
+            if (taxed && l.taxMethod !== "None" && fy >= l.lifeFrom) {
               const years = fy === l.lifeFrom ? l.firstFraction : ONE;
               const counted = fy === l.addedIn ? taxAdditions : ZERO;
               const due = l.taxMethod === "Diminishing value" ? taxOpening.plus(counted).times(l.taxRate).times(years) : l.taxCost.times(l.taxRate).times(years);

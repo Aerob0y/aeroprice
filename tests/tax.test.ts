@@ -126,6 +126,21 @@ describe("tax depreciation in the asset roll", () => {
     expect(() => roll([sl], [existing("A5", "SL", { "Tax method": "Diminishing value" })])).toThrow(/assets: A5 needs a Tax rate/);
     expect(() => roll([sl], [], [{ ...capexRow("C2", "SL", "1"), "Tax method": "Fast" }])).toThrow(/capex: C2 \(Base\) has Tax method Fast/);
   });
+
+  it("starts a tax value dated after the first model year in that year, with no tax before it (covers CALC-AST-019)", () => {
+    const dv = cls("DV", { "Tax method": "Diminishing value", "Tax rate": "0.25" });
+    // A tax-only line (no book value) whose tax value of 400 is at 1 July 2029 (FY2030).
+    const rows = roll([dv], [existing("T1", "DV", { "Opening book value": "0", "Remaining life years": null, "Tax value": "400", "Tax value date": "2029-07-01" })]);
+    expect(taxLine(rows, "T1")).toEqual([
+      ["FY2030", "100", "300"],
+      ["FY2031", "75", "225"],
+    ]);
+    expect(rows.filter((r) => r.Asset === "T1").every((r) => r.Closing === "0" && r.Depreciation === "0")).toBe(true);
+    // Dated in the first model year: as if undated.
+    const same = roll([dv], [existing("T2", "DV", { "Tax value": "400", "Tax value date": "2027-07-01" })]);
+    expect(taxLine(same, "T2")[0]).toEqual(["FY2028", "100", "300"]);
+    expect(() => roll([dv], [existing("T3", "DV", { "Tax value date": "2040-01-01" })])).toThrow(/assets: T3 has a Tax value date in FY2040, outside the model years/);
+  });
 });
 
 describe("tax losses carried forward in the building blocks", () => {
