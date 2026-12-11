@@ -21,6 +21,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 
 ## Done recently
 - 2026-12-11: scenario comparison view on Key charts: a version beside its base (prices, revenue, differences) and a waterfall of what moved the revenue requirement; `comparison` now includes Other revenue (issue #3)
+- 2026-12-11: landing page with "Load a demonstration model" drop-down; new, open, save, demos and templates moved into a File menu (UI-003, UI-004)
 - 2026-12-11: two fictional demonstration airports on the Start page: Ridgeway Alpine (tourist airport) and Port Calder International (large hub, separate airfield and terminal charges), each with 400+ assets, 100+ capex projects, two capital plans and three passenger forecasts (`data/ridgeway`, `data/portcalder`, made by `npm run demos`)
 - 2026-12-11: tax depreciation per asset class (straight line, diminishing value or none) and tax losses carried forward per end point (issue #6)
 - 2026-12-11: return on work in progress, switchable per version (`WIP return`, CALC-AST-015, issue #5)
