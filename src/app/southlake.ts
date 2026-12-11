@@ -3,6 +3,7 @@
  * built on) and two demonstration airports (Ridgeway Alpine, Port Calder International). All are fictional.
  */
 import { DatasetMarking } from "../contracts/marking.js";
+import { fromBase64 } from "../engine/snapshot.js";
 import { parseCsv } from "../inputs/csv.js";
 import { emptyState, type AppState } from "../state/app.js";
 
@@ -34,6 +35,23 @@ export function bundledAppState(id: BundledAirport): AppState {
     state.sources[dataset] = { fileName: m.file, raw: parseCsv(text), marking: DatasetMarking.parse({ ...m, dataset }) };
   }
   return state;
+}
+
+/**
+ * Each bundled airport's results, calculated at build time (`scripts/demo-results.ts`), loaded only when that demo is
+ * opened (UI-005). Missing in the dev server until the script has run; the demo is then calculated as usual.
+ */
+const demoResults = import.meta.glob("../../generated/demo-results/*.js", { import: "default" }) as Record<string, () => Promise<string>>;
+
+/** A bundled airport's prebuilt results as snapshot bytes, or null when there are none. */
+export async function bundledResults(id: BundledAirport): Promise<Uint8Array | null> {
+  const load = demoResults[`../../generated/demo-results/${id}.js`];
+  if (!load) return null;
+  try {
+    return fromBase64(await load());
+  } catch {
+    return null;
+  }
 }
 
 export function southlakeAppState(): AppState {

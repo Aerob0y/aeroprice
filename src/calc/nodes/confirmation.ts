@@ -33,12 +33,12 @@ export const confirmationNode: CalcNode = {
   run({ nodes }) {
     const params = parameterLookup(nodes[inputNodeId("parameters")]!);
     const sums = new Map<string, Record<Field, Decimal>>();
-    const add = (version: unknown, fy: unknown, end: unknown, field: Field, value: unknown) => {
+    const add = (version: unknown, fy: unknown, end: unknown, field: Field, value: unknown, key?: string) => {
       if (value === null || value === undefined) return;
-      const key = JSON.stringify([String(version), String(fy), String(end)]);
-      const rec = sums.get(key) ?? (Object.fromEntries(FIELDS.map((f) => [f, ZERO])) as Record<Field, Decimal>);
+      key ??= JSON.stringify([String(version), String(fy), String(end)]);
+      let rec = sums.get(key);
+      if (!rec) sums.set(key, (rec = Object.fromEntries(FIELDS.map((f) => [f, ZERO])) as Record<Field, Decimal>));
       rec[field] = rec[field].plus(String(value));
-      sums.set(key, rec);
     };
     const recovered = new Map<string, Set<string>>();
     /** The years of each period an end point is priced on, by version and end point; and the discount factor of each. */
@@ -63,7 +63,9 @@ export const confirmationNode: CalcNode = {
       add(r.Version, r.FY, r["End point"], "Tax", r.Tax);
     }
     for (const r of nodes[allocatedId(ASSET_ROLL)]!.rows) {
-      for (const f of ["Opening", "Closing", "Additions", "Disposals"] as const) add(r.Version, r.FY, r["End point"], f, r[f]);
+      // The key is made once per row, not once per field.
+      const key = JSON.stringify([String(r.Version), String(r.FY), String(r["End point"])]);
+      for (const f of ["Opening", "Closing", "Additions", "Disposals"] as const) add(r.Version, r.FY, r["End point"], f, r[f], key);
     }
     const periods = new Map<string, { fy: string; year: Decimal; discountYears: Decimal }[]>();
     for (const p of nodes[PERIODS]!.rows) {

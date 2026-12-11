@@ -57,6 +57,12 @@ export function useEngine(model: ModelState) {
     [model],
   );
 
+  /** Give the engine results calculated earlier (ENG-023); call it just before the model they belong to is loaded. */
+  const seed = useCallback((bytes: Uint8Array) => {
+    const req: WorkerRequest = { type: "seed", bytes };
+    worker.current?.postMessage(req, [bytes.buffer as ArrayBuffer]);
+  }, []);
+
   const result = useMemo(() => currentResult(view), [view]);
-  return { result, busy, runMixes };
+  return { result, busy, runMixes, seed };
 }

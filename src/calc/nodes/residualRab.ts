@@ -77,12 +77,12 @@ export const residualRabNode: CalcNode = {
     const horizon = levelisationHorizon(nodes[PERIODS]!);
 
     const sums = new Map<string, Record<Field, Decimal>>();
-    const add = (version: unknown, fy: unknown, end: unknown, field: Field, value: unknown) => {
+    const add = (version: unknown, fy: unknown, end: unknown, field: Field, value: unknown, key?: string) => {
       if (value === null || value === undefined) return;
-      const key = JSON.stringify([String(version), String(fy), String(end)]);
-      const rec = sums.get(key) ?? (Object.fromEntries(FIELDS.map((f) => [f, ZERO])) as Record<Field, Decimal>);
+      key ??= JSON.stringify([String(version), String(fy), String(end)]);
+      let rec = sums.get(key);
+      if (!rec) sums.set(key, (rec = Object.fromEntries(FIELDS.map((f) => [f, ZERO])) as Record<Field, Decimal>));
       rec[field] = rec[field].plus(String(value));
-      sums.set(key, rec);
     };
     for (const r of nodes[BUILDING_BLOCKS]!.rows) {
       add(r.Version, r.FY, r["End point"], "Opex", r.Opex);
@@ -92,7 +92,9 @@ export const residualRabNode: CalcNode = {
       if (r["Other revenue"] !== null && r["Other revenue"] !== undefined) add(r.Version, r.FY, r["End point"], "Other", new Decimal(String(r["Other revenue"])).negated().toString());
     }
     for (const r of nodes[allocatedId(ASSET_ROLL)]!.rows) {
-      for (const f of ["Opening", "Closing", "Additions", "Revaluation", "Depreciation", "Disposals"] as const) add(r.Version, r.FY, r["End point"], f, r[f]);
+      // The key is made once per row, not once per field.
+      const key = JSON.stringify([String(r.Version), String(r.FY), String(r["End point"])]);
+      for (const f of ["Opening", "Closing", "Additions", "Revaluation", "Depreciation", "Disposals"] as const) add(r.Version, r.FY, r["End point"], f, r[f], key);
     }
     const none = Object.fromEntries(FIELDS.map((f) => [f, ZERO])) as Record<Field, Decimal>;
     const priced = new Map<string, Table["rows"][number]>();

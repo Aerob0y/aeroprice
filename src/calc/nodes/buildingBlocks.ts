@@ -41,22 +41,29 @@ export function buildingBlocks(otherRevenue: boolean): CalcNode {
       const params = parameterLookup(nodes[inputNodeId("parameters")]!);
       const fys = new Set(nodes.timegrid!.rows.map((r) => String(r.fy)));
       const sums = new Map<string, Record<Part, Decimal>>();
-      const add = (version: unknown, fy: unknown, end: unknown, part: Part, value: unknown) => {
-        if (!params.versions.includes(String(version)) || !fys.has(String(fy)) || value === null || value === undefined) return;
-        const key = JSON.stringify([String(version), String(fy), String(end)]);
-        const rec = sums.get(key) ?? (Object.fromEntries(PARTS.map((p) => [p, ZERO])) as Record<Part, Decimal>);
-        rec[part] = rec[part].plus(String(value));
-        sums.set(key, rec);
+      const versions = new Set(params.versions);
+      // One key per row (not per value); a row's sums are made when its first value is added, as before.
+      const adder = (version: unknown, fy: unknown, end: unknown) => {
+        const inModel = versions.has(String(version)) && fys.has(String(fy));
+        let key: string | undefined;
+        return (part: Part, value: unknown) => {
+          if (!inModel || value === null || value === undefined) return;
+          key ??= JSON.stringify([String(version), String(fy), String(end)]);
+          let rec = sums.get(key);
+          if (!rec) sums.set(key, (rec = Object.fromEntries(PARTS.map((p) => [p, ZERO])) as Record<Part, Decimal>));
+          rec[part] = rec[part].plus(String(value));
+        };
       };
-      for (const r of nodes[allocatedId("opex")]!.rows) add(r.Version, r.FY, r["End point"], "Opex", r.Amount);
-      if (otherRevenue) for (const r of nodes[allocatedId("other_revenue")]!.rows) add(r.Version, r.FY, r["End point"], "Other revenue", r.Amount);
+      for (const r of nodes[allocatedId("opex")]!.rows) adder(r.Version, r.FY, r["End point"])("Opex", r.Amount);
+      if (otherRevenue) for (const r of nodes[allocatedId("other_revenue")]!.rows) adder(r.Version, r.FY, r["End point"])("Other revenue", r.Amount);
       for (const r of nodes[allocatedId(ASSET_ROLL)]!.rows) {
-        add(r.Version, r.FY, r["End point"], "Opening asset value", r.Opening);
-        add(r.Version, r.FY, r["End point"], "Depreciation", r.Depreciation);
-        add(r.Version, r.FY, r["End point"], "Revaluation", r.Revaluation);
-        add(r.Version, r.FY, r["End point"], "Closing asset value", r.Closing);
-        add(r.Version, r.FY, r["End point"], "Opening gross asset value", r["Opening gross"]);
-        add(r.Version, r.FY, r["End point"], "Tax depreciation", r["Tax depreciation"] ?? r.Depreciation);
+        const add = adder(r.Version, r.FY, r["End point"]);
+        add("Opening asset value", r.Opening);
+        add("Depreciation", r.Depreciation);
+        add("Revaluation", r.Revaluation);
+        add("Closing asset value", r.Closing);
+        add("Opening gross asset value", r["Opening gross"]);
+        add("Tax depreciation", r["Tax depreciation"] ?? r.Depreciation);
       }
       const rows: Table["rows"] = [];
       /** Tax losses carried forward per version and end point; keys sort by version, then year. */

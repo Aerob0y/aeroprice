@@ -56,7 +56,7 @@ export type Table = z.infer<typeof Table>;
 
 /** Validate a table against the contract and check every row has exactly the declared columns. */
 export function parseTable(value: unknown): Table {
-  const table = Table.parse(value);
+  const table = quickParse(value) ?? Table.parse(value);
   const names = table.columns.map((c) => c.name);
   if (new Set(names).size !== names.length) {
     throw new Error(`Table ${table.name}: duplicate column names`);
@@ -69,8 +69,11 @@ export function parseTable(value: unknown): Table {
       }
     }
   }
+  const nameSet = new Set(names);
   table.rows.forEach((row, i) => {
     const keys = Object.keys(row);
+    // Quick check first; the lists of missing and extra columns are only worked out for a row that is wrong.
+    if (keys.length === names.length && keys.every((k) => nameSet.has(k))) return;
     const missing = names.filter((n) => !(n in row));
     const extra = keys.filter((k) => !names.includes(k));
     if (missing.length || extra.length) {
@@ -80,4 +83,30 @@ export function parseTable(value: unknown): Table {
     }
   });
   return table;
+}
+
+/**
+ * `Table.parse` for the common case, without zod's cost on every cell: the table without its rows goes through zod,
+ * and each row is checked here. Returns null whenever a row is not a plain object of strings, finite numbers and
+ * nulls, so `Table.parse` then gives its usual result or error. Rows that pass are kept as they are (zod would copy
+ * them with the same keys and values); the engine freezes them.
+ */
+function quickParse(value: unknown): Table | null {
+  if (!value || typeof value !== "object" || !Array.isArray((value as { rows?: unknown }).rows)) return null;
+  const rows = (value as { rows: unknown[] }).rows;
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (!row || typeof row !== "object") return null;
+    const proto = Object.getPrototypeOf(row);
+    if (proto !== Object.prototype && proto !== null) return null;
+    if (Object.getOwnPropertySymbols(row).length) return null;
+    for (const k in row) {
+      if (!Object.prototype.hasOwnProperty.call(row, k)) return null;
+      const v = (row as Record<string, unknown>)[k];
+      if (!(v === null || typeof v === "string" || (typeof v === "number" && Number.isFinite(v)))) return null;
+    }
+  }
+  const rest = Table.parse({ ...(value as object), rows: [] });
+  rest.rows = rows as Table["rows"];
+  return rest;
 }
