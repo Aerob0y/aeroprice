@@ -36,6 +36,8 @@
  *     capitalised WIP return), never revalued; depreciated from the same year and
  *     fraction as above at rate x value (diminishing) or rate x cost (straight line,
  *     cost = Cost, else the opening tax value), never below zero; it leaves on disposal.
+ *     An assets or capex row MAY set its own "Tax method" and "Tax rate" (CALC-AST-018);
+ *     each blank one is taken from the class.
  *   - Work in progress (CALC-AST-015): with the undated parameter "WIP return" = 1, each
  *     capex spend earns its holding cost at the WACC from the middle of the year it is
  *     spent to the end of its commissioning year, and that cost is capitalised into the
@@ -153,7 +155,7 @@ const dec = (v: unknown) => (v === null || v === undefined || v === "" ? ZERO : 
 
 export const assetRollNode: CalcNode = {
   id: ASSET_ROLL,
-  version: 9,
+  version: 10,
   reads: {
     datasets: [],
     settings: ["firstFY", "lastFY", "yearEndMonth", "firstYearDepreciation"],
@@ -173,19 +175,30 @@ export const assetRollNode: CalcNode = {
         throw new Error(`parameters: ${String(p.Parameter)} (${String(p.Version)}, ${String(p.FY)}) must be undated; asset profile options apply to every year`);
       }
     }
+    /**
+     * Tax method and rate from a row (CALC-AST-016), each falling back to `inherit` (the class's) when blank
+     * (CALC-AST-018). A method other than blank or None needs a rate from 0 to 1.
+     */
+    const taxTerms = (row: Table["rows"][number], inherit: { taxMethod: TaxMethod | null; taxRate: Decimal } | null, who: string) => {
+      const rawMethod = blank(row["Tax method"]) ? "" : String(row["Tax method"]).trim();
+      if (rawMethod !== "" && !TAX_METHODS.includes(rawMethod as TaxMethod)) {
+        throw new Error(`${who} has Tax method ${rawMethod}; use ${TAX_METHODS.join(", ")} or leave it blank`);
+      }
+      const taxMethod = rawMethod === "" ? (inherit?.taxMethod ?? null) : (rawMethod as TaxMethod);
+      if (taxMethod === null || taxMethod === "None") {
+        if (inherit !== null && !blank(row["Tax rate"])) throw new Error(`${who} has a Tax rate but no tax method (its own or its class's)`);
+        return { taxMethod, taxRate: ZERO };
+      }
+      const own = !blank(row["Tax rate"]);
+      const taxRate = own ? dec(row["Tax rate"]) : rawMethod === "" && inherit !== null ? inherit.taxRate : null;
+      if (taxRate === null || taxRate.isNegative() || taxRate.gt(ONE)) throw new Error(`${who} needs a Tax rate between 0 and 1 for ${taxMethod}`);
+      return { taxMethod, taxRate };
+    };
     const classes = new Map<string, { life: number | null; depreciates: boolean; revalued: boolean; taxMethod: TaxMethod | null; taxRate: Decimal }>();
     for (const c of nodes[inputNodeId("asset_classes")]!.rows) {
       const life = c["Life years"] === null || c["Life years"] === undefined ? null : Number(c["Life years"]);
       const name = `${String(c["Class group"])} / ${String(c["Asset class"])}`;
-      const rawMethod = c["Tax method"] === null || c["Tax method"] === undefined ? "" : String(c["Tax method"]).trim();
-      if (rawMethod !== "" && !TAX_METHODS.includes(rawMethod as TaxMethod)) {
-        throw new Error(`asset_classes: ${name} has Tax method ${rawMethod}; use ${TAX_METHODS.join(", ")} or leave it blank`);
-      }
-      const taxMethod = rawMethod === "" ? null : (rawMethod as TaxMethod);
-      const taxRate = taxMethod === null || taxMethod === "None" ? ZERO : dec(c["Tax rate"]);
-      if (taxMethod !== null && taxMethod !== "None" && (c["Tax rate"] === null || c["Tax rate"] === undefined || c["Tax rate"] === "" || taxRate.isNegative() || taxRate.gt(ONE))) {
-        throw new Error(`asset_classes: ${name} needs a Tax rate between 0 and 1 for ${taxMethod}`);
-      }
+      const { taxMethod, taxRate } = taxTerms(c, null, `asset_classes: ${name}`);
       classes.set(JSON.stringify([c["Class group"], c["Asset class"]]), {
         life,
         depreciates: String(c.Method ?? "") !== "None" && life !== null,
@@ -205,6 +218,7 @@ export const assetRollNode: CalcNode = {
     for (const a of nodes[inputNodeId("assets")]!.rows) {
       const id = String(a["Asset ID"]);
       const c = classOf(a["Class group"], a["Asset class"], id);
+      const tax = taxTerms(a, c, `assets: ${id}`);
       const remaining = a["Remaining life years"];
       lines.push({
         version: null,
@@ -223,8 +237,8 @@ export const assetRollNode: CalcNode = {
         wip: ZERO,
         disposedIn: fyOf(a["Disposal date"]),
         revalued: c.revalued,
-        taxMethod: c.taxMethod,
-        taxRate: c.taxRate,
+        taxMethod: tax.taxMethod,
+        taxRate: tax.taxRate,
         taxOpening: blank(a["Tax value"]) ? dec(a["Opening book value"]) : dec(a["Tax value"]),
         taxCost: blank(a.Cost) ? (blank(a["Tax value"]) ? dec(a["Opening book value"]) : dec(a["Tax value"])) : dec(a.Cost),
       });
@@ -240,7 +254,9 @@ export const assetRollNode: CalcNode = {
       if (when === null) throw new Error(`asset_roll: ${project} (${version}) has no commissioning date`);
       if (when < first) throw new Error(`asset_roll: ${project} (${version}) is commissioned before FY${first}; list it in assets instead`);
       const c = classOf(r["Class group"], r["Asset class"], project);
-      const key = JSON.stringify([version, project, r["Class group"], r["Asset class"], r.Pool ?? null, when]);
+      const tax = taxTerms(r, c, `capex: ${project} (${version})`);
+      // Rows with different tax terms stay separate lines (CALC-AST-018).
+      const key = JSON.stringify([version, project, r["Class group"], r["Asset class"], r.Pool ?? null, when, tax.taxMethod, tax.taxRate.toString()]);
       const line = capex.get(key) ?? {
         version,
         asset: project,
@@ -258,8 +274,8 @@ export const assetRollNode: CalcNode = {
         wip: ZERO,
         disposedIn: null,
         revalued: c.revalued,
-        taxMethod: c.taxMethod,
-        taxRate: c.taxRate,
+        taxMethod: tax.taxMethod,
+        taxRate: tax.taxRate,
         taxOpening: ZERO,
         taxCost: ZERO,
       };
