@@ -75,14 +75,94 @@ table caption { text-align: left; color: var(--quiet); padding: 4px 8px; caption
 .controls label, .settings label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--quiet); }
 .controls label.check { flex-direction: row; align-items: center; align-self: flex-end; padding-bottom: 6px; }
 .settings label { margin-bottom: 10px; max-width: 320px; }
-.filters { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
-.chips { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
-.chips-label { font-size: 12px; color: var(--quiet); min-width: 90px; }
-.chip { padding: 2px 10px; border-radius: 12px; font-size: 12px; color: var(--quiet); }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.chip { padding: 4px 12px; border-radius: 14px; font-size: 13px; color: var(--quiet); white-space: nowrap; }
 .chip.on { background: var(--accent-tint); border-color: var(--accent); color: var(--ink); }
 .breadcrumb { margin: 4px 0 8px; font-size: 13px; }
 .chart { width: 100%; }
-.actions { display: flex; gap: 8px; margin-top: 8px; }
+.actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+
+/* Explorer: what to chart as a sentence, the filter bar, and pop-up pickers (GRA-FLT). */
+.sentence { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; color: var(--quiet); }
+.sentence label, .sentence-part { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.sentence select { max-width: 240px; }
+.segmented { display: inline-flex; border: 1px solid var(--edge); border-radius: 6px; overflow: hidden; }
+.segmented button { border: none; border-radius: 0; padding: 5px 10px; white-space: nowrap; }
+.segmented button + button { border-left: 1px solid var(--edge); }
+.segmented button.on { background: var(--accent-tint); color: var(--ink); }
+.filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 4px; padding-top: 12px; border-top: 1px solid var(--soft); }
+.filter-bar-label { font-size: 12px; color: var(--quiet); margin-right: 2px; }
+.pill { border-radius: 16px; padding: 4px 12px; font-size: 13px; white-space: nowrap; max-width: 340px; overflow: hidden; text-overflow: ellipsis; }
+.pill .pill-label { color: var(--quiet); }
+.pill.on { background: var(--accent-tint); border-color: var(--accent); }
+.pill.open, .tool.open { outline: 2px solid var(--accent); outline-offset: 1px; }
+.reset { font-size: 13px; }
+.pop-wrap { position: relative; display: inline-block; }
+.pop-back { position: fixed; inset: 0; z-index: 20; }
+.pop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 21; width: 320px; max-height: 70vh; display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(34,35,38,0.14); overflow: auto; font-size: 13px; color: var(--ink-2); }
+.pop.wide { width: 440px; }
+.chart-tools .pop { left: auto; right: 0; width: 380px; }
+.pop.menu-pop { width: 220px; padding: 4px; }
+.pop-head { display: flex; align-items: center; gap: 8px; color: var(--ink); }
+.pop-head .group-by { display: inline-flex; gap: 6px; align-items: center; color: var(--quiet); font-weight: 400; }
+.pop-foot { display: flex; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid var(--soft); position: sticky; bottom: -12px; background: var(--card); padding-bottom: 2px; }
+.pop-search { display: flex; flex-direction: column; gap: 4px; }
+.pop-search input { width: 100%; }
+.pop-actions { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.pop-menu button { display: block; width: 100%; text-align: left; border: none; background: none; padding: 8px 10px; }
+.pop-menu button:hover:not(:disabled) { background: var(--bg); }
+.tick-list, .tree, .tree ul { list-style: none; margin: 0; padding: 0; }
+.tick-list li { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+.tick-list label, .tree-row label { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; cursor: pointer; }
+.tick-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tick-list .only { visibility: hidden; font-size: 12px; }
+.tick-list li:hover .only, .tick-list .only:focus { visibility: visible; }
+.tree-row { display: flex; align-items: center; gap: 4px; min-height: 30px; }
+.tree-row.group .tick-name { color: var(--ink); font-weight: 600; }
+.twisty { width: 20px; flex: none; border: none; background: none; padding: 0; color: var(--quiet); font-size: 11px; }
+.tree-count { color: var(--quiet); font-size: 12px; white-space: nowrap; }
+.chart-tools { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
+.tool { font-size: 13px; padding: 5px 10px; white-space: nowrap; }
+.options-summary { margin: 0; }
+.chart-options-body { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+
+/* Phone (GRA-FLT-005): chart first, then panels that fold; pickers open as sheets from the bottom. */
+.fold { border: 1px solid var(--line); border-radius: 8px; margin-top: 10px; background: var(--card); }
+.fold > summary { list-style: none; cursor: pointer; display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; min-height: 44px; justify-content: center; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold-title { color: var(--ink); font-weight: 600; }
+.fold-title::after { content: " ▸"; color: var(--quiet); font-weight: 400; }
+.fold[open] .fold-title::after { content: " ▾"; }
+.fold-sum { color: var(--quiet); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fold[open] > summary { border-bottom: 1px solid var(--soft); }
+.fold > .sentence, .fold > .filter-bar { padding: 12px 14px; margin: 0; border-top: none; }
+.badge-count { display: inline-block; padding: 0 7px; border-radius: 10px; background: var(--accent-tint); color: var(--accent); font-size: 12px; font-weight: 400; }
+.filter-bar.stacked { flex-direction: column; align-items: stretch; gap: 8px; }
+.filter-bar.stacked .pop-wrap { display: block; }
+.filter-bar.stacked .pill { display: flex; width: 100%; max-width: none; gap: 6px; align-items: center; border-radius: 6px; min-height: 44px; padding: 0 12px; font-size: 14px; }
+.filter-bar.stacked .pill .pill-value { flex: 1; text-align: right; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+@media (max-width: 699px) {
+  main { padding: 10px; }
+  .explorer { padding: 10px; }
+  .sentence { flex-direction: column; align-items: stretch; }
+  .sentence label, .sentence-part { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); white-space: normal; }
+  .sentence select { width: 100%; max-width: none; min-height: 40px; }
+  .segmented { display: flex; }
+  .segmented button { flex: 1; padding: 8px 4px; }
+  .chart-tools { display: grid; grid-template-columns: 1fr 1fr; }
+  .chart-tools .tool, .chart-tools .pop-wrap { width: 100%; min-height: 40px; }
+  .topbar { flex-wrap: wrap; padding: 8px 12px; }
+  .model-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60vw; }
+  .tab-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .tab-row.sub { flex-wrap: nowrap; }
+  .pop-back { background: rgba(34,35,38,0.35); }
+  .pop, .pop.wide, .chart-tools .pop, .pop.menu-pop { position: fixed; left: 0; right: 0; bottom: 0; top: auto; width: auto; max-height: 85vh; border-radius: 14px 14px 0 0; padding: 16px; font-size: 15px; }
+  .pop input[type="search"] { font-size: 16px; min-height: 44px; }
+  .tick-list li, .tree-row { min-height: 44px; }
+  .tick-list .only { visibility: visible; }
+  .pop-foot .primary { min-height: 44px; padding: 0 22px; }
+  .controls label { flex: 1 1 140px; }
+}
 
 .templates { columns: 2; padding-left: 18px; }
 .modal-back { position: fixed; inset: 0; background: rgba(34,35,38,0.35); display: flex; align-items: center; justify-content: center; }
@@ -93,13 +173,10 @@ table caption { text-align: left; color: var(--quiet); padding: 4px 8px; caption
 
 /* Chart options panel (C25) and Compare side by side. */
 .chart-pane { min-width: 0; }
-.chart-options { margin-bottom: 8px; font-size: 13px; }
-.chart-options > summary { cursor: pointer; color: var(--quiet); margin-bottom: 6px; }
-.chart-options-body { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 .chart-options-body label { display: inline-flex; gap: 4px; align-items: center; }
 .picker { position: relative; }
 .picker > summary { cursor: pointer; list-style: none; border: 1px solid var(--edge); border-radius: 4px; padding: 2px 8px; }
-.picker-list { position: absolute; z-index: 5; background: var(--card); border: 1px solid var(--edge); border-radius: 4px; padding: 6px 8px; display: flex; flex-direction: column; gap: 2px; max-height: 280px; overflow: auto; min-width: 180px; }
+.picker-list { position: relative; z-index: 5; background: var(--card); border: 1px solid var(--edge); border-radius: 4px; padding: 6px 8px; display: flex; flex-direction: column; gap: 2px; max-height: 280px; overflow: auto; min-width: 180px; }
 .picker-list label.locked { color: var(--quiet); }
 .years { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .year-slider { display: inline-flex; flex-direction: column; }

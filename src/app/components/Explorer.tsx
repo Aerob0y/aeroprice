@@ -15,6 +15,8 @@ import type { ChartImageSource } from "./Chart.js";
 import { applyView, besideSpec, isMoney, setBeside, setLinkYears, updateView, viewOf } from "../../graphing/options.js";
 import { ChartPane } from "./ChartOptions.js";
 import { DownloadImage, today } from "./DownloadImage.js";
+import { FilterBar, Popover, useWide } from "./FilterBar.js";
+import { chartSummary, compareChoice, filterDefs, filtersSummary, withCompareChoice, yearsSummary } from "../../graphing/filters.js";
 
 /** A number with thousands separators; an empty cell shows "–" so missing never looks like zero. */
 const fmt = (v: string | null) => (v === null ? "–" : Number(v).toLocaleString("en-NZ", { maximumFractionDigits: 2 }));
@@ -74,12 +76,6 @@ export function defaultSpec(table: Table, node: string, title: string): ChartSpe
     // Prices are rates: never stack them.
     type: node === "prices" || node === "periods" || rate ? "line" : "stacked",
   };
-}
-
-/** The spec with a baseline version set (or cleared); `baseline` is left out rather than undefined when cleared. */
-function withBaseline(spec: ChartSpec, baseline: string | undefined): ChartSpec {
-  const { baseline: _old, ...rest } = spec;
-  return baseline ? { ...rest, baseline } : rest;
 }
 
 /** The spec with the running total on or off; `cumulative` is left out when off, as in older saved charts. */
@@ -167,7 +163,14 @@ export function Explorer(props: {
   const facts = table.columns.filter((c) => c.role === "fact");
   const dims = table.columns.filter((c) => c.role === "dimension" || c.role === "attribute");
   const hierarchies = table.hierarchies ?? [];
-  const filterCols = dims.filter((d) => !hierarchies.some((h) => h.levels.includes(d.name)) || d.name === "Version");
+  const wide = useWide();
+  const defs = useMemo(
+    () =>
+      filterDefs(table, (col) => columnValues(table, col, options)).map((d) =>
+        table.columns.find((c) => c.name === d.column)?.type === "date" && props.yearEndMonth ? { ...d, label: `${d.label} (FY)` } : d,
+      ),
+    [table, props.yearEndMonth], // eslint-disable-line react-hooks/exhaustive-deps
+  );
 
   const { data, error, drill } = useMemo(() => {
     try {
@@ -231,9 +234,15 @@ export function Explorer(props: {
           ? (name) => set({ drill: { ...spec.drill!, path: [...spec.drill!.path.slice(0, drill.levels!.indexOf(drill.seriesColumn!)), name] } })
           : undefined
       }
+      inFilterBar={which === "main"}
+      tools={which === "main" ? tools : undefined}
       extra={
         which === "main" && (
           <>
+            <label>
+              <input type="checkbox" checked={!!spec.cumulative} onChange={(e) => onChange(withCumulative(spec, e.target.checked))} />
+              Cumulative
+            </label>
             <label>
               <input type="checkbox" checked={!!twin} onChange={(e) => onChange(setBeside(spec, e.target.checked))} />
               Compare side by side
@@ -255,105 +264,158 @@ export function Explorer(props: {
   const totalAlong = !rate && shownData?.aggregation?.acrossCategories !== false;
   const totalAcross = !rate && shownData?.aggregation?.acrossSeries !== false;
 
-  return (
-    <div className="explorer">
-      <div className="controls">
-        <label>
-          Measure
-          <select value={spec.measure} onChange={(e) => set({ measure: e.target.value })}>
-            {facts.map((f) => <option key={f.name}>{f.name}</option>)}
-          </select>
-        </label>
-        <label>
-          Across
-          <select value={spec.x} onChange={(e) => set({ x: e.target.value })}>
-            {dims.map((d) => <option key={d.name}>{d.name}</option>)}
-          </select>
-        </label>
-        <label>
-          Split by
-          <select
-            value={splitValue}
-            onChange={(e) => {
-              const v = e.target.value;
-              if (v.startsWith("h:")) set({ drill: { hierarchy: v.slice(2), path: [] }, series: null });
-              else set({ drill: null, series: v ? v.slice(2) : null });
-            }}
-          >
-            <option value="">Nothing (total)</option>
-            {hierarchies.map((h) => <option key={h.name} value={`h:${h.name}`}>{h.name} (drill down)</option>)}
-            {dims.map((d) => <option key={d.name} value={`d:${d.name}`}>{d.name}</option>)}
-          </select>
-        </label>
-        {versions.length > 1 && (
-          <label>
-            Baseline
-            <select value={spec.baseline ?? ""} onChange={(e) => onChange(withBaseline(spec, e.target.value || undefined))}>
-              <option value="">None</option>
-              {versions.map((v) => <option key={v}>{v}</option>)}
-            </select>
-          </label>
+  // Years: with FY across, the pill sets the chart's year range (GRA-OPT-005); otherwise it filters FY.
+  const mainView = viewOf(spec, "main");
+  const yearsCtl =
+    isYears && data && data.categories.length > 1
+      ? {
+          all: data.categories,
+          from: mainView.years?.from ?? data.categories[0]!,
+          to: mainView.years?.to ?? data.categories[data.categories.length - 1]!,
+          onChange: (f: string, t: string) => {
+            const all = data.categories;
+            onChange(updateView(spec, "main", { years: f === all[0] && t === all[all.length - 1] ? null : { from: f, to: t } }));
+          },
+        }
+      : null;
+  const narrowYears = yearsCtl && (yearsCtl.from !== yearsCtl.all[0] || yearsCtl.to !== yearsCtl.all[yearsCtl.all.length - 1]) ? yearsSummary(yearsCtl.from, yearsCtl.to) : null;
+  const setFilter = (column: string, sel: string[] | null) => {
+    const filters = { ...spec.filters };
+    if (sel === null) delete filters[column];
+    else filters[column] = sel;
+    set({ filters });
+  };
+  const resetFilters = () => {
+    // Keep the version: a chart always shows one, and the default spec chose it.
+    const filters = spec.filters.Version ? { Version: spec.filters.Version } : {};
+    onChange(yearsCtl ? updateView({ ...spec, filters }, "main", { years: null }) : { ...spec, filters });
+  };
+  const tools = (
+    <>
+      <button className="tool" onClick={() => setShowTable(!showTable)} aria-pressed={showTable}>Numbers</button>
+      <Popover className="tool" label={<>Download <span aria-hidden="true">▾</span></>} panelClass="menu-pop">
+        {(close) => (
+          <div className="pop-menu">
+            <button disabled={!data} onClick={() => { setShowImage(true); close(); }}>Image (PNG or SVG)…</button>
+            <button disabled={!data} onClick={() => { if (data) download(fileName("csv"), toCsv(shownData!, spec.x), "text/csv"); close(); }}>Data (CSV)</button>
+          </div>
         )}
-        {distinct(table, "Version").length > 1 && (
-          <label>
-            Show
-            <select value={spec.compare?.baseline ?? ""} onChange={(e) => set({ compare: e.target.value ? { baseline: e.target.value, mode: "difference" } : null })}>
-              <option value="">Levels</option>
-              {distinct(table, "Version").map((v) => <option key={v} value={v}>Change from {v}</option>)}
-            </select>
-          </label>
-        )}
-        <label>
-          Chart
-          <select value={spec.type} onChange={(e) => set({ type: e.target.value as ChartSpec["type"] })}>
-            <option value="stacked">Stacked bars</option>
-            <option value="bar">Side-by-side bars</option>
-            <option value="line">Lines</option>
-            <option value="area">Stacked area</option>
-          </select>
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={!!spec.cumulative} onChange={(e) => onChange(withCumulative(spec, e.target.checked))} />
-          Cumulative
-        </label>
-      </div>
-
-      <div className="filters">
-        {filterCols.map((d) => (
-          <FilterChips
-            key={d.name}
-            name={d.type === "date" && props.yearEndMonth ? `${d.name} (FY)` : d.name}
-            values={columnValues(table, d.name, options)}
-            selected={spec.filters[d.name] ?? null}
-            onChange={(sel) => {
-              const filters = { ...spec.filters };
-              if (sel === null) delete filters[d.name];
-              else filters[d.name] = sel;
-              set({ filters });
-            }}
-          />
-        ))}
-      </div>
-
-      {spec.drill && drill && (
-        <div className="breadcrumb">
-          <button className="link" onClick={() => set({ drill: { ...spec.drill!, path: [] } })}>All {spec.drill.hierarchy}</button>
-          {spec.drill.path.map((m, i) => (
-            <span key={i}>
-              {" › "}
-              <button className="link" onClick={() => set({ drill: { ...spec.drill!, path: spec.drill!.path.slice(0, i + 1) } })}>{m}</button>
-            </span>
+      </Popover>
+      {props.onSave && <button className="tool primary" onClick={() => props.onSave!(spec)}>Save chart</button>}
+    </>
+  );
+  const chartTypes: [ChartSpec["type"], string, string][] = [["stacked", "Stacked", "Stacked bars"], ["bar", "Bars", "Side-by-side bars"], ["line", "Lines", "Lines"], ["area", "Area", "Stacked area"]];
+  // What to chart, read as a sentence (GRA-FLT-004): Show <measure> by <x> split by <split> as <type> compared with <...>.
+  const sentence = (
+    <div className="sentence">
+      <label>
+        <span>Show</span>
+        <select value={spec.measure} onChange={(e) => set({ measure: e.target.value })}>
+          {facts.map((f) => <option key={f.name}>{f.name}</option>)}
+        </select>
+      </label>
+      <label>
+        <span>by</span>
+        <select value={spec.x} onChange={(e) => set({ x: e.target.value })}>
+          {dims.map((d) => <option key={d.name}>{d.name}</option>)}
+        </select>
+      </label>
+      <label>
+        <span>split by</span>
+        <select
+          value={splitValue}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (v.startsWith("h:")) set({ drill: { hierarchy: v.slice(2), path: [] }, series: null });
+            else set({ drill: null, series: v ? v.slice(2) : null });
+          }}
+        >
+          <option value="">Nothing (total)</option>
+          {hierarchies.map((h) => <option key={h.name} value={`h:${h.name}`}>{h.name} (drill down)</option>)}
+          {dims.map((d) => <option key={d.name} value={`d:${d.name}`}>{d.name}</option>)}
+        </select>
+      </label>
+      <div className="sentence-part">
+        <span>as</span>
+        <div className="segmented" role="group" aria-label="Chart type">
+          {chartTypes.map(([t, short, long]) => (
+            <button key={t} title={long} aria-pressed={spec.type === t} className={spec.type === t ? "on" : undefined} onClick={() => set({ type: t })}>{short}</button>
           ))}
-          <span className="hint">{drill.atBottom ? " · lowest level" : " · click a bar to drill down"}</span>
         </div>
+      </div>
+      {versions.length > 1 && (
+        <label>
+          <span>compared with</span>
+          <select value={compareChoice(spec)} onChange={(e) => onChange(withCompareChoice(spec, e.target.value))}>
+            <option value="">Nothing</option>
+            <optgroup label="Draw as a dashed line">
+              {versions.map((v) => <option key={`l${v}`} value={`line:${v}`}>{v} (dashed line)</option>)}
+            </optgroup>
+            <optgroup label="Show the change from">
+              {versions.map((v) => <option key={`c${v}`} value={`change:${v}`}>Change from {v}</option>)}
+            </optgroup>
+          </select>
+        </label>
       )}
-
+    </div>
+  );
+  const filterBar = (
+    <FilterBar table={table} defs={defs} filters={spec.filters} onFilter={setFilter} years={yearsCtl} onReset={resetFilters} stacked={!wide} />
+  );
+  const fsum = filtersSummary(defs, spec, narrowYears);
+  const breadcrumb = spec.drill && drill && (
+    <div className="breadcrumb">
+      <button className="link" onClick={() => set({ drill: { ...spec.drill!, path: [] } })}>All {spec.drill.hierarchy}</button>
+      {spec.drill.path.map((m, i) => (
+        <span key={i}>
+          {" › "}
+          <button className="link" onClick={() => set({ drill: { ...spec.drill!, path: spec.drill!.path.slice(0, i + 1) } })}>{m}</button>
+        </span>
+      ))}
+      <span className="hint">{drill.atBottom ? " · lowest level" : " · click a bar to drill down"}</span>
+    </div>
+  );
+  const charts = (
+    <>
       {error && <div className="issue error">{error}</div>}
       <div className={twin ? "compare-grid" : undefined}>
         {data && shown && pane("main", data, spec, shown)}
         {twinData?.error && <div className="issue error">{twinData.error}</div>}
         {twin && twinData?.data && twinShown && pane("beside", twinData.data, twin, twinShown)}
       </div>
+    </>
+  );
+
+  return (
+    <div className={wide ? "explorer" : "explorer phone"}>
+      {wide ? (
+        <>
+          {sentence}
+          {filterBar}
+          {breadcrumb}
+          {charts}
+        </>
+      ) : (
+        <>
+          {/* Phone (GRA-FLT-005): the chart first, then the settings as panels that open and close. */}
+          {breadcrumb}
+          {charts}
+          <details className="fold">
+            <summary>
+              <span className="fold-title">Chart</span>
+              <span className="fold-sum">{chartSummary(spec)}</span>
+            </summary>
+            {sentence}
+          </details>
+          <details className="fold">
+            <summary>
+              <span className="fold-title">Filters {fsum.count > 0 && <span className="badge-count">{fsum.count}</span>}</span>
+              <span className="fold-sum">{fsum.text}</span>
+            </summary>
+            {filterBar}
+          </details>
+        </>
+      )}
 
       {data?.allYears && (
         <p className="all-years hint">
@@ -361,13 +423,6 @@ export function Explorer(props: {
           {data.series.map((s, i) => (data.allYears![i] === null ? null : `${s.name} ${fmtIn(data.unit)(data.allYears![i]!)}`)).filter(Boolean).join(" · ")}
         </p>
       )}
-
-      <div className="actions">
-        <button disabled={!data} onClick={() => setShowImage(!showImage)}>Download image</button>
-        <button disabled={!data} onClick={() => data && download(fileName("csv"), toCsv(shownData!, spec.x), "text/csv")}>Download data (CSV)</button>
-        <button onClick={() => setShowTable(!showTable)}>{showTable ? "Hide numbers" : "Show numbers"}</button>
-        {props.onSave && <button onClick={() => props.onSave!(spec)}>Save chart to model</button>}
-      </div>
 
       {showImage && data && (
         <DownloadImage source={imageSource} fileName={fileName("x").replace(/\.x$/, "")} sourceNote={props.sourceNote ?? "aeroprice"} onClose={() => setShowImage(false)} />
@@ -413,31 +468,6 @@ export function Explorer(props: {
           </table>
         </div>
       )}
-    </div>
-  );
-}
-
-function FilterChips(props: { name: string; values: string[]; selected: string[] | null; onChange: (sel: string[] | null) => void }) {
-  const { name, values, selected } = props;
-  if (values.length < 2 && name !== "Version") return null;
-  const isOn = (v: string) => selected === null || selected.includes(v);
-  return (
-    <div className="chips">
-      <span className="chips-label">{name}</span>
-      {values.map((v) => (
-        <button
-          key={v}
-          className={isOn(v) ? "chip on" : "chip"}
-          onClick={() => {
-            const cur = selected ?? values;
-            const next = cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v];
-            props.onChange(next.length === values.length ? null : next);
-          }}
-        >
-          {v}
-        </button>
-      ))}
-      {selected !== null && <button className="link" onClick={() => props.onChange(null)}>all</button>}
     </div>
   );
 }
