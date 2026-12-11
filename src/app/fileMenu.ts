@@ -3,6 +3,7 @@
  * demonstration model; everything else that used to sit on the Start page (empty model, open, save, templates) is in
  * the File menu on the top bar. Pure, so the menu and the first page can be tested without a browser.
  */
+import { canReload, recentLabel, type RecentFiles } from "./recentFile.js";
 import { BUNDLED_AIRPORTS, type BundledAirport } from "./southlake.js";
 
 export type FileAction =
@@ -40,4 +41,15 @@ export const LANDING_DEMOS = BUNDLED_AIRPORTS.map((a) => ({ id: a.id, label: a.n
  */
 export function opensOnLanding(addressTab: string | null | undefined): boolean {
   return !addressTab || addressTab === "start";
+}
+
+/**
+ * What the landing page offers first (UI-LAST-001): the last saved model opened in this browser, if there is one,
+ * else the demonstration models. `reload` says whether the browser kept a handle, so the file needs no picking.
+ */
+export type LandingOffer = { kind: "last"; label: string; reload: boolean } | { kind: "demos" };
+
+export function landingOffer(lastModel: RecentFiles | undefined): LandingOffer {
+  const label = recentLabel(lastModel);
+  return label ? { kind: "last", label, reload: canReload(lastModel) } : { kind: "demos" };
 }

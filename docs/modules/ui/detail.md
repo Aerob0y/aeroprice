@@ -30,3 +30,7 @@ Choices made where an issue left room for more than one reading. Each is listed 
   re-reads the file from disk after the browser's read-permission prompt. In Firefox and Safari, which have no such
   handle, the name is shown as a reminder of which file to pick. A saved model still needs its password.
 - **No cookies:** nothing is sent to a server, so cookies would add nothing.
+- **Landing page opens the last model first:** once a saved model has been opened in this browser, the landing page's
+  one button is "Open <file>", which goes straight to the password box (Chrome, Edge) or to the file picker with the
+  name as a reminder (Firefox, Safari). The demonstration drop-down shows only before any model has been opened; the
+  demos stay in the File menu. "Opened" means a .aero file was picked in the Open dialog.
