@@ -5,7 +5,8 @@
  *
  *   Return on capital = WACC x opening asset value
  *   Interest          = Leverage x Cost of debt x opening asset value (0 if not given)
- *   Tax               = Tax rate / (1 - Tax rate) x (Return on capital - Revaluation - Interest), not below 0
+ *   Tax               = Tax rate / (1 - Tax rate) x (B - Tax loss used), not below 0, where
+ *                       B = Return on capital - Revaluation - Interest + Depreciation - Tax depreciation
  *   Revenue requirement = Opex + Depreciation - Revaluation + Return on capital + Tax - Other revenue
  *
  * Other revenue (the `other_revenue` dataset, allocated like costs) is regulated revenue that is not
@@ -13,8 +14,9 @@
  * the charges alone would without it, so taxable income and the tax block are unchanged (equivalently,
  * the after-tax requirement falls by Other revenue x (1 - tax rate)).
  *
- * Tax assumes tax depreciation equals the depreciation above and no losses
- * carried forward; both are simplifications to revisit.
+ * Tax depreciation comes from the asset roll (CALC-AST-016; equal to depreciation unless the class
+ * sets a tax method). A year with B below zero adds -B to the end point's tax losses; later years use
+ * losses up to their B before tax is charged (CALC-BB-003). Losses are kept per version and end point.
  */
 import type { CalcNode } from "../../contracts/node.js";
 import type { Table } from "../../contracts/table.js";
@@ -26,14 +28,14 @@ import { inputNodeId } from "./inputs.js";
 
 export const BUILDING_BLOCKS = "building_blocks";
 const ZERO = new Decimal(0);
-const PARTS = ["Opex", "Opening asset value", "Depreciation", "Revaluation", "Closing asset value", "Other revenue", "Opening gross asset value"] as const;
+const PARTS = ["Opex", "Opening asset value", "Depreciation", "Revaluation", "Closing asset value", "Other revenue", "Opening gross asset value", "Tax depreciation"] as const;
 type Part = (typeof PARTS)[number];
 
 /** Building blocks, netting off other revenue when the `other_revenue` dataset is loaded. */
 export function buildingBlocks(otherRevenue: boolean): CalcNode {
   return {
     id: BUILDING_BLOCKS,
-    version: 3,
+    version: 4,
     reads: { datasets: [], settings: [], nodes: [allocatedId("opex"), allocatedId(ASSET_ROLL), inputNodeId("parameters"), "timegrid", ...(otherRevenue ? [allocatedId("other_revenue")] : [])] },
     run({ nodes }) {
       const params = parameterLookup(nodes[inputNodeId("parameters")]!);
@@ -54,8 +56,11 @@ export function buildingBlocks(otherRevenue: boolean): CalcNode {
         add(r.Version, r.FY, r["End point"], "Revaluation", r.Revaluation);
         add(r.Version, r.FY, r["End point"], "Closing asset value", r.Closing);
         add(r.Version, r.FY, r["End point"], "Opening gross asset value", r["Opening gross"]);
+        add(r.Version, r.FY, r["End point"], "Tax depreciation", r["Tax depreciation"] ?? r.Depreciation);
       }
       const rows: Table["rows"] = [];
+      /** Tax losses carried forward per version and end point; keys sort by version, then year. */
+      const losses = new Map<string, Decimal>();
       for (const key of [...sums.keys()].sort()) {
         const [version, fy, end] = JSON.parse(key) as [string, string, string];
         const s = sums.get(key)!;
@@ -65,7 +70,13 @@ export function buildingBlocks(otherRevenue: boolean): CalcNode {
         const costOfDebt = params.get(version, fy, "Cost of debt") ?? ZERO;
         const roc = wacc.times(s["Opening asset value"]);
         const interest = leverage.times(costOfDebt).times(s["Opening asset value"]);
-        const taxable = Decimal.max(ZERO, roc.minus(s.Revaluation).minus(interest));
+        const lossKey = JSON.stringify([version, end]);
+        const lossIn = losses.get(lossKey) ?? ZERO;
+        const before = roc.minus(s.Revaluation).minus(interest).plus(s.Depreciation).minus(s["Tax depreciation"]);
+        const lossUsed = Decimal.min(lossIn, Decimal.max(ZERO, before));
+        const lossOut = lossIn.minus(lossUsed).plus(Decimal.max(ZERO, before.negated()));
+        losses.set(lossKey, lossOut);
+        const taxable = Decimal.max(ZERO, before.minus(lossUsed));
         const tax = taxRate.isZero() ? ZERO : taxRate.dividedBy(new Decimal(1).minus(taxRate)).times(taxable);
         const requirement = s.Opex.plus(s.Depreciation).minus(s.Revaluation).plus(roc).plus(tax).minus(s["Other revenue"]);
         rows.push({
@@ -83,6 +94,9 @@ export function buildingBlocks(otherRevenue: boolean): CalcNode {
           Interest: interest.toString(),
           "Other revenue": s["Other revenue"].negated().toString(),
           "Opening gross asset value": s["Opening gross asset value"].toString(),
+          "Tax depreciation": s["Tax depreciation"].toString(),
+          "Tax loss used": lossUsed.toString(),
+          "Tax losses carried forward": lossOut.toString(),
         });
       }
       const money = (name: string) => ({ name, role: "fact" as const, type: "decimal" as const, unit: "$000" });
@@ -92,7 +106,7 @@ export function buildingBlocks(otherRevenue: boolean): CalcNode {
           { name: "Version", role: "dimension", type: "string" },
           { name: "FY", role: "dimension", type: "string" },
           { name: "End point", role: "dimension", type: "string" },
-          ...["Revenue requirement", "Opex", "Depreciation", "Revaluation", "Return on capital", "Tax", "Opening asset value", "Closing asset value", "Interest", "Other revenue", "Opening gross asset value"].map(money),
+          ...["Revenue requirement", "Opex", "Depreciation", "Revaluation", "Return on capital", "Tax", "Opening asset value", "Closing asset value", "Interest", "Other revenue", "Opening gross asset value", "Tax depreciation", "Tax loss used", "Tax losses carried forward"].map(money),
         ],
         rows,
       };

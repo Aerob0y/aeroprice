@@ -24,6 +24,14 @@
  *     asset's Cost (its opening book value if Cost is blank), capex from the year after
  *     it is commissioned, plus revaluations to date; a disposed asset leaves after its
  *     disposal year. Used by development-charge price profiles (CALC-PRC-009).
+ *   - Tax depreciation (CALC-AST-016): optional asset_classes columns "Tax method"
+ *     ("Straight line", "Diminishing value" or "None") and "Tax rate" (a share a year).
+ *     Blank method: tax depreciation equals the depreciation above. Otherwise the line
+ *     keeps its own tax value: an existing asset's "Tax value" (its opening book value
+ *     when blank), capex at cost (without any
+ *     capitalised WIP return), never revalued; depreciated from the same year and
+ *     fraction as above at rate x value (diminishing) or rate x cost (straight line,
+ *     cost = Cost, else the opening tax value), never below zero; it leaves on disposal.
  *   - Work in progress (CALC-AST-015): with the undated parameter "WIP return" = 1, each
  *     capex spend earns its holding cost at the WACC from the middle of the year it is
  *     spent to the end of its commissioning year, and that cost is capitalised into the
@@ -72,7 +80,17 @@ interface Line {
   wip: Decimal;
   disposedIn: number | null;
   revalued: boolean;
+  /** Tax method; null = tax depreciation equals book depreciation. */
+  taxMethod: TaxMethod | null;
+  taxRate: Decimal;
+  /** Opening tax value (existing assets) and cost for straight-line tax depreciation. */
+  taxOpening: Decimal;
+  taxCost: Decimal;
 }
+
+/** Values of the optional asset_classes column "Tax method" (blank = as book depreciation). */
+export const TAX_METHODS = ["Straight line", "Diminishing value", "None"] as const;
+export type TaxMethod = (typeof TAX_METHODS)[number];
 
 /**
  * Whether revaluation applies to a pool in a version and year (spec CALC-AST-007): parameter
@@ -86,6 +104,7 @@ export function revaluationApplies(params: Parameters, version: string, fy: stri
   throw new Error(`parameters: ${name} for ${version}, ${fy} must be 1 (revalue) or 0 (do not revalue), got ${v.toString()}`);
 }
 
+const blank = (v: unknown) => v === null || v === undefined || v === "";
 /**
  * Whether a version capitalises a return on work in progress (spec CALC-AST-015): the undated parameter
  * "WIP return", 1 = on, 0 or no row = off. A dated row, or any other value, is an error.
@@ -122,7 +141,7 @@ const dec = (v: unknown) => (v === null || v === undefined || v === "" ? ZERO : 
 
 export const assetRollNode: CalcNode = {
   id: ASSET_ROLL,
-  version: 7,
+  version: 8,
   reads: {
     datasets: [],
     settings: ["firstFY", "lastFY", "yearEndMonth", "firstYearDepreciation"],
@@ -142,13 +161,25 @@ export const assetRollNode: CalcNode = {
         throw new Error(`parameters: ${String(p.Parameter)} (${String(p.Version)}, ${String(p.FY)}) must be undated; asset profile options apply to every year`);
       }
     }
-    const classes = new Map<string, { life: number | null; depreciates: boolean; revalued: boolean }>();
+    const classes = new Map<string, { life: number | null; depreciates: boolean; revalued: boolean; taxMethod: TaxMethod | null; taxRate: Decimal }>();
     for (const c of nodes[inputNodeId("asset_classes")]!.rows) {
       const life = c["Life years"] === null || c["Life years"] === undefined ? null : Number(c["Life years"]);
+      const name = `${String(c["Class group"])} / ${String(c["Asset class"])}`;
+      const rawMethod = c["Tax method"] === null || c["Tax method"] === undefined ? "" : String(c["Tax method"]).trim();
+      if (rawMethod !== "" && !TAX_METHODS.includes(rawMethod as TaxMethod)) {
+        throw new Error(`asset_classes: ${name} has Tax method ${rawMethod}; use ${TAX_METHODS.join(", ")} or leave it blank`);
+      }
+      const taxMethod = rawMethod === "" ? null : (rawMethod as TaxMethod);
+      const taxRate = taxMethod === null || taxMethod === "None" ? ZERO : dec(c["Tax rate"]);
+      if (taxMethod !== null && taxMethod !== "None" && (c["Tax rate"] === null || c["Tax rate"] === undefined || c["Tax rate"] === "" || taxRate.isNegative() || taxRate.gt(ONE))) {
+        throw new Error(`asset_classes: ${name} needs a Tax rate between 0 and 1 for ${taxMethod}`);
+      }
       classes.set(JSON.stringify([c["Class group"], c["Asset class"]]), {
         life,
         depreciates: String(c.Method ?? "") !== "None" && life !== null,
         revalued: String(c.Revalued ?? "").toUpperCase() === "Y",
+        taxMethod,
+        taxRate,
       });
     }
     const classOf = (group: unknown, cls: unknown, who: string) => {
@@ -180,6 +211,10 @@ export const assetRollNode: CalcNode = {
         wip: ZERO,
         disposedIn: fyOf(a["Disposal date"]),
         revalued: c.revalued,
+        taxMethod: c.taxMethod,
+        taxRate: c.taxRate,
+        taxOpening: blank(a["Tax value"]) ? dec(a["Opening book value"]) : dec(a["Tax value"]),
+        taxCost: blank(a.Cost) ? (blank(a["Tax value"]) ? dec(a["Opening book value"]) : dec(a["Tax value"])) : dec(a.Cost),
       });
     }
     // Capex: add up spend by version, project, class, pool and commissioning year.
@@ -211,11 +246,16 @@ export const assetRollNode: CalcNode = {
         wip: ZERO,
         disposedIn: null,
         revalued: c.revalued,
+        taxMethod: c.taxMethod,
+        taxRate: c.taxRate,
+        taxOpening: ZERO,
+        taxCost: ZERO,
       };
       const amount = dec(r.Amount);
       const holding = wipOn.get(version) ? holdingCost(params, version, amount, r.FY, when, first) : ZERO;
       line.added = line.added.plus(amount).plus(holding);
       line.wip = line.wip.plus(holding);
+      line.taxCost = line.taxCost.plus(amount);
       capex.set(key, line);
     }
 
@@ -243,6 +283,7 @@ export const assetRollNode: CalcNode = {
         let fixed: { charge: Decimal; index: Decimal } | null = null;
         const inScope = opts.profile !== "Straight" && (l.source === "Capital plan" || opts.existing);
         let gross = l.gross;
+        let taxOpening = l.taxOpening;
         for (let fy = first; fy <= last; fy++) {
           if (l.disposedIn !== null && fy > l.disposedIn) break;
           const additions = fy === l.addedIn ? l.added : ZERO;
@@ -282,7 +323,23 @@ export const assetRollNode: CalcNode = {
           let slClosing = slOpening.plus(additions).plus(slRevaluation).minus(slDepreciation);
           if (fy === l.disposedIn) slClosing = ZERO;
           const carried = closing.minus(slClosing);
-          if (!(opening.isZero() && additions.isZero() && closing.isZero() && disposals.isZero() && carried.isZero() && gross.isZero())) {
+          // Tax depreciation (CALC-AST-016): as book when the class has no tax method.
+          let taxDepreciation = depreciation;
+          let taxClosing = closing;
+          if (l.taxMethod !== null) {
+            taxDepreciation = ZERO;
+            // Capex enters at cost: a capitalised WIP return (CALC-AST-015) is notional, not deductible.
+            const taxAdditions = fy === l.addedIn ? additions.minus(l.wip) : additions;
+            const base = taxOpening.plus(taxAdditions);
+            if (l.taxMethod !== "None" && fy >= l.lifeFrom) {
+              const years = fy === l.lifeFrom ? l.firstFraction : ONE;
+              const counted = fy === l.addedIn ? taxAdditions : ZERO;
+              const due = l.taxMethod === "Diminishing value" ? taxOpening.plus(counted).times(l.taxRate).times(years) : l.taxCost.times(l.taxRate).times(years);
+              taxDepreciation = Decimal.min(due, base);
+            }
+            taxClosing = fy === l.disposedIn ? ZERO : base.minus(taxDepreciation);
+          }
+          if (!(opening.isZero() && additions.isZero() && closing.isZero() && disposals.isZero() && carried.isZero() && gross.isZero() && taxOpening.isZero() && taxClosing.isZero())) {
             rows.push({
               Version: version,
               FY: fyLabel(fy),
@@ -299,12 +356,15 @@ export const assetRollNode: CalcNode = {
               Closing: closing.toString(),
               "Carried forward": carried.toString(),
               "Opening gross": gross.toString(),
+              "Tax depreciation": taxDepreciation.toString(),
+              "Tax closing": taxClosing.toString(),
               "Capitalised WIP return": (fy === l.addedIn ? l.wip : ZERO).toString(),
             });
           }
           opening = closing;
           slOpening = slClosing;
           gross = gross.plus(additions).plus(revaluation);
+          taxOpening = taxClosing;
         }
       }
     }
@@ -327,6 +387,8 @@ export const assetRollNode: CalcNode = {
         money("Disposals"),
         money("Carried forward"),
         money("Opening gross"),
+        money("Tax depreciation"),
+        money("Tax closing"),
         money("Capitalised WIP return"),
       ],
       rows,
