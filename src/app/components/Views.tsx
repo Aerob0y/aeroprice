@@ -47,7 +47,9 @@ export function withPeriodMarks(starts: { period: string; at: string }[]): Decor
           }
         : s,
     );
-    return { ...option, series } as Option;
+    // Room above the plot for the period names, so they never sit on the subtitle (GRA-PRICE-002).
+    const grid = option.grid as { top?: number } | undefined;
+    return { ...option, series, grid: { ...grid, top: Math.max(grid?.top ?? 0, 80) } } as Option;
   };
 }
 
@@ -57,7 +59,8 @@ export function withPeriodLabels(starts: { period: string; at: string }[], money
   return (option, data) => {
     const at = new Set(starts.map((s) => s.at));
     const primary = data.versions?.primary;
-    const series = seriesList(marks(option, data)).map((s, i) => {
+    const marked = marks(option, data);
+    const series = seriesList(marked).map((s, i) => {
       const own = data.series[i];
       if (!own || (own.version !== undefined && own.version !== primary)) return s;
       const values = s.data as (number | null)[];
@@ -66,7 +69,7 @@ export function withPeriodLabels(starts: { period: string; at: string }[], money
         data: values.map((v, j) => (v !== null && at.has(data.categories[j]!) ? { value: v, label: { show: true, position: "top", formatter: () => money(v) } } : v)),
       };
     });
-    return { ...option, series } as Option;
+    return { ...marked, series } as Option;
   };
 }
 
@@ -582,7 +585,7 @@ function OpexPerPassenger({ results, pick }: { results: Results; pick: VersionPi
       data={data}
       error={error}
       type="line"
-      unit={`${pick.version} · priced opex · dashed: first-year dollars · right axis: priced opex in first-year $000`}
+      unit={`$ per passenger · ${pick.version} · priced opex · dashed: real, first-year dollars · right axis: priced opex in first-year $000`}
       decorate={decorate}
       fold={false}
       note="Real values divide by the CPI index, 1 in the first model year (calculation nodes cpi_index and opex_per_passenger)."
@@ -912,7 +915,8 @@ function poolSplitDecorate(priced: string[], routes: Map<string, { route: string
     const pricedNames = data.series.map((s) => s.name).filter((n) => priced.includes(n));
     const greyNames = data.series.map((s) => s.name).filter((n) => !priced.includes(n));
     const colourOf = (n: string) => (priced.includes(n) ? SERIES_COLOURS[pricedNames.indexOf(n) % SERIES_COLOURS.length]! : UNPRICED_GREYS[greyNames.indexOf(n) % UNPRICED_GREYS.length]!);
-    const series = seriesList(flipped).map((s) => ({ ...s, barMaxWidth: 28, itemStyle: { ...(s.itemStyle as object), color: colourOf(String(s.name)), opacity: 1 } }));
+    // Every bar adds to 100%, so no total is written beside it.
+    const series = seriesList(flipped).filter((s) => !(s.silent === true && String(s.name).startsWith("Total"))).map((s) => ({ ...s, barMaxWidth: 28, itemStyle: { ...(s.itemStyle as object), color: colourOf(String(s.name)), opacity: 1 } }));
     const tooltip = {
       trigger: "item",
       formatter: (p: { name?: string; seriesName?: string; value?: unknown }) => {
@@ -922,7 +926,7 @@ function poolSplitDecorate(priced: string[], routes: Map<string, { route: string
         return [`<b>${escapeHtml(pool)} → ${escapeHtml(end)}</b>: ${percent(Number(p.value ?? 0))}`, ...lines].join("<br/>");
       },
     };
-    return { ...flipped, series, tooltip, xAxis: { ...(flipped.xAxis as object), max: 1, axisLabel: { formatter: percent } } } as Option;
+    return { ...flipped, series, tooltip, xAxis: { ...(flipped.xAxis as object), max: 1, axisLabel: { formatter: percent, alignMaxLabel: "right" } } } as Option;
   };
 }
 
