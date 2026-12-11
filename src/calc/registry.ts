@@ -15,6 +15,7 @@ import { inputNodeId, inputNodes } from "./nodes/inputs.js";
 import { opexPerPassengerNode, opexShareNode } from "./nodes/opexMeasures.js";
 import { OPEX_FORECAST, opexForecastNode } from "./nodes/opexForecast.js";
 import { periodsNode } from "./nodes/periods.js";
+import { periodStepsNode } from "./nodes/periodSteps.js";
 import { priceBuildUpNode } from "./nodes/priceBuildUp.js";
 import { AGREED_PRICES, makePricePathNode, PRICE_PATHS } from "./nodes/pricePath.js";
 import { makePricesNode, PAST_PRICES } from "./nodes/prices.js";
@@ -63,7 +64,7 @@ export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[
       if (has(datasets.published_charges, "Published charge", "Charge")) nodes.push(publishedChargesNode);
       nodes.push(priceBuildUpNode, confirmationNode, comcomChecksNode);
       // Chart measures (#42, #48): average price per passenger, the CPI index and opex measures.
-      nodes.push(averagePriceNode, cpiIndexNode, opexShareNode, opexPerPassengerNode);
+      nodes.push(averagePriceNode, periodStepsNode, cpiIndexNode, opexShareNode, opexPerPassengerNode);
       // The price path reads the path targets and typed agreed prices only when those datasets are loaded.
       const loaded = (name: string, col: string) => has(datasets[name], col) && nodes.some((n) => n.id === inputNodeId(name));
       nodes.push(makePricePathNode({ paths: loaded(PRICE_PATHS, "Target"), agreed: loaded(AGREED_PRICES, "Charge") }));

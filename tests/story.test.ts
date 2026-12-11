@@ -7,7 +7,7 @@ import { Engine } from "../src/engine/engine.js";
 import { aggregate } from "../src/graphing/aggregate.js";
 import { distinctValues } from "../src/graphing/views.js";
 import { defaultSpec } from "../src/app/components/Explorer.js";
-import { exploreDatasets, nextStep, OVERVIEW, PRESET_NODE, presetSpec, previousStep, parseStoryTab, storyTab, topic, topicOf, TOPICS, upgradeTab, type PresetName } from "../src/app/story.js";
+import { defaultVersionPick, exploreDatasets, nextStep, OVERVIEW, PRESET_NODE, presetSpec, previousStep, parseStoryTab, storyTab, topic, topicOf, TOPICS, upgradeTab, type PresetName } from "../src/app/story.js";
 import { southlakeState } from "./southlake.js";
 
 const state = southlakeState();
@@ -100,5 +100,19 @@ describe("story steps", () => {
     expect(upgradeTab("views")).toBe("overview");
     expect(upgradeTab("charts")).toBe("keycharts");
     expect(upgradeTab("ds:prices")).toBe("ds:prices");
+  });
+});
+
+describe("version bar defaults", () => {
+  it("opens on the base case against the previous plan, else Base, else the first, with no comparison (covers UI-BASE-001)", () => {
+    const versions = (rows: [string, string][]) => ({ name: "versions", columns: [], rows: rows.map(([Version, Role]) => ({ Version, Parent: null, Role })) });
+    const marked = versions([["Old", "previous plan"], ["Main", "Base case"], ["Other", ""]]);
+    expect(defaultVersionPick(marked, ["Main", "Old", "Other"])).toEqual({ version: "Main", baseline: "Old" });
+    // a marked version with no results is passed over
+    expect(defaultVersionPick(marked, ["Main", "Other"])).toEqual({ version: "Main", baseline: null });
+    expect(defaultVersionPick(versions([]), ["A", "Base"])).toEqual({ version: "Base", baseline: null });
+    expect(defaultVersionPick(undefined, ["A", "B"])).toEqual({ version: "A", baseline: null });
+    // Southlake Regional marks Base
+    expect(defaultVersionPick(southlakeState().datasets.versions, ["Base", "Board", "High pax"])).toEqual({ version: "Base", baseline: null });
   });
 });
