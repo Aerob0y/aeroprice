@@ -1,7 +1,10 @@
 /** Running the model on a mixed state: one or more datasets taken from another version. */
 import { describe, expect, it } from "vitest";
 import { modelNodes } from "../src/calc/registry.js";
-import { mixState } from "../src/calc/versions.js";
+import { effectiveScenario, mixState } from "../src/calc/versions.js";
+import { compareVersions } from "../src/calc/nodes/comparison.js";
+import { AppState, applyEdit, emptyState, openAppState, toModelState } from "../src/state/app.js";
+import { saveAero } from "../src/storage/aero.js";
 import { mixLabel } from "../src/contracts/run.js";
 import type { ModelState } from "../src/contracts/state.js";
 import type { Table } from "../src/contracts/table.js";
@@ -81,7 +84,7 @@ describe("the state for a mix", () => {
     const s = mixState(state, { base: "Board", from: { traffic: "High pax" } }, "M");
     expect(s.datasets.versions!.rows).toEqual([{ Version: "M", Parent: null }]);
     expect(s.datasets.assets).toBe(state.datasets.assets);
-    expect(s.settings).toBe(state.settings);
+    expect(s.settings).toEqual({ ...state.settings, trafficVersion: "M" });
     for (const name of ["traffic", "capex", "opex", "parameters", "allocators"]) {
       const t = s.datasets[name]!;
       expect(t.columns).toEqual(state.datasets[name]!.columns);
@@ -132,4 +135,60 @@ describe("mixed runs in the engine worker", () => {
     await handle({ type: "mix", id: 6, channel: "bridge", model: state, mixes: [{ base: "Nope" }], nodes: ["prices"] });
     expect((messages.at(-1) as MixesMessage).error).toMatch(/Unknown version "Nope"/);
   }, 60_000);
+});
+
+
+describe("effective pricing scenarios", () => {
+  it("inherits saved conventions, then applies explicit run overrides (covers CALC-VER-008)", () => {
+    const chosen = { ...state, scenarios: {
+      Base: { pricing: { cashFlowTiming: "end-year" as const, priceEscalation: "Flat" as const } },
+      Board: { pricing: { priceEscalation: "CPI" as const } },
+    } };
+    const inherited = effectiveScenario(chosen, { base: "Board" });
+    expect(inherited.pricing.cashFlowTiming).toEqual({ value: "end-year", source: "Base" });
+    expect(inherited.pricing.priceEscalation).toEqual({ value: "CPI", source: "Board" });
+    expect(inherited.pricing.pricingPeriods).toEqual({ value: state.settings.pricingPeriods, source: "model settings" });
+    const override = effectiveScenario(chosen, { base: "Board", pricing: { cashFlowTiming: "days" } });
+    expect(override.pricing.cashFlowTiming).toEqual({ value: "days", source: "run override" });
+    expect(override.common).toEqual({ firstFY: state.settings.firstFY, lastFY: state.settings.lastFY, yearEndMonth: state.settings.yearEndMonth });
+  });
+
+  it("identifies a mixed traffic source and keeps legacy selectors compatible (covers CALC-VER-009, ENG-020)", () => {
+    const mix = { base: "Board", from: { traffic: "High pax" } };
+    const scenario = effectiveScenario(state, mix);
+    expect(scenario.datasets.traffic).toBe("High pax");
+    expect(scenario.datasets.capex).toBe("Board");
+    expect(scenario.datasets.assets).toBe("shared");
+    expect(scenario.pricing.cashFlowTiming).toEqual({ value: state.settings.cashFlowTiming, source: "model settings" });
+    const mixed = mixState(state, mix, "Mixed");
+    expect(mixed.settings.trafficVersion).toBe("Mixed");
+    expect(mixed.settings.firstFY).toBe(state.settings.firstFY);
+    expect(mixed.settings.yearEndMonth).toBe(state.settings.yearEndMonth);
+  });
+
+  it("evaluates and compares identical inputs under two pricing conventions (covers CALC-VER-010)", () => {
+    const a = runMix(engineFor(state), state, { base: "Board", label: "Board mid" }, mixState);
+    const b = runMix(engineFor(state), state, { base: "Board", label: "Board end", pricing: { cashFlowTiming: "end-year" } }, mixState);
+    expect(a.errors).toEqual({});
+    expect(b.errors).toEqual({});
+    expect(a.scenario.datasets).toEqual(b.scenario.datasets);
+    expect(a.scenario.datasets.traffic).toBe("Board");
+    expect(a.scenario.pricing.cashFlowTiming!.value).toBe("mid-year");
+    expect(b.scenario.pricing.cashFlowTiming!.value).toBe("end-year");
+    const prices = { ...a.results.prices!, rows: [...a.results.prices!.rows, ...b.results.prices!.rows] };
+    const blocks = { ...a.results.building_blocks!, rows: [...a.results.building_blocks!.rows, ...b.results.building_blocks!.rows] };
+    const compared = compareVersions(prices, blocks, [[b.label, a.label]]);
+    expect(compared.rows.some((r) => r.Measure === "Price" && r.Difference !== "0")).toBe(true);
+    expect(new Set(compared.rows.map((r) => r.Version))).toEqual(new Set(["Board end"]));
+  });
+
+  it("retains a saved scenario after reopening and resolves its same choices (covers CALC-VER-011)", async () => {
+    const saved = applyEdit(emptyState(), { kind: "setScenario", version: "Board", scenario: { pricing: { cashFlowTiming: "days" } } }, "2026-12-11T00:00:00Z");
+    const reopened = (await openAppState(await saveAero(saved, "password1", "test", 1000), "password1", "2026-12-11T00:00:01Z")).state;
+    const model = toModelState(reopened).model;
+    expect(model.scenarios?.Board?.pricing.cashFlowTiming).toBe("days");
+    const withData = { ...state, scenarios: model.scenarios };
+    expect(effectiveScenario(withData, { base: "Board" }).pricing.cashFlowTiming).toEqual({ value: "days", source: "Board" });
+    expect(AppState.parse({ ...saved, scenarios: undefined }).scenarios).toEqual({});
+  });
 });
