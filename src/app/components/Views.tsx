@@ -14,6 +14,7 @@ import { BACKGROUND_GREYS, INK, SERIES } from "../theme.js";
 import type { RunMix, MixedRun } from "../../contracts/run.js";
 import { averagePriceMeasure, BRIDGE_FALL, BRIDGE_RISE, BRIDGE_TOTAL, bridgeData, bridgeRuns, CAPEX_EFFECT, capexPaxData, capexPaxRuns, chargePriceMeasure, PASSENGER_EFFECT } from "../../graphing/bridge.js";
 import type { RunMixes } from "../useEngine.js";
+import { comparedVersions, comparisonYears, requirementBridgeData, sideBySide, TOTAL_REVENUE } from "../../graphing/scenarios.js";
 
 type Results = Readonly<Record<string, Table>>;
 type Option = echarts.EChartsOption;
@@ -269,7 +270,10 @@ const signedDollars = (v: number) => `${v > 0 ? "+" : v < 0 ? "-" : ""}$${Math.a
  * floats on an invisible base from the level before it to the level after it, rises and falls in their own colours,
  * with signed labels and no legend.
  */
-export const bridgeDecorate: Decorate = (option, data) => {
+export const bridgeDecorate: Decorate = (option, data) => waterfallDecorate(dollars, signedDollars)(option, data);
+
+/** A waterfall drawing with its own label formats (the C05 price bridge in $, the requirement bridge in $m). */
+export const waterfallDecorate = (total: (v: number) => string, step: (v: number) => string): Decorate => (option, data) => {
   const valueOf = (name: string, i: number) => {
     const v = data.series.find((s) => s.name === name)?.values[i];
     return v === null || v === undefined ? null : Number(v);
@@ -311,7 +315,7 @@ export const bridgeDecorate: Decorate = (option, data) => {
             color: DARK,
             formatter: (p: { dataIndex: number }) => {
               const v = valueOf(name, p.dataIndex);
-              return v === null ? "" : name === BRIDGE_TOTAL ? dollars(v) : signedDollars(v);
+              return v === null ? "" : name === BRIDGE_TOTAL ? total(v) : step(v);
             },
           },
         };
@@ -325,7 +329,7 @@ export const bridgeDecorate: Decorate = (option, data) => {
       trigger: "item",
       formatter: (p: { seriesName?: string; dataIndex: number; name?: string }) => {
         const v = valueOf(String(p.seriesName), p.dataIndex);
-        return v === null ? "" : `${escapeHtml(p.name ?? "")}: ${p.seriesName === BRIDGE_TOTAL ? dollars(v) : signedDollars(v)}`;
+        return v === null ? "" : `${escapeHtml(p.name ?? "")}: ${p.seriesName === BRIDGE_TOTAL ? total(v) : step(v)}`;
       },
     },
     xAxis: { ...(option.xAxis as object), axisLabel: { interval: 0, width: 110, overflow: "break" } },
@@ -1048,6 +1052,86 @@ function TrafficChange({ results, pick }: { results: Results; pick: VersionPick 
   );
 }
 
+// ---------------------------------------------------------------- Scenario comparison
+
+const millions = (v: number) => `$${(v / 1000).toLocaleString("en-NZ", { maximumFractionDigits: 1 })}m`;
+const ALL_YEARS = "";
+const signedPercent = (v: string | null) => (v === null ? "–" : `${Number(v) > 0 ? "+" : ""}${(Number(v) * 100).toFixed(1)}%`);
+const signedFmt = (v: string) => `${Number(v) > 0 ? "+" : ""}${fmt(v)}`;
+const csvCell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+
+/** Step 5 (issue #3): a version beside its base, from the `comparison` node; prices and revenue, then what moved the requirement. */
+function ScenarioComparison({ results, pick }: { results: Results; pick: VersionPick }) {
+  const table = results.comparison;
+  const pairs = useMemo(() => (table ? comparedVersions(table) : []), [table]);
+  const [chosenVersion, setVersion] = useState("");
+  const version = pairs.some((p) => p.version === chosenVersion) ? chosenVersion : ((pairs.find((p) => p.version === pick.version) ?? pairs[0])?.version ?? "");
+  const base = pairs.find((p) => p.version === version)?.base ?? "";
+  const years = useMemo(() => (table && version ? comparisonYears(table, version) : []), [table, version]);
+  const [chosenFy, setFy] = useState("");
+  const fy = years.includes(chosenFy) ? chosenFy : (years[0] ?? "");
+  const rows = useMemo(() => (table && version && fy ? sideBySide(table, version, fy) : []), [table, version, fy]);
+  const priced = useMemo(() => pricedEndPoints(results.prices), [results.prices]);
+  const [bridgeYear, setBridgeYear] = useState(ALL_YEARS);
+  const by = years.includes(bridgeYear) ? bridgeYear : ALL_YEARS;
+  const bridge = useBuilt(
+    () => (table && version ? requirementBridgeData(table, version, priced.length ? priced : null, by === ALL_YEARS ? null : [by]) : null),
+    [table, version, priced, by],
+  );
+  const decorate = useMemo(() => waterfallDecorate(millions, signedMillions), []);
+  if (!table) return null;
+  if (!pairs.length) return <section className="panel view"><p className="hint">No version has a priced base to compare with yet.</p></section>;
+  const exportCsv = () => {
+    const head = ["Measure", "Charge", "Unit", base, version, "Difference", "% difference"];
+    const body = rows.map((r) => [r.measure, r.item, r.unit, r.base, r.value, r.difference, r.percent ?? ""].map(csvCell).join(","));
+    download(`scenario comparison ${version} vs ${base} ${fy}.csv`, [head.map(csvCell).join(","), ...body].join("\n"));
+  };
+  return (
+    <>
+      <section className="panel view">
+        <div className="controls">
+          <Pick label="Version" value={version} options={pairs.map((p) => p.version)} onChange={setVersion} />
+          <Pick label="Year" value={fy} options={years} onChange={setFy} />
+        </div>
+        <p className="hint">{version} is compared with its base, {base}: its parent in versions, or the nearest priced ancestor.</p>
+        <div className="table-wrap">
+          <table className="numbers">
+            <thead>
+              <tr><th>Measure</th><th>Charge</th><th>Unit</th><th>{base}</th><th>{version}</th><th>Difference</th><th>% difference</th></tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={`${r.measure}:${r.item}`} style={r.item === TOTAL_REVENUE ? { fontWeight: 600 } : undefined}>
+                  <td>{r.measure}</td>
+                  <td>{r.item}</td>
+                  <td>{r.unit}</td>
+                  <td className="num">{fmt(r.base)}</td>
+                  <td className="num">{fmt(r.value)}</td>
+                  <td className="num">{signedFmt(r.difference)}</td>
+                  <td className="num">{signedPercent(r.percent)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="actions"><button onClick={exportCsv}>Export CSV</button></div>
+      </section>
+      <ViewCard
+        title="What moved the revenue requirement"
+        controls={<Pick label="Years" value={by} options={years} onChange={setBridgeYear} none="All years (sum)" />}
+        data={bridge.data}
+        error={bridge.error}
+        type="stacked"
+        x="Step"
+        unit={`$000 · ${base} to ${version} · ${priced.length ? "priced end points" : "all end points"} · ${by === ALL_YEARS ? "all years" : by}`}
+        decorate={decorate}
+        fold={false}
+        note="Each step is the change in one building block; the steps add exactly from the base's requirement to the version's. Revaluation and other revenue reduce the requirement."
+      />
+    </>
+  );
+}
+
 // ---------------------------------------------------------------- The tab
 
 export function ViewsTab({ results, runMixes, versioned = [] }: { results: Results; runMixes?: RunMixes; versioned?: string[] }) {
@@ -1069,6 +1153,8 @@ export function ViewsTab({ results, runMixes, versioned = [] }: { results: Resul
         </div>
         <p className="hint">The chosen version is solid; the baseline is dashed (lines) or faded (bars). Versions are compared, never added.</p>
       </section>
+      <h2>Scenario comparison</h2>
+      <ScenarioComparison results={results} pick={pick} />
       <h2>Prices</h2>
       <PricePath results={results} pick={pick} />
       <AveragePrice results={results} pick={pick} />

@@ -15,6 +15,8 @@ import { cpiIndexNode } from "../src/calc/nodes/cpiIndex.js";
 import { opexShareNode } from "../src/calc/nodes/opexMeasures.js";
 import { movedDecorate, textOn, withPeriodLabels, withPeriodMarks } from "../src/app/components/Views.js";
 import { southlakeState } from "./southlake.js";
+import { comparedVersions, comparisonYears, REQUIREMENT_STEPS, requirementBridgeData, sideBySide, TOTAL_REVENUE } from "../src/graphing/scenarios.js";
+import { BRIDGE_FALL, BRIDGE_RISE, BRIDGE_TOTAL } from "../src/graphing/bridge.js";
 
 const engine = (() => {
   const state = southlakeState();
@@ -500,5 +502,52 @@ describe("capex moved between versions (C14)", () => {
       ],
     };
     expect(bars(washupMovedData(t, "V", false)!)).toEqual([["Q", "-200"], ["P", "500"], [TOTAL, "900"]]);
+  });
+});
+
+describe("scenario comparison view", () => {
+  const comparison = result("comparison");
+
+  it("lists each charge's price and revenue beside its base, with a total revenue row (covers GRA-SCN-001)", () => {
+    expect(comparedVersions(comparison)).toEqual([
+      { version: "Board", base: "Base" },
+      { version: "High pax", base: "Base" },
+      { version: "Tilt -2%", base: "Base" },
+      { version: "Washup", base: "Board" },
+    ]);
+    const fy = comparisonYears(comparison, "High pax")[2]!;
+    const rows = sideBySide(comparison, "High pax", fy);
+    const node = comparison.rows.filter((r) => r.Version === "High pax" && r.FY === fy && (r.Measure === "Price" || r.Measure === "Revenue"));
+    expect(rows.length).toBe(node.length + 1);
+    for (const r of rows.filter((x) => x.item !== TOTAL_REVENUE)) {
+      const n = node.find((x) => x.Measure === r.measure && x.Item === r.item)!;
+      expect([r.base, r.value, r.difference]).toEqual([String(n["Base value"]), String(n.Value), String(n.Difference)]);
+    }
+    const total = rows.at(-1)!;
+    expect(total.item).toBe(TOTAL_REVENUE);
+    const revenue = (v: string) => sum(result("prices").rows.filter((r) => r.Version === v && r.FY === fy).map((r) => r.Revenue as string));
+    expect(new Decimal(total.value).minus(revenue("High pax")).abs().lte("1e-20")).toBe(true);
+    expect(new Decimal(total.base).minus(revenue("Base")).abs().lte("1e-20")).toBe(true);
+    expect(total.difference).toBe(new Decimal(total.value).minus(total.base).toString());
+  });
+
+  it("steps from the base's requirement to the version's, one block at a time, exactly (covers GRA-SCN-002)", () => {
+    const priced = pricedEndPoints(result("prices"));
+    for (const fys of [null, [comparisonYears(comparison, "Board")[3]!]]) {
+      const data = requirementBridgeData(comparison, "Board", priced, fys);
+      expect(data.categories).toEqual(["Base", ...REQUIREMENT_STEPS, "Board"]);
+      const steps = REQUIREMENT_STEPS.map((_, i) => valueAt(data, BRIDGE_RISE, data.categories[i + 1]!) ?? valueAt(data, BRIDGE_FALL, data.categories[i + 1]!));
+      const end = steps.reduce((t, v) => t.plus(v ?? "0"), new Decimal(valueAt(data, BRIDGE_TOTAL, "Base")!));
+      expect(end.minus(valueAt(data, BRIDGE_TOTAL, "Board")!).abs().lte("1e-20")).toBe(true);
+      const req = (col: string) => sum(comparison.rows.filter((r) => r.Version === "Board" && r.Measure === REQUIREMENT && priced.includes(String(r.Item)) && (fys === null || fys.includes(String(r.FY)))).map((r) => r[col] as string));
+      expect(req("Value").minus(valueAt(data, BRIDGE_TOTAL, "Board")!).abs().lte("1e-20")).toBe(true);
+      expect(req("Base value").minus(valueAt(data, BRIDGE_TOTAL, "Base")!).abs().lte("1e-20")).toBe(true);
+      expect(steps.some((v) => v !== null && v !== undefined && !new Decimal(v).isZero())).toBe(true);
+    }
+    // A change in other revenue is its own step, so the bridge still adds up.
+    const row = (Measure: string, Value: string, base: string) => ({ Version: "B", "Base version": "A", FY: "FY1", Measure, Item: "E", Unit: "$000", Value, "Base value": base, Difference: new Decimal(Value).minus(base).toString(), "% difference": null });
+    const toy: Table = { name: "comparison", columns: comparison.columns, rows: [row("Opex", "10", "8"), row("Other revenue", "-3", "-1"), row(REQUIREMENT, "7", "7")] };
+    const data = requirementBridgeData(toy, "B", null, null);
+    expect([valueAt(data, BRIDGE_RISE, "Opex"), valueAt(data, BRIDGE_FALL, "Other revenue"), valueAt(data, BRIDGE_TOTAL, "A"), valueAt(data, BRIDGE_TOTAL, "B")]).toEqual(["2", "-2", "7", "7"]);
   });
 });

@@ -10,8 +10,10 @@ flowchart LR
   S --> H[Undo history]
 ```
 
-Tabs: Start (dummy airport, open a saved file, templates), Key charts (ready-made views from the chart catalogue,
-see `../graphing/detail.md`), on the top row next to Start; then one tab per result (explore and chart), grouped in
+The app opens on a short landing page whose one choice is a demonstration model to load; a File menu on the top bar
+holds new, open, save, the demonstration models and templates. Once a model is loaded the tabs show: Home (the landing
+page), Key charts (ready-made views from the chart catalogue,
+see `../graphing/detail.md`), on the top row next to Home; then one tab per result (explore and chart), grouped in
 sections in the order the model flows: **Inputs** (Traffic, Opex, Capex, Assets, Asset classes, Parameters,
 Allocators), **Allocation** (Allocation, Opex allocated, Capex allocated, Charge volumes) and **Pricing** (asset base,
 building blocks, periods, prices, and any newer result); on the right, Data (upload, columns, hierarchies, issues, cell
