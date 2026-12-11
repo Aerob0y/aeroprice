@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ChartData, ChartSpec } from "../../contracts/chart.js";
 import type { Table } from "../../contracts/table.js";
 import { aggregate, drillState, naturalSort, toCsv } from "../../graphing/aggregate.js";
-import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, pricesInYearSpec, yearEndMonthOf, type CapexTiming, capexMovedData, FALL, MOVED_THRESHOLD, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, assetClassSpec, assetClassTable, assetRollData, averagePriceSpec, buildingBlocksData, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, capexProjectsData, capexTotalData, labelFits, largestProjectsData, MAJOR_PROJECT, distinctValues, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX_REAL, periodCallouts, periodStarts, pricedEndPoints, pricePathSpec, REQUIREMENT, type VersionPick } from "../../graphing/views.js";
+import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, pricesInYearSpec, yearEndMonthOf, type CapexTiming, capexMovedData, FALL, MOVED_THRESHOLD, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, assetClassSpec, assetClassTable, assetRollData, averagePriceSpec, buildingBlocksData, CASH_NET, cashFiguresCsv, cashFiguresData, revenueBilledSpec, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, capexProjectsData, capexTotalData, labelFits, largestProjectsData, MAJOR_PROJECT, distinctValues, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX_REAL, periodCallouts, periodStarts, pricedEndPoints, pricePathSpec, REQUIREMENT, type VersionPick } from "../../graphing/views.js";
 import { Chart, OTHER_COLOUR, SERIES_COLOURS } from "./Chart.js";
 import { BACKGROUND_GREYS, INK, SERIES } from "../theme.js";
 import type { RunMix, MixedRun } from "../../contracts/run.js";
@@ -503,6 +503,45 @@ function RequiredRevenue({ results, pick }: { results: Results; pick: VersionPic
       decorate={decorate}
       fold={false}
       note="The bars add up to the revenue requirement line in every year. Priced end points are those a charge recovers."
+    />
+  );
+}
+
+// ---------------------------------------------------------------- Revenue billed and cash figures (#62)
+
+/** Revenue billed by charge: price x volume for each charge, stacked, in the chosen version. */
+function RevenueBilled({ results, pick }: { results: Results; pick: VersionPick }) {
+  const spec = useMemo(() => revenueBilledSpec(pick), [pick]);
+  const { data, error } = useAggregate(results.prices, spec);
+  return (
+    <ViewCard
+      title="Revenue billed by charge"
+      data={data}
+      error={error}
+      type="stacked"
+      unit={`$000 · ${pick.version} · nominal`}
+      fold={false}
+      note="What the charges bill airlines each year: price times volume, every charge. Over a pricing period it recovers the revenue requirement in present value, not year by year."
+    />
+  );
+}
+
+/** Cash figures for the airport's own funding model: cash in and out of the priced business, and the net before financing. */
+function CashFigures({ results, pick }: { results: Results; pick: VersionPick }) {
+  const table = results.cash_figures;
+  const { data, error } = useBuilt(() => (table ? cashFiguresData(table, pick) : null), [table, pick]);
+  const decorate = useMemo(() => withLines([{ name: CASH_NET, colour: DARK }]), []);
+  return (
+    <ViewCard
+      title="Cash figures for the funding model"
+      data={data}
+      error={error}
+      type="stacked"
+      unit={`$000 · ${pick.version} · nominal · priced end points · cash out below zero`}
+      decorate={decorate}
+      fold={false}
+      extra={table && <div className="actions"><button onClick={() => download("cash figures, all versions.csv", cashFiguresCsv(table))}>Export cash figures, all versions (CSV)</button></div>}
+      note="Revenue billed, other revenue, opex, capex in the year it is spent and the tax allowance, for the priced (aeronautical) business. Funding and debt (borrowing, gearing, interest cover) are assessed outside aeroprice: use these figures in the airport's own funding model."
     />
   );
 }
@@ -1389,6 +1428,8 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], go }:
     case "poolPricedShare": return <AllocationStep {...p} which="share" />;
     case "poolCarries": return <AllocationStep {...p} which="carries" />;
     case "requiredRevenue": return <RequiredRevenue {...p} />;
+    case "revenueBilled": return <RevenueBilled {...p} />;
+    case "cashFigures": return <CashFigures {...p} />;
     case "parameters": {
       const table = results["input:parameters"];
       return table ? <ParametersView table={table} node="input:parameters" /> : <p className="hint">No parameters in this model.</p>;

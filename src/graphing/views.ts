@@ -122,6 +122,40 @@ export function buildingBlocksData(table: Table, pick: VersionPick, endPoints: s
   return combine(parts, "Building block");
 }
 
+/** Revenue billed by charge (#62): price x volume per charge from `prices`, stacked, for the chosen version only. */
+export function revenueBilledSpec(pick: VersionPick): ChartSpec {
+  return spec({ title: "Revenue billed by charge", node: "prices", measure: "Revenue", x: "FY", series: "Charge", type: "stacked", filters: { Version: [pick.version] } });
+}
+
+/** The cash in and out of `cash_figures`, in drawing order; outflows are drawn below zero. */
+export const CASH_IN = ["Revenue billed", "Other revenue"] as const;
+export const CASH_OUT = ["Opex", "Capex", "Tax"] as const;
+export const CASH_NET = "Cash before financing";
+
+/**
+ * Cash figures (#62) for the chosen version: revenue billed and other revenue above zero, opex, capex and tax below
+ * zero, and cash before financing (the bars' sum) as a line.
+ */
+export function cashFiguresData(table: Table, pick: VersionPick): ChartData {
+  const one = (measure: string) => aggregate(table, spec({ title: "Cash figures", node: table.name, measure, x: "FY", series: null, filters: { Version: [pick.version] } }));
+  const negate = (d: ChartData): ChartData => ({ ...d, series: d.series.map((x) => ({ ...x, values: x.values.map((v) => (v === null ? null : new Decimal(v).negated().toString())) })) });
+  return combine(
+    [...CASH_IN.map((m) => ({ name: m, data: one(m) })), ...CASH_OUT.map((m) => ({ name: m, data: negate(one(m)) })), { name: CASH_NET, data: one(CASH_NET) }],
+    "Cash figure",
+  );
+}
+
+/** Every version and year of `cash_figures` as one CSV (positive amounts, $000), for the airport's own funding model. */
+export function cashFiguresCsv(table: Table): string {
+  const cols = ["Version", "FY", ...CASH_IN, ...CASH_OUT, CASH_NET];
+  const esc = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+  const head = cols.map((c, i) => (i < 2 ? c : `${c} ($000)`)).map(esc).join(",");
+  const rows = [...table.rows]
+    .sort((a, b) => naturalSort(String(a.Version), String(b.Version)) || naturalSort(String(a.FY), String(b.FY)))
+    .map((r) => cols.map((c) => esc(r[c] === null || r[c] === undefined ? "" : String(r[c]))).join(","));
+  return [head, ...rows].join("\n") + "\n";
+}
+
 /** C09: opex by FY split by the cost structure (Division, then drill down), all opex or only priced opex. */
 export function opexSpec(pick: VersionPick, priced: string[] | null, path: string[]): ChartSpec {
   return spec({

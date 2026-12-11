@@ -44,6 +44,8 @@ export type ViewName =
   | "poolPricedShare"
   | "poolCarries"
   | "requiredRevenue"
+  | "revenueBilled"
+  | "cashFigures"
   | "parameters"
   | "pricePath"
   | "averagePrice"
@@ -136,10 +138,12 @@ export const TOPICS: readonly Topic[] = [
   {
     id: "revenue",
     name: "Revenue",
-    datasets: ["building_blocks", "input:other_revenue", "input:parameters", "cpi_index"],
+    datasets: ["building_blocks", "cash_figures", "input:other_revenue", "input:parameters", "cpi_index"],
     steps: [
       { short: "Revenue needed", question: "How much revenue does the airport need each year?", chart: view("requiredRevenue") },
       { short: "Return allowed", question: "What return is allowed, and what are the other rates?", chart: view("parameters") },
+      { short: "Revenue billed", question: "What will the charges bill each year?", chart: view("revenueBilled") },
+      { short: "Cash figures", question: "What cash figures does the funding model need?", chart: view("cashFigures") },
     ],
   },
   {
