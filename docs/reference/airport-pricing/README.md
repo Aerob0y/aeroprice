@@ -66,9 +66,11 @@ Each row is a behaviour seen at a real airport. "Mechanics" refers to sections o
 
 ## What I could not do, and what to check next
 
-- **Document copies.** PDFs are linked from sources.md, not stored in the repo.
+- **Document copies.** Most PDFs are linked from sources.md, not stored in the repo. The Commerce Commission's ID
+  templates (pricing and annual), ID determination, 2026 amendment and disclosure database are in
+  [../comcom/](../comcom/README.md).
 - **Not yet confirmed:** the final 2026 airport cost of capital IM amendment and the major-investment ID rules;
   final revised APPs; the Civil Aviation Act 2023 Part 7 section numbers; Sydney's movement cap and curfew detail;
   Queenstown's conditions of use; Western Sydney's charges; ACCC Appendix A (line-in-the-sand method).
-- **Worth reading next:** ID pricing template (XLSX) to match the IRR to the cent; WIAL PSE5 Commission findings;
+- **Worth reading next:** ID pricing template ([now in the repo](../comcom/README.md)) to match the IRR to the cent; WIAL PSE5 Commission findings;
   PC regional airfares interim report; AKL PSE5 consultation (2027).
