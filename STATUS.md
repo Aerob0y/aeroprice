@@ -33,7 +33,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - 2026-12-10: golden tests over the full chain (#18, PR #53), Windows CI and Node 24 Pages actions (#19, PR #54), tilt per version (#13, PR #55), older .aero files (#17, PR #56), versions never summed (#4, PR #57), engine cancel and per-node results (#16, PR #58)
 
 ## Left to do
-- Next: issue #2 (asset charge profiles), once Michael answers which volume drives it
+- Next: pick from the ai:backlog issues.
 - Then: backlog #4 (ComCom disclosure schedules), #5 (return on WIP), #6 (tax depreciation and losses), #7 (signed share files), #3 (scenario comparison view)
 - Then: step 9 (licence server) and step 10 (protocol run and independent check)
 
@@ -42,7 +42,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - Tilt is a parameter per version (`Tilt`, `Tilt: <charge>`) rather than a column in `charges.csv` (#13).
 - Older .aero files get new settings at their defaults; the banner only reports them (#17).
 - #28: "182/182 days matches mid-year" can't hold exactly, because mid-year and end-year currently give identical prices. Should mid-year move to the cash-flow form? That would change Southlake results.
-- #32 (now #2 here): "CPI x the asset's own volume growth" is not built: which volume (passengers, MCTOW, movements) should drive it? Issue left open.
+- "CPI x the asset's own volume growth" built (CALC-AST-014, issue #2): growth of the volume paying for the pool's largest charge per end point, 0 in a year without volume.
 - #31: the wash-up pairs each version with its comparison base (Southlake shows Washup against Board).
 
 ## Screenshots

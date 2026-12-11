@@ -146,9 +146,12 @@ Choices made:
 
 - Profile options are undated (a dated row is an error): a profile changing part way through an asset's life is
   better expressed with `Asset profile from`.
-- "CPI x the asset's own volume growth" is not built. It needs a decision on which units pay for a pool's assets
-  (the charges recovering its end points have different bases, and a year with no volume, such as turboprop in
-  FY2031, makes growth undefined). Asking for it stops the run with "not built yet".
+- "CPI x the asset's own volume growth" (`Asset profile index: CPI x units`, CALC-AST-014) takes the growth of the
+  volume that pays for the line's pool. A pool's end points are recovered by charges with different bases, so each
+  end point uses its largest charge in the last model year (the units of that charge's basis), and the pool's growth
+  is the route-share-weighted sum of its end points' growth. Growth is undefined, so 0 (CPI alone), in a year with no
+  volume (such as turboprop in FY2031) or the year after one. Chosen over summing mixed units or a fixed basis
+  per pool because it follows who actually pays and needs no new input.
 - aeroprice has one asset book, so the profile changes the pricing RAB, and also tax depreciation (which equals
   regulatory depreciation in aeroprice today).
 ## Development charges (levies)

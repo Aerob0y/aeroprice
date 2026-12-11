@@ -30,7 +30,7 @@ const capexRow = (project: string, cls: string, amount: string, commissioned: st
   Version: "Base", FY: "FY2028", Project: project, "Class group": group, "Asset class": cls, Pool: pool, Amount: amount, "Commissioning date": commissioned,
 });
 
-function roll(opts: { assets?: Row[]; capex?: Row[]; params?: Table; settings?: Record<string, SettingValue> } = {}) {
+function roll(opts: { assets?: Row[]; capex?: Row[]; params?: Table; settings?: Record<string, SettingValue>; allocation?: Table; chargeVolumes?: Table } = {}) {
   return assetRollNode.run({
     datasets: {},
     settings: { firstFY: 2028, lastFY: 2034, yearEndMonth: 6, firstYearDepreciation: "next-year", ...opts.settings },
@@ -39,6 +39,8 @@ function roll(opts: { assets?: Row[]; capex?: Row[]; params?: Table; settings?: 
       [inputNodeId("asset_classes")]: classes,
       [inputNodeId("capex")]: table("x", opts.capex ?? [], ["Amount"]),
       [inputNodeId("parameters")]: opts.params ?? params(),
+      allocation: opts.allocation ?? table("allocation", []),
+      charge_volumes: opts.chargeVolumes ?? table("charge_volumes", []),
     },
   }).rows;
 }
@@ -190,7 +192,7 @@ describe("asset charge profiles", () => {
     expect(opts([P("Asset profile: Indexed", "1"), P("Asset profile index: CPI", "1"), P("Asset profile from", "2030"), P("Asset profile recut", "0")])).toMatchObject({ profile: "Indexed", indexCpi: true, from: 2030, recut: false });
     expect(opts([P("Asset profile: Level", "1"), P("Asset profile: Tilted", "0")]).profile).toBe("Level");
     expect(() => opts([P("Asset profile: Level", "1"), P("Asset profile: Tilted", "1")])).toThrow(/more than one asset profile/);
-    expect(() => opts([P("Asset profile index: CPI x units", "1")])).toThrow(/not built yet/);
+    expect(opts([P("Asset profile: Indexed", "1"), P("Asset profile index: CPI x units", "1")])).toMatchObject({ indexUnits: true, indexCpi: false });
     expect(() => opts([P("Asset profile: Level", "2")])).toThrow(/must be 1 or 0/);
     expect(() => roll({ capex, params: params([{ ...P("Asset profile: Level", "1"), FY: "FY2030" }]) })).toThrow(/must be undated/);
   });
@@ -215,6 +217,33 @@ describe("asset charge profiles", () => {
       for (const c of ["Depreciation", "Closing"]) expect(d(x[c]).minus(d(b[i]![c])).abs().lt("1e-8")).toBe(true);
       expect(b[i]!["Carried forward"]).toBe("0");
     });
+  });
+
+  it("indexes by CPI and the growth in the volume paying for the pool, holding a year without volume at CPI alone (covers CALC-AST-014)", () => {
+    const years = [2028, 2029, 2030, 2031, 2032, 2033, 2034];
+    const allocation = table("allocation", years.map((y) => ({ Version: null, FY: `FY${y}`, Pool: "Airfield", "End point": "Runway", Share: "1" })), ["Share"]);
+    const volumes = (vol: (k: number) => number) =>
+      table("cv", years.flatMap((y, k) => [
+        { Version: null, FY: `FY${y}`, Charge: "Landing", Recovers: "Runway", Basis: "Passengers", Volume: String(vol(k)) },
+        { Version: null, FY: `FY${y}`, Charge: "Small", Recovers: "Runway", Basis: "Movements", Volume: "1000" },
+      ]), ["Volume"]);
+    const units = [P("Asset profile: Indexed", "1"), P("Asset profile index: CPI x units", "1")];
+    // Passengers grow 10% a year (the big charge pays; movements are flat), CPI 2%: the charge grows 1.02 x 1.1 - 1 = 12.2%.
+    const rows = roll({ capex, params: params(units), allocation, chargeVolumes: volumes((k) => Math.round(1000000 * 1.1 ** k)) });
+    const c = charges(rows, "Overlay");
+    const a = d("0.122");
+    const ta = (t: number) => d(400).times(r.minus(a)).times(a.plus(1).pow(t - 1)).dividedBy(new Decimal(1).minus(a.plus(1).dividedBy(r.plus(1)).pow(4)));
+    c.forEach((x, k) => expect(x.times(r.plus(1).sqrt()).minus(ta(k + 1)).abs().lt("1e-20"), `year ${k + 1}`).toBe(true));
+    const pv = c.reduce((s, x, k) => s.plus(x.dividedBy(r.plus(1).pow(k + 0.5))), new Decimal(0));
+    expect(pv.minus(400).abs().lt("1e-20")).toBe(true);
+    // No volume at all: growth is 0, so it equals indexing by CPI alone.
+    const cpiOnly = charges(roll({ capex, params: params([P("Asset profile: Indexed", "1"), P("Asset profile index: CPI", "1")]) }), "Overlay");
+    const none = charges(roll({ capex, params: params(units), allocation, chargeVolumes: volumes(() => 0) }), "Overlay");
+    none.forEach((x, k) => expect(x.minus(cpiOnly[k]!).abs().lt("1e-20")).toBe(true));
+    // A pool with no route has growth 0 as well.
+    const other = charges(roll({ capex: [capexRow("Overlay", "Runway", "400", "2028-06-30", "Elsewhere")], params: params(units), allocation, chargeVolumes: volumes((k) => Math.round(1000000 * 1.1 ** k)) }), "Overlay");
+    other.forEach((x, k) => expect(x.minus(cpiOnly[k]!).abs().lt("1e-20")).toBe(true));
+    expect(() => roll({ capex, params: params([...units, P("Asset profile index: CPI", "1")]) })).toThrow(/set one to 0/);
   });
 
   it("sets level and indexed charges whose PV at WACC equals the asset value and that match the Commission tilted annuity (covers CALC-AST-011)", () => {
