@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { modelNodes } from "../src/calc/registry.js";
 import { ALLOCATION, allocatedId } from "../src/calc/nodes/allocation.js";
-import { CHARGE_VOLUMES } from "../src/calc/nodes/chargeVolumes.js";
+import { CHARGE_VOLUMES, fractionAllowed } from "../src/calc/nodes/chargeVolumes.js";
 import { Engine } from "../src/engine/engine.js";
 import Decimal from "decimal.js";
 import type { ModelState } from "../src/contracts/state.js";
@@ -77,5 +77,43 @@ describe("charge volumes", () => {
     expect(v("Landing 30t and over")).toBe(sum((r) => r["Weight band"] === "30t and over", "MCTOW"));
     expect(v("Peak movement surcharge")).toBe(sum((r) => r["Time band"] === "Peak", "Movements"));
     expect(v("Helicopter landing")).toBe(sum((r) => r.Aircraft === "Helicopter", "Movements"));
+  });
+
+  it("allows part volumes only in the years setting fractionalVolumesTo names, for replicating past figures (covers CALC-CHG-002)", () => {
+    expect(fractionAllowed(undefined, "FY2027")).toBe(false);
+    expect(fractionAllowed("", "FY2027")).toBe(false);
+    expect(fractionAllowed("FY2027", "FY2027")).toBe(true);
+    expect(fractionAllowed("FY2027", "FY2028")).toBe(false);
+    expect(fractionAllowed("All years", "FY2032")).toBe(true);
+    expect(() => fractionAllowed("2027", "FY2027")).toThrow(/fractionalVolumesTo must be blank, "All years" or a year such as FY2026/);
+    /** Southlake with traffic marked decimal and half a passenger added to one International row in each given year. */
+    const withHalves = (years: string[], setting?: string) => {
+      const state = southlakeState();
+      const t = state.datasets.traffic!;
+      t.columns = t.columns.map((c) => (c.role === "fact" ? { ...c, type: "decimal" as const } : c));
+      const done = new Set<string>();
+      t.rows = t.rows.map((r) => {
+        const out: Table["rows"][number] = { ...r };
+        for (const c of ["Passengers", "Movements", "MCTOW"]) if (out[c] !== null && out[c] !== undefined) out[c] = String(out[c]);
+        const y = String(r.Date).slice(0, 4);
+        const fy = `FY${Number(y) + 1}`;
+        if (r.Version === "Base" && r.Market === "International" && years.includes(fy) && !done.has(fy) && String(r.Date).slice(5, 7) === "07") {
+          out.Passengers = new Decimal(String(r.Passengers)).plus("0.5").toString();
+          done.add(fy);
+        }
+        return out;
+      });
+      if (setting !== undefined) state.settings = { ...state.settings, fractionalVolumesTo: setting };
+      return state;
+    };
+    // Off by default: a part passenger is an error naming the year.
+    expect(runState(withHalves(["FY2028"])).report.errors[CHARGE_VOLUMES]).toMatch(/Passengers in FY2028 is .*\.5, not a whole number/);
+    // Allowed up to FY2028: the volume carries the half exactly; a part passenger in FY2029 is still an error.
+    const ok = runState(withHalves(["FY2028"], "FY2028"));
+    expect(ok.report.errors).toEqual({});
+    const vol = ok.engine.result(CHARGE_VOLUMES).rows.find((r) => r.Version === "Base" && r.FY === "FY2028" && r.Charge === "International passenger")!.Volume;
+    expect(new Decimal(String(vol)).mod(1).toString()).toBe("0.5");
+    expect(runState(withHalves(["FY2028", "FY2029"], "FY2028")).report.errors[CHARGE_VOLUMES]).toMatch(/FY2029/);
+    expect(runState(withHalves(["FY2028", "FY2029"], "All years")).report.errors).toEqual({});
   });
 });

@@ -22,9 +22,9 @@ function roll(classes: Row[], assets: Row[] = [], capex: Row[] = []) {
     datasets: {},
     settings: { firstFY: 2028, lastFY: 2031, yearEndMonth: 6, firstYearDepreciation: "next-year" },
     nodes: {
-      [inputNodeId("assets")]: table("a", assets, ["Opening book value", "Remaining life years", "Cost", "Tax value"]),
+      [inputNodeId("assets")]: table("a", assets, ["Opening book value", "Remaining life years", "Cost", "Tax value", "Tax rate"]),
       [inputNodeId("asset_classes")]: table("c", classes, ["Life years", "Tax rate"]),
-      [inputNodeId("capex")]: table("x", capex, ["Amount"]),
+      [inputNodeId("capex")]: table("x", capex, ["Amount", "Tax rate"]),
       [inputNodeId("parameters")]: params,
       allocation: table("allocation", []),
       charge_volumes: table("charge_volumes", []),
@@ -100,6 +100,46 @@ describe("tax depreciation in the asset roll", () => {
     expect(() => roll([cls("X", { "Tax method": "Accelerated", "Tax rate": "0.1" })])).toThrow(/Tax method Accelerated/);
     expect(() => roll([cls("X", { "Tax method": "Diminishing value" })])).toThrow(/needs a Tax rate/);
     expect(() => roll([cls("X", { "Tax method": "Straight line", "Tax rate": "1.5" })])).toThrow(/needs a Tax rate/);
+  });
+
+  it("lets an existing asset or capex row set its own tax method and rate, each blank one taken from its class (covers CALC-AST-018)", () => {
+    const sl = cls("SL", { "Tax method": "Straight line", "Tax rate": "0.25" });
+    const rows = roll([sl, cls("Book")], [
+      existing("A1", "SL", { "Tax rate": "0.5" }),
+      existing("A2", "SL", { "Tax method": "Diminishing value", "Tax rate": "0.5" }),
+      existing("A3", "Book", { "Tax method": "None" }),
+    ], [
+      capexRow("C1", "SL", "400"),
+      { ...capexRow("C1", "SL", "400"), "Tax method": "Diminishing value", "Tax rate": "0.5" },
+    ]);
+    // A1: the class's straight line at its own 50%.
+    expect(taxLine(rows, "A1").slice(0, 2)).toEqual([["FY2028", "200", "200"], ["FY2029", "200", "0"]]);
+    // A2: its own diminishing value at 50%.
+    expect(taxLine(rows, "A2").slice(0, 2)).toEqual([["FY2028", "200", "200"], ["FY2029", "100", "100"]]);
+    // A3: no tax depreciation although its class follows book depreciation.
+    expect(taxLine(rows, "A3")[0]).toEqual(["FY2028", "0", "400"]);
+    // C1: two lines, one on the class's terms and one on its own; they are not merged.
+    const c1 = rows.filter((r) => r.Asset === "C1" && r.FY === "FY2029").map((r) => r["Tax depreciation"]).sort();
+    expect(c1).toEqual(["100", "200"]);
+    // A rate with no method anywhere, a method without a rate, or an unknown method is an error.
+    expect(() => roll([cls("Book")], [existing("A4", "Book", { "Tax rate": "0.1" })])).toThrow(/assets: A4 has a Tax rate but no tax method/);
+    expect(() => roll([sl], [existing("A5", "SL", { "Tax method": "Diminishing value" })])).toThrow(/assets: A5 needs a Tax rate/);
+    expect(() => roll([sl], [], [{ ...capexRow("C2", "SL", "1"), "Tax method": "Fast" }])).toThrow(/capex: C2 \(Base\) has Tax method Fast/);
+  });
+
+  it("starts a tax value dated after the first model year in that year, with no tax before it (covers CALC-AST-019)", () => {
+    const dv = cls("DV", { "Tax method": "Diminishing value", "Tax rate": "0.25" });
+    // A tax-only line (no book value) whose tax value of 400 is at 1 July 2029 (FY2030).
+    const rows = roll([dv], [existing("T1", "DV", { "Opening book value": "0", "Remaining life years": null, "Tax value": "400", "Tax value date": "2029-07-01" })]);
+    expect(taxLine(rows, "T1")).toEqual([
+      ["FY2030", "100", "300"],
+      ["FY2031", "75", "225"],
+    ]);
+    expect(rows.filter((r) => r.Asset === "T1").every((r) => r.Closing === "0" && r.Depreciation === "0")).toBe(true);
+    // Dated in the first model year: as if undated.
+    const same = roll([dv], [existing("T2", "DV", { "Tax value": "400", "Tax value date": "2027-07-01" })]);
+    expect(taxLine(same, "T2")[0]).toEqual(["FY2028", "100", "300"]);
+    expect(() => roll([dv], [existing("T3", "DV", { "Tax value date": "2040-01-01" })])).toThrow(/assets: T3 has a Tax value date in FY2040, outside the model years/);
   });
 });
 

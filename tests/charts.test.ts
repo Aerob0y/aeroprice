@@ -13,7 +13,8 @@ import type { ChartData, ChartSpec } from "../src/contracts/chart.js";
 import { scaled, chartOption, chartScale, FIXED_COLOURS, foldOther, OTHER_COLOUR, SERIES_COLOURS, seriesStyles } from "../src/app/components/Chart.js";
 import { modelNodes } from "../src/calc/registry.js";
 import { chartContext, exportFileName } from "../src/graphing/context.js";
-import { fontScale, imageOption, renderImage, wrapParts } from "../src/app/components/imageExport.js";
+import { fontScale, IMAGE_SIZES, imageOption, pngWithDensity, renderImage, SLIDE_PPI, wrapParts } from "../src/app/components/imageExport.js";
+import { crc32 as zlibCrc32 } from "node:zlib";
 import { southlakeState } from "./southlake.js";
 
 function results() {
@@ -303,6 +304,52 @@ describe("chart context and image download", () => {
     // The chart on the page is untouched.
     expect(base.toolbox).toBeDefined();
     expect(base.dataZoom).toHaveLength(2);
+  });
+
+  it("offers PowerPoint chart-box sizes drawn at 96 px per inch, leaving the title to the slide, and PNGs that paste at that size (covers GRA-021)", () => {
+    // The four slide boxes, in inches, at 96 px per inch.
+    const slides = IMAGE_SIZES.filter((s) => s.inches);
+    expect(slides.map((s) => [s.inches!.width, s.inches!.height])).toEqual([[12.5, 5.2], [8.3, 5.2], [6.1, 3.45], [4, 2.75]]);
+    for (const s of slides) {
+      expect(s.width).toBe(Math.round(s.inches!.width * SLIDE_PPI));
+      expect(s.height).toBe(Math.round(s.inches!.height * SLIDE_PPI));
+    }
+    expect(IMAGE_SIZES.indexOf(slides[0]!)).toBe(0);
+    // Without titles the image has no title or subtitle and the plot starts higher; text is its on-screen size.
+    const data = aggregate(capexTable, drilled);
+    const base = chartOption(foldOther(data), "stacked", "Capex", undefined, false, chartContext(drilled, data, values));
+    const source = "Source: aeroprice, Southlake Regional, engine 0.3.0, 2026-12-11";
+    const half = slides[2]!;
+    const withTitles = imageOption(base, { width: half.width, height: half.height, clean: true, source, zoom: null, scale: 1 });
+    const bare = imageOption(base, { width: half.width, height: half.height, clean: true, source, zoom: null, scale: 1, titles: false });
+    expect(withTitles.title.show).toBe(true);
+    expect(bare.title.show).toBe(false);
+    expect(bare.grid.top).toBeLessThan(withTitles.grid.top);
+    expect(bare.xAxis.axisLabel.fontSize).toBe(12);
+    const svg = renderImage(base, { width: half.width, height: half.height, clean: true, source, zoom: null, scale: 1, titles: false }, "svg", 2, true);
+    expect(svg).toContain(`width="${half.width}"`);
+    expect(svg).not.toContain("Aero Development Plan by Group");
+    expect(svg).toContain(source);
+    // A PNG gets a pHYs chunk after IHDR (replacing any), with a valid CRC, so it inserts at width / ppi inches.
+    const chunk = (type: string, data: number[]) => {
+      const body = Uint8Array.from([...type].map((c) => c.charCodeAt(0)).concat(data));
+      const out = new Uint8Array(12 + data.length);
+      const v = new DataView(out.buffer);
+      v.setUint32(0, data.length);
+      out.set(body, 4);
+      v.setUint32(8 + data.length, zlibCrc32(body));
+      return [...out];
+    };
+    const png = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10, ...chunk("IHDR", [0, 0, 0, 2, 0, 0, 0, 1, 8, 2, 0, 0, 0]), ...chunk("pHYs", [0, 0, 11, 19, 0, 0, 11, 19, 1]), ...chunk("IEND", [])]);
+    const out = pngWithDensity(png, SLIDE_PPI * 2);
+    const view = new DataView(out.buffer);
+    const types: string[] = [];
+    for (let at = 8; at < out.length; at += 12 + view.getUint32(at)) types.push(String.fromCharCode(...out.subarray(at + 4, at + 8)));
+    expect(types).toEqual(["IHDR", "pHYs", "IEND"]);
+    const phys = 8 + 25;
+    expect(view.getUint32(phys + 8)).toBe(Math.round(192 / 0.0254));
+    expect(view.getUint32(phys + 8 + 9)).toBe(zlibCrc32(out.subarray(phys + 4, phys + 8 + 9)));
+    expect(() => pngWithDensity(Uint8Array.from([1, 2, 3]), 96)).toThrow("Not a PNG");
   });
 });
 

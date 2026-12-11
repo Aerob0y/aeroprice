@@ -110,15 +110,16 @@ Landside slate, Utilities olive, Corporate mauve. Other series take the colours 
 ### Background, size, hover
 
 - On the page the chart sits on a white panel. Images are white `#FFFFFF`.
-- Image presets: 1600 × 900 for slides, 1200 × 750 for documents (GRA-016).
+- Image presets: PowerPoint chart boxes first (full width, two-thirds, half, third, at 96 px per inch; GRA-021), then 1600 × 900 for slides and 1200 × 750 for documents (GRA-016).
 - Hover label: white background, 1px rule `#DCD6CB` border, Inter 12px off-black text.
 
 ### For PowerPoint
 
 Charts copied into a deck should drop into the 16:9 template's panels (`1×1`, `2×1`, `2×2`, `3×1`) without editing:
 
-- Download at 1600 × 900 for a full-width `1×1` panel, or 1200 × 750 for a half-width panel; tick "Clean" to drop the
-  toolbar and slider.
+- Pick the PowerPoint preset for the panel: full width for `1×1`, two-thirds beside a text column, half for `2×1` and
+  `2×2`, third for `3×1`. The image is inserted at the panel's size, with text at the deck's chart size, and leaves
+  the title to the panel heading (tick "Title in image" to keep it). "Clean" drops the toolbar and slider.
 - Keep panel titles, subtitles, units and periods parallel when charts sit side by side.
 - One emphasis per chart: a highlighted series or one key number.
 - The slide title states the takeaway; the chart title stays descriptive.

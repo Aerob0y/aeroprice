@@ -14,6 +14,10 @@
  *     revaluation applies to the line's pool that year (parameters "Revalue: <pool>",
  *     then "Revalue", then 1; 0 switches it off). Every priced version with a
  *     revalued line needs CPI for every model year: a gap is an error, never 0.
+ *     A rate the user enters replaces CPI (CALC-AST-017): parameter "Revaluation rate: <asset
+ *     class>", otherwise "Revaluation rate", for that version and year (a dated row, else an
+ *     undated one); years with neither use CPI, so past rates can be typed in and the
+ *     forecast left on CPI.
  *   - Straight line: value x (years depreciated this year) / remaining life at the
  *     start of the year, where value = opening + revaluation (+ additions in the
  *     commissioning year when it is depreciated); the last year takes what is left.
@@ -32,6 +36,10 @@
  *     capitalised WIP return), never revalued; depreciated from the same year and
  *     fraction as above at rate x value (diminishing) or rate x cost (straight line,
  *     cost = Cost, else the opening tax value), never below zero; it leaves on disposal.
+ *     An existing asset's optional "Tax value date" dates its Tax value (CALC-AST-019): the line has
+ *     no tax value or tax depreciation before that year, as when a tax register is a later snapshot.
+ *     An assets or capex row MAY set its own "Tax method" and "Tax rate" (CALC-AST-018);
+ *     each blank one is taken from the class.
  *   - Work in progress (CALC-AST-015): with the undated parameter "WIP return" = 1, each
  *     capex spend earns its holding cost at the WACC from the middle of the year it is
  *     spent to the end of its commissioning year, and that cost is capitalised into the
@@ -86,6 +94,8 @@ interface Line {
   /** Opening tax value (existing assets) and cost for straight-line tax depreciation. */
   taxOpening: Decimal;
   taxCost: Decimal;
+  /** First year of the tax value (an existing asset's "Tax value date", CALC-AST-019); null = the first model year. */
+  taxFrom: number | null;
 }
 
 /** Values of the optional asset_classes column "Tax method" (blank = as book depreciation). */
@@ -102,6 +112,14 @@ export function revaluationApplies(params: Parameters, version: string, fy: stri
   if (v === undefined || v.equals(1)) return true;
   if (v.isZero()) return false;
   throw new Error(`parameters: ${name} for ${version}, ${fy} must be 1 (revalue) or 0 (do not revalue), got ${v.toString()}`);
+}
+
+/**
+ * The revaluation rate of an asset class in a version and year (spec CALC-AST-017): parameter
+ * "Revaluation rate: <asset class>", otherwise "Revaluation rate", otherwise null (use CPI).
+ */
+export function revaluationRate(params: Parameters, version: string, fy: string, assetClass: string): Decimal | null {
+  return params.get(version, fy, `Revaluation rate: ${assetClass}`) ?? params.get(version, fy, "Revaluation rate") ?? null;
 }
 
 const blank = (v: unknown) => v === null || v === undefined || v === "";
@@ -141,7 +159,7 @@ const dec = (v: unknown) => (v === null || v === undefined || v === "" ? ZERO : 
 
 export const assetRollNode: CalcNode = {
   id: ASSET_ROLL,
-  version: 8,
+  version: 11,
   reads: {
     datasets: [],
     settings: ["firstFY", "lastFY", "yearEndMonth", "firstYearDepreciation"],
@@ -161,19 +179,30 @@ export const assetRollNode: CalcNode = {
         throw new Error(`parameters: ${String(p.Parameter)} (${String(p.Version)}, ${String(p.FY)}) must be undated; asset profile options apply to every year`);
       }
     }
+    /**
+     * Tax method and rate from a row (CALC-AST-016), each falling back to `inherit` (the class's) when blank
+     * (CALC-AST-018). A method other than blank or None needs a rate from 0 to 1.
+     */
+    const taxTerms = (row: Table["rows"][number], inherit: { taxMethod: TaxMethod | null; taxRate: Decimal } | null, who: string) => {
+      const rawMethod = blank(row["Tax method"]) ? "" : String(row["Tax method"]).trim();
+      if (rawMethod !== "" && !TAX_METHODS.includes(rawMethod as TaxMethod)) {
+        throw new Error(`${who} has Tax method ${rawMethod}; use ${TAX_METHODS.join(", ")} or leave it blank`);
+      }
+      const taxMethod = rawMethod === "" ? (inherit?.taxMethod ?? null) : (rawMethod as TaxMethod);
+      if (taxMethod === null || taxMethod === "None") {
+        if (inherit !== null && !blank(row["Tax rate"])) throw new Error(`${who} has a Tax rate but no tax method (its own or its class's)`);
+        return { taxMethod, taxRate: ZERO };
+      }
+      const own = !blank(row["Tax rate"]);
+      const taxRate = own ? dec(row["Tax rate"]) : rawMethod === "" && inherit !== null ? inherit.taxRate : null;
+      if (taxRate === null || taxRate.isNegative() || taxRate.gt(ONE)) throw new Error(`${who} needs a Tax rate between 0 and 1 for ${taxMethod}`);
+      return { taxMethod, taxRate };
+    };
     const classes = new Map<string, { life: number | null; depreciates: boolean; revalued: boolean; taxMethod: TaxMethod | null; taxRate: Decimal }>();
     for (const c of nodes[inputNodeId("asset_classes")]!.rows) {
       const life = c["Life years"] === null || c["Life years"] === undefined ? null : Number(c["Life years"]);
       const name = `${String(c["Class group"])} / ${String(c["Asset class"])}`;
-      const rawMethod = c["Tax method"] === null || c["Tax method"] === undefined ? "" : String(c["Tax method"]).trim();
-      if (rawMethod !== "" && !TAX_METHODS.includes(rawMethod as TaxMethod)) {
-        throw new Error(`asset_classes: ${name} has Tax method ${rawMethod}; use ${TAX_METHODS.join(", ")} or leave it blank`);
-      }
-      const taxMethod = rawMethod === "" ? null : (rawMethod as TaxMethod);
-      const taxRate = taxMethod === null || taxMethod === "None" ? ZERO : dec(c["Tax rate"]);
-      if (taxMethod !== null && taxMethod !== "None" && (c["Tax rate"] === null || c["Tax rate"] === undefined || c["Tax rate"] === "" || taxRate.isNegative() || taxRate.gt(ONE))) {
-        throw new Error(`asset_classes: ${name} needs a Tax rate between 0 and 1 for ${taxMethod}`);
-      }
+      const { taxMethod, taxRate } = taxTerms(c, null, `asset_classes: ${name}`);
       classes.set(JSON.stringify([c["Class group"], c["Asset class"]]), {
         life,
         depreciates: String(c.Method ?? "") !== "None" && life !== null,
@@ -193,6 +222,7 @@ export const assetRollNode: CalcNode = {
     for (const a of nodes[inputNodeId("assets")]!.rows) {
       const id = String(a["Asset ID"]);
       const c = classOf(a["Class group"], a["Asset class"], id);
+      const tax = taxTerms(a, c, `assets: ${id}`);
       const remaining = a["Remaining life years"];
       lines.push({
         version: null,
@@ -211,10 +241,15 @@ export const assetRollNode: CalcNode = {
         wip: ZERO,
         disposedIn: fyOf(a["Disposal date"]),
         revalued: c.revalued,
-        taxMethod: c.taxMethod,
-        taxRate: c.taxRate,
+        taxMethod: tax.taxMethod,
+        taxRate: tax.taxRate,
         taxOpening: blank(a["Tax value"]) ? dec(a["Opening book value"]) : dec(a["Tax value"]),
         taxCost: blank(a.Cost) ? (blank(a["Tax value"]) ? dec(a["Opening book value"]) : dec(a["Tax value"])) : dec(a.Cost),
+        taxFrom: (() => {
+          const at = fyOf(a["Tax value date"]);
+          if (at !== null && (at < first || at > last)) throw new Error(`assets: ${id} has a Tax value date in FY${at}, outside the model years FY${first} to FY${last}`);
+          return at === null || at === first ? null : at;
+        })(),
       });
     }
     // Capex: add up spend by version, project, class, pool and commissioning year.
@@ -228,7 +263,9 @@ export const assetRollNode: CalcNode = {
       if (when === null) throw new Error(`asset_roll: ${project} (${version}) has no commissioning date`);
       if (when < first) throw new Error(`asset_roll: ${project} (${version}) is commissioned before FY${first}; list it in assets instead`);
       const c = classOf(r["Class group"], r["Asset class"], project);
-      const key = JSON.stringify([version, project, r["Class group"], r["Asset class"], r.Pool ?? null, when]);
+      const tax = taxTerms(r, c, `capex: ${project} (${version})`);
+      // Rows with different tax terms stay separate lines (CALC-AST-018).
+      const key = JSON.stringify([version, project, r["Class group"], r["Asset class"], r.Pool ?? null, when, tax.taxMethod, tax.taxRate.toString()]);
       const line = capex.get(key) ?? {
         version,
         asset: project,
@@ -246,10 +283,11 @@ export const assetRollNode: CalcNode = {
         wip: ZERO,
         disposedIn: null,
         revalued: c.revalued,
-        taxMethod: c.taxMethod,
-        taxRate: c.taxRate,
+        taxMethod: tax.taxMethod,
+        taxRate: tax.taxRate,
         taxOpening: ZERO,
         taxCost: ZERO,
+        taxFrom: null,
       };
       const amount = dec(r.Amount);
       const holding = wipOn.get(version) ? holdingCost(params, version, amount, r.FY, when, first) : ZERO;
@@ -262,7 +300,9 @@ export const assetRollNode: CalcNode = {
     const rows: Table["rows"] = [];
     for (const version of params.versions) {
       const mine = [...lines, ...[...capex.values()].filter((l) => l.version === version)];
-      if (mine.some((l) => l.revalued)) for (let fy = first; fy <= last; fy++) params.need(version, fyLabel(fy), "CPI");
+      // CPI is needed in every year a revalued line has no rate of its own (CALC-AST-008, CALC-AST-017).
+      const rateOf = (l: Line, fy: number) => revaluationRate(params, version, fyLabel(fy), l.assetClass) ?? params.need(version, fyLabel(fy), "CPI");
+      for (const l of mine) if (l.revalued) for (let fy = first; fy <= last; fy++) rateOf(l, fy);
       const revalues = (pool: string | null, fy: number) => revaluationApplies(params, version, fyLabel(fy), pool);
       const opts = profileOptions(params, version, ALL_YEARS);
       const cpiOf = (fy: number) => params.need(version, fyLabel(Math.min(fy, last)), "CPI");
@@ -283,13 +323,13 @@ export const assetRollNode: CalcNode = {
         let fixed: { charge: Decimal; index: Decimal } | null = null;
         const inScope = opts.profile !== "Straight" && (l.source === "Capital plan" || opts.existing);
         let gross = l.gross;
-        let taxOpening = l.taxOpening;
+        let taxOpening = l.taxFrom === null ? l.taxOpening : ZERO;
         for (let fy = first; fy <= last; fy++) {
           if (l.disposedIn !== null && fy > l.disposedIn) break;
           const additions = fy === l.addedIn ? l.added : ZERO;
           const revalue = l.revalued && revalues(l.pool, fy);
-          const revaluation = revalue && !opening.isZero() ? opening.times(params.need(version, fyLabel(fy), "CPI")) : ZERO;
-          const slRevaluation = revalue && !slOpening.isZero() ? slOpening.times(params.need(version, fyLabel(fy), "CPI")) : ZERO;
+          const revaluation = revalue && !opening.isZero() ? opening.times(rateOf(l, fy)) : ZERO;
+          const slRevaluation = revalue && !slOpening.isZero() ? slOpening.times(rateOf(l, fy)) : ZERO;
           let depreciation = ZERO;
           let slDepreciation = ZERO;
           if (remaining !== null && fy >= l.lifeFrom) {
@@ -330,8 +370,11 @@ export const assetRollNode: CalcNode = {
             taxDepreciation = ZERO;
             // Capex enters at cost: a capitalised WIP return (CALC-AST-015) is notional, not deductible.
             const taxAdditions = fy === l.addedIn ? additions.minus(l.wip) : additions;
+            // A tax value dated later than the first model year enters at the start of its year (CALC-AST-019).
+            if (fy === l.taxFrom) taxOpening = l.taxOpening;
+            const taxed = l.taxFrom === null || fy >= l.taxFrom;
             const base = taxOpening.plus(taxAdditions);
-            if (l.taxMethod !== "None" && fy >= l.lifeFrom) {
+            if (taxed && l.taxMethod !== "None" && fy >= l.lifeFrom) {
               const years = fy === l.lifeFrom ? l.firstFraction : ONE;
               const counted = fy === l.addedIn ? taxAdditions : ZERO;
               const due = l.taxMethod === "Diminishing value" ? taxOpening.plus(counted).times(l.taxRate).times(years) : l.taxCost.times(l.taxRate).times(years);

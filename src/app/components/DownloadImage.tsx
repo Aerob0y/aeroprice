@@ -4,7 +4,7 @@
  */
 import { useState } from "react";
 import type { ChartImageSource } from "./Chart.js";
-import { IMAGE_SIZES, MAX_SIZE, MIN_SIZE, renderImage, type ImageFormat } from "./imageExport.js";
+import { IMAGE_SIZES, MAX_SIZE, MIN_SIZE, pngDataUrlWithDensity, renderImage, SLIDE_PPI, type ImageFormat, type ImageSize } from "./imageExport.js";
 
 /** Today's date as YYYY-MM-DD in the user's time zone (for file names and the source line). */
 export function today(): string {
@@ -32,9 +32,12 @@ export function DownloadImage(props: {
   const [custom, setCustom] = useState({ width: 1600, height: 900 });
   const [ratio, setRatio] = useState(2);
   const [clean, setClean] = useState(true);
+  /** Title and subtitle in the image; null follows the preset (off for a PowerPoint box, whose slide has its heading). */
+  const [titles, setTitles] = useState<boolean | null>(null);
   const [status, setStatus] = useState("");
   const isCustom = preset === -1;
-  const size = isCustom ? custom : IMAGE_SIZES[preset]!;
+  const size: Omit<ImageSize, "label"> = isCustom ? custom : IMAGE_SIZES[preset]!;
+  const showTitles = titles ?? !size.inches;
   const valid = size.width >= MIN_SIZE && size.width <= MAX_SIZE && size.height >= MIN_SIZE && size.height <= MAX_SIZE;
 
   function save() {
@@ -44,13 +47,13 @@ export function DownloadImage(props: {
     // Let the status line show before the (synchronous) drawing.
     setTimeout(() => {
       try {
-        const options = { width: size.width, height: size.height, clean, source: `Source: ${props.sourceNote}, ${today()}`, zoom: chart.zoom() };
+        const options = { width: size.width, height: size.height, clean, titles: showTitles, ...(size.inches ? { scale: 1 } : {}), source: `Source: ${props.sourceNote}, ${today()}`, zoom: chart.zoom() };
         const out = renderImage(chart.option(), options, format, ratio);
         if (format === "svg") {
           const url = URL.createObjectURL(new Blob([out], { type: "image/svg+xml" }));
           saveFile(`${props.fileName}.svg`, url);
           URL.revokeObjectURL(url);
-        } else saveFile(`${props.fileName}.png`, out);
+        } else saveFile(`${props.fileName}.png`, size.inches ? pngDataUrlWithDensity(out, SLIDE_PPI * ratio) : out);
         setStatus("Image saved.");
       } catch (e) {
         setStatus(`Could not save the image: ${e instanceof Error ? e.message : String(e)}`);
@@ -70,7 +73,7 @@ export function DownloadImage(props: {
         </label>
         <label>
           Size
-          <select value={preset} onChange={(e) => setPreset(Number(e.target.value))}>
+          <select value={preset} onChange={(e) => { setPreset(Number(e.target.value)); setTitles(null); }}>
             {IMAGE_SIZES.map((s, i) => <option key={s.label} value={i}>{s.label}</option>)}
             <option value={-1}>Custom</option>
           </select>
@@ -100,6 +103,10 @@ export function DownloadImage(props: {
         <label className="check">
           <input type="checkbox" checked={clean} onChange={(e) => setClean(e.target.checked)} />
           Clean (no toolbar or slider)
+        </label>
+        <label className="check" title="A PowerPoint box leaves the title to the slide's own heading">
+          <input type="checkbox" checked={showTitles} onChange={(e) => setTitles(e.target.checked)} />
+          Title in image
         </label>
       </div>
       <div className="actions">

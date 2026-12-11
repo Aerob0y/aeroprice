@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ChartData, ChartSpec } from "../../contracts/chart.js";
 import type { Table } from "../../contracts/table.js";
 import { aggregate, drillState, naturalSort, toCsv } from "../../graphing/aggregate.js";
-import { capexMovedData, FALL, MOVED_THRESHOLD, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, assetClassSpec, assetClassTable, assetRollData, averagePriceSpec, buildingBlocksData, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, capexProjectsData, capexTotalData, labelFits, largestProjectsData, MAJOR_PROJECT, distinctValues, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX_REAL, periodStarts, pricedEndPoints, pricePathSpec, REQUIREMENT, type VersionPick } from "../../graphing/views.js";
+import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, pricesInYearSpec, yearEndMonthOf, type CapexTiming, capexMovedData, FALL, MOVED_THRESHOLD, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, assetClassSpec, assetClassTable, assetRollData, averagePriceSpec, buildingBlocksData, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, capexProjectsData, capexTotalData, labelFits, largestProjectsData, MAJOR_PROJECT, distinctValues, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX_REAL, periodStarts, pricedEndPoints, pricePathSpec, REQUIREMENT, type VersionPick } from "../../graphing/views.js";
 import { Chart, OTHER_COLOUR, SERIES_COLOURS } from "./Chart.js";
 import { BACKGROUND_GREYS, INK, SERIES } from "../theme.js";
 import type { RunMix, MixedRun } from "../../contracts/run.js";
@@ -1132,6 +1132,152 @@ function ScenarioComparison({ results, pick }: { results: Results; pick: Version
   );
 }
 
+
+// ---------------------------------------------------------------- Pack views: prices in a year, capex by group, version bridges (C27-C29)
+
+/** The dimension columns a table can be split by: not Version, FY, End point or allocation steps. */
+const splitColumns = (t: Table | undefined) =>
+  t ? t.columns.filter((c) => c.role === "dimension" && !["Version", "FY", "Pool", "End point"].includes(c.name) && !c.name.startsWith("Step ")).map((c) => c.name) : [];
+
+/** C29: each charge's price in one year, the versions side by side (GRA-PRICE-007). */
+function PricesInYear({ results, pick }: { results: Results; pick: VersionPick }) {
+  const table = results.prices;
+  const hasPublished = !!results.published_charges;
+  const [published, setPublished] = useState(false);
+  const usePub = published && hasPublished;
+  const source = usePub ? results.published_charges : table;
+  const bases = source ? distinctValues(source, "Basis") : [];
+  const [basis, setBasis] = useState("Passengers");
+  const b = bases.includes(basis) ? basis : (bases[0] ?? basis);
+  const years = source ? distinctValues(source, "FY") : [];
+  const [fy, setFy] = useState("");
+  const y = years.includes(fy) ? fy : (years[Math.min(years.length - 1, Math.floor(years.length / 2))] ?? "");
+  const versions = source ? distinctValues(source, "Version") : [];
+  const shown = useMemo(() => [pick.version, ...versions.filter((v) => v !== pick.version && (pick.baseline ? v === pick.baseline : true))].filter((v) => versions.includes(v)), [pick, versions.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
+  const spec = useMemo(() => pricesInYearSpec(shown, y, b, usePub), [shown, y, b, usePub]);
+  const { data, error } = useAggregate(source, spec);
+  return (
+    <ViewCard
+      title="Prices in one year"
+      controls={
+        <>
+          <Pick label="Year" value={y} options={years} onChange={setFy} />
+          <Pick label="Charged per" value={b} options={bases} onChange={setBasis} />
+          {hasPublished && (
+            <label className="check">
+              <input type="checkbox" checked={published} onChange={(e) => setPublished(e.target.checked)} />
+              Published charges
+            </label>
+          )}
+        </>
+      }
+      data={data}
+      error={error}
+      type="bar"
+      x={usePub ? "Published charge" : "Charge"}
+      unit={`$ per ${b === "Passengers" ? "passenger" : b === "MCTOW" ? "tonne MCTOW" : b === "Movements" ? "movement" : b} · ${y}`}
+      note={pick.baseline ? `${pick.version} beside ${pick.baseline}.` : "Every version beside the chosen one; choose a baseline at the top to show just the two."}
+    />
+  );
+}
+
+/** C27: capex by group, counted when spent or when commissioned, all or the part allocated to priced end points, with the change from the baseline. */
+function CapexByGroup({ results, pick }: { results: Results; pick: VersionPick }) {
+  const [timing, setTiming] = useState<CapexTiming>("commissioning");
+  const [scope, setScope] = useState("All capex");
+  const priced = useMemo(() => pricedEndPoints(results.prices), [results.prices]);
+  const yem = yearEndMonthOf(results.timegrid) ?? 6;
+  const usePriced = scope === "Priced capex" && !!results["allocated:capex"];
+  const raw = usePriced ? results["allocated:capex"] : results["input:capex"];
+  const table = useMemo(() => (raw ? capexTimingTable(raw, timing, yem) : undefined), [raw, timing, yem]);
+  const node = usePriced ? "allocated:capex" : "input:capex";
+  const spec = useMemo(() => capexGroupSpec(pick, node, usePriced ? priced : null), [pick, node, usePriced, priced]);
+  const change = useMemo(() => capexGroupChangeSpec(pick, node, usePriced ? priced : null), [pick, node, usePriced, priced]);
+  const main = useAggregate(table, spec);
+  const diff = useBuilt(() => (table && change ? aggregate(table, change) : null), [table, change]);
+  const words = timing === "spend" ? "by year of spend (cashflow)" : "by year commissioned";
+  const controls = (
+    <>
+      <Pick label="Count capex" value={timing === "spend" ? "When spent (cashflow)" : "When commissioned"} options={["When spent (cashflow)", "When commissioned"]} onChange={(v) => setTiming(v.startsWith("When spent") ? "spend" : "commissioning")} />
+      <Pick label="Scope" value={scope} options={results["allocated:capex"] ? ["All capex", "Priced capex"] : ["All capex"]} onChange={setScope} />
+    </>
+  );
+  return (
+    <>
+      <ViewCard
+        title={`Capex by group, ${timing === "spend" ? "cashflow" : "commissioning"}`}
+        controls={controls}
+        data={main.data}
+        error={main.error}
+        type="stacked"
+        unit={`$000 ${words} · ${usePriced ? "allocated to end points a charge recovers" : "all capex"}`}
+        note="Commissioning is when an asset enters the asset base and starts to be priced; cashflow is when the money is spent. Priced capex is the part the allocation sends to end points a charge recovers."
+      />
+      {pick.baseline && (
+        <ViewCard
+          title={`Capex change from ${pick.baseline}, ${timing === "spend" ? "cashflow" : "commissioning"}`}
+          data={diff.data}
+          error={diff.error}
+          type="stacked"
+          unit={`$000 ${words} · ${pick.version} less ${pick.baseline} · above zero: more than the baseline`}
+        />
+      )}
+    </>
+  );
+}
+
+/**
+ * C28: a waterfall from the baseline's total to the chosen version's, one step per category, for opex or capex, over
+ * a range of years (GRA-BRIDGE-001).
+ */
+function VersionBridge({ results, pick, kind }: { results: Results; pick: VersionPick; kind: "opex" | "capex" }) {
+  const [scope, setScope] = useState("All");
+  const [timing, setTiming] = useState<CapexTiming>("commissioning");
+  const priced = useMemo(() => pricedEndPoints(results.prices), [results.prices]);
+  const yem = yearEndMonthOf(results.timegrid) ?? 6;
+  const allocated = results[`allocated:${kind}`];
+  const usePriced = scope === "Priced" && !!allocated;
+  const raw = usePriced ? allocated : results[`input:${kind}`];
+  const table = useMemo(() => (raw && kind === "capex" ? capexTimingTable(raw, timing, yem) : raw), [raw, kind, timing, yem]);
+  const splits = splitColumns(table);
+  const [split, setSplit] = useState(kind === "opex" ? "Division" : "Group");
+  const by = splits.includes(split) ? split : (splits[0] ?? split);
+  const years = table ? distinctValues(table, "FY") : [];
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const f = years.includes(from) ? from : (years[0] ?? "");
+  const t = years.includes(to) ? to : (years.at(-1) ?? "");
+  const fys = useMemo(() => years.filter((y) => naturalSort(y, f) >= 0 && naturalSort(y, t) <= 0), [years.join("|"), f, t]); // eslint-disable-line react-hooks/exhaustive-deps
+  const built = useBuilt(
+    () => (table && pick.baseline ? categoryBridgeData(table, "Amount", by, pick.baseline, pick.version, usePriced ? { "End point": priced } : {}, fys) : null),
+    [table, pick, by, usePriced, priced, fys],
+  );
+  const decorate = useMemo(() => waterfallDecorate(millions, signedMillions), []);
+  const what = kind === "opex" ? "Opex" : `Capex, ${timing === "spend" ? "cashflow" : "commissioning"}`;
+  return (
+    <ViewCard
+      title={`${what}: ${pick.baseline ?? "baseline"} to ${pick.version}`}
+      controls={
+        <>
+          <Pick label="Steps by" value={by} options={splits} onChange={setSplit} />
+          <Pick label="Scope" value={scope} options={allocated ? ["All", "Priced"] : ["All"]} onChange={setScope} />
+          {kind === "capex" && <Pick label="Count capex" value={timing === "spend" ? "When spent (cashflow)" : "When commissioned"} options={["When spent (cashflow)", "When commissioned"]} onChange={(v) => setTiming(v.startsWith("When spent") ? "spend" : "commissioning")} />}
+          <Pick label="From" value={f} options={years} onChange={setFrom} />
+          <Pick label="To" value={t} options={years} onChange={setTo} />
+        </>
+      }
+      data={pick.baseline ? built.data : null}
+      error={built.error}
+      type="stacked"
+      x="Step"
+      unit={`$000 · ${f === t ? f : `${f} to ${t}`} · ${usePriced ? "allocated to end points a charge recovers" : `all ${kind}`}`}
+      decorate={decorate}
+      fold={false}
+      note={pick.baseline ? `Each step is one ${by.toLowerCase()}'s change; the steps add exactly from ${pick.baseline}'s total to ${pick.version}'s.` : "Choose a baseline at the top to see what moved between it and the chosen version."}
+    />
+  );
+}
+
 // ---------------------------------------------------------------- The tab
 
 export function ViewsTab({ results, runMixes, versioned = [] }: { results: Results; runMixes?: RunMixes; versioned?: string[] }) {
@@ -1157,6 +1303,7 @@ export function ViewsTab({ results, runMixes, versioned = [] }: { results: Resul
       <ScenarioComparison results={results} pick={pick} />
       <h2>Prices</h2>
       <PricePath results={results} pick={pick} />
+      <PricesInYear results={results} pick={pick} />
       <AveragePrice results={results} pick={pick} />
       <PriceBridge results={results} pick={pick} runMixes={runMixes} versioned={versioned} />
       <CapexPax results={results} pick={pick} runMixes={runMixes} versioned={versioned} />
@@ -1168,8 +1315,11 @@ export function ViewsTab({ results, runMixes, versioned = [] }: { results: Resul
       <OpexByDivision results={results} pick={pick} />
       <OpexShare results={results} pick={pick} />
       <OpexPerPassenger results={results} pick={pick} />
+      <VersionBridge results={results} pick={pick} kind="opex" />
       <h2>Capex</h2>
       <CapexByProject results={results} pick={pick} />
+      <CapexByGroup results={results} pick={pick} />
+      <VersionBridge results={results} pick={pick} kind="capex" />
       <LargestProjects results={results} pick={pick} />
       <CapexMoved results={results} pick={pick} />
       <h2>Assets</h2>
