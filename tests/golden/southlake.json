@@ -14,17 +14,12 @@
     "allocation": "5bcdf310e06c008e00b674b570f4ed6a9bcf6cdf6d475b612466bf36ed277033",
     "allocated:capex": "7c0f2ee5b8c0b223cd52453409644af8ff52c986bdd0a11e574b43b0fd6f4238",
     "allocated:other_revenue": "ec6fb1eb7eac036121bd97c166dc96020d8e90f4b36a604546940a593a03ade9",
-<<<<<<< HEAD
-    "asset_roll": "0e955789fb03ed88b5fcdb065b7878f3cec4a39a6843b690b44463bf6d32a216",
-    "allocated:asset_roll": "9a9f82147b1665c6c9bd5e3c882f56228ed91ab3f13e16cecd3dce51637b2ba7",
-=======
-    "asset_roll": "f387b95bcd138d5d132f81c2c5086c94bb27897a744bb143edad955f9a1fe33f",
-    "allocated:asset_roll": "a39c9e333f9ab304f4518c67887550af9b84cec7270e2de85eeddbf867e6a95e",
->>>>>>> origin/main
+    "asset_roll": "905974ed99b7603142d9f0cc35ad712e193b05b000da878795b8ac5bf0a41d63",
+    "allocated:asset_roll": "66c37d95d61b40ce8d6b601d61f4d0eb2ec284c5388475d93f489abdbfa934bd",
     "cpi_index": "52f48f48c32d7834f96d2c7b0c7cb787331e6e5b9bb4cd812ac094ae92098b8c",
     "opex_forecast": "ddfdc8e44db1a46ea88ee2465342f515752a2aceee5fdedc319bdbfec3073db2",
     "allocated:opex": "869c0b8f897a523ea5404d0c86503d7b4c9449f26b9bfa601e9279c6a1e550b1",
-    "building_blocks": "ccf84fa87aa5216447731c1797d5c422a5e33328946f37091fec100b10b5f044",
+    "building_blocks": "23fa8659647def9e893ac9e3b38da105a843c63b854a53262d3e3b29a3b596c7",
     "horizon_checks": "c2ae8eeade022af83ef9a77cc77dd53ce54daffc11f4806ea629c1307019d2e9",
     "opex_share": "c4e6c85f8c39cefd0d7cb588ab2238ff82b3958b9ce2fdff3da5b38283395bf5",
     "opex_per_passenger": "1ef38dccd78f04ff3cc02f0d7d243d7b39d67c393d3491cc31ee4cfc1ebb5540",
