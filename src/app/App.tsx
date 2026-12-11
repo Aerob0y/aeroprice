@@ -12,6 +12,7 @@ import { defaultSpec, Explorer } from "./components/Explorer.js";
 import { ParametersView } from "./components/ParametersView.js";
 import { useVersionBar } from "./components/Views.js";
 import { FlowGuide } from "./components/FlowGuide.js";
+import { settingFieldId } from "./checks.js";
 import { OverviewPage, StoryPage, topicNumber, type StoryContext } from "./components/Story.js";
 import { versionedDatasets } from "../graphing/bridge.js";
 import { BUNDLED_AIRPORTS, bundledAppState, bundledResults, southlakeAppState, southlakeCsvUrls, templateXlsxUrl } from "./southlake.js";
@@ -108,6 +109,7 @@ export function App() {
     results, pick, runMixes, versioned, yearEndMonth, sourceNote, cpi: result?.results[CPI_NODE],
     onExplore: (s) => { setSpecs((x) => ({ ...x, [s.node]: s })); open(`ds:${s.node}`); },
     onSave: (s) => { apply({ kind: "saveChart", chart: s }); setNotice(`Added "${s.title}" to Key charts.`); },
+    go: (t) => open(t as Tab),
   };
   const stepRow = (id: TopicId, mode: "guided" | "explore") => {
     const t = TOPICS.find((x) => x.id === id)!;
@@ -383,13 +385,13 @@ function TemplatesDialog(props: { onClose: () => void }) {
 function SettingsTab(props: { state: AppState; apply: (e: Edit) => void }) {
   const s = props.state.settings;
   const num = (key: string, label: string, min: number, max: number) => (
-    <label key={key}>
+    <label key={key} id={settingFieldId(key)}>
       {label}
       <input type="number" min={min} max={max} value={Number(s[key] ?? "")} onChange={(e) => e.target.value && props.apply({ kind: "setSetting", key, value: Number(e.target.value) })} />
     </label>
   );
   const pick = (key: string, label: string, options: [string, string][]) => (
-    <label key={key}>
+    <label key={key} id={settingFieldId(key)}>
       {label}
       <select value={String(s[key] ?? "")} onChange={(e) => props.apply({ kind: "setSetting", key, value: e.target.value })}>
         {options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
@@ -398,7 +400,7 @@ function SettingsTab(props: { state: AppState; apply: (e: Edit) => void }) {
   );
   // Earlier treatments (CALC-SPLIT-001): what was done before, e.g. "mid-year to FY2032", so a model can show the change.
   const earlier = (key: string, example: string) => (
-    <label key={`${key}Earlier`} className="earlier" title="Leave blank when every year uses the setting above. Earliest first; separate several with ;">
+    <label key={`${key}Earlier`} id={settingFieldId(`${key}Earlier`)} className="earlier" title="Leave blank when every year uses the setting above. Earliest first; separate several with ;">
       Earlier, if different (e.g. {example})
       <input type="text" defaultValue={String(s[`${key}Earlier`] ?? "")} onBlur={(e) => props.apply({ kind: "setSetting", key: `${key}Earlier`, value: e.target.value.trim() })} />
     </label>

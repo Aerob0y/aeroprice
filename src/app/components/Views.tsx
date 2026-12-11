@@ -16,6 +16,7 @@ import { averagePriceMeasure, BRIDGE_FALL, BRIDGE_RISE, BRIDGE_TOTAL, bridgeData
 import type { RunMixes } from "../useEngine.js";
 import type { ViewName } from "../story.js";
 import { ParametersView } from "./ParametersView.js";
+import { checksFor, checksSummary, settingFieldId, type CheckLink } from "../checks.js";
 import { comparedVersions, comparisonYears, requirementBridgeData, sideBySide, TOTAL_REVENUE } from "../../graphing/scenarios.js";
 
 type Results = Readonly<Record<string, Table>>;
@@ -1295,8 +1296,57 @@ function AllocationStep({ results, pick, which }: { results: Results; pick: Vers
   return which === "split" ? <PoolSplit {...props} /> : which === "share" ? <PoolPricedShare {...props} /> : <PoolCarries {...props} />;
 }
 
+const LIGHT_WORD: Record<string, string> = { green: "Aligned", amber: "Explain", red: "Differs", grey: "Info" };
+
+/** The Checks step (UI-CHECKS-001): ComCom checks and the return confirmation per period, with a light and a link each. */
+function ComcomChecks({ results, pick, go }: { results: Results; pick: VersionPick; go?: ((tab: string) => void) | undefined }) {
+  const periods = useMemo(() => checksFor(results.comcom_checks, results.confirmation, pick.version), [results.comcom_checks, results.confirmation, pick.version]);
+  const open = (to: CheckLink) => {
+    if (!go) return;
+    if ("dataset" in to) return go(`ds:${to.dataset}`);
+    go("settings");
+    setTimeout(() => {
+      const el = typeof document === "undefined" ? null : document.getElementById(settingFieldId(to.setting));
+      el?.scrollIntoView({ block: "center" });
+      el?.querySelector<HTMLElement>("input, select")?.focus();
+    }, 50);
+  };
+  if (!periods.length) return <p className="hint">No checks for {pick.version}: checks are run for priced versions only.</p>;
+  const csv = () => {
+    const head = ["Period", "Check", "Topic", "ComCom expects", "Model uses", "Status", "Why", "Set by"];
+    const q = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+    const lines = periods.flatMap((p) => p.rows.map((r) => [p.period, r.check, r.topic, r.expects, r.uses, r.status, r.why ?? "", r.setBy.map((s) => s.label).join("; ")].map(q).join(",")));
+    download(`ComCom checks ${pick.version}.csv`, [head.join(","), ...lines].join("\n"));
+  };
+  return (
+    <section className="panel checks">
+      <p className="hint">How {pick.version}'s treatments line up with the Commerce Commission's price-setting disclosure (ID pricing template, schedules 18 and 19), and proof that the prices earn the allowed return. Green is aligned, amber is allowed but needs explaining in the template's Commentary, red differs, grey is for the record.</p>
+      {periods.map((p) => (
+        <div key={p.period}>
+          <h3>{p.period} <span className="badge">{checksSummary(p.rows)}</span></h3>
+          <table className="numbers checks-table">
+            <thead><tr><th>Status</th><th>Check</th><th>ComCom expects</th><th>Model uses</th><th>Set by</th></tr></thead>
+            <tbody>
+              {p.rows.map((r) => (
+                <tr key={r.check}>
+                  <td><span className={`light ${r.light}`} aria-hidden="true" /> {LIGHT_WORD[r.light]}</td>
+                  <td><strong>{r.topic}</strong> <span className="badge">{r.check}</span>{r.why && <div className="why">{r.why}</div>}</td>
+                  <td>{r.expects}</td>
+                  <td>{r.uses}</td>
+                  <td>{r.setBy.map((s) => <button key={s.label} className="link" disabled={!go} onClick={() => open(s.opens)}>{s.label}</button>)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ))}
+      <div className="row"><span className="spacer" /><button onClick={csv}>Export CSV</button></div>
+    </section>
+  );
+}
+
 /** A story step's ready-made view, by name (UI-STORY-001). */
-export function StoryView({ name, results, pick, runMixes, versioned = [] }: { name: ViewName; results: Results; pick: VersionPick; runMixes?: RunMixes | undefined; versioned?: string[] }) {
+export function StoryView({ name, results, pick, runMixes, versioned = [], go }: { name: ViewName; results: Results; pick: VersionPick; runMixes?: RunMixes | undefined; versioned?: string[]; go?: ((tab: string) => void) | undefined }) {
   const p = { results, pick };
   switch (name) {
     case "trafficChange": return <TrafficChange {...p} />;
@@ -1323,5 +1373,6 @@ export function StoryView({ name, results, pick, runMixes, versioned = [] }: { n
     case "pricesInYear": return <PricesInYear {...p} />;
     case "scenarioComparison": return <ScenarioComparison {...p} />;
     case "priceBridge": return <PriceBridge {...p} runMixes={runMixes} versioned={versioned} />;
+    case "comcomChecks": return <ComcomChecks {...p} go={go} />;
   }
 }
