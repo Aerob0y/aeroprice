@@ -52,11 +52,14 @@ const V = {
   major: "Major redevelopment",
   majHigh: "Major high growth",
   majNeg: "Major negative growth",
+  last: "Last plan",
 };
 const GROWTH = {
   slow: [0.025, 0.022, 0.02, 0.02, 0.018, 0.018, 0.016, 0.016, 0.015, 0.015, 0.015],
   high: [0.075, 0.07, 0.065, 0.06, 0.055, 0.05, 0.045, 0.04, 0.04, 0.035, 0.035],
   negative: [-0.07, -0.055, -0.04, -0.03, -0.02, -0.01, 0, 0.005, 0.005, 0.008, 0.008],
+  // the last plan's forecast, made before the latest one: a little faster than slow growth
+  plan: [0.035, 0.032, 0.03, 0.028, 0.026, 0.025, 0.024, 0.023, 0.022, 0.022, 0.022],
 };
 
 function build(cfg) {
@@ -65,14 +68,16 @@ function build(cfg) {
   mkdirSync(dir, { recursive: true });
 
   // versions
-  write(dir, "versions.csv", ["Version", "Parent", "Description"], [
-    [V.actuals, "", "Audited results to FY2026"],
-    [V.minimal, V.actuals, "Base case: minimal capital plan (renewals and small projects) with slow passenger growth"],
-    [V.minHigh, V.minimal, "Minimal capital plan with high passenger growth"],
-    [V.minNeg, V.minimal, "Minimal capital plan with passengers falling for six years, then flat"],
-    [V.major, V.minimal, `Major redevelopment (${cfg.majorSummary}) with slow passenger growth`],
-    [V.majHigh, V.major, "Major redevelopment with high passenger growth"],
-    [V.majNeg, V.major, "Major redevelopment with passengers falling for six years, then flat"],
+  // Role marks the version a model opens on and the one it is compared with by default (UI-BASE-001).
+  write(dir, "versions.csv", ["Version", "Parent", "Description", "Role"], [
+    [V.actuals, "", "Audited results to FY2026", ""],
+    [V.minimal, V.actuals, "Base case: minimal capital plan (renewals and small projects) with slow passenger growth", "Base case"],
+    [V.minHigh, V.minimal, "Minimal capital plan with high passenger growth", ""],
+    [V.minNeg, V.minimal, "Minimal capital plan with passengers falling for six years, then flat", ""],
+    [V.major, V.minimal, `Major redevelopment (${cfg.majorSummary}) with slow passenger growth`, ""],
+    [V.majHigh, V.major, "Major redevelopment with high passenger growth", ""],
+    [V.majNeg, V.major, "Major redevelopment with passengers falling for six years, then flat", ""],
+    [V.last, V.minimal, "Previous plan: the forecast behind the last price setting, with faster passenger growth and development projects costed 15% lower", "Previous plan"],
   ]);
 
   // traffic
@@ -110,6 +115,7 @@ function build(cfg) {
   for (const [scenario, versions] of [["high", [V.minHigh, V.majHigh]], ["negative", [V.minNeg, V.majNeg]]]) {
     for (const version of versions) for (const seg of cfg.traffic) for (const fy of FORECAST) emit(version, seg, fy, series(seg, scenario).get(fy));
   }
+  for (const seg of cfg.traffic) for (const fy of FORECAST) emit(V.last, seg, fy, series(seg, "plan").get(fy));
   write(dir, "traffic.csv", tHeader, tRows);
 
   // opex
@@ -208,6 +214,8 @@ function build(cfg) {
   // a fitout credit on the first development project (negative amount on the same line)
   const credit = cRows.find((r) => r[2] === cfg.plans.dev);
   cRows.push([credit[0], credit[1], credit[2], credit[3], credit[4], credit[5], credit[6], credit[7], credit[8], -Math.round(Number(credit[9]) * 0.05), credit[10]]);
+  // the last plan: the same development projects, costed 15% lower (rows copied, so they keep their codes)
+  for (const r of cRows.filter((x) => x[0] === V.minimal && x[2] === cfg.plans.dev)) cRows.push([V.last, ...r.slice(1, 9), Math.round(Number(r[9]) * 0.85), r[10]]);
   // major redevelopment: big projects, and the renewals they replace set to zero
   for (const p of cfg.majorDev) project(V.major, { plan: cfg.plans.major, planNo: 4, groupNo: cfg.groupNo[p.group], ...p });
   const replaced = minimal.filter((m) => cfg.replacedStreams.includes(m.t.stream) && m.first >= cfg.replacedFrom);

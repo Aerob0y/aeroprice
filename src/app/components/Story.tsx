@@ -2,6 +2,7 @@
  * Story pages (UI-STORY-001 to 004): a story tab's numbered steps over one chart, with Back and Next, and the Overview
  * page that draws one step from each stage of the chain.
  */
+import { Glossed } from "./Glossary.js";
 import { useMemo, useState, type ReactNode } from "react";
 import type { ChartSpec } from "../../contracts/chart.js";
 import type { Table } from "../../contracts/table.js";
@@ -68,7 +69,7 @@ export function StoryPage(props: { topic: TopicId; step: number; ctx: StoryConte
   return (
     <div className="story">
       {props.nav}
-      <h2 className="story-question">{s.question}</h2>
+      <h2 className="story-question"><Glossed text={s.question} /></h2>
       <StepChartView chart={s.chart} ctx={props.ctx} title={s.short} />
       <div className="row story-next">
         {back ? <button className="link" onClick={() => props.go(storyTab(back.topic, back.step))}>← {label(back)}</button> : <span />}
@@ -95,7 +96,7 @@ export function OverviewPage(props: { ctx: StoryContext; go: (tab: string) => vo
         return (
           <section key={o.question} className="overview-card">
             <div className="row">
-              <h2 className="story-question">{o.question}</h2>
+              <h2 className="story-question"><Glossed text={o.question} /></h2>
               <span className="spacer" />
               <button className="link" onClick={() => props.go(storyTab(o.topic, o.step))}>See the {topic(o.topic).name} story →</button>
             </div>
