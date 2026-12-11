@@ -51,7 +51,8 @@ export type ViewName =
   | "averagePrice"
   | "pricesInYear"
   | "scenarioComparison"
-  | "priceBridge";
+  | "priceBridge"
+  | "comcomChecks";
 
 /** A free chart builder (Explorer) chart, set up from a dataset's default chart. */
 export type PresetName = "passengersByMarket" | "forecastsCompared" | "movementsByMarket" | "movementsByAircraft" | "chargeVolumes" | "priceBuildUp" | "priceSmoothing";
@@ -148,12 +149,13 @@ export const TOPICS: readonly Topic[] = [
   {
     id: "prices",
     name: "Prices",
-    datasets: ["periods", "prices", "published_charges", "price_build_up", "average_price", "period_steps", "price_path", "horizon_checks", "confirmation"],
+    datasets: ["periods", "prices", "published_charges", "price_build_up", "average_price", "period_steps", "price_path", "horizon_checks", "confirmation", "comcom_checks"],
     steps: [
       { short: "Each charge", question: "What will each charge be?", chart: view("pricePath") },
       { short: "Per passenger", question: "What is that per passenger?", chart: view("averagePrice") },
       { short: "What's in it", question: "What's in the price?", chart: preset("priceBuildUp") },
       { short: "Smoothing", question: "How are prices smoothed between periods?", chart: preset("priceSmoothing") },
+      { short: "Checks", question: "Do the prices pass ComCom's checks?", chart: view("comcomChecks") },
     ],
   },
   {

@@ -17,6 +17,7 @@ import { averagePriceMeasure, BRIDGE_FALL, BRIDGE_RISE, BRIDGE_TOTAL, bridgeData
 import type { RunMixes } from "../useEngine.js";
 import { defaultVersionPick, type ViewName } from "../story.js";
 import { ParametersView } from "./ParametersView.js";
+import { checksFor, checksSummary, settingFieldId, type CheckLink } from "../checks.js";
 import { comparedVersions, comparisonYears, requirementBridgeData, sideBySide, TOTAL_REVENUE } from "../../graphing/scenarios.js";
 
 type Results = Readonly<Record<string, Table>>;
@@ -48,7 +49,9 @@ export function withPeriodMarks(starts: { period: string; at: string }[]): Decor
           }
         : s,
     );
-    return { ...option, series } as Option;
+    // Room above the plot for the period names, so they never sit on the subtitle (GRA-PRICE-002).
+    const grid = option.grid as { top?: number } | undefined;
+    return { ...option, series, grid: { ...grid, top: Math.max(grid?.top ?? 0, 80) } } as Option;
   };
 }
 
@@ -62,7 +65,8 @@ export function withPeriodLabels(starts: { period: string; at: string }[], money
     const at = new Set(starts.map((s) => s.at));
     const said = new Map(callouts.map((c) => [c.at, c.lines]));
     const primary = data.versions?.primary;
-    const series = seriesList(marks(option, data)).map((s, i) => {
+    const marked = marks(option, data);
+    const series = seriesList(marked).map((s, i) => {
       const own = data.series[i];
       if (!own || (own.version !== undefined && own.version !== primary)) return s;
       const values = s.data as (number | null)[];
@@ -80,7 +84,7 @@ export function withPeriodLabels(starts: { period: string; at: string }[], money
         data: values.map((v, j) => (v !== null && (at.has(data.categories[j]!) || said.has(data.categories[j]!)) ? { value: v, label: label(v, data.categories[j]!) } : v)),
       };
     });
-    return { ...option, series } as Option;
+    return { ...marked, series } as Option;
   };
 }
 
@@ -636,7 +640,7 @@ function OpexPerPassenger({ results, pick }: { results: Results; pick: VersionPi
       data={data}
       error={error}
       type="line"
-      unit={`${pick.version} · priced opex · dashed: first-year dollars · right axis: priced opex in first-year $000`}
+      unit={`$ per passenger · ${pick.version} · priced opex · dashed: real, first-year dollars · right axis: priced opex in first-year $000`}
       decorate={decorate}
       fold={false}
       note="Real values divide by the CPI index, 1 in the first model year."
@@ -966,7 +970,8 @@ function poolSplitDecorate(priced: string[], routes: Map<string, { route: string
     const pricedNames = data.series.map((s) => s.name).filter((n) => priced.includes(n));
     const greyNames = data.series.map((s) => s.name).filter((n) => !priced.includes(n));
     const colourOf = (n: string) => (priced.includes(n) ? SERIES_COLOURS[pricedNames.indexOf(n) % SERIES_COLOURS.length]! : UNPRICED_GREYS[greyNames.indexOf(n) % UNPRICED_GREYS.length]!);
-    const series = seriesList(flipped).map((s) => ({ ...s, barMaxWidth: 28, itemStyle: { ...(s.itemStyle as object), color: colourOf(String(s.name)), opacity: 1 } }));
+    // Every bar adds to 100%, so no total is written beside it.
+    const series = seriesList(flipped).filter((s) => !(s.silent === true && String(s.name).startsWith("Total"))).map((s) => ({ ...s, barMaxWidth: 28, itemStyle: { ...(s.itemStyle as object), color: colourOf(String(s.name)), opacity: 1 } }));
     const tooltip = {
       trigger: "item",
       formatter: (p: { name?: string; seriesName?: string; value?: unknown }) => {
@@ -976,7 +981,7 @@ function poolSplitDecorate(priced: string[], routes: Map<string, { route: string
         return [`<b>${escapeHtml(pool)} → ${escapeHtml(end)}</b>: ${percent(Number(p.value ?? 0))}`, ...lines].join("<br/>");
       },
     };
-    return { ...flipped, series, tooltip, xAxis: { ...(flipped.xAxis as object), max: 1, axisLabel: { formatter: percent } } } as Option;
+    return { ...flipped, series, tooltip, xAxis: { ...(flipped.xAxis as object), max: 1, axisLabel: { formatter: percent, alignMaxLabel: "right" } } } as Option;
   };
 }
 
@@ -1355,8 +1360,57 @@ function AllocationStep({ results, pick, which }: { results: Results; pick: Vers
   return which === "split" ? <PoolSplit {...props} /> : which === "share" ? <PoolPricedShare {...props} /> : <PoolCarries {...props} />;
 }
 
+const LIGHT_WORD: Record<string, string> = { green: "Aligned", amber: "Explain", red: "Differs", grey: "Info" };
+
+/** The Checks step (UI-CHECKS-001): ComCom checks and the return confirmation per period, with a light and a link each. */
+function ComcomChecks({ results, pick, go }: { results: Results; pick: VersionPick; go?: ((tab: string) => void) | undefined }) {
+  const periods = useMemo(() => checksFor(results.comcom_checks, results.confirmation, pick.version), [results.comcom_checks, results.confirmation, pick.version]);
+  const open = (to: CheckLink) => {
+    if (!go) return;
+    if ("dataset" in to) return go(`ds:${to.dataset}`);
+    go("settings");
+    setTimeout(() => {
+      const el = typeof document === "undefined" ? null : document.getElementById(settingFieldId(to.setting));
+      el?.scrollIntoView({ block: "center" });
+      el?.querySelector<HTMLElement>("input, select")?.focus();
+    }, 50);
+  };
+  if (!periods.length) return <p className="hint">No checks for {pick.version}: checks are run for priced versions only.</p>;
+  const csv = () => {
+    const head = ["Period", "Check", "Topic", "ComCom expects", "Model uses", "Status", "Why", "Set by"];
+    const q = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+    const lines = periods.flatMap((p) => p.rows.map((r) => [p.period, r.check, r.topic, r.expects, r.uses, r.status, r.why ?? "", r.setBy.map((s) => s.label).join("; ")].map(q).join(",")));
+    download(`ComCom checks ${pick.version}.csv`, [head.join(","), ...lines].join("\n"));
+  };
+  return (
+    <section className="panel checks">
+      <p className="hint">How {pick.version}'s treatments line up with the Commerce Commission's price-setting disclosure (ID pricing template, schedules 18 and 19), and proof that the prices earn the allowed return. Green is aligned, amber is allowed but needs explaining in the template's Commentary, red differs, grey is for the record.</p>
+      {periods.map((p) => (
+        <div key={p.period}>
+          <h3>{p.period} <span className="badge">{checksSummary(p.rows)}</span></h3>
+          <table className="numbers checks-table">
+            <thead><tr><th>Status</th><th>Check</th><th>ComCom expects</th><th>Model uses</th><th>Set by</th></tr></thead>
+            <tbody>
+              {p.rows.map((r) => (
+                <tr key={r.check}>
+                  <td><span className={`light ${r.light}`} aria-hidden="true" /> {LIGHT_WORD[r.light]}</td>
+                  <td><strong>{r.topic}</strong> <span className="badge">{r.check}</span>{r.why && <div className="why">{r.why}</div>}</td>
+                  <td>{r.expects}</td>
+                  <td>{r.uses}</td>
+                  <td>{r.setBy.map((s) => <button key={s.label} className="link" disabled={!go} onClick={() => open(s.opens)}>{s.label}</button>)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ))}
+      <div className="row"><span className="spacer" /><button onClick={csv}>Export CSV</button></div>
+    </section>
+  );
+}
+
 /** A story step's ready-made view, by name (UI-STORY-001). */
-export function StoryView({ name, results, pick, runMixes, versioned = [] }: { name: ViewName; results: Results; pick: VersionPick; runMixes?: RunMixes | undefined; versioned?: string[] }) {
+export function StoryView({ name, results, pick, runMixes, versioned = [], go }: { name: ViewName; results: Results; pick: VersionPick; runMixes?: RunMixes | undefined; versioned?: string[]; go?: ((tab: string) => void) | undefined }) {
   const p = { results, pick };
   switch (name) {
     case "trafficChange": return <TrafficChange {...p} />;
@@ -1385,5 +1439,6 @@ export function StoryView({ name, results, pick, runMixes, versioned = [] }: { n
     case "pricesInYear": return <PricesInYear {...p} />;
     case "scenarioComparison": return <ScenarioComparison {...p} />;
     case "priceBridge": return <PriceBridge {...p} runMixes={runMixes} versioned={versioned} />;
+    case "comcomChecks": return <ComcomChecks {...p} go={go} />;
   }
 }
