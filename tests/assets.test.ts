@@ -1,7 +1,7 @@
 /** Asset roll-forward options: first-year depreciation, roll-forward continuity, revaluation by pool, charge profiles. */
 import { describe, expect, it } from "vitest";
 import { Decimal } from "../src/calc/decimal.js";
-import { ASSET_ROLL, assetRollNode, revaluationApplies } from "../src/calc/nodes/assetRoll.js";
+import { ASSET_ROLL, assetRollNode, revaluationApplies, revaluationRate } from "../src/calc/nodes/assetRoll.js";
 import { parameterLookup } from "../src/calc/parameters.js";
 import { inputNodeId } from "../src/calc/nodes/inputs.js";
 import { modelNodes } from "../src/calc/registry.js";
@@ -173,6 +173,37 @@ describe("CPI across the horizon", () => {
     p.rows = p.rows.filter((r) => !(r.Parameter === "CPI" && String(r.Date).startsWith("2029")));
     const engine = new Engine(modelNodes(state.datasets));
     expect(engine.run(state).errors[ASSET_ROLL]).toMatch(/no CPI for Base, FY2030/);
+  });
+
+  it("revalues at a rate the user enters for an asset class (or all classes) by year, and at CPI in years without one (covers CALC-AST-017)", () => {
+    const P = (fy: string, name: string, value: string): Row => ({ Version: "Base", FY: fy, Parameter: name, Value: value });
+    const land: Row = { "Asset ID": "L1", "Class group": "Land", "Asset class": "Land", Pool: "Airfield", "Opening book value": "1000", "Remaining life years": null, "Disposal date": null };
+    // Entered for the past two years only: 3.5% then, CPI (2%) after.
+    const rows = roll({ assets: [land], params: params([P("FY2028", "Revaluation rate: Land", "0.035"), P("FY2029", "Revaluation rate: Land", "0.035")]) });
+    const reval = (t: Table["rows"], asset: string) => t.filter((r) => r.Asset === asset).map((r) => r.Revaluation);
+    expect(reval(rows, "L1")).toEqual(["35", "36.225", "21.4245", "21.85299", "22.2900498", "22.735850796", "23.19056781192"]);
+    // The class's own rate wins over the all-class rate; the all-class rate wins over CPI; an undated rate applies to every year.
+    const p = parameterLookup(params([P("FY2028", "Revaluation rate", "0.05"), P("FY2028", "Revaluation rate: Land", "0.035"), P("All years", "Revaluation rate: Buildings", "0.01")]));
+    expect(revaluationRate(p, "Base", "FY2028", "Land")!.toString()).toBe("0.035");
+    expect(revaluationRate(p, "Base", "FY2028", "Runway")!.toString()).toBe("0.05");
+    expect(revaluationRate(p, "Base", "FY2033", "Buildings")!.toString()).toBe("0.01");
+    expect(revaluationRate(p, "Base", "FY2029", "Land")).toBeNull();
+    // CPI is not needed in a year every revalued line has a rate for.
+    const gap = table("p", [{ Version: "Base", FY: "All years", Parameter: "WACC", Value: "0.08" }, ...cpi(2028, 2034).filter((r) => r.FY !== "FY2031"), P("FY2031", "Revaluation rate: Land", "0.03")], ["Value"]);
+    expect(() => roll({ assets: [land], params: gap })).not.toThrow();
+    // Southlake: an entered land rate changes land's revaluation and nothing else's.
+    const state = southlakeState();
+    const before = new Engine(modelNodes(state.datasets));
+    before.run(state);
+    const wacc = state.datasets.parameters!.rows.find((r) => r.Version === "Base" && r.Parameter === "WACC")!;
+    state.datasets.parameters!.rows.push({ ...wacc, Parameter: "Revaluation rate: Land", Value: "0.05" });
+    const after = new Engine(modelNodes(state.datasets));
+    expect(after.run(state).errors).toEqual({});
+    const landReval = (e: Engine, cls: string) => sum(e.result(ASSET_ROLL).rows.filter((r) => r.Version === "Base" && r["Asset class"] === cls), "Revaluation");
+    expect(landReval(after, "Land").gt(landReval(before, "Land"))).toBe(true);
+    for (const cls of new Set(after.result(ASSET_ROLL).rows.map((r) => String(r["Asset class"])))) {
+      if (cls !== "Land") expect(landReval(after, cls).toString()).toBe(landReval(before, cls).toString());
+    }
   });
 });
 

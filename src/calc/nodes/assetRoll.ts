@@ -14,6 +14,10 @@
  *     revaluation applies to the line's pool that year (parameters "Revalue: <pool>",
  *     then "Revalue", then 1; 0 switches it off). Every priced version with a
  *     revalued line needs CPI for every model year: a gap is an error, never 0.
+ *     A rate the user enters replaces CPI (CALC-AST-017): parameter "Revaluation rate: <asset
+ *     class>", otherwise "Revaluation rate", for that version and year (a dated row, else an
+ *     undated one); years with neither use CPI, so past rates can be typed in and the
+ *     forecast left on CPI.
  *   - Straight line: value x (years depreciated this year) / remaining life at the
  *     start of the year, where value = opening + revaluation (+ additions in the
  *     commissioning year when it is depreciated); the last year takes what is left.
@@ -104,6 +108,14 @@ export function revaluationApplies(params: Parameters, version: string, fy: stri
   throw new Error(`parameters: ${name} for ${version}, ${fy} must be 1 (revalue) or 0 (do not revalue), got ${v.toString()}`);
 }
 
+/**
+ * The revaluation rate of an asset class in a version and year (spec CALC-AST-017): parameter
+ * "Revaluation rate: <asset class>", otherwise "Revaluation rate", otherwise null (use CPI).
+ */
+export function revaluationRate(params: Parameters, version: string, fy: string, assetClass: string): Decimal | null {
+  return params.get(version, fy, `Revaluation rate: ${assetClass}`) ?? params.get(version, fy, "Revaluation rate") ?? null;
+}
+
 const blank = (v: unknown) => v === null || v === undefined || v === "";
 /**
  * Whether a version capitalises a return on work in progress (spec CALC-AST-015): the undated parameter
@@ -141,7 +153,7 @@ const dec = (v: unknown) => (v === null || v === undefined || v === "" ? ZERO : 
 
 export const assetRollNode: CalcNode = {
   id: ASSET_ROLL,
-  version: 8,
+  version: 9,
   reads: {
     datasets: [],
     settings: ["firstFY", "lastFY", "yearEndMonth", "firstYearDepreciation"],
@@ -262,7 +274,9 @@ export const assetRollNode: CalcNode = {
     const rows: Table["rows"] = [];
     for (const version of params.versions) {
       const mine = [...lines, ...[...capex.values()].filter((l) => l.version === version)];
-      if (mine.some((l) => l.revalued)) for (let fy = first; fy <= last; fy++) params.need(version, fyLabel(fy), "CPI");
+      // CPI is needed in every year a revalued line has no rate of its own (CALC-AST-008, CALC-AST-017).
+      const rateOf = (l: Line, fy: number) => revaluationRate(params, version, fyLabel(fy), l.assetClass) ?? params.need(version, fyLabel(fy), "CPI");
+      for (const l of mine) if (l.revalued) for (let fy = first; fy <= last; fy++) rateOf(l, fy);
       const revalues = (pool: string | null, fy: number) => revaluationApplies(params, version, fyLabel(fy), pool);
       const opts = profileOptions(params, version, ALL_YEARS);
       const cpiOf = (fy: number) => params.need(version, fyLabel(Math.min(fy, last)), "CPI");
@@ -288,8 +302,8 @@ export const assetRollNode: CalcNode = {
           if (l.disposedIn !== null && fy > l.disposedIn) break;
           const additions = fy === l.addedIn ? l.added : ZERO;
           const revalue = l.revalued && revalues(l.pool, fy);
-          const revaluation = revalue && !opening.isZero() ? opening.times(params.need(version, fyLabel(fy), "CPI")) : ZERO;
-          const slRevaluation = revalue && !slOpening.isZero() ? slOpening.times(params.need(version, fyLabel(fy), "CPI")) : ZERO;
+          const revaluation = revalue && !opening.isZero() ? opening.times(rateOf(l, fy)) : ZERO;
+          const slRevaluation = revalue && !slOpening.isZero() ? slOpening.times(rateOf(l, fy)) : ZERO;
           let depreciation = ZERO;
           let slDepreciation = ZERO;
           if (remaining !== null && fy >= l.lifeFrom) {
