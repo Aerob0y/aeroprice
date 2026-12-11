@@ -252,6 +252,8 @@ export function Explorer(props: {
   // The numbers table and CSV show what the main chart draws, after its options.
   const shownData = shown?.data ?? data;
   const tableTotals = useMemo(() => (shownData ? totals(shownData) : null), [shownData]);
+  const totalAlong = !rate && shownData?.aggregation?.acrossCategories !== false;
+  const totalAcross = !rate && shownData?.aggregation?.acrossSeries !== false;
 
   return (
     <div className="explorer">
@@ -381,7 +383,7 @@ export function Explorer(props: {
                 {shownData.versions && <th>Version</th>}
                 {shownData.allYears && <th>All years</th>}
                 {shownData.categories.map((c) => <th key={c}>{c}</th>)}
-                {!rate && <th>Total</th>}
+                {totalAlong && <th>Total</th>}
               </tr>
             </thead>
             <tbody>
@@ -392,19 +394,19 @@ export function Explorer(props: {
                   {shownData.versions && <td>{s.version}</td>}
                   {shownData.allYears && <td className="num">{cell(shownData.allYears[r] ?? null)}</td>}
                   {s.values.map((v, i) => <td key={i} className="num">{cell(v)}</td>)}
-                  {!rate && <td className="num total">{fmt(tableTotals?.bySeries[r] ?? null)}</td>}
+                  {totalAlong && <td className="num total">{fmt(tableTotals?.bySeries[r] ?? null)}</td>}
                 </tr>
               ))}
             </tbody>
             <tfoot>
               {/* One Total row per version: versions are never added together. */}
-              {!rate && tableTotals?.byCategory.map((t) => (
+              {totalAcross && tableTotals?.byCategory.map((t) => (
                 <tr key={t.version ?? ""} className="total">
                   <td>Total</td>
                   {shownData.versions && <td>{t.version}</td>}
                   {shownData.allYears && <td />}
                   {t.values.map((v, i) => <td key={i} className="num">{fmt(v)}</td>)}
-                  <td className="num">{fmt(t.total)}</td>
+                  {totalAlong && <td className="num">{fmt(t.total)}</td>}
                 </tr>
               ))}
             </tfoot>

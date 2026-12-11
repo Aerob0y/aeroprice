@@ -14,7 +14,7 @@
  * the charges alone would without it, so taxable income and the tax block are unchanged (equivalently,
  * the after-tax requirement falls by Other revenue x (1 - tax rate)).
  *
- * Tax depreciation comes from the asset roll (CALC-AST-015; equal to depreciation unless the class
+ * Tax depreciation comes from the asset roll (CALC-AST-016; equal to depreciation unless the class
  * sets a tax method). A year with B below zero adds -B to the end point's tax losses; later years use
  * losses up to their B before tax is charged (CALC-BB-003). Losses are kept per version and end point.
  */

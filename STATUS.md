@@ -21,6 +21,8 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 
 ## Done recently
 - 2026-12-11: tax depreciation per asset class (straight line, diminishing value or none) and tax losses carried forward per end point (issue #6)
+- 2026-12-11: return on work in progress, switchable per version (`WIP return`, CALC-AST-015, issue #5)
+- 2026-12-11: chart and CSV grouping now follows measure aggregation rules (issue #11)
 - 2026-12-11: signed audience share files, airline and published views (issue #7)
 - 2026-12-11: saved pricing scenario contract and mixed-run source metadata (issue #10)
 - 2026-12-11: confirmation now separates revenue recovery and return at selected timing (issue #9)
@@ -37,10 +39,11 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 
 ## Left to do
 - Next: pick from the ai:backlog issues.
-- Then: backlog #4 (ComCom disclosure schedules), #5 (return on WIP), #3 (scenario comparison view)
+- Then: backlog #4 (ComCom disclosure schedules: needs the Commission's public pricing template saved where Claude can read it; comcom.govt.nz blocks the cloud), #3 (scenario comparison view)
 - Then: step 9 (licence server) and step 10 (protocol run and independent check)
 
 ## Blockers and decisions for Michael
+- #5: WIP return is capitalised at commissioning (holding cost at the WACC from mid spend year to the end of the commissioning year), off by default; the alternative, WIP in the RAB earning a return as built, is not built.
 - Each lane PR has a "For Michael" section listing the choices made; the main ones:
 - Tilt is a parameter per version (`Tilt`, `Tilt: <charge>`) rather than a column in `charges.csv` (#13).
 - Older .aero files get new settings at their defaults; the banner only reports them (#17).

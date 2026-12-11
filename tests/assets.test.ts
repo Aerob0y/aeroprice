@@ -290,3 +290,40 @@ describe("asset charge profiles", () => {
     expect(d(level.find((x) => x.FY === "FY2029")!["Carried forward"]).gt(0)).toBe(true);
   });
 });
+
+describe("return on work in progress", () => {
+  const spend = (fy: string, amount: string, commissioned = "2030-06-30"): Row => ({ ...capexRow("Apron", "Runway", amount, commissioned), FY: fy });
+  const wip = (value: string, fy = "All years") => params([{ Version: "Base", FY: fy, Parameter: "WIP return", Value: value }]);
+  const apron = (rows: Table["rows"]) => rows.filter((r) => r.Asset === "Apron" && r.FY === "FY2030")[0]!;
+
+  it("capitalises each spend's holding cost at the WACC from mid spend year to the end of commissioning, only when switched on (covers CALC-AST-015)", () => {
+    const capex = [spend("FY2028", "1000"), spend("FY2030", "400")];
+    // Off (no row, or 0): additions are the spend and nothing is capitalised.
+    for (const p of [params(), wip("0")]) {
+      const r = apron(roll({ capex, params: p }));
+      expect([r.Additions, r["Capitalised WIP return"]]).toEqual(["1400", "0"]);
+    }
+    const on = roll({ capex, params: wip("1") });
+    const r = apron(on);
+    const rate = d("1.08");
+    // FY2028 spend: half of FY2028, then FY2029 and FY2030 in full; FY2030 spend: half a year.
+    const expected = d(1000).times(rate.sqrt().times(rate).times(rate).minus(1)).plus(d(400).times(rate.sqrt().minus(1)));
+    expect(d(r["Capitalised WIP return"]).minus(expected).abs().lt("1e-20")).toBe(true);
+    expect(d(r.Additions).minus(expected.plus(1400)).abs().lt("1e-20")).toBe(true);
+    // The capitalised cost is part of the asset: depreciated over its life to zero, and in the gross value after.
+    const apronRows = on.filter((x) => x.Asset === "Apron");
+    expect(sum(apronRows, "Depreciation").minus(d(r.Additions)).abs().lt("1e-20")).toBe(true);
+    expect(apronRows.find((x) => x.FY === "FY2031")!["Opening gross"]).toBe(r.Additions);
+    expect(apronRows.filter((x) => x.FY !== "FY2030").every((x) => x["Capitalised WIP return"] === "0")).toBe(true);
+  });
+
+  it("earns nothing for a spend after commissioning, uses the first model year's WACC for earlier spend, and rejects a dated or non-0/1 switch (covers CALC-AST-015)", () => {
+    const late = apron(roll({ capex: [spend("FY2031", "100", "2030-06-30")], params: wip("1") }));
+    expect([late.Additions, late["Capitalised WIP return"]]).toEqual(["100", "0"]);
+    const early = apron(roll({ capex: [spend("FY2026", "100")], params: wip("1") }));
+    const rate = d("1.08");
+    expect(d(early["Capitalised WIP return"]).minus(d(100).times(rate.sqrt().times(rate.pow(4)).minus(1))).abs().lt("1e-20")).toBe(true);
+    expect(() => roll({ capex: [spend("FY2028", "1")], params: wip("1", "FY2029") })).toThrow(/WIP return \(Base\) must be undated/);
+    expect(() => roll({ capex: [spend("FY2028", "1")], params: wip("2") })).toThrow(/WIP return for Base must be 1/);
+  });
+});

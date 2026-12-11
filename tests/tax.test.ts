@@ -36,7 +36,7 @@ const existing = (id: string, asset: string, extra: Row = {}): Row => ({ "Asset 
 const capexRow = (project: string, asset: string, amount: string): Row => ({ Version: "Base", FY: "FY2028", Project: project, "Class group": "G", "Asset class": asset, Pool: "P", Amount: amount, "Commissioning date": "2028-06-30" });
 
 describe("tax depreciation in the asset roll", () => {
-  it("equals book depreciation for a class with no tax method (covers CALC-AST-015)", () => {
+  it("equals book depreciation for a class with no tax method (covers CALC-AST-016)", () => {
     const rows = roll([cls("Book")], [existing("A1", "Book")], [capexRow("C1", "Book", "200")]);
     expect(rows.length).toBeGreaterThan(0);
     for (const r of rows) {
@@ -45,7 +45,7 @@ describe("tax depreciation in the asset roll", () => {
     }
   });
 
-  it("depreciates capex at cost by diminishing value from the book start year, never revalued (covers CALC-AST-015)", () => {
+  it("depreciates capex at cost by diminishing value from the book start year, never revalued (covers CALC-AST-016)", () => {
     const rows = roll([cls("DV", { "Tax method": "Diminishing value", "Tax rate": "0.25", Revalued: "Y" })], [], [capexRow("C1", "DV", "400")]);
     expect(taxLine(rows, "C1")).toEqual([
       ["FY2028", "0", "400"],
@@ -57,7 +57,25 @@ describe("tax depreciation in the asset roll", () => {
     expect(rows.find((r) => r.FY === "FY2029")!.Revaluation).not.toBe("0");
   });
 
-  it("depreciates an existing asset straight line on cost from its tax value, stops at zero and leaves on disposal (covers CALC-AST-015)", () => {
+  it("leaves a capitalised WIP return out of the tax value (covers CALC-AST-016)", () => {
+    const wip = { Version: "Base", FY: "All years", Parameter: "WIP return", Value: "1" };
+    const saved = params.rows;
+    params.rows = [...saved, wip];
+    try {
+      const rows = roll([cls("DV", { "Tax method": "Diminishing value", "Tax rate": "0.25" })], [], [capexRow("C1", "DV", "400")]);
+      const first = rows.find((r) => r.Asset === "C1" && r.FY === "FY2028")!;
+      expect(d(first["Capitalised WIP return"]).gt(0)).toBe(true);
+      expect(first.Additions).not.toBe("400");
+      expect(taxLine(rows, "C1").slice(0, 2)).toEqual([
+        ["FY2028", "0", "400"],
+        ["FY2029", "100", "300"],
+      ]);
+    } finally {
+      params.rows = saved;
+    }
+  });
+
+  it("depreciates an existing asset straight line on cost from its tax value, stops at zero and leaves on disposal (covers CALC-AST-016)", () => {
     const sl = cls("SL", { "Tax method": "Straight line", "Tax rate": "0.25" });
     const rows = roll([sl, cls("Nil", { "Tax method": "None" })], [
       existing("A1", "SL", { Cost: "800", "Tax value": "300" }),
@@ -78,7 +96,7 @@ describe("tax depreciation in the asset roll", () => {
     expect(taxLine(rows, "A3").map((r) => r.slice(1))).toEqual([["0", "400"], ["0", "400"], ["0", "400"], ["0", "400"]]);
   });
 
-  it("rejects an unknown tax method or a missing rate (covers CALC-AST-015)", () => {
+  it("rejects an unknown tax method or a missing rate (covers CALC-AST-016)", () => {
     expect(() => roll([cls("X", { "Tax method": "Accelerated", "Tax rate": "0.1" })])).toThrow(/Tax method Accelerated/);
     expect(() => roll([cls("X", { "Tax method": "Diminishing value" })])).toThrow(/needs a Tax rate/);
     expect(() => roll([cls("X", { "Tax method": "Straight line", "Tax rate": "1.5" })])).toThrow(/needs a Tax rate/);
