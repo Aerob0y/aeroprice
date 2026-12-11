@@ -38,5 +38,8 @@ export function difference(own: ChartData, base: ChartData, names: { version: st
       return a === null && b === null ? null : new Decimal(a ?? "0").minus(b ?? "0").toString();
     }),
   }));
-  return { categories, series, seriesColumn: own.seriesColumn ?? base.seriesColumn, versions: null, unit: own.unit ?? base.unit ?? null, difference: { version: names.version, baseline: names.baseline } };
+  const aggregation = own.aggregation?.kind === "ratio"
+    ? { kind: "none" as const, acrossCategories: false, acrossSeries: false }
+    : own.aggregation;
+  return { categories, series, seriesColumn: own.seriesColumn ?? base.seriesColumn, versions: null, unit: own.unit ?? base.unit ?? null, ...(aggregation ? { aggregation } : {}), difference: { version: names.version, baseline: names.baseline } };
 }

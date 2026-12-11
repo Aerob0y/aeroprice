@@ -3,7 +3,7 @@
 **Takes in:** a result table and a chart spec (`src/contracts/chart.ts`): measure, x axis, split (a dimension, or a
 hierarchy to drill into), filters, chart type, an optional baseline version and running total.
 **Gives out:** chart data (exact sums as text), drawn with ECharts, and CSV and PNG exports.
-**Must never:** compute model values beyond sums and filters for display.
+**Must never:** add economically incompatible values. Measure rules allow sums, revenue/volume ratios, same-year balances or no grouping.
 
 ```mermaid
 flowchart LR

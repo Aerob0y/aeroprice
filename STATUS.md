@@ -15,12 +15,14 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - [ ] 5. Tilt switches, IRR confirmation, scenario comparison: built, in review (#13, #14, #15, #25 still backlog)
 - [ ] 6. ComCom view and IRR proof: confirmation node built (#14); disclosure schedules are backlog #21
 - [ ] 7. UI tabs and chart builder: tab sections, chart options panel, Key charts views built, in review
-- [ ] 8. Save file, encryption, share files: older files upgrade on open (#17); share files are backlog #24
+- [ ] 8. Save file, encryption, share files: older files upgrade on open (#17); signed airline and published share files built (#7); key storage in the save file and UI buttons next
 - [ ] 9. Licence server, free tier, trial week
 - [ ] 10. First full run of the four protocols; independent check against the existing engines
 
 ## Done recently
 - 2026-12-11: return on work in progress, switchable per version (`WIP return`, CALC-AST-015, issue #5)
+- 2026-12-11: chart and CSV grouping now follows measure aggregation rules (issue #11)
+- 2026-12-11: signed audience share files, airline and published views (issue #7)
 - 2026-12-11: saved pricing scenario contract and mixed-run source metadata (issue #10)
 - 2026-12-11: confirmation now separates revenue recovery and return at selected timing (issue #9)
 - 2026-12-11: repo recreated with SHA-1 ids for Codex; CI checkout fixed (PR #1); Codex handover in `docs/handover.md`
@@ -36,7 +38,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 
 ## Left to do
 - Next: pick from the ai:backlog issues.
-- Then: backlog #4 (ComCom disclosure schedules: needs the Commission's public pricing template saved where Claude can read it; comcom.govt.nz blocks the cloud), #6 (tax depreciation and losses), #7 (signed share files), #3 (scenario comparison view)
+- Then: backlog #4 (ComCom disclosure schedules: needs the Commission's public pricing template saved where Claude can read it; comcom.govt.nz blocks the cloud), #6 (tax depreciation and losses), #3 (scenario comparison view)
 - Then: step 9 (licence server) and step 10 (protocol run and independent check)
 
 ## Blockers and decisions for Michael

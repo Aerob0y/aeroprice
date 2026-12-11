@@ -123,14 +123,21 @@ export function applyView(data: ChartData, view: ChartView | null | undefined, c
 
   if (range) {
     const keep = data.categories.map((c) => inYears(c, range));
-    series = series.map((s) => ({ ...s, values: s.values.filter((_, i) => keep[i]) }));
+    series = series.map((s) => ({ ...s, values: s.values.filter((_, i) => keep[i]),
+      ...(s.ratioParts ? { ratioParts: { ...s.ratioParts,
+        numerator: s.ratioParts.numerator.filter((_, i) => keep[i]),
+        denominator: s.ratioParts.denominator.filter((_, i) => keep[i]),
+      } } : {}) }));
   }
+  if (view.real || view.indexFrom) series = series.map(({ ratioParts: _parts, ...s }) => s);
   // Undated values ("All years") follow their series; they are left out once values are rebased or indexed.
   const allYears = data.allYears && !view.real && !view.indexFrom
     ? series.map((s) => data.allYears![data.series.findIndex((x) => x.name === s.name)] ?? null)
     : undefined;
   const { allYears: _drop, ...rest } = data;
-  return { data: { ...rest, categories: shownCats, series, ...(allYears ? { allYears } : {}) }, unit, notes };
+  return { data: { ...rest, categories: shownCats, series,
+    ...(view.real || view.indexFrom ? { aggregation: { kind: "none" as const, acrossCategories: false, acrossSeries: false } } : {}),
+    ...(allYears ? { allYears } : {}) }, unit, notes };
 }
 
 /** The view of the first chart, or of the second ("beside") one, of a spec. */

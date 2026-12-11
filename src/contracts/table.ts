@@ -7,7 +7,7 @@ import { z } from "zod";
 
 /**
  * date: when the row applies. dimension: part of what identifies the row.
- * fact: a number that is added up. attribute: a descriptive value carried with
+ * fact: a numeric measure with an explicit aggregation rule when summing is not valid. attribute: a descriptive value carried with
  * the row (e.g. a project's asset class or commissioning date) that is not part
  * of the row's identity.
  */
@@ -17,12 +17,22 @@ export type ColumnRole = z.infer<typeof ColumnRole>;
 export const ColumnType = z.enum(["string", "integer", "decimal", "date"]);
 export type ColumnType = z.infer<typeof ColumnType>;
 
+export const Aggregation = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("sum") }),
+  z.object({ kind: z.literal("none") }),
+  z.object({ kind: z.literal("snapshot"), period: z.string().min(1) }),
+  z.object({ kind: z.literal("ratio"), numerator: z.string().min(1), denominator: z.string().min(1), scale: z.number().positive() }),
+]);
+export type Aggregation = z.infer<typeof Aggregation>;
+
 export const Column = z.object({
   name: z.string().min(1),
   role: ColumnRole,
   type: ColumnType,
   /** Unit of a fact column, e.g. "passengers", "NZD". */
   unit: z.string().optional(),
+  /** How this fact may be grouped; omitted for legacy additive measures. */
+  aggregation: Aggregation.optional(),
 });
 export type Column = z.infer<typeof Column>;
 
