@@ -90,7 +90,7 @@ describe("locked years on Southlake", () => {
     // other charges are untouched, and the IRR still equals the WACC for every end point (CALC-CONF-002)
     const other = prices.filter((r) => r.Version === "Locked" && r.Charge === "Helicopter landing").map((r) => r.Price);
     expect(other).toEqual(base.filter((r) => r.Version === "Base" && r.Charge === "Helicopter landing").map((r) => r.Price));
-    expect(engine.result(CONFIRMATION).rows.filter((r) => r.Version === "Locked").every((r) => r.Pass === "Yes")).toBe(true);
+    expect(engine.result(CONFIRMATION).rows.filter((r) => r.Version === "Locked").every((r) => r["Revenue recovery pass"] === "Yes")).toBe(true);
   });
 
   it("takes the revenue given over set price x volume, keeps a set price as shown, and solves nothing when every year is locked (covers CALC-PRC-012)", () => {

@@ -236,7 +236,7 @@ export function lockedYears(table: Table | undefined, charges: ReadonlySet<strin
 export function makePricesNode(pastPrices: boolean): CalcNode {
   return {
   id: PRICES,
-  version: 8,
+  version: 9,
   reads: {
     datasets: ["charges"],
     settings: ["priceEscalation", "firstFY", "lastFY", ...TIMING_SETTINGS],
@@ -378,6 +378,10 @@ export function makePricesNode(pastPrices: boolean): CalcNode {
                 "Price index": l.index.toString(),
                 Tilt: chargeTilt(params, version, l.fy, m.charge).toString(),
                 "Discount factor": l.discount.toString(),
+                "Revenue years": l.discountYears.toString(),
+                "Expenditure years": l.expenditureYears.toString(),
+                "Opening years": l.openingYears.toString(),
+                "Closing years": l.closingYears.toString(),
                 Locked: lock ? "Yes" : "No",
               });
             }
@@ -405,6 +409,7 @@ export function makePricesNode(pastPrices: boolean): CalcNode {
         { name: "Price index", role: "fact", type: "decimal", unit: "index" },
         { name: "Tilt", role: "fact", type: "decimal", unit: "rate" },
         { name: "Discount factor", role: "fact", type: "decimal", unit: "factor" },
+        ...["Revenue years", "Expenditure years", "Opening years", "Closing years"].map((name) => ({ name, role: "fact" as const, type: "decimal" as const, unit: "years" })),
         { name: "Locked", role: "attribute", type: "string" },
       ],
       rows,
