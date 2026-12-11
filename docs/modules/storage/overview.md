@@ -11,4 +11,19 @@ Opening a file brings it up to date: each format version has a step in `src/stat
 any setting a new model has but the file lacks is added with its default, shown to the user and logged as an edit.
 When the saved state changes shape, bump `FORMAT_VERSION` in `src/storage/aero.ts` and add a step.
 
-Not yet built: share files restricted to an audience (airline view, published view), and signing.
+## Share files
+
+`src/storage/share.ts` makes a file for one audience from the full model's results. Restriction comes from what the
+file holds, not from hiding things in the UI: each audience has a fixed list of tables and columns, and nothing else
+is written. Only the chosen versions go in.
+
+- **Airline view:** prices and revenue per charge, published charges, average price, building blocks (revenue
+  requirement by block), charge volumes, the asset roll by asset class (asset lines only when chosen) and opex by
+  pool, plus the saved charts the file can draw.
+- **Published view:** published charges, price per charge, and average price per passenger. No charts.
+
+The file is signed with the airport's key (Web Crypto ECDSA P-256, SHA-256). It carries the public key and a key id
+(SHA-256 of the public key); the airport gives the key id to its airlines by another route, and the receiver checks
+it on open. A changed file, or one signed with another key, is refused.
+
+Not yet built: keeping the airport's private key in the encrypted save file, and the share and open buttons in the UI.
