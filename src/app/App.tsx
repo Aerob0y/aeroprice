@@ -12,7 +12,7 @@ import { defaultSpec, Explorer } from "./components/Explorer.js";
 import { ParametersView } from "./components/ParametersView.js";
 import { ViewsTab } from "./components/Views.js";
 import { versionedDatasets } from "../graphing/bridge.js";
-import { southlakeAppState, southlakeCsvUrls, templateXlsxUrl } from "./southlake.js";
+import { BUNDLED_AIRPORTS, bundledAppState, southlakeAppState, southlakeCsvUrls, templateXlsxUrl } from "./southlake.js";
 import { tabSections } from "./tabs.js";
 import { useEngine } from "./useEngine.js";
 
@@ -180,7 +180,9 @@ function StartTab(props: { onLoad: (s: AppState, notice?: string) => void; setEr
       <section className="panel">
         <h2>Start</h2>
         <div className="row">
-          <button className="primary" onClick={() => props.onLoad(southlakeAppState())}>Open Southlake Regional (dummy airport)</button>
+          {BUNDLED_AIRPORTS.map((a, i) => (
+            <button key={a.id} className={i === 0 ? "primary" : undefined} onClick={() => props.onLoad(bundledAppState(a.id))}>{a.button}</button>
+          ))}
           <button onClick={() => props.onLoad(emptyState())}>Start an empty model</button>
         </div>
       </section>

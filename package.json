@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "golden:update": "node scripts/golden-update.mjs",
     "templates": "node scripts/make-templates.mjs",
+    "demos": "node scripts/make-demos.mjs",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview"
