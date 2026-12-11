@@ -4,6 +4,7 @@
  * not change. `imageOption` is pure so the layout rules can be tested without a browser.
  */
 import * as echarts from "echarts";
+import { FONTS, INK } from "../theme.js";
 
 export type ImageFormat = "png" | "svg";
 
@@ -58,7 +59,7 @@ export function imageOption(base: Option, o: ImageOptions): Option {
   const margin = px(24);
   const sub = [base.title?.subtext ?? "", o.zoom ? `${o.zoom.from} to ${o.zoom.to}` : ""].filter(Boolean).join(" · ");
   const subSize = px(12);
-  // Arial averages about 0.55 of the font size per character.
+  // Inter (and Arial) average about 0.55 of the font size per character.
   const lines = wrapParts(sub, Math.max(20, Math.floor((o.width - 2 * margin) / (subSize * 0.55))));
   const titleSize = px(16);
   const top = margin + titleSize + px(8) + lines.length * Math.round(subSize * 1.35) + px(28);
@@ -72,7 +73,7 @@ export function imageOption(base: Option, o: ImageOptions): Option {
   const axis = (a: Option | undefined) => (a ? { ...a, axisLabel: { ...(a.axisLabel ?? {}), fontSize: px(12) } } : a);
   return {
     ...base,
-    backgroundColor: "#ffffff",
+    backgroundColor: INK.white,
     textStyle: { ...(base.textStyle ?? {}), fontSize: px(12) },
     title: {
       ...(base.title ?? {}),
@@ -90,7 +91,7 @@ export function imageOption(base: Option, o: ImageOptions): Option {
     xAxis: axis(base.xAxis),
     yAxis: axis(base.yAxis),
     series: (base.series ?? []).map((s: Option) => (s.label ? { ...s, label: { ...s.label, fontSize: px(10) } } : s)),
-    graphic: [{ type: "text", left: margin + px(5), bottom: Math.round(margin / 2), style: { text: o.source, fontSize: sourceSize, fill: "#73726c", fontFamily: "Arial, Helvetica, sans-serif" } }],
+    graphic: [{ type: "text", left: margin + px(5), bottom: Math.round(margin / 2), style: { text: o.source, fontSize: sourceSize, fill: INK.muted, fontFamily: FONTS.body } }],
   };
 }
 
@@ -108,7 +109,7 @@ export function renderImage(base: Option, o: ImageOptions, format: ImageFormat, 
   try {
     chart.setOption(imageOption(base, o));
     if (format === "svg") return chart.renderToSVGString();
-    return chart.getDataURL({ type: "png", pixelRatio, backgroundColor: "#ffffff" });
+    return chart.getDataURL({ type: "png", pixelRatio, backgroundColor: INK.white });
   } finally {
     chart.dispose();
     host?.remove();

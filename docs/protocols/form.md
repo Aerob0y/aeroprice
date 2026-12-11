@@ -5,7 +5,7 @@ Question: is the module clear and pleasant, for users and for whoever reads the 
 For screens (from step 7):
 1. A first-time user loads Southlake Regional and finds the price per passenger for a charge in under 2 minutes, and loads their own file and gets a price in under 10.
 2. Every number shows its unit; thousands separators; negative numbers in a consistent style.
-3. Charts follow the chart rules: Arial, no gridlines, legends and titles clear of the data.
+3. Charts follow the chart rules and [docs/style.md](../style.md): Inter, horizontal soft gridlines, house colours, legends and titles clear of the data.
 4. Screenshot tests of every tab pass; keyboard use and contrast meet WCAG AA.
 
 For code and documents (every step):

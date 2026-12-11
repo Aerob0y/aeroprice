@@ -13,7 +13,7 @@ flowchart LR
   C -->|click a bar| S[New spec, one level down] --> A
 ```
 
-Charts use Arial, no gridlines, the legend below the plot, and eight fixed categorical colours; a ninth series and
+Charts follow the house style in [docs/style.md](../../style.md): Inter, horizontal soft gridlines, the legend below the plot, and eight fixed categorical colours (navy, teal, ochre first); a ninth series and
 beyond fold into "Other". Zoom with the mouse wheel, by dragging, or with the slider; the toolbar resets. The subtitle says what the chart
 shows (unit, versions, drill path, filters). "Download image" saves a PNG or SVG at a chosen size with that context and
 a source line; "Download data (CSV)" saves the numbers drawn.

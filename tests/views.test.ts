@@ -274,8 +274,8 @@ describe("capex views", () => {
     expect(labelFits(900, 20000, 300)).toBe(false); // 13.5 px
     expect(labelFits(0, 20000, 300)).toBe(false);
     expect(labelFits(10, 0, 300)).toBe(false);
-    expect(textOn("#257de0")).toBe("#ffffff");
-    expect(textOn("#f2a600")).toBe("#1f1f1e");
+    expect(textOn("#12243D")).toBe("#FFFFFF");
+    expect(textOn("#E4B984")).toBe("#222326");
   });
 
   it("lists the twelve largest projects, largest first, with the part allocated to priced end points (covers GRA-CAPEX-004)", () => {

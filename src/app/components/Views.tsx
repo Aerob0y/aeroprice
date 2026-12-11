@@ -10,6 +10,7 @@ import type { Table } from "../../contracts/table.js";
 import { aggregate, drillState, naturalSort, toCsv } from "../../graphing/aggregate.js";
 import { capexMovedData, FALL, MOVED_THRESHOLD, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, assetClassSpec, assetClassTable, assetRollData, averagePriceSpec, buildingBlocksData, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, capexProjectsData, capexTotalData, labelFits, largestProjectsData, MAJOR_PROJECT, distinctValues, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX_REAL, periodStarts, pricedEndPoints, pricePathSpec, REQUIREMENT, type VersionPick } from "../../graphing/views.js";
 import { Chart, OTHER_COLOUR, SERIES_COLOURS } from "./Chart.js";
+import { BACKGROUND_GREYS, INK, SERIES } from "../theme.js";
 import type { RunMix, MixedRun } from "../../contracts/run.js";
 import { averagePriceMeasure, BRIDGE_FALL, BRIDGE_RISE, BRIDGE_TOTAL, bridgeData, bridgeRuns, CAPEX_EFFECT, capexPaxData, capexPaxRuns, chargePriceMeasure, PASSENGER_EFFECT } from "../../graphing/bridge.js";
 import type { RunMixes } from "../useEngine.js";
@@ -36,8 +37,8 @@ export function withPeriodMarks(starts: { period: string; at: string }[]): Decor
             markLine: {
               silent: true,
               symbol: "none",
-              lineStyle: { type: "dotted", color: "#73726c", width: 1 },
-              label: { position: "end", color: "#73726c", formatter: (p: { name?: string }) => p.name ?? "" },
+              lineStyle: { type: "dotted", color: INK.muted, width: 1 },
+              label: { position: "end", color: INK.muted, formatter: (p: { name?: string }) => p.name ?? "" },
               data: marks.map((m) => ({ xAxis: m.at, name: m.period })),
             },
           }
@@ -67,7 +68,8 @@ export function withPeriodLabels(starts: { period: string; at: string }[], money
 }
 
 const dollars = (v: number) => `$${v.toFixed(2)}`;
-const INK = "#3d3d3a";
+/** Totals and requirement lines. */
+const DARK = INK.offBlack;
 
 /** Apply several decorations in order. */
 const chain = (...steps: Decorate[]): Decorate => (option, data) => steps.reduce((o, d) => d(o, data), option);
@@ -289,7 +291,7 @@ export const bridgeDecorate: Decorate = (option, data) => {
       level += step;
     } else base.push(null);
   });
-  const colours: Record<string, string> = { [BRIDGE_TOTAL]: INK, [BRIDGE_RISE]: SERIES_COLOURS[1]!, [BRIDGE_FALL]: SERIES_COLOURS[0]! };
+  const colours: Record<string, string> = { [BRIDGE_TOTAL]: DARK, [BRIDGE_RISE]: SERIES.teal, [BRIDGE_FALL]: SERIES.ochre };
   const series = [
     { name: "base", type: "bar", stack: "bridge", data: base, silent: true, itemStyle: { color: "transparent" }, tooltip: { show: false } },
     ...seriesList(option)
@@ -306,7 +308,7 @@ export const bridgeDecorate: Decorate = (option, data) => {
           label: {
             show: true,
             position: "top",
-            color: INK,
+            color: DARK,
             formatter: (p: { dataIndex: number }) => {
               const v = valueOf(name, p.dataIndex);
               return v === null ? "" : name === BRIDGE_TOTAL ? dollars(v) : signedDollars(v);
@@ -462,7 +464,7 @@ function RequiredRevenue({ results, pick }: { results: Results; pick: VersionPic
   const chosen = end !== ALL_PRICED && ends.includes(end) ? end : ALL_PRICED;
   const { data, error } = useBuilt(() => (table ? buildingBlocksData(table, pick, chosen === ALL_PRICED ? priced : [chosen]) : null), [table, pick, chosen, priced]);
   const decorate = useMemo(
-    () => withLines([{ name: REQUIREMENT, colour: INK }, ...(pick.baseline ? [{ name: `${REQUIREMENT} (${pick.baseline})`, colour: INK, dashed: true }] : [])]),
+    () => withLines([{ name: REQUIREMENT, colour: DARK }, ...(pick.baseline ? [{ name: `${REQUIREMENT} (${pick.baseline})`, colour: DARK, dashed: true }] : [])]),
     [pick.baseline],
   );
   return (
@@ -588,7 +590,7 @@ function OpexPerPassenger({ results, pick }: { results: Results; pick: VersionPi
 export function textOn(hex: string): string {
   const n = parseInt(hex.slice(1), 16);
   const lum = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
-  return lum > 0.6 ? "#1f1f1e" : "#ffffff";
+  return lum > 0.6 ? INK.offBlack : INK.white;
 }
 
 const HATCH = { symbol: "rect", dashArrayX: [1, 0], dashArrayY: [2, 4], rotation: -0.785, color: "rgba(255,255,255,0.55)" };
@@ -608,7 +610,7 @@ function capexDecorate(minor: string[], plotHeight: number): Decorate {
     const series = seriesList(option).map((s) => {
       const own = data.series.find((x) => x.name === s.name);
       if (!own?.group) return s;
-      const colour = ((s.itemStyle as { color?: string } | undefined)?.color) ?? INK;
+      const colour = ((s.itemStyle as { color?: string } | undefined)?.color) ?? DARK;
       const style = { ...(s.itemStyle as object), ...(isMinor.has(own.name) ? { decal: HATCH } : {}) };
       const values = s.data as (number | null)[];
       return {
@@ -648,7 +650,7 @@ function CapexByProject({ results, pick }: { results: Results; pick: VersionPick
   }, [table, pick, threshold]);
   const minor = (data as { minor?: string[] } | null)?.minor ?? [];
   const decorate = useMemo(
-    () => chain(capexDecorate(minor, plotHeight), withLines(pick.baseline ? [{ name: `Total (${pick.baseline})`, colour: INK, dashed: true }] : [])),
+    () => chain(capexDecorate(minor, plotHeight), withLines(pick.baseline ? [{ name: `Total (${pick.baseline})`, colour: DARK, dashed: true }] : [])),
     [minor.join("|"), plotHeight, pick.baseline], // eslint-disable-line react-hooks/exhaustive-deps
   );
   return (
@@ -708,7 +710,7 @@ function LargestProjects({ results, pick }: { results: Results; pick: VersionPic
 
 /** "+$1.6m" / "-$0.4m" from a $000 value, for the bar labels of C14. */
 const signedMillions = (v: number) => `${v > 0 ? "+" : v < 0 ? "-" : ""}$${Math.abs(v / 1000).toLocaleString("en-NZ", { maximumFractionDigits: Math.abs(v) < 100 ? 3 : 1 })}m`;
-const MOVED_COLOURS: Record<string, string> = { [FALL]: SERIES_COLOURS[0]!, [RISE]: SERIES_COLOURS[1]!, [TOTAL]: INK };
+const MOVED_COLOURS: Record<string, string> = { [FALL]: SERIES.ochre, [RISE]: SERIES.teal, [TOTAL]: DARK };
 
 /**
  * C14 drawing: falls, rises and the total share one stack (one bar per category), each in its own colour, a signed
@@ -723,7 +725,7 @@ export const movedDecorate: Decorate = (option) => {
       stack: "moved",
       barMaxWidth: 48,
       itemStyle: { ...(s.itemStyle as object), color: colour, borderRadius: 0 },
-      label: { show: true, position: "top", color: INK, fontSize: 11, formatter: (p: { value?: unknown }) => (p.value === null || p.value === undefined ? "" : signedMillions(Number(p.value))) },
+      label: { show: true, position: "top", color: DARK, fontSize: 11, formatter: (p: { value?: unknown }) => (p.value === null || p.value === undefined ? "" : signedMillions(Number(p.value))) },
     };
   });
   const x = option.xAxis as Record<string, unknown>;
@@ -731,7 +733,7 @@ export const movedDecorate: Decorate = (option) => {
     ...option,
     series,
     xAxis: { ...x, axisLine: { ...(x.axisLine as object), onZero: false }, axisLabel: { interval: 0, rotate: 30, width: 200, overflow: "truncate" } },
-    yAxis: { ...(option.yAxis as object), splitLine: { show: true, lineStyle: { color: "#e4e2da" } } },
+    yAxis: { ...(option.yAxis as object), splitLine: { show: true, lineStyle: { color: INK.softRule } } },
     dataZoom: [],
   } as Option;
 };
@@ -820,7 +822,7 @@ function AssetRoll({ results, pick }: { results: Results; pick: VersionPick }) {
     const axis = ownAxis ? 1 : undefined;
     const at = axis === undefined ? {} : { yAxisIndex: axis };
     // Opening rides on the closing line's axis (hidden), so it never stretches the movements' axis.
-    const lines = [{ name: OPENING, colour: INK, ...at }, { name: CLOSING, colour: INK, ...at }, ...(baseClosing ? [{ name: baseClosing, colour: INK, dashed: true, ...at }] : [])];
+    const lines = [{ name: OPENING, colour: DARK, ...at }, { name: CLOSING, colour: DARK, ...at }, ...(baseClosing ? [{ name: baseClosing, colour: DARK, dashed: true, ...at }] : [])];
     return chain(...(ownAxis ? [twoAxes] : []), withLines(lines), withHidden([OPENING]));
   }, [ownAxis, baseClosing]);
   return (
@@ -891,7 +893,7 @@ function AssetClasses({ results, pick }: { results: Results; pick: VersionPick }
 // ---------------------------------------------------------------- Allocation
 
 /** Greys for end points no charge recovers, so the priced share stands out (C17). */
-const UNPRICED_GREYS = ["#b4b2a9", "#d3d1c7", "#8f8d86", "#e4e2da"];
+const UNPRICED_GREYS = BACKGROUND_GREYS;
 const escapeHtml = (v: string) => v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /**

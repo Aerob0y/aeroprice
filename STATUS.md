@@ -20,6 +20,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - [ ] 10. First full run of the four protocols; independent check against the existing engines
 
 ## Done recently
+- 2026-12-11: house style (`docs/style.md`) from Michael's brand guide: Inter fonts bundled, navy/teal/ochre chart colours, soft horizontal gridlines, restyled page (GRA-020)
 - 2026-12-11: tax depreciation per asset class (straight line, diminishing value or none) and tax losses carried forward per end point (issue #6)
 - 2026-12-11: return on work in progress, switchable per version (`WIP return`, CALC-AST-015, issue #5)
 - 2026-12-11: chart and CSV grouping now follows measure aggregation rules (issue #11)
