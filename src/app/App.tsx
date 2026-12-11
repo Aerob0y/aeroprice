@@ -11,6 +11,7 @@ import { DataTab } from "./components/DataTab.js";
 import { defaultSpec, Explorer } from "./components/Explorer.js";
 import { ParametersView } from "./components/ParametersView.js";
 import { useVersionBar } from "./components/Views.js";
+import { FlowGuide } from "./components/FlowGuide.js";
 import { OverviewPage, StoryPage, topicNumber, type StoryContext } from "./components/Story.js";
 import { versionedDatasets } from "../graphing/bridge.js";
 import { BUNDLED_AIRPORTS, bundledAppState, bundledResults, southlakeAppState, southlakeCsvUrls, templateXlsxUrl } from "./southlake.js";
@@ -22,7 +23,7 @@ import { browserStore, canReload, pickWithHandles, recentLabel, recentRecord, re
 
 export const ENGINE_VERSION = "0.3.0";
 
-type Tab = "start" | "data" | "overview" | `st:${string}` | `ds:${string}` | "keycharts" | "settings" | "audit";
+type Tab = "start" | "data" | "overview" | "flow" | `st:${string}` | `ds:${string}` | "keycharts" | "settings" | "audit";
 
 export function App() {
   // The page address holds the tab and the chart shown on it (GRA-OPT-003), so a link or a reload opens it as it was.
@@ -35,7 +36,7 @@ export function App() {
   const [tab, setTab] = useState<Tab>(() => {
     const t = address.tab ? upgradeTab(address.tab) : null;
     if (t && parseStoryTab(t)) { const p = parseStoryTab(t)!; return storyTab(p.topic, p.step); }
-    return t && /^(start|data|overview|keycharts|settings|audit|ds:.+)$/.test(t) ? (t as Tab) : "start";
+    return t && /^(start|data|overview|flow|keycharts|settings|audit|ds:.+)$/.test(t) ? (t as Tab) : "start";
   });
   const [selected, setSelected] = useState<string | null>(null);
   const [specs, setSpecs] = useState<Record<string, ChartSpec>>(() => (address.spec && address.tab === `ds:${address.spec.node}` ? { [address.spec.node]: address.spec } : {}));
@@ -86,7 +87,7 @@ export function App() {
     else setDialog(a.kind);
   };
 
-  // The tab bar follows the model's logic chain (UI-001): Overview, eight story tabs, Key charts. Each story tab has
+  // The tab bar follows the model's logic chain (UI-001): Overview, How it works (UI-FLOW-003), eight story tabs, Key charts. Each story tab has
   // guided steps and an Explore switch over its datasets (UI-STORY-001, UI-STORY-003), and reopens where it was left.
   const results = result?.results ?? {};
   const datasets = exploreDatasets(Object.keys(results));
@@ -143,6 +144,7 @@ export function App() {
       {loaded && <nav className="tabs" aria-label="Sections">
         <div className="tab-row">
           <TabButton tab="overview" cur={tab} set={open}>Overview</TabButton>
+          <TabButton tab="flow" cur={tab} set={open}>How it works</TabButton>
           {TOPICS.map((t) => (
             <button key={t.id} className={currentTopic === t.id ? "tab active" : "tab"} onClick={() => openTopic(t.id)}>
               <span className="count">{topicNumber(t.id)}</span> {t.name}
@@ -163,6 +165,7 @@ export function App() {
       <main>
         {(tab === "start" || !loaded) && <Landing onDemo={(id) => fileAction({ kind: "demo", id })} />}
         {tab === "data" && <DataTab state={state} status={status} apply={apply} selected={selected} onSelect={setSelected} />}
+        {tab === "flow" && <FlowGuide go={(t) => open(t as Tab)} title={nodeTitle} has={(n) => n in results} />}
         {tab === "overview" && <OverviewPage ctx={ctx} go={(t) => open(t as Tab)} bar={bar} />}
         {story && <StoryPage key={tab} topic={story.topic} step={story.step} ctx={ctx} go={(t) => open(t as Tab)} nav={stepRow(story.topic, "guided")} />}
         {tab.startsWith("ds:") && stepRow(topicOf(tab.slice(3)), "explore")}
