@@ -15,5 +15,3 @@ as defaults, test data or golden results. The app and its tests use Southlake Re
 | [Airport-services-Information-disclosure-determination-2010-consolidated-18-June-2019.txt](Airport-services-Information-disclosure-determination-2010-consolidated-18-June-2019.txt) | 18 June 2019 | Airport Services Information Disclosure Determination 2010, consolidated to 18 June 2019 (text extracted from the PDF) |
 | [Airport-Services-Information-Disclosure-Non-material-Amendment-Determination-26-May-2026.pdf](Airport-Services-Information-Disclosure-Non-material-Amendment-Determination-26-May-2026.pdf) | 26 May 2026 | Non-material amendment determination that brings in the 2026 templates |
 | [Explanatory-note-for-publication-of-non-material-Airport-templates-2026-26-May-2026.pdf](Explanatory-note-for-publication-of-non-material-Airport-templates-2026-26-May-2026.pdf) | 26 May 2026 | Commission's explanatory note on the 2026 template changes |
-
-The determination `.txt` keeps its original CRLF line endings (see `.gitattributes`).

@@ -5,4 +5,3 @@
 *.png binary
 *.aero binary
 *.pdf binary
-docs/reference/comcom/*.txt -text
