@@ -5,10 +5,11 @@
  * applies through the chart's `decorate` hook, so the shared chart code is unchanged.
  */
 import type * as echarts from "echarts";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import type { ChartData, ChartView } from "../../contracts/chart.js";
 import { MAX_PICK, optionsSummary, pickedSeries, seriesGroups, toggleSeries, type Shown } from "../../graphing/options.js";
 import { Chart, type ChartImageSource } from "./Chart.js";
+import { Popover } from "./FilterBar.js";
 
 type Decorate = (option: echarts.EChartsOption, data: ChartData) => echarts.EChartsOption;
 
@@ -25,8 +26,6 @@ export function viewDecorate(view: ChartView): Decorate | undefined {
     return out;
   };
 }
-
-const wide = () => typeof window === "undefined" || typeof window.matchMedia !== "function" || window.matchMedia("(min-width: 900px)").matches;
 
 /** A drop-down button with a tick box per name: at least one stays ticked and at most seven (GRA-OPT-001). */
 function Picker(props: { label: string; all: string[]; picked: string[] | null; onChange: (next: string[] | null) => void }) {
@@ -69,15 +68,18 @@ export function ChartPane(props: {
   title: string;
   unitNote?: string | undefined;
   onPick?: ((series: string) => void) | undefined;
-  /** Extra controls at the end of the panel (Compare, Link years). */
+  /** Extra controls at the end of the panel (Cumulative, Compare, Link years). */
   extra?: ReactNode;
+  /** Buttons after "Options" on the chart's toolbar (Numbers, Download, Save). */
+  tools?: ReactNode;
+  /** The filter bar already sets the years and versions (the main chart): leave them out of the options. */
+  inFilterBar?: boolean;
   /** Versions, drill path and filters in words, for the subtitle (GRA-015). */
   context?: string[] | undefined;
   /** Filled with a way to read the chart for the Download image form (GRA-016). */
   imageSource?: { current: ChartImageSource | null } | undefined;
 }) {
   const { raw, shown, view, onView, versions, isYears } = props;
-  const [open, setOpen] = useState(wide);
   const groups = seriesGroups(raw);
   const years = isYears ? raw.categories : [];
   const from = view.years?.from ?? years[0] ?? "";
@@ -89,18 +91,23 @@ export function ChartPane(props: {
   const indexed = !!shown.unit && shown.unit.startsWith("index");
   const real = shown.unit ? / in (\S+) dollars$/.exec(shown.unit) : null;
   const unit = indexed ? shown.unit : undefined;
+  const summary = optionsSummary(view, versions.selected, years, isYears);
   const context = [...(props.context ?? []), real ? `in ${real[1]} dollars` : "", props.unitNote ?? ""].filter(Boolean);
 
   return (
     <div className="chart-pane">
-      <details className="chart-options" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
-        <summary>{optionsSummary(view, versions.selected, years, isYears)}</summary>
+      <div className="chart-tools">
+        <Popover className="tool" label={<>Options <span aria-hidden="true">▾</span></>} title={summary}>
+          {(close) => (
+            <>
+        <div className="pop-head"><strong>Chart options</strong><span className="spacer" /><button className="link" onClick={close}>Close</button></div>
+        <p className="hint options-summary">{summary}</p>
         <div className="chart-options-body">
           {groups.length > 1 && <Picker label="Series" all={groups} picked={view.series ?? null} onChange={(series) => onView({ series })} />}
-          {versions.all.length > 1 && (
+          {!props.inFilterBar && versions.all.length > 1 && (
             <Picker label="Versions" all={versions.all} picked={versions.selected.length === versions.all.length ? null : versions.selected} onChange={(next) => versions.onChange(next ?? versions.all)} />
           )}
-          {years.length > 1 && (
+          {!props.inFilterBar && years.length > 1 && (
             <div className="years">
               <label>From <select value={from} onChange={(e) => setYears(e.target.value, to)}>{years.map((y) => <option key={y}>{y}</option>)}</select></label>
               <label>to <select value={to} onChange={(e) => setYears(from, e.target.value)}>{years.map((y) => <option key={y}>{y}</option>)}</select></label>
@@ -136,7 +143,11 @@ export function ChartPane(props: {
           </label>
           {props.extra}
         </div>
-      </details>
+            </>
+          )}
+        </Popover>
+        {props.tools}
+      </div>
       {shown.notes.map((n) => <div key={n} className="issue warning">{n}</div>)}
       <Chart data={shown.data} type={props.type} title={props.title} unit={unit} context={context} imageSource={props.imageSource} onPick={props.onPick} decorate={decorate} />
     </div>

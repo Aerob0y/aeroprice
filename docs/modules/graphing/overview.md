@@ -17,7 +17,10 @@ Charts follow the house style in [docs/style.md](../../style.md): Inter, horizon
 beyond fold into "Other". Zoom with the mouse wheel, by dragging, or with the slider; the toolbar resets. The subtitle says what the chart
 shows (unit, versions, drill path, filters). "Download image" saves a PNG or SVG at a chosen size with that context and
 a source line; "Download data (CSV)" saves the numbers drawn.
-Every explorer chart has a Chart options panel (series, versions, years, index from a year, today's dollars, axis,
+The explorer reads as a sentence ("Show Capex by FY split by Group as Stacked compared with Nothing") above one row
+of filter pills; each pill opens chips, a tick list, a year range or a searchable tree to suit the list. On a phone the
+chart comes first and the settings fold away; see [detail](detail.md#filter-bar-gra-flt).
+Every explorer chart has a Chart options menu (series, versions, years, index from a year, today's dollars, axis,
 legend, Compare side by side), saved with the chart and in the page address; see [detail](detail.md).
 
 Versions are compared, never added: with several versions on, each series is split into one series per version

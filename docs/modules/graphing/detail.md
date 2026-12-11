@@ -276,9 +276,11 @@ How they are built:
 
 ### Chart options panel (C25; #41)
 
-- Every explorer chart (each results tab and each saved chart) has a "Chart options" panel above it, open by default
-  on screens 900 px or wider and closed on narrower ones. Its summary line names the pick ("Chart options: Base,
-  Board · FY2027-FY2031 · index FY2027 = 100"). The Key charts views keep their own pickers and have no panel.
+- Every explorer chart (each results tab and each saved chart) has an "Options ▾" button on the toolbar above it
+  (next to Numbers, Download ▾ and Save chart) that opens the options as a pop-up (a sheet on a phone). Its summary
+  line names the pick ("Chart options: Base, Board · FY2027-FY2031 · index FY2027 = 100"). The Key charts views
+  keep their own pickers and have no panel. Since the filter bar (below), the main chart's versions and years are set
+  in the filter bar, not in Options; the Compare chart keeps its own versions and years in its Options.
 - The options are one optional `ChartSpec` field, `options` (`ChartView` plus `beside` for Compare), so charts saved
   before it load unchanged and are drawn as before. Every option is left out when off. The transforms are in
   `src/graphing/options.ts` (`applyView`), applied after `aggregate` to the chart's own sums, in this order: series
@@ -288,8 +290,8 @@ How they are built:
 - **Series picker**: a drop-down of tick boxes over the series values (each version of a ticked value is kept). With
   seven or fewer series all start ticked; with more, none is picked (the chart folds into "Other" as before) and the
   first tick starts a pick of one. A box that would leave none ticked, or tick an eighth, is disabled.
-- **Versions**: the same drop-down, writing the chart's Version filter (the Version chips under the controls stay
-  and show the same choice).
+- **Versions**: the Version pill of the filter bar for the main chart; the Compare chart's Options keep the same
+  drop-down as the series picker.
 - **Years**: from and to drop-downs and two range sliders (first year, last year) in the panel. These are a separate
   control from the ECharts zoom slider under the x axis, which still zooms within the years shown; linking the
   ECharts slider to the saved years would need a change to the shared `Chart.tsx`, left for after the house-rules
@@ -310,3 +312,26 @@ How they are built:
   written with `history.replaceState` on every change, so a reload or a copied link opens the same chart. Only the
   results tabs carry a chart (the saved charts are in the model file). An address with a bad spec is ignored. The
   model itself is not in the address: a link opens on the model loaded at start (Southlake Regional).
+
+### Filter bar (GRA-FLT)
+
+Asked for on 2026-12-11 because the chip rows had become a wall of buttons (540 assets on Ridgeway Alpine) and the
+versions and years were chosen in two places. Mock-up: https://claude.ai/artifact/598VYnKNYPvu6D8WY77ZFV.
+
+- **One row of pills**, "Version Major high growth ▾", "Asset 6 of 540 ▾", each opening the control that suits the
+  list (`filterDefs` in `src/graphing/filters.ts`): chips for a few short values, a tick list (with search above 10
+  values, and an "only" link per row) for Version and other lists, a tree for hierarchies and long lists that can be
+  grouped, a from-to range for years. Thresholds are constants at the top of the file.
+- **Trees.** A hierarchy (Capital plan, Cost structure, Route, Asset classes) is one filter on its lowest level,
+  grouped by the levels above; the filter still writes the lowest column's values, so saved charts and the subtitle
+  (GRA-015) are unchanged. A long column outside a hierarchy (asset_roll's Asset) can be grouped by any hierarchy of
+  the table (a value sits under every group its rows fall in) or by its dotted codes. Search matches value names
+  only, not group names, so "reseal" finds the six reseals and not every asset in the Reseals class.
+- **Compared with** replaces Baseline and Show; a spec saved with both keeps working and shows the difference choice.
+  Cumulative moved into Options.
+- **Reset filters** clears every filter but Version (a chart always shows one) and the year range.
+- **Phone (under 700 px)**: chart and toolbar first (toolbar as a 2 × 2 grid), then Chart and Filters panels that fold,
+  each with a one-line summary that is cut with "…" rather than wrapped. Pills stack as full-width rows; every
+  pop-up becomes a sheet from the bottom with 44 px rows. The tab rows scroll sideways instead of wrapping on phones
+  (UI-001's wrapping is for 1024 px and wider).
+- The pop-ups are plain React (`src/app/components/FilterBar.tsx`); no new dependency.

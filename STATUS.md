@@ -20,6 +20,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - [ ] 10. First full run of the four protocols; independent check against the existing engines
 
 ## Done recently
+- 2026-12-11: chart filter bar: one row of pills instead of chip walls, each opening chips, a tick list, a year range or a searchable asset/project tree; chart settings read as one sentence with one "compared with" choice; Options and Download menus by the chart; phone layout with the chart first and folding panels (GRA-FLT-001 to 005)
 - 2026-12-11: dated tax value: an existing asset's `Tax value date` starts its tax value in that year, for a tax register taken later than the book register (CALC-AST-019)
 - 2026-12-11: tax per asset line: `assets` and `capex` rows can set their own `Tax method` and `Tax rate`, blank ones taken from the class (CALC-AST-018)
 - 2026-12-11: part volumes for replicating past figures: setting `fractionalVolumesTo` (blank, `All years` or a year such as FY2026) allows part passengers, movements or MCTOW up to that year, whole numbers otherwise (CALC-CHG-002); nodes can read optional settings (ENG-021). Open question: allow part volumes in forecasts?
