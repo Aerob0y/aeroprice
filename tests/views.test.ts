@@ -10,7 +10,7 @@ import { averagePriceNode } from "../src/calc/nodes/averagePrice.js";
 import { modelNodes } from "../src/calc/registry.js";
 import { Engine } from "../src/engine/engine.js";
 import { aggregate } from "../src/graphing/aggregate.js";
-import { capexMovedData, FALL, movedBars, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, assetClassSpec, assetClassTable, assetRollData, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, ROLL_DOWN, ROLL_UP, averagePriceSpec, BLOCKS, capexProjectsData, capexTotalData, labelFits, largestProjectsData, buildingBlocksData, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX, PER_PAX_REAL, periodStarts, pricedEndPoints, pricePathSpec, REQUIREMENT } from "../src/graphing/views.js";
+import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, pricesInYearSpec, yearEndMonthOf, capexMovedData, FALL, movedBars, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, assetClassSpec, assetClassTable, assetRollData, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, ROLL_DOWN, ROLL_UP, averagePriceSpec, BLOCKS, capexProjectsData, capexTotalData, labelFits, largestProjectsData, buildingBlocksData, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX, PER_PAX_REAL, periodStarts, pricedEndPoints, pricePathSpec, REQUIREMENT } from "../src/graphing/views.js";
 import { cpiIndexNode } from "../src/calc/nodes/cpiIndex.js";
 import { opexShareNode } from "../src/calc/nodes/opexMeasures.js";
 import { movedDecorate, textOn, withPeriodLabels, withPeriodMarks } from "../src/app/components/Views.js";
@@ -549,5 +549,76 @@ describe("scenario comparison view", () => {
     const toy: Table = { name: "comparison", columns: comparison.columns, rows: [row("Opex", "10", "8"), row("Other revenue", "-3", "-1"), row(REQUIREMENT, "7", "7")] };
     const data = requirementBridgeData(toy, "B", null, null);
     expect([valueAt(data, BRIDGE_RISE, "Opex"), valueAt(data, BRIDGE_FALL, "Other revenue"), valueAt(data, BRIDGE_TOTAL, "A"), valueAt(data, BRIDGE_TOTAL, "B")]).toEqual(["2", "-2", "7", "7"]);
+  });
+});
+
+describe("pack views (C27-C29)", () => {
+  const STAGE2 = "1.1.02 Terminal expansion stage 2";
+  const capex = result("input:capex");
+  const yem = yearEndMonthOf(result("timegrid"))!;
+  const total = (t: Table, version: string, filter: (r: Table["rows"][number]) => boolean = () => true) =>
+    sum(t.rows.filter((r) => r.Version === version && filter(r)).map((r) => String(r.Amount)));
+
+  it("counts capex in its year of spend or of commissioning, by group, all or priced, with the change from the baseline (covers GRA-CAPEX-007)", () => {
+    expect(yem).toBe(6);
+    expect(yearEndMonthOf(undefined)).toBeNull();
+    const spend = capexTimingTable(capex, "spend", yem);
+    expect(spend).toBe(capex);
+    const comm = capexTimingTable(capex, "commissioning", yem);
+    // Each row moves to the FY of its commissioning date; amounts and totals are unchanged.
+    const stage2 = (v: string) => [...new Set(comm.rows.filter((r) => r.Version === v && r.Project === STAGE2).map((r) => r.FY))];
+    expect(stage2("Board")).toEqual(["FY2031"]);
+    expect(stage2("Washup")).toEqual(["FY2032"]);
+    for (const v of ["Base", "Board", "Washup"]) expect(total(comm, v).toString()).toBe(total(capex, v).toString());
+    // Stacked by group, the two versions side by side, never added.
+    const data = aggregate(comm, capexGroupSpec({ version: "Washup", baseline: "Board" }, "input:capex", null));
+    expect(data.versions).toEqual({ list: ["Board", "Washup"], primary: "Washup" });
+    const terminal = (d: ChartData, name: string, fy: string) => new Decimal(valueAt(d, name, fy) ?? "0");
+    expect(terminal(data, "Terminal (Board)", "FY2031").toString()).toBe(total(comm, "Board", (r) => r.Group === "Terminal" && r.FY === "FY2031").toString());
+    // The change: stage 2's commissioning moves from FY2031 to FY2032, so Terminal falls in one year and rises by the same in the next.
+    const change = aggregate(comm, capexGroupChangeSpec({ version: "Washup", baseline: "Board" }, "input:capex", null)!);
+    const fall = terminal(change, "Terminal", "FY2031"), rise = terminal(change, "Terminal", "FY2032");
+    expect(fall.isNegative()).toBe(true);
+    expect(rise.plus(fall).toString()).toBe("0");
+    expect(capexGroupChangeSpec({ version: "Base", baseline: null }, "input:capex", null)).toBeNull();
+    // Priced: the allocated capex of end points a charge recovers, no more than all capex.
+    const priced = pricedEndPoints(result("prices"));
+    const alloc = capexTimingTable(result("allocated:capex"), "commissioning", yem);
+    const pricedData = aggregate(alloc, capexGroupSpec({ version: "Base", baseline: null }, "allocated:capex", priced));
+    const pricedSum = sum(pricedData.series.flatMap((s) => s.values));
+    expect(pricedSum.toString()).toBe(total(alloc, "Base", (r) => priced.includes(String(r["End point"]))).toString());
+    expect(pricedSum.lt(total(capex, "Base"))).toBe(true);
+  });
+
+  it("bridges two versions' totals by category, steps largest rise first, adding exactly (covers GRA-BRIDGE-001)", () => {
+    const comm = capexTimingTable(capex, "commissioning", yem);
+    const data = categoryBridgeData(comm, "Amount", "Project", "Base", "Board");
+    expect(data.series.map((s) => s.name)).toEqual([BRIDGE_TOTAL, BRIDGE_RISE, BRIDGE_FALL]);
+    const n = data.categories.length;
+    expect(data.categories[0]).toBe("Base");
+    expect(data.categories[n - 1]).toBe("Board");
+    const at = (name: string, j: number) => data.series.find((s) => s.name === name)!.values[j];
+    expect(at(BRIDGE_TOTAL, 0)).toBe(total(capex, "Base").toString());
+    expect(at(BRIDGE_TOTAL, n - 1)).toBe(total(capex, "Board").toString());
+    const steps = data.categories.slice(1, -1).map((_, i) => new Decimal(at(BRIDGE_RISE, i + 1) ?? at(BRIDGE_FALL, i + 1)!));
+    expect(steps.length).toBeGreaterThan(0);
+    expect(steps.every((d) => !d.isZero())).toBe(true);
+    expect(steps.map((d) => d.toNumber())).toEqual([...steps].map((d) => d.toNumber()).sort((x, y) => y - x));
+    expect(sum(steps.map(String)).plus(at(BRIDGE_TOTAL, 0)!).toString()).toBe(at(BRIDGE_TOTAL, n - 1));
+    // Limited to years and filters, and the same version on both sides has no steps.
+    const oneYear = categoryBridgeData(comm, "Amount", "Group", "Base", "Board", { Pool: ["Floorplate"] }, ["FY2031"]);
+    expect(oneYear.series[0]!.values[0]).toBe(total(comm, "Base", (r) => r.Pool === "Floorplate" && r.FY === "FY2031").toString());
+    expect(categoryBridgeData(result("input:opex"), "Amount", "Division", "Base", "Base").categories).toEqual(["Base", "Base"]);
+  });
+
+  it("shows each charge's price in one year with the versions side by side (covers GRA-PRICE-007)", () => {
+    const prices = result("prices");
+    const data = aggregate(prices, pricesInYearSpec(["Base", "Board"], "FY2030", "Passengers", false));
+    expect(data.categories).toContain("International passenger");
+    expect(data.series.map((s) => s.name).sort()).toEqual(["Base", "Board"]);
+    const row = prices.rows.find((r) => r.Version === "Board" && r.FY === "FY2030" && r.Charge === "International passenger")!;
+    expect(new Decimal(valueAt(data, "Board", "International passenger")!).minus(String(row.Price)).abs().lt("1e-15")).toBe(true);
+    const pub = aggregate(result("published_charges"), pricesInYearSpec(["Base"], "FY2030", "Passengers", true));
+    expect(pub.categories).toContain("International passenger charge");
   });
 });

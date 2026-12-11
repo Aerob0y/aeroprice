@@ -6,7 +6,8 @@
 import type { ChartData, ChartSpec } from "../contracts/chart.js";
 import type { Table } from "../contracts/table.js";
 import Decimal from "decimal.js";
-import { aggregate, BLANK, naturalSort } from "./aggregate.js";
+import { aggregate, BLANK, financialYearLabel, naturalSort } from "./aggregate.js";
+import { BRIDGE_FALL, BRIDGE_RISE, BRIDGE_TOTAL } from "./bridge.js";
 
 /** The version picked for a view and an optional baseline to compare it with (drawn dashed or faded). */
 export interface VersionPick {
@@ -445,4 +446,120 @@ export function washupMovedData(washup: Table, version: string, byYear: boolean,
   const bases = [...new Set(rows.map((r) => text(r["Base version"])))];
   const dueFrom = [...new Set(rows.map((r) => text(r["Due from"])))].sort(naturalSort);
   return { ...movedBars(changes, total, threshold), base: bases.length === 1 ? bases[0]! : null, dueFrom };
+}
+
+// ---------------------------------------------------------------- Capex by group, cashflow or commissioning (C27)
+
+/** C27: when capex counts: the year it is spent (its Date) or the year it is commissioned (its Commissioning date). */
+export type CapexTiming = "spend" | "commissioning";
+export const COMMISSIONING_DATE = "Commissioning date";
+/** The FY label of capex rows with no commissioning date, in the commissioning view. */
+export const NOT_COMMISSIONED = "No commissioning date";
+
+/** The year-end month of the model, from the `timegrid` result (the month of its first year end); null when not run. */
+export function yearEndMonthOf(timegrid: Table | undefined): number | null {
+  const end = timegrid?.rows[0]?.yearEnd;
+  const m = end === null || end === undefined ? null : /^\d{4}-(\d{2})-\d{2}$/.exec(String(end));
+  return m ? Number(m[1]) : null;
+}
+
+/**
+ * C27: capex rows (from `input:capex` or `allocated:capex`) counted in the year they are spent, as given, or in the
+ * financial year of their commissioning date (GRA-CAPEX-007). Amounts are unchanged, so a version's total over all
+ * years is the same either way.
+ */
+export function capexTimingTable(table: Table, timing: CapexTiming, yearEndMonth: number): Table {
+  if (timing === "spend") return table;
+  return {
+    ...table,
+    rows: table.rows.map((r) => {
+      const d = r[COMMISSIONING_DATE];
+      return { ...r, FY: d === null || d === undefined || d === "" ? NOT_COMMISSIONED : financialYearLabel(String(d), yearEndMonth) };
+    }),
+  };
+}
+
+/** C27: capex by FY stacked by Group for the chosen version (and the baseline faded beside it), all or priced end points. */
+export function capexGroupSpec(pick: VersionPick, node: string, priced: string[] | null): ChartSpec {
+  return spec({
+    title: "Capex by group",
+    node,
+    measure: "Amount",
+    x: "FY",
+    series: "Group",
+    type: "stacked",
+    filters: { Version: versionFilter(pick), ...(priced ? { "End point": priced } : {}) },
+  });
+}
+
+/** C27: the chosen version less the baseline by FY and Group (GRA-CMP-001); null with no baseline. */
+export function capexGroupChangeSpec(pick: VersionPick, node: string, priced: string[] | null): ChartSpec | null {
+  if (!pick.baseline || pick.baseline === pick.version) return null;
+  return spec({
+    title: "Capex change from baseline",
+    node,
+    measure: "Amount",
+    x: "FY",
+    series: "Group",
+    type: "bar",
+    filters: { Version: [pick.version], ...(priced ? { "End point": priced } : {}) },
+    compare: { baseline: pick.baseline, mode: "difference" },
+  });
+}
+
+// ---------------------------------------------------------------- Between two versions, by category (C28)
+
+/**
+ * C28: a waterfall from version `a`'s total to version `b`'s, one step per value of `column` (b's sum less a's, a
+ * value missing on one side counted as zero), over the rows matching `filters` and, when given, the financial years
+ * `fys` (GRA-BRIDGE-001). Steps are in order of size, largest rise first and largest fall last, with zero steps left
+ * out, so they add exactly from a's total to b's. Uses the price bridge's series names, so its waterfall drawing applies.
+ */
+export function categoryBridgeData(table: Table, measure: string, column: string, a: string, b: string, filters: Record<string, string[]> = {}, fys: string[] | null = null): ChartData {
+  const keep = (r: Table["rows"][number], version: string) =>
+    text(r.Version) === version &&
+    (fys === null || fys.includes(text(r.FY))) &&
+    Object.entries(filters).every(([col, vals]) => vals.includes(text(r[col])));
+  const sums = (version: string) => {
+    const out = new Map<string, Decimal>();
+    for (const r of table.rows) {
+      if (!keep(r, version) || r[measure] === null || r[measure] === undefined) continue;
+      const k = text(r[column]);
+      out.set(k, (out.get(k) ?? new Decimal(0)).plus(String(r[measure])));
+    }
+    return out;
+  };
+  const sa = sums(a), sb = sums(b);
+  const total = (m: Map<string, Decimal>) => [...m.values()].reduce((t, v) => t.plus(v), new Decimal(0));
+  const steps = [...new Set([...sa.keys(), ...sb.keys()])]
+    .map((k) => ({ k, d: (sb.get(k) ?? new Decimal(0)).minus(sa.get(k) ?? new Decimal(0)) }))
+    .filter((x) => !x.d.isZero())
+    .sort((x, y) => y.d.comparedTo(x.d) || naturalSort(x.k, y.k));
+  const n = steps.length;
+  const categories = [a, ...steps.map((x) => x.k), b];
+  const at = (f: (j: number) => string | null) => categories.map((_, j) => f(j));
+  const unit = table.columns.find((c) => c.name === measure)?.unit;
+  return {
+    categories,
+    series: [
+      { name: BRIDGE_TOTAL, values: at((j) => (j === 0 ? total(sa).toString() : j === n + 1 ? total(sb).toString() : null)) },
+      { name: BRIDGE_RISE, values: at((j) => (j > 0 && j <= n && steps[j - 1]!.d.isPositive() ? steps[j - 1]!.d.toString() : null)) },
+      { name: BRIDGE_FALL, values: at((j) => (j > 0 && j <= n && steps[j - 1]!.d.isNegative() ? steps[j - 1]!.d.toString() : null)) },
+    ],
+    seriesColumn: "Step",
+    versions: null,
+    ...(unit ? { unit } : {}),
+  };
+}
+
+// ---------------------------------------------------------------- Prices in one year, by version (C29)
+
+/**
+ * C29: for one financial year, one bar per charge of the chosen basis (or per published charge), one series per
+ * version shown, the chosen version first (GRA-PRICE-007). Versions sit side by side and are never added (GRA-004).
+ */
+export function pricesInYearSpec(versions: string[], fy: string, basis: string, published: boolean): ChartSpec {
+  return published
+    ? spec({ title: "Prices in one year", node: "published_charges", measure: "Price", x: "Published charge", series: "Version", type: "bar", filters: { Version: versions, FY: [fy], Basis: [basis] } })
+    : spec({ title: "Prices in one year", node: "prices", measure: "Price", x: "Charge", series: "Version", type: "bar", filters: { Version: versions, FY: [fy], Basis: [basis] } });
 }

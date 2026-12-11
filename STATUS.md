@@ -20,6 +20,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - [ ] 10. First full run of the four protocols; independent check against the existing engines
 
 ## Done recently
+- 2026-12-11: pack charts: PowerPoint chart-box export sizes that paste at size (GRA-021), capex by group as cashflow or commissioning with a priced-only switch (C27), opex and capex waterfalls between two versions by category (C28), prices in one year across versions (C29)
 - 2026-12-11: house style (`docs/style.md`) from Michael's brand guide: Inter fonts bundled, navy/teal/ochre chart colours, soft horizontal gridlines, restyled page (GRA-020)
 - 2026-12-11: scenario comparison view on Key charts: a version beside its base (prices, revenue, differences) and a waterfall of what moved the revenue requirement; `comparison` now includes Other revenue (issue #3)
 - 2026-12-11: landing page with "Load a demonstration model" drop-down; new, open, save, demos and templates moved into a File menu (UI-003, UI-004)
@@ -42,6 +43,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - 2026-12-10: golden tests over the full chain (#18, PR #53), Windows CI and Node 24 Pages actions (#19, PR #54), tilt per version (#13, PR #55), older .aero files (#17, PR #56), versions never summed (#4, PR #57), engine cancel and per-node results (#16, PR #58)
 
 ## Left to do
+- Next for real airports: engine features to reproduce an earlier engine's prices exactly: tax per asset line, a revaluation rate per asset class and year, fractional volumes, optionally no revaluation of additions in their first year
 - Next: pick from the ai:backlog issues.
 - Then: backlog #4 (ComCom disclosure schedules: needs the Commission's public pricing template saved where Claude can read it; comcom.govt.nz blocks the cloud)
 - Then: step 9 (licence server) and step 10 (protocol run and independent check)

@@ -51,7 +51,10 @@ passenger and landing end points; not Commercial). "Baseline" means a second ver
 | [C23](#c23-balance-carried-forward) | Balance carried forward | Depreciation / price path | Built for the price path (GRA-019, CALC-PATH-002); tilt half waits for step 5 tilt switches | Medium | #33 |
 | [C24](#c24-irr-against-wacc) | IRR against WACC | ComCom | Step 6 | High | #21 |
 | [C25](#c25-chart-options-filter-and-compare) | Chart options: filter and compare | Every chart | Now | High | #41 |
-| [C26](#c26-download-image) | Download image | Every chart | Now | High | #7 (built: GRA-016) |
+| [C26](#c26-download-image) | Download image | Every chart | Now | High | #7 (built: GRA-016; PowerPoint boxes GRA-021) |
+| [C27](#c27-capex-by-group-cashflow-or-commissioning) | Capex by group, cashflow or commissioning | Capex | Built (GRA-CAPEX-007) | High | pack charts |
+| [C28](#c28-between-two-versions-by-category) | Between two versions, by category | Opex, Capex | Built (GRA-BRIDGE-001) | High | pack charts |
+| [C29](#c29-prices-in-one-year) | Prices in one year | Prices | Built (GRA-PRICE-007) | High | pack charts |
 
 Left out on purpose: interest-rate history (needs an outside data file), the formula-map picture and model-flow
 diagrams (a separate feature, not a chart), the 2x2 slot picker itself (a UI layout, see C00 below), and client-only
@@ -469,6 +472,39 @@ download the way those do.
     (`capex-by-project-base-board-2026-12-10.png`).
 - **Needs**: Now. ECharts `getDataURL` / `renderToSVGString` on a hidden instance gives PNG and SVG. Extends #7.
 - **Source**: csv.co.nz/nz "Download image" (`export_options.js`).
+
+- **PowerPoint boxes** (GRA-021): presets for the chart boxes of a 16:9 slide (full width 12.5 × 5.2 in,
+  two-thirds 8.3 × 5.2 in, half 6.1 × 3.45 in, third 4 × 2.75 in), drawn at 96 px per inch with text at its
+  on-screen size. The slide's own heading names the chart, so the title and subtitle are left out by default
+  ("Title in image" puts them back). The PNG records 96 × sharpness pixels per inch, so it is inserted at the box size
+  at any sharpness; SVG is sized in the same inches.
+
+## Pack charts (C27 to C29)
+
+Charts from airline consultation and board packs that the views above did not cover. Each is a Key charts view, so
+it has the chart options, numbers table, CSV and Download image of every other chart.
+
+### C27. Capex by group, cashflow or commissioning
+
+- **Shows**: capex by year stacked by group, for a version beside its baseline, then the change from the baseline.
+- **Form**: "Count capex" when spent (cashflow) or when commissioned (when it enters the asset base); "Scope" all
+  capex or the part the allocation sends to priced end points (the aeronautical part, so wholly commercial projects
+  fall out and shared ones keep their priced share).
+- **Rules**: GRA-CAPEX-007.
+
+### C28. Between two versions, by category
+
+- **Shows**: a waterfall from the baseline's opex (or capex) total to the chosen version's, one step per category:
+  "RPP to actual opex by expense category", "commissioned capex: RPP to latest plan by group or project".
+- **Form**: steps by any column (Division, Department, Group, Project...), years from and to, all or priced, and for
+  capex cashflow or commissioning.
+- **Rules**: GRA-BRIDGE-001.
+
+### C29. Prices in one year
+
+- **Shows**: each charge's price (or each published charge) in one year, versions side by side: "indicative FY29
+  prices against the RPP".
+- **Rules**: GRA-PRICE-007.
 
 ---
 
