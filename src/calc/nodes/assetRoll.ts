@@ -24,10 +24,15 @@
  *     asset's Cost (its opening book value if Cost is blank), capex from the year after
  *     it is commissioned, plus revaluations to date; a disposed asset leaves after its
  *     disposal year. Used by development-charge price profiles (CALC-PRC-009).
+ *   - Work in progress (CALC-AST-015): with the undated parameter "WIP return" = 1, each
+ *     capex spend earns its holding cost at the WACC from the middle of the year it is
+ *     spent to the end of its commissioning year, and that cost is capitalised into the
+ *     line's additions (shown as "Capitalised WIP return"). Off (0, the default): capex
+ *     earns nothing until it is commissioned.
  */
 import type { CalcNode } from "../../contracts/node.js";
 import type { Table } from "../../contracts/table.js";
-import { annuityClosing, annuityFactor, poolGrowth, profileOptions, straightLine, tilted } from "../assetProfiles.js";
+import { annuityClosing, annuityFactor, poolGrowth, powQuarter, profileOptions, straightLine, tilted } from "../assetProfiles.js";
 import { Decimal } from "../decimal.js";
 import { parameterLookup, type Parameters } from "../parameters.js";
 import { intSetting, stringSetting } from "../settings.js";
@@ -63,6 +68,8 @@ interface Line {
   firstFraction: Decimal;
   addedIn: number | null;
   added: Decimal;
+  /** Holding cost capitalised at commissioning (CALC-AST-015); part of `added`. */
+  wip: Decimal;
   disposedIn: number | null;
   revalued: boolean;
 }
@@ -79,11 +86,43 @@ export function revaluationApplies(params: Parameters, version: string, fy: stri
   throw new Error(`parameters: ${name} for ${version}, ${fy} must be 1 (revalue) or 0 (do not revalue), got ${v.toString()}`);
 }
 
+/**
+ * Whether a version capitalises a return on work in progress (spec CALC-AST-015): the undated parameter
+ * "WIP return", 1 = on, 0 or no row = off. A dated row, or any other value, is an error.
+ */
+export function wipReturn(params: Parameters, rows: Table["rows"], version: string): boolean {
+  if (rows.some((p) => p.Parameter === "WIP return" && p.Version === version && (p.FY ?? ALL_YEARS) !== ALL_YEARS)) {
+    throw new Error(`parameters: WIP return (${version}) must be undated; it switches the treatment for the whole version`);
+  }
+  const v = params.get(version, ALL_YEARS, "WIP return");
+  if (v === undefined || v.isZero()) return false;
+  if (v.equals(1)) return true;
+  throw new Error(`parameters: WIP return for ${version} must be 1 (capitalise) or 0 (no return before commissioning), got ${v.toString()}`);
+}
+
+/**
+ * Holding cost of one capex spend (spec CALC-AST-015): amount x (product over the years from the spend year to the
+ * commissioning year of (1 + WACC of that year) ^ t - 1), t = 0.5 in the spend year (spent mid-year) and 1 after it
+ * (commissioned at the end of its year). A spend year before the first model year uses the first model year's WACC;
+ * an undated spend, or one after the commissioning year, earns none.
+ */
+export function holdingCost(params: Parameters, version: string, amount: Decimal, spentFy: unknown, commissionedIn: number, first: number): Decimal {
+  if (spentFy === null || spentFy === undefined || spentFy === ALL_YEARS) return ZERO;
+  const spent = Number(String(spentFy).slice(2));
+  if (spent > commissionedIn) return ZERO;
+  let factor = ONE;
+  for (let fy = spent; fy <= commissionedIn; fy++) {
+    const onePlusR = ONE.plus(params.need(version, fyLabel(Math.max(fy, first)), "WACC"));
+    factor = factor.times(fy === spent ? powQuarter(onePlusR, HALF) : onePlusR);
+  }
+  return amount.times(factor.minus(ONE));
+}
+
 const dec = (v: unknown) => (v === null || v === undefined || v === "" ? ZERO : new Decimal(String(v)));
 
 export const assetRollNode: CalcNode = {
   id: ASSET_ROLL,
-  version: 6,
+  version: 7,
   reads: {
     datasets: [],
     settings: ["firstFY", "lastFY", "yearEndMonth", "firstYearDepreciation"],
@@ -138,12 +177,14 @@ export const assetRollNode: CalcNode = {
         firstFraction: ONE,
         addedIn: null,
         added: ZERO,
+        wip: ZERO,
         disposedIn: fyOf(a["Disposal date"]),
         revalued: c.revalued,
       });
     }
     // Capex: add up spend by version, project, class, pool and commissioning year.
     const capex = new Map<string, Line>();
+    const wipOn = new Map(params.versions.map((v) => [v, wipReturn(params, nodes[inputNodeId("parameters")]!.rows, v)]));
     for (const r of nodes[inputNodeId("capex")]!.rows) {
       const version = String(r.Version);
       if (!params.versions.includes(version)) continue;
@@ -167,10 +208,14 @@ export const assetRollNode: CalcNode = {
         firstFraction: convention === "half-year" ? HALF : ONE,
         addedIn: when,
         added: ZERO,
+        wip: ZERO,
         disposedIn: null,
         revalued: c.revalued,
       };
-      line.added = line.added.plus(dec(r.Amount));
+      const amount = dec(r.Amount);
+      const holding = wipOn.get(version) ? holdingCost(params, version, amount, r.FY, when, first) : ZERO;
+      line.added = line.added.plus(amount).plus(holding);
+      line.wip = line.wip.plus(holding);
       capex.set(key, line);
     }
 
@@ -254,6 +299,7 @@ export const assetRollNode: CalcNode = {
               Closing: closing.toString(),
               "Carried forward": carried.toString(),
               "Opening gross": gross.toString(),
+              "Capitalised WIP return": (fy === l.addedIn ? l.wip : ZERO).toString(),
             });
           }
           opening = closing;
@@ -281,6 +327,7 @@ export const assetRollNode: CalcNode = {
         money("Disposals"),
         money("Carried forward"),
         money("Opening gross"),
+        money("Capitalised WIP return"),
       ],
       rows,
       hierarchies: [{ name: "Asset classes", levels: ["Class group", "Asset class"] }],

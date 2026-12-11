@@ -1,5 +1,5 @@
 # aeroprice status
-_Last updated: 2026-12-11 by Codex_
+_Last updated: 2026-12-11 by Claude_
 
 Issue and PR numbers before 2026-12-11 refer to the archived `Aerob0y/aeroprice-sha256`; this repo's numbers restarted (see `docs/handover.md`).
 
@@ -20,6 +20,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - [ ] 10. First full run of the four protocols; independent check against the existing engines
 
 ## Done recently
+- 2026-12-11: return on work in progress, switchable per version (`WIP return`, CALC-AST-015, issue #5)
 - 2026-12-11: chart and CSV grouping now follows measure aggregation rules (issue #11)
 - 2026-12-11: signed audience share files, airline and published views (issue #7)
 - 2026-12-11: saved pricing scenario contract and mixed-run source metadata (issue #10)
@@ -37,10 +38,11 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 
 ## Left to do
 - Next: pick from the ai:backlog issues.
-- Then: backlog #4 (ComCom disclosure schedules), #5 (return on WIP), #6 (tax depreciation and losses), #3 (scenario comparison view)
+- Then: backlog #4 (ComCom disclosure schedules: needs the Commission's public pricing template saved where Claude can read it; comcom.govt.nz blocks the cloud), #6 (tax depreciation and losses), #3 (scenario comparison view)
 - Then: step 9 (licence server) and step 10 (protocol run and independent check)
 
 ## Blockers and decisions for Michael
+- #5: WIP return is capitalised at commissioning (holding cost at the WACC from mid spend year to the end of the commissioning year), off by default; the alternative, WIP in the RAB earning a return as built, is not built.
 - Each lane PR has a "For Michael" section listing the choices made; the main ones:
 - Tilt is a parameter per version (`Tilt`, `Tilt: <charge>`) rather than a column in `charges.csv` (#13).
 - Older .aero files get new settings at their defaults; the banner only reports them (#17).
