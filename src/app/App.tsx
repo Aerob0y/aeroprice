@@ -10,10 +10,11 @@ import { saveAero } from "../storage/aero.js";
 import { DataTab } from "./components/DataTab.js";
 import { defaultSpec, Explorer } from "./components/Explorer.js";
 import { ParametersView } from "./components/ParametersView.js";
-import { ViewsTab } from "./components/Views.js";
+import { useVersionBar } from "./components/Views.js";
+import { OverviewPage, StoryPage, topicNumber, type StoryContext } from "./components/Story.js";
 import { versionedDatasets } from "../graphing/bridge.js";
 import { BUNDLED_AIRPORTS, bundledAppState, bundledResults, southlakeAppState, southlakeCsvUrls, templateXlsxUrl } from "./southlake.js";
-import { tabSections } from "./tabs.js";
+import { exploreDatasets, parseStoryTab, storyTab, topicOf, TOPICS, upgradeTab, type TopicId } from "./story.js";
 import { fileMenuItems, LANDING_DEMOS, opensOnLanding, type FileAction } from "./fileMenu.js";
 import type { BundledAirport } from "./southlake.js";
 import { useEngine } from "./useEngine.js";
@@ -21,7 +22,7 @@ import { browserStore, canReload, pickWithHandles, recentLabel, recentRecord, re
 
 export const ENGINE_VERSION = "0.3.0";
 
-type Tab = "start" | "data" | "views" | `ds:${string}` | "charts" | "settings" | "audit";
+type Tab = "start" | "data" | "overview" | `st:${string}` | `ds:${string}` | "keycharts" | "settings" | "audit";
 
 export function App() {
   // The page address holds the tab and the chart shown on it (GRA-OPT-003), so a link or a reload opens it as it was.
@@ -30,7 +31,12 @@ export function App() {
   const [loaded, setLoaded] = useState(() => !opensOnLanding(address.tab));
   const [history, setHistory] = useState<AppState[]>(() => [loaded ? southlakeAppState() : emptyState("No model loaded")]);
   const state = history[history.length - 1]!;
-  const [tab, setTab] = useState<Tab>(() => (address.tab && /^(start|data|views|charts|settings|audit|ds:.+)$/.test(address.tab) ? (address.tab as Tab) : "start"));
+  // Addresses from before the stories ("views", "charts") open their new tabs (UI-STORY-005).
+  const [tab, setTab] = useState<Tab>(() => {
+    const t = address.tab ? upgradeTab(address.tab) : null;
+    if (t && parseStoryTab(t)) { const p = parseStoryTab(t)!; return storyTab(p.topic, p.step); }
+    return t && /^(start|data|overview|keycharts|settings|audit|ds:.+)$/.test(t) ? (t as Tab) : "start";
+  });
   const [selected, setSelected] = useState<string | null>(null);
   const [specs, setSpecs] = useState<Record<string, ChartSpec>>(() => (address.spec && address.tab === `ds:${address.spec.node}` ? { [address.spec.node]: address.spec } : {}));
   const shownSpec = tab.startsWith("ds:") ? (specs[tab.slice(3)] ?? null) : null;
@@ -71,7 +77,7 @@ export function App() {
   const openDemo = async (id: BundledAirport) => {
     const results = await bundledResults(id);
     if (results) seed(results);
-    load(bundledAppState(id), "views");
+    load(bundledAppState(id), "overview");
   };
   // The File menu (UI-004): every way to start, open or save a model.
   const fileAction = (a: FileAction) => {
@@ -80,20 +86,54 @@ export function App() {
     else setDialog(a.kind);
   };
 
-  // One tab per result, grouped into sections in the order the model flows (UI-001): inputs, allocation, pricing.
-  const sections = tabSections(Object.keys(result?.results ?? {}));
-  const current = sections.find((s) => tab.startsWith("ds:") && s.nodes.includes(tab.slice(3)));
-  const [lastTab, setLastTab] = useState<Record<string, string>>({});
+  // The tab bar follows the model's logic chain (UI-001): Overview, eight story tabs, Key charts. Each story tab has
+  // guided steps and an Explore switch over its datasets (UI-STORY-001, UI-STORY-003), and reopens where it was left.
+  const results = result?.results ?? {};
+  const datasets = exploreDatasets(Object.keys(results));
+  const story = parseStoryTab(tab);
+  const currentTopic: TopicId | null = story ? story.topic : tab.startsWith("ds:") ? topicOf(tab.slice(3)) : null;
+  const [lastTab, setLastTab] = useState<Partial<Record<TopicId, Tab>>>({});
   const open = (t: Tab) => {
-    const s = t.startsWith("ds:") ? sections.find((x) => x.nodes.includes(t.slice(3))) : undefined;
-    if (s) setLastTab((l) => ({ ...l, [s.name]: t.slice(3) }));
+    const p = parseStoryTab(t);
+    const id = p ? p.topic : t.startsWith("ds:") ? topicOf(t.slice(3)) : null;
+    if (id) setLastTab((l) => ({ ...l, [id]: t }));
     setTab(t);
+    if (typeof window !== "undefined" && typeof window.scrollTo === "function" && p) window.scrollTo(0, 0);
+  };
+  const openTopic = (id: TopicId) => open(lastTab[id] ?? storyTab(id, 1));
+  const { pick, bar } = useVersionBar(results);
+  const ctx: StoryContext = {
+    results, pick, runMixes, versioned, yearEndMonth, sourceNote, cpi: result?.results[CPI_NODE],
+    onExplore: (s) => { setSpecs((x) => ({ ...x, [s.node]: s })); open(`ds:${s.node}`); },
+    onSave: (s) => { apply({ kind: "saveChart", chart: s }); setNotice(`Added "${s.title}" to Key charts.`); },
+  };
+  const stepRow = (id: TopicId, mode: "guided" | "explore") => {
+    const t = TOPICS.find((x) => x.id === id)!;
+    const guidedTab = lastTab[id] && parseStoryTab(lastTab[id]!) ? lastTab[id]! : storyTab(id, 1);
+    const firstData = datasets[id][0];
+    return (
+      <div className="story-nav">
+        <div className="row">
+          {bar}
+          <span className="spacer" />
+          <div className="switch" role="group" aria-label="Guided or Explore">
+            <button className={mode === "guided" ? "on" : ""} onClick={() => open(guidedTab)}>Guided</button>
+            <button className={mode === "explore" ? "on" : ""} disabled={!firstData} onClick={() => firstData && open(`ds:${firstData}`)}>Explore</button>
+          </div>
+        </div>
+        <div className="steps" aria-label={`${t.name} steps`}>
+          {mode === "guided"
+            ? t.steps.map((s, i) => <TabButton key={s.short} tab={storyTab(id, i + 1)} cur={tab} set={open} chip>{`${i + 1} ${s.short}`}</TabButton>)
+            : datasets[id].map((n) => <TabButton key={n} tab={`ds:${n}`} cur={tab} set={open} chip>{nodeTitle(n)}</TabButton>)}
+        </div>
+      </div>
+    );
   };
 
   return (
     <div className="app">
       <header className="topbar">
-        <strong className="brand">aeroprice</strong>
+        <button className="brand" title="Home" onClick={() => setTab("start")}>aeroprice</button>
         <FileMenu loaded={loaded} onAction={fileAction} />
         {loaded && <span className="model-name">{state.name}</span>}
         {loaded && <span className={busy ? "status busy" : "status"}>{busy ? "Calculating…" : result ? `Up to date · ${result.ms.toFixed(0)} ms` : ""}</span>}
@@ -102,28 +142,18 @@ export function App() {
       </header>
       {loaded && <nav className="tabs" aria-label="Sections">
         <div className="tab-row">
-          <TabButton tab="start" cur={tab} set={open}>Home</TabButton>
-          <TabButton tab="views" cur={tab} set={open}>Key charts</TabButton>
-          {sections.map((sec) => {
-            const target = sec.nodes.includes(lastTab[sec.name] ?? "") ? lastTab[sec.name]! : sec.nodes[0]!;
-            return (
-              <button key={sec.name} className={current === sec ? "tab section active" : "tab section"} onClick={() => open(`ds:${target}`)}>
-                {sec.name} <span className="count">{sec.nodes.length}</span>
-              </button>
-            );
-          })}
+          <TabButton tab="overview" cur={tab} set={open}>Overview</TabButton>
+          {TOPICS.map((t) => (
+            <button key={t.id} className={currentTopic === t.id ? "tab active" : "tab"} onClick={() => openTopic(t.id)}>
+              <span className="count">{topicNumber(t.id)}</span> {t.name}
+            </button>
+          ))}
+          <TabButton tab="keycharts" cur={tab} set={open}>Key charts ({state.charts.length})</TabButton>
           <span className="spacer" />
           <TabButton tab="data" cur={tab} set={open}>Data</TabButton>
-          <TabButton tab="charts" cur={tab} set={open}>Saved charts ({state.charts.length})</TabButton>
           <TabButton tab="settings" cur={tab} set={open}>Settings</TabButton>
           <TabButton tab="audit" cur={tab} set={open}>Audit</TabButton>
         </div>
-        {current && (
-          <div className="tab-row sub" aria-label={current.name}>
-            <span className="section-label">{current.name}</span>
-            {current.nodes.map((n) => <TabButton key={n} tab={`ds:${n}`} cur={tab} set={open}>{nodeTitle(n)}</TabButton>)}
-          </div>
-        )}
       </nav>}
       {error && <div className="issue error banner" onClick={() => setError(null)}>{error}</div>}
       {notice && <div className="issue warning banner" onClick={() => setNotice(null)}>{notice}</div>}
@@ -133,7 +163,9 @@ export function App() {
       <main>
         {(tab === "start" || !loaded) && <Landing onDemo={(id) => fileAction({ kind: "demo", id })} />}
         {tab === "data" && <DataTab state={state} status={status} apply={apply} selected={selected} onSelect={setSelected} />}
-        {tab === "views" && <ViewsTab results={result?.results ?? {}} runMixes={runMixes} versioned={versioned} />}
+        {tab === "overview" && <OverviewPage ctx={ctx} go={(t) => open(t as Tab)} bar={bar} />}
+        {story && <StoryPage key={tab} topic={story.topic} step={story.step} ctx={ctx} go={(t) => open(t as Tab)} nav={stepRow(story.topic, "guided")} />}
+        {tab.startsWith("ds:") && stepRow(topicOf(tab.slice(3)), "explore")}
         {tab.startsWith("ds:") && (() => {
           const node = tab.slice(3);
           const table = result?.results[node];
@@ -143,9 +175,9 @@ export function App() {
           // Parameters: each in its own unit first (#9), then the free explorer.
           return node === "input:parameters" ? <>{<ParametersView table={table} node={node} />}{explorer}</> : explorer;
         })()}
-        {tab === "charts" && (
+        {tab === "keycharts" && (
           <div className="saved">
-            {!state.charts.length && <p className="hint">Save a chart from any dataset tab and it appears here, and in the saved file.</p>}
+            {!state.charts.length && <p className="hint">Your airport's own page of charts. Use "Add to Key charts" on a story step, or Save on any chart under Explore, and it appears here and in the saved file.</p>}
             {state.charts.map((c) => {
               const table = result?.results[c.node];
               return (
@@ -176,8 +208,9 @@ function nodeTitle(node: string): string {
   return title(node);
 }
 
-function TabButton(props: { tab: Tab; cur: Tab; set: (t: Tab) => void; children: React.ReactNode }) {
-  return <button className={props.tab === props.cur ? "tab active" : "tab"} onClick={() => props.set(props.tab)}>{props.children}</button>;
+function TabButton(props: { tab: Tab; cur: Tab; set: (t: Tab) => void; children: React.ReactNode; chip?: boolean }) {
+  const base = props.chip ? "chip" : "tab";
+  return <button className={props.tab === props.cur ? (props.chip ? "chip on" : "tab active") : base} onClick={() => props.set(props.tab)}>{props.children}</button>;
 }
 
 /** The File menu on the top bar (UI-004). Closes on a choice, a click outside it, or Escape. */

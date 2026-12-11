@@ -154,6 +154,8 @@ export function Explorer(props: {
   sourceNote?: string | undefined;
   /** The cpi_index result, for Today's dollars (C25). */
   cpi?: Table | null | undefined;
+  /** A story step (UI-STORY-003): the chart first, its settings folded under "Change this chart". */
+  guided?: boolean | undefined;
 }) {
   const { table, spec, onChange } = props;
   const options = { yearEndMonth: props.yearEndMonth };
@@ -388,7 +390,17 @@ export function Explorer(props: {
 
   return (
     <div className={wide ? "explorer" : "explorer phone"}>
-      {wide ? (
+      {wide && props.guided ? (
+        <>
+          {breadcrumb}
+          {charts}
+          <details className="fold">
+            <summary><span className="fold-title">Change this chart</span><span className="fold-sum">{chartSummary(spec)}</span></summary>
+            {sentence}
+            {filterBar}
+          </details>
+        </>
+      ) : wide ? (
         <>
           {sentence}
           {filterBar}

@@ -1,0 +1,98 @@
+/**
+ * The tab bar and the guided stories (docs/modules/ui/spec.md UI-001, UI-STORY-001 to 005), on Southlake Regional.
+ */
+import { describe, expect, it } from "vitest";
+import { modelNodes } from "../src/calc/registry.js";
+import { Engine } from "../src/engine/engine.js";
+import { aggregate } from "../src/graphing/aggregate.js";
+import { distinctValues } from "../src/graphing/views.js";
+import { defaultSpec } from "../src/app/components/Explorer.js";
+import { exploreDatasets, nextStep, OVERVIEW, PRESET_NODE, presetSpec, previousStep, parseStoryTab, storyTab, topic, topicOf, TOPICS, upgradeTab, type PresetName } from "../src/app/story.js";
+import { southlakeState } from "./southlake.js";
+
+const state = southlakeState();
+const nodes = modelNodes(state.datasets).map((n) => n.id);
+
+describe("tab bar", () => {
+  it("follows the logic chain, with every result under one tab's Explore (covers UI-001)", () => {
+    expect(TOPICS.map((t) => t.name)).toEqual(["Traffic", "Opex", "Capex", "Asset base", "Allocation", "Revenue", "Prices", "Options"]);
+    const ds = exploreDatasets(nodes);
+    const all = Object.values(ds).flat();
+    // Every result node except the time grid sits under exactly one tab.
+    expect(new Set(all).size).toBe(all.length);
+    expect([...all].sort()).toEqual(nodes.filter((n) => n !== "timegrid").sort());
+    expect(ds.traffic[0]).toBe("input:traffic");
+    expect(ds.assets).toEqual(["input:assets", "input:asset_classes", "asset_roll"]);
+    // A new result goes to Prices, after the named ones.
+    expect(topicOf("something_new")).toBe("prices");
+    expect(exploreDatasets([...nodes, "zzz_new"]).prices.at(-1)).toBe("zzz_new");
+    for (const n of all) expect(ds[topicOf(n)]).toContain(n);
+  });
+});
+
+describe("story steps", () => {
+  it("gives each tab numbered steps, one question each, addressed by tab and step (covers UI-STORY-001)", () => {
+    for (const t of TOPICS) {
+      expect(t.steps.length).toBeGreaterThanOrEqual(2);
+      expect(t.steps.length).toBeLessThanOrEqual(6);
+      for (const s of t.steps) expect(s.question.endsWith("?")).toBe(true);
+    }
+    expect(storyTab("traffic", 2)).toBe("st:traffic:2");
+    expect(parseStoryTab("st:traffic:2")).toEqual({ topic: "traffic", step: 2 });
+    // A step past the end is clamped; anything else is not a story tab.
+    expect(parseStoryTab("st:assets:9")).toEqual({ topic: "assets", step: topic("assets").steps.length });
+    expect(parseStoryTab("st:nope:1")).toBeNull();
+    expect(parseStoryTab("ds:prices")).toBeNull();
+  });
+
+  it("walks Back and Next across tabs, from Traffic step 1 to the last Options step (covers UI-STORY-002)", () => {
+    expect(previousStep("traffic", 1)).toBeNull();
+    expect(nextStep("traffic", 1)).toEqual({ topic: "traffic", step: 2 });
+    expect(nextStep("traffic", topic("traffic").steps.length)).toEqual({ topic: "opex", step: 1 });
+    expect(previousStep("opex", 1)).toEqual({ topic: "traffic", step: topic("traffic").steps.length });
+    expect(nextStep("options", topic("options").steps.length)).toBeNull();
+    // Next from the start visits every step once, in order.
+    let at: { topic: (typeof TOPICS)[number]["id"]; step: number } | null = { topic: "traffic", step: 1 };
+    let n = 0;
+    while (at) { n++; at = nextStep(at.topic, at.step); }
+    expect(n).toBe(TOPICS.reduce((t, x) => t + x.steps.length, 0));
+  });
+
+  it("sets each free-chart step for its question, the chosen version and the compared-with version (covers UI-STORY-003)", () => {
+    const engine = new Engine(modelNodes(state.datasets));
+    const report = engine.run(state);
+    expect(report.errors).toEqual({});
+    const presets = Object.keys(PRESET_NODE) as PresetName[];
+    for (const p of presets) {
+      const table = engine.result(PRESET_NODE[p]);
+      const versions = distinctValues(table, "Version");
+      const spec = presetSpec(p, defaultSpec(table, PRESET_NODE[p], p), { version: "Base", baseline: "Board" }, versions);
+      expect(spec.node).toBe(PRESET_NODE[p]);
+      expect(() => aggregate(table, spec)).not.toThrow();
+      if (p === "forecastsCompared") {
+        // One line per forecast: no version filter, no dashed baseline.
+        expect(spec.series).toBe("Version");
+        expect(spec.filters.Version).toBeUndefined();
+        expect(spec.baseline).toBeUndefined();
+        expect(aggregate(table, spec).series.length).toBe(versions.length);
+      } else if (versions.includes("Base")) {
+        expect(spec.filters.Version).toEqual(["Base"]);
+        if (versions.includes("Board")) expect(spec.baseline).toBe("Board");
+      }
+    }
+    const pax = presetSpec("passengersByMarket", defaultSpec(engine.result("input:traffic"), "input:traffic", "x"), { version: "Base", baseline: null }, distinctValues(engine.result("input:traffic"), "Version"));
+    expect([pax.measure, pax.series, pax.type, pax.baseline]).toEqual(["Passengers", "Market", "stacked", undefined]);
+  });
+
+  it("shows seven Overview cards, price first, each pointing at a real step (covers UI-STORY-004)", () => {
+    expect(OVERVIEW.length).toBe(7);
+    expect(OVERVIEW[0]!.topic).toBe("prices");
+    for (const o of OVERVIEW) expect(topic(o.topic).steps[o.step - 1]).toBeDefined();
+  });
+
+  it("opens old addresses on their new tabs (covers UI-STORY-005)", () => {
+    expect(upgradeTab("views")).toBe("overview");
+    expect(upgradeTab("charts")).toBe("keycharts");
+    expect(upgradeTab("ds:prices")).toBe("ds:prices");
+  });
+});
