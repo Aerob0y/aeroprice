@@ -12,12 +12,86 @@ flowchart LR
 
 The app opens on a short landing page whose one choice is a demonstration model to load; a File menu on the top bar
 holds new, open, save, the demonstration models and templates. Once a model is loaded the tab bar follows the model's
-logic chain: **Overview** (seven charts, price first, each linking to its story), then eight numbered story tabs,
+logic chain: **Overview** (seven charts, price first, each linking to its story), **How it works** (the pricing chain as a
+clickable diagram), then eight numbered story tabs,
 **Traffic, Opex, Capex, Asset base, Allocation, Revenue, Prices, Options**, then **Key charts** (the airport's own saved
 charts); Data, Settings and Audit sit on the right, and the aeroprice name goes Home. Each story tab opens on a guided
 run of steps, one question and one chart each, with Back and Next running across tabs; a Guided / Explore switch shows
 the tab's datasets with the free chart builder instead. One version bar applies to every step. The steps are listed in
 `src/app/story.ts`; the plan behind them is the "Chart story plan" document (decision steps and new charts to follow).
+
+**How it works**, next to Overview, draws how prices are set as a clickable chain: what the airport plans, the
+asset base and volumes, allocation, the building blocks, the revenue requirement, prices, and what they mean (per passenger, what is in
+the price, checks, options compared). Each box names
+the engine nodes (and column) behind it and opens its story step or dataset. The chain is data in `src/app/flow.ts`, so
+the same boxes and arrows can be reused elsewhere (a spreadsheet layout, for one); the diagram below is generated from
+it and a test keeps the two the same.
+
+<!-- flow:start (generated from src/app/flow.ts by flowMermaid(); UI-FLOW-004) -->
+```mermaid
+flowchart LR
+  subgraph stage_inputs[What the airport plans]
+    traffic[Traffic forecast]
+    capex[Capital plan]
+    assets[Assets today]
+    opex[Operating costs]
+    other_revenue[Other revenue]
+    allocators[Allocation rules]
+    rates[Rates]
+  end
+  subgraph stage_base[Volumes and asset base]
+    volumes[Charge volumes]
+    asset_base[Asset base]
+  end
+  subgraph stage_allocation[Allocation]
+    allocation[Aeronautical share]
+  end
+  subgraph stage_blocks[Building blocks]
+    bb_opex[Opex]
+    bb_depreciation[Depreciation]
+    bb_return[Return on capital]
+    bb_tax[Tax]
+    bb_other[Less other revenue]
+  end
+  subgraph stage_requirement[Revenue requirement]
+    requirement[Revenue required]
+  end
+  subgraph stage_prices[Prices]
+    prices[Price per charge]
+  end
+  subgraph stage_results[What it means]
+    per_passenger[Per passenger]
+    build_up[What's in the price]
+    checks[Checks]
+    options[Options compared]
+  end
+  traffic --> volumes
+  capex --> asset_base
+  assets --> asset_base
+  asset_base --> allocation
+  opex --> allocation
+  other_revenue --> allocation
+  allocators --> allocation
+  allocation --> bb_opex
+  allocation --> bb_depreciation
+  allocation --> bb_return
+  allocation --> bb_tax
+  allocation --> bb_other
+  rates --> bb_return
+  rates --> bb_tax
+  bb_opex --> requirement
+  bb_depreciation --> requirement
+  bb_return --> requirement
+  bb_tax --> requirement
+  bb_other --> requirement
+  requirement --> prices
+  volumes --> prices
+  prices --> per_passenger
+  prices --> build_up
+  prices --> checks
+  prices --> options
+```
+<!-- flow:end -->
 
 Choices made: [detail](detail.md).
 

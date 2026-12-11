@@ -87,6 +87,7 @@ export function OverviewPage(props: { ctx: StoryContext; go: (tab: string) => vo
   return (
     <div className="story overview">
       <section className="panel">{props.bar}</section>
+      <p className="hint overview-guide">New to the model? <button className="link" onClick={() => props.go("flow")}>See how prices are set →</button></p>
       {OVERVIEW.map((o) => {
         const s = topic(o.topic).steps[o.step - 1]!;
         return (
