@@ -82,7 +82,7 @@ describe("mixed runs", () => {
 describe("the state for a mix", () => {
   it("resolves each versioned dataset from its chosen version under the mix's label and lists only that version (covers CALC-VER-007)", () => {
     const s = mixState(state, { base: "Board", from: { traffic: "High pax" } }, "M");
-    expect(s.datasets.versions!.rows).toEqual([{ Version: "M", Parent: null }]);
+    expect(s.datasets.versions!.rows).toEqual([{ Version: "M", Parent: null, Role: null }]);
     expect(s.datasets.assets).toBe(state.datasets.assets);
     expect(s.settings).toEqual({ ...state.settings, trafficVersion: "M" });
     for (const name of ["traffic", "capex", "opex", "parameters", "allocators"]) {
