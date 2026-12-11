@@ -20,6 +20,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - [ ] 10. First full run of the four protocols; independent check against the existing engines
 
 ## Done recently
+- 2026-12-11: saved pricing scenario contract and mixed-run source metadata (issue #10)
 - 2026-12-11: confirmation now separates revenue recovery and return at selected timing (issue #9)
 - 2026-12-11: repo recreated with SHA-1 ids for Codex; CI checkout fixed (PR #1); Codex handover in `docs/handover.md`
 - 2026-12-11: price bridge and capex against passengers (#46), capex moved between versions (#50), on `ai/all-lanes`

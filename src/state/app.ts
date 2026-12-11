@@ -7,6 +7,7 @@
  * applied by `applyEdit` (pure) and recorded in the edit log.
  */
 import { z } from "zod";
+import { Scenario } from "../contracts/scenario.js";
 import { ChartSpec } from "../contracts/chart.js";
 import { DatasetMarking } from "../contracts/marking.js";
 import { SettingValue, type ModelState } from "../contracts/state.js";
@@ -31,6 +32,7 @@ export const Edit = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("addRow"), dataset: z.string(), cells: z.array(z.string()) }),
   z.object({ kind: z.literal("deleteRow"), dataset: z.string(), row: z.number().int().min(1) }),
   z.object({ kind: z.literal("setSetting"), key: z.string(), value: SettingValue }),
+  z.object({ kind: z.literal("setScenario"), version: z.string().min(1), scenario: Scenario }),
   z.object({ kind: z.literal("saveChart"), chart: ChartSpec }),
   z.object({ kind: z.literal("removeChart"), id: z.string() }),
 ]);
@@ -43,6 +45,7 @@ export const AppState = z.object({
   name: z.string(),
   sources: z.record(z.string(), Source),
   settings: z.record(z.string(), SettingValue),
+  scenarios: z.record(z.string(), Scenario).default({}),
   charts: z.array(ChartSpec),
   log: z.array(LogEntry),
 });
@@ -52,6 +55,7 @@ export const emptyState = (name = "New model"): AppState => ({
   name,
   sources: {},
   settings: { yearEndMonth: 6, firstFY: 2026, lastFY: 2032, pricingPeriods: "Period 1: FY2028-FY2032", cashFlowTiming: "mid-year", revenueDaysBeforeYearEnd: 148, expenditureDaysBeforeYearEnd: 182, priceEscalation: "CPI", firstYearDepreciation: "next-year", washupThreshold: 1000, washupMinimumMove: 1, washupExcludedGroups: "" },
+  scenarios: {},
   charts: [],
   log: [],
 });
@@ -102,6 +106,9 @@ export function applyEdit(state: AppState, edit: Edit, at: string): AppState {
     case "setSetting":
       next.settings[e.key] = e.value;
       break;
+    case "setScenario":
+      next.scenarios[e.version] = e.scenario;
+      break;
     case "saveChart": {
       const i = next.charts.findIndex((c) => c.id === e.chart.id);
       if (i >= 0) next.charts[i] = e.chart;
@@ -132,6 +139,8 @@ export interface Opened {
 const MIGRATIONS: Record<number, (raw: unknown) => unknown> = {
   // 1 -> 2: same shape. Version 1 files can lack the pricing settings; upgradeState fills them.
   1: (raw) => raw,
+  // 2 -> 3: scenarios are optional in old saves; the parser supplies an empty set.
+  2: (raw) => raw,
 };
 
 /**
@@ -181,5 +190,5 @@ export function toModelState(state: AppState): { model: ModelState; status: Reco
     status[name] = result;
     if (result.table) datasets[name] = result.table;
   }
-  return { model: { datasets, settings: state.settings }, status };
+  return { model: { datasets, settings: state.settings, scenarios: state.scenarios }, status };
 }

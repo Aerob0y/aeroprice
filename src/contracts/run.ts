@@ -7,6 +7,7 @@
  * the version, so they can sit beside normal results.
  */
 import { z } from "zod";
+import { PricingAssumptions, type EffectiveScenario } from "./scenario.js";
 import type { ModelState } from "./state.js";
 import type { Table } from "./table.js";
 
@@ -17,6 +18,8 @@ export const RunMix = z.object({
   from: z.record(z.string().min(1), z.string().min(1)).default({}),
   /** Name for the mix's results. Defaults to `mixLabel`. */
   label: z.string().min(1).optional(),
+  /** Explicit convention overrides for this run, after the base scenario. */
+  pricing: PricingAssumptions.optional(),
 });
 export type RunMix = z.input<typeof RunMix>;
 
@@ -31,7 +34,8 @@ export function mixLabel(mix: RunMix): string {
     .sort()
     .filter((d) => m.from[d] !== m.base)
     .map((d) => `${d} from ${m.from[d]}`);
-  return [m.base, ...swaps].join(" + ");
+  const pricing = Object.keys(m.pricing ?? {}).sort().map((key) => `${key}=${String(m.pricing![key as keyof typeof m.pricing])}`);
+  return [m.base, ...swaps, ...pricing].join(" + ");
 }
 
 /**
@@ -44,6 +48,7 @@ export type MixState = (state: ModelState, mix: RunMix, label: string) => ModelS
 export interface MixedRun {
   label: string;
   mix: RunMix;
+  scenario: EffectiveScenario;
   /** One result Table per node that has one; version columns hold `label`. */
   results: Record<string, Table>;
   /** Nodes that failed, with the message. */
