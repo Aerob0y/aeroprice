@@ -20,6 +20,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - [ ] 10. First full run of the four protocols; independent check against the existing engines
 
 ## Done recently
+- 2026-12-11: large models no longer stop with "Horizon checks: Maximum call stack size exceeded": horizon checks, opex forecast, inputs and prices no longer spread whole tables into one call (CALC-HOR-002)
 - 2026-12-11: faster loading: engine about 2x faster with byte-identical results (datasets copied and hashed once, streaming SHA-256, quicker table checks, less re-parsing in allocation and building blocks); demos open with results calculated at build time (UI-005, ENG-022 to ENG-024), about 2 s instead of 9 to 10 s. Save files do not carry results (Michael: keep files small). Open idea: sum assets by end point before allocating, which would shrink `allocated:asset_roll` (changes that tab, needs Michael)
 - 2026-12-11: chart filter bar: one row of pills instead of chip walls, each opening chips, a tick list, a year range or a searchable asset/project tree; chart settings read as one sentence with one "compared with" choice; Options and Download menus by the chart; phone layout with the chart first and folding panels (GRA-FLT-001 to 005)
 - 2026-12-11: dated tax value: an existing asset's `Tax value date` starts its tax value in that year, for a tax register taken later than the book register (CALC-AST-019)
