@@ -9,7 +9,7 @@ import { distinctValues, type VersionPick } from "../../graphing/views.js";
 import { nextStep, OVERVIEW, PRESET_NODE, presetSpec, previousStep, storyTab, topic, TOPICS, type StepChart, type TopicId } from "../story.js";
 import type { RunMixes } from "../useEngine.js";
 import { defaultSpec, Explorer } from "./Explorer.js";
-import { StoryView } from "./Views.js";
+import { StoryView, type SaveWhatIf } from "./Views.js";
 
 type Results = Readonly<Record<string, Table>>;
 
@@ -25,6 +25,8 @@ export interface StoryContext {
   onExplore: (spec: ChartSpec) => void;
   /** Add a chart to Key charts. */
   onSave: (spec: ChartSpec) => void;
+  /** Keep a capex what-if as a new version (UI-CAPEX-WHATIF-002). */
+  onSaveWhatIf?: SaveWhatIf | undefined;
 }
 
 /** A preset step: the free chart builder, set up for the question; changes stay until the version changes. */
@@ -53,7 +55,7 @@ function PresetChart({ preset, ctx, title }: { preset: Extract<StepChart, { kind
 
 function StepChartView({ chart, ctx, title }: { chart: StepChart; ctx: StoryContext; title: string }) {
   if (chart.kind === "preset") return <PresetChart key={chart.preset} preset={chart.preset} ctx={ctx} title={title} />;
-  return <StoryView key={chart.name} name={chart.name} results={ctx.results} pick={ctx.pick} runMixes={ctx.runMixes} versioned={ctx.versioned} />;
+  return <StoryView key={chart.name} name={chart.name} results={ctx.results} pick={ctx.pick} runMixes={ctx.runMixes} versioned={ctx.versioned} onSaveWhatIf={ctx.onSaveWhatIf} />;
 }
 
 /** One story tab: the step buttons, the step's question and chart, Back and Next (which cross into the next tab). */

@@ -56,6 +56,7 @@ passenger and landing end points; not Commercial). "Baseline" means a second ver
 | [C28](#c28-between-two-versions-by-category) | Between two versions, by category | Opex, Capex | Built (GRA-BRIDGE-001) | High | pack charts |
 | [C29](#c29-prices-in-one-year) | Prices in one year | Prices | Built (GRA-PRICE-007) | High | pack charts |
 | [C30](#c30-sensitivities) | Sensitivities: WACC, CPI and traffic | Options | Built (GRA-SENS-001, GRA-SENS-002) | High | #51 |
+| [C31](#c31-capex-what-if) | Capex what-if: shift, scale or remove projects | Capex | Built (GRA-WHATIF-001, GRA-WHATIF-002) | High | #52 |
 
 Left out on purpose: interest-rate history (needs an outside data file), the formula-map picture and model-flow
 diagrams (a separate feature, not a chart), the 2x2 slot picker itself (a UI layout, see C00 below), and client-only
@@ -523,3 +524,7 @@ it has the chart options, numbers table, CSV and Download image of every other c
 ## C30 Sensitivities
 
 A tornado of the average price per passenger in one year for the chosen version, with WACC and CPI each moved 1 percentage point and traffic 10% down and up, everything else the version's own. Seven mixed runs (the version and six shifts, CALC-VER-011) in the background, never saved, with Stop. Options tab, last step. Moving single capex projects is a separate what-if; decision switches (tilt, WIP return) are #34.
+
+## C31 Capex what-if
+
+Pick a capex group or project of the chosen version and move it whole years, scale it or remove it; several edits stack. Two mixed runs (the version and the version with the edits, CALC-WHATIF-001) in the background show the average price per passenger of each and the change at each pricing period start. Nothing is saved unless Save as version writes a child version (CALC-WHATIF-002, UI-CAPEX-WHATIF-002). Capex step, last. Capex recovered by landing charges moves landing prices, not the price per passenger. The ranked price effect of every project is #53; the whole plan with and without is #39.

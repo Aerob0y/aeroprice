@@ -4,6 +4,7 @@
  * Show numbers, so its sums can be checked.
  */
 import type * as echarts from "echarts";
+import DecimalBase from "decimal.js";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ChartData, ChartSpec } from "../../contracts/chart.js";
 import type { Table } from "../../contracts/table.js";
@@ -17,6 +18,8 @@ import type { RunMixes } from "../useEngine.js";
 import type { ViewName } from "../story.js";
 import { ParametersView } from "./ParametersView.js";
 import { DEFAULT_SIZES, SENS_DOWN, SENS_UP, sensitivityRuns, tornadoData } from "../../graphing/sensitivity.js";
+import { capexTargets, noEdits, WHAT_IF, whatIfData, whatIfRuns } from "../../graphing/capexWhatIf.js";
+import { capexEditLabel, type CapexEdit } from "../../contracts/run.js";
 import { comparedVersions, comparisonYears, requirementBridgeData, sideBySide, TOTAL_REVENUE } from "../../graphing/scenarios.js";
 
 type Results = Readonly<Record<string, Table>>;
@@ -519,6 +522,124 @@ function Sensitivity({ results, pick, runMixes }: MixViewProps) {
       fold={false}
       x="Driver"
       note={built.t ? `Each bar re-prices ${pick.version} with one input moved and everything else its own: WACC and CPI by ${Number(DEFAULT_SIZES.wacc) * 100} percentage point in every year, traffic by ${Number(DEFAULT_SIZES.traffic) * 100}% in every year. Nothing is saved. Entered revaluation rates are not moved by CPI.` : hint}
+    />
+  );
+}
+
+
+// ---------------------------------------------------------------- Capex what-if (C31)
+
+/** Keep a what-if as a new version: returns an error message, or null when saved. */
+export type SaveWhatIf = (base: string, edits: CapexEdit[], name: string) => string | null;
+
+const WHATIF_NODES = ["average_price"];
+
+/**
+ * C31: pick a group or project, move it whole years, scale it or remove it; the edits make a temporary scenario run in
+ * the background (never saved unless the user saves it as a version), with the price per passenger against the version.
+ */
+function CapexWhatIf({ results, pick, runMixes, onSaveWhatIf }: MixViewProps & { onSaveWhatIf?: SaveWhatIf | undefined }) {
+  const targets = useMemo(() => capexTargets(results["input:capex"], pick.version), [results, pick.version]);
+  const options = [...targets.groups.map((g) => `Group: ${g}`), ...targets.projects.map((p) => `Project: ${p}`)];
+  const [target, setTarget] = useState("");
+  const chosen = options.includes(target) ? target : (options[0] ?? "");
+  const [shift, setShift] = useState("0");
+  const [scale, setScale] = useState("100");
+  const [remove, setRemove] = useState(false);
+  // Edits belong to the version they were made on; changing version starts afresh.
+  const [held, setHeld] = useState<{ version: string; edits: CapexEdit[] }>({ version: pick.version, edits: [] });
+  const edits = held.version === pick.version ? held.edits : [];
+  const [name, setName] = useState("");
+  const [message, setMessage] = useState<string | null>(null);
+  const add = () => {
+    if (!chosen) return;
+    const [kind, ...rest] = chosen.split(": ");
+    const years = Math.trunc(Number(shift) || 0);
+    const pct = scale.trim() === "" ? "100" : scale.trim();
+    if (!/^\d+(\.\d+)?$/.test(pct)) return setMessage(`Scale "${scale}" is not a percentage`);
+    const factor = new DecimalBase(pct).dividedBy(100).toString();
+    const edit: CapexEdit = { column: kind === "Group" ? "Group" : "Project", name: rest.join(": "), ...(remove ? { remove: true } : { ...(years ? { shiftYears: years } : {}), ...(factor !== "1" ? { scale: factor } : {}) }) };
+    setMessage(null);
+    setHeld({ version: pick.version, edits: [...edits, edit] });
+  };
+  const drop = (i: number) => setHeld({ version: pick.version, edits: edits.filter((_, j) => j !== i) });
+  const live = !noEdits(edits);
+  const runs = useMemo(() => (live ? whatIfRuns(pick.version, edits) : null), [live, pick.version, edits]);
+  const asked = useMixRuns(runMixes, "capex-what-if", runs, WHATIF_NODES);
+  const { data, error } = useMemo(() => {
+    try {
+      return { data: asked.runs ? whatIfData(pick.version, asked.runs.map((r) => r.results)) : null, error: null };
+    } catch (e) {
+      return { data: null, error: e instanceof Error ? e.message : String(e) };
+    }
+  }, [asked.runs, pick.version]);
+  const starts = results.average_price ? periodStarts({ ...results.average_price, rows: results.average_price.rows.filter((r) => r.Version === pick.version) }).map((p) => p.at) : [];
+  const shown = data ? (data.change.filter((c) => starts.includes(c.fy)).length ? data.change.filter((c) => starts.includes(c.fy)) : data.change) : [];
+  const decorate = useMemo<Decorate>(() => (option) => {
+    const series = seriesList(option).map((s) => (s.name === WHAT_IF ? { ...s, itemStyle: { color: SERIES.teal }, lineStyle: { color: SERIES.teal, width: 2 } } : { ...s, itemStyle: { color: OTHER_COLOUR }, lineStyle: { color: OTHER_COLOUR, width: 2, type: [8, 4] } }));
+    return { ...option, series, yAxis: { ...(option.yAxis as object), scale: true } } as Option;
+  }, []);
+  const save = () => {
+    if (!onSaveWhatIf) return;
+    const wanted = name.trim() || `${pick.version} what-if`;
+    const err = onSaveWhatIf(pick.version, edits, wanted);
+    if (err) setMessage(err);
+    else {
+      setMessage(`Saved as version "${wanted}".`);
+      setHeld({ version: pick.version, edits: [] });
+      setName("");
+    }
+  };
+  const extra = (
+    <>
+      {data && (
+        <div className="table-wrap">
+          <table className="numbers">
+            <thead><tr><th>$ per passenger</th>{shown.map((c) => <th key={c.fy}>{c.fy}</th>)}</tr></thead>
+            <tbody><tr><td>What-if less {pick.version}</td>{shown.map((c) => <td key={c.fy} className="num">{effectText(c.value)}</td>)}</tr></tbody>
+          </table>
+        </div>
+      )}
+      {edits.length > 0 && (
+        <ul className="what-if-edits" aria-label="What-if changes">
+          {edits.map((e, i) => <li key={i}>{e.column} {capexEditLabel(e)} <button className="link" aria-label={`Undo ${capexEditLabel(e)}`} onClick={() => drop(i)}>✕</button></li>)}
+        </ul>
+      )}
+      {edits.length > 0 && (
+        <div className="row">
+          {onSaveWhatIf && (
+            <>
+              <label>New version <input value={name} placeholder={`${pick.version} what-if`} onChange={(e) => setName(e.target.value)} /></label>
+              <button onClick={save} disabled={!live}>Save as version</button>
+            </>
+          )}
+          <button onClick={() => { setHeld({ version: pick.version, edits: [] }); setMessage(null); }}>Discard</button>
+        </div>
+      )}
+      {message && <p className="hint">{message}</p>}
+    </>
+  );
+  const hint = !runMixes ? "Mixed runs are not available here." : !options.length ? `${pick.version} has no capex projects.` : !live ? "Pick a group or project, move it, scale it or remove it, and press Add." : asked.busy ? "Running the model twice in the background…" : "";
+  return (
+    <ViewCard
+      title="Capex what-if"
+      controls={
+        <>
+          <Pick label="Group or project" value={chosen} options={options} onChange={setTarget} />
+          <label>Move years <input type="number" step={1} value={shift} disabled={remove} onChange={(e) => setShift(e.target.value)} style={{ width: "4em" }} /></label>
+          <label>Scale % <input type="number" min={0} value={scale} disabled={remove} onChange={(e) => setScale(e.target.value)} style={{ width: "5em" }} /></label>
+          <label><input type="checkbox" checked={remove} onChange={(e) => setRemove(e.target.checked)} /> Remove</label>
+          <button onClick={add} disabled={!chosen}>Add</button>
+        </>
+      }
+      data={live ? (data?.lines ?? null) : null}
+      error={live ? (error ?? asked.error) : null}
+      type="line"
+      unit={data ? `$ per passenger · ${pick.version} dashed grey, the what-if in teal` : undefined}
+      decorate={decorate}
+      fold={false}
+      extra={extra}
+      note={data ? `The what-if re-prices ${pick.version} with only these capex changes. It is not saved unless you save it as a version. Capex paid for by landing charges moves landing prices, not the price per passenger.` : hint}
     />
   );
 }
@@ -1373,7 +1494,7 @@ function AllocationStep({ results, pick, which }: { results: Results; pick: Vers
 }
 
 /** A story step's ready-made view, by name (UI-STORY-001). */
-export function StoryView({ name, results, pick, runMixes, versioned = [] }: { name: ViewName; results: Results; pick: VersionPick; runMixes?: RunMixes | undefined; versioned?: string[] }) {
+export function StoryView({ name, results, pick, runMixes, versioned = [], onSaveWhatIf }: { name: ViewName; results: Results; pick: VersionPick; runMixes?: RunMixes | undefined; versioned?: string[]; onSaveWhatIf?: SaveWhatIf | undefined }) {
   const p = { results, pick };
   switch (name) {
     case "trafficChange": return <TrafficChange {...p} />;
@@ -1401,5 +1522,6 @@ export function StoryView({ name, results, pick, runMixes, versioned = [] }: { n
     case "scenarioComparison": return <ScenarioComparison {...p} />;
     case "priceBridge": return <PriceBridge {...p} runMixes={runMixes} versioned={versioned} />;
     case "sensitivity": return <Sensitivity {...p} runMixes={runMixes} versioned={versioned} />;
+    case "capexWhatIf": return <CapexWhatIf {...p} runMixes={runMixes} versioned={versioned} onSaveWhatIf={onSaveWhatIf} />;
   }
 }
