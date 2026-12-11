@@ -10,6 +10,9 @@ import { Engine } from "../src/engine/engine.js";
 import { BUNDLED_AIRPORTS, bundledAppState } from "../src/app/southlake.js";
 import { toModelState } from "../src/state/app.js";
 import { airportState } from "./airports.js";
+import { checksFor } from "../src/app/checks.js";
+import { COMCOM_CHECKS } from "../src/calc/nodes/comcomChecks.js";
+import { CONFIRMATION } from "../src/calc/nodes/confirmation.js";
 
 const DEMOS = ["ridgeway", "portcalder"] as const;
 const PRICED = ["Minimal capex", "Minimal high growth", "Minimal negative growth", "Major redevelopment", "Major high growth", "Major negative growth", "Last plan"];
@@ -71,13 +74,28 @@ describe.each(DEMOS)("full pricing chain for %s (covers DATA-005)", (id) => {
   let prices: Table["rows"] = [];
   let steps: Table["rows"] = [];
   let errors: Record<string, string> = {};
+  let checks: Table | undefined;
+  let confirmation: Table | undefined;
   beforeAll(() => {
     const state = airportState(id);
     const engine = new Engine(modelNodes(state.datasets));
     errors = engine.run(state).errors;
     prices = engine.has(PRICES) ? engine.result(PRICES).rows : [];
+    checks = engine.has(COMCOM_CHECKS) ? engine.result(COMCOM_CHECKS) : undefined;
+    confirmation = engine.has(CONFIRMATION) ? engine.result(CONFIRMATION) : undefined;
     steps = engine.has(PERIOD_STEPS) ? engine.result(PERIOD_STEPS).rows : [];
   }, 120_000);
+
+  it("shows the Checks step for every priced version, with reasons on rows not aligned (covers UI-CHECKS-001)", () => {
+    for (const v of PRICED) {
+      const periods = checksFor(checks, confirmation, v);
+      expect(periods).toHaveLength(2);
+      for (const p of periods) {
+        expect(p.rows).toHaveLength(10);
+        for (const r of p.rows) expect(r.why === null).toBe(r.status === "Aligned");
+      }
+    }
+  });
 
   it("gives the base case a price step as PSE5 starts, for the average and each charge (covers CALC-STEP-001)", () => {
     const pse5 = steps.filter((r) => r.Version === "Minimal capex" && r.Period === "PSE5");

@@ -522,4 +522,4 @@ it has the chart options, numbers table, CSV and Download image of every other c
 
 ## C30 Sensitivities
 
-A tornado of the average price per passenger in one year for the chosen version, with WACC and CPI each moved 1 percentage point and traffic 10% down and up, everything else the version's own. Seven mixed runs (the version and six shifts, CALC-VER-011) in the background, never saved, with Stop. Options tab, last step. Moving single capex projects is a separate what-if; decision switches (tilt, WIP return) are #34.
+A tornado of the average price per passenger in one year for the chosen version, with WACC and CPI each moved 1 percentage point and traffic 10% down and up, everything else the version's own. Seven mixed runs (the version and six shifts, CALC-VER-012) in the background, never saved, with Stop. Options tab, last step. Moving single capex projects is a separate what-if; decision switches (tilt, WIP return) are #34.

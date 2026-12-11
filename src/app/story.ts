@@ -44,13 +44,16 @@ export type ViewName =
   | "poolPricedShare"
   | "poolCarries"
   | "requiredRevenue"
+  | "revenueBilled"
+  | "cashFigures"
   | "parameters"
   | "pricePath"
   | "averagePrice"
   | "pricesInYear"
   | "scenarioComparison"
   | "priceBridge"
-  | "sensitivity";
+  | "sensitivity"
+  | "comcomChecks";
 
 /** A free chart builder (Explorer) chart, set up from a dataset's default chart. */
 export type PresetName = "passengersByMarket" | "forecastsCompared" | "movementsByMarket" | "movementsByAircraft" | "chargeVolumes" | "priceBuildUp" | "priceSmoothing";
@@ -136,21 +139,24 @@ export const TOPICS: readonly Topic[] = [
   {
     id: "revenue",
     name: "Revenue",
-    datasets: ["building_blocks", "input:other_revenue", "input:parameters", "cpi_index"],
+    datasets: ["building_blocks", "cash_figures", "input:other_revenue", "input:parameters", "cpi_index"],
     steps: [
       { short: "Revenue needed", question: "How much revenue does the airport need each year?", chart: view("requiredRevenue") },
       { short: "Return allowed", question: "What return is allowed, and what are the other rates?", chart: view("parameters") },
+      { short: "Revenue billed", question: "What will the charges bill each year?", chart: view("revenueBilled") },
+      { short: "Cash figures", question: "What cash figures does the funding model need?", chart: view("cashFigures") },
     ],
   },
   {
     id: "prices",
     name: "Prices",
-    datasets: ["periods", "prices", "published_charges", "price_build_up", "average_price", "period_steps", "price_path", "horizon_checks", "confirmation"],
+    datasets: ["periods", "prices", "published_charges", "price_build_up", "average_price", "period_steps", "price_path", "horizon_checks", "confirmation", "comcom_checks"],
     steps: [
       { short: "Each charge", question: "What will each charge be?", chart: view("pricePath") },
       { short: "Per passenger", question: "What is that per passenger?", chart: view("averagePrice") },
       { short: "What's in it", question: "What's in the price?", chart: preset("priceBuildUp") },
       { short: "Smoothing", question: "How are prices smoothed between periods?", chart: preset("priceSmoothing") },
+      { short: "Checks", question: "Do the prices pass ComCom's checks?", chart: view("comcomChecks") },
     ],
   },
   {
