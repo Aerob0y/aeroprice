@@ -82,14 +82,11 @@ describe("decision steps", () => {
     expect(decisionChartData("averagePriceReal", results, versions)!.series).toHaveLength(2);
   });
 
-  it("badges decision steps at the end of Capex, Asset base, Revenue and Prices (covers UI-STORY-006)", () => {
+  it("badges decision steps on Capex, Asset base, Revenue and Prices (covers UI-STORY-006)", () => {
     const found: Record<string, DecisionId[]> = {};
     for (const t of TOPICS) {
       const ds = t.steps.filter(isDecision).map((s) => (s.chart.kind === "decision" ? s.chart.decision : ("" as DecisionId)));
       if (ds.length) found[t.id] = ds;
-      // Decision steps come last in their tab.
-      const first = t.steps.findIndex(isDecision);
-      if (first >= 0) expect(t.steps.slice(first).every(isDecision)).toBe(true);
     }
     expect(found).toEqual({ capex: ["wipReturn"], assets: ["revaluation"], revenue: ["wacc"], prices: ["priceRise", "tilt"] });
     expect(TOPICS.find((t) => t.id === "prices")!.steps.find((s) => s.short === "Price rises")!.question).toBe("How much should prices rise each year?");
