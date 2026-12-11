@@ -58,6 +58,7 @@ passenger and landing end points; not Commercial). "Baseline" means a second ver
 | [C30](#c30-sensitivities) | Sensitivities: WACC, CPI and traffic | Options | Built (GRA-SENS-001, GRA-SENS-002) | High | #51 |
 | [C31](#c31-capex-what-if) | Capex what-if: shift, scale or remove projects | Capex | Built (GRA-WHATIF-001, GRA-WHATIF-002) | High | #52 |
 | [C32](#c32-price-effect-of-each-capex-project) | Price effect of each capex project or group, ranked | Capex | Built (GRA-EFFECT-001, GRA-EFFECT-002) | High | #53 |
+| [C33](#c33-prices-with-and-without-the-capital-plan) | Prices with and without the capital plan | Options | Built (GRA-NOPLAN-001, GRA-NOPLAN-002) | Medium | #39 |
 
 Left out on purpose: interest-rate history (needs an outside data file), the formula-map picture and model-flow
 diagrams (a separate feature, not a chart), the 2x2 slot picker itself (a UI layout, see C00 below), and client-only
@@ -533,3 +534,7 @@ Pick a capex group or project of the chosen version and move it whole years, sca
 ## C32 Price effect of each capex project
 
 For the chosen version, the average price per passenger each capex group or project adds (Level picks which), as ranked horizontal bars for one year, so a project manager reads "the terminal adds $1.40 a passenger from FY2033". Each effect is the version less the version with that group or project removed; one more run removes them all, and what the single effects do not add up to (tax, smoothing and other non-linear steps) is an Interaction bar, so the bars add up to the whole plan's effect. A table gives the effects at each pricing period start. Runs in the background (projects + 2 runs), never saved, with Stop. Capex step, before What if. The plan as a whole with and without is #39.
+
+## C33 Prices with and without the capital plan
+
+For the chosen version, the average price per passenger by year as it is and with its whole capital plan removed (every capex group, and any project without a group), everything else unchanged, so a board reads "the plan adds $3.20 a passenger from FY2033". Two mixed runs in the background (the version and C32's "without all" run), never saved. A table gives both prices and the gap at each pricing period start. Options tab, before Sensitivities. Assets already in the base stay in both runs.
