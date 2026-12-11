@@ -542,7 +542,7 @@ describe("scenario comparison view", () => {
       const req = (col: string) => sum(comparison.rows.filter((r) => r.Version === "Board" && r.Measure === REQUIREMENT && priced.includes(String(r.Item)) && (fys === null || fys.includes(String(r.FY)))).map((r) => r[col] as string));
       expect(req("Value").minus(valueAt(data, BRIDGE_TOTAL, "Board")!).abs().lte("1e-20")).toBe(true);
       expect(req("Base value").minus(valueAt(data, BRIDGE_TOTAL, "Base")!).abs().lte("1e-20")).toBe(true);
-      expect(steps.some((v) => v !== null && !new Decimal(v).isZero())).toBe(true);
+      expect(steps.some((v) => v !== null && v !== undefined && !new Decimal(v).isZero())).toBe(true);
     }
     // A change in other revenue is its own step, so the bridge still adds up.
     const row = (Measure: string, Value: string, base: string) => ({ Version: "B", "Base version": "A", FY: "FY1", Measure, Item: "E", Unit: "$000", Value, "Base value": base, Difference: new Decimal(Value).minus(base).toString(), "% difference": null });
