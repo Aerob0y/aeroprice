@@ -49,7 +49,7 @@ export function inputNode(dataset: string, withVersions: boolean): CalcNode {
           for (const row of resolveVersion(table, versions, v).rows) resolved.push({ [VERSION_COLUMN]: v, ...row });
         }
       } else {
-        resolved.push(...table.rows);
+        for (const row of table.rows) resolved.push(row);
       }
 
       const columns: Column[] = [];
