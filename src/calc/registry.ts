@@ -6,6 +6,7 @@ import { ASSET_ROLL, assetRollNode } from "./nodes/assetRoll.js";
 import { averagePriceNode } from "./nodes/averagePrice.js";
 import { buildingBlocks } from "./nodes/buildingBlocks.js";
 import { chargeVolumesNode } from "./nodes/chargeVolumes.js";
+import { comcomChecksNode } from "./nodes/comcomChecks.js";
 import { comparisonNode } from "./nodes/comparison.js";
 import { confirmationNode } from "./nodes/confirmation.js";
 import { cpiIndexNode } from "./nodes/cpiIndex.js";
@@ -60,7 +61,7 @@ export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[
     if (charges) {
       nodes.push(periodsNode, makePricesNode(past), horizonChecksNode(opexSource));
       if (has(datasets.published_charges, "Published charge", "Charge")) nodes.push(publishedChargesNode);
-      nodes.push(priceBuildUpNode, confirmationNode);
+      nodes.push(priceBuildUpNode, confirmationNode, comcomChecksNode);
       // Chart measures (#42, #48): average price per passenger, the CPI index and opex measures.
       nodes.push(averagePriceNode, cpiIndexNode, opexShareNode, opexPerPassengerNode);
       // The price path reads the path targets and typed agreed prices only when those datasets are loaded.

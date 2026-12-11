@@ -367,6 +367,14 @@ function SettingsTab(props: { state: AppState; apply: (e: Edit) => void }) {
       </select>
     </label>
   );
+  // Earlier treatments (CALC-SPLIT-001): what was done before, e.g. "mid-year to FY2032", so a model can show the change.
+  const earlier = (key: string, example: string) => (
+    <label key={`${key}Earlier`} className="earlier" title="Leave blank when every year uses the setting above. Earliest first; separate several with ;">
+      Earlier, if different (e.g. {example})
+      <input type="text" defaultValue={String(s[`${key}Earlier`] ?? "")} onBlur={(e) => props.apply({ kind: "setSetting", key: `${key}Earlier`, value: e.target.value.trim() })} />
+    </label>
+  );
+  const usesDays = s.cashFlowTiming === "days" || String(s.cashFlowTimingEarlier ?? "").includes("days");
   return (
     <section className="panel settings">
       <h2>Settings</h2>
@@ -378,10 +386,14 @@ function SettingsTab(props: { state: AppState; apply: (e: Edit) => void }) {
         <input type="text" defaultValue={String(s.pricingPeriods ?? "")} onBlur={(e) => props.apply({ kind: "setSetting", key: "pricingPeriods", value: e.target.value })} />
       </label>
       {pick("cashFlowTiming", "Cash flows arrive", [["mid-year", "Mid-year"], ["end-year", "End of year"], ["days", "Days before year end (disclosure template)"]])}
-      {s.cashFlowTiming === "days" && num("revenueDaysBeforeYearEnd", "Revenue arrives this many days before year end", 0, 364)}
-      {s.cashFlowTiming === "days" && num("expenditureDaysBeforeYearEnd", "Expenditure is paid this many days before year end", 0, 364)}
+      {earlier("cashFlowTiming", "mid-year to FY2032")}
+      {usesDays && num("revenueDaysBeforeYearEnd", "Revenue arrives this many days before year end", 0, 364)}
+      {usesDays && earlier("revenueDaysBeforeYearEnd", "120 to FY2032")}
+      {usesDays && num("expenditureDaysBeforeYearEnd", "Expenditure is paid this many days before year end", 0, 364)}
+      {usesDays && earlier("expenditureDaysBeforeYearEnd", "182 to FY2032")}
       {pick("priceEscalation", "Prices move each year by", [["CPI", "CPI"], ["Flat", "Flat (no change)"]])}
       {pick("firstYearDepreciation", "Capex starts depreciating", [["next-year", "The year after commissioning"], ["half-year", "Half a year in the commissioning year"], ["full-year", "A full year in the commissioning year"]])}
+      {earlier("firstYearDepreciation", "full-year to FY2027")}
       {num("washupThreshold", "Wash-up: smallest project washed up ($000)", 0, 1e9)}
       {num("washupMinimumMove", "Wash-up: smallest move in commissioning (years)", 1, 50)}
       <label title="For replicating an earlier model's past figures. Forecast volumes should stay whole.">

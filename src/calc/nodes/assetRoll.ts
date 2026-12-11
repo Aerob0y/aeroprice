@@ -51,7 +51,7 @@ import type { Table } from "../../contracts/table.js";
 import { annuityClosing, annuityFactor, poolGrowth, powQuarter, profileOptions, straightLine, tilted } from "../assetProfiles.js";
 import { Decimal } from "../decimal.js";
 import { parameterLookup, type Parameters } from "../parameters.js";
-import { intSetting, stringSetting } from "../settings.js";
+import { intSetting, parseEarlier, settingAt, stringSetting } from "../settings.js";
 import { financialYearOf, fyLabel } from "../time.js";
 import { ALLOCATION } from "./allocation.js";
 import { CHARGE_VOLUMES } from "./chargeVolumes.js";
@@ -159,20 +159,25 @@ const dec = (v: unknown) => (v === null || v === undefined || v === "" ? ZERO : 
 
 export const assetRollNode: CalcNode = {
   id: ASSET_ROLL,
-  version: 11,
+  version: 12,
   reads: {
     datasets: [],
     settings: ["firstFY", "lastFY", "yearEndMonth", "firstYearDepreciation"],
+    optionalSettings: ["firstYearDepreciationEarlier"],
     nodes: [inputNodeId("assets"), inputNodeId("asset_classes"), inputNodeId("capex"), inputNodeId("parameters"), ALLOCATION, CHARGE_VOLUMES],
   },
   run({ settings, nodes }) {
     const first = intSetting(settings, "firstFY");
     const last = intSetting(settings, "lastFY");
     const yem = intSetting(settings, "yearEndMonth");
-    const convention = stringSetting(settings, "firstYearDepreciation") as FirstYearConvention;
-    if (!FIRST_YEAR_CONVENTIONS.includes(convention)) {
-      throw new Error(`Setting firstYearDepreciation must be one of ${FIRST_YEAR_CONVENTIONS.join(", ")}, got ${convention}`);
-    }
+    // The convention for capex commissioned in a year: an earlier treatment, else the setting (CALC-SPLIT-003).
+    const conventionAt = (fy: number) => {
+      const c = String(settingAt(settings, "firstYearDepreciation", fy)) as FirstYearConvention;
+      if (!FIRST_YEAR_CONVENTIONS.includes(c)) throw new Error(`Setting firstYearDepreciation must be one of ${FIRST_YEAR_CONVENTIONS.join(", ")}, got ${c}`);
+      return c;
+    };
+    conventionAt(Number.MAX_SAFE_INTEGER);
+    for (const t of parseEarlier(settings, "firstYearDepreciation")) conventionAt(t.to);
     const params = parameterLookup(nodes[inputNodeId("parameters")]!);
     for (const p of nodes[inputNodeId("parameters")]!.rows) {
       if (String(p.Parameter).startsWith("Asset profile") && (p.FY ?? ALL_YEARS) !== ALL_YEARS) {
@@ -276,8 +281,8 @@ export const assetRollNode: CalcNode = {
         opening: ZERO,
         gross: ZERO,
         life: c.depreciates ? c.life : null,
-        lifeFrom: convention === "next-year" ? when + 1 : when,
-        firstFraction: convention === "half-year" ? HALF : ONE,
+        lifeFrom: conventionAt(when) === "next-year" ? when + 1 : when,
+        firstFraction: conventionAt(when) === "half-year" ? HALF : ONE,
         addedIn: when,
         added: ZERO,
         wip: ZERO,
