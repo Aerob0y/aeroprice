@@ -64,7 +64,8 @@ Issues: #40 (filled negatives, colours, baseline) and #11 (units).
 These come from the older engine's chart-formatting rules and its explorer. Some are already in the graphing overview;
 the rest are proposed.
 
-- Arial, no gridlines, legend below the plot, chart title clear of the plot (already in the overview).
+- House style from [docs/style.md](../../style.md) (Inter, horizontal soft gridlines, house colours; it replaced Arial and
+  no gridlines on 2026-12-11), legend below the plot, chart title clear of the plot.
 - **Negative bars filled.** A negative bar has the same fill as a positive one in its series (Excel's "invert if
   negative" off in any xlsx export).
 - **Gap between bars about 20% of the bar width** on time-series bars, so a ten-year stack reads as one block.

@@ -1,4 +1,5 @@
 /** Chart house rules, units, totals and cumulative views (graphing module). */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { inputNodeId } from "../src/calc/nodes/inputs.js";
 import { Engine } from "../src/engine/engine.js";
@@ -9,7 +10,7 @@ import { sum, totals } from "../src/graphing/totals.js";
 import { defaultSpec, pct } from "../src/app/components/Explorer.js";
 import { datedParameters, parameterRows } from "../src/app/components/ParametersView.js";
 import type { ChartData, ChartSpec } from "../src/contracts/chart.js";
-import { scaled, chartOption, chartScale, FIXED_COLOURS, foldOther, OTHER_COLOUR, seriesStyles } from "../src/app/components/Chart.js";
+import { scaled, chartOption, chartScale, FIXED_COLOURS, foldOther, OTHER_COLOUR, SERIES_COLOURS, seriesStyles } from "../src/app/components/Chart.js";
 import { modelNodes } from "../src/calc/registry.js";
 import { chartContext, exportFileName } from "../src/graphing/context.js";
 import { fontScale, imageOption, renderImage, wrapParts } from "../src/app/components/imageExport.js";
@@ -67,6 +68,25 @@ describe("chart house rules", () => {
     const many: ChartData = { categories: ["FY1"], seriesColumn: "P", series: Array.from({ length: 10 }, (_, i) => ({ name: `P${i}`, values: ["1"] })) };
     const folded = foldOther(many);
     expect(colours(folded)["Other (3)"]).toBe(OTHER_COLOUR);
+  });
+
+  it("follows the house style in docs/style.md (covers GRA-020)", () => {
+    expect(SERIES_COLOURS).toEqual(["#12243D", "#0E6B6B", "#C8781E", "#6C8EBF", "#7E8C3A", "#9B5C7E", "#5FA19C", "#E4B984"]);
+    expect(FIXED_COLOURS).toMatchObject({ Terminal: "#12243D", Airfield: "#0E6B6B", Commercial: "#C8781E" });
+    const data: ChartData = { categories: ["FY1", "FY2"], seriesColumn: "Group", series: [{ name: "Terminal", values: ["5", "3"] }, { name: "Airfield", values: ["2", "1"] }] };
+    const o = chartOption(data, "bar", "t", undefined, false);
+    expect(o.textStyle.fontFamily).toMatch(/^Inter,/);
+    expect(o.title.textStyle.fontFamily).toMatch(/^'Inter Tight'/);
+    expect(o.yAxis.splitLine).toEqual({ show: true, lineStyle: { color: "#E6E3DD", width: 1 } });
+    expect(o.yAxis.axisLine).toEqual({ show: false });
+    expect(o.xAxis.splitLine).toEqual({ show: false });
+    expect(o.tooltip).toMatchObject({ backgroundColor: "#FFFFFF", borderColor: "#DCD6CB" });
+    const bar = o.series[0] as unknown as { itemStyle: { borderRadius: number; borderWidth: number } };
+    expect(bar.itemStyle).toMatchObject({ borderRadius: 0, borderWidth: 0 });
+    // Fonts are bundled, so the strict CSP (default-src 'self') still holds.
+    const css = readFileSync(new URL("../src/app/styles.css", import.meta.url), "utf8");
+    expect(css).toMatch(/@font-face \{ font-family: "Inter"; src: url\("\.\/fonts\/inter\.woff2"\)/);
+    expect(css).not.toMatch(/https?:\/\//);
   });
 
   it("draws a baseline dashed and thinner in its series' colour, outside the legend (covers GRA-008)", () => {
@@ -267,7 +287,7 @@ describe("chart context and image download", () => {
     expect(svg).toContain('height="600"');
     for (const text of ["Capex", "Aero Development Plan by Group", "Pool: Airfield", "FY2028 to FY2031", source]) expect(svg).toContain(text.replace(/&/g, "&amp;"));
     const opt = imageOption(base, { width: 800, height: 600, clean: true, source, zoom });
-    expect(opt.backgroundColor).toBe("#ffffff");
+    expect(opt.backgroundColor).toBe("#FFFFFF");
     expect(opt.toolbox.show).toBe(false);
     expect(opt.dataZoom).toHaveLength(1);
     expect(opt.dataZoom[0]).toMatchObject({ type: "inside", start: 20, end: 80 });

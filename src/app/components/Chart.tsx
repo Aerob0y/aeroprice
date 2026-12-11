@@ -1,29 +1,30 @@
 /**
  * Draws chart data with ECharts: zoom (wheel, drag, slider), hover tooltip, legend
  * toggles; images are saved with the Download image form (imageExport.ts). Clicking a bar or point calls onPick with its series name,
- * which the explorer uses to drill down. Styling: Arial, no gridlines, legend
- * below the plot so it never overlaps the data.
+ * which the explorer uses to drill down. Styling follows docs/style.md (GRA-020): Inter, horizontal soft gridlines,
+ * the legend below the plot so it never overlaps the data.
  */
 import * as echarts from "echarts";
 import { useEffect, useRef } from "react";
 import type { ChartData } from "../../contracts/chart.js";
 import { totals } from "../../graphing/totals.js";
 import { axisScale, type AxisScale } from "../../graphing/units.js";
+import { FONTS, INK, SERIES, WARM_GREY } from "../theme.js";
 
-/** Categorical colours in fixed order (validated palette, light mode). A 9th series folds into "Other". */
-export const SERIES_COLOURS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"];
+/** Categorical colours in fixed order (house style, docs/style.md). A 9th series folds into "Other". */
+export const SERIES_COLOURS: string[] = Object.values(SERIES);
 const MAX_SERIES = 8;
 /** The class groups keep the same colour in every chart (GRA-007), taken from the palette above. */
 export const FIXED_COLOURS: Record<string, string> = {
-  Terminal: "#257de0",
-  Commercial: "#f47230",
-  Landside: "#f2a600",
-  Corporate: "#ee7fac",
-  Airfield: "#008a17",
-  Utilities: "#6a4ce2",
+  Terminal: SERIES.navy,
+  Airfield: SERIES.teal,
+  Commercial: SERIES.ochre,
+  Landside: SERIES.slate,
+  Utilities: SERIES.olive,
+  Corporate: SERIES.mauve,
 };
 /** "Other" is a neutral grey, so it never looks like one of the named series. */
-export const OTHER_COLOUR = "#9c9a92";
+export const OTHER_COLOUR = WARM_GREY;
 const isOther = (group: string) => /^Other \(\d+\)$/.test(group);
 
 /**
@@ -141,17 +142,17 @@ export function chartOption(data: ChartData, type: ChartType, title: string, uni
   const scale = chartScale(data, type, unit ?? data.unit);
   const versionNote = data.versions && data.versions.list.length > (baseline ? 2 : 1) ? `Solid: ${data.versions.primary}; dashed or faded: other versions` : "";
   return {
-    textStyle: { fontFamily: "Arial, Helvetica, sans-serif", color: "#3d3d3a" },
+    textStyle: { fontFamily: FONTS.body, color: INK.body },
     color: SERIES_COLOURS,
     animation: false,
     title: {
       text: title,
       left: 0,
       top: 0,
-      textStyle: { fontSize: 15, fontWeight: 600, color: "#1f1f1e" },
+      textStyle: { fontSize: 16, fontWeight: 600, color: INK.offBlack, fontFamily: FONTS.title },
       // What the chart shows (GRA-015): unit, then versions, drill path and filters, then how it is drawn.
       subtext: [scale.label, ...context, data.cumulative ? "cumulative" : "", versionNote, baseline ? `Dashed: baseline (${baseline})` : ""].filter(Boolean).join(" · "),
-      subtextStyle: { color: "#73726c" },
+      subtextStyle: { color: INK.muted, fontSize: 12 },
     },
     legend: single
       ? { show: false }
@@ -162,13 +163,17 @@ export function chartOption(data: ChartData, type: ChartType, title: string, uni
           icon: "roundRect",
           itemWidth: 12,
           itemHeight: 12,
-          textStyle: { color: "#3d3d3a" },
+          textStyle: { color: INK.body },
           // The baseline is explained in the subtitle, not the legend.
           data: data.series.filter((_, i) => !styles[i]!.baseline).map((s) => s.name),
         },
     tooltip: {
       trigger: isLine ? "axis" : "item",
       axisPointer: { type: isLine ? "line" : "shadow" },
+      backgroundColor: INK.white,
+      borderColor: INK.rule,
+      borderWidth: 1,
+      textStyle: { color: INK.offBlack, fontSize: 12, fontFamily: FONTS.body },
       valueFormatter: (v: unknown) => (v === null || v === undefined ? "–" : withUnit(Number(v), scale)),
     },
     toolbox: {
@@ -181,13 +186,15 @@ export function chartOption(data: ChartData, type: ChartType, title: string, uni
     },
     grid: { left: 8, right: 16, top: 56, bottom: single ? 48 : 80, containLabel: true },
     dataZoom: [{ type: "inside" }, { type: "slider", height: 16, bottom: single ? 8 : 36 }],
-    xAxis: { type: "category", data: data.categories, axisTick: { show: false }, axisLine: { lineStyle: { color: "#c2c0b6" } }, splitLine: { show: false } },
+    xAxis: { type: "category", data: data.categories, axisTick: { show: false }, axisLine: { lineStyle: { color: INK.axis } }, axisLabel: { color: INK.muted }, splitLine: { show: false } },
     yAxis: {
       type: "value",
-      splitLine: { show: false },
-      axisLine: { show: true, lineStyle: { color: "#c2c0b6" } },
+      // Horizontal gridlines only, in the soft rule; no y-axis line (docs/style.md).
+      splitLine: { show: true, lineStyle: { color: INK.softRule, width: 1 } },
+      axisLine: { show: false },
       // One unit per axis (named in the subtitle); counts in the millions stay compact.
       axisLabel: {
+        color: INK.muted,
         formatter: (v: number) =>
           scale.factor === 1 && Math.abs(v) >= 1e6 ? v.toLocaleString("en-NZ", { notation: "compact" }) : scaled(v, scale),
       },
@@ -220,7 +227,7 @@ export function chartOption(data: ChartData, type: ChartType, title: string, uni
         // A negative bar keeps its series' own fill (GRA-006): no inverse colour, same colour either side of zero.
         itemStyle: isLine
           ? { color: colour }
-          : { color: colour, opacity: secondary ? 0.45 : 1, borderRadius: stacked ? 0 : [4, 4, 0, 0], borderColor: "#ffffff", borderWidth: stacked ? 1 : 0 },
+          : { color: colour, opacity: secondary ? 0.45 : 1, borderRadius: 0, borderColor: INK.white, borderWidth: stacked ? 1 : 0 },
         lineStyle: { color: colour, width: data.versions ? (secondary ? 1.5 : 2.5) : 2, type: dash },
         symbolSize: 8,
         showSymbol: isLine && data.categories.length <= 24,
@@ -248,7 +255,7 @@ function totalLabels(data: ChartData, styles: ReturnType<typeof seriesStyles>, s
     label: {
       show: true,
       position: "top",
-      color: "#73726c",
+      color: INK.muted,
       fontSize: 10,
       formatter: (p: { dataIndex: number }) => (values[p.dataIndex] === null ? "" : scaled(Number(values[p.dataIndex]), scale)),
     },
