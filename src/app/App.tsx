@@ -15,7 +15,7 @@ import { FlowGuide } from "./components/FlowGuide.js";
 import { OverviewPage, StoryPage, topicNumber, type StoryContext } from "./components/Story.js";
 import { versionedDatasets } from "../graphing/bridge.js";
 import { BUNDLED_AIRPORTS, bundledAppState, bundledResults, southlakeAppState, southlakeCsvUrls, templateXlsxUrl } from "./southlake.js";
-import { exploreDatasets, parseStoryTab, storyTab, topicOf, TOPICS, upgradeTab, type TopicId } from "./story.js";
+import { exploreDatasets, isDecision, parseStoryTab, storyTab, topicOf, TOPICS, upgradeTab, type TopicId } from "./story.js";
 import { fileMenuItems, LANDING_DEMOS, landingOffer, opensOnLanding, type FileAction } from "./fileMenu.js";
 import type { BundledAirport } from "./southlake.js";
 import { useEngine } from "./useEngine.js";
@@ -125,7 +125,7 @@ export function App() {
         </div>
         <div className="steps" aria-label={`${t.name} steps`}>
           {mode === "guided"
-            ? t.steps.map((s, i) => <TabButton key={s.short} tab={storyTab(id, i + 1)} cur={tab} set={open} chip>{`${i + 1} ${s.short}`}</TabButton>)
+            ? t.steps.map((s, i) => <TabButton key={s.short} tab={storyTab(id, i + 1)} cur={tab} set={open} chip>{`${i + 1} ${s.short}`}{isDecision(s) && <span className="badge-decision">Decision</span>}</TabButton>)
             : datasets[id].map((n) => <TabButton key={n} tab={`ds:${n}`} cur={tab} set={open} chip>{nodeTitle(n)}</TabButton>)}
         </div>
       </div>

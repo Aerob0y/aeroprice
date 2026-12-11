@@ -18,7 +18,7 @@ clickable diagram), then eight numbered story tabs,
 charts); Data, Settings and Audit sit on the right, and the aeroprice name goes Home. Each story tab opens on a guided
 run of steps, one question and one chart each, with Back and Next running across tabs; a Guided / Explore switch shows
 the tab's datasets with the free chart builder instead. One version bar applies to every step. The steps are listed in
-`src/app/story.ts`; the plan behind them is the "Chart story plan" document (decision steps and new charts to follow).
+`src/app/story.ts`; the plan behind them is the "Chart story plan" document (decision steps, badged, compare versions that set one switch differently; new charts to follow).
 
 **How it works**, next to Overview, draws how prices are set as a clickable chain: what the airport plans, the
 asset base and volumes, allocation, the building blocks, the revenue requirement, prices, and what they mean (per passenger, what is in

@@ -10,8 +10,13 @@ Choices made where an issue left room for more than one reading. Each is listed 
   Asset base tab shows the whole "assets today plus capex = new asset base" equation.
 - **Guided first, Explore second:** each tab opens on its steps; the dataset tabs and free chart builder sit under
   the Explore switch, so nothing was dropped. Free-chart steps fold the chart's settings under "Change this chart".
-- **Only built charts are steps for now.** The plan's new charts and decision steps (tilt, price rises, smoothing and
-  the rest) are follow-up issues; the step list is `src/app/story.ts`.
+- **Only built charts are steps for now.** The plan's new charts are follow-up issues; the step list is `src/app/story.ts`.
+- **Decision steps are version based** (#32): each decision is a switch (its parameters), and the step draws the
+  chosen version beside one priced version per other setting, badged "Decision" and placed last in its tab (Capex WIP
+  return, Asset base revaluation, Revenue WACC, Prices price rises and tilt). Versions may differ in other inputs too;
+  runs with only the switch changed (catalogue GRC-22a, through mixed runs) and the one-asset teaching chart (C21)
+  are follow-ups. Price rises show the average price per passenger nominal and in first-year dollars rather than
+  each charge (C01), so options with several charges stay readable.
 - **One version bar** for every step and Overview, as the old Key charts page had; Explore keeps its own filters.
 - **Key charts is the old Saved charts**, so there is one list of saved charts. Free-chart steps can be added to it
   now; ready-made views need a saved-view record in the file format (follow-up).

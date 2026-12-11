@@ -5,6 +5,7 @@
  */
 import type { ChartSpec } from "../contracts/chart.js";
 import type { Table } from "../contracts/table.js";
+import type { DecisionId } from "../graphing/decisions.js";
 
 /** The `Role` values of the versions dataset that set what a model opens on (UI-BASE-001). */
 export const BASE_CASE = "Base case";
@@ -54,7 +55,8 @@ export type ViewName =
 /** A free chart builder (Explorer) chart, set up from a dataset's default chart. */
 export type PresetName = "passengersByMarket" | "forecastsCompared" | "movementsByMarket" | "movementsByAircraft" | "chargeVolumes" | "priceBuildUp" | "priceSmoothing";
 
-export type StepChart = { kind: "view"; name: ViewName } | { kind: "preset"; preset: PresetName };
+/** A decision step (GRA-DEC-001): the options for one pricing choice side by side, badged "Decision". */
+export type StepChart = { kind: "view"; name: ViewName } | { kind: "preset"; preset: PresetName } | { kind: "decision"; decision: DecisionId };
 
 export interface StoryStep {
   /** The step's button label. */
@@ -75,6 +77,12 @@ export interface Topic {
 
 const view = (name: ViewName): StepChart => ({ kind: "view", name });
 const preset = (name: PresetName): StepChart => ({ kind: "preset", preset: name });
+const decision = (id: DecisionId): StepChart => ({ kind: "decision", decision: id });
+
+/** Whether a step is a decision step, badged in the step buttons and heading (UI-STORY-006). */
+export function isDecision(step: StoryStep): boolean {
+  return step.chart.kind === "decision";
+}
 
 /** The eight story tabs in the order the money flows: what the airport plans and spends, to what airlines pay. */
 export const TOPICS: readonly Topic[] = [
@@ -111,6 +119,7 @@ export const TOPICS: readonly Topic[] = [
       { short: "Big projects", question: "What are the big projects?", chart: view("capexByProject") },
       { short: "Against traffic", question: "Is investment keeping pace with traffic?", chart: view("capexPax") },
       { short: "Since last plan", question: "What moved since the compared-with version?", chart: view("capexMoved") },
+      { short: "WIP return", question: "Should work in progress earn a return before it is commissioned?", chart: decision("wipReturn") },
     ],
   },
   {
@@ -120,6 +129,7 @@ export const TOPICS: readonly Topic[] = [
     steps: [
       { short: "By class", question: "What does the airport own, and how does it grow?", chart: view("assetClasses") },
       { short: "Roll-forward", question: "How do assets today and capex become the new asset base?", chart: view("assetRoll") },
+      { short: "Revaluation", question: "Should the asset base be revalued each year?", chart: decision("revaluation") },
     ],
   },
   {
@@ -139,6 +149,7 @@ export const TOPICS: readonly Topic[] = [
     steps: [
       { short: "Revenue needed", question: "How much revenue does the airport need each year?", chart: view("requiredRevenue") },
       { short: "Return allowed", question: "What return is allowed, and what are the other rates?", chart: view("parameters") },
+      { short: "WACC", question: "What return should be allowed?", chart: decision("wacc") },
     ],
   },
   {
@@ -150,6 +161,8 @@ export const TOPICS: readonly Topic[] = [
       { short: "Per passenger", question: "What is that per passenger?", chart: view("averagePrice") },
       { short: "What's in it", question: "What's in the price?", chart: preset("priceBuildUp") },
       { short: "Smoothing", question: "How are prices smoothed between periods?", chart: preset("priceSmoothing") },
+      { short: "Price rises", question: "How much should prices rise each year?", chart: decision("priceRise") },
+      { short: "Tilt", question: "Should prices be tilted, and how?", chart: decision("tilt") },
     ],
   },
   {
