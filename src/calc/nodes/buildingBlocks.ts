@@ -106,7 +106,8 @@ export function buildingBlocks(otherRevenue: boolean): CalcNode {
           { name: "Version", role: "dimension", type: "string" },
           { name: "FY", role: "dimension", type: "string" },
           { name: "End point", role: "dimension", type: "string" },
-          ...["Revenue requirement", "Opex", "Depreciation", "Revaluation", "Return on capital", "Tax", "Opening asset value", "Closing asset value", "Interest", "Other revenue", "Opening gross asset value", "Tax depreciation", "Tax loss used", "Tax losses carried forward"].map(money),
+          ...["Revenue requirement", "Opex", "Depreciation", "Revaluation", "Return on capital", "Tax", "Opening asset value", "Closing asset value", "Interest", "Other revenue", "Opening gross asset value", "Tax depreciation", "Tax loss used"].map(money),
+          { ...money("Tax losses carried forward"), aggregation: { kind: "snapshot" as const, period: "FY" } },
         ],
         rows,
       };
