@@ -9,9 +9,9 @@ export const FORMAT = "aero";
  * The save file's format version, written in the readable header. Bump it when
  * the saved state changes shape or gains something older files lack, and add a
  * step to the open path (`openAppState` in src/state/app.ts) that brings an older
- * file up to date. 1: first release. 2: settings include the pricing settings.
+ * file up to date. 1: first release. 2: settings include the pricing settings. 3: saved pricing scenarios.
  */
-export const FORMAT_VERSION = 2;
+export const FORMAT_VERSION = 3;
 export const PBKDF2_ITERATIONS = 600_000;
 
 export interface AeroEnvelope {
