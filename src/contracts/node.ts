@@ -10,6 +10,8 @@ export interface NodeReads {
   datasets: readonly string[];
   settings: readonly string[];
   nodes: readonly string[];
+  /** Settings passed in only when the model has them; a node must work without them (ENG-021). */
+  optionalSettings?: readonly string[];
 }
 
 export interface NodeInputs {

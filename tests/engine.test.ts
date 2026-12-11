@@ -97,4 +97,22 @@ describe("engine warnings", () => {
     expect(new Engine([warns([])]).run(state).warnings).toEqual({});
     expect(new Engine(allNodes).run(southlakeState()).warnings).toEqual({});
   });
+
+  it("passes an optional setting only when the model has it, and reruns the node when it changes (covers ENG-021)", () => {
+    const seen: unknown[] = [];
+    const node = {
+      id: "opt",
+      version: 1,
+      reads: { datasets: [], settings: [], nodes: [], optionalSettings: ["maybe"] },
+      run: ({ settings }: { settings: Readonly<Record<string, unknown>> }) => {
+        seen.push(settings.maybe);
+        return { name: "opt", columns: [{ name: "v", role: "attribute" as const, type: "string" as const }], rows: [{ v: String(settings.maybe ?? "none") }] };
+      },
+    };
+    const engine = new Engine([node]);
+    expect(engine.run({ datasets: {}, settings: {} }).errors).toEqual({});
+    expect(engine.run({ datasets: {}, settings: { maybe: "x" } }).reused).toEqual([]);
+    expect(engine.run({ datasets: {}, settings: { maybe: "x" } }).reused).toEqual(["opt"]);
+    expect(seen).toEqual([undefined, "x"]);
+  });
 });

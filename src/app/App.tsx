@@ -307,6 +307,10 @@ function SettingsTab(props: { state: AppState; apply: (e: Edit) => void }) {
       {pick("firstYearDepreciation", "Capex starts depreciating", [["next-year", "The year after commissioning"], ["half-year", "Half a year in the commissioning year"], ["full-year", "A full year in the commissioning year"]])}
       {num("washupThreshold", "Wash-up: smallest project washed up ($000)", 0, 1e9)}
       {num("washupMinimumMove", "Wash-up: smallest move in commissioning (years)", 1, 50)}
+      <label title="For replicating an earlier model's past figures. Forecast volumes should stay whole.">
+        Part passengers, movements or MCTOW allowed up to (e.g. FY2026, or All years; blank: none)
+        <input type="text" defaultValue={String(s.fractionalVolumesTo ?? "")} onBlur={(e) => props.apply({ kind: "setSetting", key: "fractionalVolumesTo", value: e.target.value.trim() })} />
+      </label>
       <label>
         Wash-up: capex groups left out (e.g. Sustaining &amp; Minor Works; separate with ;)
         <input type="text" defaultValue={String(s.washupExcludedGroups ?? "")} onBlur={(e) => props.apply({ kind: "setSetting", key: "washupExcludedGroups", value: e.target.value })} />

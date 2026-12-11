@@ -20,6 +20,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - [ ] 10. First full run of the four protocols; independent check against the existing engines
 
 ## Done recently
+- 2026-12-11: part volumes for replicating past figures: setting `fractionalVolumesTo` (blank, `All years` or a year such as FY2026) allows part passengers, movements or MCTOW up to that year, whole numbers otherwise (CALC-CHG-002); nodes can read optional settings (ENG-021). Open question: allow part volumes in forecasts?
 - 2026-12-11: entered revaluation rates: parameter `Revaluation rate: <asset class>` (or `Revaluation rate`) by version and year replaces CPI for revalued classes, CPI where none is entered (CALC-AST-017)
 - 2026-12-11: pack charts: PowerPoint chart-box export sizes that paste at size (GRA-021), capex by group as cashflow or commissioning with a priced-only switch (C27), opex and capex waterfalls between two versions by category (C28), prices in one year across versions (C29)
 - 2026-12-11: house style (`docs/style.md`) from Michael's brand guide: Inter fonts bundled, navy/teal/ochre chart colours, soft horizontal gridlines, restyled page (GRA-020)
@@ -44,7 +45,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - 2026-12-10: golden tests over the full chain (#18, PR #53), Windows CI and Node 24 Pages actions (#19, PR #54), tilt per version (#13, PR #55), older .aero files (#17, PR #56), versions never summed (#4, PR #57), engine cancel and per-node results (#16, PR #58)
 
 ## Left to do
-- Next for real airports: engine features to reproduce an earlier engine's prices exactly: tax per asset line, fractional volumes, optionally no revaluation of additions in their first year
+- Next for real airports: engine features to reproduce an earlier engine's prices exactly: tax per asset line, optionally no revaluation of additions in their first year
 - Next: pick from the ai:backlog issues.
 - Then: backlog #4 (ComCom disclosure schedules: needs the Commission's public pricing template saved where Claude can read it; comcom.govt.nz blocks the cloud)
 - Then: step 9 (licence server) and step 10 (protocol run and independent check)

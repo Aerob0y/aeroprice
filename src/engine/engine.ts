@@ -181,6 +181,10 @@ export class Engine {
       if (v === undefined) throw new Error(`Node ${node.id} needs setting ${s}, which is not set`);
       (settings as Record<string, unknown>)[s] = v;
     }
+    for (const s of node.reads.optionalSettings ?? []) {
+      const v = state.settings[s];
+      if (v !== undefined) (settings as Record<string, unknown>)[s] = v;
+    }
     const nodes: Record<string, Table> = {};
     for (const n of node.reads.nodes) nodes[n] = this.cache.get(n)!.table;
     // Frozen copies: a node cannot change its inputs.
