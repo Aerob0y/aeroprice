@@ -21,6 +21,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 
 ## Done recently
 - 2026-12-11: chart filter bar: one row of pills instead of chip walls, each opening chips, a tick list, a year range or a searchable asset/project tree; chart settings read as one sentence with one "compared with" choice; Options and Download menus by the chart; phone layout with the chart first and folding panels (GRA-FLT-001 to 005)
+- 2026-12-11: dated tax value: an existing asset's `Tax value date` starts its tax value in that year, for a tax register taken later than the book register (CALC-AST-019)
 - 2026-12-11: tax per asset line: `assets` and `capex` rows can set their own `Tax method` and `Tax rate`, blank ones taken from the class (CALC-AST-018)
 - 2026-12-11: part volumes for replicating past figures: setting `fractionalVolumesTo` (blank, `All years` or a year such as FY2026) allows part passengers, movements or MCTOW up to that year, whole numbers otherwise (CALC-CHG-002); nodes can read optional settings (ENG-021). Open question: allow part volumes in forecasts?
 - 2026-12-11: entered revaluation rates: parameter `Revaluation rate: <asset class>` (or `Revaluation rate`) by version and year replaces CPI for revalued classes, CPI where none is entered (CALC-AST-017)
@@ -47,7 +48,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - 2026-12-10: golden tests over the full chain (#18, PR #53), Windows CI and Node 24 Pages actions (#19, PR #54), tilt per version (#13, PR #55), older .aero files (#17, PR #56), versions never summed (#4, PR #57), engine cancel and per-node results (#16, PR #58)
 
 ## Left to do
-- Next for real airports: engine features to reproduce an earlier engine's prices exactly: optionally no revaluation of additions in their first year
+- Next for real airports: to reproduce an earlier engine's prices exactly: how prices are set from the same building blocks (an earlier engine may price on free cash flow with past revenue locked), optionally no revaluation of additions in their first year. The allocated asset roll fails with "Invalid string length" at about 3,700 asset lines (string size limit); large registers need it fixed
 - Next: pick from the ai:backlog issues.
 - Then: backlog #4 (ComCom disclosure schedules: needs the Commission's public pricing template saved where Claude can read it; comcom.govt.nz blocks the cloud)
 - Then: step 9 (licence server) and step 10 (protocol run and independent check)

@@ -187,7 +187,8 @@ when book depreciation does (`firstYearDepreciation`); straight line is rate x c
 opening tax value. On disposal the tax value leaves with the asset and is not deducted (book disposals are not
 expensed either). An `assets` or `capex` row can also carry its own `Tax method` and `Tax rate`, for
 lines taxed differently from the rest of their class (for example to replicate an earlier model's tax register);
-each blank one comes from the class. With NZ rules, for example, buildings would be Diminishing value at 0.
+each blank one comes from the class. A `Tax value date` on an existing asset dates its tax value, for a tax register
+taken at a later date than the book register: the line has no tax value until that year. With NZ rules, for example, buildings would be Diminishing value at 0.
 
 The tax block (CALC-BB-003) grosses up taxable income B = return - revaluation - interest + depreciation - tax
 depreciation, the after-tax form of revenue - opex - tax depreciation - interest. A negative B is a tax loss: no tax
