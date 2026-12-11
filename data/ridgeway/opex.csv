@@ -1,0 +1,60 @@
+Version,Date,Division,Department,Cost centre,Pool,Amount
+Actuals,2025-07-01,Operations,Airfield,Airfield maintenance,Airfield,3650.0
+Minimal capex,2026-07-01,Operations,Airfield,Airfield maintenance,Airfield,3763.2
+Actuals,2025-07-01,Operations,Airfield,Rescue fire service,Airfield,4100.0
+Minimal capex,2026-07-01,Operations,Airfield,Rescue fire service,Airfield,4227.1
+Actuals,2025-07-01,Operations,Airfield,Airside safety,Airfield,980.0
+Minimal capex,2026-07-01,Operations,Airfield,Airside safety,Airfield,1010.4
+Actuals,2025-07-01,Operations,Airfield,Wildlife management,Airfield,240.0
+Minimal capex,2026-07-01,Operations,Airfield,Wildlife management,Airfield,247.4
+Actuals,2025-07-01,Operations,Airfield,Snow and ice clearing,Airfield,760.0
+Minimal capex,2026-07-01,Operations,Airfield,Snow and ice clearing,Airfield,783.6
+Actuals,2025-07-01,Operations,Airfield,Navigation aids,Airfield,410.0
+Minimal capex,2026-07-01,Operations,Airfield,Navigation aids,Airfield,422.7
+Actuals,2025-07-01,Operations,Terminal,Cleaning,Terminal Services,2450.0
+Minimal capex,2026-07-01,Operations,Terminal,Cleaning,Terminal Services,2526.0
+Actuals,2025-07-01,Operations,Terminal,Terminal operations,Terminal Services,1850.0
+Minimal capex,2026-07-01,Operations,Terminal,Terminal operations,Terminal Services,1907.4
+Actuals,2025-07-01,Operations,Terminal,Baggage system maintenance,Terminal Services,920.0
+Minimal capex,2026-07-01,Operations,Terminal,Baggage system maintenance,Terminal Services,948.5
+Actuals,2025-07-01,Operations,Terminal,Security screening support,Terminal Services,640.0
+Minimal capex,2026-07-01,Operations,Terminal,Security screening support,Terminal Services,659.8
+Actuals,2025-07-01,Operations,Terminal,Utilities,Floorplate,1720.0
+Minimal capex,2026-07-01,Operations,Terminal,Utilities,Floorplate,1773.3
+Actuals,2025-07-01,Operations,Terminal,Utilities recharge,Floorplate,-380.0
+Minimal capex,2026-07-01,Operations,Terminal,Utilities recharge,Floorplate,-391.8
+Actuals,2025-07-01,Operations,Terminal,Building maintenance,Floorplate,1340.0
+Minimal capex,2026-07-01,Operations,Terminal,Building maintenance,Floorplate,1381.5
+Actuals,2025-07-01,Operations,Terminal,Insurance (buildings),Floorplate,560.0
+Minimal capex,2026-07-01,Operations,Terminal,Insurance (buildings),Floorplate,577.4
+Actuals,2025-07-01,Operations,Terminal,Rates,Floorplate,690.0
+Minimal capex,2026-07-01,Operations,Terminal,Rates,Floorplate,711.4
+Actuals,2025-07-01,Operations,Landside,Roading maintenance,Commercial,380.0
+Minimal capex,2026-07-01,Operations,Landside,Roading maintenance,Commercial,391.8
+Actuals,2025-07-01,Commercial,Car parking,Car park operations,Commercial,1450.0
+Minimal capex,2026-07-01,Commercial,Car parking,Car park operations,Commercial,1494.9
+Actuals,2025-07-01,Commercial,Property,Property management,Commercial,920.0
+Minimal capex,2026-07-01,Commercial,Property,Property management,Commercial,948.5
+Actuals,2025-07-01,Commercial,Retail,Retail management,Commercial,610.0
+Minimal capex,2026-07-01,Commercial,Retail,Retail management,Commercial,628.9
+Actuals,2025-07-01,Commercial,Ground transport,Ground transport,Commercial,330.0
+Minimal capex,2026-07-01,Commercial,Ground transport,Ground transport,Commercial,340.2
+Actuals,2025-07-01,Corporate,Finance,Finance,Corporate,1580.0
+Minimal capex,2026-07-01,Corporate,Finance,Finance,Corporate,1629.0
+Actuals,2025-07-01,Corporate,People,Human resources,Corporate,1120.0
+Minimal capex,2026-07-01,Corporate,People,Human resources,Corporate,1154.7
+Actuals,2025-07-01,Corporate,Technology,IT services,Corporate,1960.0
+Minimal capex,2026-07-01,Corporate,Technology,IT services,Corporate,2020.8
+Actuals,2025-07-01,Corporate,Executive,Executive office,Corporate,1250.0
+Minimal capex,2026-07-01,Corporate,Executive,Executive office,Corporate,1288.8
+Actuals,2025-07-01,Corporate,Planning,Master planning,Corporate,640.0
+Minimal capex,2026-07-01,Corporate,Planning,Master planning,Corporate,659.8
+Actuals,2025-07-01,Corporate,Planning,Community and noise,Corporate,410.0
+Minimal capex,2026-07-01,Corporate,Planning,Community and noise,Corporate,422.7
+Actuals,2025-07-01,Corporate,Insurance,,Corporate,870.0
+Minimal capex,2026-07-01,Corporate,Insurance,,Corporate,897.0
+Actuals,2025-07-01,Corporate,Legal,Regulatory and legal,Corporate,720.0
+Minimal capex,2026-07-01,Corporate,Legal,Regulatory and legal,Corporate,742.3
+Major redevelopment,2030-07-01,Operations,Terminal,New terminal operating costs,Floorplate,2100.0
+Major redevelopment,2030-07-01,Operations,Terminal,New terminal cleaning,Terminal Services,900.0
+Major redevelopment,2029-07-01,Operations,Airfield,Evening operations,Airfield,650.0

@@ -1,0 +1,99 @@
+Version,Date,Group,Line,Pool,Amount
+Actuals,2025-07-01,Terminal,Airline lounges,International terminal,4200.0
+Minimal capex,2026-07-01,Terminal,Airline lounges,International terminal,4317.6
+Minimal capex,2027-07-01,Terminal,Airline lounges,International terminal,4438.5
+Minimal capex,2028-07-01,Terminal,Airline lounges,International terminal,4562.8
+Minimal capex,2029-07-01,Terminal,Airline lounges,International terminal,4690.5
+Minimal capex,2030-07-01,Terminal,Airline lounges,International terminal,4821.9
+Minimal capex,2031-07-01,Terminal,Airline lounges,International terminal,4956.9
+Minimal capex,2032-07-01,Terminal,Airline lounges,International terminal,5095.7
+Minimal capex,2033-07-01,Terminal,Airline lounges,International terminal,5238.3
+Minimal capex,2034-07-01,Terminal,Airline lounges,International terminal,5385.0
+Minimal capex,2035-07-01,Terminal,Airline lounges,International terminal,5535.8
+Minimal capex,2036-07-01,Terminal,Airline lounges,International terminal,5690.8
+Actuals,2025-07-01,Terminal,Airline offices,Domestic terminal,1800.0
+Minimal capex,2026-07-01,Terminal,Airline offices,Domestic terminal,1850.4
+Minimal capex,2027-07-01,Terminal,Airline offices,Domestic terminal,1902.2
+Minimal capex,2028-07-01,Terminal,Airline offices,Domestic terminal,1955.5
+Minimal capex,2029-07-01,Terminal,Airline offices,Domestic terminal,2010.2
+Minimal capex,2030-07-01,Terminal,Airline offices,Domestic terminal,2066.5
+Minimal capex,2031-07-01,Terminal,Airline offices,Domestic terminal,2124.4
+Minimal capex,2032-07-01,Terminal,Airline offices,Domestic terminal,2183.9
+Minimal capex,2033-07-01,Terminal,Airline offices,Domestic terminal,2245.0
+Minimal capex,2034-07-01,Terminal,Airline offices,Domestic terminal,2307.9
+Minimal capex,2035-07-01,Terminal,Airline offices,Domestic terminal,2372.5
+Minimal capex,2036-07-01,Terminal,Airline offices,Domestic terminal,2438.9
+Actuals,2025-07-01,Terminal,Check-in counter hire,Common terminal,2600.0
+Minimal capex,2026-07-01,Terminal,Check-in counter hire,Common terminal,2672.8
+Minimal capex,2027-07-01,Terminal,Check-in counter hire,Common terminal,2747.6
+Minimal capex,2028-07-01,Terminal,Check-in counter hire,Common terminal,2824.6
+Minimal capex,2029-07-01,Terminal,Check-in counter hire,Common terminal,2903.7
+Minimal capex,2030-07-01,Terminal,Check-in counter hire,Common terminal,2985.0
+Minimal capex,2031-07-01,Terminal,Check-in counter hire,Common terminal,3068.5
+Minimal capex,2032-07-01,Terminal,Check-in counter hire,Common terminal,3154.5
+Minimal capex,2033-07-01,Terminal,Check-in counter hire,Common terminal,3242.8
+Minimal capex,2034-07-01,Terminal,Check-in counter hire,Common terminal,3333.6
+Minimal capex,2035-07-01,Terminal,Check-in counter hire,Common terminal,3426.9
+Minimal capex,2036-07-01,Terminal,Check-in counter hire,Common terminal,3522.9
+Actuals,2025-07-01,Terminal,Border agency rental,International terminal,3100.0
+Minimal capex,2026-07-01,Terminal,Border agency rental,International terminal,3186.8
+Minimal capex,2027-07-01,Terminal,Border agency rental,International terminal,3276.0
+Minimal capex,2028-07-01,Terminal,Border agency rental,International terminal,3367.8
+Minimal capex,2029-07-01,Terminal,Border agency rental,International terminal,3462.1
+Minimal capex,2030-07-01,Terminal,Border agency rental,International terminal,3559.0
+Minimal capex,2031-07-01,Terminal,Border agency rental,International terminal,3658.6
+Minimal capex,2032-07-01,Terminal,Border agency rental,International terminal,3761.1
+Minimal capex,2033-07-01,Terminal,Border agency rental,International terminal,3866.4
+Minimal capex,2034-07-01,Terminal,Border agency rental,International terminal,3974.7
+Minimal capex,2035-07-01,Terminal,Border agency rental,International terminal,4085.9
+Minimal capex,2036-07-01,Terminal,Border agency rental,International terminal,4200.4
+Actuals,2025-07-01,Airfield,Aircraft parking,Airfield,5400.0
+Minimal capex,2026-07-01,Airfield,Aircraft parking,Airfield,5551.2
+Minimal capex,2027-07-01,Airfield,Aircraft parking,Airfield,5706.6
+Minimal capex,2028-07-01,Airfield,Aircraft parking,Airfield,5866.4
+Minimal capex,2029-07-01,Airfield,Aircraft parking,Airfield,6030.7
+Minimal capex,2030-07-01,Airfield,Aircraft parking,Airfield,6199.5
+Minimal capex,2031-07-01,Airfield,Aircraft parking,Airfield,6373.1
+Minimal capex,2032-07-01,Airfield,Aircraft parking,Airfield,6551.6
+Minimal capex,2033-07-01,Airfield,Aircraft parking,Airfield,6735.0
+Minimal capex,2034-07-01,Airfield,Aircraft parking,Airfield,6923.6
+Minimal capex,2035-07-01,Airfield,Aircraft parking,Airfield,7117.5
+Minimal capex,2036-07-01,Airfield,Aircraft parking,Airfield,7316.7
+Actuals,2025-07-01,Airfield,Ground handling licences,Airfield,2200.0
+Minimal capex,2026-07-01,Airfield,Ground handling licences,Airfield,2261.6
+Minimal capex,2027-07-01,Airfield,Ground handling licences,Airfield,2324.9
+Minimal capex,2028-07-01,Airfield,Ground handling licences,Airfield,2390.0
+Minimal capex,2029-07-01,Airfield,Ground handling licences,Airfield,2456.9
+Minimal capex,2030-07-01,Airfield,Ground handling licences,Airfield,2525.7
+Minimal capex,2031-07-01,Airfield,Ground handling licences,Airfield,2596.5
+Minimal capex,2032-07-01,Airfield,Ground handling licences,Airfield,2669.2
+Minimal capex,2033-07-01,Airfield,Ground handling licences,Airfield,2743.9
+Minimal capex,2034-07-01,Airfield,Ground handling licences,Airfield,2820.7
+Minimal capex,2035-07-01,Airfield,Ground handling licences,Airfield,2899.7
+Minimal capex,2036-07-01,Airfield,Ground handling licences,Airfield,2980.9
+Actuals,2025-07-01,General aviation,GA hangar fees,General aviation,620.0
+Minimal capex,2026-07-01,General aviation,GA hangar fees,General aviation,637.4
+Minimal capex,2027-07-01,General aviation,GA hangar fees,General aviation,655.2
+Minimal capex,2028-07-01,General aviation,GA hangar fees,General aviation,673.6
+Minimal capex,2029-07-01,General aviation,GA hangar fees,General aviation,692.4
+Minimal capex,2030-07-01,General aviation,GA hangar fees,General aviation,711.8
+Minimal capex,2031-07-01,General aviation,GA hangar fees,General aviation,731.7
+Minimal capex,2032-07-01,General aviation,GA hangar fees,General aviation,752.2
+Minimal capex,2033-07-01,General aviation,GA hangar fees,General aviation,773.3
+Minimal capex,2034-07-01,General aviation,GA hangar fees,General aviation,794.9
+Minimal capex,2035-07-01,General aviation,GA hangar fees,General aviation,817.2
+Minimal capex,2036-07-01,General aviation,GA hangar fees,General aviation,840.1
+Major redevelopment,2030-07-01,Terminal,Pier C lounges,International terminal,2800.0
+Major redevelopment,2031-07-01,Terminal,Pier C lounges,International terminal,2878.4
+Major redevelopment,2032-07-01,Terminal,Pier C lounges,International terminal,2959.0
+Major redevelopment,2033-07-01,Terminal,Pier C lounges,International terminal,3041.8
+Major redevelopment,2034-07-01,Terminal,Pier C lounges,International terminal,3127.0
+Major redevelopment,2035-07-01,Terminal,Pier C lounges,International terminal,3214.6
+Major redevelopment,2036-07-01,Terminal,Pier C lounges,International terminal,3304.6
+Major redevelopment,2030-07-01,Airfield,Pier C aircraft parking,Airfield,1600.0
+Major redevelopment,2031-07-01,Airfield,Pier C aircraft parking,Airfield,1644.8
+Major redevelopment,2032-07-01,Airfield,Pier C aircraft parking,Airfield,1690.9
+Major redevelopment,2033-07-01,Airfield,Pier C aircraft parking,Airfield,1738.2
+Major redevelopment,2034-07-01,Airfield,Pier C aircraft parking,Airfield,1786.9
+Major redevelopment,2035-07-01,Airfield,Pier C aircraft parking,Airfield,1836.9
+Major redevelopment,2036-07-01,Airfield,Pier C aircraft parking,Airfield,1888.3

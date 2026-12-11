@@ -1,0 +1,16 @@
+Version,Date,From,To,Share
+Actuals,,Corporate,Airfield,0.32
+Actuals,,Corporate,Floorplate,0.28
+Actuals,,Corporate,Terminal Services,0.08
+Actuals,,Corporate,Commercial,0.32
+Actuals,,Airfield,Airfield till,0.94
+Actuals,,Airfield,Commercial,0.06
+Actuals,,Airfield till,Scheduled airfield,0.86
+Actuals,,Airfield till,General aviation,0.14
+Actuals,,General aviation,Fixed wing,0.35
+Actuals,,General aviation,Helicopters,0.65
+Actuals,,Floorplate,Specified Terminal,0.8
+Actuals,,Floorplate,Commercial,0.2
+Actuals,,Terminal Services,Specified Terminal,1
+Actuals,,Specified Terminal,Domestic,0.6
+Actuals,,Specified Terminal,International,0.4
