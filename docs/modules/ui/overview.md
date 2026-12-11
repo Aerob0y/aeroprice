@@ -11,14 +11,13 @@ flowchart LR
 ```
 
 The app opens on a short landing page whose one choice is a demonstration model to load; a File menu on the top bar
-holds new, open, save, the demonstration models and templates. Once a model is loaded the tabs show: Home (the landing
-page), Key charts (ready-made views from the chart catalogue,
-see `../graphing/detail.md`), on the top row next to Home; then one tab per result (explore and chart), grouped in
-sections in the order the model flows: **Inputs** (Traffic, Opex, Capex, Assets, Asset classes, Parameters,
-Allocators), **Allocation** (Allocation, Opex allocated, Capex allocated, Charge volumes) and **Pricing** (asset base,
-building blocks, periods, prices, and any newer result); on the right, Data (upload, columns, hierarchies, issues, cell
-edits), Saved charts, Settings, Audit (last calculation, edit log). The top row holds the sections; the chosen
-section's tabs are on a second row, which wraps rather than scrolls. A section opens on the tab last used in it.
+holds new, open, save, the demonstration models and templates. Once a model is loaded the tab bar follows the model's
+logic chain: **Overview** (seven charts, price first, each linking to its story), then eight numbered story tabs,
+**Traffic, Opex, Capex, Asset base, Allocation, Revenue, Prices, Options**, then **Key charts** (the airport's own saved
+charts); Data, Settings and Audit sit on the right, and the aeroprice name goes Home. Each story tab opens on a guided
+run of steps, one question and one chart each, with Back and Next running across tabs; a Guided / Explore switch shows
+the tab's datasets with the free chart builder instead. One version bar applies to every step. The steps are listed in
+`src/app/story.ts`; the plan behind them is the "Chart story plan" document (decision steps and new charts to follow).
 
 Choices made: [detail](detail.md).
 
