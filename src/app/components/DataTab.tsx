@@ -2,26 +2,55 @@
  * Data tab: upload files, mark their columns, build hierarchies, see issues,
  * and edit cells. Every change goes through an Edit so it is logged and saved.
  */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ColumnMarking, DatasetMarking, Hierarchy } from "../../contracts/marking.js";
 import { parseCsv } from "../../inputs/csv.js";
 import type { Issue } from "../../inputs/marking.js";
 import { datasetName, suggestMarking } from "../../inputs/suggest.js";
 import { readXlsx } from "../../inputs/xlsx.js";
 import type { AppState, DatasetStatus, Edit } from "../../state/app.js";
+import { browserStore, canReload, pickWithHandles, recentLabel, recentRecord, reloadFiles, type RecentFiles } from "../recentFile.js";
+
+const DATA_ACCEPT = { "text/csv": [".csv"], "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"] };
 
 const MAX_GRID_ROWS = 200;
 
 export function DataTab(props: { state: AppState; status: Record<string, DatasetStatus>; apply: (e: Edit) => void; selected: string | null; onSelect: (d: string | null) => void }) {
   const { state, status, apply, selected, onSelect } = props;
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [recent, setRecent] = useState<RecentFiles | undefined>();
+  const input = useRef<HTMLInputElement>(null);
   const names = Object.keys(state.sources).sort();
+  useEffect(() => { void browserStore.get("data").then(setRecent); }, []);
 
-  async function upload(files: FileList | null) {
+  async function choose() {
+    const files = await pickWithHandles("data", DATA_ACCEPT, true);
+    if (files === undefined) { input.current?.click(); return; }
+    if (files.length) { setRecent(await browserStore.get("data")); await upload(files); }
+  }
+
+  async function fromInput(list: FileList | null) {
+    const files = Array.from(list ?? []);
+    if (!files.length) return;
+    const r = recentRecord(files.map((f) => f.name));
+    await browserStore.set("data", r);
+    setRecent(r);
+    await upload(files);
+  }
+
+  async function uploadAgain() {
     setUploadError(null);
-    if (!files) return;
     try {
-      for (const file of Array.from(files)) {
+      await upload(await reloadFiles(recent!));
+    } catch (e) {
+      setUploadError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  async function upload(files: File[]) {
+    setUploadError(null);
+    try {
+      for (const file of files) {
         const sheets = /\.xlsx$/i.test(file.name)
           ? (await readXlsx(await file.arrayBuffer())).filter((s) => !/^read ?me$/i.test(s.name)).map((s) => ({ label: `${file.name} › ${s.name}`, name: datasetName(s.name), rows: s.rows }))
           : [{ label: file.name, name: datasetName(file.name), rows: parseCsv(await file.text()) }];
@@ -42,10 +71,14 @@ export function DataTab(props: { state: AppState; status: Record<string, Dataset
   return (
     <div className="data-tab">
       <aside className="dataset-list">
-        <label className="upload">
-          Upload CSV or xlsx
-          <input type="file" accept=".csv,.xlsx" multiple onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} />
-        </label>
+        <button className="upload" onClick={() => void choose()}>Upload CSV or xlsx</button>
+        <input ref={input} type="file" accept=".csv,.xlsx" multiple hidden onChange={(e) => { void fromInput(e.target.files); e.target.value = ""; }} />
+        {recent && (
+          <p className="hint recent-file">
+            Last uploaded: {recentLabel(recent)}
+            {canReload(recent) && <> <button className="link" onClick={() => void uploadAgain()}>Load again</button></>}
+          </p>
+        )}
         <p className="hint">Files are read in this browser and never sent anywhere.</p>
         {uploadError && <div className="issue error">{uploadError}</div>}
         <ul>

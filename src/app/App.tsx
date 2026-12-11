@@ -2,7 +2,7 @@
  * The app shell. Holds the model state (with undo), sends it to the engine in the
  * background, and shows one tab per part of the model.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChartSpec } from "../contracts/chart.js";
 import { AppState, applyEdit, emptyState, openAppState, toModelState, type Edit } from "../state/app.js";
 import { CPI_NODE, fromAddress, toAddress } from "../graphing/options.js";
@@ -17,6 +17,7 @@ import { tabSections } from "./tabs.js";
 import { fileMenuItems, LANDING_DEMOS, opensOnLanding, type FileAction } from "./fileMenu.js";
 import type { BundledAirport } from "./southlake.js";
 import { useEngine } from "./useEngine.js";
+import { browserStore, canReload, pickWithHandles, recentLabel, recentRecord, reloadFiles, type RecentFiles } from "./recentFile.js";
 
 export const ENGINE_VERSION = "0.3.0";
 
@@ -224,6 +225,30 @@ function OpenDialog(props: { onClose: () => void; onLoad: (s: AppState, notice?:
   const [password, setPassword] = useState("");
   const [opening, setOpening] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [recent, setRecent] = useState<RecentFiles | undefined>();
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => { void browserStore.get("aero").then(setRecent); }, []);
+  async function choose() {
+    setErr(null);
+    const files = await pickWithHandles("aero", { "application/octet-stream": [".aero"] }, false);
+    if (files === undefined) { input.current?.click(); return; }
+    if (files[0]) { setFile(files[0]); setRecent(await browserStore.get("aero")); }
+  }
+  async function fromInput(f: File | undefined) {
+    setFile(f ?? null);
+    if (!f) return;
+    const r = recentRecord([f.name]);
+    await browserStore.set("aero", r);
+    setRecent(r);
+  }
+  async function useLast() {
+    setErr(null);
+    try {
+      setFile((await reloadFiles(recent!))[0] ?? null);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    }
+  }
   async function open() {
     if (!file) return;
     setOpening(true);
@@ -243,7 +268,17 @@ function OpenDialog(props: { onClose: () => void; onLoad: (s: AppState, notice?:
     <div className="modal-back" onClick={props.onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <h2>Open a saved model</h2>
-        <input type="file" accept=".aero" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        <div className="row">
+          <button onClick={() => void choose()}>Choose .aero file</button>
+          <span className="hint">{file ? file.name : "No file chosen"}</span>
+        </div>
+        <input ref={input} type="file" accept=".aero" hidden onChange={(e) => void fromInput(e.target.files?.[0])} />
+        {recent && !file && (
+          <p className="hint recent-file">
+            Last opened: {recentLabel(recent)}
+            {canReload(recent) && <> <button className="link" onClick={() => void useLast()}>Use it again</button></>}
+          </p>
+        )}
         <input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} />
         {err && <div className="issue error">{err}</div>}
         <div className="row">
