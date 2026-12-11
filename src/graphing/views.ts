@@ -40,6 +40,39 @@ export function periodStarts(table: Table, x = "FY"): { period: string; at: stri
   return [...first].map(([period, at]) => ({ period, at })).sort((a, b) => naturalSort(a.at, b.at));
 }
 
+/** The Item of `period_steps` rows for the average price per passenger (CALC-STEP-001). */
+export const STEP_AVERAGE = "Average per passenger";
+
+const signedPercent = (rate: unknown) => {
+  const p = new Decimal(String(rate)).times(100).toDecimalPlaces(0, Decimal.ROUND_HALF_UP);
+  return `${p.isNegative() ? "-" : "+"}${p.abs().toString()}%`;
+};
+
+/**
+ * The period-start callouts on the average price chart (UI-BASE-002): for the chosen version, at each period's first
+ * year, the average price per passenger's change from the year before and the charge whose price moved most, from
+ * `period_steps` (the changes are the node's; this only picks and words them).
+ */
+export function periodCallouts(steps: Table | undefined, version: string): { at: string; lines: string[] }[] {
+  if (!steps) return [];
+  const byYear = new Map<string, { average?: Table["rows"][number]; top?: Table["rows"][number] }>();
+  for (const r of steps.rows) {
+    if (r.Version !== version) continue;
+    const at = text(r.FY);
+    const c = byYear.get(at) ?? {};
+    if (r.Item === STEP_AVERAGE) c.average = r;
+    else if (!c.top || new Decimal(String(r.Change)).abs().gt(new Decimal(String(c.top.Change)).abs())) c.top = r;
+    byYear.set(at, c);
+  }
+  return [...byYear].sort((a, b) => naturalSort(a[0], b[0])).filter(([, c]) => c.average || c.top).map(([at, c]) => {
+    const r = c.average ?? c.top!;
+    const lines = [`${text(r.Period)} starts`];
+    if (c.average) lines.push(`${signedPercent(c.average.Change)} a passenger`);
+    if (c.top) lines.push(`${text(c.top.Item)} ${signedPercent(c.top.Change)}`);
+    return { at, lines };
+  });
+}
+
 /** End points recovered by at least one charge: the `Recovers` values of the prices result. */
 export function pricedEndPoints(prices: Table | undefined): string[] {
   return prices ? distinctValues(prices, "Recovers").filter((e) => e !== BLANK) : [];
