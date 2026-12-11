@@ -105,7 +105,7 @@ export function App() {
     if (typeof window !== "undefined" && typeof window.scrollTo === "function" && p) window.scrollTo(0, 0);
   };
   const openTopic = (id: TopicId) => open(lastTab[id] ?? storyTab(id, 1));
-  const { pick, bar } = useVersionBar(results);
+  const { pick, bar } = useVersionBar(results, model.datasets.versions, state.name);
   const ctx: StoryContext = {
     results, pick, runMixes, versioned, yearEndMonth, sourceNote, cpi: result?.results[CPI_NODE],
     onExplore: (s) => { setSpecs((x) => ({ ...x, [s.node]: s })); open(`ds:${s.node}`); },
@@ -220,7 +220,7 @@ export function App() {
 }
 
 const title = (d: string) => d.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
-const TITLES: Record<string, string> = { asset_roll: "Asset roll-forward", "allocated:asset_roll": "Assets allocated", periods: "Pricing periods", prices: "Prices and revenue", price_build_up: "What's in the price", comparison: "Version comparison", price_path: "Price path and balance" };
+const TITLES: Record<string, string> = { asset_roll: "Asset roll-forward", "allocated:asset_roll": "Assets allocated", periods: "Pricing periods", prices: "Prices and revenue", price_build_up: "What's in the price", comparison: "Version comparison", price_path: "Price path and balance", period_steps: "Price steps as periods start" };
 function nodeTitle(node: string): string {
   if (TITLES[node]) return TITLES[node];
   if (node.startsWith("input:")) return title(node.slice(6));
