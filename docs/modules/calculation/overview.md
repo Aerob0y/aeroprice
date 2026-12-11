@@ -57,5 +57,5 @@ flowchart LR
 Money is in $000 throughout; prices are in dollars per unit of the charge's basis (passenger, tonne MCTOW, movement).
 The pricing chain runs for each version that has a WACC (Actuals has none, so it is not priced).
 
-Simplifications to revisit: capex earns no return until it is commissioned; tax depreciation equals regulatory
-depreciation and losses are not carried forward; the WACC of a period's first year discounts the whole period.
+Simplifications to revisit: capex earns no return until it is commissioned; tax losses are kept per end point, not
+for the airport as a whole; the WACC of a period's first year discounts the whole period.

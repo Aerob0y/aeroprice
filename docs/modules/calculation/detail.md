@@ -152,8 +152,25 @@ Choices made:
   is the route-share-weighted sum of its end points' growth. Growth is undefined, so 0 (CPI alone), in a year with no
   volume (such as turboprop in FY2031) or the year after one. Chosen over summing mixed units or a fixed basis
   per pool because it follows who actually pays and needs no new input.
-- aeroprice has one asset book, so the profile changes the pricing RAB, and also tax depreciation (which equals
-  regulatory depreciation in aeroprice today).
+- aeroprice has one regulatory asset book, so the profile changes the pricing RAB, and also tax depreciation for
+  classes with no `Tax method` (CALC-AST-015).
+## Tax depreciation and losses
+
+Tax depreciation is set per asset class with two optional `asset_classes` columns, `Tax method` (Straight line,
+Diminishing value or None) and `Tax rate` (e.g. 0.1). Left blank, tax depreciation is the regulatory depreciation,
+as before. Otherwise each asset line keeps a tax value that is never revalued: existing assets start from an optional
+`Tax value` column in `assets` (their opening book value when blank), capex enters at cost. Tax depreciation starts
+when book depreciation does (`firstYearDepreciation`); straight line is rate x cost, diminishing value is rate x the
+opening tax value. On disposal the tax value leaves with the asset and is not deducted (book disposals are not
+expensed either). With NZ rules, for example, buildings would be Diminishing value at 0.
+
+The tax block (CALC-BB-003) grosses up taxable income B = return - revaluation - interest + depreciation - tax
+depreciation, the after-tax form of revenue - opex - tax depreciation - interest. A negative B is a tax loss: no tax
+that year and the loss carried forward, used against later years' B before tax is charged. Losses are kept per
+version and end point, the same scope tax was floored on before; pooling them across the airport would need tax
+from a whole-entity view. `residual_rab` still takes tax on extra revenue at the full rate, which overstates it while
+losses are available.
+
 ## Development charges (levies)
 
 A development levy recovers one project through its own charge. In aeroprice it is an ordinary charge with an end
