@@ -17,7 +17,10 @@ const engine = new Engine(modelNodes(state.datasets));
 const report = engine.run(state);
 const names = ["input:parameters", "average_price", "cpi_index", "building_blocks", "prices"];
 const results: Record<string, Table> = Object.fromEntries(names.map((n) => [n, engine.result(n)]));
-const priced = pricedVersions(results.average_price);
+const averagePrice = results.average_price!;
+const cpiIndex = results.cpi_index!;
+const buildingBlocks = results.building_blocks!;
+const priced = pricedVersions(averagePrice);
 const pick = { version: "Base", baseline: "Board" };
 
 describe("decision steps", () => {
@@ -54,11 +57,11 @@ describe("decision steps", () => {
   });
 
   it("puts the average price in first-year dollars by the CPI index (covers GRA-DEC-002)", () => {
-    const real = realAveragePrice(results.average_price, results.cpi_index);
-    const idx = results.cpi_index.rows.find((r) => r.Version === "Base" && r.FY === "FY2030")!;
+    const real = realAveragePrice(averagePrice, cpiIndex);
+    const idx = cpiIndex.rows.find((r) => r.Version === "Base" && r.FY === "FY2030")!;
     const row = real.rows.find((r) => r.Version === "Base" && r.FY === "FY2030")!;
     expect(row["Average price (real)"]).toBe(new Decimal(String(row["Average price"])).div(String(idx["CPI index"])).toString());
-    const blank = realAveragePrice(results.average_price, { ...results.cpi_index, rows: [] });
+    const blank = realAveragePrice(averagePrice, { ...cpiIndex, rows: [] });
     expect(blank.rows.every((r) => r["Average price (real)"] === null)).toBe(true);
   });
 
@@ -70,7 +73,7 @@ describe("decision steps", () => {
     const ends = pricedEndPoints(results.prices);
     expect(ends.length).toBeGreaterThan(0);
     const fy = rev.categories[rev.categories.length - 1]!;
-    const want = results.building_blocks.rows
+    const want = buildingBlocks.rows
       .filter((r) => r.Version === "Base" && r.FY === fy && ends.includes(String(r["End point"])))
       .reduce((a, r) => a.plus(String(r["Revenue requirement"])), new Decimal(0));
     const base = rev.series.find((s) => s.name === "Base")!;

@@ -97,10 +97,10 @@ export interface AxisScale {
 export function axisScale(unit: string | null | undefined, largest: number, smallestNonZero: number): AxisScale {
   if (!unit) return { factor: 1, decimals: 2, label: "" };
   // Real money ("first-year $000", "first-year $ per passenger") scales as the money it is, and says so.
-  const real = /^first-year\s+(.+)$/i.exec(unit.trim());
+  const real = /^(first-year|\S+ dollars)\s+(.+)$/i.exec(unit.trim());
   if (real) {
-    const inner = axisScale(real[1]!, largest, smallestNonZero);
-    return { ...inner, label: `first-year ${inner.label}`.trim() };
+    const inner = axisScale(real[2]!, largest, smallestNonZero);
+    return { ...inner, label: `${real[1]} ${inner.label}`.trim() };
   }
   const { kind, currency, per } = kindOf(unit);
   // New Zealand dollars are the model's own currency, shown as "$"; any other currency keeps its code.
@@ -123,4 +123,34 @@ export function axisScale(unit: string | null | undefined, largest: number, smal
     return { factor, decimals, label: "%" };
   }
   return { factor: 1, decimals: 2, label: unit };
+}
+
+/**
+ * A chart's unit text split into the unit the axis is scaled in and the words after it. Views write their unit with
+ * extra words ("$000 · priced end points", "$000 by year of spend", "$000 in FY2027 dollars"); the axis must still be
+ * scaled as $000 (GRA-009), and the words stay in the subtitle.
+ */
+export function splitUnit(text: string | null | undefined): { unit: string; words: string; rest: string[] } {
+  if (!text) return { unit: "", words: "", rest: [] };
+  const [head = "", ...rest] = text.split(" · ").map((s) => s.trim());
+  // Today's dollars (GRA-OPT-004): "<unit> in FY2027 dollars" is real money in that year's dollars.
+  const today = /^(.+?)\s+in\s+(\S+)\s+dollars$/i.exec(head);
+  if (today && kindOf(today[1]!).kind !== "other") return { unit: `${today[2]} dollars ${today[1]}`, words: "", rest };
+  if (kindOf(head.replace(/^first-year\s+/i, "")).kind !== "other") return { unit: head, words: "", rest };
+  // A money unit followed by words: "$000 by year of spend", "$000 closing value".
+  const lead = /^((?:first-year\s+)?(?:NZD|AUD|USD|\$)\s*(?:000|k)?)\s+(?!per\b)(.+)$/i.exec(head);
+  if (lead) return { unit: lead[1]!, words: lead[2]!, rest };
+  return { unit: head, words: "", rest };
+}
+
+/**
+ * Whether money is nominal or real, in words, for the subtitle of every money axis (GRA-023): first-year or
+ * "FY2027 dollars" values are real; other money is nominal (the model's own dollars of each year). Not money: "".
+ */
+export function moneyBasis(unit: string | null | undefined): string {
+  if (!unit) return "";
+  const real = /^(first-year|\S+ dollars)\s+(.+)$/i.exec(unit.trim());
+  if (real) return kindOf(real[2]!).kind === "other" || kindOf(real[2]!).kind === "percent" ? "" : "real";
+  const k = kindOf(unit).kind;
+  return k === "money" || k === "thousands" || k === "price" ? "nominal" : "";
 }

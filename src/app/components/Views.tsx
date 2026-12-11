@@ -3,6 +3,7 @@
  * controls, drawn as story steps (`../story.ts`). One version bar applies to every view. Each view keeps Export CSV and
  * Show numbers, so its sums can be checked.
  */
+import { Glossed } from "./Glossary.js";
 import type * as echarts from "echarts";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ChartData, ChartSpec } from "../../contracts/chart.js";
@@ -47,7 +48,9 @@ export function withPeriodMarks(starts: { period: string; at: string }[]): Decor
           }
         : s,
     );
-    return { ...option, series } as Option;
+    // Room above the plot for the period names, so they never sit on the subtitle (GRA-PRICE-002).
+    const grid = option.grid as { top?: number } | undefined;
+    return { ...option, series, grid: { ...grid, top: Math.max(grid?.top ?? 0, 80) } } as Option;
   };
 }
 
@@ -61,7 +64,8 @@ export function withPeriodLabels(starts: { period: string; at: string }[], money
     const at = new Set(starts.map((s) => s.at));
     const said = new Map(callouts.map((c) => [c.at, c.lines]));
     const primary = data.versions?.primary;
-    const series = seriesList(marks(option, data)).map((s, i) => {
+    const marked = marks(option, data);
+    const series = seriesList(marked).map((s, i) => {
       const own = data.series[i];
       if (!own || (own.version !== undefined && own.version !== primary)) return s;
       const values = s.data as (number | null)[];
@@ -79,7 +83,7 @@ export function withPeriodLabels(starts: { period: string; at: string }[], money
         data: values.map((v, j) => (v !== null && (at.has(data.categories[j]!) || said.has(data.categories[j]!)) ? { value: v, label: label(v, data.categories[j]!) } : v)),
       };
     });
-    return { ...option, series } as Option;
+    return { ...marked, series } as Option;
   };
 }
 
@@ -149,7 +153,7 @@ function ViewCard(props: {
         <Chart data={data} type={props.type} title={props.title} unit={props.unit} decorate={props.decorate} fold={props.fold ?? true} onPick={props.onPick} height={props.height ?? 380} />
       )}
       {data && props.extra}
-      {props.note && <p className="hint">{props.note}</p>}
+      {props.note && <p className="hint"><Glossed text={props.note} /></p>}
       {data && (
         <div className="actions">
           <button onClick={() => download(`${props.title}.csv`, toCsv(data, props.x ?? "FY"))}>Export CSV</button>
@@ -571,7 +575,7 @@ function OpexShare({ results, pick }: { results: Results; pick: VersionPick }) {
       type="line"
       unit="% of each division's opex that reaches priced end points"
       decorate={asPercent}
-      note="A year with no opex in a division shows a gap. Calculation node opex_share."
+      note="A year with no opex in a division shows a gap."
     />
   );
 }
@@ -596,10 +600,10 @@ function OpexPerPassenger({ results, pick }: { results: Results; pick: VersionPi
       data={data}
       error={error}
       type="line"
-      unit={`${pick.version} · priced opex · dashed: first-year dollars · right axis: priced opex in first-year $000`}
+      unit={`$ per passenger · ${pick.version} · priced opex · dashed: real, first-year dollars · right axis: priced opex in first-year $000`}
       decorate={decorate}
       fold={false}
-      note="Real values divide by the CPI index, 1 in the first model year (calculation nodes cpi_index and opex_per_passenger)."
+      note="Real values divide by the CPI index, 1 in the first model year."
     />
   );
 }
@@ -808,7 +812,7 @@ function CapexMoved({ results, pick }: { results: Results; pick: VersionPick }) 
       fold={false}
       x={byYear ? "Project and year" : "Project"}
       height={460}
-      note={!data ? (hint ?? "") : `Sorted low to high; the total includes ${small ? `${small} change${small === 1 ? "" : "s"} of $${Number(limit) / 1000}m or less without a bar of ${small === 1 ? "its" : "their"} own` : "every change"}.${plain ? "" : " Each project's bar moves it alone; the total moves them all together (calculation node washup), so the bars need not add to it."}`}
+      note={!data ? (hint ?? "") : `Sorted low to high; the total includes ${small ? `${small} change${small === 1 ? "" : "s"} of $${Number(limit) / 1000}m or less without a bar of ${small === 1 ? "its" : "their"} own` : "every change"}.${plain ? "" : " Each project's bar moves it alone; the total moves them all together, so the bars need not add to it."}`}
     />
   );
 }
@@ -926,7 +930,8 @@ function poolSplitDecorate(priced: string[], routes: Map<string, { route: string
     const pricedNames = data.series.map((s) => s.name).filter((n) => priced.includes(n));
     const greyNames = data.series.map((s) => s.name).filter((n) => !priced.includes(n));
     const colourOf = (n: string) => (priced.includes(n) ? SERIES_COLOURS[pricedNames.indexOf(n) % SERIES_COLOURS.length]! : UNPRICED_GREYS[greyNames.indexOf(n) % UNPRICED_GREYS.length]!);
-    const series = seriesList(flipped).map((s) => ({ ...s, barMaxWidth: 28, itemStyle: { ...(s.itemStyle as object), color: colourOf(String(s.name)), opacity: 1 } }));
+    // Every bar adds to 100%, so no total is written beside it.
+    const series = seriesList(flipped).filter((s) => !(s.silent === true && String(s.name).startsWith("Total"))).map((s) => ({ ...s, barMaxWidth: 28, itemStyle: { ...(s.itemStyle as object), color: colourOf(String(s.name)), opacity: 1 } }));
     const tooltip = {
       trigger: "item",
       formatter: (p: { name?: string; seriesName?: string; value?: unknown }) => {
@@ -936,7 +941,7 @@ function poolSplitDecorate(priced: string[], routes: Map<string, { route: string
         return [`<b>${escapeHtml(pool)} → ${escapeHtml(end)}</b>: ${percent(Number(p.value ?? 0))}`, ...lines].join("<br/>");
       },
     };
-    return { ...flipped, series, tooltip, xAxis: { ...(flipped.xAxis as object), max: 1, axisLabel: { formatter: percent } } } as Option;
+    return { ...flipped, series, tooltip, xAxis: { ...(flipped.xAxis as object), max: 1, axisLabel: { formatter: percent, alignMaxLabel: "right" } } } as Option;
   };
 }
 
@@ -964,7 +969,7 @@ function PoolSplit({ results, pick, fy, years, setFy }: AllocationProps) {
       fold={false}
       x="Pool"
       height={Math.max(300, 120 + 36 * (data?.categories.length ?? 0))}
-      note="Every pool's bar adds to 100%. Hover a segment for the route(s) the cost takes. Pools are every node that passes cost on, including intermediate ones."
+      note="Every pool's bar adds to 100%. Hover a segment for the route(s) the cost takes. Pools are every place that passes cost on, including those in between."
     />
   );
 }
