@@ -1,0 +1,11 @@
+Version,Date,Parameter,Value,Unit
+Minimal capex,,WACC,0.0718,rate
+Minimal capex,,Tax rate,0.28,rate
+Minimal capex,,Leverage,0.40,share
+Minimal capex,,Cost of debt,0.057,rate
+Minimal capex,2025-07-01,CPI,0.029,rate
+Minimal capex,2026-07-01,CPI,0.026,rate
+Minimal capex,2027-07-01,CPI,0.024,rate
+Minimal capex,2028-07-01,CPI,0.022,rate
+Minimal capex,2029-07-01,CPI,0.021,rate
+Minimal capex,2030-07-01,CPI,0.020,rate

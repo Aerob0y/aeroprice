@@ -1,0 +1,234 @@
+Version,Date,Plan,Group,Stream,Project,Class group,Asset class,Pool,Amount,Commissioning date
+Minimal capex,2027-07-01,Asset Renewals,Airfield,Pavements,1.1.01 Runway reseal,Airfield,Reseals,Airfield,7620,2028-06-30
+Minimal capex,2026-07-01,Asset Renewals,Airfield,Pavements,1.1.02 Taxiway rehabilitation,Airfield,Taxiways & Aprons,Airfield,1477,2028-06-30
+Minimal capex,2027-07-01,Asset Renewals,Airfield,Pavements,1.1.02 Taxiway rehabilitation,Airfield,Taxiways & Aprons,Airfield,4923,2028-06-30
+Minimal capex,2031-07-01,Asset Renewals,Airfield,Pavements,1.1.03 Apron panel replacement,Airfield,Taxiways & Aprons,Airfield,5660,2032-06-30
+Minimal capex,2033-07-01,Asset Renewals,Airfield,Lighting,1.1.04 Airfield lighting renewal,Airfield,Lighting,Airfield,1710,2034-06-30
+Minimal capex,2032-07-01,Asset Renewals,Airfield,Navigation,1.1.05 Navigation aid renewal,Airfield,Navigation Aids,Airfield,900,2033-06-30
+Minimal capex,2027-07-01,Asset Renewals,Airfield,Vehicles,1.1.06 Fire appliance replacement,Vehicles & Plant,Crash Fire Services,Airfield,1530,2028-06-30
+Minimal capex,2032-07-01,Asset Renewals,Airfield,Vehicles,1.1.07 Airside plant replacement,Vehicles & Plant,Plant & Equipment,Airfield,830,2033-06-30
+Minimal capex,2034-07-01,Asset Renewals,Terminal,International,1.2.01 International gate refurbishment,Buildings,Furniture & Fittings,International terminal,800,2035-06-30
+Minimal capex,2026-07-01,Asset Renewals,Terminal,International,1.2.02 Airbridge refurbishment,Terminal Systems,Airbridges,International terminal,2230,2027-06-30
+Minimal capex,2027-07-01,Asset Renewals,Terminal,Domestic,1.2.03 Domestic gate refurbishment,Buildings,Furniture & Fittings,Domestic terminal,600,2028-06-30
+Minimal capex,2032-07-01,Asset Renewals,Terminal,Domestic,1.2.04 Domestic roof renewal,Buildings,Buildings,Domestic terminal,6720,2033-06-30
+Minimal capex,2028-07-01,Asset Renewals,Terminal,Regional,1.2.05 Regional lounge refresh,Buildings,Furniture & Fittings,Regional terminal,670,2029-06-30
+Minimal capex,2033-07-01,Asset Renewals,Terminal,Common systems,1.2.06 Baggage system renewal,Terminal Systems,Baggage Handling,Common terminal,990,2035-06-30
+Minimal capex,2034-07-01,Asset Renewals,Terminal,Common systems,1.2.06 Baggage system renewal,Terminal Systems,Baggage Handling,Common terminal,3300,2035-06-30
+Minimal capex,2031-07-01,Asset Renewals,Terminal,Common systems,1.2.07 Screening equipment renewal,Terminal Systems,Security Screening,Common terminal,1790,2032-06-30
+Minimal capex,2033-07-01,Asset Renewals,Terminal,Common systems,1.2.08 Lift and escalator renewal,Terminal Systems,Lifts & Escalators,Common terminal,520,2034-06-30
+Minimal capex,2034-07-01,Asset Renewals,Terminal,Building services,1.2.09 HVAC renewal,Vehicles & Plant,Plant & Equipment,Common terminal,850,2035-06-30
+Minimal capex,2027-07-01,Asset Renewals,Landside,Roading,1.3.01 Car park resurfacing,Landside,Car Parking & Roading,Commercial,650,2028-06-30
+Minimal capex,2031-07-01,Asset Renewals,Landside,Utilities,1.3.02 Utility network renewal,Landside,Utilities,Common terminal,2430,2032-06-30
+Minimal capex,2031-07-01,Asset Renewals,Corporate,Technology,1.4.01 Corporate systems upgrade,Other,Intangible,Corporate,3120,2032-06-30
+Minimal capex,2027-07-01,Asset Renewals,Corporate,Technology,1.4.02 Workplace technology refresh,Buildings,Office Equipment,Corporate,780,2028-06-30
+Minimal capex,2036-07-01,Asset Renewals,Airfield,Pavements,1.1.08 Runway reseal B,Airfield,Reseals,Airfield,7640,2037-06-30
+Minimal capex,2030-07-01,Asset Renewals,Airfield,Pavements,1.1.09 Taxiway rehabilitation B,Airfield,Taxiways & Aprons,Airfield,1832,2032-06-30
+Minimal capex,2031-07-01,Asset Renewals,Airfield,Pavements,1.1.09 Taxiway rehabilitation B,Airfield,Taxiways & Aprons,Airfield,6108,2032-06-30
+Minimal capex,2035-07-01,Asset Renewals,Airfield,Pavements,1.1.10 Apron panel replacement B,Airfield,Taxiways & Aprons,Airfield,3630,2036-06-30
+Minimal capex,2032-07-01,Asset Renewals,Airfield,Lighting,1.1.11 Airfield lighting renewal B,Airfield,Lighting,Airfield,1390,2033-06-30
+Minimal capex,2033-07-01,Asset Renewals,Airfield,Navigation,1.1.12 Navigation aid renewal B,Airfield,Navigation Aids,Airfield,3900,2034-06-30
+Minimal capex,2033-07-01,Asset Renewals,Airfield,Vehicles,1.1.13 Fire appliance replacement B,Vehicles & Plant,Crash Fire Services,Airfield,1350,2034-06-30
+Minimal capex,2029-07-01,Asset Renewals,Airfield,Vehicles,1.1.14 Airside plant replacement B,Vehicles & Plant,Plant & Equipment,Airfield,920,2030-06-30
+Minimal capex,2034-07-01,Asset Renewals,Terminal,International,1.2.10 International gate refurbishment B,Buildings,Furniture & Fittings,International terminal,3300,2035-06-30
+Minimal capex,2026-07-01,Asset Renewals,Terminal,International,1.2.11 Airbridge refurbishment B,Terminal Systems,Airbridges,International terminal,1290,2027-06-30
+Minimal capex,2030-07-01,Asset Renewals,Terminal,Domestic,1.2.12 Domestic gate refurbishment B,Buildings,Furniture & Fittings,Domestic terminal,1260,2031-06-30
+Minimal capex,2036-07-01,Asset Renewals,Terminal,Domestic,1.2.13 Domestic roof renewal B,Buildings,Buildings,Domestic terminal,2960,2037-06-30
+Minimal capex,2035-07-01,Asset Renewals,Terminal,Regional,1.2.14 Regional lounge refresh B,Buildings,Furniture & Fittings,Regional terminal,500,2036-06-30
+Minimal capex,2033-07-01,Asset Renewals,Terminal,Common systems,1.2.15 Baggage system renewal B,Terminal Systems,Baggage Handling,Common terminal,1002,2035-06-30
+Minimal capex,2034-07-01,Asset Renewals,Terminal,Common systems,1.2.15 Baggage system renewal B,Terminal Systems,Baggage Handling,Common terminal,3338,2035-06-30
+Minimal capex,2036-07-01,Asset Renewals,Terminal,Common systems,1.2.16 Screening equipment renewal B,Terminal Systems,Security Screening,Common terminal,1370,2037-06-30
+Minimal capex,2028-07-01,Asset Renewals,Terminal,Common systems,1.2.17 Lift and escalator renewal B,Terminal Systems,Lifts & Escalators,Common terminal,1810,2029-06-30
+Minimal capex,2035-07-01,Asset Renewals,Terminal,Building services,1.2.18 HVAC renewal B,Vehicles & Plant,Plant & Equipment,Common terminal,3460,2036-06-30
+Minimal capex,2028-07-01,Asset Renewals,Landside,Roading,1.3.03 Car park resurfacing B,Landside,Car Parking & Roading,Commercial,3410,2029-06-30
+Minimal capex,2033-07-01,Asset Renewals,Landside,Utilities,1.3.04 Utility network renewal B,Landside,Utilities,Common terminal,1900,2034-06-30
+Minimal capex,2031-07-01,Asset Renewals,Corporate,Technology,1.4.03 Corporate systems upgrade B,Other,Intangible,Corporate,2530,2032-06-30
+Minimal capex,2032-07-01,Asset Renewals,Corporate,Technology,1.4.04 Workplace technology refresh B,Buildings,Office Equipment,Corporate,270,2033-06-30
+Minimal capex,2028-07-01,Asset Renewals,Airfield,Pavements,1.1.15 Runway reseal C,Airfield,Reseals,Airfield,4680,2029-06-30
+Minimal capex,2029-07-01,Asset Renewals,Airfield,Pavements,1.1.16 Taxiway rehabilitation C,Airfield,Taxiways & Aprons,Airfield,1343,2031-06-30
+Minimal capex,2030-07-01,Asset Renewals,Airfield,Pavements,1.1.16 Taxiway rehabilitation C,Airfield,Taxiways & Aprons,Airfield,4477,2031-06-30
+Minimal capex,2026-07-01,Asset Renewals,Airfield,Pavements,1.1.17 Apron panel replacement C,Airfield,Taxiways & Aprons,Airfield,2330,2027-06-30
+Minimal capex,2033-07-01,Asset Renewals,Airfield,Lighting,1.1.18 Airfield lighting renewal C,Airfield,Lighting,Airfield,4930,2034-06-30
+Minimal capex,2026-07-01,Asset Renewals,Airfield,Navigation,1.1.19 Navigation aid renewal C,Airfield,Navigation Aids,Airfield,1860,2027-06-30
+Minimal capex,2034-07-01,Asset Renewals,Airfield,Vehicles,1.1.20 Fire appliance replacement C,Vehicles & Plant,Crash Fire Services,Airfield,1720,2035-06-30
+Minimal capex,2030-07-01,Asset Renewals,Airfield,Vehicles,1.1.21 Airside plant replacement C,Vehicles & Plant,Plant & Equipment,Airfield,2000,2031-06-30
+Minimal capex,2036-07-01,Asset Renewals,Terminal,International,1.2.19 International gate refurbishment C,Buildings,Furniture & Fittings,International terminal,2690,2037-06-30
+Minimal capex,2034-07-01,Asset Renewals,Terminal,International,1.2.20 Airbridge refurbishment C,Terminal Systems,Airbridges,International terminal,1260,2035-06-30
+Minimal capex,2028-07-01,Asset Renewals,Terminal,Domestic,1.2.21 Domestic gate refurbishment C,Buildings,Furniture & Fittings,Domestic terminal,2290,2029-06-30
+Minimal capex,2026-07-01,Asset Renewals,Terminal,Domestic,1.2.22 Domestic roof renewal C,Buildings,Buildings,Domestic terminal,3130,2027-06-30
+Minimal capex,2032-07-01,Asset Renewals,Terminal,Regional,1.2.23 Regional lounge refresh C,Buildings,Furniture & Fittings,Regional terminal,870,2033-06-30
+Minimal capex,2035-07-01,Asset Renewals,Terminal,Common systems,1.2.24 Baggage system renewal C,Terminal Systems,Baggage Handling,Common terminal,1606,2037-06-30
+Minimal capex,2036-07-01,Asset Renewals,Terminal,Common systems,1.2.24 Baggage system renewal C,Terminal Systems,Baggage Handling,Common terminal,5354,2037-06-30
+Minimal capex,2036-07-01,Asset Renewals,Terminal,Common systems,1.2.25 Screening equipment renewal C,Terminal Systems,Security Screening,Common terminal,4250,2037-06-30
+Minimal capex,2035-07-01,Asset Renewals,Terminal,Common systems,1.2.26 Lift and escalator renewal C,Terminal Systems,Lifts & Escalators,Common terminal,1110,2036-06-30
+Minimal capex,2027-07-01,Asset Renewals,Terminal,Building services,1.2.27 HVAC renewal C,Vehicles & Plant,Plant & Equipment,Common terminal,2700,2028-06-30
+Minimal capex,2034-07-01,Asset Renewals,Landside,Roading,1.3.05 Car park resurfacing C,Landside,Car Parking & Roading,Commercial,3440,2035-06-30
+Minimal capex,2035-07-01,Asset Renewals,Landside,Utilities,1.3.06 Utility network renewal C,Landside,Utilities,Common terminal,2030,2036-06-30
+Minimal capex,2031-07-01,Asset Renewals,Corporate,Technology,1.4.05 Corporate systems upgrade C,Other,Intangible,Corporate,1720,2032-06-30
+Minimal capex,2026-07-01,Asset Renewals,Corporate,Technology,1.4.06 Workplace technology refresh C,Buildings,Office Equipment,Corporate,520,2027-06-30
+Minimal capex,2036-07-01,Asset Renewals,Airfield,Pavements,1.1.22 Runway reseal D,Airfield,Reseals,Airfield,7560,2037-06-30
+Minimal capex,2034-07-01,Asset Renewals,Airfield,Pavements,1.1.23 Taxiway rehabilitation D,Airfield,Taxiways & Aprons,Airfield,2121,2036-06-30
+Minimal capex,2035-07-01,Asset Renewals,Airfield,Pavements,1.1.23 Taxiway rehabilitation D,Airfield,Taxiways & Aprons,Airfield,7069,2036-06-30
+Minimal capex,2029-07-01,Asset Renewals,Airfield,Pavements,1.1.24 Apron panel replacement D,Airfield,Taxiways & Aprons,Airfield,5640,2030-06-30
+Minimal capex,2034-07-01,Asset Renewals,Airfield,Lighting,1.1.25 Airfield lighting renewal D,Airfield,Lighting,Airfield,3920,2035-06-30
+Minimal capex,2031-07-01,Asset Renewals,Airfield,Navigation,1.1.26 Navigation aid renewal D,Airfield,Navigation Aids,Airfield,2540,2032-06-30
+Minimal capex,2036-07-01,Asset Renewals,Airfield,Vehicles,1.1.27 Fire appliance replacement D,Vehicles & Plant,Crash Fire Services,Airfield,1950,2037-06-30
+Minimal capex,2026-07-01,Asset Renewals,Airfield,Vehicles,1.1.28 Airside plant replacement D,Vehicles & Plant,Plant & Equipment,Airfield,2150,2027-06-30
+Minimal capex,2033-07-01,Asset Renewals,Terminal,International,1.2.28 International gate refurbishment D,Buildings,Furniture & Fittings,International terminal,1070,2034-06-30
+Minimal capex,2032-07-01,Asset Renewals,Terminal,International,1.2.29 Airbridge refurbishment D,Terminal Systems,Airbridges,International terminal,2000,2033-06-30
+Minimal capex,2027-07-01,Asset Renewals,Terminal,Domestic,1.2.30 Domestic gate refurbishment D,Buildings,Furniture & Fittings,Domestic terminal,1540,2028-06-30
+Minimal capex,2033-07-01,Asset Renewals,Terminal,Domestic,1.2.31 Domestic roof renewal D,Buildings,Buildings,Domestic terminal,2560,2034-06-30
+Minimal capex,2036-07-01,Asset Renewals,Terminal,Regional,1.2.32 Regional lounge refresh D,Buildings,Furniture & Fittings,Regional terminal,770,2037-06-30
+Minimal capex,2029-07-01,Asset Renewals,Terminal,Common systems,1.2.33 Baggage system renewal D,Terminal Systems,Baggage Handling,Common terminal,662,2031-06-30
+Minimal capex,2030-07-01,Asset Renewals,Terminal,Common systems,1.2.33 Baggage system renewal D,Terminal Systems,Baggage Handling,Common terminal,2208,2031-06-30
+Minimal capex,2034-07-01,Asset Renewals,Terminal,Common systems,1.2.34 Screening equipment renewal D,Terminal Systems,Security Screening,Common terminal,2460,2035-06-30
+Minimal capex,2032-07-01,Asset Renewals,Terminal,Common systems,1.2.35 Lift and escalator renewal D,Terminal Systems,Lifts & Escalators,Common terminal,1280,2033-06-30
+Minimal capex,2033-07-01,Asset Renewals,Terminal,Building services,1.2.36 HVAC renewal D,Vehicles & Plant,Plant & Equipment,Common terminal,1070,2034-06-30
+Minimal capex,2035-07-01,Asset Renewals,Landside,Roading,1.3.07 Car park resurfacing D,Landside,Car Parking & Roading,Commercial,2940,2036-06-30
+Minimal capex,2034-07-01,Asset Renewals,Landside,Utilities,1.3.08 Utility network renewal D,Landside,Utilities,Common terminal,2580,2035-06-30
+Minimal capex,2029-07-01,Asset Renewals,Corporate,Technology,1.4.07 Corporate systems upgrade D,Other,Intangible,Corporate,1280,2030-06-30
+Minimal capex,2032-07-01,Asset Renewals,Corporate,Technology,1.4.08 Workplace technology refresh D,Buildings,Office Equipment,Corporate,550,2033-06-30
+Minimal capex,2029-07-01,Asset Renewals,Airfield,Pavements,1.1.29 Runway reseal E,Airfield,Reseals,Airfield,8330,2030-06-30
+Minimal capex,2035-07-01,Asset Renewals,Airfield,Pavements,1.1.30 Taxiway rehabilitation E,Airfield,Taxiways & Aprons,Airfield,882,2037-06-30
+Minimal capex,2036-07-01,Asset Renewals,Airfield,Pavements,1.1.30 Taxiway rehabilitation E,Airfield,Taxiways & Aprons,Airfield,2938,2037-06-30
+Minimal capex,2029-07-01,Asset Renewals,Airfield,Pavements,1.1.31 Apron panel replacement E,Airfield,Taxiways & Aprons,Airfield,2710,2030-06-30
+Minimal capex,2033-07-01,Asset Renewals,Airfield,Lighting,1.1.32 Airfield lighting renewal E,Airfield,Lighting,Airfield,4700,2034-06-30
+Minimal capex,2033-07-01,Asset Renewals,Airfield,Navigation,1.1.33 Navigation aid renewal E,Airfield,Navigation Aids,Airfield,3400,2034-06-30
+Minimal capex,2030-07-01,Asset Renewals,Airfield,Vehicles,1.1.34 Fire appliance replacement E,Vehicles & Plant,Crash Fire Services,Airfield,1200,2031-06-30
+Minimal capex,2027-07-01,Asset Renewals,Airfield,Vehicles,1.1.35 Airside plant replacement E,Vehicles & Plant,Plant & Equipment,Airfield,2230,2028-06-30
+Minimal capex,2031-07-01,Asset Renewals,Terminal,International,1.2.37 International gate refurbishment E,Buildings,Furniture & Fittings,International terminal,2250,2032-06-30
+Minimal capex,2035-07-01,Asset Renewals,Terminal,International,1.2.38 Airbridge refurbishment E,Terminal Systems,Airbridges,International terminal,960,2036-06-30
+Minimal capex,2029-07-01,Asset Renewals,Terminal,Domestic,1.2.39 Domestic gate refurbishment E,Buildings,Furniture & Fittings,Domestic terminal,1400,2030-06-30
+Minimal capex,2036-07-01,Asset Renewals,Terminal,Domestic,1.2.40 Domestic roof renewal E,Buildings,Buildings,Domestic terminal,3960,2037-06-30
+Minimal capex,2034-07-01,Asset Renewals,Terminal,Regional,1.2.41 Regional lounge refresh E,Buildings,Furniture & Fittings,Regional terminal,860,2035-06-30
+Minimal capex,2027-07-01,Asset Renewals,Terminal,Common systems,1.2.42 Baggage system renewal E,Terminal Systems,Baggage Handling,Common terminal,1899,2029-06-30
+Minimal capex,2028-07-01,Asset Renewals,Terminal,Common systems,1.2.42 Baggage system renewal E,Terminal Systems,Baggage Handling,Common terminal,6331,2029-06-30
+Minimal capex,2028-07-01,Asset Renewals,Terminal,Common systems,1.2.43 Screening equipment renewal E,Terminal Systems,Security Screening,Common terminal,3070,2029-06-30
+Minimal capex,2035-07-01,Asset Renewals,Terminal,Common systems,1.2.44 Lift and escalator renewal E,Terminal Systems,Lifts & Escalators,Common terminal,680,2036-06-30
+Minimal capex,2029-07-01,Asset Renewals,Terminal,Building services,1.2.45 HVAC renewal E,Vehicles & Plant,Plant & Equipment,Common terminal,860,2030-06-30
+Minimal capex,2031-07-01,Asset Renewals,Landside,Roading,1.3.09 Car park resurfacing E,Landside,Car Parking & Roading,Commercial,1720,2032-06-30
+Minimal capex,2030-07-01,Asset Renewals,Landside,Utilities,1.3.10 Utility network renewal E,Landside,Utilities,Common terminal,4690,2031-06-30
+Minimal capex,2032-07-01,Asset Renewals,Corporate,Technology,1.4.09 Corporate systems upgrade E,Other,Intangible,Corporate,2750,2033-06-30
+Minimal capex,2032-07-01,Asset Renewals,Corporate,Technology,1.4.10 Workplace technology refresh E,Buildings,Office Equipment,Corporate,720,2033-06-30
+Minimal capex,2033-07-01,Asset Renewals,Airfield,Pavements,1.1.36 Runway reseal F,Airfield,Reseals,Airfield,4000,2034-06-30
+Minimal capex,2029-07-01,Asset Renewals,Airfield,Pavements,1.1.37 Taxiway rehabilitation F,Airfield,Taxiways & Aprons,Airfield,1327,2031-06-30
+Minimal capex,2030-07-01,Asset Renewals,Airfield,Pavements,1.1.37 Taxiway rehabilitation F,Airfield,Taxiways & Aprons,Airfield,4423,2031-06-30
+Minimal capex,2033-07-01,Asset Renewals,Airfield,Pavements,1.1.38 Apron panel replacement F,Airfield,Taxiways & Aprons,Airfield,2560,2034-06-30
+Minimal capex,2028-07-01,Asset Renewals,Airfield,Lighting,1.1.39 Airfield lighting renewal F,Airfield,Lighting,Airfield,3900,2029-06-30
+Minimal capex,2034-07-01,Asset Renewals,Airfield,Navigation,1.1.40 Navigation aid renewal F,Airfield,Navigation Aids,Airfield,880,2035-06-30
+Minimal capex,2029-07-01,Asset Renewals,Airfield,Vehicles,1.1.41 Fire appliance replacement F,Vehicles & Plant,Crash Fire Services,Airfield,1970,2030-06-30
+Minimal capex,2036-07-01,Asset Renewals,Airfield,Vehicles,1.1.42 Airside plant replacement F,Vehicles & Plant,Plant & Equipment,Airfield,940,2037-06-30
+Minimal capex,2032-07-01,Asset Renewals,Terminal,International,1.2.46 International gate refurbishment F,Buildings,Furniture & Fittings,International terminal,1580,2033-06-30
+Minimal capex,2027-07-01,Aeronautical Development,Airfield,Apron,2.1.01 Remote stands,Airfield,Taxiways & Aprons,Airfield,8769,2029-06-30
+Minimal capex,2028-07-01,Aeronautical Development,Airfield,Apron,2.1.01 Remote stands,Airfield,Taxiways & Aprons,Airfield,29231,2029-06-30
+Minimal capex,2029-07-01,Aeronautical Development,Airfield,Taxiway,2.1.02 Rapid exit taxiway,Airfield,Taxiways & Aprons,Airfield,16000,2030-06-30
+Minimal capex,2027-07-01,Aeronautical Development,Terminal,International,2.2.01 Border processing upgrade,Buildings,Buildings,International terminal,5538,2029-06-30
+Minimal capex,2028-07-01,Aeronautical Development,Terminal,International,2.2.01 Border processing upgrade,Buildings,Buildings,International terminal,18462,2029-06-30
+Minimal capex,2027-07-01,Aeronautical Development,Terminal,International,2.2.01 Border processing upgrade,Terminal Systems,Security Screening,Common terminal,1385,2029-06-30
+Minimal capex,2028-07-01,Aeronautical Development,Terminal,International,2.2.01 Border processing upgrade,Terminal Systems,Security Screening,Common terminal,4615,2029-06-30
+Minimal capex,2028-07-01,Aeronautical Development,Terminal,Domestic,2.2.02 Domestic security consolidation,Terminal Systems,Security Screening,Common terminal,9000,2029-06-30
+Minimal capex,2028-07-01,Property Development,Commercial,Property,3.5.01 Freight terminal extension,Buildings,Buildings,Commercial,6462,2030-06-30
+Minimal capex,2029-07-01,Property Development,Commercial,Property,3.5.01 Freight terminal extension,Buildings,Buildings,Commercial,21538,2030-06-30
+Minimal capex,2027-07-01,Aeronautical Development,Airfield,Apron,2.1.01 Remote stands,Airfield,Taxiways & Aprons,Airfield,-438,2029-06-30
+Major redevelopment,2028-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.01 Integrated terminal stage 1 (domestic move),Buildings,Buildings,Domestic terminal,38182,2032-06-30
+Major redevelopment,2029-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.01 Integrated terminal stage 1 (domestic move),Buildings,Buildings,Domestic terminal,127273,2032-06-30
+Major redevelopment,2030-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.01 Integrated terminal stage 1 (domestic move),Buildings,Buildings,Domestic terminal,127273,2032-06-30
+Major redevelopment,2031-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.01 Integrated terminal stage 1 (domestic move),Buildings,Buildings,Domestic terminal,127272,2032-06-30
+Major redevelopment,2028-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.01 Integrated terminal stage 1 (domestic move),Buildings,Furniture & Fittings,Domestic terminal,3455,2032-06-30
+Major redevelopment,2029-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.01 Integrated terminal stage 1 (domestic move),Buildings,Furniture & Fittings,Domestic terminal,11515,2032-06-30
+Major redevelopment,2030-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.01 Integrated terminal stage 1 (domestic move),Buildings,Furniture & Fittings,Domestic terminal,11515,2032-06-30
+Major redevelopment,2031-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.01 Integrated terminal stage 1 (domestic move),Buildings,Furniture & Fittings,Domestic terminal,11515,2032-06-30
+Major redevelopment,2028-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.01 Integrated terminal stage 1 (domestic move),Terminal Systems,Airbridges,Domestic terminal,2182,2032-06-30
+Major redevelopment,2029-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.01 Integrated terminal stage 1 (domestic move),Terminal Systems,Airbridges,Domestic terminal,7273,2032-06-30
+Major redevelopment,2030-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.01 Integrated terminal stage 1 (domestic move),Terminal Systems,Airbridges,Domestic terminal,7273,2032-06-30
+Major redevelopment,2031-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.01 Integrated terminal stage 1 (domestic move),Terminal Systems,Airbridges,Domestic terminal,7272,2032-06-30
+Major redevelopment,2028-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.01 Integrated terminal stage 1 (domestic move),Terminal Systems,Lifts & Escalators,Common terminal,1636,2032-06-30
+Major redevelopment,2029-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.01 Integrated terminal stage 1 (domestic move),Terminal Systems,Lifts & Escalators,Common terminal,5455,2032-06-30
+Major redevelopment,2030-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.01 Integrated terminal stage 1 (domestic move),Terminal Systems,Lifts & Escalators,Common terminal,5455,2032-06-30
+Major redevelopment,2031-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.01 Integrated terminal stage 1 (domestic move),Terminal Systems,Lifts & Escalators,Common terminal,5454,2032-06-30
+Major redevelopment,2031-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.02 Integrated terminal stage 2 (regional move),Buildings,Buildings,Regional terminal,15652,2034-06-30
+Major redevelopment,2032-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.02 Integrated terminal stage 2 (regional move),Buildings,Buildings,Regional terminal,52174,2034-06-30
+Major redevelopment,2033-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.02 Integrated terminal stage 2 (regional move),Buildings,Buildings,Regional terminal,52174,2034-06-30
+Major redevelopment,2031-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.02 Integrated terminal stage 2 (regional move),Buildings,Furniture & Fittings,Regional terminal,1174,2034-06-30
+Major redevelopment,2032-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.02 Integrated terminal stage 2 (regional move),Buildings,Furniture & Fittings,Regional terminal,3913,2034-06-30
+Major redevelopment,2033-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.02 Integrated terminal stage 2 (regional move),Buildings,Furniture & Fittings,Regional terminal,3913,2034-06-30
+Major redevelopment,2032-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.03 Integrated terminal stage 3 (central processor),Buildings,Buildings,Common terminal,28182,2036-06-30
+Major redevelopment,2033-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.03 Integrated terminal stage 3 (central processor),Buildings,Buildings,Common terminal,93939,2036-06-30
+Major redevelopment,2034-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.03 Integrated terminal stage 3 (central processor),Buildings,Buildings,Common terminal,93939,2036-06-30
+Major redevelopment,2035-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.03 Integrated terminal stage 3 (central processor),Buildings,Buildings,Common terminal,93940,2036-06-30
+Major redevelopment,2032-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.03 Integrated terminal stage 3 (central processor),Vehicles & Plant,Plant & Equipment,Common terminal,4091,2036-06-30
+Major redevelopment,2033-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.03 Integrated terminal stage 3 (central processor),Vehicles & Plant,Plant & Equipment,Common terminal,13636,2036-06-30
+Major redevelopment,2034-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.03 Integrated terminal stage 3 (central processor),Vehicles & Plant,Plant & Equipment,Common terminal,13636,2036-06-30
+Major redevelopment,2035-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.03 Integrated terminal stage 3 (central processor),Vehicles & Plant,Plant & Equipment,Common terminal,13637,2036-06-30
+Major redevelopment,2029-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.04 Integrated baggage system,Terminal Systems,Baggage Handling,Common terminal,15000,2033-06-30
+Major redevelopment,2030-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.04 Integrated baggage system,Terminal Systems,Baggage Handling,Common terminal,50000,2033-06-30
+Major redevelopment,2031-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.04 Integrated baggage system,Terminal Systems,Baggage Handling,Common terminal,50000,2033-06-30
+Major redevelopment,2032-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.04 Integrated baggage system,Terminal Systems,Baggage Handling,Common terminal,50000,2033-06-30
+Major redevelopment,2030-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.05 Central screening,Terminal Systems,Security Screening,Common terminal,9692,2032-06-30
+Major redevelopment,2031-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.05 Central screening,Terminal Systems,Security Screening,Common terminal,32308,2032-06-30
+Major redevelopment,2032-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.06 Old domestic terminal demolition,Land,Land Improvements,Domestic terminal,14000,2033-06-30
+Major redevelopment,2027-07-01,Integrated Terminal Programme,Terminal,Pier C,4.2.07 Pier C building,Buildings,Buildings,International terminal,33913,2030-06-30
+Major redevelopment,2028-07-01,Integrated Terminal Programme,Terminal,Pier C,4.2.07 Pier C building,Buildings,Buildings,International terminal,113043,2030-06-30
+Major redevelopment,2029-07-01,Integrated Terminal Programme,Terminal,Pier C,4.2.07 Pier C building,Buildings,Buildings,International terminal,113044,2030-06-30
+Major redevelopment,2027-07-01,Integrated Terminal Programme,Terminal,Pier C,4.2.07 Pier C building,Buildings,Furniture & Fittings,International terminal,2870,2030-06-30
+Major redevelopment,2028-07-01,Integrated Terminal Programme,Terminal,Pier C,4.2.07 Pier C building,Buildings,Furniture & Fittings,International terminal,9565,2030-06-30
+Major redevelopment,2029-07-01,Integrated Terminal Programme,Terminal,Pier C,4.2.07 Pier C building,Buildings,Furniture & Fittings,International terminal,9565,2030-06-30
+Major redevelopment,2029-07-01,Integrated Terminal Programme,Terminal,Pier C,4.2.08 Pier C airbridges,Terminal Systems,Airbridges,International terminal,28000,2030-06-30
+Major redevelopment,2029-07-01,Integrated Terminal Programme,Terminal,Technology,4.2.09 Common-use passenger processing,Other,Intangible,Common terminal,6000,2031-06-30
+Major redevelopment,2030-07-01,Integrated Terminal Programme,Terminal,Technology,4.2.09 Common-use passenger processing,Other,Intangible,Common terminal,20000,2031-06-30
+Major redevelopment,2027-07-01,Integrated Terminal Programme,Airfield,Pier C,4.1.01 Pier C apron,Airfield,Taxiways & Aprons,Airfield,33462,2029-06-30
+Major redevelopment,2028-07-01,Integrated Terminal Programme,Airfield,Pier C,4.1.01 Pier C apron,Airfield,Taxiways & Aprons,Airfield,111538,2029-06-30
+Major redevelopment,2027-07-01,Integrated Terminal Programme,Airfield,Pier C,4.1.01 Pier C apron,Airfield,Lighting,Airfield,2077,2029-06-30
+Major redevelopment,2028-07-01,Integrated Terminal Programme,Airfield,Pier C,4.1.01 Pier C apron,Airfield,Lighting,Airfield,6923,2029-06-30
+Major redevelopment,2030-07-01,Integrated Terminal Programme,Airfield,Second runway,4.1.02 Second runway enabling earthworks,Land,Land Improvements,Airfield,23478,2033-06-30
+Major redevelopment,2031-07-01,Integrated Terminal Programme,Airfield,Second runway,4.1.02 Second runway enabling earthworks,Land,Land Improvements,Airfield,78261,2033-06-30
+Major redevelopment,2032-07-01,Integrated Terminal Programme,Airfield,Second runway,4.1.02 Second runway enabling earthworks,Land,Land Improvements,Airfield,78261,2033-06-30
+Major redevelopment,2033-07-01,Integrated Terminal Programme,Airfield,Second runway,4.1.03 Second runway pavement,Airfield,Runway,Airfield,54783,2036-06-30
+Major redevelopment,2034-07-01,Integrated Terminal Programme,Airfield,Second runway,4.1.03 Second runway pavement,Airfield,Runway,Airfield,182609,2036-06-30
+Major redevelopment,2035-07-01,Integrated Terminal Programme,Airfield,Second runway,4.1.03 Second runway pavement,Airfield,Runway,Airfield,182608,2036-06-30
+Major redevelopment,2033-07-01,Integrated Terminal Programme,Airfield,Second runway,4.1.03 Second runway pavement,Airfield,Lighting,Airfield,3391,2036-06-30
+Major redevelopment,2034-07-01,Integrated Terminal Programme,Airfield,Second runway,4.1.03 Second runway pavement,Airfield,Lighting,Airfield,11304,2036-06-30
+Major redevelopment,2035-07-01,Integrated Terminal Programme,Airfield,Second runway,4.1.03 Second runway pavement,Airfield,Lighting,Airfield,11305,2036-06-30
+Major redevelopment,2033-07-01,Integrated Terminal Programme,Airfield,Second runway,4.1.03 Second runway pavement,Airfield,Navigation Aids,Airfield,2348,2036-06-30
+Major redevelopment,2034-07-01,Integrated Terminal Programme,Airfield,Second runway,4.1.03 Second runway pavement,Airfield,Navigation Aids,Airfield,7826,2036-06-30
+Major redevelopment,2035-07-01,Integrated Terminal Programme,Airfield,Second runway,4.1.03 Second runway pavement,Airfield,Navigation Aids,Airfield,7826,2036-06-30
+Major redevelopment,2029-07-01,Integrated Terminal Programme,Airfield,Taxiway,4.1.04 Northern taxiway system,Airfield,Taxiways & Aprons,Airfield,15652,2032-06-30
+Major redevelopment,2030-07-01,Integrated Terminal Programme,Airfield,Taxiway,4.1.04 Northern taxiway system,Airfield,Taxiways & Aprons,Airfield,52174,2032-06-30
+Major redevelopment,2031-07-01,Integrated Terminal Programme,Airfield,Taxiway,4.1.04 Northern taxiway system,Airfield,Taxiways & Aprons,Airfield,52174,2032-06-30
+Major redevelopment,2030-07-01,Integrated Terminal Programme,Airfield,Apron,4.1.05 Domestic apron reconfiguration,Airfield,Taxiways & Aprons,Airfield,14769,2032-06-30
+Major redevelopment,2031-07-01,Integrated Terminal Programme,Airfield,Apron,4.1.05 Domestic apron reconfiguration,Airfield,Taxiways & Aprons,Airfield,49231,2032-06-30
+Major redevelopment,2031-07-01,Integrated Terminal Programme,Airfield,Apron,4.1.06 Cargo apron expansion,Airfield,Taxiways & Aprons,Airfield,12000,2033-06-30
+Major redevelopment,2032-07-01,Integrated Terminal Programme,Airfield,Apron,4.1.06 Cargo apron expansion,Airfield,Taxiways & Aprons,Airfield,40000,2033-06-30
+Major redevelopment,2032-07-01,Integrated Terminal Programme,Airfield,Fire service,4.1.07 Second fire station,Buildings,Buildings,Airfield,6000,2034-06-30
+Major redevelopment,2033-07-01,Integrated Terminal Programme,Airfield,Fire service,4.1.07 Second fire station,Buildings,Buildings,Airfield,20000,2034-06-30
+Major redevelopment,2032-07-01,Integrated Terminal Programme,Airfield,Fire service,4.1.07 Second fire station,Vehicles & Plant,Crash Fire Services,Airfield,1385,2034-06-30
+Major redevelopment,2033-07-01,Integrated Terminal Programme,Airfield,Fire service,4.1.07 Second fire station,Vehicles & Plant,Crash Fire Services,Airfield,4615,2034-06-30
+Major redevelopment,2028-07-01,Integrated Terminal Programme,Airfield,Utilities,4.1.08 Fuel hydrant extension,Landside,Utilities,Airfield,7846,2030-06-30
+Major redevelopment,2029-07-01,Integrated Terminal Programme,Airfield,Utilities,4.1.08 Fuel hydrant extension,Landside,Utilities,Airfield,26154,2030-06-30
+Major redevelopment,2028-07-01,Integrated Terminal Programme,Landside,Roading,4.3.01 Terminal forecourt and roading,Landside,Car Parking & Roading,Common terminal,11478,2031-06-30
+Major redevelopment,2029-07-01,Integrated Terminal Programme,Landside,Roading,4.3.01 Terminal forecourt and roading,Landside,Car Parking & Roading,Common terminal,38261,2031-06-30
+Major redevelopment,2030-07-01,Integrated Terminal Programme,Landside,Roading,4.3.01 Terminal forecourt and roading,Landside,Car Parking & Roading,Common terminal,38261,2031-06-30
+Major redevelopment,2027-07-01,Integrated Terminal Programme,Landside,Utilities,4.3.02 Utilities upgrade for integrated terminal,Landside,Utilities,Common terminal,9391,2030-06-30
+Major redevelopment,2028-07-01,Integrated Terminal Programme,Landside,Utilities,4.3.02 Utilities upgrade for integrated terminal,Landside,Utilities,Common terminal,31304,2030-06-30
+Major redevelopment,2029-07-01,Integrated Terminal Programme,Landside,Utilities,4.3.02 Utilities upgrade for integrated terminal,Landside,Utilities,Common terminal,31305,2030-06-30
+Major redevelopment,2030-07-01,Integrated Terminal Programme,Landside,Transport,4.3.03 Transport hub,Landside,Car Parking & Roading,Commercial,18261,2033-06-30
+Major redevelopment,2031-07-01,Integrated Terminal Programme,Landside,Transport,4.3.03 Transport hub,Landside,Car Parking & Roading,Commercial,60870,2033-06-30
+Major redevelopment,2032-07-01,Integrated Terminal Programme,Landside,Transport,4.3.03 Transport hub,Landside,Car Parking & Roading,Commercial,60869,2033-06-30
+Major redevelopment,2029-07-01,Integrated Terminal Programme,Corporate,Technology,4.4.01 Airport operations centre,Buildings,Buildings,Corporate,7385,2031-06-30
+Major redevelopment,2030-07-01,Integrated Terminal Programme,Corporate,Technology,4.4.01 Airport operations centre,Buildings,Buildings,Corporate,24615,2031-06-30
+Major redevelopment,2029-07-01,Integrated Terminal Programme,Corporate,Technology,4.4.01 Airport operations centre,Buildings,Office Equipment,Corporate,1385,2031-06-30
+Major redevelopment,2030-07-01,Integrated Terminal Programme,Corporate,Technology,4.4.01 Airport operations centre,Buildings,Office Equipment,Corporate,4615,2031-06-30
+Major redevelopment,2029-07-01,Integrated Terminal Programme,Commercial,Property,4.5.01 Multi-storey car park 2,Landside,Car Parking & Roading,Commercial,22154,2031-06-30
+Major redevelopment,2030-07-01,Integrated Terminal Programme,Commercial,Property,4.5.01 Multi-storey car park 2,Landside,Car Parking & Roading,Commercial,73846,2031-06-30
+Major redevelopment,2031-07-01,Integrated Terminal Programme,Commercial,Property,4.5.02 Hotel and office precinct enabling works,Land,Land Improvements,Commercial,8769,2033-06-30
+Major redevelopment,2032-07-01,Integrated Terminal Programme,Commercial,Property,4.5.02 Hotel and office precinct enabling works,Land,Land Improvements,Commercial,29231,2033-06-30
+Major redevelopment,2033-07-01,Integrated Terminal Programme,Commercial,Property,4.5.03 Freight precinct relocation,Buildings,Buildings,Commercial,14769,2035-06-30
+Major redevelopment,2034-07-01,Integrated Terminal Programme,Commercial,Property,4.5.03 Freight precinct relocation,Buildings,Buildings,Commercial,49231,2035-06-30
+Major redevelopment,2032-07-01,Asset Renewals,Terminal,Domestic,1.2.04 Domestic roof renewal,Buildings,Buildings,Domestic terminal,0,2033-06-30
+Major redevelopment,2030-07-01,Asset Renewals,Terminal,Domestic,1.2.12 Domestic gate refurbishment B,Buildings,Furniture & Fittings,Domestic terminal,0,2031-06-30
+Major redevelopment,2036-07-01,Asset Renewals,Terminal,Domestic,1.2.13 Domestic roof renewal B,Buildings,Buildings,Domestic terminal,0,2037-06-30
+Major redevelopment,2035-07-01,Asset Renewals,Terminal,Regional,1.2.14 Regional lounge refresh B,Buildings,Furniture & Fittings,Regional terminal,0,2036-06-30
+Major redevelopment,2032-07-01,Asset Renewals,Terminal,Regional,1.2.23 Regional lounge refresh C,Buildings,Furniture & Fittings,Regional terminal,0,2033-06-30
+Major redevelopment,2033-07-01,Asset Renewals,Terminal,Domestic,1.2.31 Domestic roof renewal D,Buildings,Buildings,Domestic terminal,0,2034-06-30
+Major redevelopment,2036-07-01,Asset Renewals,Terminal,Regional,1.2.32 Regional lounge refresh D,Buildings,Furniture & Fittings,Regional terminal,0,2037-06-30
+Major redevelopment,2036-07-01,Asset Renewals,Terminal,Domestic,1.2.40 Domestic roof renewal E,Buildings,Buildings,Domestic terminal,0,2037-06-30
+Major redevelopment,2034-07-01,Asset Renewals,Terminal,Regional,1.2.41 Regional lounge refresh E,Buildings,Furniture & Fittings,Regional terminal,0,2035-06-30
