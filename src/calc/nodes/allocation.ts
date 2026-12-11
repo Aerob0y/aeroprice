@@ -132,8 +132,18 @@ export function allocatedNode(dataset: string, source: string = inputNodeId(data
       const byStart = new Map<string, Table["rows"]>();
       for (const r of alloc.rows) {
         const key = JSON.stringify([r.Version ?? ANY_VERSION, r.FY, r.Pool]);
-        byStart.set(key, [...(byStart.get(key) ?? []), r]);
+        const list = byStart.get(key);
+        if (list) list.push(r);
+        else byStart.set(key, [r]);
       }
+      // Each share is read once as a Decimal, not once per cost row.
+      const shares = new Map<string, Decimal>();
+      const shareOf = (route: Table["rows"][number]) => {
+        const text = String(route.Share);
+        let d = shares.get(text);
+        if (!d) shares.set(text, (d = new Decimal(text)));
+        return d;
+      };
       const facts = costs.columns.filter((c) => c.role === "fact" && (c.type === "decimal" || c.type === "integer"));
       const keep = costs.columns.filter((c) => c.role !== "fact");
       const rows: Table["rows"] = [];
@@ -143,15 +153,21 @@ export function allocatedNode(dataset: string, source: string = inputNodeId(data
         // A pool with no allocator rows keeps its cost: it is its own end point.
         const own = pool ?? "(no pool)";
         const routesFor = found ?? [{ Share: "1", "End point": own, ...Object.fromEntries(steps.map((s, i) => [s.name, i === 0 ? own : null])) }];
+        // Each amount is read once as a Decimal and then spread along every route.
+        const amounts = facts.map((f) => {
+          const v = r[f.name];
+          return v === null || v === undefined ? null : new Decimal(String(v));
+        });
         for (const route of routesFor) {
           const out: Table["rows"][number] = {};
           for (const c of keep) out[c.name] = r[c.name] ?? null;
           out["End point"] = route["End point"] ?? null;
           for (const s of steps) out[s.name] = route[s.name] ?? null;
-          for (const f of facts) {
-            const v = r[f.name];
-            out[f.name] = v === null || v === undefined ? null : new Decimal(String(v)).times(String(route.Share)).toString();
-          }
+          const share = shareOf(route);
+          facts.forEach((f, i) => {
+            const v = amounts[i];
+            out[f.name] = v === null || v === undefined ? null : v.times(share).toString();
+          });
           rows.push(out);
         }
       }

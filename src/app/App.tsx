@@ -12,7 +12,7 @@ import { defaultSpec, Explorer } from "./components/Explorer.js";
 import { ParametersView } from "./components/ParametersView.js";
 import { ViewsTab } from "./components/Views.js";
 import { versionedDatasets } from "../graphing/bridge.js";
-import { BUNDLED_AIRPORTS, bundledAppState, southlakeAppState, southlakeCsvUrls, templateXlsxUrl } from "./southlake.js";
+import { BUNDLED_AIRPORTS, bundledAppState, bundledResults, southlakeAppState, southlakeCsvUrls, templateXlsxUrl } from "./southlake.js";
 import { tabSections } from "./tabs.js";
 import { fileMenuItems, LANDING_DEMOS, opensOnLanding, type FileAction } from "./fileMenu.js";
 import type { BundledAirport } from "./southlake.js";
@@ -44,7 +44,7 @@ export function App() {
   const { model, status } = useMemo(() => toModelState(state), [state]);
   const yearEndMonth = Number(state.settings.yearEndMonth) || undefined;
   const sourceNote = `aeroprice, ${state.name}, engine ${ENGINE_VERSION}`;
-  const { result, busy, runMixes } = useEngine(model);
+  const { result, busy, runMixes, seed } = useEngine(model);
   const versioned = useMemo(() => versionedDatasets(model.datasets), [model]);
 
   const apply = (e: Edit) => {
@@ -67,10 +67,16 @@ export function App() {
     setNotice(note ?? null);
     setTab(next);
   };
+  // A demo opens with its prebuilt results (UI-005), so it is not recalculated; without them it is calculated as usual.
+  const openDemo = async (id: BundledAirport) => {
+    const results = await bundledResults(id);
+    if (results) seed(results);
+    load(bundledAppState(id), "views");
+  };
   // The File menu (UI-004): every way to start, open or save a model.
   const fileAction = (a: FileAction) => {
     if (a.kind === "new") load(emptyState(), "data");
-    else if (a.kind === "demo") load(bundledAppState(a.id), "views");
+    else if (a.kind === "demo") void openDemo(a.id);
     else setDialog(a.kind);
   };
 

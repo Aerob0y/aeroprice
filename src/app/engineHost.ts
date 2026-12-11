@@ -12,6 +12,7 @@ import type { ModelState } from "../contracts/state.js";
 import type { Table } from "../contracts/table.js";
 import { emptyReport, Engine, type NodeEvent, type RunReport } from "../engine/engine.js";
 import { runMix } from "../engine/mix.js";
+import { decodeSnapshot, type SnapshotEntry } from "../engine/snapshot.js";
 
 /** Run the model (a newer run request stops an older one). */
 export interface RunRequest {
@@ -35,7 +36,16 @@ export interface MixRequest {
   nodes: string[];
 }
 
-export type WorkerRequest = RunRequest | MixRequest;
+/**
+ * Results calculated earlier (ENG-023), as snapshot bytes: the next run request reuses every node whose inputs
+ * are unchanged instead of running it. Send it before the run request of the model it belongs to.
+ */
+export interface SeedRequest {
+  type: "seed";
+  bytes: Uint8Array;
+}
+
+export type WorkerRequest = RunRequest | MixRequest | SeedRequest;
 
 /** One node is done in run `id`. `table` is absent when the node failed or was skipped. */
 export interface NodeMessage {
@@ -130,18 +140,32 @@ export function createEngineHost({ post, pause, now = () => performance.now() }:
     }
   }
 
+  // A seed being read; the next run waits for it, then puts its results in the engine's cache.
+  let seeding: Promise<SnapshotEntry[] | null> | null = null;
+
   return async function handle(req: WorkerRequest): Promise<void> {
     if (req.type === "mix") return handleMix(req);
+    if (req.type === "seed") {
+      // A snapshot that cannot be read is ignored: the model is simply calculated.
+      seeding = decodeSnapshot(req.bytes).catch(() => null);
+      return;
+    }
     const { id, model } = req;
     latest = id;
     const t0 = now();
     try {
+      const seed = seeding;
+      const entries = seed ? await seed : null;
+      // A newer request arrived while the seed was read: it takes the seed instead.
+      if (latest !== id) return;
+      if (seeding === seed) seeding = null;
       const nodes = modelNodes(model.datasets);
       const nextShape = JSON.stringify(nodes.map((n) => [n.id, n.version, n.reads]));
       if (!engine || nextShape !== shape) {
         engine = new Engine(nodes);
         shape = nextShape;
       }
+      if (entries) engine.seed(entries);
       const report = await engine.runAsync(model, {
         pause,
         cancelled: () => latest !== id,

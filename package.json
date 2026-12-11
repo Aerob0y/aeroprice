@@ -11,8 +11,9 @@
     "templates": "node scripts/make-templates.mjs",
     "demos": "node scripts/make-demos.mjs",
     "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview"
+    "build": "node scripts/demo-results.mjs && vite build",
+    "preview": "vite preview",
+    "demo-results": "node scripts/demo-results.mjs"
   },
   "dependencies": {
     "decimal.js": "^10.6.0",

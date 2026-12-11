@@ -11,6 +11,7 @@ import type { ModelState } from "../contracts/state.js";
 import { parseTable, type Table } from "../contracts/table.js";
 import { buildGraph, type Graph } from "./graph.js";
 import { hashValue } from "./sha256.js";
+import type { SnapshotEntry } from "./snapshot.js";
 
 export interface NodeResult {
   table: Table;
@@ -64,6 +65,10 @@ export interface AsyncRunOptions extends RunOptions {
 export class Engine {
   private readonly graph: Graph;
   private readonly cache = new Map<string, NodeResult>();
+  /** Frozen copies of datasets, by content hash, kept while that content is in the model. */
+  private copies = new Map<string, Table>();
+  /** The datasets of the run in progress: each hashed and copied once per run, not once per node (ENG-024). */
+  private runDatasets = new Map<Table, { table: Table; hash: string }>();
 
   constructor(nodes: readonly CalcNode[]) {
     this.graph = buildGraph(nodes);
@@ -106,6 +111,16 @@ export class Engine {
   /** Walk the nodes in order; yields before each node, which is where a run can be cancelled. */
   private *steps(state: ModelState, report: RunReport, onNode?: (event: NodeEvent) => void): Generator<void> {
     const failed = new Set<string>();
+    // Each run hashes the datasets afresh, so a table changed in place is still seen as changed.
+    this.runDatasets = new Map();
+    const before = this.copies;
+    this.copies = new Map();
+    for (const t of Object.values(state.datasets)) {
+      const hash = hashValue(t);
+      const table = before.get(hash) ?? this.copies.get(hash) ?? freezeTable(structuredClone(t));
+      this.copies.set(hash, table);
+      this.runDatasets.set(t, { table, hash });
+    }
     for (const id of this.graph.order) {
       yield;
       const node = this.graph.nodes.get(id)!;
@@ -135,10 +150,11 @@ export class Engine {
     const id = node.id;
     {
       const inputs = this.collectInputs(node, state);
+      // Datasets are represented by their content hashes (worked out once per run), node results by their output hashes.
       const inputHash = hashValue({
         id: node.id,
         version: node.version,
-        datasets: inputs.datasets,
+        datasets: Object.fromEntries(node.reads.datasets.map((d) => [d, this.dataset(state.datasets[d]!).hash])),
         settings: inputs.settings,
         nodes: Object.fromEntries(
           node.reads.nodes.map((n) => [n, this.cache.get(n)!.outputHash]),
@@ -149,7 +165,8 @@ export class Engine {
       if (status === "reused") {
         report.reused.push(id);
       } else {
-        const table = parseTable(node.run(inputs));
+        // The result is validated and frozen once, so later nodes can read it without copying.
+        const table = freezeTable(parseTable(node.run(inputs)));
         this.cache.set(id, { table, inputHash, outputHash: hashValue(table) });
         report.ran.push(id);
       }
@@ -163,9 +180,45 @@ export class Engine {
     }
   }
 
+  /**
+   * The cached results, in run order, for writing a snapshot (ENG-022). A node whose last run failed or was not
+   * reached has no entry.
+   */
+  snapshot(): SnapshotEntry[] {
+    const out: SnapshotEntry[] = [];
+    for (const id of this.graph.order) {
+      const r = this.cache.get(id);
+      if (r) out.push({ id, inputHash: r.inputHash, outputHash: r.outputHash, table: r.table });
+    }
+    return out;
+  }
+
+  /**
+   * Fill the cache from a snapshot (ENG-022). Entries for nodes this engine does not have are ignored. A seeded
+   * result is reused only when the node's input hash on the next run equals the one stored with it, exactly as a
+   * result from an earlier run would be; otherwise the node runs.
+   */
+  seed(entries: readonly SnapshotEntry[]): void {
+    for (const e of entries) {
+      if (!this.graph.nodes.has(e.id)) continue;
+      this.cache.set(e.id, { table: freezeTable(e.table), inputHash: e.inputHash, outputHash: e.outputHash });
+    }
+  }
+
   /** Whether a node has a current result. */
   has(id: string): boolean {
     return this.cache.has(id);
+  }
+
+  /** A dataset as nodes see it: a frozen copy, with its content hash. */
+  private dataset(t: Table): { table: Table; hash: string } {
+    let d = this.runDatasets.get(t);
+    if (!d) {
+      const hash = hashValue(t);
+      d = { table: this.copies.get(hash) ?? freezeTable(structuredClone(t)), hash };
+      this.runDatasets.set(t, d);
+    }
+    return d;
   }
 
   private collectInputs(node: CalcNode, state: ModelState): NodeInputs {
@@ -173,7 +226,7 @@ export class Engine {
     for (const d of node.reads.datasets) {
       const t = state.datasets[d];
       if (!t) throw new Error(`Node ${node.id} needs dataset ${d}, which is not loaded`);
-      datasets[d] = t;
+      datasets[d] = this.dataset(t).table;
     }
     const settings: NodeInputs["settings"] = {};
     for (const s of node.reads.settings) {
@@ -186,9 +239,11 @@ export class Engine {
       if (v !== undefined) (settings as Record<string, unknown>)[s] = v;
     }
     const nodes: Record<string, Table> = {};
+    // Cached results are frozen when stored.
     for (const n of node.reads.nodes) nodes[n] = this.cache.get(n)!.table;
-    // Frozen copies: a node cannot change its inputs.
-    return deepFreeze(structuredClone({ datasets, settings, nodes }));
+    // Frozen: a node cannot change its inputs (ENG-007). Dataset copies and results are frozen once and shared; the
+    // small settings object is copied for each node.
+    return Object.freeze({ datasets: Object.freeze(datasets), settings: deepFreeze(structuredClone(settings)), nodes: Object.freeze(nodes) });
   }
 }
 
@@ -196,8 +251,15 @@ export function emptyReport(): RunReport {
   return { ran: [], reused: [], outputHashes: {}, errors: {}, skipped: [], warnings: {} };
 }
 
+/** Freeze a table and everything in it. Rows hold only strings, numbers and nulls, so each row is frozen as it is. */
+function freezeTable(t: Table): Table {
+  for (const row of t.rows) Object.freeze(row);
+  Object.freeze(t.rows);
+  return deepFreeze(t);
+}
+
 function deepFreeze<T>(value: T): T {
-  if (value && typeof value === "object") {
+  if (value && typeof value === "object" && !Object.isFrozen(value)) {
     Object.values(value).forEach(deepFreeze);
     Object.freeze(value);
   }
