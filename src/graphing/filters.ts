@@ -100,6 +100,16 @@ export function yearRange(values: readonly string[], from: string, to: string): 
   return lo === 0 && hi === values.length - 1 ? null : values.slice(lo, hi + 1);
 }
 
+/**
+ * One year slider with two handles (GRA-022): move the first or last handle to a year's place in the list; a handle
+ * stops at the other one rather than passing it. Returns the new from and to.
+ */
+export function moveYearHandle(all: readonly string[], from: string, to: string, handle: "first" | "last", index: number): { from: string; to: string } {
+  const fi = Math.max(0, all.indexOf(from)), ti = Math.max(0, all.indexOf(to));
+  const i = Math.max(0, Math.min(all.length - 1, Math.round(index)));
+  return handle === "first" ? { from: all[Math.min(i, ti)]!, to } : { from, to: all[Math.max(i, fi)]! };
+}
+
 /** Tick or untick some values; every value ticked is stored as null (no filter). */
 export function setTicked(selected: readonly string[] | null | undefined, values: readonly string[], change: readonly string[], on: boolean): string[] | null {
   const cur = new Set(selected ?? values);
