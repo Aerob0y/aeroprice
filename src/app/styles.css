@@ -33,8 +33,6 @@ h2 { font-size: 16px; margin: 0 0 8px; }
 .tab-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 0 16px; }
 .tab-row.sub { background: var(--bg); border-top: 1px solid var(--line); }
 .tab-row.sub .tab { padding: 7px 10px; font-size: 13px; }
-.section-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--quiet); margin-right: 8px; }
-.tab.section .count { font-size: 11px; color: var(--quiet); font-weight: 400; margin-left: 2px; }
 .tab { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 10px 12px; color: var(--ink-2); white-space: nowrap; }
 .tab.active { border-bottom-color: var(--accent); color: var(--ink); font-weight: 600; }
 main { padding: 16px 20px; max-width: 1400px; }
@@ -194,3 +192,25 @@ table caption { text-align: left; color: var(--quiet); padding: 4px 8px; caption
 .landing { max-width: 640px; margin: 40px auto; }
 .landing h1 { font-size: 22px; margin: 0 0 6px; }
 .landing label { display: flex; flex-direction: column; gap: 6px; margin: 16px 0; font-weight: 600; }
+
+/* Story tabs (UI-STORY-001 to 004): version bar and Guided / Explore switch, step chips, the step's question, Back and Next. */
+button.brand { border: none; background: none; padding: 0; font-size: 16px; }
+.story-nav { margin-bottom: 12px; }
+.story-nav .row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.version-bar { margin: 0; }
+.switch { display: inline-flex; border: 1px solid var(--edge); border-radius: 6px; overflow: hidden; }
+.switch button { border: none; border-radius: 0; padding: 5px 14px; }
+.switch button.on { background: var(--accent-tint); color: var(--ink); font-weight: 600; }
+.steps { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.steps .chip { border: 1px solid var(--edge); color: var(--ink-2); }
+.story-question { font-size: 17px; margin: 8px 0 10px; }
+.story-actions { display: flex; gap: 12px; margin-bottom: 6px; }
+.story-next { display: flex; align-items: center; margin: 16px 0 8px; }
+.overview-card { margin: 18px 0 28px; }
+.overview-card > .row { display: flex; align-items: baseline; gap: 12px; }
+.tab .count { font-size: 11px; color: var(--quiet); font-weight: 400; }
+@media (max-width: 700px) {
+  .steps { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .story-next { position: sticky; bottom: 0; background: var(--bg); padding: 8px 0; }
+  .story-next button.primary { min-height: 44px; }
+}

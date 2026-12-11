@@ -98,8 +98,8 @@ Choices made where an issue left room for more than one reading. Each is listed 
 
 ## Key charts (catalogue views)
 
-The **Key charts** tab draws the named charts of the [catalogue](catalogue.md) as ready-made views on the engine's
-results. One version picker and one baseline picker at the top apply to every view; each view keeps Export CSV and
+The story tabs (UI-STORY-001) and Overview draw the named charts of the [catalogue](catalogue.md) as ready-made views
+on the engine's results, one per step. One version picker and one baseline picker at the top apply to every view; each view keeps Export CSV and
 Show numbers.
 
 How they are built:
