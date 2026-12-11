@@ -93,26 +93,26 @@ Open, for Michael:
 
 ## Issues
 
-Each new issue links back here. Priority follows the review's cross-cutting order.
+Each new issue links back here and names its row. All are labelled `ai:inbox` for Michael to sort. Priority follows the review's cross-cutting order.
 
-| # | Issue | Purpose (one each) | Leaves to | Helps |
-| --- | --- | --- | --- | --- |
-| 1 | Overview opens on a base case | Which version opens, the default comparison, period-start price change callout | #42 strip and sentences | CEO, CFO, airline |
-| 2 | Plain language and glossary | Remove internal names from what users read; define every term on hover | | Everyone |
-| 3 | Chart polish | Label collisions, clipping, axis units, nominal or real, revenue chart totals, empty legend entries | | CMO, CFO, analyst |
-| 4 | Checks step in the Prices story | Show CC-01 to CC-09 and return confirmation as a guided step | #4 schedules | ComCom, CFO, airline |
-| 5 | Sensitivities on price per passenger | WACC, CPI and traffic up and down as a tornado | #34 runs design | CFO, CEO |
-| 6 | Capex what-if panel | Shift, scale or remove projects as a temporary scenario | #34, #39 | PM, CEO |
-| 7 | Price effect per capex project | Ranked price per passenger added by each project or group | #39 whole plan | PM, CEO, airline |
-| 8 | Key charts as one pack file | Export the whole page as PowerPoint or PDF in order | #41 notes and layouts | Analyst, CMO |
-| 9 | Share files from the File menu | Make airline and published files, with a preview | | Airline, CMO, analyst |
-| 10 | Airline assumptions page | WACC build, asset base, opex growth and traffic in one place | #38 per-airline charges | Airline, ComCom |
-| 11 | Question log on charts | Questions against charts, exported as a consultation log | | Airline, ComCom |
-| 12 | Input control totals | Totals per dataset to tick off against source systems | | Accountant, CTO |
-| 13 | Drill-through to rows | From a chart value to result rows, then input rows | | Accountant, analyst |
-| 14 | Excel export of all results | One workbook, a sheet per result, with a contents sheet | | Accountant, CFO |
-| 15 | Large asset registers | Fix "Invalid string length" at about 3,700 lines | | CTO, everyone |
-| 16 | Finance view (scope first) | Revenue billed, cash flow, debt and credit metrics | | CFO |
-| 17 | Presentation mode | Airport logo and colours, no admin controls | #9 share files | CMO, airline |
-| 18 | Reasons on judgement settings | A reason per allocation rule, tilt, WACC choice and opex forecast | #4 schedules | ComCom, airline |
-| 19 | Phone view: easy to read over full detail | Simpler charts on phones: fewer series, bigger text, headline numbers first | Chart polish, Overview headline | CEO, airline, public |
+| Row | Issue | GitHub | Purpose (one each) | Leaves to | Helps |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Overview opens on a base case | #47 | Which version opens, the default comparison, period-start price change callout | #42 strip and sentences | CEO, CFO, airline |
+| 2 | Plain language and glossary | #48 | Remove internal names from what users read; define every term on hover | | Everyone |
+| 3 | Chart polish | #49 | Label collisions, clipping, axis units, nominal or real, revenue chart totals, empty legend entries | | CMO, CFO, analyst |
+| 4 | Checks step in the Prices story | #50 | Show CC-01 to CC-09 and return confirmation as a guided step | #4 schedules | ComCom, CFO, airline |
+| 5 | Sensitivities on price per passenger | #51 | WACC, CPI and traffic up and down as a tornado | #34 runs design | CFO, CEO |
+| 6 | Capex what-if panel | #52 | Shift, scale or remove projects as a temporary scenario | #34, #39 | PM, CEO |
+| 7 | Price effect per capex project | #53 | Ranked price per passenger added by each project or group | #39 whole plan | PM, CEO, airline |
+| 8 | Key charts as one pack file | #54 | Export the whole page as PowerPoint or PDF in order | #41 notes and layouts | Analyst, CMO |
+| 9 | Share files from the File menu | #55 | Make airline and published files, with a preview | | Airline, CMO, analyst |
+| 10 | Airline assumptions page | #56 | WACC build, asset base, opex growth and traffic in one place | #38 per-airline charges | Airline, ComCom |
+| 11 | Question log on charts | #57 | Questions against charts, exported as a consultation log | | Airline, ComCom |
+| 12 | Input control totals | #58 | Totals per dataset to tick off against source systems | | Accountant, CTO |
+| 13 | Drill-through to rows | #59 | From a chart value to result rows, then input rows | | Accountant, analyst |
+| 14 | Excel export of all results | #60 | One workbook, a sheet per result, with a contents sheet | | Accountant, CFO |
+| 15 | Large asset registers | #61 | Fix "Invalid string length" at about 3,700 lines | | CTO, everyone |
+| 16 | Finance view (scope first) | #62 | Revenue billed, cash flow, debt and credit metrics | | CFO |
+| 17 | Presentation mode | #63 | Airport logo and colours, no admin controls | #9 share files | CMO, airline |
+| 18 | Reasons on judgement settings | #64 | A reason per allocation rule, tilt, WACC choice and opex forecast | #4 schedules | ComCom, airline |
+| 19 | Phone view: easy to read over full detail | #65 | Simpler charts on phones: fewer series, bigger text, headline numbers first | Chart polish, Overview headline | CEO, airline, public |
