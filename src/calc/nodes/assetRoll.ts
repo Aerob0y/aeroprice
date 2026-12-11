@@ -274,7 +274,7 @@ export const assetRollNode: CalcNode = {
         { name: "Asset class", role: "dimension", type: "string" },
         { name: "Pool", role: "attribute", type: "string" },
         money("Closing"),
-        money("Opening"),
+        { ...money("Opening"), aggregation: { kind: "snapshot" as const, period: "FY" } },
         money("Additions"),
         money("Revaluation"),
         money("Depreciation"),

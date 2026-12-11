@@ -100,6 +100,8 @@ export function aggregate(table: Table, spec: ChartSpec, options: AggregateOptio
   }
   const measure = table.columns.find((c) => c.name === spec.measure);
   if (!measure || measure.role !== "fact") throw new Error(`Chart "${spec.title}": "${spec.measure}" is not a fact column`);
+  const rule = measure.aggregation ?? { kind: "sum" as const };
+  if (spec.cumulative && rule.kind !== "sum") throw new Error(`Chart "${spec.title}": ${spec.measure} cannot be accumulated across categories`);
   const { seriesColumn, drillFilters, levels } = drillState(table, spec);
   // Date columns read as financial years (GRA-014) wherever they are used: x axis, series or filter.
   const labellers = new Map<string, ReturnType<typeof cellLabel>>();
@@ -129,7 +131,7 @@ export function aggregate(table: Table, spec: ChartSpec, options: AggregateOptio
     versions: hasVersion ? [...new Set(table.rows.map((r) => label(r, VERSION, null)))].sort(naturalSort) : [],
   };
 
-  const sums = new Map<string, Map<string, Decimal>>();
+  const buckets = new Map<string, Map<string, Table["rows"]>>();
   const keys = new Map<string, { group: string; version: string | null }>();
   const cats = new Set<string>();
   for (const row of kept) {
@@ -139,27 +141,52 @@ export function aggregate(table: Table, spec: ChartSpec, options: AggregateOptio
     const key = JSON.stringify([group, version]);
     keys.set(key, { group, version });
     cats.add(x);
-    const bySeries = sums.get(key) ?? new Map<string, Decimal>();
-    bySeries.set(x, (bySeries.get(x) ?? new Decimal(0)).plus(new Decimal(row[spec.measure]!)));
-    sums.set(key, bySeries);
+    const bySeries = buckets.get(key) ?? new Map<string, Table["rows"]>();
+    const bucket = bySeries.get(x) ?? [];
+    bucket.push(row);
+    bySeries.set(x, bucket);
+    buckets.set(key, bySeries);
   }
+  const parts = (rows: Table["rows"]) => rule.kind === "ratio" ? {
+    numerator: rows.reduce((v, r) => v.plus(String(r[rule.numerator] ?? 0)), new Decimal(0)),
+    denominator: rows.reduce((v, r) => v.plus(String(r[rule.denominator] ?? 0)), new Decimal(0)),
+  } : null;
+  const value = (rows: Table["rows"]): string | null => {
+    if (!rows.length) return null;
+    if (rows.length === 1) return String(rows[0]![spec.measure]);
+    if (rule.kind === "none") return null;
+    if (rule.kind === "snapshot" && new Set(rows.map((r) => String(r[rule.period]))).size > 1) return null;
+    if (rule.kind === "ratio") {
+      const p = parts(rows)!;
+      return p.denominator.isZero() ? null : p.numerator.times(rule.scale).div(p.denominator).toString();
+    }
+    return rows.reduce((v, r) => v.plus(String(r[spec.measure])), new Decimal(0)).toString();
+  };
   // "All years" is not a year: when there are dated years too, it is kept off the axis (GRA-017).
   const undated = cats.has(ALL_YEARS) && cats.size > 1;
   if (undated) cats.delete(ALL_YEARS);
   const categories = [...cats].sort(naturalSort);
   const ordered = [...keys.entries()].sort(([, a], [, b]) => naturalSort(a.group, b.group) || naturalSort(a.version ?? "", b.version ?? ""));
-  const allYears = undated ? ordered.map(([key]) => sums.get(key)!.get(ALL_YEARS)?.toString() ?? null) : null;
+  const allYears = undated ? ordered.map(([key]) => value(buckets.get(key)!.get(ALL_YEARS) ?? [])) : null;
   const series = ordered
     .map(([key, { group, version }]) => ({
       name: version === null ? group : seriesColumn ? `${group} (${version})` : version,
-      values: (spec.cumulative ? runningTotal : (v: (string | null)[]) => v)(categories.map((c) => sums.get(key)!.get(c)?.toString() ?? null)),
+      values: (spec.cumulative ? runningTotal : (v: (string | null)[]) => v)(categories.map((c) => value(buckets.get(key)!.get(c) ?? []))),
+      ...(rule.kind === "ratio" ? { ratioParts: {
+        numerator: categories.map((c) => parts(buckets.get(key)!.get(c) ?? [])?.numerator.toString() ?? null),
+        denominator: categories.map((c) => parts(buckets.get(key)!.get(c) ?? [])?.denominator.toString() ?? null),
+        scale: rule.scale,
+      } } : {}),
       ...(version === null ? {} : { group, version }),
     }));
   const candidates = versionList.filter((v) => v !== baseline);
   const chosen = spec.filters[VERSION]?.find((v) => candidates.includes(v));
   const primary = chosen ?? (candidates.includes("Base") ? "Base" : (candidates[0] ?? versionList[0]!));
   const versions = byVersion ? { list: versionList, primary, ...(baseline && baseline !== primary && versionList.includes(baseline) ? { baseline } : {}) } : null;
-  return { categories, series, seriesColumn, versions, domain, unit, ...(spec.cumulative ? { cumulative: true } : {}), ...(allYears ? { allYears } : {}) };
+  const acrossCategories = rule.kind === "sum" || rule.kind === "ratio" || (rule.kind === "snapshot" && new Set(kept.map((r) => String(r[rule.period]))).size <= 1);
+  return { categories, series, seriesColumn, versions, domain, unit,
+    aggregation: { kind: rule.kind, acrossCategories, acrossSeries: rule.kind !== "none" },
+    ...(spec.cumulative ? { cumulative: true } : {}), ...(allYears ? { allYears } : {}) };
 }
 
 /** A running total, exact: an empty value after the first one carries the total so far; leading empties stay empty. */
@@ -201,6 +228,6 @@ export function toCsv(data: ChartData, xName: string): string {
   if (data.allYears) lines.push([ALL_YEARS, ...data.allYears.map((v) => v ?? "")].map(esc).join(","));
   data.categories.forEach((c, i) => lines.push([c, ...data.series.map((s) => s.values[i] ?? "")].map(esc).join(",")));
   // Rates and shares are never added up (GRA-017): no Total row.
-  if (data.series.length && !isRate(data.unit)) lines.push(["Total", ...totals(data).bySeries.map((v) => v ?? "")].map(esc).join(","));
+  if (data.series.length && !isRate(data.unit) && data.aggregation?.acrossCategories !== false) lines.push(["Total", ...totals(data).bySeries.map((v) => v ?? "")].map(esc).join(","));
   return lines.join("\n") + "\n";
 }

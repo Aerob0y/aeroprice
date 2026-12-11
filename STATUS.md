@@ -20,6 +20,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - [ ] 10. First full run of the four protocols; independent check against the existing engines
 
 ## Done recently
+- 2026-12-11: chart and CSV grouping now follows measure aggregation rules (issue #11)
 - 2026-12-11: signed audience share files, airline and published views (issue #7)
 - 2026-12-11: saved pricing scenario contract and mixed-run source metadata (issue #10)
 - 2026-12-11: confirmation now separates revenue recovery and return at selected timing (issue #9)

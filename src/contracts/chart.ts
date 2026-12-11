@@ -72,6 +72,8 @@ export interface ChartData {
   series: {
     name: string;
     values: (string | null)[];
+    /** Components of ratio values, aligned to categories for valid totals. */
+    ratioParts?: { numerator: (string | null)[]; denominator: (string | null)[]; scale: number };
     /** The series column's value (e.g. "Terminal") when the name also carries a version; same colour across versions. */
     group?: string;
     /** The version this series belongs to, when several versions are shown. */
@@ -91,6 +93,8 @@ export interface ChartData {
   domain?: { groups: string[]; versions: string[] };
   /** The unit of the values drawn (raw, e.g. "NZD000", "passengers", "$ per passenger"); null when unknown. */
   unit?: string | null;
+  /** Whether chart totals may cross the categories or series. */
+  aggregation?: { kind: "sum" | "none" | "snapshot" | "ratio"; acrossCategories: boolean; acrossSeries: boolean };
   /** True when every series is a running total along the categories. */
   cumulative?: boolean;
   /**
