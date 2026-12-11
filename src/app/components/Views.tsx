@@ -9,13 +9,13 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ChartData, ChartSpec } from "../../contracts/chart.js";
 import type { Table } from "../../contracts/table.js";
 import { aggregate, drillState, naturalSort, toCsv } from "../../graphing/aggregate.js";
-import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, pricesInYearSpec, yearEndMonthOf, type CapexTiming, capexMovedData, FALL, MOVED_THRESHOLD, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, assetClassSpec, assetClassTable, assetRollData, averagePriceSpec, buildingBlocksData, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, capexProjectsData, capexTotalData, labelFits, largestProjectsData, MAJOR_PROJECT, distinctValues, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX_REAL, periodStarts, pricedEndPoints, pricePathSpec, REQUIREMENT, type VersionPick } from "../../graphing/views.js";
+import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, pricesInYearSpec, yearEndMonthOf, type CapexTiming, capexMovedData, FALL, MOVED_THRESHOLD, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, assetClassSpec, assetClassTable, assetRollData, averagePriceSpec, buildingBlocksData, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, capexProjectsData, capexTotalData, labelFits, largestProjectsData, MAJOR_PROJECT, distinctValues, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX_REAL, periodCallouts, periodStarts, pricedEndPoints, pricePathSpec, REQUIREMENT, type VersionPick } from "../../graphing/views.js";
 import { Chart, OTHER_COLOUR, SERIES_COLOURS } from "./Chart.js";
 import { BACKGROUND_GREYS, INK, SERIES } from "../theme.js";
 import type { RunMix, MixedRun } from "../../contracts/run.js";
 import { averagePriceMeasure, BRIDGE_FALL, BRIDGE_RISE, BRIDGE_TOTAL, bridgeData, bridgeRuns, CAPEX_EFFECT, capexPaxData, capexPaxRuns, chargePriceMeasure, PASSENGER_EFFECT } from "../../graphing/bridge.js";
 import type { RunMixes } from "../useEngine.js";
-import type { ViewName } from "../story.js";
+import { defaultVersionPick, type ViewName } from "../story.js";
 import { ParametersView } from "./ParametersView.js";
 import { comparedVersions, comparisonYears, requirementBridgeData, sideBySide, TOTAL_REVENUE } from "../../graphing/scenarios.js";
 
@@ -52,19 +52,32 @@ export function withPeriodMarks(starts: { period: string; at: string }[]): Decor
   };
 }
 
-/** Data labels on the first year of each period, for the chosen (solid) series only. */
-export function withPeriodLabels(starts: { period: string; at: string }[], money: (v: number) => string): Decorate {
+/**
+ * Data labels on the first year of each period, for the chosen (solid) series only. Where `callouts` has lines for that
+ * year (the price change as the period starts, UI-BASE-002), the label is a boxed callout with them under the price.
+ */
+export function withPeriodLabels(starts: { period: string; at: string }[], money: (v: number) => string, callouts: { at: string; lines: string[] }[] = []): Decorate {
   const marks = withPeriodMarks(starts);
   return (option, data) => {
     const at = new Set(starts.map((s) => s.at));
+    const said = new Map(callouts.map((c) => [c.at, c.lines]));
     const primary = data.versions?.primary;
     const series = seriesList(marks(option, data)).map((s, i) => {
       const own = data.series[i];
       if (!own || (own.version !== undefined && own.version !== primary)) return s;
       const values = s.data as (number | null)[];
+      const label = (v: number, year: string) => {
+        const lines = said.get(year);
+        if (!lines) return { show: true, position: "top", formatter: () => money(v) };
+        return {
+          show: true, position: "top", distance: 8, align: "center", lineHeight: 15,
+          backgroundColor: "#ffffff", borderColor: INK.muted, borderWidth: 1, borderRadius: 3, padding: [4, 6],
+          formatter: () => [money(v), ...lines].join("\n"),
+        };
+      };
       return {
         ...s,
-        data: values.map((v, j) => (v !== null && at.has(data.categories[j]!) ? { value: v, label: { show: true, position: "top", formatter: () => money(v) } } : v)),
+        data: values.map((v, j) => (v !== null && (at.has(data.categories[j]!) || said.has(data.categories[j]!)) ? { value: v, label: label(v, data.categories[j]!) } : v)),
       };
     });
     return { ...option, series } as Option;
@@ -230,7 +243,8 @@ function AveragePrice({ results, pick }: { results: Results; pick: VersionPick }
   const table = results.average_price;
   const spec = useMemo(() => averagePriceSpec(pick), [pick]);
   const { data, error } = useAggregate(table, spec);
-  const decorate = useMemo(() => (table ? withPeriodLabels(periodStarts(table), dollars) : undefined), [table]);
+  const steps = results.period_steps;
+  const decorate = useMemo(() => (table ? withPeriodLabels(periodStarts(table), dollars, periodCallouts(steps, pick.version)) : undefined), [table, steps, pick.version]);
   return (
     <ViewCard
       title="Average price per passenger"
@@ -239,7 +253,7 @@ function AveragePrice({ results, pick }: { results: Results; pick: VersionPick }
       type="line"
       unit="$ per passenger · passenger charges weighted by their passengers"
       decorate={decorate}
-      note="Revenue of all passenger charges over their passengers, by year."
+      note="Revenue of all passenger charges over their passengers, by year. Boxes show how prices move as each pricing period starts: the average, and the charge that moves most."
     />
   );
 }
@@ -1268,20 +1282,26 @@ function VersionBridge({ results, pick, kind }: { results: Results; pick: Versio
 
 // ---------------------------------------------------------------- The tab
 
-/** The version bar (UI-STORY-003): one version and one "compared with" version for every story step and Overview. */
-export function useVersionBar(results: Results): { pick: VersionPick; bar: ReactNode } {
+/**
+ * The version bar (UI-STORY-003): one version and one "compared with" version for every story step and Overview. It
+ * opens on the base case against the previous plan (UI-BASE-001), and again whenever another model (`modelKey`) loads.
+ */
+export function useVersionBar(results: Results, versionsTable?: Table, modelKey = ""): { pick: VersionPick; bar: ReactNode } {
   const versions = useMemo(() => {
     const t = results.prices ?? results.building_blocks ?? results["input:opex"];
     return t ? distinctValues(t, "Version") : [];
   }, [results]);
-  const [version, setVersion] = useState("Base");
-  const [baseline, setBaseline] = useState("");
-  const v = versions.includes(version) ? version : (versions[0] ?? version);
-  const pick = useMemo<VersionPick>(() => ({ version: v, baseline: baseline && baseline !== v ? baseline : null }), [v, baseline]);
+  const start = useMemo(() => defaultVersionPick(versionsTable, versions), [versionsTable, versions]);
+  // The reader's own choice, kept for the model it was made in; null for "None" as the compared-with version.
+  const [choice, setChoice] = useState<{ key: string; version?: string; baseline?: string | null }>({ key: modelKey });
+  const own = choice.key === modelKey ? choice : { key: modelKey };
+  const v = own.version !== undefined && versions.includes(own.version) ? own.version : start.version;
+  const b = own.baseline === undefined || (own.baseline !== null && !versions.includes(own.baseline)) ? start.baseline : own.baseline;
+  const pick = useMemo<VersionPick>(() => ({ version: v, baseline: b && b !== v ? b : null }), [v, b]);
   const bar = (
     <div className="controls version-bar">
-      <Pick label="Version" value={v} options={versions} onChange={setVersion} />
-      <Pick label="Compared with" value={baseline} options={versions.filter((x) => x !== v)} onChange={setBaseline} none="None" />
+      <Pick label="Version" value={v} options={versions} onChange={(x) => setChoice({ ...own, key: modelKey, version: x })} />
+      <Pick label="Compared with" value={pick.baseline ?? ""} options={versions.filter((x) => x !== v)} onChange={(x) => setChoice({ ...own, key: modelKey, baseline: x || null })} none="None" />
     </div>
   );
   return { pick, bar };

@@ -10,6 +10,7 @@ const TITLES: Record<string, string> = {
   price_build_up: "What's in the price",
   comparison: "Version comparison",
   price_path: "Price path and balance",
+  period_steps: "Price steps as periods start",
   cpi_index: "CPI index",
   opex_per_passenger: "Opex per passenger",
   residual_rab: "Asset base left at the end",

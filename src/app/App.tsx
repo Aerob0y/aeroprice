@@ -104,7 +104,7 @@ export function App() {
     if (typeof window !== "undefined" && typeof window.scrollTo === "function" && p) window.scrollTo(0, 0);
   };
   const openTopic = (id: TopicId) => open(lastTab[id] ?? storyTab(id, 1));
-  const { pick, bar } = useVersionBar(results);
+  const { pick, bar } = useVersionBar(results, model.datasets.versions, state.name);
   const ctx: StoryContext = {
     results, pick, runMixes, versioned, yearEndMonth, sourceNote, cpi: result?.results[CPI_NODE],
     onExplore: (s) => { setSpecs((x) => ({ ...x, [s.node]: s })); open(`ds:${s.node}`); },
