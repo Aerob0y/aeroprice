@@ -1,0 +1,8 @@
+Pool,From,Method,Note
+Airfield,FY2028,pax_cpi,Grows with passengers and inflation
+International terminal,FY2028,pax_cpi,Grows with passengers and inflation
+Domestic terminal,FY2028,pax_cpi,Grows with passengers and inflation
+Regional terminal,FY2028,pax_cpi,Grows with passengers and inflation
+Common terminal,FY2028,pax_cpi,Grows with passengers and inflation
+Corporate,FY2028,cpi,Overheads follow inflation only
+Commercial,FY2028,flat,Non-aeronautical; held flat

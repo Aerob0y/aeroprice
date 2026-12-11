@@ -12,3 +12,13 @@ Choices made where an issue left room for more than one reading. Each is listed 
 - **Later results** (e.g. "What's in the price", average price, price path from the pricing and chart lanes) land in
   Pricing, after the known ones; their ids are already in the order list. A "Key charts" page (chart lane) belongs on
   the top row next to Start, as a page of its own.
+
+## Landing page and File menu
+
+- **Opens with no model:** the landing page is the first thing shown, with one choice, a demonstration model from a
+  drop-down (Southlake Regional first). The tabs, Undo and the calculation status appear once a model is loaded. A link
+  or reload naming another tab still opens Southlake Regional on that tab, so chart links keep working.
+- **File menu:** new empty model, open a saved model, save, the demonstration models, and templates, which used to be
+  buttons on the Start page and the top bar. Open and templates are small dialogs. The Start tab is now Home.
+- **A demonstration model opens on Key charts**, to show the model; a new or opened model opens on Data, as before.
+- **Styling kept minimal** (layout only, existing colour variables) so a later style guide applies cleanly.

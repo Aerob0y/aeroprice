@@ -12,8 +12,10 @@ import { defaultSpec, Explorer } from "./components/Explorer.js";
 import { ParametersView } from "./components/ParametersView.js";
 import { ViewsTab } from "./components/Views.js";
 import { versionedDatasets } from "../graphing/bridge.js";
-import { southlakeAppState, southlakeCsvUrls, templateXlsxUrl } from "./southlake.js";
+import { BUNDLED_AIRPORTS, bundledAppState, southlakeAppState, southlakeCsvUrls, templateXlsxUrl } from "./southlake.js";
 import { tabSections } from "./tabs.js";
+import { fileMenuItems, LANDING_DEMOS, opensOnLanding, type FileAction } from "./fileMenu.js";
+import type { BundledAirport } from "./southlake.js";
 import { useEngine } from "./useEngine.js";
 
 export const ENGINE_VERSION = "0.3.0";
@@ -21,10 +23,12 @@ export const ENGINE_VERSION = "0.3.0";
 type Tab = "start" | "data" | "views" | `ds:${string}` | "charts" | "settings" | "audit";
 
 export function App() {
-  const [history, setHistory] = useState<AppState[]>([southlakeAppState()]);
-  const state = history[history.length - 1]!;
   // The page address holds the tab and the chart shown on it (GRA-OPT-003), so a link or a reload opens it as it was.
   const [address] = useState(() => fromAddress(typeof location === "undefined" ? "" : location.hash));
+  // The app opens on the landing page with no model (UI-003), unless the address names another tab.
+  const [loaded, setLoaded] = useState(() => !opensOnLanding(address.tab));
+  const [history, setHistory] = useState<AppState[]>(() => [loaded ? southlakeAppState() : emptyState("No model loaded")]);
+  const state = history[history.length - 1]!;
   const [tab, setTab] = useState<Tab>(() => (address.tab && /^(start|data|views|charts|settings|audit|ds:.+)$/.test(address.tab) ? (address.tab as Tab) : "start"));
   const [selected, setSelected] = useState<string | null>(null);
   const [specs, setSpecs] = useState<Record<string, ChartSpec>>(() => (address.spec && address.tab === `ds:${address.spec.node}` ? { [address.spec.node]: address.spec } : {}));
@@ -34,7 +38,7 @@ export function App() {
   }, [tab, shownSpec]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [dialog, setDialog] = useState<"save" | "open" | "templates" | null>(null);
 
   const { model, status } = useMemo(() => toModelState(state), [state]);
   const yearEndMonth = Number(state.settings.yearEndMonth) || undefined;
@@ -55,6 +59,18 @@ export function App() {
     setNotice(null);
     setSpecs({});
     setSelected(null);
+    setLoaded(true);
+  };
+  const load = (s: AppState, next: Tab, note?: string) => {
+    replace(s);
+    setNotice(note ?? null);
+    setTab(next);
+  };
+  // The File menu (UI-004): every way to start, open or save a model.
+  const fileAction = (a: FileAction) => {
+    if (a.kind === "new") load(emptyState(), "data");
+    else if (a.kind === "demo") load(bundledAppState(a.id), "views");
+    else setDialog(a.kind);
   };
 
   // One tab per result, grouped into sections in the order the model flows (UI-001): inputs, allocation, pricing.
@@ -71,15 +87,15 @@ export function App() {
     <div className="app">
       <header className="topbar">
         <strong className="brand">aeroprice</strong>
-        <span className="model-name">{state.name}</span>
-        <span className={busy ? "status busy" : "status"}>{busy ? "Calculating…" : result ? `Up to date · ${result.ms.toFixed(0)} ms` : ""}</span>
+        <FileMenu loaded={loaded} onAction={fileAction} />
+        {loaded && <span className="model-name">{state.name}</span>}
+        {loaded && <span className={busy ? "status busy" : "status"}>{busy ? "Calculating…" : result ? `Up to date · ${result.ms.toFixed(0)} ms` : ""}</span>}
         <span className="spacer" />
-        <button disabled={history.length < 2} onClick={() => setHistory((h) => h.slice(0, -1))}>Undo</button>
-        <button onClick={() => setSaving(true)}>Save .aero</button>
+        {loaded && <button disabled={history.length < 2} onClick={() => setHistory((h) => h.slice(0, -1))}>Undo</button>}
       </header>
-      <nav className="tabs" aria-label="Sections">
+      {loaded && <nav className="tabs" aria-label="Sections">
         <div className="tab-row">
-          <TabButton tab="start" cur={tab} set={open}>Start</TabButton>
+          <TabButton tab="start" cur={tab} set={open}>Home</TabButton>
           <TabButton tab="views" cur={tab} set={open}>Key charts</TabButton>
           {sections.map((sec) => {
             const target = sec.nodes.includes(lastTab[sec.name] ?? "") ? lastTab[sec.name]! : sec.nodes[0]!;
@@ -101,14 +117,14 @@ export function App() {
             {current.nodes.map((n) => <TabButton key={n} tab={`ds:${n}`} cur={tab} set={open}>{nodeTitle(n)}</TabButton>)}
           </div>
         )}
-      </nav>
+      </nav>}
       {error && <div className="issue error banner" onClick={() => setError(null)}>{error}</div>}
       {notice && <div className="issue warning banner" onClick={() => setNotice(null)}>{notice}</div>}
-      {result?.error && <div className="issue error banner">Engine: {result.error}</div>}
-      {result && Object.entries(result.report.errors).map(([n, m]) => <div key={n} className="issue error banner">{nodeTitle(n)}: {m}</div>)}
-      {result && Object.entries(result.report.warnings ?? {}).flatMap(([n, ws]) => ws.map((w, i) => <div key={`${n}-${i}`} className="issue warning banner">{nodeTitle(n)}: {w}</div>))}
+      {loaded && result?.error && <div className="issue error banner">Engine: {result.error}</div>}
+      {loaded && result && Object.entries(result.report.errors).map(([n, m]) => <div key={n} className="issue error banner">{nodeTitle(n)}: {m}</div>)}
+      {loaded && result && Object.entries(result.report.warnings ?? {}).flatMap(([n, ws]) => ws.map((w, i) => <div key={`${n}-${i}`} className="issue warning banner">{nodeTitle(n)}: {w}</div>))}
       <main>
-        {tab === "start" && <StartTab onLoad={(s, note) => { replace(s); setNotice(note ?? null); setTab("data"); }} setError={setError} />}
+        {(tab === "start" || !loaded) && <Landing onDemo={(id) => fileAction({ kind: "demo", id })} />}
         {tab === "data" && <DataTab state={state} status={status} apply={apply} selected={selected} onSelect={setSelected} />}
         {tab === "views" && <ViewsTab results={result?.results ?? {}} runMixes={runMixes} versioned={versioned} />}
         {tab.startsWith("ds:") && (() => {
@@ -137,7 +153,9 @@ export function App() {
         {tab === "settings" && <SettingsTab state={state} apply={apply} />}
         {tab === "audit" && <AuditTab state={state} result={result} />}
       </main>
-      {saving && <SaveDialog state={state} onClose={() => setSaving(false)} />}
+      {dialog === "save" && <SaveDialog state={state} onClose={() => setDialog(null)} />}
+      {dialog === "open" && <OpenDialog onClose={() => setDialog(null)} onLoad={(s, note) => { setDialog(null); load(s, "data", note); }} />}
+      {dialog === "templates" && <TemplatesDialog onClose={() => setDialog(null)} />}
     </div>
   );
 }
@@ -155,10 +173,57 @@ function TabButton(props: { tab: Tab; cur: Tab; set: (t: Tab) => void; children:
   return <button className={props.tab === props.cur ? "tab active" : "tab"} onClick={() => props.set(props.tab)}>{props.children}</button>;
 }
 
-function StartTab(props: { onLoad: (s: AppState, notice?: string) => void; setError: (e: string | null) => void }) {
+/** The File menu on the top bar (UI-004). Closes on a choice, a click outside it, or Escape. */
+function FileMenu(props: { loaded: boolean; onAction: (a: FileAction) => void }) {
+  const [shown, setShown] = useState(false);
+  const items = fileMenuItems(props.loaded);
+  return (
+    <div className="menu" onKeyDown={(e) => e.key === "Escape" && setShown(false)}>
+      <button aria-haspopup="menu" aria-expanded={shown} onClick={() => setShown(!shown)}>File ▾</button>
+      {shown && <div className="menu-back" onClick={() => setShown(false)} />}
+      {shown && (
+        <div className="menu-list" role="menu">
+          {items.map((item, i) => (
+            <div key={item.label}>
+              {i > 0 && items[i - 1]!.group !== item.group && <hr />}
+              <button role="menuitem" disabled={item.disabled} onClick={() => { setShown(false); props.onAction(item.action); }}>{item.label}</button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The landing page (UI-003): what aeroprice is, and one choice, a demonstration model. */
+function Landing(props: { onDemo: (id: BundledAirport) => void }) {
+  const [demo, setDemo] = useState<BundledAirport>(LANDING_DEMOS[0]!.id);
+  return (
+    <div className="landing">
+      <section className="panel">
+        <h1>aeroprice</h1>
+        <p>Airport aeronautical pricing with the building-block method, calculated in your browser.</p>
+        <label>
+          Load a demonstration model
+          <div className="row">
+            <select value={demo} onChange={(e) => setDemo(e.target.value as BundledAirport)}>
+              {LANDING_DEMOS.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
+            </select>
+            <button className="primary" onClick={() => props.onDemo(demo)}>Load</button>
+          </div>
+        </label>
+        <p className="hint">To start an empty model, open a saved one or download the templates, use the File menu.</p>
+        <p className="hint">Your data stays on this computer: files are read and calculated in this browser and nothing is uploaded. Saved models are encrypted with your password, which cannot be recovered if lost.</p>
+      </section>
+    </div>
+  );
+}
+
+function OpenDialog(props: { onClose: () => void; onLoad: (s: AppState, notice?: string) => void }) {
   const [file, setFile] = useState<File | null>(null);
   const [password, setPassword] = useState("");
   const [opening, setOpening] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
   async function open() {
     if (!file) return;
     setOpening(true);
@@ -168,31 +233,32 @@ function StartTab(props: { onLoad: (s: AppState, notice?: string) => void; setEr
         ? `This file was saved by an older version, so these settings were added with their defaults (see the Settings tab and the Audit log): ${added.map((a) => `${a.key} = ${String(a.value)}`).join(", ")}`
         : undefined;
       props.onLoad(state, note);
-      props.setError(null);
     } catch (e) {
-      props.setError(e instanceof Error ? e.message : String(e));
+      setErr(e instanceof Error ? e.message : String(e));
     } finally {
       setOpening(false);
     }
   }
   return (
-    <div className="start">
-      <section className="panel">
-        <h2>Start</h2>
-        <div className="row">
-          <button className="primary" onClick={() => props.onLoad(southlakeAppState())}>Open Southlake Regional (dummy airport)</button>
-          <button onClick={() => props.onLoad(emptyState())}>Start an empty model</button>
-        </div>
-      </section>
-      <section className="panel">
+    <div className="modal-back" onClick={props.onClose}>
+      <div className="modal" onClick={(e) => e.stopPropagation()}>
         <h2>Open a saved model</h2>
+        <input type="file" accept=".aero" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        <input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        {err && <div className="issue error">{err}</div>}
         <div className="row">
-          <input type="file" accept=".aero" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-          <input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} />
-          <button disabled={!file || !password || opening} onClick={() => void open()}>{opening ? "Opening…" : "Open"}</button>
+          <button className="primary" disabled={!file || !password || opening} onClick={() => void open()}>{opening ? "Opening…" : "Open"}</button>
+          <button onClick={props.onClose}>Cancel</button>
         </div>
-      </section>
-      <section className="panel">
+      </div>
+    </div>
+  );
+}
+
+function TemplatesDialog(props: { onClose: () => void }) {
+  return (
+    <div className="modal-back" onClick={props.onClose}>
+      <div className="modal" onClick={(e) => e.stopPropagation()}>
         <h2>Templates</h2>
         <p className="hint">Southlake Regional's files, to copy the layout of. Replace the rows with your own and upload them on the Data tab.</p>
         <ul className="templates">
@@ -202,11 +268,8 @@ function StartTab(props: { onLoad: (s: AppState, notice?: string) => void; setEr
             return <li key={name}><a href={url} download={name}>{name}</a></li>;
           })}
         </ul>
-      </section>
-      <section className="panel">
-        <h2>Your data stays on this computer</h2>
-        <p className="hint">Files are read and calculated in this browser. Nothing is uploaded to a server. Saved models are encrypted with your password, which cannot be recovered if lost.</p>
-      </section>
+        <div className="row"><button onClick={props.onClose}>Close</button></div>
+      </div>
     </div>
   );
 }

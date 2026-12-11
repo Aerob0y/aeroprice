@@ -1,0 +1,68 @@
+Version,Date,Group,Line,Pool,Amount
+Actuals,2025-07-01,Terminal,Airline leases,Specified Terminal,620.0
+Minimal capex,2026-07-01,Terminal,Airline leases,Specified Terminal,637.4
+Minimal capex,2027-07-01,Terminal,Airline leases,Specified Terminal,655.2
+Minimal capex,2028-07-01,Terminal,Airline leases,Specified Terminal,673.6
+Minimal capex,2029-07-01,Terminal,Airline leases,Specified Terminal,692.4
+Minimal capex,2030-07-01,Terminal,Airline leases,Specified Terminal,711.8
+Minimal capex,2031-07-01,Terminal,Airline leases,Specified Terminal,731.7
+Minimal capex,2032-07-01,Terminal,Airline leases,Specified Terminal,752.2
+Minimal capex,2033-07-01,Terminal,Airline leases,Specified Terminal,773.3
+Minimal capex,2034-07-01,Terminal,Airline leases,Specified Terminal,794.9
+Minimal capex,2035-07-01,Terminal,Airline leases,Specified Terminal,817.2
+Minimal capex,2036-07-01,Terminal,Airline leases,Specified Terminal,840.1
+Actuals,2025-07-01,Terminal,Check-in counter hire,Specified Terminal,210.0
+Minimal capex,2026-07-01,Terminal,Check-in counter hire,Specified Terminal,215.9
+Minimal capex,2027-07-01,Terminal,Check-in counter hire,Specified Terminal,221.9
+Minimal capex,2028-07-01,Terminal,Check-in counter hire,Specified Terminal,228.1
+Minimal capex,2029-07-01,Terminal,Check-in counter hire,Specified Terminal,234.5
+Minimal capex,2030-07-01,Terminal,Check-in counter hire,Specified Terminal,241.1
+Minimal capex,2031-07-01,Terminal,Check-in counter hire,Specified Terminal,247.8
+Minimal capex,2032-07-01,Terminal,Check-in counter hire,Specified Terminal,254.8
+Minimal capex,2033-07-01,Terminal,Check-in counter hire,Specified Terminal,261.9
+Minimal capex,2034-07-01,Terminal,Check-in counter hire,Specified Terminal,269.3
+Minimal capex,2035-07-01,Terminal,Check-in counter hire,Specified Terminal,276.8
+Minimal capex,2036-07-01,Terminal,Check-in counter hire,Specified Terminal,284.5
+Actuals,2025-07-01,Terminal,Agency rental,Specified Terminal,340.0
+Minimal capex,2026-07-01,Terminal,Agency rental,Specified Terminal,349.5
+Minimal capex,2027-07-01,Terminal,Agency rental,Specified Terminal,359.3
+Minimal capex,2028-07-01,Terminal,Agency rental,Specified Terminal,369.4
+Minimal capex,2029-07-01,Terminal,Agency rental,Specified Terminal,379.7
+Minimal capex,2030-07-01,Terminal,Agency rental,Specified Terminal,390.3
+Minimal capex,2031-07-01,Terminal,Agency rental,Specified Terminal,401.3
+Minimal capex,2032-07-01,Terminal,Agency rental,Specified Terminal,412.5
+Minimal capex,2033-07-01,Terminal,Agency rental,Specified Terminal,424.1
+Minimal capex,2034-07-01,Terminal,Agency rental,Specified Terminal,435.9
+Minimal capex,2035-07-01,Terminal,Agency rental,Specified Terminal,448.1
+Minimal capex,2036-07-01,Terminal,Agency rental,Specified Terminal,460.7
+Actuals,2025-07-01,General aviation,GA parking and hangar fees,General aviation,480.0
+Minimal capex,2026-07-01,General aviation,GA parking and hangar fees,General aviation,493.4
+Minimal capex,2027-07-01,General aviation,GA parking and hangar fees,General aviation,507.3
+Minimal capex,2028-07-01,General aviation,GA parking and hangar fees,General aviation,521.5
+Minimal capex,2029-07-01,General aviation,GA parking and hangar fees,General aviation,536.1
+Minimal capex,2030-07-01,General aviation,GA parking and hangar fees,General aviation,551.1
+Minimal capex,2031-07-01,General aviation,GA parking and hangar fees,General aviation,566.5
+Minimal capex,2032-07-01,General aviation,GA parking and hangar fees,General aviation,582.4
+Minimal capex,2033-07-01,General aviation,GA parking and hangar fees,General aviation,598.7
+Minimal capex,2034-07-01,General aviation,GA parking and hangar fees,General aviation,615.4
+Minimal capex,2035-07-01,General aviation,GA parking and hangar fees,General aviation,632.7
+Minimal capex,2036-07-01,General aviation,GA parking and hangar fees,General aviation,650.4
+Actuals,2025-07-01,General aviation,Helicopter pad leases,General aviation,390.0
+Minimal capex,2026-07-01,General aviation,Helicopter pad leases,General aviation,400.9
+Minimal capex,2027-07-01,General aviation,Helicopter pad leases,General aviation,412.1
+Minimal capex,2028-07-01,General aviation,Helicopter pad leases,General aviation,423.7
+Minimal capex,2029-07-01,General aviation,Helicopter pad leases,General aviation,435.5
+Minimal capex,2030-07-01,General aviation,Helicopter pad leases,General aviation,447.7
+Minimal capex,2031-07-01,General aviation,Helicopter pad leases,General aviation,460.3
+Minimal capex,2032-07-01,General aviation,Helicopter pad leases,General aviation,473.2
+Minimal capex,2033-07-01,General aviation,Helicopter pad leases,General aviation,486.4
+Minimal capex,2034-07-01,General aviation,Helicopter pad leases,General aviation,500.0
+Minimal capex,2035-07-01,General aviation,Helicopter pad leases,General aviation,514.0
+Minimal capex,2036-07-01,General aviation,Helicopter pad leases,General aviation,528.4
+Major redevelopment,2030-07-01,Terminal,New terminal airline lounges,Specified Terminal,450.0
+Major redevelopment,2031-07-01,Terminal,New terminal airline lounges,Specified Terminal,462.6
+Major redevelopment,2032-07-01,Terminal,New terminal airline lounges,Specified Terminal,475.6
+Major redevelopment,2033-07-01,Terminal,New terminal airline lounges,Specified Terminal,488.9
+Major redevelopment,2034-07-01,Terminal,New terminal airline lounges,Specified Terminal,502.6
+Major redevelopment,2035-07-01,Terminal,New terminal airline lounges,Specified Terminal,516.6
+Major redevelopment,2036-07-01,Terminal,New terminal airline lounges,Specified Terminal,531.1

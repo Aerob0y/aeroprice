@@ -1,0 +1,19 @@
+{
+  "firstFY": 2026,
+  "lastFY": 2037,
+  "yearEndMonth": 6,
+  "trafficVersion": "Minimal capex",
+  "opexVersion": "Minimal capex",
+  "capexVersion": "Minimal capex",
+  "allocatorVersion": "Minimal capex",
+  "parameterVersion": "Minimal capex",
+  "pricingPeriods": "PSE4: FY2028-FY2032; PSE5: FY2033-FY2037",
+  "cashFlowTiming": "mid-year",
+  "revenueDaysBeforeYearEnd": 148,
+  "expenditureDaysBeforeYearEnd": 182,
+  "priceEscalation": "CPI",
+  "firstYearDepreciation": "next-year",
+  "washupThreshold": 1000,
+  "washupMinimumMove": 1,
+  "washupExcludedGroups": "Renewals & Sustaining"
+}

@@ -1,0 +1,110 @@
+/** The two demonstration airports: size, shape, scenarios, and a clean run of the full pricing chain. */
+import { beforeAll, describe, expect, it } from "vitest";
+import { modelNodes } from "../src/calc/registry.js";
+import { PRICES } from "../src/calc/nodes/prices.js";
+import { resolveVersion } from "../src/calc/versions.js";
+import type { Table } from "../src/contracts/table.js";
+import { Engine } from "../src/engine/engine.js";
+import { BUNDLED_AIRPORTS, bundledAppState } from "../src/app/southlake.js";
+import { toModelState } from "../src/state/app.js";
+import { airportState } from "./airports.js";
+
+const DEMOS = ["ridgeway", "portcalder"] as const;
+const PRICED = ["Minimal capex", "Minimal high growth", "Minimal negative growth", "Major redevelopment", "Major high growth", "Major negative growth"];
+const passengers = (rows: Table["rows"], fy: string) => rows.filter((r) => r.Date === fy).reduce((s, r) => s + Number(r.Passengers), 0);
+
+describe.each(DEMOS)("demonstration airport %s (covers DATA-003)", (id) => {
+  const ds = airportState(id).datasets;
+  const resolve = (name: string, v: string) => resolveVersion(ds[name]!, ds.versions!, v).rows;
+
+  it("loads with no errors and has at least 400 existing assets", () => {
+    expect(ds.assets!.rows.length).toBeGreaterThanOrEqual(400);
+    expect(new Set(ds.assets!.rows.map((r) => r["Asset ID"])).size).toBe(ds.assets!.rows.length);
+  });
+
+  it("has two capital plans, the minimal one with at least 100 projects and the major one adding more", () => {
+    const projects = (v: string) => new Set(resolve("capex", v).filter((r) => r.Amount !== "0").map((r) => r.Project));
+    expect(projects("Minimal capex").size).toBeGreaterThanOrEqual(100);
+    const total = (v: string) => resolve("capex", v).reduce((s, r) => s + Number(r.Amount), 0);
+    expect(total("Major redevelopment")).toBeGreaterThan(total("Minimal capex") * 2);
+    expect(ds.versions!.rows.map((r) => r.Version).sort()).toEqual(["Actuals", ...PRICED].sort());
+  });
+
+  it("has slow, high and negative passenger growth under both capital plans", () => {
+    for (const plan of ["Minimal", "Major"]) {
+      const base = plan === "Minimal" ? "Minimal capex" : "Major redevelopment";
+      const last = (v: string) => passengers(resolve("traffic", v), "2036-07-01");
+      const first = passengers(resolve("traffic", base), "2025-07-01");
+      expect(last(base)).toBeGreaterThan(first);
+      expect(last(`${plan} high growth`)).toBeGreaterThan(last(base));
+      expect(last(`${plan} negative growth`)).toBeLessThan(first);
+    }
+    // the major plans carry the same passengers as the minimal ones
+    expect(resolve("traffic", "Major high growth")).toEqual(resolve("traffic", "Minimal high growth"));
+  });
+});
+
+describe("demonstration airport shapes (covers DATA-004)", () => {
+  it("Ridgeway Alpine is a tourist airport: jets, turboprops, business jets, scenic fixed wing and helicopters", () => {
+    const ds = airportState("ridgeway").datasets;
+    expect(new Set(ds.traffic!.rows.map((r) => r.Aircraft))).toEqual(new Set(["Narrowbody jet", "Turboprop", "Business jet", "Fixed wing", "Helicopter"]));
+    const basis = Object.fromEntries(ds.charges!.rows.map((r) => [r.Charge, r.Basis]));
+    expect(basis).toMatchObject({ "Domestic passenger": "Passengers", "International passenger": "Passengers", "Landing 30t and over": "MCTOW", "Helicopter landing": "Movements", "GA fixed wing landing": "Movements" });
+  });
+
+  it("Port Calder International has many aircraft types and separate airfield and terminal charges", () => {
+    const ds = airportState("portcalder").datasets;
+    expect(new Set(ds.traffic!.rows.map((r) => r.Aircraft)).size).toBeGreaterThanOrEqual(15);
+    const charges = ds.charges!.rows;
+    const airfield = charges.filter((r) => String(r.Charge).startsWith("Airfield"));
+    const terminal = charges.filter((r) => String(r.Charge).includes("terminal passenger"));
+    expect(new Set(airfield.map((r) => r.Recovers))).toEqual(new Set(["Aircraft movement area"]));
+    expect(airfield.filter((r) => r.Basis === "MCTOW").length).toBeGreaterThanOrEqual(4);
+    expect(terminal.map((r) => r.Recovers).sort()).toEqual(["Domestic passengers", "International passengers", "Regional passengers"]);
+    expect(terminal.every((r) => r.Basis === "Passengers")).toBe(true);
+  });
+});
+
+describe.each(DEMOS)("full pricing chain for %s (covers DATA-005)", (id) => {
+  let prices: Table["rows"] = [];
+  let errors: Record<string, string> = {};
+  beforeAll(() => {
+    const state = airportState(id);
+    const engine = new Engine(modelNodes(state.datasets));
+    errors = engine.run(state).errors;
+    prices = engine.has(PRICES) ? engine.result(PRICES).rows : [];
+  }, 120_000);
+
+  it("runs with no errors and a positive price for every charge, version and priced year", () => {
+    expect(errors).toEqual({});
+    const charges = new Set(airportState(id).datasets.charges!.rows.map((r) => r.Charge));
+    for (const v of PRICED) {
+      const rows = prices.filter((r) => r.Version === v);
+      expect(new Set(rows.map((r) => r.Charge))).toEqual(charges);
+      expect(rows.length).toBe(charges.size * 10); // two five-year pricing periods
+      for (const r of rows) expect(Number(r.Price)).toBeGreaterThan(0);
+    }
+  });
+
+  it("prices passengers lower with high growth than negative growth, and higher with the major redevelopment", () => {
+    const pax = prices.filter((r) => r.FY === "FY2037" && /passenger/.test(String(r.Charge)) && !/surcharge/.test(String(r.Charge)));
+    const price = (v: string, c: unknown) => Number(pax.find((r) => r.Version === v && r.Charge === c)!.Price);
+    for (const c of new Set(pax.map((r) => r.Charge))) {
+      expect(price("Minimal high growth", c)).toBeLessThan(price("Minimal negative growth", c));
+      expect(price("Major redevelopment", c)).toBeGreaterThan(price("Minimal capex", c));
+    }
+  });
+});
+
+describe("landing page and File menu airports (covers UI-002)", () => {
+  it("offers Southlake Regional and both demonstration airports, each opening with every dataset built", () => {
+    expect(BUNDLED_AIRPORTS.map((a) => a.id)).toEqual(["southlake", ...DEMOS]);
+    for (const a of BUNDLED_AIRPORTS) {
+      const state = bundledAppState(a.id);
+      expect(state.settings.firstFY).toBe(2026);
+      const { model, status } = toModelState(state);
+      expect(Object.values(status).flatMap((s) => s.issues.filter((i) => i.level === "error"))).toEqual([]);
+      expect(Object.keys(model.datasets).sort()).toEqual(Object.keys(state.sources).sort());
+    }
+  });
+});
