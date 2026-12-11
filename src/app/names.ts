@@ -1,0 +1,30 @@
+/**
+ * Plain names for engine results (UI-PLAIN-001): what a reader sees in place of a node id, on the Explore lists,
+ * error banners and the Audit tab.
+ */
+const TITLES: Record<string, string> = {
+  asset_roll: "Asset roll-forward",
+  "allocated:asset_roll": "Assets allocated",
+  periods: "Pricing periods",
+  prices: "Prices and revenue",
+  price_build_up: "What's in the price",
+  comparison: "Version comparison",
+  price_path: "Price path and balance",
+  period_steps: "Price steps as periods start",
+  cpi_index: "CPI index",
+  opex_per_passenger: "Opex per passenger",
+  residual_rab: "Asset base left at the end",
+  comcom_checks: "Commerce Commission checks",
+  timegrid: "Financial years",
+  washup: "Wash-up",
+};
+
+const title = (d: string) => d.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+
+/** The name a reader sees for a result node or input dataset. */
+export function nodeTitle(node: string): string {
+  if (TITLES[node]) return TITLES[node];
+  if (node.startsWith("input:")) return title(node.slice(6));
+  if (node.startsWith("allocated:")) return `${title(node.slice(10))} allocated`;
+  return title(node);
+}

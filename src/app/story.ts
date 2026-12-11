@@ -4,6 +4,26 @@
  * chart builder for each dataset sits under the tab's Explore switch. Pure, so the order and the walk can be tested.
  */
 import type { ChartSpec } from "../contracts/chart.js";
+import type { Table } from "../contracts/table.js";
+
+/** The `Role` values of the versions dataset that set what a model opens on (UI-BASE-001). */
+export const BASE_CASE = "Base case";
+export const PREVIOUS_PLAN = "Previous plan";
+
+/**
+ * What the version bar opens on (UI-BASE-001): the version marked "Base case" in the versions dataset's Role column,
+ * else one named "Base", else the first; compared with the one marked "Previous plan", else nothing. Only versions
+ * with results (`shown`) count.
+ */
+export function defaultVersionPick(versions: Table | undefined, shown: string[]): { version: string; baseline: string | null } {
+  const marked = (role: string) => {
+    const r = versions?.rows.find((x) => String(x.Role ?? "").trim().toLowerCase() === role.toLowerCase() && shown.includes(String(x.Version)));
+    return r ? String(r.Version) : null;
+  };
+  const version = marked(BASE_CASE) ?? (shown.includes("Base") ? "Base" : (shown[0] ?? ""));
+  const previous = marked(PREVIOUS_PLAN);
+  return { version, baseline: previous && previous !== version ? previous : null };
+}
 
 export type TopicId = "traffic" | "opex" | "capex" | "assets" | "allocation" | "revenue" | "prices" | "options";
 
@@ -29,7 +49,8 @@ export type ViewName =
   | "averagePrice"
   | "pricesInYear"
   | "scenarioComparison"
-  | "priceBridge";
+  | "priceBridge"
+  | "comcomChecks";
 
 /** A free chart builder (Explorer) chart, set up from a dataset's default chart. */
 export type PresetName = "passengersByMarket" | "forecastsCompared" | "movementsByMarket" | "movementsByAircraft" | "chargeVolumes" | "priceBuildUp" | "priceSmoothing";
@@ -124,12 +145,13 @@ export const TOPICS: readonly Topic[] = [
   {
     id: "prices",
     name: "Prices",
-    datasets: ["periods", "prices", "published_charges", "price_build_up", "average_price", "price_path", "horizon_checks", "confirmation"],
+    datasets: ["periods", "prices", "published_charges", "price_build_up", "average_price", "period_steps", "price_path", "horizon_checks", "confirmation", "comcom_checks"],
     steps: [
       { short: "Each charge", question: "What will each charge be?", chart: view("pricePath") },
       { short: "Per passenger", question: "What is that per passenger?", chart: view("averagePrice") },
       { short: "What's in it", question: "What's in the price?", chart: preset("priceBuildUp") },
       { short: "Smoothing", question: "How are prices smoothed between periods?", chart: preset("priceSmoothing") },
+      { short: "Checks", question: "Do the prices pass ComCom's checks?", chart: view("comcomChecks") },
     ],
   },
   {
