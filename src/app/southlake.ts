@@ -11,7 +11,7 @@ const json = import.meta.glob("../../data/*/{marking,settings}.json", { import: 
 export const southlakeCsvUrls = import.meta.glob("../../data/southlake/*.csv", { query: "?url", import: "default", eager: true }) as Record<string, string>;
 export { default as templateXlsxUrl } from "../../templates/southlake-templates.xlsx?url";
 
-/** The airports the Start page offers, in the order shown. */
+/** The airports the landing page and File menu offer, in the order shown. */
 export const BUNDLED_AIRPORTS = [
   { id: "southlake", name: "Southlake Regional (dummy data)", button: "Open Southlake Regional (dummy airport)" },
   { id: "ridgeway", name: "Ridgeway Alpine (demonstration)", button: "Open Ridgeway Alpine (tourist airport demo)" },

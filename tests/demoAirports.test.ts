@@ -96,7 +96,7 @@ describe.each(DEMOS)("full pricing chain for %s (covers DATA-005)", (id) => {
   });
 });
 
-describe("Start page airports (covers UI-002)", () => {
+describe("landing page and File menu airports (covers UI-002)", () => {
   it("offers Southlake Regional and both demonstration airports, each opening with every dataset built", () => {
     expect(BUNDLED_AIRPORTS.map((a) => a.id)).toEqual(["southlake", ...DEMOS]);
     for (const a of BUNDLED_AIRPORTS) {
