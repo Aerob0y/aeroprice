@@ -388,7 +388,7 @@ export const assetRollNode: CalcNode = {
         money("Carried forward"),
         money("Opening gross"),
         money("Tax depreciation"),
-        money("Tax closing"),
+        { ...money("Tax closing"), aggregation: { kind: "snapshot" as const, period: "FY" } },
         money("Capitalised WIP return"),
       ],
       rows,
