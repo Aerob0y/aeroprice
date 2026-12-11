@@ -1,6 +1,6 @@
 /** The landing page and the File menu: what they offer and when the app opens on the landing page. */
 import { describe, expect, it } from "vitest";
-import { fileMenuItems, LANDING_DEMOS, opensOnLanding } from "../src/app/fileMenu.js";
+import { fileMenuItems, LANDING_DEMOS, landingOffer, opensOnLanding } from "../src/app/fileMenu.js";
 import { BUNDLED_AIRPORTS } from "../src/app/southlake.js";
 
 describe("landing page (covers UI-003)", () => {
@@ -23,5 +23,17 @@ describe("File menu (covers UI-004)", () => {
 
   it("disables Save until a model is loaded", () => {
     expect(fileMenuItems(false).filter((i) => i.disabled).map((i) => i.action.kind)).toEqual(["save"]);
+  });
+});
+
+describe("landing page offers the last model (covers UI-LAST-001)", () => {
+  it("offers the demonstration models only when no saved model has been opened", () => {
+    expect(landingOffer(undefined)).toEqual({ kind: "demos" });
+    expect(landingOffer({ names: [] })).toEqual({ kind: "demos" });
+  });
+  it("offers the last model by name, reloading it straight away where a handle was kept", () => {
+    expect(landingOffer({ names: ["southlake.aero"] })).toEqual({ kind: "last", label: "southlake.aero", reload: false });
+    const handle = { name: "southlake.aero", getFile: async () => new File([""], "southlake.aero") };
+    expect(landingOffer({ names: ["southlake.aero"], handles: [handle] })).toEqual({ kind: "last", label: "southlake.aero", reload: true });
   });
 });

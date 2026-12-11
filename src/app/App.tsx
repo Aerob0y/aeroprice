@@ -16,7 +16,7 @@ import { OverviewPage, StoryPage, topicNumber, type StoryContext } from "./compo
 import { versionedDatasets } from "../graphing/bridge.js";
 import { BUNDLED_AIRPORTS, bundledAppState, bundledResults, southlakeAppState, southlakeCsvUrls, templateXlsxUrl } from "./southlake.js";
 import { exploreDatasets, parseStoryTab, storyTab, topicOf, TOPICS, upgradeTab, type TopicId } from "./story.js";
-import { fileMenuItems, LANDING_DEMOS, opensOnLanding, type FileAction } from "./fileMenu.js";
+import { fileMenuItems, LANDING_DEMOS, landingOffer, opensOnLanding, type FileAction } from "./fileMenu.js";
 import type { BundledAirport } from "./southlake.js";
 import { useEngine } from "./useEngine.js";
 import { browserStore, canReload, pickWithHandles, recentLabel, recentRecord, reloadFiles, type RecentFiles } from "./recentFile.js";
@@ -47,6 +47,7 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [dialog, setDialog] = useState<"save" | "open" | "templates" | null>(null);
+  const [openFile, setOpenFile] = useState<File | null>(null);
 
   const { model, status } = useMemo(() => toModelState(state), [state]);
   const yearEndMonth = Number(state.settings.yearEndMonth) || undefined;
@@ -163,7 +164,7 @@ export function App() {
       {loaded && result && Object.entries(result.report.errors).map(([n, m]) => <div key={n} className="issue error banner">{nodeTitle(n)}: {m}</div>)}
       {loaded && result && Object.entries(result.report.warnings ?? {}).flatMap(([n, ws]) => ws.map((w, i) => <div key={`${n}-${i}`} className="issue warning banner">{nodeTitle(n)}: {w}</div>))}
       <main>
-        {(tab === "start" || !loaded) && <Landing onDemo={(id) => fileAction({ kind: "demo", id })} />}
+        {(tab === "start" || !loaded) && <Landing onDemo={(id) => fileAction({ kind: "demo", id })} onOpen={(f) => { setOpenFile(f); setDialog("open"); }} />}
         {tab === "data" && <DataTab state={state} status={status} apply={apply} selected={selected} onSelect={setSelected} />}
         {tab === "flow" && <FlowGuide go={(t) => open(t as Tab)} title={nodeTitle} has={(n) => n in results} />}
         {tab === "overview" && <OverviewPage ctx={ctx} go={(t) => open(t as Tab)} bar={bar} />}
@@ -196,7 +197,7 @@ export function App() {
         {tab === "audit" && <AuditTab state={state} result={result} />}
       </main>
       {dialog === "save" && <SaveDialog state={state} onClose={() => setDialog(null)} />}
-      {dialog === "open" && <OpenDialog onClose={() => setDialog(null)} onLoad={(s, note) => { setDialog(null); load(s, "data", note); }} />}
+      {dialog === "open" && <OpenDialog initialFile={openFile} onClose={() => { setDialog(null); setOpenFile(null); }} onLoad={(s, note) => { setDialog(null); setOpenFile(null); load(s, "data", note); }} />}
       {dialog === "templates" && <TemplatesDialog onClose={() => setDialog(null)} />}
     </div>
   );
@@ -238,32 +239,60 @@ function FileMenu(props: { loaded: boolean; onAction: (a: FileAction) => void })
   );
 }
 
-/** The landing page (UI-003): what aeroprice is, and one choice, a demonstration model. */
-function Landing(props: { onDemo: (id: BundledAirport) => void }) {
+/**
+ * The landing page (UI-003): what aeroprice is, and one choice. If a saved model was opened here before, that choice
+ * is to open it again (UI-LAST-001); otherwise it is a demonstration model, which stays in the File menu either way.
+ */
+function Landing(props: { onDemo: (id: BundledAirport) => void; onOpen: (f: File | null) => void }) {
   const [demo, setDemo] = useState<BundledAirport>(LANDING_DEMOS[0]!.id);
+  const [last, setLast] = useState<RecentFiles | undefined>();
+  const [checked, setChecked] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { void browserStore.get("aero").then((r) => { setLast(r); setChecked(true); }); }, []);
+  const offer = landingOffer(last);
+  async function openLast() {
+    setErr(null);
+    if (offer.kind !== "last" || !offer.reload) { props.onOpen(null); return; }
+    try {
+      props.onOpen((await reloadFiles(last!))[0] ?? null);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    }
+  }
   return (
     <div className="landing">
       <section className="panel">
         <h1>aeroprice</h1>
         <p>Airport aeronautical pricing with the building-block method, calculated in your browser.</p>
-        <label>
-          Load a demonstration model
-          <div className="row">
-            <select value={demo} onChange={(e) => setDemo(e.target.value as BundledAirport)}>
-              {LANDING_DEMOS.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
-            </select>
-            <button className="primary" onClick={() => props.onDemo(demo)}>Load</button>
-          </div>
-        </label>
-        <p className="hint">To start an empty model, open a saved one or download the templates, use the File menu.</p>
+        {!checked ? null : offer.kind === "last" ? (
+          <label>
+            Open your last model
+            <div className="row">
+              <button className="primary" onClick={() => void openLast()}>Open {offer.label}</button>
+            </div>
+            {!offer.reload && <span className="hint">This browser can't reopen files by itself, so pick {offer.label} again.</span>}
+            {err && <div className="issue error">{err}</div>}
+          </label>
+        ) : (
+          <label>
+            Load a demonstration model
+            <div className="row">
+              <select value={demo} onChange={(e) => setDemo(e.target.value as BundledAirport)}>
+                {LANDING_DEMOS.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
+              </select>
+              <button className="primary" onClick={() => props.onDemo(demo)}>Load</button>
+            </div>
+          </label>
+        )}
+        <p className="hint">To start an empty model, open {offer.kind === "last" ? "another saved one, load a demonstration model" : "a saved one"} or download the templates, use the File menu.</p>
         <p className="hint">Your data stays on this computer: files are read and calculated in this browser and nothing is uploaded. Saved models are encrypted with your password, which cannot be recovered if lost.</p>
       </section>
     </div>
   );
 }
 
-function OpenDialog(props: { onClose: () => void; onLoad: (s: AppState, notice?: string) => void }) {
-  const [file, setFile] = useState<File | null>(null);
+function OpenDialog(props: { initialFile?: File | null; onClose: () => void; onLoad: (s: AppState, notice?: string) => void }) {
+  const [file, setFile] = useState<File | null>(props.initialFile ?? null);
   const [password, setPassword] = useState("");
   const [opening, setOpening] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -321,7 +350,7 @@ function OpenDialog(props: { onClose: () => void; onLoad: (s: AppState, notice?:
             {canReload(recent) && <> <button className="link" onClick={() => void useLast()}>Use it again</button></>}
           </p>
         )}
-        <input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <input type="password" autoFocus placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} />
         {err && <div className="issue error">{err}</div>}
         <div className="row">
           <button className="primary" disabled={!file || !password || opening} onClick={() => void open()}>{opening ? "Opening…" : "Open"}</button>
