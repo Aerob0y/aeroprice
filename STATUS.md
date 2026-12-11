@@ -1,5 +1,5 @@
 # aeroprice status
-_Last updated: 2026-12-11 by Claude_
+_Last updated: 2026-12-11 by Codex_
 
 Issue and PR numbers before 2026-12-11 refer to the archived `Aerob0y/aeroprice-sha256`; this repo's numbers restarted (see `docs/handover.md`).
 
@@ -20,6 +20,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - [ ] 10. First full run of the four protocols; independent check against the existing engines
 
 ## Done recently
+- 2026-12-11: chart and CSV grouping now follows measure aggregation rules (issue #11)
 - 2026-12-11: repo recreated with SHA-1 ids for Codex; CI checkout fixed (PR #1); Codex handover in `docs/handover.md`
 - 2026-12-11: price bridge and capex against passengers (#46), capex moved between versions (#50), on `ai/all-lanes`
 - 2026-12-11: everything below combined into one branch, `ai/all-lanes`, with clashing spec ids renumbered; 234 tests pass

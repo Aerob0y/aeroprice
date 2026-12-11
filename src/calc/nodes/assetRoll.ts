@@ -81,7 +81,7 @@ const dec = (v: unknown) => (v === null || v === undefined || v === "" ? ZERO : 
 
 export const assetRollNode: CalcNode = {
   id: ASSET_ROLL,
-  version: 5,
+  version: 6,
   reads: {
     datasets: [],
     settings: ["firstFY", "lastFY", "yearEndMonth", "firstYearDepreciation"],
@@ -267,7 +267,7 @@ export const assetRollNode: CalcNode = {
         { name: "Asset class", role: "dimension", type: "string" },
         { name: "Pool", role: "attribute", type: "string" },
         money("Closing"),
-        money("Opening"),
+        { ...money("Opening"), aggregation: { kind: "snapshot" as const, period: "FY" } },
         money("Additions"),
         money("Revaluation"),
         money("Depreciation"),

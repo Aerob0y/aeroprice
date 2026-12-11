@@ -24,13 +24,25 @@ export interface Totals {
  */
 export function totals(data: ChartData): Totals {
   const versions = [...new Set(data.series.map((s) => s.version ?? null))];
-  const along = (values: (string | null)[]) => (data.cumulative ? ([...values].reverse().find((v) => v !== null) ?? null) : sum(values));
+  const allowedAlong = data.aggregation?.acrossCategories !== false;
+  const along = (values: (string | null)[]) => !allowedAlong ? null : (data.cumulative ? ([...values].reverse().find((v) => v !== null) ?? null) : sum(values));
+  const ratioTotal = (s: ChartData["series"][number]) => {
+    if (!s.ratioParts || !allowedAlong) return null;
+    const n = sum(s.ratioParts.numerator), d = sum(s.ratioParts.denominator);
+    return n === null || d === null || new Decimal(d).isZero() ? null : new Decimal(n).times(s.ratioParts.scale).div(d).toString();
+  };
+  const pooledRatio = (part: ChartData["series"], indices: number[]) => {
+    const n = sum(part.flatMap((s) => indices.map((i) => s.ratioParts?.numerator[i] ?? null)));
+    const d = sum(part.flatMap((s) => indices.map((i) => s.ratioParts?.denominator[i] ?? null)));
+    const scale = part[0]?.ratioParts?.scale;
+    return n === null || d === null || scale === undefined || new Decimal(d).isZero() ? null : new Decimal(n).times(scale).div(d).toString();
+  };
   return {
-    bySeries: data.series.map((s) => along(s.values)),
+    bySeries: data.series.map((s) => data.aggregation?.kind === "ratio" ? ratioTotal(s) : along(s.values)),
     byCategory: versions.map((version) => {
       const part = data.series.filter((s) => (s.version ?? null) === version);
-      const values = data.categories.map((_, i) => sum(part.map((s) => s.values[i])));
-      return { version, values, total: along(values) };
+      const values = data.categories.map((_, i) => data.aggregation?.acrossSeries === false ? null : data.aggregation?.kind === "ratio" ? pooledRatio(part, [i]) : sum(part.map((s) => s.values[i])));
+      return { version, values, total: data.aggregation?.kind === "ratio" ? (allowedAlong ? pooledRatio(part, data.categories.map((_, i) => i)) : null) : along(values) };
     }),
   };
 }

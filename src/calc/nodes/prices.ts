@@ -236,7 +236,7 @@ export function lockedYears(table: Table | undefined, charges: ReadonlySet<strin
 export function makePricesNode(pastPrices: boolean): CalcNode {
   return {
   id: PRICES,
-  version: 8,
+  version: 9,
   reads: {
     datasets: ["charges"],
     settings: ["priceEscalation", "firstFY", "lastFY", ...TIMING_SETTINGS],
@@ -397,14 +397,14 @@ export function makePricesNode(pastPrices: boolean): CalcNode {
         { name: "Charge", role: "dimension", type: "string" },
         { name: "Recovers", role: "attribute", type: "string" },
         { name: "Basis", role: "attribute", type: "string" },
-        { name: "Price", role: "fact", type: "decimal", unit: "$ per unit of basis" },
-        { name: "Revenue", role: "fact", type: "decimal", unit: "$000" },
+        { name: "Price", role: "fact", type: "decimal", unit: "$ per unit of basis", aggregation: { kind: "ratio", numerator: "Revenue", denominator: "Volume", scale: 1000 } },
+        { name: "Revenue", role: "fact", type: "decimal", unit: "$000", aggregation: { kind: "sum" } },
         { name: "Revenue requirement", role: "fact", type: "decimal", unit: "$000" },
         { name: "Other revenue", role: "fact", type: "decimal", unit: "$000" },
         { name: "Volume", role: "fact", type: "decimal", unit: "by basis" },
-        { name: "Price index", role: "fact", type: "decimal", unit: "index" },
+        { name: "Price index", role: "fact", type: "decimal", unit: "index", aggregation: { kind: "none" } },
         { name: "Tilt", role: "fact", type: "decimal", unit: "rate" },
-        { name: "Discount factor", role: "fact", type: "decimal", unit: "factor" },
+        { name: "Discount factor", role: "fact", type: "decimal", unit: "factor", aggregation: { kind: "none" } },
         { name: "Locked", role: "attribute", type: "string" },
       ],
       rows,
