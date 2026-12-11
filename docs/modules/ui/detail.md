@@ -22,3 +22,11 @@ Choices made where an issue left room for more than one reading. Each is listed 
   buttons on the Start page and the top bar. Open and templates are small dialogs. The Start tab is now Home.
 - **A demonstration model opens on Key charts**, to show the model; a new or opened model opens on Data, as before.
 - **Styling kept minimal** (layout only, existing colour variables) so a later style guide applies cleanly.
+
+## Last uploaded file
+
+- **Names and handles only, no contents:** client data must not sit in browser storage, so the upload and the Open
+  dialog keep only the file's name and, in Chrome and Edge, a File System Access handle (in IndexedDB). "Load again"
+  re-reads the file from disk after the browser's read-permission prompt. In Firefox and Safari, which have no such
+  handle, the name is shown as a reminder of which file to pick. A saved model still needs its password.
+- **No cookies:** nothing is sent to a server, so cookies would add nothing.
