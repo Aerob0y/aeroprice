@@ -45,6 +45,12 @@ describe("story steps", () => {
     expect(parseStoryTab("ds:prices")).toBeNull();
   });
 
+  it("ends the Options tab with the Sensitivities step (covers UI-STORY-007)", () => {
+    const last = topic("options").steps.at(-1)!;
+    expect(last.short).toBe("Sensitivities");
+    expect(last.chart).toEqual({ kind: "view", name: "sensitivity" });
+  });
+
   it("walks Back and Next across tabs, from Traffic step 1 to the last Options step (covers UI-STORY-002)", () => {
     expect(previousStep("traffic", 1)).toBeNull();
     expect(nextStep("traffic", 1)).toEqual({ topic: "traffic", step: 2 });

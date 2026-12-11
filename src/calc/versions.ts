@@ -164,6 +164,7 @@ export function effectiveScenario(state: ModelState, mix: RunMix): EffectiveScen
  * from the version the mix takes it from (its `from` entry, else the base) and tagged with `label`; the versions
  * list holds `label` alone, with no parent. Datasets without versions and the settings are kept as they are.
  * An unknown version, or a `from` entry naming a dataset that is not loaded or has no versions, is an error.
+ * A mix's `shift` then moves the resolved inputs for a sensitivity (CALC-VER-012, `shiftInputs`).
  */
 export function mixState(state: ModelState, mix: RunMix, label: string): ModelState {
   const m = RunMixSchema.parse(mix);
@@ -192,5 +193,48 @@ export function mixState(state: ModelState, mix: RunMix, label: string): ModelSt
   const settings = { ...state.settings };
   for (const [key, choice] of Object.entries(scenario.pricing)) settings[key] = choice.value;
   if (datasets.traffic?.columns.some((c) => c.name === VERSION_COLUMN)) settings.trafficVersion = label;
-  return { datasets, settings };
+  return { datasets: m.shift ? shiftInputs(datasets, m.shift) : datasets, settings };
+}
+
+/** Traffic volume columns a sensitivity scales. */
+const TRAFFIC_FACTS = ["Passengers", "Movements", "MCTOW"];
+
+/**
+ * Sensitivity shifts (CALC-VER-012): `wacc` and `cpi` added to every WACC and CPI parameter row (dated and undated),
+ * and every traffic volume times (1 + `traffic`), a whole number rounded half up to a whole number (part volumes, where allowed, kept exact). Exact decimals.
+ */
+export function shiftInputs(datasets: Record<string, Table>, shift: { wacc?: string | undefined; cpi?: string | undefined; traffic?: string | undefined }): Record<string, Table> {
+  const out = { ...datasets };
+  const same = (v: unknown, d: Decimal) => (typeof v === "number" ? Number(d.toString()) : d.toString());
+  const params = datasets.parameters;
+  const add: Record<string, string | undefined> = { WACC: shift.wacc, CPI: shift.cpi };
+  if (params && (shift.wacc || shift.cpi)) {
+    out.parameters = {
+      ...params,
+      rows: params.rows.map((r) => {
+        const by = add[String(r.Parameter)];
+        if (!by || r.Value === null || r.Value === undefined || String(r.Value).trim() === "") return r;
+        return { ...r, Value: same(r.Value, new Decimal(String(r.Value)).plus(by)) };
+      }),
+    };
+  }
+  const traffic = datasets.traffic;
+  if (traffic && shift.traffic) {
+    const factor = new Decimal(1).plus(shift.traffic);
+    if (factor.isNegative()) throw new Error(`Traffic shift ${shift.traffic} would make volumes negative`);
+    out.traffic = {
+      ...traffic,
+      rows: traffic.rows.map((r) => {
+        const next = { ...r };
+        for (const f of TRAFFIC_FACTS) {
+          const v = r[f];
+          if (v === null || v === undefined || String(v).trim() === "") continue;
+          const d = new Decimal(String(v));
+          next[f] = same(v, d.isInteger() ? d.times(factor).toDecimalPlaces(0, Decimal.ROUND_HALF_UP) : d.times(factor));
+        }
+        return next;
+      }),
+    };
+  }
+  return out;
 }
