@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Table } from "../../contracts/table.js";
 import {
-  buildTree, filterSummary, searchTree, SEARCH_FROM, setTicked, tickState, treeValues, yearsSummary,
+  buildTree, filterSummary, moveYearHandle, searchTree, SEARCH_FROM, setTicked, tickState, treeValues, yearsSummary,
   type FilterDef, type TreeNode,
 } from "../../graphing/filters.js";
 
@@ -53,7 +53,7 @@ export function Popover(props: {
   );
 }
 
-/** The years pill: from and to, with a slider for each end. */
+/** The years pill: from and to, with one two-handled slider. */
 export interface YearsControl {
   all: string[];
   from: string;
@@ -309,11 +309,28 @@ function YearsPicker(props: { years: YearsControl; close: () => void }) {
         <label>From <select value={from} onChange={(e) => onChange(e.target.value, all[Math.max(ti, all.indexOf(e.target.value))]!)}>{all.map((y) => <option key={y}>{y}</option>)}</select></label>
         <label>to <select value={to} onChange={(e) => onChange(all[Math.min(fi, all.indexOf(e.target.value))]!, e.target.value)}>{all.map((y) => <option key={y}>{y}</option>)}</select></label>
       </div>
-      <span className="year-slider">
-        <input type="range" aria-label="First year" min={0} max={all.length - 1} value={fi} onChange={(e) => onChange(all[Math.min(Number(e.target.value), ti)]!, to)} />
-        <input type="range" aria-label="Last year" min={0} max={all.length - 1} value={ti} onChange={(e) => onChange(from, all[Math.max(Number(e.target.value), fi)]!)} />
-      </span>
+      <YearSlider all={all} from={from} to={to} onChange={onChange} />
       <Foot text={yearsSummary(from, to)} close={props.close} />
     </>
+  );
+}
+
+/** One slider with two handles for the first and last year (GRA-022); a handle stops at the other one. */
+export function YearSlider(props: { all: string[]; from: string; to: string; onChange: (from: string, to: string) => void }) {
+  const { all, from, to } = props;
+  const last = Math.max(1, all.length - 1);
+  const fi = Math.max(0, all.indexOf(from)), ti = Math.max(0, all.indexOf(to));
+  const move = (handle: "first" | "last", i: number) => {
+    const next = moveYearHandle(all, from, to, handle, i);
+    props.onChange(next.from, next.to);
+  };
+  return (
+    <span className="year-range">
+      <span className="year-range-track" aria-hidden="true">
+        <span className="year-range-fill" style={{ left: `${(fi / last) * 100}%`, right: `${100 - (ti / last) * 100}%` }} />
+      </span>
+      <input type="range" aria-label="First year" aria-valuetext={from} style={fi === ti && ti === all.length - 1 ? { zIndex: 2 } : undefined} min={0} max={all.length - 1} value={fi} onChange={(e) => move("first", Number(e.target.value))} />
+      <input type="range" aria-label="Last year" aria-valuetext={to} min={0} max={all.length - 1} value={ti} onChange={(e) => move("last", Number(e.target.value))} />
+    </span>
   );
 }

@@ -1,5 +1,6 @@
 /**
- * The Download image form (catalogue C26): format, size preset or custom size, sharpness and Clean, then Save image.
+ * The Download image form (catalogue C26): format, size preset or custom size and sharpness, then Save image. Images never
+ * show the toolbar or a slider.
  * The image is drawn from a hidden copy of the chart, so the chart on the page does not change.
  */
 import { useState } from "react";
@@ -31,7 +32,6 @@ export function DownloadImage(props: {
   const [preset, setPreset] = useState(0);
   const [custom, setCustom] = useState({ width: 1600, height: 900 });
   const [ratio, setRatio] = useState(2);
-  const [clean, setClean] = useState(true);
   /** Title and subtitle in the image; null follows the preset (off for a PowerPoint box, whose slide has its heading). */
   const [titles, setTitles] = useState<boolean | null>(null);
   const [status, setStatus] = useState("");
@@ -47,7 +47,7 @@ export function DownloadImage(props: {
     // Let the status line show before the (synchronous) drawing.
     setTimeout(() => {
       try {
-        const options = { width: size.width, height: size.height, clean, titles: showTitles, ...(size.inches ? { scale: 1 } : {}), source: `Source: ${props.sourceNote}, ${today()}`, zoom: chart.zoom() };
+        const options = { width: size.width, height: size.height, clean: true, titles: showTitles, ...(size.inches ? { scale: 1 } : {}), source: `Source: ${props.sourceNote}, ${today()}`, zoom: chart.zoom() };
         const out = renderImage(chart.option(), options, format, ratio);
         if (format === "svg") {
           const url = URL.createObjectURL(new Blob([out], { type: "image/svg+xml" }));
@@ -100,10 +100,6 @@ export function DownloadImage(props: {
             </select>
           </label>
         )}
-        <label className="check">
-          <input type="checkbox" checked={clean} onChange={(e) => setClean(e.target.checked)} />
-          Clean (no toolbar or slider)
-        </label>
         <label className="check" title="A PowerPoint box leaves the title to the slide's own heading">
           <input type="checkbox" checked={showTitles} onChange={(e) => setTitles(e.target.checked)} />
           Title in image

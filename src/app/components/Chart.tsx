@@ -1,5 +1,5 @@
 /**
- * Draws chart data with ECharts: zoom (wheel, drag, slider), hover tooltip, legend
+ * Draws chart data with ECharts: zoom (wheel, drag; no slider, GRA-022), hover tooltip, legend
  * toggles; images are saved with the Download image form (imageExport.ts). Clicking a bar or point calls onPick with its series name,
  * which the explorer uses to drill down. Styling follows docs/style.md (GRA-020): Inter, horizontal soft gridlines,
  * the legend below the plot so it never overlaps the data.
@@ -184,8 +184,9 @@ export function chartOption(data: ChartData, type: ChartType, title: string, uni
         restore: { title: "Reset" },
       },
     },
-    grid: { left: 8, right: 16, top: 56, bottom: single ? 48 : 80, containLabel: true },
-    dataZoom: [{ type: "inside" }, { type: "slider", height: 16, bottom: single ? 8 : 36 }],
+    grid: { left: 8, right: 16, top: 56, bottom: single ? 12 : 40, containLabel: true },
+    // Zoom by wheel or drag and reset with the toolbar; no slider under the chart (GRA-022).
+    dataZoom: [{ type: "inside" }],
     xAxis: { type: "category", data: data.categories, axisTick: { show: false }, axisLine: { lineStyle: { color: INK.axis } }, axisLabel: { color: INK.muted }, splitLine: { show: false } },
     yAxis: {
       type: "value",
