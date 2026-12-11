@@ -21,7 +21,7 @@ flowchart LR
 | Module | Takes in | Gives out | Built |
 | --- | --- | --- | --- |
 | [Inputs](modules/inputs/overview.md) | CSV or xlsx, column marking | Datasets (Tables) and a list of issues | Step 3 |
-| [Storage](modules/storage/overview.md) | App state, password | Encrypted `.aero` file, and back | Step 3 (audiences later) |
+| [Storage](modules/storage/overview.md) | App state, password | Encrypted `.aero` file and back; signed share files per audience | Step 3; share files step 8 |
 | [Engine core](modules/engine-core/overview.md) | Model state, calculation nodes | Result Table per node, run report | Step 1 |
 | [Calculation](modules/calculation/overview.md) | Datasets and settings each node declares | Result Tables | Input nodes (step 3); pricing later |
 | [Graphing](modules/graphing/overview.md) | Result Tables, chart spec | Charts, PNG and CSV export | Step 3 |

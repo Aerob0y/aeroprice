@@ -20,6 +20,7 @@
  */
 import { Decimal } from "./decimal.js";
 import type { Parameters } from "./parameters.js";
+import type { Table } from "../contracts/table.js";
 
 export const PROFILES = ["Straight", "Tilted", "Level", "Indexed"] as const;
 export type Profile = (typeof PROFILES)[number];
@@ -30,6 +31,8 @@ export interface ProfileOptions {
   growth: Decimal;
   /** Indexed only: grow the charge by each year's CPI instead of `growth`. */
   indexCpi: boolean;
+  /** Indexed only: grow the charge by CPI and the growth in the volume that pays for the line's pool (CALC-AST-013). */
+  indexUnits: boolean;
   /** Apply to existing assets too, over their remaining life (otherwise new capex only). */
   existing: boolean;
   /** Annuities: work the charge out again every year from the value left (true), or fix it in its first year. */
@@ -53,15 +56,16 @@ export function profileOptions(params: Parameters, version: string, allYears: st
   };
   const chosen = PROFILES.filter((p) => flag(`Asset profile: ${p}`, false));
   if (chosen.length > 1) throw new Error(`parameters: ${version} chooses more than one asset profile (${chosen.join(", ")}); set all but one to 0`);
-  if (get("Asset profile index: CPI x units") !== undefined) {
-    throw new Error(`parameters: ${version} asks for Asset profile index: CPI x units, which is not built yet`);
-  }
+  const indexCpi = flag("Asset profile index: CPI", false);
+  const indexUnits = flag("Asset profile index: CPI x units", false);
+  if (indexCpi && indexUnits) throw new Error(`parameters: ${version} sets both Asset profile index: CPI and Asset profile index: CPI x units; set one to 0`);
   const from = get("Asset profile from");
   if (from !== undefined && !from.isInteger()) throw new Error(`parameters: Asset profile from for ${version} must be a financial year such as 2029, got ${from.toString()}`);
   return {
     profile: chosen[0] ?? "Straight",
     growth: get("Asset profile growth") ?? ZERO,
-    indexCpi: flag("Asset profile index: CPI", false),
+    indexCpi,
+    indexUnits,
     existing: flag("Asset profile existing assets", false),
     recut: flag("Asset profile recut", true),
     from: from === undefined ? null : from.toNumber(),
@@ -127,4 +131,61 @@ export function annuityFactor(remaining: Decimal, firstYears: Decimal, r: Decima
 export function annuityClosing(value: Decimal, charge: Decimal, years: Decimal, r: Decimal): Decimal {
   const onePlusR = ONE.plus(r);
   return value.times(powQuarter(onePlusR, years)).minus(charge.times(years).times(powQuarter(onePlusR, years.dividedBy(2))));
+}
+
+/**
+ * Growth of the volume that pays for a pool's assets (spec CALC-AST-013): a function of pool and financial year.
+ * Each end point is paid for by the charge recovering it with the most volume in the last model year (its
+ * basis gives the units); the end point's growth is that volume's growth on the year before. The pool's growth is
+ * the sum of its end points' growth weighted by the share of the pool reaching each. A year with no volume
+ * (this or the year before), an end point with no charge, a pool with no route and the first model year have growth 0.
+ */
+export function poolGrowth(allocation: Table, chargeVolumes: Table, version: string, first: number, last: number): (pool: string | null, fy: number) => Decimal {
+  const mine = (v: unknown) => v === null || v === undefined || v === version;
+  const volume = new Map<string, Map<string, Map<number, Decimal>>>(); // end point -> charge/basis -> fy -> volume
+  for (const r of chargeVolumes.rows) {
+    if (!mine(r.Version) || r.Recovers === null || r.Recovers === undefined) continue;
+    const fy = Number(String(r.FY).replace(/^FY/, ""));
+    const byCharge = volume.get(String(r.Recovers)) ?? new Map();
+    const key = `${String(r.Charge)}\u0000${String(r.Basis)}`;
+    const years = byCharge.get(key) ?? new Map();
+    years.set(fy, (years.get(fy) ?? ZERO).plus(new Decimal(String(r.Volume ?? "0"))));
+    byCharge.set(key, years);
+    volume.set(String(r.Recovers), byCharge);
+  }
+  const growthOf = new Map<string, Map<number, Decimal>>();
+  for (const [endPoint, byCharge] of volume) {
+    let best: Map<number, Decimal> | null = null;
+    let bestKey = "";
+    for (const [key, years] of byCharge) {
+      const better = best === null || (years.get(last) ?? ZERO).gt(best.get(last) ?? ZERO) || ((years.get(last) ?? ZERO).equals(best.get(last) ?? ZERO) && key < bestKey);
+      if (better) {
+        best = years;
+        bestKey = key;
+      }
+    }
+    const g = new Map<number, Decimal>();
+    for (let fy = first + 1; fy <= last; fy++) {
+      const now = best!.get(fy) ?? ZERO;
+      const before = best!.get(fy - 1) ?? ZERO;
+      if (now.gt(ZERO) && before.gt(ZERO)) g.set(fy, now.dividedBy(before).minus(ONE));
+    }
+    growthOf.set(endPoint, g);
+  }
+  const shares = new Map<string, { endPoint: string; share: Decimal }[]>();
+  for (const r of allocation.rows) {
+    if (!mine(r.Version)) continue;
+    const key = JSON.stringify([r.Pool, r.FY]);
+    shares.set(key, [...(shares.get(key) ?? []), { endPoint: String(r["End point"]), share: new Decimal(String(r.Share)) }]);
+  }
+  return (pool, fy) => {
+    if (pool === null) return ZERO;
+    const year = Math.min(fy, last);
+    let total = ZERO;
+    for (const e of shares.get(JSON.stringify([pool, `FY${year}`])) ?? []) {
+      const g = growthOf.get(e.endPoint)?.get(year);
+      if (g !== undefined) total = total.plus(e.share.times(g));
+    }
+    return total;
+  };
 }

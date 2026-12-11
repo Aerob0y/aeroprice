@@ -11,6 +11,7 @@
  * dated one, so a child replaces an undated value with another undated row.
  */
 import { RunMix as RunMixSchema, type RunMix } from "../contracts/run.js";
+import { Scenario, type EffectiveScenario } from "../contracts/scenario.js";
 import type { ModelState } from "../contracts/state.js";
 import type { Table } from "../contracts/table.js";
 import { Decimal } from "./decimal.js";
@@ -125,6 +126,39 @@ function impliedVersions(datasets: Readonly<Record<string, Table>>): Table {
   };
 }
 
+const PRICING_KEYS = ["cashFlowTiming", "priceEscalation", "pricingPeriods", "revenueDaysBeforeYearEnd", "expenditureDaysBeforeYearEnd"] as const;
+const COMMON_KEYS = ["firstFY", "lastFY", "yearEndMonth"] as const;
+
+/** Resolve run overrides, saved version inheritance and legacy model settings in that order. */
+export function effectiveScenario(state: ModelState, mix: RunMix): EffectiveScenario {
+  const m = RunMixSchema.parse(mix);
+  const versions = state.datasets.versions ?? impliedVersions(state.datasets);
+  const chain = versionChain(versions, m.base);
+  for (const version of Object.keys(state.scenarios ?? {})) {
+    versionChain(versions, version);
+    Scenario.parse(state.scenarios![version]);
+  }
+  const pricing: EffectiveScenario["pricing"] = {};
+  for (const key of PRICING_KEYS) {
+    const legacy = state.settings[key];
+    if (legacy !== undefined) pricing[key] = { value: legacy as string | number, source: "model settings" };
+    for (const version of chain) {
+      const value = state.scenarios?.[version]?.pricing[key];
+      if (value !== undefined) pricing[key] = { value, source: version };
+    }
+    const override = m.pricing?.[key];
+    if (override !== undefined) pricing[key] = { value: override, source: "run override" };
+  }
+  const datasets: Record<string, string> = {};
+  for (const name of Object.keys(state.datasets).sort()) {
+    const table = state.datasets[name]!;
+    datasets[name] = name === "versions" ? "model versions" : table.columns.some((c) => c.name === VERSION_COLUMN) ? m.from[name] ?? m.base : "shared";
+  }
+  const common: EffectiveScenario["common"] = {};
+  for (const key of COMMON_KEYS) if (state.settings[key] !== undefined) common[key] = state.settings[key]!;
+  return { datasets, pricing, common };
+}
+
 /**
  * The state for a mixed run (contract MixState). Every dataset with a Version column is resolved, with inheritance,
  * from the version the mix takes it from (its `from` entry, else the base) and tagged with `label`; the versions
@@ -154,5 +188,9 @@ export function mixState(state: ModelState, mix: RunMix, label: string): ModelSt
     const v = state.datasets.versions;
     datasets.versions = { ...v, rows: [Object.fromEntries(v.columns.map((c) => [c.name, c.name === VERSION_COLUMN ? label : null]))] };
   }
-  return { datasets, settings: state.settings };
+  const scenario = effectiveScenario(state, m);
+  const settings = { ...state.settings };
+  for (const [key, choice] of Object.entries(scenario.pricing)) settings[key] = choice.value;
+  if (datasets.traffic?.columns.some((c) => c.name === VERSION_COLUMN)) settings.trafficVersion = label;
+  return { datasets, settings };
 }

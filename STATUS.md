@@ -15,12 +15,14 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - [ ] 5. Tilt switches, IRR confirmation, scenario comparison: built, in review (#13, #14, #15, #25 still backlog)
 - [ ] 6. ComCom view and IRR proof: confirmation node built (#14); disclosure schedules are backlog #21
 - [ ] 7. UI tabs and chart builder: tab sections, chart options panel, Key charts views built, in review
-- [ ] 8. Save file, encryption, share files: older files upgrade on open (#17); share files are backlog #24
+- [ ] 8. Save file, encryption, share files: older files upgrade on open (#17); signed airline and published share files built (#7); key storage in the save file and UI buttons next
 - [ ] 9. Licence server, free tier, trial week
 - [ ] 10. First full run of the four protocols; independent check against the existing engines
 
 ## Done recently
 - 2026-12-11: chart and CSV grouping now follows measure aggregation rules (issue #11)
+- 2026-12-11: signed audience share files, airline and published views (issue #7)
+- 2026-12-11: saved pricing scenario contract and mixed-run source metadata (issue #10)
 - 2026-12-11: confirmation now separates revenue recovery and return at selected timing (issue #9)
 - 2026-12-11: repo recreated with SHA-1 ids for Codex; CI checkout fixed (PR #1); Codex handover in `docs/handover.md`
 - 2026-12-11: price bridge and capex against passengers (#46), capex moved between versions (#50), on `ai/all-lanes`
@@ -34,8 +36,8 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - 2026-12-10: golden tests over the full chain (#18, PR #53), Windows CI and Node 24 Pages actions (#19, PR #54), tilt per version (#13, PR #55), older .aero files (#17, PR #56), versions never summed (#4, PR #57), engine cancel and per-node results (#16, PR #58)
 
 ## Left to do
-- Next: issue #2 (asset charge profiles), once Michael answers which volume drives it
-- Then: backlog #4 (ComCom disclosure schedules), #5 (return on WIP), #6 (tax depreciation and losses), #7 (signed share files), #3 (scenario comparison view)
+- Next: pick from the ai:backlog issues.
+- Then: backlog #4 (ComCom disclosure schedules), #5 (return on WIP), #6 (tax depreciation and losses), #3 (scenario comparison view)
 - Then: step 9 (licence server) and step 10 (protocol run and independent check)
 
 ## Blockers and decisions for Michael
@@ -43,7 +45,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - Tilt is a parameter per version (`Tilt`, `Tilt: <charge>`) rather than a column in `charges.csv` (#13).
 - Older .aero files get new settings at their defaults; the banner only reports them (#17).
 - #28: "182/182 days matches mid-year" can't hold exactly, because mid-year and end-year currently give identical prices. Should mid-year move to the cash-flow form? That would change Southlake results.
-- #32 (now #2 here): "CPI x the asset's own volume growth" is not built: which volume (passengers, MCTOW, movements) should drive it? Issue left open.
+- "CPI x the asset's own volume growth" built (CALC-AST-014, issue #2): growth of the volume paying for the pool's largest charge per end point, 0 in a year without volume.
 - #31: the wash-up pairs each version with its comparison base (Southlake shows Washup against Board).
 
 ## Screenshots

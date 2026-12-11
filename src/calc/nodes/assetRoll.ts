@@ -27,11 +27,13 @@
  */
 import type { CalcNode } from "../../contracts/node.js";
 import type { Table } from "../../contracts/table.js";
-import { annuityClosing, annuityFactor, profileOptions, straightLine, tilted } from "../assetProfiles.js";
+import { annuityClosing, annuityFactor, poolGrowth, profileOptions, straightLine, tilted } from "../assetProfiles.js";
 import { Decimal } from "../decimal.js";
 import { parameterLookup, type Parameters } from "../parameters.js";
 import { intSetting, stringSetting } from "../settings.js";
 import { financialYearOf, fyLabel } from "../time.js";
+import { ALLOCATION } from "./allocation.js";
+import { CHARGE_VOLUMES } from "./chargeVolumes.js";
 import { ALL_YEARS, inputNodeId } from "./inputs.js";
 
 export const ASSET_ROLL = "asset_roll";
@@ -85,7 +87,7 @@ export const assetRollNode: CalcNode = {
   reads: {
     datasets: [],
     settings: ["firstFY", "lastFY", "yearEndMonth", "firstYearDepreciation"],
-    nodes: [inputNodeId("assets"), inputNodeId("asset_classes"), inputNodeId("capex"), inputNodeId("parameters")],
+    nodes: [inputNodeId("assets"), inputNodeId("asset_classes"), inputNodeId("capex"), inputNodeId("parameters"), ALLOCATION, CHARGE_VOLUMES],
   },
   run({ settings, nodes }) {
     const first = intSetting(settings, "firstFY");
@@ -180,7 +182,12 @@ export const assetRollNode: CalcNode = {
       const opts = profileOptions(params, version, ALL_YEARS);
       const cpiOf = (fy: number) => params.need(version, fyLabel(Math.min(fy, last)), "CPI");
       /** Growth of an indexed charge from year fy-1 to fy (CPI beyond the horizon holds the last model year's). */
-      const step = (fy: number) => (opts.profile !== "Indexed" ? ZERO : opts.indexCpi ? cpiOf(fy) : opts.growth);
+      const growthOf = opts.profile === "Indexed" && opts.indexUnits ? poolGrowth(nodes[ALLOCATION]!, nodes[CHARGE_VOLUMES]!, version, first, last) : null;
+      const step = (fy: number, pool: string | null) => {
+        if (opts.profile !== "Indexed") return ZERO;
+        if (growthOf !== null) return ONE.plus(cpiOf(fy)).times(ONE.plus(growthOf(pool, fy))).minus(ONE);
+        return opts.indexCpi ? cpiOf(fy) : opts.growth;
+      };
       for (const l of mine) {
         let opening = l.opening;
         // The same line under straight line, for "Carried forward".
@@ -214,10 +221,10 @@ export const assetRollNode: CalcNode = {
               const base = opening.plus(counted);
               let charge: Decimal;
               if (opts.recut || fixed === null) {
-                charge = base.dividedBy(annuityFactor(remaining, years, r, (k) => step(fy + k)));
+                charge = base.dividedBy(annuityFactor(remaining, years, r, (k) => step(fy + k, l.pool)));
                 if (!opts.recut) fixed = { charge, index: ONE };
               } else {
-                fixed.index = fixed.index.times(ONE.plus(step(fy)));
+                fixed.index = fixed.index.times(ONE.plus(step(fy, l.pool)));
                 charge = fixed.charge.times(fixed.index);
               }
               depreciation = value.minus(annuityClosing(base, charge, years, r));
