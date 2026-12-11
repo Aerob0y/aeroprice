@@ -165,7 +165,7 @@ export function effectiveScenario(state: ModelState, mix: RunMix): EffectiveScen
  * from the version the mix takes it from (its `from` entry, else the base) and tagged with `label`; the versions
  * list holds `label` alone, with no parent. Datasets without versions and the settings are kept as they are.
  * An unknown version, or a `from` entry naming a dataset that is not loaded or has no versions, is an error.
- * A mix's `shift` then moves the resolved inputs for a sensitivity (CALC-VER-011, `shiftInputs`).
+ * A mix's `shift` then moves the resolved inputs for a sensitivity (CALC-VER-012, `shiftInputs`).
  */
 export function mixState(state: ModelState, mix: RunMix, label: string): ModelState {
   const m = RunMixSchema.parse(mix);
@@ -207,7 +207,7 @@ export function mixState(state: ModelState, mix: RunMix, label: string): ModelSt
 const TRAFFIC_FACTS = ["Passengers", "Movements", "MCTOW"];
 
 /**
- * Sensitivity shifts (CALC-VER-011): `wacc` and `cpi` added to every WACC and CPI parameter row (dated and undated),
+ * Sensitivity shifts (CALC-VER-012): `wacc` and `cpi` added to every WACC and CPI parameter row (dated and undated),
  * and every traffic volume times (1 + `traffic`), a whole number rounded half up to a whole number (part volumes, where allowed, kept exact). Exact decimals.
  */
 export function shiftInputs(datasets: Record<string, Table>, shift: { wacc?: string | undefined; cpi?: string | undefined; traffic?: string | undefined }): Record<string, Table> {
