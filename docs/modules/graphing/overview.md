@@ -14,7 +14,7 @@ flowchart LR
 ```
 
 Charts follow the house style in [docs/style.md](../../style.md): Inter, horizontal soft gridlines, the legend below the plot, and eight fixed categorical colours (navy, teal, ochre first); a ninth series and
-beyond fold into "Other". Zoom with the mouse wheel, by dragging, or with the slider; the toolbar resets. The subtitle says what the chart
+beyond fold into "Other". Zoom with the mouse wheel or by dragging (no slider under the chart); the toolbar resets. The subtitle says what the chart
 shows (unit, versions, drill path, filters). "Download image" saves a PNG or SVG at a chosen size with that context and
 a source line; "Download data (CSV)" saves the numbers drawn.
 The explorer reads as a sentence ("Show Capex by FY split by Group as Stacked compared with Nothing") above one row

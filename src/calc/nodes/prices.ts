@@ -389,7 +389,7 @@ export function makePricesNode(pastPrices: boolean): CalcNode {
           });
         }
       }
-      for (const charge of [...byCharge.keys()].sort()) rows.push(...byCharge.get(charge)!);
+      for (const charge of [...byCharge.keys()].sort()) for (const row of byCharge.get(charge)!) rows.push(row);
       byCharge.clear();
     }
     return {

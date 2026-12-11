@@ -1,6 +1,6 @@
 /**
  * The Chart options panel (catalogue C25) and a chart drawn with it: series and version pickers, years with a range
- * slider, index from a year, today's dollars, axis range, legend, and the Compare switch. The transforms themselves
+ * slider with two handles, index from a year, today's dollars, axis range, legend, and the Compare switch. The transforms themselves
  * are in src/graphing/options.ts; this file is the form and the two drawing options (legend, axis) that ECharts
  * applies through the chart's `decorate` hook, so the shared chart code is unchanged.
  */
@@ -9,7 +9,7 @@ import { useMemo, type ReactNode } from "react";
 import type { ChartData, ChartView } from "../../contracts/chart.js";
 import { MAX_PICK, optionsSummary, pickedSeries, seriesGroups, toggleSeries, type Shown } from "../../graphing/options.js";
 import { Chart, type ChartImageSource } from "./Chart.js";
-import { Popover } from "./FilterBar.js";
+import { Popover, YearSlider } from "./FilterBar.js";
 
 type Decorate = (option: echarts.EChartsOption, data: ChartData) => echarts.EChartsOption;
 
@@ -111,10 +111,7 @@ export function ChartPane(props: {
             <div className="years">
               <label>From <select value={from} onChange={(e) => setYears(e.target.value, to)}>{years.map((y) => <option key={y}>{y}</option>)}</select></label>
               <label>to <select value={to} onChange={(e) => setYears(from, e.target.value)}>{years.map((y) => <option key={y}>{y}</option>)}</select></label>
-              <span className="year-slider">
-                <input type="range" aria-label="First year" min={0} max={years.length - 1} value={Math.max(0, years.indexOf(from))} onChange={(e) => setYears(years[Math.min(Number(e.target.value), years.indexOf(to))]!, to)} />
-                <input type="range" aria-label="Last year" min={0} max={years.length - 1} value={Math.max(0, years.indexOf(to))} onChange={(e) => setYears(from, years[Math.max(Number(e.target.value), years.indexOf(from))]!)} />
-              </span>
+              <YearSlider all={years} from={from} to={to} onChange={setYears} />
             </div>
           )}
           {years.length > 1 && (

@@ -61,7 +61,7 @@ Choices made where an issue left room for more than one reading. Each is listed 
 
 ## Download image and chart context (#7, catalogue C26)
 
-- **Buttons:** "Download image" opens the C26 form under the chart (format, size, sharpness, Clean, Save image, status
+- **Buttons:** "Download image" opens the C26 form under the chart (format, size, sharpness, Save image, status
   line); the CSV button is now "Download data (CSV)", as C26 names it. The issue's "Export PNG" label is covered by
   this form (PNG is the default format). The unlabelled save icon is gone from the chart toolbar, so every image
   carries its context; zoom and reset stay.
@@ -292,10 +292,9 @@ How they are built:
   first tick starts a pick of one. A box that would leave none ticked, or tick an eighth, is disabled.
 - **Versions**: the Version pill of the filter bar for the main chart; the Compare chart's Options keep the same
   drop-down as the series picker.
-- **Years**: from and to drop-downs and two range sliders (first year, last year) in the panel. These are a separate
-  control from the ECharts zoom slider under the x axis, which still zooms within the years shown; linking the
-  ECharts slider to the saved years would need a change to the shared `Chart.tsx`, left for after the house-rules
-  lane (PR 61) has landed its changes there. Years apply when the x axis is FY.
+- **Years**: from and to drop-downs and one slider with two handles (first year, last year; GRA-022). The ECharts
+  zoom slider under the x axis was removed on 2026-12-11 at Michael's request (it duplicated the years); zoom by
+  wheel or drag still works and the toolbar resets it. The image export never draws a slider, so "Clean" went too. Years apply when the x axis is FY.
 - **Index from**: divides each series by its own value in that year x 100, with Decimal at the 20 significant digits
   `aggregate` uses. A series with no value or zero there is left out with a note under the panel.
 - **Today's dollars**: only for money measures (a unit with "$" or a currency code such as NZD000; "first-year" units

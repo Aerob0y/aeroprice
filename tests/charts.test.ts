@@ -7,6 +7,7 @@ import { aggregate, columnValues, financialYearLabel, runningTotal, toCsv } from
 import { ChartSpec as ChartSpecSchema } from "../src/contracts/chart.js";
 import { axisScale, rowUnit, unitWords } from "../src/graphing/units.js";
 import { sum, totals } from "../src/graphing/totals.js";
+import { moveYearHandle } from "../src/graphing/filters.js";
 import { defaultSpec, pct } from "../src/app/components/Explorer.js";
 import { datedParameters, parameterRows } from "../src/app/components/ParametersView.js";
 import type { ChartData, ChartSpec } from "../src/contracts/chart.js";
@@ -303,7 +304,7 @@ describe("chart context and image download", () => {
     for (const l of lines) expect(l.length).toBeLessThanOrEqual(40);
     // The chart on the page is untouched.
     expect(base.toolbox).toBeDefined();
-    expect(base.dataZoom).toHaveLength(2);
+    expect(base.dataZoom).toHaveLength(1);
   });
 
   it("offers PowerPoint chart-box sizes drawn at 96 px per inch, leaving the title to the slide, and PNGs that paste at that size (covers GRA-021)", () => {
@@ -390,5 +391,20 @@ describe("rates and shares", () => {
     expect(rows.filter((r) => r.parameter === "WACC").map((r) => r.values.get("All years"))).toEqual(["0.0742", "0.0715"]);
     expect(rows.find((r) => r.parameter === "Tax rate")).toMatchObject({ unit: "rate", label: "All versions" });
     expect(datedParameters(params)).toEqual(["CPI"]);
+  });
+});
+
+describe("no zoom slider, one year slider (covers GRA-022)", () => {
+  it("the page chart zooms by wheel or drag only, with no slider", () => {
+    const data = aggregate(capexTable, capex());
+    const base = chartOption(foldOther(data), "stacked", "Capex", undefined, false, []);
+    expect(base.dataZoom).toEqual([{ type: "inside" }]);
+  });
+  it("one slider with two handles: a handle stops at the other", () => {
+    const ys = ["FY2026", "FY2027", "FY2028", "FY2029", "FY2030"];
+    expect(moveYearHandle(ys, "FY2026", "FY2030", "first", 2)).toEqual({ from: "FY2028", to: "FY2030" });
+    expect(moveYearHandle(ys, "FY2028", "FY2029", "first", 4)).toEqual({ from: "FY2029", to: "FY2029" });
+    expect(moveYearHandle(ys, "FY2028", "FY2030", "last", 0)).toEqual({ from: "FY2028", to: "FY2028" });
+    expect(moveYearHandle(ys, "FY2026", "FY2028", "last", 9)).toEqual({ from: "FY2026", to: "FY2030" });
   });
 });

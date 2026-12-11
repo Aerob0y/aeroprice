@@ -119,7 +119,7 @@ Charts copied into a deck should drop into the 16:9 template's panels (`1×1`, `
 
 - Pick the PowerPoint preset for the panel: full width for `1×1`, two-thirds beside a text column, half for `2×1` and
   `2×2`, third for `3×1`. The image is inserted at the panel's size, with text at the deck's chart size, and leaves
-  the title to the panel heading (tick "Title in image" to keep it). "Clean" drops the toolbar and slider.
+  the title to the panel heading (tick "Title in image" to keep it). Images never include the toolbar or a slider.
 - Keep panel titles, subtitles, units and periods parallel when charts sit side by side.
 - One emphasis per chart: a highlighted series or one key number.
 - The slide title states the takeaway; the chart title stays descriptive.
