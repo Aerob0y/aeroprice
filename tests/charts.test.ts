@@ -5,13 +5,13 @@ import { inputNodeId } from "../src/calc/nodes/inputs.js";
 import { Engine } from "../src/engine/engine.js";
 import { aggregate, columnValues, financialYearLabel, runningTotal, toCsv } from "../src/graphing/aggregate.js";
 import { ChartSpec as ChartSpecSchema } from "../src/contracts/chart.js";
-import { axisScale, rowUnit, unitWords } from "../src/graphing/units.js";
+import { axisScale, moneyBasis, rowUnit, splitUnit, unitWords } from "../src/graphing/units.js";
 import { sum, totals } from "../src/graphing/totals.js";
 import { moveYearHandle } from "../src/graphing/filters.js";
 import { defaultSpec, pct } from "../src/app/components/Explorer.js";
 import { datedParameters, parameterRows } from "../src/app/components/ParametersView.js";
 import type { ChartData, ChartSpec } from "../src/contracts/chart.js";
-import { scaled, chartOption, chartScale, FIXED_COLOURS, foldOther, OTHER_COLOUR, SERIES_COLOURS, seriesStyles } from "../src/app/components/Chart.js";
+import { scaled, chartOption, chartScale, retotal, FIXED_COLOURS, foldOther, OTHER_COLOUR, SERIES_COLOURS, seriesStyles } from "../src/app/components/Chart.js";
 import { modelNodes } from "../src/calc/registry.js";
 import { chartContext, exportFileName } from "../src/graphing/context.js";
 import { fontScale, IMAGE_SIZES, imageOption, pngWithDensity, renderImage, SLIDE_PPI, wrapParts } from "../src/app/components/imageExport.js";
@@ -267,7 +267,7 @@ describe("chart context and image download", () => {
     const context = chartContext(drilled, data, values);
     expect(context).toEqual(["Base", "Aero Development Plan by Group", "Pool: Airfield"]);
     const subtitle = chartOption(data, "stacked", "Capex", undefined, false, context).title.subtext;
-    expect(subtitle).toMatch(/^\$(m|k) · Base · Aero Development Plan by Group · Pool: Airfield$/);
+    expect(subtitle).toMatch(/^\$(m|k), nominal · Base · Aero Development Plan by Group · Pool: Airfield$/);
     // Several versions are listed; a filter that keeps every value is not.
     const two = capex({ filters: { Version: ["Base", "Board"], Pool: values("Pool") } });
     expect(chartContext(two, aggregate(capexTable, two), values)).toEqual(["Base, Board", "by Group"]);
@@ -406,5 +406,53 @@ describe("no zoom slider, one year slider (covers GRA-022)", () => {
     expect(moveYearHandle(ys, "FY2028", "FY2029", "first", 4)).toEqual({ from: "FY2029", to: "FY2029" });
     expect(moveYearHandle(ys, "FY2028", "FY2030", "last", 0)).toEqual({ from: "FY2028", to: "FY2028" });
     expect(moveYearHandle(ys, "FY2026", "FY2028", "last", 9)).toEqual({ from: "FY2026", to: "FY2030" });
+  });
+});
+
+describe("chart polish", () => {
+  const blocks: ChartData = {
+    categories: ["FY1", "FY2"],
+    seriesColumn: "Block",
+    unit: "NZD000",
+    series: [
+      { name: "Opex", values: ["500000", "600000"] },
+      { name: "Other revenue", values: ["-20000", "-30000"] },
+      { name: "Revenue requirement", values: ["480000", "570000"] },
+      { name: "Freight", values: [null, "0"] },
+    ],
+  };
+
+  it("states nominal or real and scales a view's unit written with words (covers GRA-023)", () => {
+    expect(splitUnit("$000 · priced end points · revaluation below zero")).toEqual({ unit: "$000", words: "", rest: ["priced end points", "revaluation below zero"] });
+    expect(splitUnit("$000 by year of spend · Base")).toEqual({ unit: "$000", words: "by year of spend", rest: ["Base"] });
+    expect(splitUnit("$000 in FY2027 dollars").unit).toBe("FY2027 dollars $000");
+    expect(moneyBasis("$000")).toBe("nominal");
+    expect(moneyBasis("$ per passenger")).toBe("nominal");
+    expect(moneyBasis("first-year $000")).toBe("real");
+    expect(moneyBasis("FY2027 dollars $000")).toBe("real");
+    expect(moneyBasis("passengers")).toBe("");
+    expect(moneyBasis("rate")).toBe("");
+    const o = chartOption(blocks, "stacked", "Required revenue", "$000 · priced end points", false);
+    expect(o.title.subtext).toMatch(/^\$m, nominal · priced end points/);
+    expect(o.yAxis.axisLabel.formatter(1_000_000)).toBe("1,000");
+    expect(chartOption(blocks, "stacked", "t", "$000 in FY2027 dollars", false).title.subtext).toMatch(/^FY2027 dollars \$m, real/);
+    expect(chartOption({ ...blocks, unit: "passengers" }, "stacked", "t", undefined, false).title.subtext).not.toMatch(/nominal|real/);
+  });
+
+  it("leaves series with no values out of the legend (covers GRA-024)", () => {
+    const legend = chartOption(blocks, "stacked", "t", undefined, false).legend as { data: string[] };
+    expect(legend.data).toEqual(["Opex", "Other revenue", "Revenue requirement"]);
+  });
+
+  it("totals only the bars still drawn, above the positive part, and none for shares (covers GRA-012)", () => {
+    const base = chartOption(blocks, "stacked", "t", undefined, false);
+    // A view redraws the requirement as a line over the bars.
+    const lined = { ...base, series: base.series.map((s) => (s.name === "Revenue requirement" ? { ...s, type: "line", stack: undefined } : s)) } as typeof base;
+    const total = retotal(lined, blocks, "stacked", undefined).series.find((s) => s.name === "Total") as unknown as { stackStrategy: string; labelLayout: unknown; label: { formatter: (p: { dataIndex: number }) => string } };
+    expect(total.label.formatter({ dataIndex: 0 })).toBe(scaled(480000, chartScale(blocks, "stacked", "NZD000")));
+    expect(total.stackStrategy).toBe("positive");
+    expect(total.labelLayout).toEqual({ hideOverlap: true });
+    const shares: ChartData = { categories: ["Pool"], seriesColumn: "End", unit: "share", series: [{ name: "A", values: ["0.4"] }, { name: "B", values: ["0.6"] }] };
+    expect(chartOption(shares, "stacked", "t", undefined, false).series.some((s) => s.name === "Total")).toBe(false);
   });
 });

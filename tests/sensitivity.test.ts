@@ -12,7 +12,7 @@ const t = (name: string, cols: string[], rows: Record<string, unknown>[]): Table
   ({ name, columns: cols.map((c) => ({ name: c, role: "fact", type: "decimal" })), rows }) as unknown as Table;
 
 describe("sensitivity shifts on a mixed state", () => {
-  it("adds to WACC and CPI rows, scales traffic, and labels the mix (covers CALC-VER-011)", () => {
+  it("adds to WACC and CPI rows, scales traffic, and labels the mix (covers CALC-VER-012)", () => {
     const params = t("parameters", ["Parameter", "FY", "Value"], [
       { Parameter: "WACC", FY: null, Value: 0.0742 },
       { Parameter: "CPI", FY: "FY2027", Value: "0.02" },

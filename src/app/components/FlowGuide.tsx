@@ -3,6 +3,7 @@
  * focusing a box lights up what feeds it and what it feeds and explains it below; a click opens its chart. Phones get
  * the same chain as a list, one stage after another.
  */
+import { Glossed, GlossaryList } from "./Glossary.js";
 import { useMemo, useState } from "react";
 import { BOX_H, BOX_W, FLOW_STAGES, FLOW_BOXES, connected, flowBox, flowLayout, flowTab, neighbours, type FlowBox, type FlowLink } from "../flow.js";
 import { topic } from "../story.js";
@@ -27,7 +28,7 @@ export function FlowGuide(props: { go: (tab: string) => void; title: (node: stri
   return (
     <div className="flow-guide">
       <h2 className="story-question">How prices are set</h2>
-      <p className="hint">Read left to right: what the airport plans becomes an asset base, is shared out to the charges, builds up the revenue the airport needs, and is turned into prices. Click a box to see its chart.</p>
+      <p className="hint"><Glossed text="Read left to right: what the airport plans becomes an asset base, is shared out to the charges, builds up the revenue the airport needs, and is turned into prices. Click a box to see its chart. A word with a dotted underline is explained when you point at it; every term is listed under Words used here." /></p>
       <div className="panel flow-diagram">
         <svg viewBox={`${-pad} 0 ${layout.width + pad * 2} ${layout.height}`} role="group" aria-label="How prices are set">
           <defs>
@@ -85,6 +86,7 @@ export function FlowGuide(props: { go: (tab: string) => void; title: (node: stri
           </li>
         ))}
       </ol>
+      <GlossaryList />
     </div>
   );
 }

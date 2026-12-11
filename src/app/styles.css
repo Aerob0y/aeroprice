@@ -258,3 +258,25 @@ button.brand { border: none; background: none; padding: 0; font-size: 16px; }
   .flow-diagram { display: none; }
   .flow-list { display: block; }
 }
+/* The Checks step (UI-CHECKS-001): a traffic light with its word, the reason under the check's name. */
+.checks-table td { vertical-align: top; text-align: left; white-space: normal; }
+.checks-table td:first-child { white-space: nowrap; }
+.checks-table .why { color: var(--ink-2); font-size: 13px; margin-top: 2px; }
+.checks-table button.link { display: block; text-align: left; }
+.light { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; }
+.light.green { background: var(--good); }
+.light.amber { background: #D99A2B; }
+.light.red { background: var(--bad); }
+.light.grey { background: var(--edge); }
+
+/* Glossary terms (UI-GLOSS-002): dotted underline; the definition shows on hover or keyboard focus. */
+.term { position: relative; text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+.term:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 2px; }
+.term:hover::after, .term:focus::after {
+  content: attr(data-def); position: absolute; left: 0; top: calc(100% + 4px); z-index: 20; width: max-content; max-width: min(320px, 80vw);
+  padding: 8px 10px; background: var(--ink); color: #fff; font-size: 13px; font-weight: 400; line-height: 1.4; border-radius: 6px;
+  white-space: normal; text-align: left; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+.glossary dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px 20px; margin: 0; }
+.glossary dt { font-weight: 600; }
+.glossary dd { margin: 2px 0 0; color: var(--quiet); font-size: 13px; }

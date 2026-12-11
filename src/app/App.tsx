@@ -12,6 +12,7 @@ import { defaultSpec, Explorer } from "./components/Explorer.js";
 import { ParametersView } from "./components/ParametersView.js";
 import { useVersionBar } from "./components/Views.js";
 import { FlowGuide } from "./components/FlowGuide.js";
+import { settingFieldId } from "./checks.js";
 import { OverviewPage, StoryPage, topicNumber, type StoryContext } from "./components/Story.js";
 import { versionedDatasets } from "../graphing/bridge.js";
 import { BUNDLED_AIRPORTS, bundledAppState, bundledResults, southlakeAppState, southlakeCsvUrls, templateXlsxUrl } from "./southlake.js";
@@ -21,6 +22,7 @@ import type { BundledAirport } from "./southlake.js";
 import { useEngine } from "./useEngine.js";
 import { saveWhatIfEdits } from "./capexWhatIf.js";
 import { capexEditLabel } from "../contracts/run.js";
+import { nodeTitle } from "./names.js";
 import { browserStore, canReload, pickWithHandles, recentLabel, recentRecord, reloadFiles, type RecentFiles } from "./recentFile.js";
 
 export const ENGINE_VERSION = "0.3.0";
@@ -124,6 +126,7 @@ export function App() {
         return err instanceof Error ? err.message : String(err);
       }
     },
+    go: (t) => open(t as Tab),
   };
   const stepRow = (id: TopicId, mode: "guided" | "explore") => {
     const t = TOPICS.find((x) => x.id === id)!;
@@ -217,15 +220,6 @@ export function App() {
       {dialog === "templates" && <TemplatesDialog onClose={() => setDialog(null)} />}
     </div>
   );
-}
-
-const title = (d: string) => d.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
-const TITLES: Record<string, string> = { asset_roll: "Asset roll-forward", "allocated:asset_roll": "Assets allocated", periods: "Pricing periods", prices: "Prices and revenue", price_build_up: "What's in the price", comparison: "Version comparison", price_path: "Price path and balance", period_steps: "Price steps as periods start" };
-function nodeTitle(node: string): string {
-  if (TITLES[node]) return TITLES[node];
-  if (node.startsWith("input:")) return title(node.slice(6));
-  if (node.startsWith("allocated:")) return `${title(node.slice(10))} allocated`;
-  return title(node);
 }
 
 function TabButton(props: { tab: Tab; cur: Tab; set: (t: Tab) => void; children: React.ReactNode; chip?: boolean }) {
@@ -399,13 +393,13 @@ function TemplatesDialog(props: { onClose: () => void }) {
 function SettingsTab(props: { state: AppState; apply: (e: Edit) => void }) {
   const s = props.state.settings;
   const num = (key: string, label: string, min: number, max: number) => (
-    <label key={key}>
+    <label key={key} id={settingFieldId(key)}>
       {label}
       <input type="number" min={min} max={max} value={Number(s[key] ?? "")} onChange={(e) => e.target.value && props.apply({ kind: "setSetting", key, value: Number(e.target.value) })} />
     </label>
   );
   const pick = (key: string, label: string, options: [string, string][]) => (
-    <label key={key}>
+    <label key={key} id={settingFieldId(key)}>
       {label}
       <select value={String(s[key] ?? "")} onChange={(e) => props.apply({ kind: "setSetting", key, value: e.target.value })}>
         {options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
@@ -414,7 +408,7 @@ function SettingsTab(props: { state: AppState; apply: (e: Edit) => void }) {
   );
   // Earlier treatments (CALC-SPLIT-001): what was done before, e.g. "mid-year to FY2032", so a model can show the change.
   const earlier = (key: string, example: string) => (
-    <label key={`${key}Earlier`} className="earlier" title="Leave blank when every year uses the setting above. Earliest first; separate several with ;">
+    <label key={`${key}Earlier`} id={settingFieldId(`${key}Earlier`)} className="earlier" title="Leave blank when every year uses the setting above. Earliest first; separate several with ;">
       Earlier, if different (e.g. {example})
       <input type="text" defaultValue={String(s[`${key}Earlier`] ?? "")} onBlur={(e) => props.apply({ kind: "setSetting", key: `${key}Earlier`, value: e.target.value.trim() })} />
     </label>
@@ -462,9 +456,9 @@ function AuditTab(props: { state: AppState; result: ReturnType<typeof useEngine>
         {result && (
           <ul>
             <li>Took {result.ms.toFixed(1)} ms</li>
-            <li>Recalculated: {result.report.ran.join(", ") || "nothing"}</li>
-            <li>Reused unchanged: {result.report.reused.join(", ") || "nothing"}</li>
-            {Object.entries(result.report.errors).map(([n, m]) => <li key={n} className="issue error">{n}: {m}</li>)}
+            <li>Recalculated: {result.report.ran.map(nodeTitle).join(", ") || "nothing"}</li>
+            <li>Reused unchanged: {result.report.reused.map(nodeTitle).join(", ") || "nothing"}</li>
+            {Object.entries(result.report.errors).map(([n, m]) => <li key={n} className="issue error">{nodeTitle(n)}: {m}</li>)}
           </ul>
         )}
       </section>
