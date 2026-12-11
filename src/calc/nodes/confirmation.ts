@@ -1,33 +1,11 @@
 /**
- * Confirmation (spec CALC-CONF). Node "confirmation": proves that the priced
- * cash flows earn exactly the WACC. For every priced version, pricing period
- * and end point that a charge recovers:
- *
- *   Cash flow_t   = Revenue - Opex - Tax - Additions + Disposals      ($000)
- *   Transfers     = sum over years after the first of (Opening_t - Closing_t-1):
- *                   asset value moved in by a change of allocation shares
- *   Difference    = PV(cash flows) + PV(closing value of the last year)
- *                   - PV(transfers) - opening value of the first year
- *
- * discounting at the WACC of the period's first year (as `prices` does), with
- * the opening value at the start of the period, each year's cash flow and
- * closing value at the end of the year (year in period), and a transfer at
- * the start of its year. A difference of zero means the IRR equals the WACC.
- *
- * Why end of year: the building blocks give a full year's return on the
- * opening value, which is what cash at the end of the year earns. The column
- * "Difference at cash-flow timing" repeats the check with each year's cash
- * flow at its `periods` discount years instead (mid-year or end-year), so the
- * effect of the cashFlowTiming setting is visible.
- *
- * The check relies on: capex earning no return before it is commissioned
- * (additions are the cash outflow, in the commissioning year), tax being the
- * building-block tax (tax depreciation = book depreciation, no losses carried),
- * and disposals leaving at book value (treated as cash received).
- *
- * Revenue is the charges' revenue plus their share of other revenue (CALC-BB-002), and each end point is checked
- * over the periods its charges are priced on (a charge's own Periods, CALC-PRC-008, or the global ones), with the
- * discount factor `prices` used for the cash-flow timing column.
+ * Confirmation (CALC-CONF): separate revenue recovery and cash-flow return claims.
+ * End-year Difference preserves the building-block return check. Return residual
+ * discounts each priced cash flow on the selected revenue, expenditure and asset
+ * dates. Revenue recovery compares priced revenue with building blocks for the
+ * two building-block pricing modes; days uses the independently discounted cash
+ * flows and asset movements to establish the required present value of revenue.
+ * All values are $000 and use the period's first-year WACC.
  */
 import type { CalcNode } from "../../contracts/node.js";
 import type { Table } from "../../contracts/table.js";
@@ -50,7 +28,7 @@ type Field = (typeof FIELDS)[number];
 
 export const confirmationNode: CalcNode = {
   id: CONFIRMATION,
-  version: 2,
+  version: 3,
   reads: { datasets: [], settings: [], nodes: [PRICES, BUILDING_BLOCKS, allocatedId(ASSET_ROLL), PERIODS, inputNodeId("parameters")] },
   run({ nodes }) {
     const params = parameterLookup(nodes[inputNodeId("parameters")]!);
@@ -65,7 +43,8 @@ export const confirmationNode: CalcNode = {
     const recovered = new Map<string, Set<string>>();
     /** The years of each period an end point is priced on, by version and end point; and the discount factor of each. */
     const pricedOn = new Map<string, Map<string, Set<string>>>();
-    const factors = new Map<string, Decimal>();
+    const dates = new Map<string, { rev: Decimal; exp: Decimal; open: Decimal; close: Decimal }>();
+    const requirements = new Map<string, Decimal>();
     for (const r of nodes[PRICES]!.rows) {
       add(r.Version, r.FY, r.Recovers, "Revenue", r.Revenue);
       add(r.Version, r.FY, r.Recovers, "Revenue", r["Other revenue"]);
@@ -75,7 +54,9 @@ export const confirmationNode: CalcNode = {
       const byPeriod = pricedOn.get(key) ?? new Map<string, Set<string>>();
       byPeriod.set(String(r.Period), (byPeriod.get(String(r.Period)) ?? new Set()).add(String(r.FY)));
       pricedOn.set(key, byPeriod);
-      if (r["Discount factor"] !== null && r["Discount factor"] !== undefined) factors.set(JSON.stringify([v, String(r.Period), String(r.FY)]), new Decimal(String(r["Discount factor"])));
+      const dateKey = JSON.stringify([v, String(r.Period), String(r.FY), String(r.Recovers)]);
+      dates.set(dateKey, { rev: new Decimal(String(r["Revenue years"])), exp: new Decimal(String(r["Expenditure years"])), open: new Decimal(String(r["Opening years"])), close: new Decimal(String(r["Closing years"])) });
+      requirements.set(dateKey, (requirements.get(dateKey) ?? ZERO).plus(String(r["Revenue requirement"])).plus(String(r["Other revenue"])));
     }
     for (const r of nodes[BUILDING_BLOCKS]!.rows) {
       add(r.Version, r.FY, r["End point"], "Opex", r.Opex);
@@ -108,24 +89,41 @@ export const confirmationNode: CalcNode = {
           const at = years.map((y) => {
             // The timing `prices` discounted the year at; else the global period's discount years; else end of year.
             const g = global?.find((x) => x.fy === y.fy);
-            const timingFactor = factors.get(JSON.stringify([version, period, y.fy])) ?? (g ? df(g.discountYears) : df(y.year));
-            return { ...y, timingFactor, s: sums.get(JSON.stringify([version, y.fy, end])) ?? none };
+            const date = dates.get(JSON.stringify([version, period, y.fy, end])) ?? { rev: g?.discountYears ?? y.year, exp: g?.discountYears ?? y.year, open: y.year.minus(1), close: y.year };
+            return { ...y, date, s: sums.get(JSON.stringify([version, y.fy, end])) ?? none };
           });
           let pvCash = ZERO;
           let pvCashTiming = ZERO;
+          let pvRevenue = ZERO;
+          let pvRequirement = ZERO;
+          let pvExpenditure = ZERO;
           let pvTransfers = ZERO;
+          let pvTransfersEnd = ZERO;
           at.forEach((y, i) => {
             const s = y.s;
             const flow = s.Revenue.minus(s.Opex).minus(s.Tax).minus(s.Additions);
             pvCash = pvCash.plus(flow.plus(s.Disposals).times(df(y.year)));
-            pvCashTiming = pvCashTiming.plus(flow.times(y.timingFactor)).plus(s.Disposals.times(df(y.year)));
-            if (i > 0) pvTransfers = pvTransfers.plus(s.Opening.minus(at[i - 1]!.s.Closing).times(df(y.year.minus(1))));
+            pvCashTiming = pvCashTiming.plus(s.Revenue.times(df(y.date.rev)))
+              .minus(s.Opex.plus(s.Tax).plus(s.Additions).minus(s.Disposals).times(df(y.date.exp)));
+            pvRevenue = pvRevenue.plus(s.Revenue.times(df(y.date.rev)));
+            pvExpenditure = pvExpenditure.plus(s.Opex.plus(s.Tax).plus(s.Additions).minus(s.Disposals).times(df(y.date.exp)));
+            pvRequirement = pvRequirement.plus((requirements.get(JSON.stringify([version, period, y.fy, end])) ?? ZERO).times(df(y.date.rev)));
+            if (i > 0) {
+              const transfer = s.Opening.minus(at[i - 1]!.s.Closing);
+              pvTransfers = pvTransfers.plus(transfer.times(df(y.date.open)));
+              pvTransfersEnd = pvTransfersEnd.plus(transfer.times(df(y.year.minus(1))));
+            }
           });
           const last = at[at.length - 1]!;
           const opening = at[0]!.s.Opening;
-          const pvClosing = last.s.Closing.times(df(last.year));
-          const difference = pvCash.plus(pvClosing).minus(pvTransfers).minus(opening);
+          const pvClosing = last.s.Closing.times(df(last.date.close));
+          const difference = pvCash.plus(last.s.Closing.times(df(last.year))).minus(pvTransfersEnd).minus(opening);
           const timingDifference = pvCashTiming.plus(pvClosing).minus(pvTransfers).minus(opening);
+          const basis = at[0]!.date.rev.equals(at[0]!.year) && at[0]!.date.exp.equals(at[0]!.year) ? "end-year" : at[0]!.date.rev.equals(at[0]!.year.minus("0.5")) && at[0]!.date.exp.equals(at[0]!.year.minus("0.5")) ? "mid-year" : "days";
+          const daysRequirement = opening.plus(pvTransfers).plus(pvExpenditure).minus(pvClosing);
+          const recoveryDifference = pvRevenue.minus(basis === "days" ? daysRequirement : pvRequirement);
+          const recoveryPass = recoveryDifference.abs().lte(CONFIRMATION_TOLERANCE);
+          const returnPass = timingDifference.abs().lte(CONFIRMATION_TOLERANCE);
           rows.push({
             Version: version,
             Period: period,
@@ -135,7 +133,14 @@ export const confirmationNode: CalcNode = {
             "PV of closing asset value": pvClosing.toString(),
             "PV of transfers": pvTransfers.toString(),
             Difference: difference.toString(),
-            Pass: difference.abs().lte(CONFIRMATION_TOLERANCE) ? "Yes" : "No",
+            Pass: returnPass ? "Yes" : "No",
+            "Revenue recovery residual": recoveryDifference.toString(),
+            "Revenue recovery tolerance": CONFIRMATION_TOLERANCE,
+            "Revenue recovery pass": recoveryPass ? "Yes" : "No",
+            "Return timing basis": basis,
+            "Return residual": timingDifference.toString(),
+            "Return tolerance": CONFIRMATION_TOLERANCE,
+            "Return pass": returnPass ? "Yes" : "No",
             "Difference at cash-flow timing": timingDifference.toString(),
           });
         }
@@ -155,6 +160,13 @@ export const confirmationNode: CalcNode = {
         money("Difference"),
         { name: "Pass", role: "attribute", type: "string" },
         money("Difference at cash-flow timing"),
+        money("Revenue recovery residual"),
+        money("Revenue recovery tolerance"),
+        { name: "Revenue recovery pass", role: "attribute", type: "string" },
+        { name: "Return timing basis", role: "attribute", type: "string" },
+        money("Return residual"),
+        money("Return tolerance"),
+        { name: "Return pass", role: "attribute", type: "string" },
       ],
       rows,
     };
