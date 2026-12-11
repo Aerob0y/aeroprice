@@ -35,7 +35,7 @@ import { BUILDING_BLOCKS, buildingBlocks } from "./buildingBlocks.js";
 import { CHARGE_VOLUMES } from "./chargeVolumes.js";
 import { comparisonBases } from "./comparison.js";
 import { inputNodeId } from "./inputs.js";
-import { PERIODS, TIMING_SETTINGS } from "./periods.js";
+import { PERIODS, TIMING_EARLIER, TIMING_SETTINGS } from "./periods.js";
 import { makePricesNode, PAST_PRICES, PRICES } from "./prices.js";
 
 export const WASHUP = "washup";
@@ -133,7 +133,7 @@ function rerun(inputs: NodeInputs, priced: string, moved: ReadonlyMap<string, nu
     });
   const roll = assetRollNode.run({
     datasets: {},
-    settings: { firstFY: settings.firstFY!, lastFY: settings.lastFY!, yearEndMonth: settings.yearEndMonth!, firstYearDepreciation: settings.firstYearDepreciation ?? "next-year" },
+    settings: { firstFY: settings.firstFY!, lastFY: settings.lastFY!, yearEndMonth: settings.yearEndMonth!, firstYearDepreciation: settings.firstYearDepreciation ?? "next-year", ...(settings.firstYearDepreciationEarlier !== undefined ? { firstYearDepreciationEarlier: settings.firstYearDepreciationEarlier } : {}) },
     nodes: { [inputNodeId("assets")]: nodes[inputNodeId("assets")]!, [inputNodeId("asset_classes")]: nodes[inputNodeId("asset_classes")]!, [CAPEX]: { ...capex, rows: capexRows }, [PARAMS]: params },
   });
   const allocated = allocatedNode(ASSET_ROLL, ASSET_ROLL).run({ datasets: {}, settings: {}, nodes: { [ASSET_ROLL]: roll, [ALLOCATION]: nodes[ALLOCATION]! } });
@@ -150,7 +150,7 @@ function rerun(inputs: NodeInputs, priced: string, moved: ReadonlyMap<string, nu
   });
   const prices = makePricesNode(pastPrices).run({
     datasets: { charges: datasets.charges! },
-    settings: Object.fromEntries(["priceEscalation", "firstFY", "lastFY", ...TIMING_SETTINGS].filter((k) => settings[k] !== undefined).map((k) => [k, settings[k]!])),
+    settings: Object.fromEntries(["priceEscalation", "firstFY", "lastFY", ...TIMING_SETTINGS, ...TIMING_EARLIER].filter((k) => settings[k] !== undefined).map((k) => [k, settings[k]!])),
     nodes: {
       [BUILDING_BLOCKS]: blocks,
       [CHARGE_VOLUMES]: nodes[CHARGE_VOLUMES]!,
@@ -262,10 +262,11 @@ export function washUp(inputs: NodeInputs, pairs: readonly (readonly [string, st
 export function makeWashupNode(pastPrices: boolean, otherRevenue = false): CalcNode {
   return {
     id: WASHUP,
-    version: 2,
+    version: 3,
     reads: {
       datasets: ["charges", "versions"],
       settings: ["firstFY", "lastFY", "priceEscalation", "firstYearDepreciation", ...TIMING_SETTINGS, ...WASHUP_SETTINGS],
+      optionalSettings: [...TIMING_EARLIER, "firstYearDepreciationEarlier"],
       nodes: [
         inputNodeId("assets"),
         inputNodeId("asset_classes"),

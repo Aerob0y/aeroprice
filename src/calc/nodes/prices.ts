@@ -49,7 +49,7 @@ import { fyLabel } from "../time.js";
 import { BUILDING_BLOCKS } from "./buildingBlocks.js";
 import { CHARGE_VOLUMES } from "./chargeVolumes.js";
 import { ALL_YEARS, inputNodeId } from "./inputs.js";
-import { parsePeriods, periodClock, PERIODS, TIMING_SETTINGS, type PricingPeriod, type YearTimes } from "./periods.js";
+import { parsePeriods, periodClock, PERIODS, TIMING_EARLIER, TIMING_SETTINGS, timingAt, type PricingPeriod, type YearTimes } from "./periods.js";
 
 export const PRICES = "prices";
 /** The optional dataset of locked years: set price and/or known revenue by version, year and charge. */
@@ -236,17 +236,17 @@ export function lockedYears(table: Table | undefined, charges: ReadonlySet<strin
 export function makePricesNode(pastPrices: boolean): CalcNode {
   return {
   id: PRICES,
-  version: 10,
+  version: 11,
   reads: {
     datasets: ["charges"],
     settings: ["priceEscalation", "firstFY", "lastFY", ...TIMING_SETTINGS],
+    optionalSettings: [...TIMING_EARLIER],
     nodes: [BUILDING_BLOCKS, CHARGE_VOLUMES, PERIODS, inputNodeId("parameters"), ...(pastPrices ? [inputNodeId(PAST_PRICES)] : [])],
   },
   run({ datasets, settings, nodes }) {
     const escalation = stringSetting(settings, "priceEscalation");
     if (escalation !== "CPI" && escalation !== "Flat") throw new Error(`priceEscalation must be "CPI" or "Flat", got "${escalation}"`);
     const params = parameterLookup(nodes[inputNodeId("parameters")]!);
-    const cashFlowForm = stringSetting(settings, "cashFlowTiming") === "days";
     const requirement = new Map<string, Decimal>();
     const blocks = new Map<string, Table["rows"][number]>();
     for (const r of nodes[BUILDING_BLOCKS]!.rows) {
@@ -301,6 +301,8 @@ export function makePricesNode(pastPrices: boolean): CalcNode {
         }
         const groupName = g.members.length === 1 ? `"${g.members[0]!.charge}"` : `the weighted charges recovering ${end}`;
         for (const [period, yrs] of c.periods) {
+          // Each period is priced on the timing in force in its first year (CALC-SPLIT-002).
+          const cashFlowForm = timingAt(settings, Number(yrs[0]!.fy.slice(2))).timing === "days";
           const wacc = params.need(version, yrs[0]!.fy, "WACC");
           const df = (t: Decimal) => ONE.dividedBy(ONE.plus(wacc).pow(t));
           const lines = yrs.map((y) => {
