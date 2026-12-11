@@ -1,0 +1,252 @@
+/**
+ * The guided stories (UI-001, UI-STORY-001 to 005): the tab bar follows the model's logic chain, and each tab opens on a
+ * short run of steps, one question and one chart each, that a reader walks through with Back and Next. Today's free
+ * chart builder for each dataset sits under the tab's Explore switch. Pure, so the order and the walk can be tested.
+ */
+import type { ChartSpec } from "../contracts/chart.js";
+
+export type TopicId = "traffic" | "opex" | "capex" | "assets" | "allocation" | "revenue" | "prices" | "options";
+
+/** A ready-made view from `components/Views.tsx`, drawn by name. */
+export type ViewName =
+  | "trafficChange"
+  | "opexByDivision"
+  | "opexShare"
+  | "opexPerPassenger"
+  | "opexBridge"
+  | "capexByGroup"
+  | "capexByProject"
+  | "capexPax"
+  | "capexMoved"
+  | "assetClasses"
+  | "assetRoll"
+  | "poolSplit"
+  | "poolPricedShare"
+  | "poolCarries"
+  | "requiredRevenue"
+  | "parameters"
+  | "pricePath"
+  | "averagePrice"
+  | "pricesInYear"
+  | "scenarioComparison"
+  | "priceBridge";
+
+/** A free chart builder (Explorer) chart, set up from a dataset's default chart. */
+export type PresetName = "passengersByMarket" | "forecastsCompared" | "movementsByMarket" | "movementsByAircraft" | "chargeVolumes" | "priceBuildUp" | "priceSmoothing";
+
+export type StepChart = { kind: "view"; name: ViewName } | { kind: "preset"; preset: PresetName };
+
+export interface StoryStep {
+  /** The step's button label. */
+  short: string;
+  /** The question the step answers, shown as its heading. */
+  question: string;
+  chart: StepChart;
+}
+
+export interface Topic {
+  id: TopicId;
+  /** The tab label, shown with its number ("1 Traffic"). */
+  name: string;
+  /** Result nodes under this tab's Explore switch, in reading order. */
+  datasets: string[];
+  steps: StoryStep[];
+}
+
+const view = (name: ViewName): StepChart => ({ kind: "view", name });
+const preset = (name: PresetName): StepChart => ({ kind: "preset", preset: name });
+
+/** The eight story tabs in the order the money flows: what the airport plans and spends, to what airlines pay. */
+export const TOPICS: readonly Topic[] = [
+  {
+    id: "traffic",
+    name: "Traffic",
+    datasets: ["input:traffic", "volumes", "charge_volumes"],
+    steps: [
+      { short: "Passenger forecast", question: "What are passenger numbers forecast to be?", chart: preset("passengersByMarket") },
+      { short: "Other forecasts", question: "How does this forecast compare with the others?", chart: preset("forecastsCompared") },
+      { short: "Change by market", question: "Where does it differ from the compared-with version?", chart: view("trafficChange") },
+      { short: "Movements", question: "How are aircraft movements changing?", chart: preset("movementsByMarket") },
+      { short: "Aircraft types", question: "What aircraft are being used?", chart: preset("movementsByAircraft") },
+      { short: "Charge volumes", question: "What volumes are the charges set on?", chart: preset("chargeVolumes") },
+    ],
+  },
+  {
+    id: "opex",
+    name: "Opex",
+    datasets: ["input:opex", "opex_forecast", "opex_share", "opex_per_passenger"],
+    steps: [
+      { short: "Cost to run", question: "What does it cost to run the airport?", chart: view("opexByDivision") },
+      { short: "Priced share", question: "How much of that do airlines pay for?", chart: view("opexShare") },
+      { short: "Per passenger", question: "Is it getting more efficient?", chart: view("opexPerPassenger") },
+      { short: "Since last plan", question: "What changed from the compared-with version?", chart: view("opexBridge") },
+    ],
+  },
+  {
+    id: "capex",
+    name: "Capex",
+    datasets: ["input:capex"],
+    steps: [
+      { short: "Investment", question: "How much is being invested, and when does it count in prices?", chart: view("capexByGroup") },
+      { short: "Big projects", question: "What are the big projects?", chart: view("capexByProject") },
+      { short: "Against traffic", question: "Is investment keeping pace with traffic?", chart: view("capexPax") },
+      { short: "Since last plan", question: "What moved since the compared-with version?", chart: view("capexMoved") },
+    ],
+  },
+  {
+    id: "assets",
+    name: "Asset base",
+    datasets: ["input:assets", "input:asset_classes", "asset_roll"],
+    steps: [
+      { short: "By class", question: "What does the airport own, and how does it grow?", chart: view("assetClasses") },
+      { short: "Roll-forward", question: "How do assets today and capex become the new asset base?", chart: view("assetRoll") },
+    ],
+  },
+  {
+    id: "allocation",
+    name: "Allocation",
+    datasets: ["input:allocators", "allocation", "allocated:opex", "allocated:capex", "allocated:asset_roll", "allocated:other_revenue"],
+    steps: [
+      { short: "Pool split", question: "Where does each pool send its costs?", chart: view("poolSplit") },
+      { short: "Priced share", question: "Is the aeronautical share changing?", chart: view("poolPricedShare") },
+      { short: "Pool size", question: "How much does each pool carry?", chart: view("poolCarries") },
+    ],
+  },
+  {
+    id: "revenue",
+    name: "Revenue",
+    datasets: ["building_blocks", "input:other_revenue", "input:parameters", "cpi_index"],
+    steps: [
+      { short: "Revenue needed", question: "How much revenue does the airport need each year?", chart: view("requiredRevenue") },
+      { short: "Return allowed", question: "What return is allowed, and what are the other rates?", chart: view("parameters") },
+    ],
+  },
+  {
+    id: "prices",
+    name: "Prices",
+    datasets: ["periods", "prices", "published_charges", "price_build_up", "average_price", "price_path", "horizon_checks", "confirmation"],
+    steps: [
+      { short: "Each charge", question: "What will each charge be?", chart: view("pricePath") },
+      { short: "Per passenger", question: "What is that per passenger?", chart: view("averagePrice") },
+      { short: "What's in it", question: "What's in the price?", chart: preset("priceBuildUp") },
+      { short: "Smoothing", question: "How are prices smoothed between periods?", chart: preset("priceSmoothing") },
+    ],
+  },
+  {
+    id: "options",
+    name: "Options",
+    datasets: ["comparison"],
+    steps: [
+      { short: "Prices compared", question: "How do the options' prices compare in one year?", chart: view("pricesInYear") },
+      { short: "Side by side", question: "How do the options compare over the period?", chart: view("scenarioComparison") },
+      { short: "What drives it", question: "What drives the difference in price?", chart: view("priceBridge") },
+    ],
+  },
+];
+
+/** Overview (UI-STORY-004): one chart per stage, answer first (the price), then the chain behind it. */
+export const OVERVIEW: readonly { question: string; topic: TopicId; step: number }[] = [
+  { question: "What will airlines pay?", topic: "prices", step: 2 },
+  { question: "What's in the price?", topic: "prices", step: 3 },
+  { question: "What drives the change from the compared-with version?", topic: "options", step: 3 },
+  { question: "How is traffic changing?", topic: "traffic", step: 1 },
+  { question: "What is being built?", topic: "capex", step: 1 },
+  { question: "What is the asset base becoming?", topic: "assets", step: 2 },
+  { question: "How much revenue is needed?", topic: "revenue", step: 1 },
+];
+
+/** Nodes that are never a dataset of their own. */
+const HIDDEN = new Set(["timegrid"]);
+
+export function topic(id: TopicId): Topic {
+  return TOPICS.find((t) => t.id === id)!;
+}
+
+/** The story tab a result node is explored under; a node no tab names (a new result) goes to Prices. */
+export function topicOf(node: string): TopicId {
+  return TOPICS.find((t) => t.datasets.includes(node))?.id ?? "prices";
+}
+
+/** Each tab's Explore datasets present in the results, in the tab's order, new results at the end of Prices. */
+export function exploreDatasets(nodes: string[]): Record<TopicId, string[]> {
+  const shown = nodes.filter((n) => !HIDDEN.has(n));
+  const out = {} as Record<TopicId, string[]>;
+  for (const t of TOPICS) {
+    const named = t.datasets.filter((d) => shown.includes(d));
+    const extra = t.id === "prices" ? shown.filter((n) => !TOPICS.some((x) => x.datasets.includes(n))).sort() : [];
+    out[t.id] = [...named, ...extra];
+  }
+  return out;
+}
+
+/** A story step's tab, "st:<topic>:<step from 1>". */
+export function storyTab(id: TopicId, step: number): `st:${string}` {
+  return `st:${id}:${step}`;
+}
+
+/** Read a story tab back; a step outside the topic is clamped to its first or last step. Anything else is null. */
+export function parseStoryTab(tab: string): { topic: TopicId; step: number } | null {
+  const m = /^st:([a-z]+):(\d+)$/.exec(tab);
+  const t = m && TOPICS.find((x) => x.id === m[1]);
+  if (!t) return null;
+  return { topic: t.id, step: Math.min(Math.max(Number(m![2]), 1), t.steps.length) };
+}
+
+/** The step after this one: the next in the tab, else the next tab's first step; null after the last. */
+export function nextStep(id: TopicId, step: number): { topic: TopicId; step: number } | null {
+  const i = TOPICS.findIndex((t) => t.id === id);
+  if (step < TOPICS[i]!.steps.length) return { topic: id, step: step + 1 };
+  const t = TOPICS[i + 1];
+  return t ? { topic: t.id, step: 1 } : null;
+}
+
+/** The step before this one: the previous in the tab, else the previous tab's last step; null before the first. */
+export function previousStep(id: TopicId, step: number): { topic: TopicId; step: number } | null {
+  const i = TOPICS.findIndex((t) => t.id === id);
+  if (step > 1) return { topic: id, step: step - 1 };
+  const t = TOPICS[i - 1];
+  return t ? { topic: t.id, step: t.steps.length } : null;
+}
+
+/** Page addresses from before the stories: "views" (Key charts) is now Overview, "charts" (Saved charts) Key charts. */
+export function upgradeTab(tab: string): string {
+  return tab === "views" ? "overview" : tab === "charts" ? "keycharts" : tab;
+}
+
+/** The node a preset reads. */
+export const PRESET_NODE: Record<PresetName, string> = {
+  passengersByMarket: "input:traffic",
+  forecastsCompared: "input:traffic",
+  movementsByMarket: "input:traffic",
+  movementsByAircraft: "input:traffic",
+  chargeVolumes: "charge_volumes",
+  priceBuildUp: "price_build_up",
+  priceSmoothing: "price_path",
+};
+
+/**
+ * A preset's chart, built on the dataset's default chart (`base`): the measure and split the question needs, the chosen
+ * version, and the compared-with version dashed. "forecastsCompared" draws one line per version instead.
+ */
+export function presetSpec(name: PresetName, base: ChartSpec, pick: { version: string; baseline: string | null }, versions: string[]): ChartSpec {
+  const version = versions.includes(pick.version) ? pick.version : (versions[0] ?? pick.version);
+  const { baseline: _b, ...rest } = base;
+  const spec: ChartSpec = { ...rest, filters: { ...base.filters, ...(versions.length ? { Version: [version] } : {}) } };
+  if (pick.baseline && versions.includes(pick.baseline) && pick.baseline !== version) spec.baseline = pick.baseline;
+  const traffic = (measure: string, series: string): ChartSpec => ({ ...spec, measure, series, drill: null, type: "stacked" });
+  switch (name) {
+    case "passengersByMarket":
+      return traffic("Passengers", "Market");
+    case "movementsByMarket":
+      return traffic("Movements", "Market");
+    case "movementsByAircraft":
+      return traffic("Movements", "Aircraft");
+    case "forecastsCompared": {
+      const { Version: _v, ...filters } = spec.filters;
+      const { baseline: _x, ...noBaseline } = spec;
+      return { ...noBaseline, measure: "Passengers", series: "Version", filters, drill: null, type: "line" };
+    }
+    default:
+      return spec;
+  }
+}

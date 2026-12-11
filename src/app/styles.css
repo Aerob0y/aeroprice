@@ -33,8 +33,6 @@ h2 { font-size: 16px; margin: 0 0 8px; }
 .tab-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 0 16px; }
 .tab-row.sub { background: var(--bg); border-top: 1px solid var(--line); }
 .tab-row.sub .tab { padding: 7px 10px; font-size: 13px; }
-.section-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--quiet); margin-right: 8px; }
-.tab.section .count { font-size: 11px; color: var(--quiet); font-weight: 400; margin-left: 2px; }
 .tab { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 10px 12px; color: var(--ink-2); white-space: nowrap; }
 .tab.active { border-bottom-color: var(--accent); color: var(--ink); font-weight: 600; }
 main { padding: 16px 20px; max-width: 1400px; }
@@ -203,3 +201,60 @@ table caption { text-align: left; color: var(--quiet); padding: 4px 8px; caption
 .landing { max-width: 640px; margin: 40px auto; }
 .landing h1 { font-size: 22px; margin: 0 0 6px; }
 .landing label { display: flex; flex-direction: column; gap: 6px; margin: 16px 0; font-weight: 600; }
+
+/* Story tabs (UI-STORY-001 to 004): version bar and Guided / Explore switch, step chips, the step's question, Back and Next. */
+button.brand { border: none; background: none; padding: 0; font-size: 16px; }
+.story-nav { margin-bottom: 12px; }
+.story-nav .row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.version-bar { margin: 0; }
+.switch { display: inline-flex; border: 1px solid var(--edge); border-radius: 6px; overflow: hidden; }
+.switch button { border: none; border-radius: 0; padding: 5px 14px; }
+.switch button.on { background: var(--accent-tint); color: var(--ink); font-weight: 600; }
+.steps { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.steps .chip { border: 1px solid var(--edge); color: var(--ink-2); }
+.story-question { font-size: 17px; margin: 8px 0 10px; }
+.story-actions { display: flex; gap: 12px; margin-bottom: 6px; }
+.story-next { display: flex; align-items: center; margin: 16px 0 8px; }
+.overview-card { margin: 18px 0 28px; }
+.overview-card > .row { display: flex; align-items: baseline; gap: 12px; }
+.tab .count { font-size: 11px; color: var(--quiet); font-weight: 400; }
+@media (max-width: 700px) {
+  .steps { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .story-next { position: sticky; bottom: 0; background: var(--bg); padding: 8px 0; }
+  .story-next button.primary { min-height: 44px; }
+}
+
+/* How prices are set (UI-FLOW-003): the chain as a diagram on wide screens, as a list on phones. */
+.flow-guide { max-width: 1280px; }
+.flow-diagram { padding: 14px 14px 10px; }
+.flow-diagram svg { width: 100%; height: auto; display: block; font-family: Inter, Arial, sans-serif; }
+.flow-stage { font-family: var(--title-font); font-weight: 600; font-size: 12px; fill: var(--ink); }
+.flow-edge { fill: none; stroke: var(--edge); stroke-width: 1.5; transition: stroke 0.12s, opacity 0.12s; }
+.flow-edge.on { stroke: var(--accent); stroke-width: 2; }
+.flow-edge.dim { opacity: 0.35; }
+.flow-box { cursor: pointer; outline: none; transition: opacity 0.12s; }
+.flow-box rect { fill: var(--card); stroke: var(--edge); stroke-width: 1; }
+.flow-box.input rect { fill: var(--tan); stroke: var(--line); }
+.flow-box.key rect { stroke: var(--ink); stroke-width: 1.5; }
+.flow-box.on rect { stroke: var(--accent); }
+.flow-box.hover rect, .flow-box:focus-visible rect { fill: var(--accent-tint); stroke: var(--accent); stroke-width: 2; }
+.flow-box.dim { opacity: 0.4; }
+.flow-box.absent { cursor: default; opacity: 0.35; }
+.flow-label { font-size: 12.5px; font-weight: 600; fill: var(--ink); }
+.flow-sub { font-size: 10.5px; fill: var(--quiet); }
+.flow-caption { min-height: 3em; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--soft); font-size: 13px; }
+.flow-caption .muted, .flow-list .muted { color: var(--quiet); }
+.flow-list { display: none; list-style: none; padding: 0; margin: 0; }
+.flow-list h3 { font-size: 15px; margin: 18px 0 6px; }
+.flow-list li { counter-increment: flow; }
+.flow-list h3::before { content: counter(flow) " "; color: var(--accent); }
+.flow-item { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; margin: 0 0 8px; padding: 10px 12px; min-height: 44px; font-size: 13px; }
+.flow-item.input { background: var(--tan); border-color: var(--line); }
+.flow-item.key { border-color: var(--ink); border-width: 1.5px; }
+.flow-item-head { display: flex; justify-content: space-between; font-size: 14px; color: var(--ink); }
+.flow-item-detail { color: var(--ink-2); }
+.overview-guide { margin: 4px 0 0; }
+@media (max-width: 699px) {
+  .flow-diagram { display: none; }
+  .flow-list { display: block; }
+}

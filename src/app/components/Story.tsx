@@ -1,0 +1,106 @@
+/**
+ * Story pages (UI-STORY-001 to 004): a story tab's numbered steps over one chart, with Back and Next, and the Overview
+ * page that draws one step from each stage of the chain.
+ */
+import { useMemo, useState, type ReactNode } from "react";
+import type { ChartSpec } from "../../contracts/chart.js";
+import type { Table } from "../../contracts/table.js";
+import { distinctValues, type VersionPick } from "../../graphing/views.js";
+import { nextStep, OVERVIEW, PRESET_NODE, presetSpec, previousStep, storyTab, topic, TOPICS, type StepChart, type TopicId } from "../story.js";
+import type { RunMixes } from "../useEngine.js";
+import { defaultSpec, Explorer } from "./Explorer.js";
+import { StoryView } from "./Views.js";
+
+type Results = Readonly<Record<string, Table>>;
+
+export interface StoryContext {
+  results: Results;
+  pick: VersionPick;
+  runMixes?: RunMixes | undefined;
+  versioned: string[];
+  yearEndMonth?: number | undefined;
+  sourceNote: string;
+  cpi?: Table | null | undefined;
+  /** Open the free chart builder on this chart (Explore). */
+  onExplore: (spec: ChartSpec) => void;
+  /** Add a chart to Key charts. */
+  onSave: (spec: ChartSpec) => void;
+}
+
+/** A preset step: the free chart builder, set up for the question; changes stay until the version changes. */
+function PresetChart({ preset, ctx, title }: { preset: Extract<StepChart, { kind: "preset" }>["preset"]; ctx: StoryContext; title: string }) {
+  const node = PRESET_NODE[preset];
+  const table = ctx.results[node];
+  const start = useMemo(() => {
+    if (!table) return null;
+    const versions = table.columns.some((c) => c.name === "Version") ? distinctValues(table, "Version") : [];
+    return presetSpec(preset, defaultSpec(table, node, title), ctx.pick, versions);
+  }, [table, node, preset, title, ctx.pick]);
+  const [edited, setEdited] = useState<{ from: ChartSpec; spec: ChartSpec } | null>(null);
+  if (!table || !start) return <p className="hint">No results for this step yet.</p>;
+  const spec = edited && edited.from === start ? edited.spec : start;
+  return (
+    <>
+      <div className="row story-actions">
+        <span className="spacer" />
+        <button className="link" onClick={() => ctx.onSave({ ...spec, id: `${node}:story:${preset}:${spec.title}` })}>☆ Add to Key charts</button>
+        <button className="link" onClick={() => ctx.onExplore(spec)}>Open in Explore</button>
+      </div>
+      <Explorer table={table} spec={spec} yearEndMonth={ctx.yearEndMonth} sourceNote={ctx.sourceNote} cpi={ctx.cpi} guided onChange={(s) => setEdited({ from: start, spec: s })} />
+    </>
+  );
+}
+
+function StepChartView({ chart, ctx, title }: { chart: StepChart; ctx: StoryContext; title: string }) {
+  if (chart.kind === "preset") return <PresetChart key={chart.preset} preset={chart.preset} ctx={ctx} title={title} />;
+  return <StoryView key={chart.name} name={chart.name} results={ctx.results} pick={ctx.pick} runMixes={ctx.runMixes} versioned={ctx.versioned} />;
+}
+
+/** One story tab: the step buttons, the step's question and chart, Back and Next (which cross into the next tab). */
+export function StoryPage(props: { topic: TopicId; step: number; ctx: StoryContext; go: (tab: string) => void; nav: ReactNode }) {
+  const t = topic(props.topic);
+  const s = t.steps[props.step - 1]!;
+  const next = nextStep(props.topic, props.step);
+  const back = previousStep(props.topic, props.step);
+  const label = (to: { topic: TopicId; step: number }) => (to.topic === props.topic ? topic(to.topic).steps[to.step - 1]!.short : `${topicNumber(to.topic)} ${topic(to.topic).name}`);
+  return (
+    <div className="story">
+      {props.nav}
+      <h2 className="story-question">{s.question}</h2>
+      <StepChartView chart={s.chart} ctx={props.ctx} title={s.short} />
+      <div className="row story-next">
+        {back ? <button className="link" onClick={() => props.go(storyTab(back.topic, back.step))}>← {label(back)}</button> : <span />}
+        <span className="spacer" />
+        {next && <button className="primary" onClick={() => props.go(storyTab(next.topic, next.step))}>Next: {label(next)} →</button>}
+      </div>
+    </div>
+  );
+}
+
+/** The tab's number in the chain, from 1. */
+export function topicNumber(id: TopicId): number {
+  return TOPICS.findIndex((t) => t.id === id) + 1;
+}
+
+/** Overview (UI-STORY-004): one step from each stage, answer first, each linking to its tab's story. */
+export function OverviewPage(props: { ctx: StoryContext; go: (tab: string) => void; bar: ReactNode }) {
+  return (
+    <div className="story overview">
+      <section className="panel">{props.bar}</section>
+      <p className="hint overview-guide">New to the model? <button className="link" onClick={() => props.go("flow")}>See how prices are set →</button></p>
+      {OVERVIEW.map((o) => {
+        const s = topic(o.topic).steps[o.step - 1]!;
+        return (
+          <section key={o.question} className="overview-card">
+            <div className="row">
+              <h2 className="story-question">{o.question}</h2>
+              <span className="spacer" />
+              <button className="link" onClick={() => props.go(storyTab(o.topic, o.step))}>See the {topic(o.topic).name} story →</button>
+            </div>
+            <StepChartView chart={s.chart} ctx={props.ctx} title={s.short} />
+          </section>
+        );
+      })}
+    </div>
+  );
+}
