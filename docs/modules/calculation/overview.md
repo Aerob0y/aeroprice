@@ -37,7 +37,7 @@ flowchart LR
 | `allocated:<dataset>` | `input:<dataset>`, `allocation` | Costs spread along their pool's routes | Step 4 |
 | `charge_volumes` | dataset `charges`, node `input:traffic` | Volume each charge is levied on | Step 4 |
 | `periods` | settings `firstFY`, `lastFY`, `yearEndMonth`, `pricingPeriods`, `cashFlowTiming`, `revenueDaysBeforeYearEnd`, `expenditureDaysBeforeYearEnd` | Each year's pricing period, year in period, and the timing of its revenue, expenditure, opening and closing values | Step 5 |
-| `asset_roll` | `input:assets`, `input:asset_classes`, `input:capex`, `input:parameters`; setting `firstYearDepreciation` | Opening, additions, revaluation, depreciation, disposals, closing and carried forward from straight line per asset line, under each version's asset charge profile | Step 5 |
+| `asset_roll` | `input:assets`, `input:asset_classes`, `input:capex`, `input:parameters`; setting `firstYearDepreciation` | Opening, additions, revaluation, depreciation, disposals, closing and carried forward from straight line per asset line, under each version's asset charge profile; with `WIP return` on, the holding cost capitalised at commissioning | Step 5 |
 | `allocated:asset_roll` | `asset_roll`, `allocation` | Asset values spread to end points | Step 5 |
 | `building_blocks` | `allocated:opex`, `allocated:asset_roll`, `input:parameters`, and `allocated:other_revenue` when loaded | Revenue requirement (net of other revenue) and its parts per end point | Step 5 |
 | `prices` | dataset `charges`, `building_blocks`, `charge_volumes`, `periods`, `input:parameters` (WACC, CPI, tilt), `input:past_prices` when loaded; settings `priceEscalation`, `firstFY`, `lastFY` and the timing settings (for charges with their own periods) | Price path, revenue and requirement per charge, its period and year; locked years keep their set price and known revenue | Step 5 |
@@ -57,5 +57,5 @@ flowchart LR
 Money is in $000 throughout; prices are in dollars per unit of the charge's basis (passenger, tonne MCTOW, movement).
 The pricing chain runs for each version that has a WACC (Actuals has none, so it is not priced).
 
-Simplifications to revisit: capex earns no return until it is commissioned; tax depreciation equals regulatory
+Simplifications to revisit: tax depreciation equals regulatory
 depreciation and losses are not carried forward; the WACC of a period's first year discounts the whole period.

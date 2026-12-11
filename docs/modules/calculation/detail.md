@@ -154,6 +154,27 @@ Choices made:
   per pool because it follows who actually pays and needs no new input.
 - aeroprice has one asset book, so the profile changes the pricing RAB, and also tax depreciation (which equals
   regulatory depreciation in aeroprice today).
+
+**Return on work in progress.** By default capex earns nothing until it is commissioned: it enters the RAB at
+commissioning at its spend. The undated parameter `WIP return` = 1 (per version, inherited by children) switches on
+the usual alternative, a capitalised holding cost: each spend is taken as paid in the middle of its financial year
+and carried at the WACC to the end of its commissioning year, and the interest is added to the asset at
+commissioning (`Capitalised WIP return` in `asset_roll`, also inside Additions). For a spend of S in year s and
+commissioning in year c the holding cost is S x ((1 + r_s)^0.5 x (1 + r_s+1) x ... x (1 + r_c) - 1), each r that
+year's WACC. The capitalised amount is then depreciated, revalued and in the gross value like any addition, so the
+return foregone during construction is recovered over the asset's life.
+
+Choices made:
+
+- **Capitalise, not charge as it goes.** Adding WIP to the RAB (return earned in the price before commissioning) is
+  the other common treatment. Capitalising keeps prices from paying for assets not yet in use and changes
+  only `asset_roll`, so every later node, the confirmation and the wash-up follow.
+- **Mid-year spend, year-end commissioning**, matching the rest of the roll-forward (additions join the closing
+  value). A spend dated in its commissioning year earns half a year; a spend dated later earns nothing. Spend dated
+  before the first model year uses the first model year's WACC; undated spend earns nothing.
+- **Undated switch per version**, like the asset profiles, so options can be compared side by side; off by default,
+  so Southlake results do not move.
+
 ## Development charges (levies)
 
 A development levy recovers one project through its own charge. In aeroprice it is an ordinary charge with an end
@@ -363,8 +384,8 @@ Choices made (for Michael to confirm):
   end point's opening value differs from its closing value the year before. The difference is treated as capital
   moved in at the start of the year; it nets to zero across end points.
 - **Disposals** leave at book value and count as cash received at the end of the year.
-- **Simplifications the check relies on:** capex earns no return before it is commissioned (additions are the cash
-  outflow, in the commissioning year; no WIP return); tax is the building-block tax (tax depreciation equals book
+- **Simplifications the check relies on:** additions are the cash outflow, in the commissioning year (with `WIP
+  return` on they include the capitalised holding cost, which at the WACC is worth the same as the earlier spend); tax is the building-block tax (tax depreciation equals book
   depreciation, no losses carried forward); one WACC per period (a WACC that changes within a period makes the check
   fail, as it should).
 - A row passes when the difference is within 1e-20 $000; actual Southlake differences are around 1e-29.
