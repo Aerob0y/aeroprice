@@ -5,6 +5,7 @@
  */
 import { z } from "zod";
 import { Table } from "./table.js";
+import { Scenario } from "./scenario.js";
 
 export const SettingValue = z.union([z.string(), z.number(), z.boolean()]);
 export type SettingValue = z.infer<typeof SettingValue>;
@@ -12,5 +13,6 @@ export type SettingValue = z.infer<typeof SettingValue>;
 export const ModelState = z.object({
   datasets: z.record(z.string(), Table),
   settings: z.record(z.string(), SettingValue),
+  scenarios: z.record(z.string(), Scenario).optional(),
 });
 export type ModelState = z.infer<typeof ModelState>;

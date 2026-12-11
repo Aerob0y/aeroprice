@@ -291,6 +291,7 @@ function describe(e: Edit): string {
     case "addRow": return `${e.dataset}: added a row`;
     case "deleteRow": return `${e.dataset}: deleted row ${e.row + 1}`;
     case "setSetting": return `Setting ${e.key} = ${String(e.value)}`;
+    case "setScenario": return `Set pricing scenario for ${e.version}`;
     case "saveChart": return `Saved chart "${e.chart.title}"`;
     case "removeChart": return `Removed a chart`;
   }
