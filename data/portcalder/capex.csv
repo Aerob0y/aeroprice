@@ -129,6 +129,15 @@ Minimal capex,2028-07-01,Aeronautical Development,Terminal,Domestic,2.2.02 Domes
 Minimal capex,2028-07-01,Property Development,Commercial,Property,3.5.01 Freight terminal extension,Buildings,Buildings,Commercial,6462,2030-06-30
 Minimal capex,2029-07-01,Property Development,Commercial,Property,3.5.01 Freight terminal extension,Buildings,Buildings,Commercial,21538,2030-06-30
 Minimal capex,2027-07-01,Aeronautical Development,Airfield,Apron,2.1.01 Remote stands,Airfield,Taxiways & Aprons,Airfield,-438,2029-06-30
+Last plan,2027-07-01,Aeronautical Development,Airfield,Apron,2.1.01 Remote stands,Airfield,Taxiways & Aprons,Airfield,7454,2029-06-30
+Last plan,2028-07-01,Aeronautical Development,Airfield,Apron,2.1.01 Remote stands,Airfield,Taxiways & Aprons,Airfield,24846,2029-06-30
+Last plan,2029-07-01,Aeronautical Development,Airfield,Taxiway,2.1.02 Rapid exit taxiway,Airfield,Taxiways & Aprons,Airfield,13600,2030-06-30
+Last plan,2027-07-01,Aeronautical Development,Terminal,International,2.2.01 Border processing upgrade,Buildings,Buildings,International terminal,4707,2029-06-30
+Last plan,2028-07-01,Aeronautical Development,Terminal,International,2.2.01 Border processing upgrade,Buildings,Buildings,International terminal,15693,2029-06-30
+Last plan,2027-07-01,Aeronautical Development,Terminal,International,2.2.01 Border processing upgrade,Terminal Systems,Security Screening,Common terminal,1177,2029-06-30
+Last plan,2028-07-01,Aeronautical Development,Terminal,International,2.2.01 Border processing upgrade,Terminal Systems,Security Screening,Common terminal,3923,2029-06-30
+Last plan,2028-07-01,Aeronautical Development,Terminal,Domestic,2.2.02 Domestic security consolidation,Terminal Systems,Security Screening,Common terminal,7650,2029-06-30
+Last plan,2027-07-01,Aeronautical Development,Airfield,Apron,2.1.01 Remote stands,Airfield,Taxiways & Aprons,Airfield,-372,2029-06-30
 Major redevelopment,2028-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.01 Integrated terminal stage 1 (domestic move),Buildings,Buildings,Domestic terminal,38182,2032-06-30
 Major redevelopment,2029-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.01 Integrated terminal stage 1 (domestic move),Buildings,Buildings,Domestic terminal,127273,2032-06-30
 Major redevelopment,2030-07-01,Integrated Terminal Programme,Terminal,Integrated terminal,4.2.01 Integrated terminal stage 1 (domestic move),Buildings,Buildings,Domestic terminal,127273,2032-06-30

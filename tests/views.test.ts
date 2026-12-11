@@ -7,10 +7,11 @@ import { describe, expect, it } from "vitest";
 import type { ChartData } from "../src/contracts/chart.js";
 import type { Table } from "../src/contracts/table.js";
 import { averagePriceNode } from "../src/calc/nodes/averagePrice.js";
+import { periodStepsNode } from "../src/calc/nodes/periodSteps.js";
 import { modelNodes } from "../src/calc/registry.js";
 import { Engine } from "../src/engine/engine.js";
 import { aggregate } from "../src/graphing/aggregate.js";
-import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, pricesInYearSpec, yearEndMonthOf, capexMovedData, FALL, movedBars, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, assetClassSpec, assetClassTable, assetRollData, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, ROLL_DOWN, ROLL_UP, averagePriceSpec, BLOCKS, capexProjectsData, capexTotalData, labelFits, largestProjectsData, buildingBlocksData, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX, PER_PAX_REAL, periodStarts, pricedEndPoints, pricePathSpec, REQUIREMENT } from "../src/graphing/views.js";
+import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, pricesInYearSpec, yearEndMonthOf, capexMovedData, FALL, movedBars, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, assetClassSpec, assetClassTable, assetRollData, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, ROLL_DOWN, ROLL_UP, averagePriceSpec, periodCallouts, STEP_AVERAGE, BLOCKS, capexProjectsData, capexTotalData, labelFits, largestProjectsData, buildingBlocksData, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX, PER_PAX_REAL, periodStarts, pricedEndPoints, pricePathSpec, REQUIREMENT } from "../src/graphing/views.js";
 import { cpiIndexNode } from "../src/calc/nodes/cpiIndex.js";
 import { opexShareNode } from "../src/calc/nodes/opexMeasures.js";
 import { movedDecorate, textOn, withPeriodLabels, withPeriodMarks } from "../src/app/components/Views.js";
@@ -620,5 +621,35 @@ describe("pack views (C27-C29)", () => {
     expect(new Decimal(valueAt(data, "Board", "International passenger")!).minus(String(row.Price)).abs().lt("1e-15")).toBe(true);
     const pub = aggregate(result("published_charges"), pricesInYearSpec(["Base"], "FY2030", "Passengers", true));
     expect(pub.categories).toContain("International passenger charge");
+  });
+});
+
+describe("price steps as periods start", () => {
+  const price = (Version: string, Charge: string, FY: string, Period: string | null, Price: string | null) => ({ Version, Charge, Basis: "Passengers", FY, Period, Price });
+  const prices: Table = { name: "prices", columns: [], rows: [
+    price("A", "Domestic", "FY2031", "P1", "7"), price("A", "Domestic", "FY2032", "P1", "7.2"), price("A", "Domestic", "FY2033", "P2", "10.152"),
+    price("A", "Intl", "FY2032", "P1", "0"), price("A", "Intl", "FY2033", "P2", "12"), price("A", "Intl", "FY2031", "P1", "11"),
+    price("B", "Domestic", "FY2032", null, "5"), price("B", "Domestic", "FY2033", "P2", null),
+  ] };
+  const average: Table = { name: "average_price", columns: [], rows: [
+    { Version: "A", FY: "FY2032", Period: "P1", "Average price": "8" }, { Version: "A", FY: "FY2033", Period: "P2", "Average price": "8.96" },
+  ] };
+  const steps = periodStepsNode.run({ datasets: {}, settings: {}, nodes: { prices, average_price: average } } as never);
+
+  it("gives the change in price from the year before as a period starts, per charge and on average (covers CALC-STEP-001)", () => {
+    expect(steps.rows).toEqual([
+      { Version: "A", Period: "P2", FY: "FY2033", Item: STEP_AVERAGE, Basis: "Passengers", "Price before": "8", Price: "8.96", Change: "0.12" },
+      { Version: "A", Period: "P2", FY: "FY2033", Item: "Domestic", Basis: "Passengers", "Price before": "7.2", Price: "10.152", Change: "0.41" },
+    ]);
+  });
+
+  it("labels each period start of the chosen version with a callout: the period, the average's change and the charge that moves most (covers UI-BASE-002)", () => {
+    expect(periodCallouts(steps, "A")).toEqual([{ at: "FY2033", lines: ["P2 starts", "+12% a passenger", "Domestic +41%"] }]);
+    expect(periodCallouts(steps, "B")).toEqual([]);
+    const data: ChartData = { categories: ["FY2032", "FY2033"], series: [{ name: "A", values: ["8", "8.96"] }], seriesColumn: null, versions: null };
+    const option = withPeriodLabels([{ period: "P2", at: "FY2033" }], (v) => `$${v.toFixed(2)}`, periodCallouts(steps, "A"))({ series: [{ data: [8, 8.96] }] }, data);
+    const point = (seriesOf(option)[0]!.data as unknown[])[1] as { label: { formatter: () => string; borderWidth: number } };
+    expect(point.label.formatter()).toBe("$8.96\nP2 starts\n+12% a passenger\nDomestic +41%");
+    expect(point.label.borderWidth).toBe(1);
   });
 });

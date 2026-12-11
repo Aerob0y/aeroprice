@@ -17,6 +17,11 @@
         "name": "Description",
         "role": "ignore",
         "type": "string"
+      },
+      {
+        "name": "Role",
+        "role": "attribute",
+        "type": "string"
       }
     ]
   },

@@ -20,6 +20,7 @@ import { exploreDatasets, parseStoryTab, storyTab, topicOf, TOPICS, upgradeTab, 
 import { fileMenuItems, LANDING_DEMOS, landingOffer, opensOnLanding, type FileAction } from "./fileMenu.js";
 import type { BundledAirport } from "./southlake.js";
 import { useEngine } from "./useEngine.js";
+import { nodeTitle } from "./names.js";
 import { browserStore, canReload, pickWithHandles, recentLabel, recentRecord, reloadFiles, type RecentFiles } from "./recentFile.js";
 
 export const ENGINE_VERSION = "0.3.0";
@@ -104,7 +105,7 @@ export function App() {
     if (typeof window !== "undefined" && typeof window.scrollTo === "function" && p) window.scrollTo(0, 0);
   };
   const openTopic = (id: TopicId) => open(lastTab[id] ?? storyTab(id, 1));
-  const { pick, bar } = useVersionBar(results);
+  const { pick, bar } = useVersionBar(results, model.datasets.versions, state.name);
   const ctx: StoryContext = {
     results, pick, runMixes, versioned, yearEndMonth, sourceNote, cpi: result?.results[CPI_NODE],
     onExplore: (s) => { setSpecs((x) => ({ ...x, [s.node]: s })); open(`ds:${s.node}`); },
@@ -203,15 +204,6 @@ export function App() {
       {dialog === "templates" && <TemplatesDialog onClose={() => setDialog(null)} />}
     </div>
   );
-}
-
-const title = (d: string) => d.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
-const TITLES: Record<string, string> = { asset_roll: "Asset roll-forward", "allocated:asset_roll": "Assets allocated", periods: "Pricing periods", prices: "Prices and revenue", price_build_up: "What's in the price", comparison: "Version comparison", price_path: "Price path and balance" };
-function nodeTitle(node: string): string {
-  if (TITLES[node]) return TITLES[node];
-  if (node.startsWith("input:")) return title(node.slice(6));
-  if (node.startsWith("allocated:")) return `${title(node.slice(10))} allocated`;
-  return title(node);
 }
 
 function TabButton(props: { tab: Tab; cur: Tab; set: (t: Tab) => void; children: React.ReactNode; chip?: boolean }) {
@@ -448,9 +440,9 @@ function AuditTab(props: { state: AppState; result: ReturnType<typeof useEngine>
         {result && (
           <ul>
             <li>Took {result.ms.toFixed(1)} ms</li>
-            <li>Recalculated: {result.report.ran.join(", ") || "nothing"}</li>
-            <li>Reused unchanged: {result.report.reused.join(", ") || "nothing"}</li>
-            {Object.entries(result.report.errors).map(([n, m]) => <li key={n} className="issue error">{n}: {m}</li>)}
+            <li>Recalculated: {result.report.ran.map(nodeTitle).join(", ") || "nothing"}</li>
+            <li>Reused unchanged: {result.report.reused.map(nodeTitle).join(", ") || "nothing"}</li>
+            {Object.entries(result.report.errors).map(([n, m]) => <li key={n} className="issue error">{nodeTitle(n)}: {m}</li>)}
           </ul>
         )}
       </section>
