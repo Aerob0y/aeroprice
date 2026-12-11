@@ -145,7 +145,7 @@ describe("price path targets on Southlake", () => {
       const swapped = { ...prices, rows: prices.rows.filter((r) => r.Version === t.Version).map((r) => ({ ...r, Revenue: pathRevenue.get(`${String(r.FY)}|${String(r.Charge)}`)! })) };
       const conf = confirmationNode.run({ datasets: {}, settings: {}, nodes: { ...inputs, [PRICES]: swapped } }).rows;
       expect(conf.length).toBeGreaterThan(0);
-      for (const r of conf) expect(r.Pass, `${t.Version} ${String(r["End point"])}`).toBe("Yes");
+      for (const r of conf) expect(d(r.Difference).abs().lte("1e-20"), `${t.Version} ${String(r["End point"])}`).toBe(true);
     }
     // (b) Part-way, the after-tax revenue given up (or gained) on the path, plus the after-tax balance
     // (minus the carry-forward adjustment) received at the end of that year, is worth exactly nothing at the WACC.

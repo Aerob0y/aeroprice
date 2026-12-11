@@ -32,7 +32,7 @@ function confirm(engine: Engine, prices: Table) {
 }
 
 describe("confirmation on Southlake", () => {
-  const { engine, report } = run();
+  const { engine, report } = run({ cashFlowTiming: "end-year" });
   const rows = engine.result(CONFIRMATION).rows;
 
   it("passes for every priced version, period and recovered end point (covers CALC-CONF-001, CALC-CONF-002)", () => {
@@ -60,15 +60,25 @@ describe("confirmation on Southlake", () => {
     const out = confirm(engine, { ...prices, rows: wrong });
     const bad = out.filter((r) => r.Pass === "No");
     expect(bad.map((r) => [r.Version, r["End point"]])).toEqual([["Base", "International"]]);
-    expect(d(bad[0]!.Difference).gt(0)).toBe(true);
+    expect(d(bad[0]!["Return residual"]).gt(0)).toBe(true);
+    expect(bad[0]!["Revenue recovery pass"]).toBe("No");
   });
 
-  it("repeats the check at the cashFlowTiming discount years (covers CALC-CONF-003)", () => {
-    // Mid-year cash on a full year's return earns more than the WACC: the gap is not zero.
-    expect(rows.some((r) => !d(r["Difference at cash-flow timing"]).abs().lte("1e-20"))).toBe(true);
-    // With end-year timing the two checks are the same.
-    const end = run({ cashFlowTiming: "end-year" }).engine.result(CONFIRMATION).rows;
-    for (const r of end) expect(d(r["Difference at cash-flow timing"]).minus(d(r.Difference)).abs().lte("1e-20")).toBe(true);
-    expect(end.every((r) => r.Pass === "Yes")).toBe(true);
+  it("reports mid-year recovery and return separately (covers CALC-CONF-003)", () => {
+    const mid = run({ cashFlowTiming: "mid-year" }).engine.result(CONFIRMATION).rows;
+    expect(mid.every((r) => r["Revenue recovery pass"] === "Yes")).toBe(true);
+    expect(mid.some((r) => r["Return pass"] === "No" && d(r["Return residual"]).abs().gt("1e-20"))).toBe(true);
+    expect(mid.every((r) => r["Return timing basis"] === "mid-year")).toBe(true);
+  });
+
+  it("reconciles days-based prices on their own dates (covers CALC-CONF-004)", () => {
+    const days = run({ cashFlowTiming: "days" });
+    const actual = days.engine.result(CONFIRMATION).rows;
+    expect(days.report.errors).toEqual({});
+    expect(actual.every((r) => r["Return timing basis"] === "days" && r["Return pass"] === "Yes" && r["Revenue recovery pass"] === "Yes")).toBe(true);
+    const prices = days.engine.result(PRICES);
+    const wrong = prices.rows.map((r, i) => i === 0 ? { ...r, Revenue: d(r.Revenue).plus(1).toString() } : r);
+    const bad = confirm(days.engine, { ...prices, rows: wrong });
+    expect(bad.some((r) => r["Return pass"] === "No" && r["Revenue recovery pass"] === "No")).toBe(true);
   });
 });
