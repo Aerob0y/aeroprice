@@ -84,7 +84,7 @@ export function opexForecastNode(withMethods: boolean): CalcNode {
       for (const version of params.versions) {
         const own = opex.rows.filter((r) => r.Version === version && r.FY !== ALL_YEARS);
         if (own.length === 0) continue;
-        const lastInput = Math.max(...own.map((r) => fyNum(r.FY)));
+        const lastInput = own.reduce((m, r) => Math.max(m, fyNum(r.FY)), -Infinity);
         const lines = new Map<string, Map<number, Table["rows"][number]>>();
         for (const r of own) {
           const k = JSON.stringify(lineCols.map((c) => r[c] ?? null));

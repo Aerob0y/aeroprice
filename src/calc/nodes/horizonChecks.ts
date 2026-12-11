@@ -27,7 +27,7 @@ const fyNum = (fy: unknown) => Number(String(fy).slice(2));
 export function horizonChecksNode(opexSource: string): CalcNode {
   return {
     id: HORIZON_CHECKS,
-    version: 1,
+    version: 2,
     reads: {
       datasets: ["charges"],
       settings: ["firstFY", "lastFY", "pricingPeriods"],
@@ -56,8 +56,12 @@ export function horizonChecksNode(opexSource: string): CalcNode {
       }
 
       const lastYear = (t: Table, version: string) => {
-        const fys = t.rows.filter((r) => r.Version === version && /^FY\d{4}$/.test(String(r.FY))).map((r) => fyNum(r.FY));
-        return fys.length ? Math.max(...fys) : null;
+        // A loop, not Math.max(...): a large model's roll-forward has far more rows than the call stack takes.
+        let last: number | null = null;
+        for (const r of t.rows) {
+          if (r.Version === version && /^FY\d{4}$/.test(String(r.FY))) last = Math.max(last ?? 0, fyNum(r.FY));
+        }
+        return last;
       };
       if (lastPriced > 0) {
         for (const version of parameterLookup(nodes[inputNodeId("parameters")]!).versions) {

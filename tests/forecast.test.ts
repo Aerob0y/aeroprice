@@ -126,4 +126,21 @@ describe("horizon warnings", () => {
     });
     expect(out.rows.map((r) => r.Warning)).toEqual(["The asset roll-forward for Base stops in FY2028, before the last priced year FY2032"]);
   });
+
+  it("handles a roll-forward far larger than the call stack (covers CALC-HOR-002)", () => {
+    const t = (name: string, rows: Table["rows"]): Table => ({ name, columns: Object.keys(rows[0] ?? { Version: null }).map((n) => ({ name: n, role: "dimension" as const, type: "string" as const })), rows });
+    // 300,000 rows: about what 2,000 asset lines over 19 years and several versions produce.
+    const big: Table["rows"] = [];
+    for (let i = 0; i < 300_000; i++) big.push({ Version: "Base", FY: `FY${2014 + (i % 19)}` });
+    const out = horizonChecksNode(OPEX_FORECAST).run({
+      datasets: { charges: t("charges", [{ Charge: "A", Periods: null }]) },
+      settings: { firstFY: 2014, lastFY: 2032, pricingPeriods: "P1: FY2028-FY2032" },
+      nodes: {
+        [ASSET_ROLL]: t("a", big),
+        [OPEX_FORECAST]: t("o", big),
+        [inputNodeId("parameters")]: t("p", [{ Version: "Base", FY: "All years", Parameter: "WACC", Value: "0.08" }]),
+      },
+    });
+    expect(out.rows).toEqual([]);
+  });
 });
