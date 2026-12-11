@@ -53,6 +53,7 @@ export type ViewName =
   | "scenarioComparison"
   | "priceBridge"
   | "sensitivity"
+  | "capexWhatIf"
   | "comcomChecks";
 
 /** A free chart builder (Explorer) chart, set up from a dataset's default chart. */
@@ -115,6 +116,7 @@ export const TOPICS: readonly Topic[] = [
       { short: "Big projects", question: "What are the big projects?", chart: view("capexByProject") },
       { short: "Against traffic", question: "Is investment keeping pace with traffic?", chart: view("capexPax") },
       { short: "Since last plan", question: "What moved since the compared-with version?", chart: view("capexMoved") },
+      { short: "What if", question: "What if a project moved, grew, shrank or was dropped?", chart: view("capexWhatIf") },
     ],
   },
   {

@@ -20,6 +20,8 @@ import { exploreDatasets, parseStoryTab, storyTab, topicOf, TOPICS, upgradeTab, 
 import { fileMenuItems, LANDING_DEMOS, landingOffer, opensOnLanding, type FileAction } from "./fileMenu.js";
 import type { BundledAirport } from "./southlake.js";
 import { useEngine } from "./useEngine.js";
+import { saveWhatIfEdits } from "./capexWhatIf.js";
+import { capexEditLabel } from "../contracts/run.js";
 import { nodeTitle } from "./names.js";
 import { browserStore, canReload, pickWithHandles, recentLabel, recentRecord, reloadFiles, type RecentFiles } from "./recentFile.js";
 
@@ -110,6 +112,20 @@ export function App() {
     results, pick, runMixes, versioned, yearEndMonth, sourceNote, cpi: result?.results[CPI_NODE],
     onExplore: (s) => { setSpecs((x) => ({ ...x, [s.node]: s })); open(`ds:${s.node}`); },
     onSave: (s) => { apply({ kind: "saveChart", chart: s }); setNotice(`Added "${s.title}" to Key charts.`); },
+    // A capex what-if kept as a new version, child of the one it came from (UI-CAPEX-WHATIF-002): one step, so one undo.
+    onSaveWhatIf: (base, edits, name) => {
+      try {
+        const description = `Capex what-if on ${base}: ${edits.map((e) => capexEditLabel(e)).join("; ")}`;
+        const steps = saveWhatIfEdits(state, model, base, edits, name, description);
+        const at = new Date().toISOString();
+        const next = steps.reduce((s, e) => applyEdit(s, e, at), state);
+        setHistory((h) => [...h.slice(-49), next]);
+        setNotice(`Saved the capex what-if as version "${name}".`);
+        return null;
+      } catch (err) {
+        return err instanceof Error ? err.message : String(err);
+      }
+    },
     go: (t) => open(t as Tab),
   };
   const stepRow = (id: TopicId, mode: "guided" | "explore") => {
@@ -468,6 +484,7 @@ function describe(e: Edit): string {
     case "setMarking": return `Changed columns or hierarchies of ${e.dataset}`;
     case "setCell": return `${e.dataset}: row ${e.row + 1}, column ${e.col + 1} set to "${e.value}"`;
     case "addRow": return `${e.dataset}: added a row`;
+    case "addRows": return `${e.dataset}: added ${e.rows.length} row${e.rows.length === 1 ? "" : "s"}`;
     case "deleteRow": return `${e.dataset}: deleted row ${e.row + 1}`;
     case "setSetting": return `Setting ${e.key} = ${String(e.value)}`;
     case "setScenario": return `Set pricing scenario for ${e.version}`;

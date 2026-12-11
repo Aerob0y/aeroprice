@@ -13,6 +13,29 @@ import type { Table } from "./table.js";
 
 const DECIMAL = /^[+-]?\d+(\.\d+)?$/;
 
+/**
+ * A capex what-if edit (issue #52): every capex row whose `column` ("Group" or "Project") equals `name` is removed,
+ * or has its spend and commissioning dates moved by `shiftYears` whole years and its Amount times `scale` (an exact
+ * decimal string, "0.5" is half). Edits apply in order to the resolved capex of the mix.
+ */
+export const CapexEdit = z
+  .object({
+    column: z.enum(["Group", "Project"]),
+    name: z.string().min(1),
+    shiftYears: z.number().int().optional(),
+    scale: z.string().regex(DECIMAL).optional(),
+    remove: z.boolean().optional(),
+  })
+  .strict();
+export type CapexEdit = z.infer<typeof CapexEdit>;
+
+/** A capex edit in words, e.g. "Terminal +1y x0.5" or "1.1.01 Runway removed". */
+export function capexEditLabel(e: CapexEdit): string {
+  if (e.remove) return `${e.name} removed`;
+  const parts = [e.shiftYears ? `${e.shiftYears > 0 ? "+" : ""}${e.shiftYears}y` : "", e.scale !== undefined ? `x${e.scale}` : ""].filter(Boolean);
+  return [e.name, ...(parts.length ? parts : ["unchanged"])].join(" ");
+}
+
 export const RunMix = z.object({
   /** The version every dataset comes from unless `from` names it. */
   base: z.string().min(1),
@@ -35,6 +58,8 @@ export const RunMix = z.object({
     })
     .strict()
     .optional(),
+  /** Capex what-if edits on the mixed state (CALC-WHATIF-001); absent or empty means the capex is unchanged. */
+  capex: z.array(CapexEdit).optional(),
 });
 export type RunMix = z.input<typeof RunMix>;
 
@@ -51,7 +76,8 @@ export function mixLabel(mix: RunMix): string {
     .map((d) => `${d} from ${m.from[d]}`);
   const pricing = Object.keys(m.pricing ?? {}).sort().map((key) => `${key}=${String(m.pricing![key as keyof typeof m.pricing])}`);
   const shifts = (["wacc", "cpi", "traffic"] as const).filter((k) => m.shift?.[k] !== undefined).map((k) => `${k} ${m.shift![k]!.startsWith("-") ? "" : "+"}${m.shift![k]!}`);
-  return [m.base, ...swaps, ...pricing, ...shifts].join(" + ");
+  const capex = (m.capex ?? []).map(capexEditLabel);
+  return [m.base, ...swaps, ...pricing, ...shifts, ...capex].join(" + ");
 }
 
 /**

@@ -15,6 +15,7 @@ import { Scenario, type EffectiveScenario } from "../contracts/scenario.js";
 import type { ModelState } from "../contracts/state.js";
 import type { Table } from "../contracts/table.js";
 import { Decimal } from "./decimal.js";
+import { editCapex } from "./capexEdits.js";
 
 export const VERSION_COLUMN = "Version";
 
@@ -193,7 +194,13 @@ export function mixState(state: ModelState, mix: RunMix, label: string): ModelSt
   const settings = { ...state.settings };
   for (const [key, choice] of Object.entries(scenario.pricing)) settings[key] = choice.value;
   if (datasets.traffic?.columns.some((c) => c.name === VERSION_COLUMN)) settings.trafficVersion = label;
-  return { datasets: m.shift ? shiftInputs(datasets, m.shift) : datasets, settings };
+  const shifted = m.shift ? shiftInputs(datasets, m.shift) : datasets;
+  // Capex what-if edits (CALC-WHATIF-001) on the resolved capex.
+  if (m.capex?.length) {
+    if (!shifted.capex) throw new Error(`Mix "${label}": no capex dataset to edit`);
+    shifted.capex = editCapex(shifted.capex, m.capex);
+  }
+  return { datasets: shifted, settings };
 }
 
 /** Traffic volume columns a sensitivity scales. */

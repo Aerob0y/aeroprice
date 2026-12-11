@@ -30,6 +30,7 @@ export const Edit = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("setMarking"), dataset: z.string(), marking: DatasetMarking }),
   z.object({ kind: z.literal("setCell"), dataset: z.string(), row: z.number().int().min(1), col: z.number().int().min(0), value: z.string() }),
   z.object({ kind: z.literal("addRow"), dataset: z.string(), cells: z.array(z.string()) }),
+  z.object({ kind: z.literal("addRows"), dataset: z.string(), rows: z.array(z.array(z.string())).min(1) }),
   z.object({ kind: z.literal("deleteRow"), dataset: z.string(), row: z.number().int().min(1) }),
   z.object({ kind: z.literal("setSetting"), key: z.string(), value: SettingValue }),
   z.object({ kind: z.literal("setScenario"), version: z.string().min(1), scenario: Scenario }),
@@ -95,6 +96,12 @@ export function applyEdit(state: AppState, edit: Edit, at: string): AppState {
       const src = need(next, e.dataset);
       const width = src.raw[0]?.length ?? 0;
       src.raw.push(Array.from({ length: width }, (_, i) => e.cells[i] ?? ""));
+      break;
+    }
+    case "addRows": {
+      const src = need(next, e.dataset);
+      const width = src.raw[0]?.length ?? 0;
+      for (const cells of e.rows) src.raw.push(Array.from({ length: width }, (_, i) => cells[i] ?? ""));
       break;
     }
     case "deleteRow": {
