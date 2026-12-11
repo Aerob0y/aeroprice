@@ -71,7 +71,7 @@ export const averagePriceMeasure = (fy: string): RunMeasure => ({ node: "average
 export const chargePriceMeasure = (charge: string, fy: string): RunMeasure => ({ node: "prices", measure: "Price", filters: { Charge: charge, FY: fy } });
 
 /** The measure's value in one run's results: the sum of the matching rows, exact. */
-function valueIn(results: Readonly<Record<string, Table>>, m: RunMeasure, run: string): Exact {
+export function valueIn(results: Readonly<Record<string, Table>>, m: RunMeasure, run: string): Exact {
   const t = results[m.node];
   if (!t) throw new Error(`${run}: no ${m.node} result`);
   const rows = t.rows.filter((r) => Object.entries(m.filters).every(([c, v]) => String(r[c]) === v) && r[m.measure] !== null && r[m.measure] !== undefined);

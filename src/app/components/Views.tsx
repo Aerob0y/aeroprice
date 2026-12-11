@@ -16,6 +16,7 @@ import { averagePriceMeasure, BRIDGE_FALL, BRIDGE_RISE, BRIDGE_TOTAL, bridgeData
 import type { RunMixes } from "../useEngine.js";
 import type { ViewName } from "../story.js";
 import { ParametersView } from "./ParametersView.js";
+import { DEFAULT_SIZES, SENS_DOWN, SENS_UP, sensitivityRuns, tornadoData } from "../../graphing/sensitivity.js";
 import { comparedVersions, comparisonYears, requirementBridgeData, sideBySide, TOTAL_REVENUE } from "../../graphing/scenarios.js";
 
 type Results = Readonly<Record<string, Table>>;
@@ -442,6 +443,82 @@ function CapexPax({ results, pick, runMixes }: MixViewProps) {
       fold={false}
       extra={extra}
       note={built.data ? `${PASSENGER_EFFECT}: (${pick.version} capex, ${pick.version} traffic) less (${pick.version} capex, ${b} traffic). ${CAPEX_EFFECT}: (${pick.version} capex, ${pick.version} traffic) less (${b} capex, ${pick.version} traffic). The table shows the first year of each pricing period.` : hint}
+    />
+  );
+}
+
+// ---------------------------------------------------------------- Sensitivities (C30)
+
+/**
+ * C30 drawing: a tornado. Drivers down the side, largest swing on top, the change in price from the version's own as
+ * horizontal bars either side of zero, driver down in ochre and up in teal, signed $ labels.
+ */
+export const tornadoDecorate: Decorate = (option, data) => {
+  const colours: Record<string, string> = { [SENS_DOWN]: SERIES.ochre, [SENS_UP]: SERIES.teal };
+  const series = data.series.map((s) => ({
+    name: s.name,
+    type: "bar",
+    stack: "tornado",
+    barMaxWidth: 36,
+    data: [...s.values].reverse().map((v) => (v === null ? null : Number(v))),
+    itemStyle: { color: colours[s.name], borderRadius: 0 },
+    label: { show: true, position: "outside", color: DARK, formatter: (p: { value: number | null }) => (p.value === null ? "" : signedDollars(p.value)) },
+  }));
+  return {
+    ...option,
+    series,
+    legend: { show: true, data: [SENS_DOWN, SENS_UP], bottom: 0 },
+    tooltip: { trigger: "item", formatter: (p: { seriesName?: string; name?: string; value?: number }) => `${escapeHtml(p.name ?? "")}, ${escapeHtml(String(p.seriesName))}: ${signedDollars(Number(p.value ?? 0))}` },
+    xAxis: { type: "value", axisLabel: { formatter: (v: number) => signedDollars(v) }, splitLine: { lineStyle: { color: BACKGROUND_GREYS[1] } } },
+    yAxis: { type: "category", data: [...data.categories].reverse(), axisLabel: { interval: 0 } },
+    dataZoom: [],
+  } as Option;
+};
+
+const SENS_NODES = ["average_price"];
+
+/** C30: average price per passenger with WACC, CPI and traffic each moved down and up, run in the background. */
+function Sensitivity({ results, pick, runMixes }: MixViewProps) {
+  const table = results.average_price;
+  const years = table ? distinctValues({ ...table, rows: table.rows.filter((r) => r.Version === pick.version) }, "FY") : [];
+  const starts = table ? periodStarts({ ...table, rows: table.rows.filter((r) => r.Version === pick.version) }).map((p) => p.at) : [];
+  const [year, setYear] = useState("");
+  const fy = years.includes(year) ? year : (starts.find((s) => years.includes(s)) ?? years[0] ?? "");
+  const [stopped, setStopped] = useState<string | null>(null);
+  const runs = useMemo(() => sensitivityRuns(pick.version, DEFAULT_SIZES), [pick.version]);
+  const off = stopped === pick.version;
+  const mixes = useMemo(() => (off ? null : runs.map((r) => r.mix)), [runs, off]);
+  const asked = useMixRuns(runMixes, "sensitivity", mixes, SENS_NODES);
+  const built = useMemo(() => {
+    try {
+      return { t: asked.runs && fy ? tornadoData(runs, asked.runs.map((r) => r.results), fy, DEFAULT_SIZES) : null, error: null };
+    } catch (e) {
+      return { t: null, error: e instanceof Error ? e.message : String(e) };
+    }
+  }, [runs, asked.runs, fy]);
+  const stop = () => {
+    setStopped(pick.version);
+    // An empty request on the same channel stops the running one between runs (ENG-019).
+    if (runMixes) void runMixes("sensitivity", [], []);
+  };
+  const hint = !runMixes ? "Mixed runs are not available here." : off ? "Stopped. Press Run to calculate the sensitivities." : asked.busy ? "Running the model seven times in the background…" : "";
+  return (
+    <ViewCard
+      title="Sensitivities"
+      controls={
+        <>
+          <Pick label="Year" value={fy} options={years} onChange={setYear} />
+          {runMixes && (off ? <button onClick={() => setStopped(null)}>Run</button> : asked.busy ? <button onClick={stop}>Stop</button> : null)}
+        </>
+      }
+      data={built.t?.data ?? null}
+      error={built.error ?? asked.error}
+      type="bar"
+      unit={built.t ? `change in $ per passenger from ${pick.version}'s ${dollars(Number(built.t.base))} · ${fy}` : undefined}
+      decorate={tornadoDecorate}
+      fold={false}
+      x="Driver"
+      note={built.t ? `Each bar re-prices ${pick.version} with one input moved and everything else its own: WACC and CPI by ${Number(DEFAULT_SIZES.wacc) * 100} percentage point in every year, traffic by ${Number(DEFAULT_SIZES.traffic) * 100}% in every year. Nothing is saved. Entered revaluation rates are not moved by CPI.` : hint}
     />
   );
 }
@@ -1323,5 +1400,6 @@ export function StoryView({ name, results, pick, runMixes, versioned = [] }: { n
     case "pricesInYear": return <PricesInYear {...p} />;
     case "scenarioComparison": return <ScenarioComparison {...p} />;
     case "priceBridge": return <PriceBridge {...p} runMixes={runMixes} versioned={versioned} />;
+    case "sensitivity": return <Sensitivity {...p} runMixes={runMixes} versioned={versioned} />;
   }
 }

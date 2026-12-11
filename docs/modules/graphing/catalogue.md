@@ -55,6 +55,7 @@ passenger and landing end points; not Commercial). "Baseline" means a second ver
 | [C27](#c27-capex-by-group-cashflow-or-commissioning) | Capex by group, cashflow or commissioning | Capex | Built (GRA-CAPEX-007) | High | pack charts |
 | [C28](#c28-between-two-versions-by-category) | Between two versions, by category | Opex, Capex | Built (GRA-BRIDGE-001) | High | pack charts |
 | [C29](#c29-prices-in-one-year) | Prices in one year | Prices | Built (GRA-PRICE-007) | High | pack charts |
+| [C30](#c30-sensitivities) | Sensitivities: WACC, CPI and traffic | Options | Built (GRA-SENS-001, GRA-SENS-002) | High | #51 |
 
 Left out on purpose: interest-rate history (needs an outside data file), the formula-map picture and model-flow
 diagrams (a separate feature, not a chart), the 2x2 slot picker itself (a UI layout, see C00 below), and client-only
@@ -518,3 +519,7 @@ it has the chart options, numbers table, CSV and Download image of every other c
   sums and filters.
 - The older explorer linked each chart to the calculation blocks it explains ("Show graph" from a formula-map block).
   Worth keeping in mind for step 7 (chart builder): store a `explains` list of node ids on each preset chart.
+
+## C30 Sensitivities
+
+A tornado of the average price per passenger in one year for the chosen version, with WACC and CPI each moved 1 percentage point and traffic 10% down and up, everything else the version's own. Seven mixed runs (the version and six shifts, CALC-VER-011) in the background, never saved, with Stop. Options tab, last step. Moving single capex projects is a separate what-if; decision switches (tilt, WIP return) are #34.
