@@ -12,6 +12,7 @@ import type { RunMixes } from "../useEngine.js";
 import { defaultSpec, Explorer } from "./Explorer.js";
 import { DecisionStep } from "./Decision.js";
 import { StoryView, type SaveWhatIf } from "./Views.js";
+import type { UseWacc } from "./WaccCalculator.js";
 
 type Results = Readonly<Record<string, Table>>;
 
@@ -29,6 +30,8 @@ export interface StoryContext {
   onSave: (spec: ChartSpec) => void;
   /** Keep a capex what-if as a new version (UI-CAPEX-WHATIF-002). */
   onSaveWhatIf?: SaveWhatIf | undefined;
+  /** Keep a calculated WACC in a version's parameters (UI-WACC-002). */
+  onUseWacc?: UseWacc | undefined;
   /** Open another tab (a check's setting or dataset). */
   go?: ((tab: string) => void) | undefined;
 }
@@ -60,7 +63,7 @@ function PresetChart({ preset, ctx, title }: { preset: Extract<StepChart, { kind
 function StepChartView({ chart, ctx, title }: { chart: StepChart; ctx: StoryContext; title: string }) {
   if (chart.kind === "preset") return <PresetChart key={chart.preset} preset={chart.preset} ctx={ctx} title={title} />;
   if (chart.kind === "decision") return <DecisionStep key={chart.decision} id={chart.decision} results={ctx.results} pick={ctx.pick} runMixes={ctx.runMixes} />;
-  return <StoryView key={chart.name} name={chart.name} results={ctx.results} pick={ctx.pick} runMixes={ctx.runMixes} versioned={ctx.versioned} onSaveWhatIf={ctx.onSaveWhatIf} go={ctx.go} />;
+  return <StoryView key={chart.name} name={chart.name} results={ctx.results} pick={ctx.pick} runMixes={ctx.runMixes} versioned={ctx.versioned} onSaveWhatIf={ctx.onSaveWhatIf} onUseWacc={ctx.onUseWacc} yearEndMonth={ctx.yearEndMonth} go={ctx.go} />;
 }
 
 /** One story tab: the step buttons, the step's question and chart, Back and Next (which cross into the next tab). */

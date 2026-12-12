@@ -72,3 +72,30 @@ convention in force in its commissioning year (CALC-SPLIT). Splittable now: `cas
 `revenueDaysBeforeYearEnd`, `expenditureDaysBeforeYearEnd`, `firstYearDepreciation`. Revaluation rates, revaluation
 switches and the asset profile's start year already change by year through dated parameters. `comcom_checks` shows
 each period's treatment and the setting it came from, so the change is visible beside the ComCom default.
+
+## WACC calculator (not a node)
+
+`src/calc/wacc.ts` holds the pure functions behind the Revenue story's WACC calculator (CALC-WACC-001 to 005): the
+risk-free rate from daily government bond yields and the Commission's cost of capital build-up for airports. It is
+not a node: the calculator's result reaches the engine only as `WACC`, `Leverage`, `Cost of debt` and
+`Notional interest` rows the user writes into the parameters dataset (UI-WACC-002), so a saved file prices the same
+without the rates file.
+
+How the risk-free rate is picked, and why:
+
+- **Term = 5 years**, the length of a pricing period, as the Commission does (Airport Services IMs cl 5.3). A
+  different period length can be chosen, but the Commission's benchmark is always 5 years.
+- **Nominal government bonds, interpolated.** Each business day, the yield for exactly 5 years left comes from the
+  two bonds maturing either side (NZ government bonds mature on the 15th), linearly in days. Swap rates, bank bills,
+  inflation-indexed bonds and the Reserve Bank's generic "5 year" series are not used.
+- **Annualised** from the semi-annual coupon basis: (1 + y/2)^2 - 1.
+- **Averaged over the 3 calendar months before the WACC date**, the first day of the pricing period (a nominated
+  WACC can start any quarter). For a period starting 1 July 2027 that is April to June 2027. Before then the window
+  is incomplete and the rate is shown as provisional: an estimate to be refreshed.
+- **Source.** The Commission uses Bloomberg bid yields; the Reserve Bank's B2 closing yields run 2 to 3 basis points
+  lower (4.14% against the Commission's 4.16% for 1 July 2026, 5.00% against 5.03% for 1 January 2024).
+
+Post-tax or vanilla: the engine's tax deducts notional interest (leverage x cost of debt x asset base, as the IMs'
+regulatory tax does) unless `Notional interest` is 0 (CALC-BB-004). A post-tax WACC pairs with tax without the
+interest (the "unlevered tax" of the ID pricing IRR), a vanilla WACC with tax with it; both give the same revenue
+requirement, and differ only in the rate prices are discounted and confirmed at.

@@ -284,3 +284,6 @@ button.brand { border: none; background: none; padding: 0; font-size: 16px; }
 .glossary dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px 20px; margin: 0; }
 .glossary dt { font-weight: 600; }
 .glossary dd { margin: 2px 0 0; color: var(--quiet); font-size: 13px; }
+.wacc-controls { flex-wrap: wrap; gap: 12px; align-items: center; }
+.wacc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.wacc-grid input.num { width: 7em; text-align: right; }

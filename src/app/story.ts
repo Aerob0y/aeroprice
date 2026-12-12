@@ -57,7 +57,8 @@ export type ViewName =
   | "capexWhatIf"
   | "capexEffect"
   | "withoutPlan"
-  | "comcomChecks";
+  | "comcomChecks"
+  | "waccCalculator";
 
 /** A free chart builder (Explorer) chart, set up from a dataset's default chart. */
 export type PresetName = "passengersByMarket" | "forecastsCompared" | "movementsByMarket" | "movementsByAircraft" | "chargeVolumes" | "priceBuildUp" | "priceSmoothing";
@@ -158,6 +159,7 @@ export const TOPICS: readonly Topic[] = [
     steps: [
       { short: "Revenue needed", question: "How much revenue does the airport need each year?", chart: view("requiredRevenue") },
       { short: "Return allowed", question: "What return is allowed, and what are the other rates?", chart: view("parameters") },
+      { short: "WACC calculator", question: "What WACC do today's interest rates give?", chart: view("waccCalculator") },
       { short: "WACC", question: "What return should be allowed?", chart: decision("wacc") },
       { short: "Revenue billed", question: "What will the charges bill each year?", chart: view("revenueBilled") },
       { short: "Cash figures", question: "What cash figures does the funding model need?", chart: view("cashFigures") },
