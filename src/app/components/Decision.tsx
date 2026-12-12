@@ -1,5 +1,5 @@
 /**
- * Decision steps (GRA-DEC-001 to 003, UI-STORY-006): the options for one pricing choice drawn side by side, one line
+ * Decision steps (GRA-DEC-001 to 003, UI-STORY-009): the options for one pricing choice drawn side by side, one line
  * per priced version that sets the choice's switch differently, with each option's setting listed above the charts.
  */
 import { useMemo } from "react";

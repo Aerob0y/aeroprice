@@ -262,6 +262,16 @@ button.brand { border: none; background: none; padding: 0; font-size: 16px; }
 .decision-options { border-collapse: collapse; font-size: 13px; margin: 4px 0 8px; }
 .decision-options td, .decision-options th { padding: 2px 10px 2px 0; text-align: left; }
 .decision-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
+/* The Checks step (UI-CHECKS-001): a traffic light with its word, the reason under the check's name. */
+.checks-table td { vertical-align: top; text-align: left; white-space: normal; }
+.checks-table td:first-child { white-space: nowrap; }
+.checks-table .why { color: var(--ink-2); font-size: 13px; margin-top: 2px; }
+.checks-table button.link { display: block; text-align: left; }
+.light { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; }
+.light.green { background: var(--good); }
+.light.amber { background: #D99A2B; }
+.light.red { background: var(--bad); }
+.light.grey { background: var(--edge); }
 
 /* Glossary terms (UI-GLOSS-002): dotted underline; the definition shows on hover or keyboard focus. */
 .term { position: relative; text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }

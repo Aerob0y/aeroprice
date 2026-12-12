@@ -34,7 +34,7 @@ describe("story steps", () => {
   it("gives each tab numbered steps, one question each, addressed by tab and step (covers UI-STORY-001)", () => {
     for (const t of TOPICS) {
       expect(t.steps.length).toBeGreaterThanOrEqual(2);
-      expect(t.steps.length).toBeLessThanOrEqual(6);
+      expect(t.steps.length).toBeLessThanOrEqual(7);
       for (const s of t.steps) expect(s.question.endsWith("?")).toBe(true);
     }
     expect(storyTab("traffic", 2)).toBe("st:traffic:2");
@@ -43,6 +43,12 @@ describe("story steps", () => {
     expect(parseStoryTab("st:assets:9")).toEqual({ topic: "assets", step: topic("assets").steps.length });
     expect(parseStoryTab("st:nope:1")).toBeNull();
     expect(parseStoryTab("ds:prices")).toBeNull();
+  });
+
+  it("ends the Options tab with the Sensitivities step (covers UI-STORY-007)", () => {
+    const last = topic("options").steps.at(-1)!;
+    expect(last.short).toBe("Sensitivities");
+    expect(last.chart).toEqual({ kind: "view", name: "sensitivity" });
   });
 
   it("walks Back and Next across tabs, from Traffic step 1 to the last Options step (covers UI-STORY-002)", () => {
