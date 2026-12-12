@@ -4,7 +4,8 @@
  * requirement ($000) and its parts:
  *
  *   Return on capital = WACC x opening asset value
- *   Interest          = Leverage x Cost of debt x opening asset value (0 if not given)
+ *   Interest          = Leverage x Cost of debt x opening asset value (0 if not given, or with the parameter
+ *                       `Notional interest` at 0: a post-tax WACC with unlevered tax, CALC-BB-004)
  *   Tax               = Tax rate / (1 - Tax rate) x (B - Tax loss used), not below 0, where
  *                       B = Return on capital - Revaluation - Interest + Depreciation - Tax depreciation
  *   Revenue requirement = Opex + Depreciation - Revaluation + Return on capital + Tax - Other revenue
@@ -35,7 +36,7 @@ type Part = (typeof PARTS)[number];
 export function buildingBlocks(otherRevenue: boolean): CalcNode {
   return {
     id: BUILDING_BLOCKS,
-    version: 4,
+    version: 5,
     reads: { datasets: [], settings: [], nodes: [allocatedId("opex"), allocatedId(ASSET_ROLL), inputNodeId("parameters"), "timegrid", ...(otherRevenue ? [allocatedId("other_revenue")] : [])] },
     run({ nodes }) {
       const params = parameterLookup(nodes[inputNodeId("parameters")]!);
@@ -75,8 +76,10 @@ export function buildingBlocks(otherRevenue: boolean): CalcNode {
         const taxRate = params.get(version, fy, "Tax rate") ?? ZERO;
         const leverage = params.get(version, fy, "Leverage") ?? ZERO;
         const costOfDebt = params.get(version, fy, "Cost of debt") ?? ZERO;
+        const notional = params.get(version, fy, "Notional interest");
+        if (notional && !notional.isZero() && !notional.eq(1)) throw new Error(`building blocks: Notional interest must be 0 or 1, got ${notional.toString()} for ${version}, ${fy}`);
         const roc = wacc.times(s["Opening asset value"]);
-        const interest = leverage.times(costOfDebt).times(s["Opening asset value"]);
+        const interest = notional?.isZero() ? ZERO : leverage.times(costOfDebt).times(s["Opening asset value"]);
         const lossKey = JSON.stringify([version, end]);
         const lossIn = losses.get(lossKey) ?? ZERO;
         const before = roc.minus(s.Revaluation).minus(interest).plus(s.Depreciation).minus(s["Tax depreciation"]);

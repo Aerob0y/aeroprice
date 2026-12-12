@@ -39,7 +39,7 @@ flowchart LR
 | `allocated:<dataset>` | `input:<dataset>`, `allocation` | Costs spread along their pool's routes | Step 4 |
 | `charge_volumes` | dataset `charges`, node `input:traffic` | Volume each charge is levied on | Step 4 |
 | `periods` | settings `firstFY`, `lastFY`, `yearEndMonth`, `pricingPeriods`, `cashFlowTiming`, `revenueDaysBeforeYearEnd`, `expenditureDaysBeforeYearEnd` (and their `...Earlier` treatments) | Each year's pricing period, year in period, the timing of its revenue, expenditure, opening and closing values, and the period's cash-flow timing | Step 5 |
-| `asset_roll` | `input:assets`, `input:asset_classes`, `input:capex`, `input:parameters`; setting `firstYearDepreciation` | Opening, additions, revaluation, depreciation, disposals, closing and carried forward from straight line per asset line, under each version's asset charge profile; with `WIP return` on, the holding cost capitalised at commissioning | Step 5 |
+| `asset_roll` | `input:assets`, `input:asset_classes`, `input:capex`, `input:parameters`, `input:interest_rates` when loaded; setting `firstYearDepreciation` | Opening, additions, revaluation, depreciation, disposals, closing and carried forward from straight line per asset line, under each version's asset charge profile; with `WIP return` on, the holding cost capitalised at commissioning, at the WACC or the interest-rate file's Rate | Step 5 |
 | `allocated:asset_roll` | `asset_roll`, `allocation` | Asset values spread to end points | Step 5 |
 | `building_blocks` | `allocated:opex`, `allocated:asset_roll`, `input:parameters`, and `allocated:other_revenue` when loaded | Revenue requirement (net of other revenue) and its parts per end point | Step 5 |
 | `prices` | dataset `charges`, `building_blocks`, `charge_volumes`, `periods`, `input:parameters` (WACC, CPI, tilt), `input:past_prices` when loaded; settings `priceEscalation`, `firstFY`, `lastFY` and the timing settings (for charges with their own periods) | Price path, revenue and requirement per charge, its period and year; locked years keep their set price and known revenue | Step 5 |
@@ -74,3 +74,30 @@ convention in force in its commissioning year (CALC-SPLIT). Splittable now: `cas
 `revenueDaysBeforeYearEnd`, `expenditureDaysBeforeYearEnd`, `firstYearDepreciation`. Revaluation rates, revaluation
 switches and the asset profile's start year already change by year through dated parameters. `comcom_checks` shows
 each period's treatment and the setting it came from, so the change is visible beside the ComCom default.
+
+## WACC calculator (not a node)
+
+`src/calc/wacc.ts` holds the pure functions behind the Revenue story's WACC calculator (CALC-WACC-001 to 005): the
+risk-free rate from daily government bond yields and the Commission's cost of capital build-up for airports. It is
+not a node: the calculator's result reaches the engine only as `WACC`, `Leverage`, `Cost of debt` and
+`Notional interest` rows the user writes into the parameters dataset (UI-WACC-002), so a saved file prices the same
+without the rates file.
+
+How the risk-free rate is picked, and why:
+
+- **Term = 5 years**, the length of a pricing period, as the Commission does (Airport Services IMs cl 5.3). A
+  different period length can be chosen, but the Commission's benchmark is always 5 years.
+- **Nominal government bonds, interpolated.** Each business day, the yield for exactly 5 years left comes from the
+  two bonds maturing either side (NZ government bonds mature on the 15th), linearly in days. Swap rates, bank bills,
+  inflation-indexed bonds and the Reserve Bank's generic "5 year" series are not used.
+- **Annualised** from the semi-annual coupon basis: (1 + y/2)^2 - 1.
+- **Averaged over the 3 calendar months before the WACC date**, the first day of the pricing period (a nominated
+  WACC can start any quarter). For a period starting 1 July 2027 that is April to June 2027. Before then the window
+  is incomplete and the rate is shown as provisional: an estimate to be refreshed.
+- **Source.** The Commission uses Bloomberg bid yields; the Reserve Bank's B2 closing yields run 2 to 3 basis points
+  lower (4.14% against the Commission's 4.16% for 1 July 2026, 5.00% against 5.03% for 1 January 2024).
+
+Post-tax or vanilla: the engine's tax deducts notional interest (leverage x cost of debt x asset base, as the IMs'
+regulatory tax does) unless `Notional interest` is 0 (CALC-BB-004). A post-tax WACC pairs with tax without the
+interest (the "unlevered tax" of the ID pricing IRR), a vanilla WACC with tax with it; both give the same revenue
+requirement, and differ only in the rate prices are discounted and confirmed at.

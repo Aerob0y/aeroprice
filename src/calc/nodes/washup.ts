@@ -41,7 +41,7 @@ import { intSetting, stringSetting } from "../settings.js";
 import { choiceSetting, parseTrigger, triggered } from "../washupTerms.js";
 import { financialYearOf, fyLabel } from "../time.js";
 import { ALLOCATION, allocatedId, allocatedNode } from "./allocation.js";
-import { ASSET_ROLL, assetRollNode } from "./assetRoll.js";
+import { ASSET_ROLL, INTEREST_RATES, makeAssetRollNode } from "./assetRoll.js";
 import { BUILDING_BLOCKS, buildingBlocks } from "./buildingBlocks.js";
 import { CHARGE_VOLUMES } from "./chargeVolumes.js";
 import { comparisonBases } from "./comparison.js";
@@ -176,10 +176,12 @@ function rerun(inputs: NodeInputs, priced: string, edits: ReadonlyMap<string, Pr
       if (!e.scale.equals(ONE)) out.Amount = new Decimal(String(r.Amount ?? 0)).times(e.scale).toString();
       return out;
     });
-  const roll = assetRollNode.run({
+  // The interest-rate file, when the model loads one, carries work in progress as in the base (CALC-AST-020).
+  const interest = nodes[inputNodeId(INTEREST_RATES)];
+  const roll = makeAssetRollNode(interest !== undefined).run({
     datasets: {},
     settings: { firstFY: settings.firstFY!, lastFY: settings.lastFY!, yearEndMonth: settings.yearEndMonth!, firstYearDepreciation: settings.firstYearDepreciation ?? "next-year", ...(settings.firstYearDepreciationEarlier !== undefined ? { firstYearDepreciationEarlier: settings.firstYearDepreciationEarlier } : {}) },
-    nodes: { [inputNodeId("assets")]: nodes[inputNodeId("assets")]!, [inputNodeId("asset_classes")]: nodes[inputNodeId("asset_classes")]!, [CAPEX]: { ...capex, rows: capexRows }, [PARAMS]: params },
+    nodes: { [inputNodeId("assets")]: nodes[inputNodeId("assets")]!, [inputNodeId("asset_classes")]: nodes[inputNodeId("asset_classes")]!, [CAPEX]: { ...capex, rows: capexRows }, [PARAMS]: params, ...(interest ? { [inputNodeId(INTEREST_RATES)]: interest } : {}) },
   });
   const allocated = allocatedNode(ASSET_ROLL, ASSET_ROLL).run({ datasets: {}, settings: {}, nodes: { [ASSET_ROLL]: roll, [ALLOCATION]: nodes[ALLOCATION]! } });
   const blocks = buildingBlocks(otherRevenue).run({
@@ -320,7 +322,7 @@ export function washUp(inputs: NodeInputs, pairs: readonly (readonly [string, st
 }
 
 /** The wash-up node: every priced version against its comparison base. With `pastPrices` the re-runs keep the base's locked years. */
-export function makeWashupNode(pastPrices: boolean, otherRevenue = false): CalcNode {
+export function makeWashupNode(pastPrices: boolean, otherRevenue = false, interestRates = false): CalcNode {
   return {
     id: WASHUP,
     version: 4,
@@ -341,6 +343,7 @@ export function makeWashupNode(pastPrices: boolean, otherRevenue = false): CalcN
         PRICES,
         ...(pastPrices ? [inputNodeId(PAST_PRICES)] : []),
         ...(otherRevenue ? [allocatedId("other_revenue")] : []),
+        ...(interestRates ? [inputNodeId(INTEREST_RATES)] : []),
       ],
     },
     run(inputs) {
