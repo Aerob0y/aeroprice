@@ -198,7 +198,7 @@ function Numbers({ data }: { data: ChartData }) {
   );
 }
 
-function Pick(props: { label: string; value: string; options: string[]; onChange: (v: string) => void; none?: string }) {
+export function Pick(props: { label: string; value: string; options: string[]; onChange: (v: string) => void; none?: string }) {
   return (
     <label>
       {props.label}
