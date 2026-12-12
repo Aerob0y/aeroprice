@@ -7,7 +7,12 @@ import { describe, expect, it } from "vitest";
 import type { Table } from "../src/contracts/table.js";
 import { modelNodes } from "../src/calc/registry.js";
 import { Engine } from "../src/engine/engine.js";
-import { decisionChartData, decisionOptions, DECISIONS, pricedVersions, realAveragePrice, type DecisionId } from "../src/graphing/decisions.js";
+import { alternativeRuns, decisionChartData, decisionOptions, DECISION_NODES, DECISIONS, pricedVersions, realAveragePrice, withRuns, type DecisionId } from "../src/graphing/decisions.js";
+import { mixState } from "../src/calc/versions.js";
+import { runMix } from "../src/engine/mix.js";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { DecisionStep } from "../src/app/components/Decision.js";
 import { pricedEndPoints } from "../src/graphing/views.js";
 import { isDecision, TOPICS } from "../src/app/story.js";
 import { southlakeState } from "./southlake.js";
@@ -90,5 +95,64 @@ describe("decision steps", () => {
     }
     expect(found).toEqual({ capex: ["wipReturn"], assets: ["revaluation"], revenue: ["wacc"], prices: ["priceRise", "tilt"] });
     expect(TOPICS.find((t) => t.id === "prices")!.steps.find((s) => s.short === "Price rises")!.question).toBe("How much should prices rise each year?");
+  });
+
+  it("re-prices a version with only one switch changed (covers CALC-SWITCH-001)", () => {
+    const fresh = () => new Engine(modelNodes(state.datasets));
+    const params = (run: { results: Record<string, Table> }) =>
+      run.results["input:parameters"]!.rows.map((r) => `${String(r.Parameter)}|${String(r.FY)}|${new Decimal(String(r.Value)).toString()}`).sort();
+    const plain = runMix(fresh(), state, { base: "Base" }, mixState);
+    // WACC from Board, everything else Base's own.
+    const fromBoard = runMix(fresh(), state, { base: "Base", label: "Base with Board WACC", switch: { names: ["WACC"], from: "Board" } }, mixState);
+    expect(fromBoard.label).toBe("Base with Board WACC");
+    const boardWacc = results["input:parameters"]!.rows.find((r) => r.Version === "Board" && r.Parameter === "WACC")!.Value;
+    expect(params(fromBoard)).toEqual(params(plain).map((p) => (p.startsWith("WACC|") ? `WACC|All years|${new Decimal(String(boardWacc)).toString()}` : p)).sort());
+    // A value set on its own: Base with Tilt -0.02 prices exactly as "Tilt -2%", which is Base with that tilt.
+    const tilted = runMix(fresh(), state, { base: "Base", switch: { names: ["Tilt"], values: { Tilt: "-0.02" } } }, mixState);
+    expect(tilted.label).toBe("Base + Tilt -0.02");
+    expect(tilted.errors).toEqual({});
+    const prices = (t: Table, v: string) => t.rows.filter((r) => r.Version === v).map((r) => `${String(r.FY)} ${new Decimal(String(r["Average price"])).toString()}`);
+    expect(prices(tilted.results.average_price!, "Base + Tilt -0.02")).toEqual(prices(averagePrice, "Tilt -2%"));
+    // Rows of the switch, dated or named "<name>: ...", are taken out first.
+    const cleared = runMix(fresh(), state, { base: "Tilt -2%", label: "No tilt", switch: { names: ["Tilt"] } }, mixState);
+    expect(params(cleared).some((p) => p.startsWith("Tilt"))).toBe(false);
+    expect(prices(cleared.results.average_price!, "No tilt")).toEqual(prices(averagePrice, "Base"));
+    expect(() => runMix(fresh(), state, { base: "Base", switch: { names: ["WACC"], from: "Nope" } }, mixState)).toThrow(/Unknown version "Nope"/);
+  });
+
+  it("tries the alternative with only the switch changed (covers GRA-DEC-004)", () => {
+    const params = results["input:parameters"];
+    // Another version sets the switch: take that version's setting alone.
+    const wacc = alternativeRuns("wacc", params, decisionOptions(params, priced, pick, DECISIONS.wacc.switches));
+    expect(wacc.map((a) => a.mix.switch)).toEqual([{ names: ["WACC"], from: "Board" }]);
+    expect(wacc[0]!.label).toMatch(/^Base with WACC 0\.0715/);
+    // No other version sets it: the decision's own alternatives.
+    const only = [{ version: "Base", setting: "none set" }];
+    expect(alternativeRuns("wipReturn", params, only).map((a) => a.mix.switch!.values)).toEqual([{ "WIP return": "1" }]);
+    expect(alternativeRuns("revaluation", params, only).map((a) => a.mix.switch!.values)).toEqual([{ Revalue: "0" }]);
+    expect(alternativeRuns("wacc", params, only).map((a) => a.mix.switch!.values)).toEqual([{ WACC: "0.0642" }, { WACC: "0.0842" }]);
+    expect(alternativeRuns("priceRise", params, only).map((a) => a.mix.switch!.values)).toEqual([{ Tilt: "-0.02" }, { Tilt: "0.02" }]);
+    expect(alternativeRuns("priceRise", params, [{ version: "Tilt -2%", setting: "Tilt -0.02" }]).map((a) => a.mix.switch!.values)).toEqual([{}]);
+    expect(alternativeRuns("tilt", params, only).map((a) => a.setting)).toEqual([
+      "Asset profile: Tilted 1, Asset profile growth 0.02",
+      "Asset profile: Level 1",
+      "Asset profile: Indexed 1, Asset profile index: CPI 1",
+    ]);
+    expect(alternativeRuns("wacc", params, [])).toEqual([]);
+    // Each run adds one line to the decision charts.
+    const alt = alternativeRuns("priceRise", params, only)[0]!;
+    const run = runMix(new Engine(modelNodes(state.datasets)), state, alt.mix, mixState);
+    const shown = withRuns(results, [{ results: Object.fromEntries(DECISION_NODES.map((n) => [n, run.results[n]!])) }]);
+    const chart = decisionChartData("averagePrice", shown, ["Base", alt.label])!;
+    expect(chart.series.map((s) => s.name).sort()).toEqual(["Base", alt.label].sort());
+    expect(decisionChartData("averagePriceReal", shown, ["Base", alt.label])!.series).toHaveLength(2);
+  });
+
+  it("offers Try the alternative on a decision step (covers UI-DEC-ALT-001)", () => {
+    const html = renderToStaticMarkup(createElement(DecisionStep, { id: "wipReturn", results, pick, runMixes: async () => ({ channel: "decision", runs: [] }) as never }));
+    expect(html).toContain("<button>Try the alternative</button>");
+    // Not drawn yet: the runs start only when asked for.
+    expect(html).not.toContain("not saved");
+    expect(renderToStaticMarkup(createElement(DecisionStep, { id: "wipReturn", results, pick }))).not.toContain("<button>Try the alternative</button>");
   });
 });

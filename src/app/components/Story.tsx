@@ -59,7 +59,7 @@ function PresetChart({ preset, ctx, title }: { preset: Extract<StepChart, { kind
 
 function StepChartView({ chart, ctx, title }: { chart: StepChart; ctx: StoryContext; title: string }) {
   if (chart.kind === "preset") return <PresetChart key={chart.preset} preset={chart.preset} ctx={ctx} title={title} />;
-  if (chart.kind === "decision") return <DecisionStep key={chart.decision} id={chart.decision} results={ctx.results} pick={ctx.pick} />;
+  if (chart.kind === "decision") return <DecisionStep key={chart.decision} id={chart.decision} results={ctx.results} pick={ctx.pick} runMixes={ctx.runMixes} />;
   return <StoryView key={chart.name} name={chart.name} results={ctx.results} pick={ctx.pick} runMixes={ctx.runMixes} versioned={ctx.versioned} onSaveWhatIf={ctx.onSaveWhatIf} go={ctx.go} />;
 }
 

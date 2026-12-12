@@ -5,6 +5,7 @@
  */
 import Decimal from "decimal.js";
 import type { ChartData, ChartSpec } from "../contracts/chart.js";
+import type { RunMix } from "../contracts/run.js";
 import type { Table } from "../contracts/table.js";
 import { aggregate, naturalSort } from "./aggregate.js";
 import { pricedEndPoints, type VersionPick } from "./views.js";
@@ -122,4 +123,91 @@ export function decisionChartData(chart: DecisionChart, results: Readonly<Record
       return lines(bb, chart === "revenue" ? "Revenue requirement" : "Closing asset value", priced.length ? { "End point": priced } : {});
     }
   }
+}
+
+/** One "Try the alternative" run (GRA-DEC-004): the chosen version with only the switch changed. */
+export interface Alternative {
+  /** The run's label, which its results carry in place of the version. */
+  label: string;
+  /** The setting it tries, in words. */
+  setting: string;
+  mix: RunMix;
+}
+
+/** A version's undated value of one parameter, else its value in the first year that has one. */
+function valueOf(parameters: Table | undefined, version: string, name: string): string | undefined {
+  const rows = (parameters?.rows ?? []).filter((r) => text(r.Version) === version && text(r.Parameter) === name && r.Value !== null && r.Value !== undefined);
+  const undated = rows.find((r) => !r.FY || text(r.FY) === "All years");
+  const first = [...rows].sort((a, b) => naturalSort(text(a.FY), text(b.FY)))[0];
+  const v = undated ?? first;
+  return v ? new Decimal(text(v.Value)).toString() : undefined;
+}
+
+/** The settings tried when no priced version sets the switch differently (GRA-DEC-004), by decision. */
+function defaultAlternatives(id: DecisionId, parameters: Table | undefined, version: string): { setting: string; values: Record<string, string> }[] {
+  const on = (name: string) => valueOf(parameters, version, name) === "1";
+  switch (id) {
+    case "wipReturn":
+      return on("WIP return") ? [{ setting: "no return before commissioning (WIP return 0)", values: { "WIP return": "0" } }] : [{ setting: "WIP return 1", values: { "WIP return": "1" } }];
+    case "revaluation": {
+      const off = valueOf(parameters, version, "Revalue") === "0";
+      return off ? [{ setting: "revalued by CPI (none set)", values: {} }] : [{ setting: "not revalued (Revalue 0)", values: { Revalue: "0" } }];
+    }
+    case "wacc": {
+      const w = valueOf(parameters, version, "WACC");
+      if (w === undefined) return [];
+      return ["-0.01", "0.01"].map((by) => {
+        const v = new Decimal(w).plus(by).toString();
+        return { setting: `WACC ${v}`, values: { WACC: v } };
+      });
+    }
+    case "priceRise":
+      return switchSetting(parameters, version, DECISIONS.priceRise.switches)
+        ? [{ setting: "no tilt (none set)", values: {} }]
+        : ["-0.02", "0.02"].map((v) => ({ setting: `Tilt ${v}`, values: { Tilt: v } }));
+    case "tilt": {
+      const current = (["Tilted", "Level", "Indexed"] as const).find((p) => on(`Asset profile: ${p}`)) ?? "Straight";
+      const all: Record<string, { setting: string; values: Record<string, string> }> = {
+        Straight: { setting: "Straight (none set)", values: {} },
+        Tilted: { setting: "Asset profile: Tilted 1, Asset profile growth 0.02", values: { "Asset profile: Tilted": "1", "Asset profile growth": "0.02" } },
+        Level: { setting: "Asset profile: Level 1", values: { "Asset profile: Level": "1" } },
+        Indexed: { setting: "Asset profile: Indexed 1, Asset profile index: CPI 1", values: { "Asset profile: Indexed": "1", "Asset profile index: CPI": "1" } },
+      };
+      return Object.keys(all).filter((p) => p !== current).map((p) => all[p]!);
+    }
+  }
+}
+
+/**
+ * The "Try the alternative" runs (GRA-DEC-004): the chosen version re-priced with only the decision's switch changed,
+ * nothing saved. Where other priced versions set the switch differently, one run per such option takes that option's
+ * switch rows; where none does, the decision's own alternatives are tried (WIP return and revaluation flipped, WACC
+ * one percentage point down and up, a tilt of -2% and +2% or none, each other asset profile), all years alike.
+ */
+export function alternativeRuns(id: DecisionId, parameters: Table | undefined, options: { version: string; setting: string }[]): Alternative[] {
+  const chosen = options[0];
+  if (!chosen) return [];
+  const names = DECISIONS[id].switches;
+  const label = (setting: string) => `${chosen.version} with ${setting}`;
+  if (options.length > 1) {
+    return options.slice(1).map((o) => {
+      const setting = o.setting === "none set" ? `no ${names.join(" or ")} set` : o.setting;
+      return { label: label(setting), setting: `${setting}, as ${o.version}`, mix: { base: chosen.version, label: label(setting), switch: { names, from: o.version } } };
+    });
+  }
+  return defaultAlternatives(id, parameters, chosen.version).map((a) => ({ label: label(a.setting), setting: a.setting, mix: { base: chosen.version, label: label(a.setting), switch: { names, values: a.values } } }));
+}
+
+/** The result nodes a decision chart reads, asked of the alternative runs. */
+export const DECISION_NODES = ["average_price", "cpi_index", "building_blocks", "prices"];
+
+/** Results with each run's rows added to the nodes the decision charts read, so a run draws as one more line. */
+export function withRuns(results: Readonly<Record<string, Table>>, runs: { results: Record<string, Table> }[]): Record<string, Table> {
+  const out: Record<string, Table> = { ...results };
+  for (const node of DECISION_NODES) {
+    const base = results[node];
+    if (!base) continue;
+    out[node] = { ...base, rows: [...base.rows, ...runs.flatMap((r) => r.results[node]?.rows ?? [])] };
+  }
+  return out;
 }

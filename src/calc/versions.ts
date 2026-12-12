@@ -10,7 +10,9 @@
  * the new year a new row. An undated row (blank Date) is a different key from a
  * dated one, so a child replaces an undated value with another undated row.
  */
-import { RunMix as RunMixSchema, type RunMix } from "../contracts/run.js";
+import { RunMix as RunMixSchema, RunSwitch, type RunMix } from "../contracts/run.js";
+
+type RunSwitchParsed = ReturnType<typeof RunSwitch.parse>;
 import { Scenario, type EffectiveScenario } from "../contracts/scenario.js";
 import type { ModelState } from "../contracts/state.js";
 import type { Table } from "../contracts/table.js";
@@ -175,7 +177,7 @@ export function mixState(state: ModelState, mix: RunMix, label: string): ModelSt
     if (!t) throw new Error(`Mix "${label}": no dataset called "${d}"`);
     if (d === "versions" || !t.columns.some((c) => c.name === VERSION_COLUMN)) throw new Error(`Mix "${label}": dataset "${d}" has no versions`);
   }
-  for (const v of [m.base, ...Object.values(m.from)]) versionChain(versions, v);
+  for (const v of [m.base, ...Object.values(m.from), ...(m.switch?.from ? [m.switch.from] : [])]) versionChain(versions, v);
   const datasets: Record<string, Table> = {};
   for (const name of Object.keys(state.datasets).sort()) {
     const t = state.datasets[name]!;
@@ -194,6 +196,7 @@ export function mixState(state: ModelState, mix: RunMix, label: string): ModelSt
   const settings = { ...state.settings };
   for (const [key, choice] of Object.entries(scenario.pricing)) settings[key] = choice.value;
   if (datasets.traffic?.columns.some((c) => c.name === VERSION_COLUMN)) settings.trafficVersion = label;
+  if (m.switch) datasets.parameters = switchParameters(state, datasets.parameters, versions, m.switch, label);
   const shifted = m.shift ? shiftInputs(datasets, m.shift) : datasets;
   // Capex what-if edits (CALC-WHATIF-001) on the resolved capex.
   if (m.capex?.length) {
@@ -244,4 +247,31 @@ export function shiftInputs(datasets: Record<string, Table>, shift: { wacc?: str
     };
   }
   return out;
+}
+
+/** Whether a parameter belongs to a switch: its name, or `<name>: …` or `<name> …` (CALC-SWITCH-001). */
+export function inSwitch(parameter: string, names: readonly string[]): boolean {
+  return names.some((n) => parameter === n || parameter.startsWith(`${n}:`) || parameter.startsWith(`${n} `));
+}
+
+/**
+ * The mixed parameters with one switch changed (CALC-SWITCH-001): the switch's rows taken out, the `from` version's
+ * rows of the switch put in, then each value set as one undated row (a value set this way replaces any row of that
+ * parameter). Every other row stays as the mix resolved it. A value keeps the type the dataset's values have.
+ */
+function switchParameters(state: ModelState, mixed: Table | undefined, versions: Table, sw: RunSwitchParsed, label: string): Table {
+  const t = state.datasets.parameters;
+  if (!t || !mixed) throw new Error(`Mix "${label}": a switch needs a parameters dataset with versions`);
+  const row = (r: Record<string, unknown>) => ({ ...Object.fromEntries(t.columns.map((c) => [c.name, r[c.name] ?? null])), [VERSION_COLUMN]: label });
+  const numeric = t.rows.some((r) => typeof r.Value === "number");
+  const set = Object.keys(sw.values).sort();
+  const from = sw.from ? resolveVersion(t, versions, sw.from).rows.filter((r) => inSwitch(String(r.Parameter), sw.names)) : [];
+  return {
+    ...mixed,
+    rows: [
+      ...mixed.rows.filter((r) => !inSwitch(String(r.Parameter), sw.names)),
+      ...from.filter((r) => !set.includes(String(r.Parameter))).map(row),
+      ...set.map((name) => row({ Parameter: name, Value: numeric ? Number(sw.values[name]) : sw.values[name] })),
+    ],
+  };
 }
