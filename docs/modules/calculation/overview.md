@@ -25,6 +25,7 @@ flowchart LR
   prices --> path[Price path and balance]
   prices --> rab[Residual RAB]
   prices --> wash[Capex timing wash-up]
+  prices --> vwash[Volume wash-up, draft]
   bb --> rab
 ```
 
@@ -50,7 +51,8 @@ flowchart LR
 | `comparison` | dataset `versions`, `prices`, `building_blocks` | Each priced version against its base (parent, or nearest priced ancestor): price, revenue and requirement by block, with difference and % difference | Step 5 |
 | `price_path` | `prices`, `periods`, `input:parameters` (WACC, CPI, tax rate), `input:price_paths` and `input:agreed_prices` when loaded | Per version, charge and year of the horizon: model and path price and revenue, the balance carried at the WACC (zero at the horizon end) and the after-tax carry-forward adjustment (chart C23) | Step 5 |
 | `residual_rab` | dataset `charges`, `prices`, `building_blocks`, `allocated:asset_roll`, `periods`, `input:parameters` (WACC, CPI, tilt, tax rate); setting `priceEscalation` | Per version, charge and year of all pricing periods: one levelised price path across the periods, RAB* (the asset base that path leaves), implied depreciation and the deferral RAB* - straight-line RAB | Step 5 |
-| `washup` | datasets `charges`, `versions`; `input:capex`, `input:assets`, `input:asset_classes`, `input:parameters`, `allocation`, `allocated:opex`, `timegrid`, `charge_volumes`, `periods`, `prices` (and `input:past_prices` when loaded); settings `washupThreshold`, `washupMinimumMove`, `washupExcludedGroups` | Each priced version against its base: the base's revenue re-run with qualifying projects commissioned when this version commissions them (together and one at a time), and each year's difference carried to the next period's start at the WACC (chart C14) | Step 5 |
+| `washup` | datasets `charges`, `versions`; `input:capex`, `input:assets`, `input:asset_classes`, `input:parameters`, `allocation`, `allocated:opex`, `timegrid`, `charge_volumes`, `periods`, `prices` (and `input:past_prices` when loaded); settings `washupThreshold`, `washupMinimumMove`, `washupExcludedGroups` | Each priced version against its base: the base's revenue re-run with qualifying projects commissioned when this version commissions them (together and one at a time), and each year's difference carried to the next period's start at the WACC (chart C14); draft: also cost changes (`washupCapexBasis`, `washupAmountTrigger`) | Step 5 |
+| `volume_washup` | datasets `charges`, `versions`; `building_blocks`, `charge_volumes`, `periods`, `input:parameters`, `prices` (and `input:past_prices` when loaded); optional settings `volumeWashupTrigger`, `volumeWashupShare`, `volumeWashupDirection` | Draft. Each priced version's volumes against its base's: where the trigger is set off, the price re-solved on the washed-up volumes and the extra revenue collected, carried to the next period's start (off when no trigger is set) | Draft |
 | `average_price` | `prices` | Average price per passenger: passenger-charge revenue over passengers, by version and year | Charts (#42) |
 | `period_steps` | `prices`, `average_price` | Price change as each pricing period starts, per charge and on average, by version | Overview callouts (#47) |
 | `cpi_index` | `input:parameters` (CPI), `timegrid` | CPI index, 1 in the first model year, by version and year | Charts (#48) |

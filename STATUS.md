@@ -1,5 +1,5 @@
 # aeroprice status
-_Last updated: 2026-12-11 by Claude_
+_Last updated: 2026-12-12 by Claude_
 
 Issue and PR numbers before 2026-12-11 refer to the archived `Aerob0y/aeroprice-sha256`; this repo's numbers restarted (see `docs/handover.md`).
 
@@ -20,6 +20,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - [ ] 10. First full run of the four protocols; independent check against the existing engines
 
 ## Done recently
+- 2026-12-12: draft wash-up options for discussion (`docs/plans/washup-options.md`): passenger and volume wash-up `volume_washup` with a trigger (Full, %, or units), whole difference or only the excess, and direction (CALC-VWASH-001 to 004); capex amount wash-up beside timing (`washupCapexBasis`, `washupAmountTrigger`, CALC-WASH-006, 007); off unless set, Settings fields marked draft. Next: Michael to settle the framing questions in the paper, then one-way capex, a period-total trigger, sharing factors and a chart
 - 2026-12-11: "Try the alternative" (#34): each decision step offers a button that re-prices the chosen version in the background with only that switch changed, nothing saved, and draws each run as one more line: another version's setting where one differs, else WIP return and revaluation flipped, WACC ±1 point, tilt ±2% or none, or the other asset profiles (CALC-SWITCH-001, GRA-DEC-004, UI-DEC-ALT-001). Next: the one-asset chart (C21) and a demo version per switch
 - 2026-12-11: decision steps (#32, UI-STORY-009): badged "Decision" steps at the end of Capex (WIP return), Asset base (revaluation), Revenue (WACC) and Prices (how much prices rise; tilt), each drawing the chosen version beside one priced version per other setting of that switch, with the settings listed (GRA-DEC-001 to 003, UI-STORY-006). Next: runs with only the switch changed (mixed runs), the one-asset chart (C21), and a demo version per switch so every step has options
 - 2026-12-11: prices with and without the capital plan (issue #39): an Options step "Without capex" charts the chosen version's price per passenger as it is and with its whole capex plan removed (C32's "without all" run), with both prices and what the plan adds at each pricing period start; two background mixed runs, never saved (GRA-NOPLAN-001, 002, UI-STORY-008). Next: pick from the ai:backlog issues

@@ -34,7 +34,8 @@
     "price_path": "4bdec866062d1f199c1a6c6b2a207d02e5cdf0bec66ccf415e48da409303dbd2",
     "published_charges": "2c60f20febb5f6b205d7f6a0b154539fca4d9974368b63dec22b61784f523a52",
     "residual_rab": "a300f01694c00f4b47de7bc9a6640bf4c723e8cf0df05d0698372d24677674ba",
-    "washup": "33851eaf38cb552c59e1543df443217623ae9fb532e4d65a5b3fce682fe5e69a"
+    "volume_washup": "28c4a6bf318ab481e97601f189d349ab5c71535a05907f9df3aa3f9459dd0bee",
+    "washup": "1331afde40395cc52b6864a7325e622ebc3ec4374159edae92f8d67a26531017"
   },
   "sample": {
     "version": "Base",

@@ -413,6 +413,12 @@ function SettingsTab(props: { state: AppState; apply: (e: Edit) => void }) {
       <input type="text" defaultValue={String(s[`${key}Earlier`] ?? "")} onBlur={(e) => props.apply({ kind: "setSetting", key: `${key}Earlier`, value: e.target.value.trim() })} />
     </label>
   );
+  const text = (key: string, label: string, title: string) => (
+    <label key={key} id={settingFieldId(key)} title={title}>
+      {label}
+      <input type="text" defaultValue={String(s[key] ?? "")} onBlur={(e) => props.apply({ kind: "setSetting", key, value: e.target.value.trim() })} />
+    </label>
+  );
   const usesDays = s.cashFlowTiming === "days" || String(s.cashFlowTimingEarlier ?? "").includes("days");
   return (
     <section className="panel settings">
@@ -443,6 +449,12 @@ function SettingsTab(props: { state: AppState; apply: (e: Edit) => void }) {
         Wash-up: capex groups left out (e.g. Sustaining &amp; Minor Works; separate with ;)
         <input type="text" defaultValue={String(s.washupExcludedGroups ?? "")} onBlur={(e) => props.apply({ kind: "setSetting", key: "washupExcludedGroups", value: e.target.value })} />
       </label>
+      {/* Draft wash-up options (CALC-WASH-006, CALC-VWASH-001): see docs/plans/washup-options.md. */}
+      {pick("washupCapexBasis", "Wash-up (draft): capex washed up on", [["Timing", "Timing only"], ["Amount", "Amount only"], ["Timing and amount", "Timing and amount"]])}
+      {s.washupCapexBasis && s.washupCapexBasis !== "Timing" && text("washupAmountTrigger", "Wash-up (draft): capex amount trigger (e.g. 10%, 500 for $000, or Full)", "A project's cost change is washed up when it is more than this")}
+      {text("volumeWashupTrigger", "Wash-up (draft): passengers and other volumes, trigger (blank: off; Full; 5%; or 50000 units)", "Each year and charge, the version's volumes against its compared-with version's")}
+      {s.volumeWashupTrigger ? pick("volumeWashupShare", "Wash-up (draft): volumes washed up", [["Whole difference", "The whole difference"], ["Beyond trigger", "Only the part beyond the trigger"]]) : null}
+      {s.volumeWashupTrigger ? pick("volumeWashupDirection", "Wash-up (draft): volume direction", [["Both", "Higher or lower"], ["Higher only", "Higher only"], ["Lower only", "Lower only"]]) : null}
     </section>
   );
 }
