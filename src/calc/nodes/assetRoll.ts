@@ -41,7 +41,8 @@
  *     An assets or capex row MAY set its own "Tax method" and "Tax rate" (CALC-AST-018);
  *     each blank one is taken from the class.
  *   - Work in progress (CALC-AST-015): with the undated parameter "WIP return" = 1, each
- *     capex spend earns its holding cost at the WACC from the middle of the year it is
+ *     capex spend earns its holding cost at the WACC (or the dated "WIP rate", CALC-AST-020,
+ *     such as a capitalised interest rate) from the middle of the year it is
  *     spent to the end of its commissioning year, and that cost is capitalised into the
  *     line's additions (shown as "Capitalised WIP return"). Off (0, the default): capex
  *     earns nothing until it is commissioned.
@@ -138,9 +139,20 @@ export function wipReturn(params: Parameters, rows: Table["rows"], version: stri
 }
 
 /**
+ * The rate work in progress is carried at in a year (spec CALC-AST-020): the parameter "WIP rate" for that year (or
+ * undated), such as a capitalised interest rate, else the year's WACC. A rate below 0 is an error.
+ */
+export function wipRate(params: Parameters, version: string, fy: string): Decimal {
+  const own = params.get(version, fy, "WIP rate");
+  if (own === undefined) return params.need(version, fy, "WACC");
+  if (own.isNegative()) throw new Error(`parameters: WIP rate for ${version} ${fy} must not be below 0, got ${own.toString()}`);
+  return own;
+}
+
+/**
  * Holding cost of one capex spend (spec CALC-AST-015): amount x (product over the years from the spend year to the
- * commissioning year of (1 + WACC of that year) ^ t - 1), t = 0.5 in the spend year (spent mid-year) and 1 after it
- * (commissioned at the end of its year). A spend year before the first model year uses the first model year's WACC;
+ * commissioning year of (1 + WIP rate of that year, CALC-AST-020) ^ t - 1), t = 0.5 in the spend year (spent mid-year) and 1 after it
+ * (commissioned at the end of its year). A spend year before the first model year uses the first model year's rate;
  * an undated spend, or one after the commissioning year, earns none.
  */
 export function holdingCost(params: Parameters, version: string, amount: Decimal, spentFy: unknown, commissionedIn: number, first: number): Decimal {
@@ -149,7 +161,7 @@ export function holdingCost(params: Parameters, version: string, amount: Decimal
   if (spent > commissionedIn) return ZERO;
   let factor = ONE;
   for (let fy = spent; fy <= commissionedIn; fy++) {
-    const onePlusR = ONE.plus(params.need(version, fyLabel(Math.max(fy, first)), "WACC"));
+    const onePlusR = ONE.plus(wipRate(params, version, fyLabel(Math.max(fy, first))));
     factor = factor.times(fy === spent ? powQuarter(onePlusR, HALF) : onePlusR);
   }
   return amount.times(factor.minus(ONE));
@@ -159,7 +171,7 @@ const dec = (v: unknown) => (v === null || v === undefined || v === "" ? ZERO : 
 
 export const assetRollNode: CalcNode = {
   id: ASSET_ROLL,
-  version: 12,
+  version: 13,
   reads: {
     datasets: [],
     settings: ["firstFY", "lastFY", "yearEndMonth", "firstYearDepreciation"],

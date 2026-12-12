@@ -161,7 +161,8 @@ the usual alternative, a capitalised holding cost: each spend is taken as paid i
 and carried at the WACC to the end of its commissioning year, and the interest is added to the asset at
 commissioning (`Capitalised WIP return` in `asset_roll`, also inside Additions). For a spend of S in year s and
 commissioning in year c the holding cost is S x ((1 + r_s)^0.5 x (1 + r_s+1) x ... x (1 + r_c) - 1), each r that
-year's WACC. The capitalised amount is then depreciated, revalued and in the gross value like any addition, so the
+year's WACC, or the parameter `WIP rate` in years that set one (CALC-AST-020), for an airport that capitalises
+interest at its borrowing rate rather than the WACC; enter it per year in the parameters table, no separate file. The capitalised amount is then depreciated, revalued and in the gross value like any addition, so the
 return foregone during construction is recovered over the asset's life.
 
 Choices made:

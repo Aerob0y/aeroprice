@@ -1,5 +1,5 @@
 # aeroprice status
-_Last updated: 2026-12-11 by Claude_
+_Last updated: 2026-12-12 by Claude_
 
 Issue and PR numbers before 2026-12-11 refer to the archived `Aerob0y/aeroprice-sha256`; this repo's numbers restarted (see `docs/handover.md`).
 
@@ -51,6 +51,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - 2026-12-11: two fictional demonstration airports on the Start page: Ridgeway Alpine (tourist airport) and Port Calder International (large hub, separate airfield and terminal charges), each with 400+ assets, 100+ capex projects, two capital plans and three passenger forecasts (`data/ridgeway`, `data/portcalder`, made by `npm run demos`)
 - 2026-12-11: tax depreciation per asset class (straight line, diminishing value or none) and tax losses carried forward per end point (issue #6)
 - 2026-12-11: return on work in progress, switchable per version (`WIP return`, CALC-AST-015, issue #5)
+- 2026-12-12: capitalised interest on capex: optional `WIP rate` parameter per year (or undated) replaces the WACC in the WIP holding cost, e.g. an airport's borrowing rate; blank years keep the WACC (CALC-AST-020)
 - 2026-12-11: chart and CSV grouping now follows measure aggregation rules (issue #11)
 - 2026-12-11: signed audience share files, airline and published views (issue #7)
 - 2026-12-11: saved pricing scenario contract and mixed-run source metadata (issue #10)

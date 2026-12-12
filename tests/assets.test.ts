@@ -357,4 +357,18 @@ describe("return on work in progress", () => {
     expect(() => roll({ capex: [spend("FY2028", "1")], params: wip("1", "FY2029") })).toThrow(/WIP return \(Base\) must be undated/);
     expect(() => roll({ capex: [spend("FY2028", "1")], params: wip("2") })).toThrow(/WIP return for Base must be 1/);
   });
+
+  it("carries WIP at the WIP rate in years that set one and the WACC elsewhere, unchanged with no row (covers CALC-AST-020)", () => {
+    const capex = [spend("FY2028", "1000")];
+    const rate = (fy: string, value: string) => ({ Version: "Base", FY: fy, Parameter: "WIP rate", Value: value });
+    const on: Row = { Version: "Base", FY: "All years", Parameter: "WIP return", Value: "1" };
+    const withRates = (...extra: Row[]) => apron(roll({ capex, params: params([on, ...extra]) }))["Capitalised WIP return"];
+    expect(withRates()).toBe(apron(roll({ capex, params: wip("1") }))["Capitalised WIP return"]);
+    // FY2028 at 5% (half year), FY2029 at the WACC of 8%, FY2030 at 6%.
+    const expected = d(1000).times(d("1.05").sqrt().times("1.08").times("1.06").minus(1));
+    expect(d(withRates(rate("FY2028", "0.05"), rate("FY2030", "0.06"))).minus(expected).abs().lt("1e-20")).toBe(true);
+    // An undated rate applies to every year.
+    expect(d(withRates(rate("All years", "0.05"))).minus(d(1000).times(d("1.05").sqrt().times("1.05").times("1.05").minus(1))).abs().lt("1e-20")).toBe(true);
+    expect(() => withRates(rate("FY2029", "-0.01"))).toThrow(/WIP rate for Base FY2029 must not be below 0/);
+  });
 });
