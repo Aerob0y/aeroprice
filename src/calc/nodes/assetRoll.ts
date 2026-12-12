@@ -41,8 +41,8 @@
  *     An assets or capex row MAY set its own "Tax method" and "Tax rate" (CALC-AST-018);
  *     each blank one is taken from the class.
  *   - Work in progress (CALC-AST-015): with the undated parameter "WIP return" = 1, each
- *     capex spend earns its holding cost at the WACC (or the dated "WIP rate", CALC-AST-020,
- *     such as a capitalised interest rate) from the middle of the year it is
+ *     capex spend earns its holding cost at the WACC (or, when an `interest_rates` file is loaded, its Rate
+ *     for that version and year, CALC-AST-020) from the middle of the year it is
  *     spent to the end of its commissioning year, and that cost is capitalised into the
  *     line's additions (shown as "Capitalised WIP return"). Off (0, the default): capex
  *     earns nothing until it is commissioned.
@@ -138,36 +138,48 @@ export function wipReturn(params: Parameters, rows: Table["rows"], version: stri
   throw new Error(`parameters: WIP return for ${version} must be 1 (capitalise) or 0 (no return before commissioning), got ${v.toString()}`);
 }
 
+/** The rate work in progress is carried at in a year (spec CALC-AST-020), for a version. */
+export type WipRate = (version: string, fy: string) => Decimal;
+
 /**
- * The rate work in progress is carried at in a year (spec CALC-AST-020): the parameter "WIP rate" for that year (or
- * undated), such as a capitalised interest rate, else the year's WACC. A rate below 0 is an error.
+ * The WIP rate from an `interest_rates` table (spec CALC-AST-020): its Rate for the version and year, else its
+ * undated Rate for the version, else the year's WACC. A missing or negative Rate is an error.
  */
-export function wipRate(params: Parameters, version: string, fy: string): Decimal {
-  const own = params.get(version, fy, "WIP rate");
-  if (own === undefined) return params.need(version, fy, "WACC");
-  if (own.isNegative()) throw new Error(`parameters: WIP rate for ${version} ${fy} must not be below 0, got ${own.toString()}`);
-  return own;
+export function wipRateFrom(params: Parameters, interest: Table | undefined): WipRate {
+  const rates = new Map<string, Decimal>();
+  for (const r of interest?.rows ?? []) {
+    const where = `interest_rates: ${String(r.Version)} ${String(r.FY ?? ALL_YEARS)}`;
+    if (r.Rate === null || r.Rate === undefined || r.Rate === "") throw new Error(`${where} has no Rate`);
+    const rate = new Decimal(String(r.Rate));
+    if (rate.isNegative()) throw new Error(`${where}: Rate must not be below 0, got ${rate.toString()}`);
+    rates.set(`${String(r.Version)}|${String(r.FY ?? ALL_YEARS)}`, rate);
+  }
+  return (version, fy) => rates.get(`${version}|${fy}`) ?? rates.get(`${version}|${ALL_YEARS}`) ?? params.need(version, fy, "WACC");
 }
 
 /**
  * Holding cost of one capex spend (spec CALC-AST-015): amount x (product over the years from the spend year to the
- * commissioning year of (1 + WIP rate of that year, CALC-AST-020) ^ t - 1), t = 0.5 in the spend year (spent mid-year) and 1 after it
- * (commissioned at the end of its year). A spend year before the first model year uses the first model year's rate;
- * an undated spend, or one after the commissioning year, earns none.
+ * commissioning year of (1 + rate of that year) ^ t - 1), t = 0.5 in the spend year (spent mid-year) and 1 after it
+ * (commissioned at the end of its year). The rate is the WACC, or the interest rate of CALC-AST-020. A spend year
+ * before the first model year uses the first model year's rate; an undated spend, or one after the commissioning
+ * year, earns none.
  */
-export function holdingCost(params: Parameters, version: string, amount: Decimal, spentFy: unknown, commissionedIn: number, first: number): Decimal {
+export function holdingCost(rateOf: WipRate, version: string, amount: Decimal, spentFy: unknown, commissionedIn: number, first: number): Decimal {
   if (spentFy === null || spentFy === undefined || spentFy === ALL_YEARS) return ZERO;
   const spent = Number(String(spentFy).slice(2));
   if (spent > commissionedIn) return ZERO;
   let factor = ONE;
   for (let fy = spent; fy <= commissionedIn; fy++) {
-    const onePlusR = ONE.plus(wipRate(params, version, fyLabel(Math.max(fy, first))));
+    const onePlusR = ONE.plus(rateOf(version, fyLabel(Math.max(fy, first))));
     factor = factor.times(fy === spent ? powQuarter(onePlusR, HALF) : onePlusR);
   }
   return amount.times(factor.minus(ONE));
 }
 
 const dec = (v: unknown) => (v === null || v === undefined || v === "" ? ZERO : new Decimal(String(v)));
+
+/** The `interest_rates` dataset: rates to carry work in progress at, by version and year (CALC-AST-020). */
+export const INTEREST_RATES = "interest_rates";
 
 export const assetRollNode: CalcNode = {
   id: ASSET_ROLL,
@@ -271,6 +283,7 @@ export const assetRollNode: CalcNode = {
     }
     // Capex: add up spend by version, project, class, pool and commissioning year.
     const capex = new Map<string, Line>();
+    const rateOf = wipRateFrom(params, nodes[inputNodeId(INTEREST_RATES)]);
     const wipOn = new Map(params.versions.map((v) => [v, wipReturn(params, nodes[inputNodeId("parameters")]!.rows, v)]));
     for (const r of nodes[inputNodeId("capex")]!.rows) {
       const version = String(r.Version);
@@ -307,7 +320,7 @@ export const assetRollNode: CalcNode = {
         taxFrom: null,
       };
       const amount = dec(r.Amount);
-      const holding = wipOn.get(version) ? holdingCost(params, version, amount, r.FY, when, first) : ZERO;
+      const holding = wipOn.get(version) ? holdingCost(rateOf, version, amount, r.FY, when, first) : ZERO;
       line.added = line.added.plus(amount).plus(holding);
       line.wip = line.wip.plus(holding);
       line.taxCost = line.taxCost.plus(amount);
@@ -456,3 +469,8 @@ export const assetRollNode: CalcNode = {
     };
   },
 };
+
+/** The asset roll-forward, also reading `input:interest_rates` when that dataset is loaded (CALC-AST-020). */
+export function makeAssetRollNode(interestRates: boolean): CalcNode {
+  return interestRates ? { ...assetRollNode, reads: { ...assetRollNode.reads, nodes: [...assetRollNode.reads.nodes, inputNodeId(INTEREST_RATES)] } } : assetRollNode;
+}
