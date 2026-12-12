@@ -68,7 +68,7 @@ describe("wash-up on Southlake", () => {
     expect(pairs).toEqual(["Board vs Base", "High pax vs Base", "Late vs Base", "Reseal late vs Base", "Tilt -2% vs Base", "Two moves vs Base", "Washup vs Board"]);
     const capex = engine.result(inputNodeId("capex"));
     const moves = projectMoves(capex, "Board", "Washup", state.settings);
-    expect(moves).toEqual([{ project: STAGE2, pricedYear: 2031, outturnYear: 2032, move: 1, amount: d(29000), status: "Washed up" }]);
+    expect(moves).toEqual([{ project: STAGE2, pricedYear: 2031, outturnYear: 2032, move: 1, amount: d(29000), outturnAmount: d(29000), washed: "Timing", status: "Washed up" }]);
     // Sustaining is excluded by group; a threshold above the project's cost or a larger minimum move leaves it out.
     expect(projectMoves(capex, "Base", "Reseal late", state.settings).map((m) => m.status)).toEqual(["Excluded group"]);
     expect(projectMoves(capex, "Board", "Washup", { ...state.settings, washupThreshold: 30000 })[0]!.status).toBe("Below threshold");
@@ -147,5 +147,61 @@ describe("wash-up on Southlake", () => {
     }
     // With one project, one at a time equals together.
     expect(of("Washup", "One at a time", STAGE2).map((r) => r["Carried to next period"])).toEqual(of("Washup").map((r) => r["Carried to next period"]));
+  });
+});
+
+/** Southlake plus children of Base whose stage 2 costs 20% more, on Base's date or a year later. */
+function dearerState(): ModelState {
+  const st = southlakeState();
+  const v = st.datasets.versions!;
+  const template = v.rows.find((r) => r.Version === "High pax")!;
+  const capex = st.datasets.capex!;
+  for (const [name, date] of [["Dearer", null], ["Dearer late", "2032-06-30"]] as const) {
+    v.rows.push({ ...template, Version: name, Parent: "Base" });
+    for (const r of capex.rows.filter((x) => x.Version === "Base" && x.Project === STAGE2)) {
+      capex.rows.push({ ...r, Version: name, Amount: d(r.Amount).times("1.2").toString(), ...(date ? { "Commissioning date": date } : {}) });
+    }
+  }
+  return st;
+}
+
+describe("draft capex amount wash-up", () => {
+  const amount = { washupCapexBasis: "Amount", washupAmountTrigger: "10%" };
+  const both = { washupCapexBasis: "Timing and amount", washupAmountTrigger: "10%" };
+  const st = dearerState();
+  const r2 = run(st);
+  const capex = r2.engine.result(inputNodeId("capex"));
+  const prices2 = r2.engine.result(PRICES).rows;
+  const together = (outturn: string, settings: Record<string, string>) => washUp(inputsOf(st, r2.engine, r2.nodes, settings), [[outturn, "Base"]], false).rows.filter((r) => r.Attribution === "Together");
+  const matches = (rows: Table["rows"], version: string) =>
+    rows.every((r) => close(d(r["Washed-up revenue"]), d(prices2.find((p) => p.Version === version && p.FY === r.FY && p.Charge === r.Charge)!.Revenue), "1e-12"));
+
+  it("washes up a change in a project's total that sets off the trigger, keeping the base's timing (covers CALC-WASH-006)", () => {
+    expect(r2.report.errors).toEqual({});
+    const m = projectMoves(capex, "Base", "Dearer", { ...st.settings, ...amount });
+    expect(m.map((x) => [x.project, x.washed, x.amount.toString(), x.outturnAmount.toString(), x.status])).toEqual([[STAGE2, "Amount", "26000", "31200", "Washed up"]]);
+    const at = (trigger: string) => projectMoves(capex, "Base", "Dearer", { ...st.settings, washupCapexBasis: "Amount", washupAmountTrigger: trigger })[0]!.status;
+    expect([at("25%"), at("5000"), at("6000"), at("Full"), at("0")]).toEqual(["Change too small", "Washed up", "Change too small", "Washed up", "Washed up"]);
+    expect(() => at("lots")).toThrow(/washupAmountTrigger/);
+    // Timing alone (the default, and a missing setting) ignores the cost change, as before.
+    expect(projectMoves(capex, "Base", "Dearer", st.settings)).toEqual([]);
+    // Dearer differs from Base only in that cost, so the washed-up re-run is Dearer's own revenue.
+    const t = together("Dearer", amount);
+    expect(matches(t, "Dearer")).toBe(true);
+    expect(sum(t).lt(0)).toBe(true); // cost went up: recover
+    const one = washUp(inputsOf(st, r2.engine, r2.nodes, amount), [["Dearer", "Base"]], false).rows.find((r) => r.Attribution === "One at a time")!;
+    expect([one.Washed, one["Priced amount"], one["Outturn amount"]]).toEqual(["Amount", "26000", "31200"]);
+    // Amount only keeps Base's timing even when the project also moved.
+    expect(projectMoves(capex, "Base", "Dearer late", { ...st.settings, ...amount })[0]!.washed).toBe("Amount");
+    expect(matches(together("Dearer late", amount), "Dearer")).toBe(true);
+  });
+
+  it("with timing and amount, washes up whatever qualifies: a move, a cost change or both (covers CALC-WASH-007)", () => {
+    expect(projectMoves(capex, "Base", "Dearer late", { ...st.settings, ...both })[0]!.washed).toBe("Timing and amount");
+    expect(matches(together("Dearer late", both), "Dearer late")).toBe(true);
+    // A trigger the cost change misses leaves only the timing: the same as the timing-only wash-up.
+    const timingOnly = { washupCapexBasis: "Timing and amount", washupAmountTrigger: "25%" };
+    expect(projectMoves(capex, "Base", "Dearer late", { ...st.settings, ...timingOnly })[0]!.washed).toBe("Timing");
+    expect(together("Dearer late", timingOnly).map((r) => r["Carried to next period"])).toEqual(together("Dearer late", {}).map((r) => r["Carried to next period"]));
   });
 });

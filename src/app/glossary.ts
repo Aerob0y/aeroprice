@@ -30,7 +30,7 @@ export const GLOSSARY: readonly GlossaryTerm[] = [
   { term: "Tilt", definition: "A deliberate extra rise or fall in a charge each year of a pricing period, on top of CPI. The prices still earn the same total over the period." },
   { term: "Till", definition: "The set of activities whose costs and revenue count towards aeronautical prices. A single till counts everything; a dual till counts aeronautical services only." },
   { term: "WACC", definition: "Weighted average cost of capital: the return investors need on the money tied up in the asset base, set from the costs of debt and equity." },
-  { term: "Wash-up", also: ["washup"], definition: "A correction in a later pricing period for capex that came in earlier, later or at a different cost than planned, so airlines pay for what was actually built." },
+  { term: "Wash-up", also: ["washup"], definition: "A correction in a later pricing period for capex that came in earlier, later or at a different cost than planned, or traffic that differed from the forecast, so airlines pay for what actually happened." },
   { term: "WIP return", also: ["work in progress return"], definition: "A return on money spent on a project while it is still being built, added to the asset when it is commissioned." },
 ];
 

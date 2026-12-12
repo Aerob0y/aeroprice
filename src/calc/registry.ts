@@ -23,6 +23,7 @@ import { makePricesNode, PAST_PRICES } from "./nodes/prices.js";
 import { publishedChargesNode } from "./nodes/publishedCharges.js";
 import { residualRabNode } from "./nodes/residualRab.js";
 import { makeWashupNode } from "./nodes/washup.js";
+import { makeVolumeWashupNode } from "./nodes/volumeWashup.js";
 import { timegrid } from "./nodes/timegrid.js";
 import { volumes } from "./nodes/volumes.js";
 
@@ -75,7 +76,7 @@ export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[
       nodes.push(makePricePathNode({ paths: loaded(PRICE_PATHS, "Target"), agreed: loaded(AGREED_PRICES, "Charge") }));
       // Residual RAB: one long path over every pricing period and the asset base it leaves.
       nodes.push(residualRabNode);
-      if (has(datasets.versions, "Version", "Parent")) nodes.push(comparisonNode, makeWashupNode(past, otherRevenue, interest));
+      if (has(datasets.versions, "Version", "Parent")) nodes.push(comparisonNode, makeWashupNode(past, otherRevenue, interest), makeVolumeWashupNode(past));
     }
   }
   return nodes;

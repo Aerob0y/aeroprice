@@ -563,8 +563,9 @@ Choices made (for Michael to confirm):
   issue's "Base vs Washup" is available through the exported `washUp` function (the tests use it); on Southlake the
   node shows Washup against Board, its parent. Washed up against Base, Washup gives exactly what a Base child with
   only stage 2 moved gives (timing only, Base's cost).
-- **Moves only.** A project in the base but not in the outturn version, or only in the outturn version, is not washed
-  up (there is no timing to compare); cost changes are not washed up.
+- **Moves only** by default. A project in the base but not in the outturn version, or only in the outturn version, is
+  not washed up (there is no timing to compare); cost changes are not washed up unless `washupCapexBasis` asks for it
+  (draft, below).
 - **Together vs one at a time.** With interactions (prices are smoothed over the period) one-at-a-time amounts need not
   add to the together amount; the together amount is the wash-up, the others attribute it. No "interaction" bar is
   added.
@@ -575,3 +576,25 @@ Choices made (for Michael to confirm):
 - **Not shown:** moved projects that do not qualify (their status is in `projectMoves`, not in the table).
 - **Settings** are new: opening an older file adds them with the new-model defaults (threshold 1000, minimum move 1,
   no excluded groups), as STO-004 does.
+
+## Draft wash-up options: capex amount and volumes
+
+Drafts for discussion (CALC-WASH-006, 007, CALC-VWASH-001 to 004); the open questions are in
+[the wash-up options paper](../../plans/washup-options.md). Both are off unless their settings are filled in, so
+existing models give the same numbers.
+
+- **Capex amount.** `washupCapexBasis` "Amount" or "Timing and amount" adds a cost test: a project's total in the
+  outturn version against its base total, washed up when the change is more than `washupAmountTrigger` ("10%", a
+  $000 figure, or "Full"). The re-run scales the base's own rows by outturn / base, so the base's spending profile
+  and timing stay; a dropped project scales to nothing. A project only in the outturn version is still not washed up.
+- **Volumes (`volume_washup`).** The version is read as the real numbers and its comparison base as what was priced.
+  Each year and charge, the trigger (`volumeWashupTrigger`) tests |outturn - priced| on the charge's own volume
+  (passengers, movements or MCTOW). Where it is set off the washed-up volume is the outturn (whole difference) or the
+  priced volume plus the part beyond the band (`volumeWashupShare` "Beyond trigger"); `volumeWashupDirection` can
+  limit it to higher or lower traffic. The node shows the price re-solved on those volumes ("what would the price have
+  been") and, as the difference, the revenue collected beyond what was priced: base price x (washed-up - priced
+  volume). Both have the same present value over the period, but the second sits only in the years the trigger is
+  set off. Each difference is carried to the next period's start as the capex wash-up does.
+- **Not yet:** opex or capex that move with volumes, a trigger on the period total rather than each year, sharing
+  factors (e.g. 50/50), caps and collars, and charts.
+
