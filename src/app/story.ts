@@ -55,6 +55,7 @@ export type ViewName =
   | "sensitivity"
   | "capexWhatIf"
   | "capexEffect"
+  | "withoutPlan"
   | "comcomChecks";
 
 /** A free chart builder (Explorer) chart, set up from a dataset's default chart. */
@@ -171,6 +172,7 @@ export const TOPICS: readonly Topic[] = [
       { short: "Prices compared", question: "How do the options' prices compare in one year?", chart: view("pricesInYear") },
       { short: "Side by side", question: "How do the options compare over the period?", chart: view("scenarioComparison") },
       { short: "What drives it", question: "What drives the difference in price?", chart: view("priceBridge") },
+      { short: "Without capex", question: "What would prices be without the capital plan?", chart: view("withoutPlan") },
       { short: "Sensitivities", question: "How much would WACC, CPI or traffic move the price?", chart: view("sensitivity") },
     ],
   },

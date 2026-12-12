@@ -20,6 +20,7 @@ import { defaultVersionPick, type ViewName } from "../story.js";
 import { ParametersView } from "./ParametersView.js";
 import { DEFAULT_SIZES, SENS_DOWN, SENS_UP, sensitivityRuns, tornadoData } from "../../graphing/sensitivity.js";
 import { capexTargets, noEdits, WHAT_IF, whatIfData, whatIfRuns } from "../../graphing/capexWhatIf.js";
+import { wholePlanEdits, withoutPlanData, withoutPlanRuns, WITHOUT_PLAN } from "../../graphing/withoutPlan.js";
 import { capexEffects, effectRuns, INTERACTION, rankedEffects, type EffectLevel } from "../../graphing/capexEffect.js";
 import { capexEditLabel, type CapexEdit } from "../../contracts/run.js";
 import { checksFor, checksSummary, settingFieldId, type CheckLink } from "../checks.js";
@@ -412,6 +413,7 @@ function PriceBridge({ results, pick, runMixes, versioned }: MixViewProps) {
 }
 
 const effectText = (v: string | null) => (v === null ? "–" : signedDollars(Number(v)));
+const dollarText = (v: string | null | undefined) => (v === null || v === undefined ? "–" : `$${Number(v).toFixed(2)}`);
 
 /** C06: the average price per passenger with capex and traffic each from the chosen version or the baseline. */
 function CapexPax({ results, pick, runMixes }: MixViewProps) {
@@ -761,6 +763,56 @@ function CapexEffect({ results, pick, runMixes }: MixViewProps) {
       height={Math.max(300, 28 * (built.data?.categories.length ?? 0) + 80)}
       extra={extra}
       note={built.data ? `Each bar is ${pick.version}'s price per passenger less the same version with that ${level.toLowerCase()}'s capex removed. Interaction is what the bars do not add up to against removing the whole plan at once. Nothing is saved. Capex paid for by landing charges moves landing prices, not the price per passenger.` : hint}
+    />
+  );
+}
+
+// ---------------------------------------------------------------- Prices with and without the capital plan (C33)
+
+/** C33: the chosen version's average price per passenger with its capital plan and with the whole plan removed. */
+function WithoutPlan({ results, pick, runMixes }: MixViewProps) {
+  const edits = useMemo(() => wholePlanEdits(results["input:capex"], pick.version), [results, pick.version]);
+  const runs = useMemo(() => (edits.length ? withoutPlanRuns(pick.version, edits) : null), [edits, pick.version]);
+  const asked = useMixRuns(runMixes, "without-plan", runs, WHATIF_NODES);
+  const { data, error } = useMemo(() => {
+    try {
+      return { data: asked.runs ? withoutPlanData(pick.version, asked.runs.map((r) => r.results)) : null, error: null };
+    } catch (e) {
+      return { data: null, error: e instanceof Error ? e.message : String(e) };
+    }
+  }, [asked.runs, pick.version]);
+  const starts = results.average_price ? periodStarts({ ...results.average_price, rows: results.average_price.rows.filter((r) => r.Version === pick.version) }).map((p) => p.at) : [];
+  const at = (fy: string) => data?.lines.categories.indexOf(fy) ?? -1;
+  const cols = data ? (data.added.some((c) => starts.includes(c.fy)) ? starts.filter((s) => at(s) >= 0) : data.lines.categories) : [];
+  const decorate = useMemo<Decorate>(() => (option) => {
+    const series = seriesList(option).map((s) => (s.name === WITHOUT_PLAN ? { ...s, itemStyle: { color: OTHER_COLOUR }, lineStyle: { color: OTHER_COLOUR, width: 2, type: [8, 4] } } : { ...s, itemStyle: { color: SERIES.teal }, lineStyle: { color: SERIES.teal, width: 2 } }));
+    return { ...option, series, yAxis: { ...(option.yAxis as object), scale: true } } as Option;
+  }, []);
+  const cell = (row: number, fy: string) => data?.lines.series[row]?.values[at(fy)] ?? null;
+  const extra = data && (
+    <div className="table-wrap">
+      <table className="numbers">
+        <thead><tr><th>$ per passenger, from</th>{cols.map((c) => <th key={c}>{c}</th>)}</tr></thead>
+        <tbody>
+          <tr><td>With the plan ({pick.version})</td>{cols.map((c) => <td key={c} className="num">{dollarText(cell(0, c))}</td>)}</tr>
+          <tr><td>{WITHOUT_PLAN}</td>{cols.map((c) => <td key={c} className="num">{dollarText(cell(1, c))}</td>)}</tr>
+          <tr><th>The plan adds</th>{cols.map((c) => <th key={c} className="num">{effectText(data.added.find((a) => a.fy === c)?.value ?? null)}</th>)}</tr>
+        </tbody>
+      </table>
+    </div>
+  );
+  const hint = !runMixes ? "Mixed runs are not available here." : !edits.length ? `${pick.version} has no capex projects.` : asked.busy ? "Running the model twice in the background…" : "";
+  return (
+    <ViewCard
+      title="Prices with and without the capital plan"
+      data={data?.lines ?? null}
+      error={error ?? asked.error}
+      type="line"
+      unit={data ? `$ per passenger · ${pick.version} in teal, without its capital plan dashed grey` : undefined}
+      decorate={decorate}
+      fold={false}
+      extra={extra}
+      note={data ? `The dashed line re-prices ${pick.version} with every capex project removed and everything else unchanged, so the gap is what the capital plan adds. Assets already in the base stay. Nothing is saved. Capex paid for by landing charges moves landing prices, not the price per passenger.` : hint}
     />
   );
 }
@@ -1740,6 +1792,7 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     case "scenarioComparison": return <ScenarioComparison {...p} />;
     case "priceBridge": return <PriceBridge {...p} runMixes={runMixes} versioned={versioned} />;
     case "sensitivity": return <Sensitivity {...p} runMixes={runMixes} versioned={versioned} />;
+    case "withoutPlan": return <WithoutPlan {...p} runMixes={runMixes} versioned={versioned} />;
     case "capexEffect": return <CapexEffect {...p} runMixes={runMixes} versioned={versioned} />;
     case "capexWhatIf": return <CapexWhatIf {...p} runMixes={runMixes} versioned={versioned} onSaveWhatIf={onSaveWhatIf} />;
     case "comcomChecks": return <ComcomChecks {...p} go={go} />;
