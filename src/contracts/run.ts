@@ -51,6 +51,41 @@ export function capexEditLabel(e: CapexEdit): string {
   return [e.name, ...(parts.length ? parts : ["unchanged"])].join(" ");
 }
 
+/** The traffic measures a what-if growth rate can set (CALC-SANDBOX-001). */
+export const GROWTH_MEASURES = ["Passengers", "Movements", "MCTOW"] as const;
+
+/**
+ * A what-if growth rate (CALC-SANDBOX-001): the measure's total in financial year `fy` is the year before's times
+ * (1 + `rate`), an exact decimal string ("0.03" is 3%).
+ */
+export const TrafficGrowth = z
+  .object({
+    measure: z.enum(GROWTH_MEASURES),
+    fy: z.number().int(),
+    rate: z.string().regex(DECIMAL),
+  })
+  .strict();
+export type TrafficGrowth = z.infer<typeof TrafficGrowth>;
+
+/**
+ * A test project (CALC-SANDBOX-002): capex that is not in the model, added to a what-if only. Amounts are exact decimal
+ * strings in the capex dataset's unit, spent in the financial years given and commissioned at the end of
+ * `commissioningFY`. `lifeYears` replaces the asset class's life for this project alone; `pool` is the cost pool the
+ * allocation tree takes it from.
+ */
+export const TestProject = z
+  .object({
+    project: z.string().min(1),
+    classGroup: z.string().min(1),
+    assetClass: z.string().min(1),
+    lifeYears: z.number().int().positive().optional(),
+    pool: z.string().min(1).optional(),
+    commissioningFY: z.number().int(),
+    spend: z.array(z.object({ fy: z.number().int(), amount: z.string().regex(DECIMAL) }).strict()).min(1),
+  })
+  .strict();
+export type TestProject = z.infer<typeof TestProject>;
+
 export const RunMix = z.object({
   /** The version every dataset comes from unless `from` names it. */
   base: z.string().min(1),
@@ -77,6 +112,10 @@ export const RunMix = z.object({
     .optional(),
   /** Capex what-if edits on the mixed state (CALC-WHATIF-001); absent or empty means the capex is unchanged. */
   capex: z.array(CapexEdit).optional(),
+  /** What-if traffic growth rates on the mixed state (CALC-SANDBOX-001), after any shift. */
+  growth: z.array(TrafficGrowth).optional(),
+  /** Test projects added to the mixed state's capex (CALC-SANDBOX-002), after the capex edits. */
+  testProjects: z.array(TestProject).optional(),
 });
 export type RunMix = z.input<typeof RunMix>;
 
@@ -95,7 +134,9 @@ export function mixLabel(mix: RunMix): string {
   const sw = m.switch ? [m.switch.from ? `${m.switch.names.join(", ")} from ${m.switch.from}` : "", ...Object.keys(m.switch.values).sort().map((k) => `${k} ${m.switch!.values[k]!}`)].filter(Boolean) : [];
   const shifts = (["wacc", "cpi", "traffic"] as const).filter((k) => m.shift?.[k] !== undefined).map((k) => `${k} ${m.shift![k]!.startsWith("-") ? "" : "+"}${m.shift![k]!}`);
   const capex = (m.capex ?? []).map(capexEditLabel);
-  return [m.base, ...swaps, ...pricing, ...shifts, ...capex, ...sw].join(" + ");
+  const growth = (m.growth ?? []).map((g) => `${g.measure} FY${g.fy} ${g.rate.startsWith("-") ? "" : "+"}${g.rate}`);
+  const tests = (m.testProjects ?? []).map((t) => `test ${t.project}`);
+  return [m.base, ...swaps, ...pricing, ...shifts, ...capex, ...growth, ...tests, ...sw].join(" + ");
 }
 
 /**
