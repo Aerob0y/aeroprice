@@ -109,7 +109,7 @@ export const FLOW_BOXES: readonly FlowBox[] = [
   { id: "checks", stage: "results", row: 4, label: "Checks", sub: "Return and ComCom", nodes: ["confirmation", "comcom_checks", "horizon_checks", "residual_rab"], opens: { topic: "prices", step: 7 },
     detail: "Proof that the prices earn exactly the allowed return over each period, how the model's treatments line up with ComCom's disclosure checks, and warnings where the forecast horizon falls short." },
 
-  { id: "options", stage: "results", row: 5, label: "Options compared", sub: "Versions side by side", nodes: ["comparison"], opens: { topic: "options", step: 1 },
+  { id: "options", stage: "results", row: 5, label: "Options compared", sub: "Versions side by side", nodes: ["comparison"], opens: { topic: "options", step: 2 },
     detail: "Each version's prices and revenue against its base: what a different plan, forecast or rate does to what airlines pay." },
 ];
 
