@@ -63,7 +63,7 @@ export type ViewName =
 export type PresetName = "passengersByMarket" | "forecastsCompared" | "movementsByMarket" | "movementsByAircraft" | "chargeVolumes" | "priceBuildUp" | "priceSmoothing";
 
 /** A decision step (GRA-DEC-001): the options for one pricing choice side by side, badged "Decision". */
-export type StepChart = { kind: "view"; name: ViewName } | { kind: "preset"; preset: PresetName } | { kind: "decision"; decision: DecisionId };
+export type StepChart = { kind: "view"; name: ViewName } | { kind: "preset"; preset: PresetName } | { kind: "decision"; decision: DecisionId } | { kind: "summary" };
 
 export interface StoryStep {
   /** The step's button label. */
@@ -182,6 +182,7 @@ export const TOPICS: readonly Topic[] = [
     name: "Options",
     datasets: ["comparison"],
     steps: [
+      { short: "Decisions", question: "What did each decision change from the compared-with version?", chart: { kind: "summary" } },
       { short: "Prices compared", question: "How do the options' prices compare in one year?", chart: view("pricesInYear") },
       { short: "Side by side", question: "How do the options compare over the period?", chart: view("scenarioComparison") },
       { short: "What drives it", question: "What drives the difference in price?", chart: view("priceBridge") },
@@ -195,7 +196,7 @@ export const TOPICS: readonly Topic[] = [
 export const OVERVIEW: readonly { question: string; topic: TopicId; step: number }[] = [
   { question: "What will airlines pay?", topic: "prices", step: 2 },
   { question: "What's in the price?", topic: "prices", step: 3 },
-  { question: "What drives the change from the compared-with version?", topic: "options", step: 3 },
+  { question: "What drives the change from the compared-with version?", topic: "options", step: 4 },
   { question: "How is traffic changing?", topic: "traffic", step: 1 },
   { question: "What is being built?", topic: "capex", step: 1 },
   { question: "What is the asset base becoming?", topic: "assets", step: 2 },

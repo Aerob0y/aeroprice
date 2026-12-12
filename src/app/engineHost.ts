@@ -6,13 +6,27 @@
  * posted as soon as it is done, so a chart whose inputs are ready updates before the rest of the model finishes.
  */
 import { modelNodes } from "../calc/registry.js";
-import { mixState } from "../calc/versions.js";
+import { effectiveScenario, mixState } from "../calc/versions.js";
 import type { MixedRun, RunMix } from "../contracts/run.js";
 import type { ModelState } from "../contracts/state.js";
 import type { Table } from "../contracts/table.js";
 import { emptyReport, Engine, type NodeEvent, type RunReport } from "../engine/engine.js";
 import { runMix } from "../engine/mix.js";
 import { decodeSnapshot, type SnapshotEntry } from "../engine/snapshot.js";
+
+/**
+ * A version's pricing assumptions as its mixed runs take them (saved scenario through its parents, else the model
+ * settings), for the decision summary; an unknown version has none.
+ */
+export function pricingOf(model: ModelState): (version: string) => Record<string, string | number> {
+  return (version) => {
+    try {
+      return Object.fromEntries(Object.entries(effectiveScenario(model, { base: version }).pricing).map(([k, c]) => [k, c.value]));
+    } catch {
+      return {};
+    }
+  };
+}
 
 /** Run the model (a newer run request stops an older one). */
 export interface RunRequest {
