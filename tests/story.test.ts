@@ -34,7 +34,7 @@ describe("story steps", () => {
   it("gives each tab numbered steps, one question each, addressed by tab and step (covers UI-STORY-001)", () => {
     for (const t of TOPICS) {
       expect(t.steps.length).toBeGreaterThanOrEqual(2);
-      expect(t.steps.length).toBeLessThanOrEqual(6);
+      expect(t.steps.length).toBeLessThanOrEqual(7);
       for (const s of t.steps) expect(s.question.endsWith("?")).toBe(true);
     }
     expect(storyTab("traffic", 2)).toBe("st:traffic:2");

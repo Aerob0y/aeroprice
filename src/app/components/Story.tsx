@@ -7,9 +7,10 @@ import { useMemo, useState, type ReactNode } from "react";
 import type { ChartSpec } from "../../contracts/chart.js";
 import type { Table } from "../../contracts/table.js";
 import { distinctValues, type VersionPick } from "../../graphing/views.js";
-import { nextStep, OVERVIEW, PRESET_NODE, presetSpec, previousStep, storyTab, topic, TOPICS, type StepChart, type TopicId } from "../story.js";
+import { isDecision, nextStep, OVERVIEW, PRESET_NODE, presetSpec, previousStep, storyTab, topic, TOPICS, type StepChart, type TopicId } from "../story.js";
 import type { RunMixes } from "../useEngine.js";
 import { defaultSpec, Explorer } from "./Explorer.js";
+import { DecisionStep } from "./Decision.js";
 import { StoryView, type SaveWhatIf } from "./Views.js";
 
 type Results = Readonly<Record<string, Table>>;
@@ -58,6 +59,7 @@ function PresetChart({ preset, ctx, title }: { preset: Extract<StepChart, { kind
 
 function StepChartView({ chart, ctx, title }: { chart: StepChart; ctx: StoryContext; title: string }) {
   if (chart.kind === "preset") return <PresetChart key={chart.preset} preset={chart.preset} ctx={ctx} title={title} />;
+  if (chart.kind === "decision") return <DecisionStep key={chart.decision} id={chart.decision} results={ctx.results} pick={ctx.pick} />;
   return <StoryView key={chart.name} name={chart.name} results={ctx.results} pick={ctx.pick} runMixes={ctx.runMixes} versioned={ctx.versioned} onSaveWhatIf={ctx.onSaveWhatIf} go={ctx.go} />;
 }
 
@@ -71,7 +73,7 @@ export function StoryPage(props: { topic: TopicId; step: number; ctx: StoryConte
   return (
     <div className="story">
       {props.nav}
-      <h2 className="story-question"><Glossed text={s.question} /></h2>
+      <h2 className="story-question"><Glossed text={s.question} />{isDecision(s) && <span className="badge-decision">Decision</span>}</h2>
       <StepChartView chart={s.chart} ctx={props.ctx} title={s.short} />
       <div className="row story-next">
         {back ? <button className="link" onClick={() => props.go(storyTab(back.topic, back.step))}>← {label(back)}</button> : <span />}
