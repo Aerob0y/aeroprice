@@ -63,6 +63,10 @@ describe("prices views", () => {
     const [first, ...rest] = seriesOf(option);
     expect((first!.markLine as { data: unknown[] }).data).toEqual([{ xAxis: "FY2027", name: "BDL1" }, { xAxis: "FY2028", name: "PSE4" }]);
     expect(rest.every((s) => s.markLine === undefined)).toBe(true);
+    // Room above the plot for the period names, kept when data labels are added.
+    expect((option.grid as { top: number }).top).toBeGreaterThanOrEqual(80);
+    const labelled = withPeriodLabels(starts, (v) => String(v))({ grid: { top: 56 }, series: data.series.map((s) => ({ name: s.name, data: [] })) }, data);
+    expect((labelled.grid as { top: number }).top).toBeGreaterThanOrEqual(80);
   });
 
   it("charts the average price per passenger by version, labelled on the first year of each period (covers GRA-PRICE-003)", () => {

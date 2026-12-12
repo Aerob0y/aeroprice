@@ -8,7 +8,7 @@ import * as echarts from "echarts";
 import { useEffect, useRef } from "react";
 import type { ChartData } from "../../contracts/chart.js";
 import { totals } from "../../graphing/totals.js";
-import { axisScale, type AxisScale } from "../../graphing/units.js";
+import { axisScale, isRate, moneyBasis, splitUnit, type AxisScale } from "../../graphing/units.js";
 import { FONTS, INK, SERIES, WARM_GREY } from "../theme.js";
 
 /** Categorical colours in fixed order (house style, docs/style.md). A 9th series folds into "Other". */
@@ -139,7 +139,11 @@ export function chartOption(data: ChartData, type: ChartType, title: string, uni
   const stacked = type === "stacked" || type === "area";
   const isLine = type === "line" || type === "area";
   const baseline = data.versions?.baseline;
-  const scale = chartScale(data, type, unit ?? data.unit);
+  // A view's unit may carry words after it ("$000 · priced end points"): the axis is scaled by the unit alone (GRA-009).
+  const parts = splitUnit(unit ?? data.unit);
+  const scale = chartScale(data, type, parts.unit);
+  const basis = moneyBasis(parts.unit);
+  const unitText = `${[scale.label, parts.words].filter(Boolean).join(" ")}${basis ? `, ${basis}` : ""}`;
   const versionNote = data.versions && data.versions.list.length > (baseline ? 2 : 1) ? `Solid: ${data.versions.primary}; dashed or faded: other versions` : "";
   return {
     textStyle: { fontFamily: FONTS.body, color: INK.body },
@@ -151,7 +155,7 @@ export function chartOption(data: ChartData, type: ChartType, title: string, uni
       top: 0,
       textStyle: { fontSize: 16, fontWeight: 600, color: INK.offBlack, fontFamily: FONTS.title },
       // What the chart shows (GRA-015): unit, then versions, drill path and filters, then how it is drawn.
-      subtext: [scale.label, ...context, data.cumulative ? "cumulative" : "", versionNote, baseline ? `Dashed: baseline (${baseline})` : ""].filter(Boolean).join(" · "),
+      subtext: [unitText, ...parts.rest, ...context, data.cumulative ? "cumulative" : "", versionNote, baseline ? `Dashed: baseline (${baseline})` : ""].filter(Boolean).join(" · "),
       subtextStyle: { color: INK.muted, fontSize: 12 },
     },
     legend: single
@@ -165,7 +169,8 @@ export function chartOption(data: ChartData, type: ChartType, title: string, uni
           itemHeight: 12,
           textStyle: { color: INK.body },
           // The baseline is explained in the subtitle, not the legend.
-          data: data.series.filter((_, i) => !styles[i]!.baseline).map((s) => s.name),
+          // Series with no value in the chart are left out, so the legend never lists what is not drawn (GRA-023).
+          data: data.series.filter((s, i) => !styles[i]!.baseline && hasValue(s)).map((s) => s.name),
         },
     tooltip: {
       trigger: isLine ? "axis" : "item",
@@ -235,8 +240,27 @@ export function chartOption(data: ChartData, type: ChartType, title: string, uni
         emphasis: { focus: "series" },
         cursor: pickable ? "pointer" : "default",
       };
-    }), ...(type === "stacked" ? totalLabels(data, styles, scale) : [])],
+    }), ...(type === "stacked" && !isRate(parts.unit) ? totalLabels(data, styles, scale) : [])],
   };
+}
+
+/** True when a series has at least one value that is not empty or zero. */
+const hasValue = (s: ChartData["series"][number]) => s.values.some((v) => v !== null && v !== undefined && Number(v) !== 0);
+
+const isTotal = (s: { name?: unknown; silent?: unknown }) => s.silent === true && /^Total( \(.*\))?$/.test(String(s.name));
+
+/**
+ * After a view has redrawn some series as lines (a requirement line, a closing balance), the totals over the stacks
+ * SHALL add up only the bars still drawn in each stack (GRA-012), so they are rebuilt from the series left as bars.
+ */
+export function retotal(option: ReturnType<typeof chartOption>, data: ChartData, type: ChartType, unit: string | undefined): ReturnType<typeof chartOption> {
+  const all = option.series as { name?: unknown; type?: unknown; stack?: unknown; silent?: unknown }[];
+  if (!all.some(isTotal)) return option;
+  const drawn = new Set(all.filter((s) => !isTotal(s) && s.type === "bar" && s.stack !== undefined).map((s) => String(s.name)));
+  const bars = { ...data, series: data.series.filter((s) => drawn.has(s.name)) };
+  const styles = seriesStyles(bars, type);
+  const scale = chartScale(data, type, splitUnit(unit ?? data.unit).unit);
+  return { ...option, series: [...all.filter((s) => !isTotal(s)), ...totalLabels(bars, styles, scale)] as typeof option.series };
 }
 
 /**
@@ -250,9 +274,12 @@ function totalLabels(data: ChartData, styles: ReturnType<typeof seriesStyles>, s
     type: "bar",
     stack: `total:${version ?? ""}`,
     data: values.map(() => 0),
+    // Sit on top of the positive part of the stack, not under a negative segment drawn last.
+    stackStrategy: "positive",
     silent: true,
     tooltip: { show: false },
     itemStyle: { color: "transparent" },
+    labelLayout: { hideOverlap: true },
     label: {
       show: true,
       position: "top",
@@ -315,7 +342,7 @@ export function Chart(props: {
     const base = chartOption(data, props.type, props.title, props.unit, !!pick.current, props.context);
     // A view adds its own marks (period lines, overlay lines, hatching) as the last step.
     // The decorated option keeps the house-rule option's shape (decorators only add marks), so the image export can read it.
-    const option = props.decorate ? (props.decorate(base as unknown as echarts.EChartsOption, data) as unknown as typeof base) : base;
+    const option = props.decorate ? retotal(props.decorate(base as unknown as echarts.EChartsOption, data) as unknown as typeof base, data, props.type, props.unit) : base;
     c.setOption(option, { notMerge: true });
     if (props.imageSource) {
       props.imageSource.current = {

@@ -81,7 +81,7 @@ describe("without the capital plan on Southlake and the demonstration airports",
 });
 
 describe("without the capital plan step", () => {
-  it("sits on the Options tab just before Sensitivities (covers UI-STORY-007)", () => {
+  it("sits on the Options tab just before Sensitivities (covers UI-STORY-008)", () => {
     const steps = topic("options").steps;
     const i = steps.findIndex((s) => s.short === "Without capex");
     expect(steps[i]!.question).toBe("What would prices be without the capital plan?");

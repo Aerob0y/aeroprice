@@ -5,6 +5,7 @@ import { allocatedId, allocatedNode, allocationNode } from "./nodes/allocation.j
 import { ASSET_ROLL, assetRollNode } from "./nodes/assetRoll.js";
 import { averagePriceNode } from "./nodes/averagePrice.js";
 import { buildingBlocks } from "./nodes/buildingBlocks.js";
+import { cashFiguresNode } from "./nodes/cashFigures.js";
 import { chargeVolumesNode } from "./nodes/chargeVolumes.js";
 import { comcomChecksNode } from "./nodes/comcomChecks.js";
 import { comparisonNode } from "./nodes/comparison.js";
@@ -65,6 +66,8 @@ export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[
       nodes.push(priceBuildUpNode, confirmationNode, comcomChecksNode);
       // Chart measures (#42, #48): average price per passenger, the CPI index and opex measures.
       nodes.push(averagePriceNode, periodStepsNode, cpiIndexNode, opexShareNode, opexPerPassengerNode);
+      // Cash figures for the airport's own funding model (#62): revenue billed, opex, capex cashflow and tax.
+      if (nodes.some((n) => n.id === allocatedId("capex"))) nodes.push(cashFiguresNode);
       // The price path reads the path targets and typed agreed prices only when those datasets are loaded.
       const loaded = (name: string, col: string) => has(datasets[name], col) && nodes.some((n) => n.id === inputNodeId(name));
       nodes.push(makePricePathNode({ paths: loaded(PRICE_PATHS, "Target"), agreed: loaded(AGREED_PRICES, "Charge") }));
