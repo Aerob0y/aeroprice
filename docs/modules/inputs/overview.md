@@ -14,4 +14,4 @@ the hierarchies built from dimension columns.
 **Gives out:** a `Table` and a list of issues with row numbers. Any error means no Table.
 **Must never:** calculate anything beyond parsing, type checks and unit conversion.
 
-Built: CSV reading, marking, hierarchy checks. Next: xlsx reading, suggested marking from column names, the upload screen.
+Built: CSV reading, marking, hierarchy checks; the Reserve Bank B2 daily rates table for the WACC calculator (`src/inputs/rbnz.ts`, INP-RBNZ-001). Next: xlsx reading, suggested marking from column names, the upload screen.
