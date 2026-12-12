@@ -2,7 +2,7 @@
 import type { CalcNode } from "../contracts/node.js";
 import type { Table } from "../contracts/table.js";
 import { allocatedId, allocatedNode, allocationNode } from "./nodes/allocation.js";
-import { ASSET_ROLL, assetRollNode } from "./nodes/assetRoll.js";
+import { ASSET_ROLL, INTEREST_RATES, makeAssetRollNode } from "./nodes/assetRoll.js";
 import { averagePriceNode } from "./nodes/averagePrice.js";
 import { buildingBlocks } from "./nodes/buildingBlocks.js";
 import { cashFiguresNode } from "./nodes/cashFigures.js";
@@ -23,6 +23,7 @@ import { makePricesNode, PAST_PRICES } from "./nodes/prices.js";
 import { publishedChargesNode } from "./nodes/publishedCharges.js";
 import { residualRabNode } from "./nodes/residualRab.js";
 import { makeWashupNode } from "./nodes/washup.js";
+import { makeVolumeWashupNode } from "./nodes/volumeWashup.js";
 import { timegrid } from "./nodes/timegrid.js";
 import { volumes } from "./nodes/volumes.js";
 
@@ -57,7 +58,9 @@ export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[
   const pricing = allocation && has(datasets.parameters, "Parameter", "Value") && has(datasets.assets, "Asset ID", "Opening book value") && has(datasets.asset_classes, "Life years") && has(datasets.capex, "Amount", "Commissioning date") && has(datasets.opex, "Amount", "Pool");
   if (pricing) {
     const otherRevenue = nodes.some((n) => n.id === allocatedId("other_revenue"));
-    nodes.push(assetRollNode, allocatedNode(ASSET_ROLL, ASSET_ROLL), buildingBlocks(otherRevenue));
+    // Capitalised interest: an interest_rates dataset with a Rate column replaces the WACC for work in progress (CALC-AST-020).
+    const interest = has(datasets[INTEREST_RATES], "Rate") && nodes.some((n) => n.id === inputNodeId(INTEREST_RATES));
+    nodes.push(makeAssetRollNode(interest), allocatedNode(ASSET_ROLL, ASSET_ROLL), buildingBlocks(otherRevenue));
     // Locked years: when a past_prices dataset (with a Charge and its facts) is loaded, prices also read it.
     const past = has(datasets[PAST_PRICES], "Charge") && nodes.some((n) => n.id === inputNodeId(PAST_PRICES));
     if (charges) {
@@ -73,7 +76,7 @@ export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[
       nodes.push(makePricePathNode({ paths: loaded(PRICE_PATHS, "Target"), agreed: loaded(AGREED_PRICES, "Charge") }));
       // Residual RAB: one long path over every pricing period and the asset base it leaves.
       nodes.push(residualRabNode);
-      if (has(datasets.versions, "Version", "Parent")) nodes.push(comparisonNode, makeWashupNode(past, otherRevenue));
+      if (has(datasets.versions, "Version", "Parent")) nodes.push(comparisonNode, makeWashupNode(past, otherRevenue, interest), makeVolumeWashupNode(past));
     }
   }
   return nodes;

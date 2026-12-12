@@ -25,6 +25,7 @@ flowchart LR
   prices --> path[Price path and balance]
   prices --> rab[Residual RAB]
   prices --> wash[Capex timing wash-up]
+  prices --> vwash[Volume wash-up, draft]
   bb --> rab
 ```
 
@@ -38,7 +39,7 @@ flowchart LR
 | `allocated:<dataset>` | `input:<dataset>`, `allocation` | Costs spread along their pool's routes | Step 4 |
 | `charge_volumes` | dataset `charges`, node `input:traffic` | Volume each charge is levied on | Step 4 |
 | `periods` | settings `firstFY`, `lastFY`, `yearEndMonth`, `pricingPeriods`, `cashFlowTiming`, `revenueDaysBeforeYearEnd`, `expenditureDaysBeforeYearEnd` (and their `...Earlier` treatments) | Each year's pricing period, year in period, the timing of its revenue, expenditure, opening and closing values, and the period's cash-flow timing | Step 5 |
-| `asset_roll` | `input:assets`, `input:asset_classes`, `input:capex`, `input:parameters`; setting `firstYearDepreciation` | Opening, additions, revaluation, depreciation, disposals, closing and carried forward from straight line per asset line, under each version's asset charge profile; with `WIP return` on, the holding cost capitalised at commissioning | Step 5 |
+| `asset_roll` | `input:assets`, `input:asset_classes`, `input:capex`, `input:parameters`, `input:interest_rates` when loaded; setting `firstYearDepreciation` | Opening, additions, revaluation, depreciation, disposals, closing and carried forward from straight line per asset line, under each version's asset charge profile; with `WIP return` on, the holding cost capitalised at commissioning, at the WACC or the interest-rate file's Rate | Step 5 |
 | `allocated:asset_roll` | `asset_roll`, `allocation` | Asset values spread to end points | Step 5 |
 | `building_blocks` | `allocated:opex`, `allocated:asset_roll`, `input:parameters`, and `allocated:other_revenue` when loaded | Revenue requirement (net of other revenue) and its parts per end point | Step 5 |
 | `prices` | dataset `charges`, `building_blocks`, `charge_volumes`, `periods`, `input:parameters` (WACC, CPI, tilt), `input:past_prices` when loaded; settings `priceEscalation`, `firstFY`, `lastFY` and the timing settings (for charges with their own periods) | Price path, revenue and requirement per charge, its period and year; locked years keep their set price and known revenue | Step 5 |
@@ -50,7 +51,8 @@ flowchart LR
 | `comparison` | dataset `versions`, `prices`, `building_blocks` | Each priced version against its base (parent, or nearest priced ancestor): price, revenue and requirement by block, with difference and % difference | Step 5 |
 | `price_path` | `prices`, `periods`, `input:parameters` (WACC, CPI, tax rate), `input:price_paths` and `input:agreed_prices` when loaded | Per version, charge and year of the horizon: model and path price and revenue, the balance carried at the WACC (zero at the horizon end) and the after-tax carry-forward adjustment (chart C23) | Step 5 |
 | `residual_rab` | dataset `charges`, `prices`, `building_blocks`, `allocated:asset_roll`, `periods`, `input:parameters` (WACC, CPI, tilt, tax rate); setting `priceEscalation` | Per version, charge and year of all pricing periods: one levelised price path across the periods, RAB* (the asset base that path leaves), implied depreciation and the deferral RAB* - straight-line RAB | Step 5 |
-| `washup` | datasets `charges`, `versions`; `input:capex`, `input:assets`, `input:asset_classes`, `input:parameters`, `allocation`, `allocated:opex`, `timegrid`, `charge_volumes`, `periods`, `prices` (and `input:past_prices` when loaded); settings `washupThreshold`, `washupMinimumMove`, `washupExcludedGroups` | Each priced version against its base: the base's revenue re-run with qualifying projects commissioned when this version commissions them (together and one at a time), and each year's difference carried to the next period's start at the WACC (chart C14) | Step 5 |
+| `washup` | datasets `charges`, `versions`; `input:capex`, `input:assets`, `input:asset_classes`, `input:parameters`, `allocation`, `allocated:opex`, `timegrid`, `charge_volumes`, `periods`, `prices` (and `input:past_prices` when loaded); settings `washupThreshold`, `washupMinimumMove`, `washupExcludedGroups` | Each priced version against its base: the base's revenue re-run with qualifying projects commissioned when this version commissions them (together and one at a time), and each year's difference carried to the next period's start at the WACC (chart C14); draft: also cost changes (`washupCapexBasis`, `washupAmountTrigger`) | Step 5 |
+| `volume_washup` | datasets `charges`, `versions`; `building_blocks`, `charge_volumes`, `periods`, `input:parameters`, `prices` (and `input:past_prices` when loaded); optional settings `volumeWashupTrigger`, `volumeWashupShare`, `volumeWashupDirection` | Draft. Each priced version's volumes against its base's: where the trigger is set off, the price re-solved on the washed-up volumes and the extra revenue collected, carried to the next period's start (off when no trigger is set) | Draft |
 | `average_price` | `prices` | Average price per passenger: passenger-charge revenue over passengers, by version and year | Charts (#42) |
 | `period_steps` | `prices`, `average_price` | Price change as each pricing period starts, per charge and on average, by version | Overview callouts (#47) |
 | `cpi_index` | `input:parameters` (CPI), `timegrid` | CPI index, 1 in the first model year, by version and year | Charts (#48) |
@@ -72,3 +74,30 @@ convention in force in its commissioning year (CALC-SPLIT). Splittable now: `cas
 `revenueDaysBeforeYearEnd`, `expenditureDaysBeforeYearEnd`, `firstYearDepreciation`. Revaluation rates, revaluation
 switches and the asset profile's start year already change by year through dated parameters. `comcom_checks` shows
 each period's treatment and the setting it came from, so the change is visible beside the ComCom default.
+
+## WACC calculator (not a node)
+
+`src/calc/wacc.ts` holds the pure functions behind the Revenue story's WACC calculator (CALC-WACC-001 to 005): the
+risk-free rate from daily government bond yields and the Commission's cost of capital build-up for airports. It is
+not a node: the calculator's result reaches the engine only as `WACC`, `Leverage`, `Cost of debt` and
+`Notional interest` rows the user writes into the parameters dataset (UI-WACC-002), so a saved file prices the same
+without the rates file.
+
+How the risk-free rate is picked, and why:
+
+- **Term = 5 years**, the length of a pricing period, as the Commission does (Airport Services IMs cl 5.3). A
+  different period length can be chosen, but the Commission's benchmark is always 5 years.
+- **Nominal government bonds, interpolated.** Each business day, the yield for exactly 5 years left comes from the
+  two bonds maturing either side (NZ government bonds mature on the 15th), linearly in days. Swap rates, bank bills,
+  inflation-indexed bonds and the Reserve Bank's generic "5 year" series are not used.
+- **Annualised** from the semi-annual coupon basis: (1 + y/2)^2 - 1.
+- **Averaged over the 3 calendar months before the WACC date**, the first day of the pricing period (a nominated
+  WACC can start any quarter). For a period starting 1 July 2027 that is April to June 2027. Before then the window
+  is incomplete and the rate is shown as provisional: an estimate to be refreshed.
+- **Source.** The Commission uses Bloomberg bid yields; the Reserve Bank's B2 closing yields run 2 to 3 basis points
+  lower (4.14% against the Commission's 4.16% for 1 July 2026, 5.00% against 5.03% for 1 January 2024).
+
+Post-tax or vanilla: the engine's tax deducts notional interest (leverage x cost of debt x asset base, as the IMs'
+regulatory tax does) unless `Notional interest` is 0 (CALC-BB-004). A post-tax WACC pairs with tax without the
+interest (the "unlevered tax" of the ID pricing IRR), a vanilla WACC with tax with it; both give the same revenue
+requirement, and differ only in the rate prices are discounted and confirmed at.

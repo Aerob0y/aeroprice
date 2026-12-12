@@ -198,9 +198,42 @@ table caption { text-align: left; color: var(--quiet); padding: 4px 8px; caption
 .menu-list button { display: block; width: 100%; text-align: left; border: none; background: none; }
 .menu-list button:hover:not(:disabled) { background: var(--bg); }
 .menu-list hr { border: none; border-top: 1px solid var(--line); margin: 4px 0; }
-.landing { max-width: 640px; margin: 40px auto; }
-.landing h1 { font-size: 22px; margin: 0 0 6px; }
-.landing label { display: flex; flex-direction: column; gap: 6px; margin: 16px 0; font-weight: 600; }
+/* Landing page (UI-LAND-001): a short introduction, then your model, the example airports and templates. */
+.landing { max-width: 920px; margin: 0 auto; padding: 48px 4px 56px; }
+.landing-hero { margin-bottom: 28px; }
+.landing-eyebrow { margin: 0 0 8px; color: var(--accent); font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+.landing h1 { font-size: 30px; line-height: 1.2; letter-spacing: -0.01em; margin: 0 0 12px; max-width: 22em; }
+.landing h2 { font-size: 18px; margin: 0 0 4px; }
+.landing h3 { font-size: 17px; margin: 2px 0 6px; }
+.landing p { margin: 0 0 8px; }
+.landing-lede { font-size: 16px; color: var(--ink-2); max-width: 40em; }
+.landing-card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 20px 22px; }
+.landing-yours, .landing-start { display: flex; align-items: center; justify-content: space-between; gap: 16px 28px; flex-wrap: wrap; }
+.landing-yours > div:first-child, .landing-start > div:first-child { flex: 1 1 320px; }
+.landing-yours { border-left: 4px solid var(--accent); }
+.landing-start { background: var(--tan); border-color: var(--line); }
+.landing-actions { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; }
+.landing button.big { padding: 10px 20px; font-size: 15px; font-weight: 600; }
+.landing-section { margin: 36px 0; }
+.landing-section > .hint { margin-bottom: 14px; }
+.example-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 12px; }
+.landing-card.example { display: flex; flex-direction: column; transition: border-color 0.12s, box-shadow 0.12s; }
+.landing-card.example:hover { border-color: var(--edge); box-shadow: 0 6px 18px rgba(34,35,38,0.08); }
+.example-kind { align-self: flex-start; padding: 2px 10px; border-radius: 12px; background: var(--accent-tint); color: var(--accent); font-size: 12px; font-weight: 600; }
+.landing-card.example ul { margin: 4px 0 16px; padding-left: 18px; color: var(--ink-2); font-size: 13px; }
+.landing-card.example li { margin: 2px 0; }
+.landing-card.example button { margin-top: auto; align-self: flex-start; }
+.landing .hint button.link { padding: 0; }
+.landing-privacy { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--soft); color: var(--quiet); font-size: 13px; }
+@media (max-width: 699px) {
+  .landing { padding: 24px 0 32px; }
+  .landing h1 { font-size: 24px; }
+  .landing-lede { font-size: 15px; }
+  .example-grid { grid-template-columns: 1fr; }
+  .landing-actions { width: 100%; }
+  .landing-actions button:not(.link) { flex: 1 1 auto; min-height: 44px; }
+  .landing-card.example button { align-self: stretch; min-height: 44px; }
+}
 
 /* Story tabs (UI-STORY-001 to 004): version bar and Guided / Explore switch, step chips, the step's question, Back and Next. */
 button.brand { border: none; background: none; padding: 0; font-size: 16px; }
@@ -295,6 +328,9 @@ button.brand { border: none; background: none; padding: 0; font-size: 16px; }
 .period-fy { font-size: 12px; color: var(--quiet); }
 .sandbox-grid input, .sandbox-grid select { font: inherit; padding: 3px 4px; }
 .sandbox-grid td { padding: 2px 4px; }
+.wacc-controls { flex-wrap: wrap; gap: 12px; align-items: center; }
+.wacc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.wacc-grid input.num { width: 7em; text-align: right; }
 /* The Options decision summary (UI-OPT-SUM-001): changes right-aligned, the price row first and bold. */
 .summary-table .num { text-align: right; white-space: nowrap; }
 .summary-table .summary-total td { font-weight: 600; border-bottom: 1px solid var(--line, #ddd); }

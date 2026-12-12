@@ -1,7 +1,8 @@
 /** Asset roll-forward options: first-year depreciation, roll-forward continuity, revaluation by pool, charge profiles. */
 import { describe, expect, it } from "vitest";
 import { Decimal } from "../src/calc/decimal.js";
-import { ASSET_ROLL, assetRollNode, revaluationApplies, revaluationRate } from "../src/calc/nodes/assetRoll.js";
+import { makeWashupNode } from "../src/calc/nodes/washup.js";
+import { ASSET_ROLL, INTEREST_RATES, assetRollNode, makeAssetRollNode, revaluationApplies, revaluationRate } from "../src/calc/nodes/assetRoll.js";
 import { parameterLookup } from "../src/calc/parameters.js";
 import { inputNodeId } from "../src/calc/nodes/inputs.js";
 import { modelNodes } from "../src/calc/registry.js";
@@ -30,8 +31,8 @@ const capexRow = (project: string, cls: string, amount: string, commissioned: st
   Version: "Base", FY: "FY2028", Project: project, "Class group": group, "Asset class": cls, Pool: pool, Amount: amount, "Commissioning date": commissioned,
 });
 
-function roll(opts: { assets?: Row[]; capex?: Row[]; params?: Table; settings?: Record<string, SettingValue>; allocation?: Table; chargeVolumes?: Table } = {}) {
-  return assetRollNode.run({
+function roll(opts: { assets?: Row[]; capex?: Row[]; params?: Table; settings?: Record<string, SettingValue>; allocation?: Table; chargeVolumes?: Table; interest?: Row[] } = {}) {
+  return (opts.interest ? makeAssetRollNode(true) : assetRollNode).run({
     datasets: {},
     settings: { firstFY: 2028, lastFY: 2034, yearEndMonth: 6, firstYearDepreciation: "next-year", ...opts.settings },
     nodes: {
@@ -41,6 +42,7 @@ function roll(opts: { assets?: Row[]; capex?: Row[]; params?: Table; settings?: 
       [inputNodeId("parameters")]: opts.params ?? params(),
       allocation: opts.allocation ?? table("allocation", []),
       charge_volumes: opts.chargeVolumes ?? table("charge_volumes", []),
+      ...(opts.interest ? { [inputNodeId(INTEREST_RATES)]: table("i", opts.interest, ["Rate"]) } : {}),
     },
   }).rows;
 }
@@ -356,5 +358,31 @@ describe("return on work in progress", () => {
     expect(d(early["Capitalised WIP return"]).minus(d(100).times(rate.sqrt().times(rate.pow(4)).minus(1))).abs().lt("1e-20")).toBe(true);
     expect(() => roll({ capex: [spend("FY2028", "1")], params: wip("1", "FY2029") })).toThrow(/WIP return \(Base\) must be undated/);
     expect(() => roll({ capex: [spend("FY2028", "1")], params: wip("2") })).toThrow(/WIP return for Base must be 1/);
+  });
+
+  it("carries WIP at the interest-rate file's Rate in the years it gives and the WACC elsewhere, unchanged without the file (covers CALC-AST-020)", () => {
+    const capex = [spend("FY2028", "1000")];
+    const rate = (fy: string, value: string | null): Row => ({ Version: "Base", FY: fy, Rate: value });
+    const wipOf = (interest?: Row[], p = wip("1")) => apron(roll({ capex, params: p, ...(interest ? { interest } : {}) }))["Capitalised WIP return"];
+    // No rows for the version: the WACC, as before.
+    expect(wipOf([{ Version: "Other", FY: "FY2028", Rate: "0.05" }])).toBe(wipOf());
+    // FY2028 at 5% (half a year), FY2029 at the 8% WACC, FY2030 at 6%.
+    const expected = d(1000).times(d("1.05").sqrt().times("1.08").times("1.06").minus(1));
+    expect(d(wipOf([rate("FY2028", "0.05"), rate("FY2030", "0.06")])).minus(expected).abs().lt("1e-20")).toBe(true);
+    // An undated rate covers every year without its own; a dated one still wins.
+    const undated = d(1000).times(d("1.05").sqrt().times("1.05").times("1.07").minus(1));
+    expect(d(wipOf([rate("All years", "0.05"), rate("FY2030", "0.07")])).minus(undated).abs().lt("1e-20")).toBe(true);
+    // Only with WIP return on; a negative or missing Rate is an error.
+    expect(wipOf([rate("FY2028", "0.05")], params())).toBe("0");
+    expect(() => wipOf([rate("FY2029", "-0.01")])).toThrow(/interest_rates: Base FY2029: Rate must not be below 0/);
+    expect(() => wipOf([rate("FY2029", null)])).toThrow(/interest_rates: Base FY2029 has no Rate/);
+  });
+
+  it("reads the interest-rate file only when one is loaded, and the wash-up re-run reads it too (covers CALC-AST-020)", () => {
+    expect(assetRollNode.reads.nodes).not.toContain(inputNodeId(INTEREST_RATES));
+    expect(makeAssetRollNode(true).reads.nodes).toContain(inputNodeId(INTEREST_RATES));
+    expect(makeAssetRollNode(true).id).toBe(ASSET_ROLL);
+    expect(makeWashupNode(false).reads.nodes).not.toContain(inputNodeId(INTEREST_RATES));
+    expect(makeWashupNode(false, false, true).reads.nodes).toContain(inputNodeId(INTEREST_RATES));
   });
 });
