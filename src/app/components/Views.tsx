@@ -29,7 +29,7 @@ import { comparedVersions, comparisonYears, requirementBridgeData, sideBySide, T
 
 type Results = Readonly<Record<string, Table>>;
 type Option = echarts.EChartsOption;
-type Decorate = (option: Option, data: ChartData) => Option;
+export type Decorate = (option: Option, data: ChartData) => Option;
 
 const fmt = (v: string | null) => (v === null ? "" : Number(v).toLocaleString("en-NZ", { maximumFractionDigits: 2 }));
 const seriesList = (o: Option) => (Array.isArray(o.series) ? o.series : o.series ? [o.series] : []) as Record<string, unknown>[];
@@ -134,7 +134,7 @@ function download(name: string, body: string) {
 }
 
 /** One view: title, its controls, the chart, and the numbers behind it. */
-function ViewCard(props: {
+export function ViewCard(props: {
   title: string;
   note?: string;
   controls?: ReactNode;

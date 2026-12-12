@@ -10,6 +10,7 @@
  * the new year a new row. An undated row (blank Date) is a different key from a
  * dated one, so a child replaces an undated value with another undated row.
  */
+import { addTestProjects, growTraffic } from "./sandbox.js";
 import { RunMix as RunMixSchema, RunSwitch, type RunMix } from "../contracts/run.js";
 
 type RunSwitchParsed = ReturnType<typeof RunSwitch.parse>;
@@ -203,7 +204,14 @@ export function mixState(state: ModelState, mix: RunMix, label: string): ModelSt
     if (!shifted.capex) throw new Error(`Mix "${label}": no capex dataset to edit`);
     shifted.capex = editCapex(shifted.capex, m.capex);
   }
-  return { datasets: shifted, settings };
+  // What-if sandbox (CALC-SANDBOX-001, 002): growth rates on the traffic, then test projects added to the capex.
+  const yem = Number(settings.yearEndMonth ?? 6);
+  if (m.growth?.length) {
+    if (!shifted.traffic) throw new Error(`Mix "${label}": no traffic dataset to grow`);
+    shifted.traffic = growTraffic(shifted.traffic, m.growth, yem);
+  }
+  const out = m.testProjects?.length ? addTestProjects(shifted, m.testProjects, yem, label) : shifted;
+  return { datasets: out, settings };
 }
 
 /** Traffic volume columns a sensitivity scales. */

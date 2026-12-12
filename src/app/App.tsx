@@ -8,6 +8,8 @@ import { AppState, applyEdit, emptyState, openAppState, toModelState, type Edit 
 import { CPI_NODE, fromAddress, toAddress } from "../graphing/options.js";
 import { saveAero } from "../storage/aero.js";
 import { DataTab } from "./components/DataTab.js";
+import { Sandbox } from "./components/Sandbox.js";
+import { emptyDraft, type SandboxDraft } from "./sandboxDraft.js";
 import { defaultSpec, Explorer } from "./components/Explorer.js";
 import { ParametersView } from "./components/ParametersView.js";
 import { useVersionBar } from "./components/Views.js";
@@ -29,7 +31,7 @@ import { browserStore, canReload, pickWithHandles, recentLabel, recentRecord, re
 
 export const ENGINE_VERSION = "0.3.0";
 
-type Tab = "start" | "data" | "overview" | "flow" | `st:${string}` | `ds:${string}` | "keycharts" | "settings" | "audit";
+type Tab = "start" | "data" | "overview" | "flow" | `st:${string}` | `ds:${string}` | "keycharts" | "whatif" | "settings" | "audit";
 
 export function App() {
   // The page address holds the tab and the chart shown on it (GRA-OPT-003), so a link or a reload opens it as it was.
@@ -42,7 +44,7 @@ export function App() {
   const [tab, setTab] = useState<Tab>(() => {
     const t = address.tab ? upgradeTab(address.tab) : null;
     if (t && parseStoryTab(t)) { const p = parseStoryTab(t)!; return storyTab(p.topic, p.step); }
-    return t && /^(start|data|overview|flow|keycharts|settings|audit|ds:.+)$/.test(t) ? (t as Tab) : "start";
+    return t && /^(start|data|overview|flow|keycharts|whatif|settings|audit|ds:.+)$/.test(t) ? (t as Tab) : "start";
   });
   const [selected, setSelected] = useState<string | null>(null);
   const [specs, setSpecs] = useState<Record<string, ChartSpec>>(() => (address.spec && address.tab === `ds:${address.spec.node}` ? { [address.spec.node]: address.spec } : {}));
@@ -69,8 +71,11 @@ export function App() {
       setError(err instanceof Error ? err.message : String(err));
     }
   };
+  // The what-if sandbox (UI-SANDBOX-001): kept in memory across tabs, never in the model; a new model starts it afresh.
+  const [sandbox, setSandbox] = useState<SandboxDraft>(emptyDraft);
   const replace = (s: AppState) => {
     setHistory([s]);
+    setSandbox(emptyDraft());
     setNotice(null);
     setSpecs({});
     setSelected(null);
@@ -187,6 +192,7 @@ export function App() {
             </button>
           ))}
           <TabButton tab="keycharts" cur={tab} set={open}>Key charts ({state.charts.length})</TabButton>
+          <TabButton tab="whatif" cur={tab} set={open}>What-if</TabButton>
           <span className="spacer" />
           <TabButton tab="data" cur={tab} set={open}>Data</TabButton>
           <TabButton tab="settings" cur={tab} set={open}>Settings</TabButton>
@@ -228,6 +234,7 @@ export function App() {
             })}
           </div>
         )}
+        {tab === "whatif" && <Sandbox model={model} pick={pick} bar={bar} results={results} runMixes={runMixes} draft={sandbox} setDraft={setSandbox} />}
         {tab === "settings" && <SettingsTab state={state} apply={apply} />}
         {tab === "audit" && <AuditTab state={state} result={result} />}
       </main>
