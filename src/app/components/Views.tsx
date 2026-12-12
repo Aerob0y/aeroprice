@@ -271,7 +271,7 @@ function AveragePrice({ results, pick }: { results: Results; pick: VersionPick }
 // ---------------------------------------------------------------- Price bridge and capex against passengers (C05, C06)
 
 /** Ask the engine worker for mixed runs (ENG-019) and keep the newest answer; null while none is asked for. */
-function useMixRuns(runMixes: RunMixes | undefined, channel: string, mixes: RunMix[] | null, nodes: string[]) {
+export function useMixRuns(runMixes: RunMixes | undefined, channel: string, mixes: RunMix[] | null, nodes: string[]) {
   const [state, setState] = useState<{ key: string; runs: MixedRun[] | null; error: string | null }>({ key: "", runs: null, error: null });
   const key = mixes ? JSON.stringify(mixes) : "";
   useEffect(() => {
