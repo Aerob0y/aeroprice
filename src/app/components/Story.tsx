@@ -11,6 +11,8 @@ import { isDecision, nextStep, OVERVIEW, PRESET_NODE, presetSpec, previousStep, 
 import type { RunMixes } from "../useEngine.js";
 import { defaultSpec, Explorer } from "./Explorer.js";
 import { DecisionStep } from "./Decision.js";
+import { DecisionSummary } from "./DecisionSummary.js";
+import type { PricingOf } from "../../graphing/decisionSummary.js";
 import { StoryView, type SaveWhatIf } from "./Views.js";
 
 type Results = Readonly<Record<string, Table>>;
@@ -31,6 +33,8 @@ export interface StoryContext {
   onSaveWhatIf?: SaveWhatIf | undefined;
   /** Open another tab (a check's setting or dataset). */
   go?: ((tab: string) => void) | undefined;
+  /** A version's pricing assumptions as its mixed runs use them (the decision summary). */
+  pricing?: PricingOf | undefined;
 }
 
 /** A preset step: the free chart builder, set up for the question; changes stay until the version changes. */
@@ -59,6 +63,7 @@ function PresetChart({ preset, ctx, title }: { preset: Extract<StepChart, { kind
 
 function StepChartView({ chart, ctx, title }: { chart: StepChart; ctx: StoryContext; title: string }) {
   if (chart.kind === "preset") return <PresetChart key={chart.preset} preset={chart.preset} ctx={ctx} title={title} />;
+  if (chart.kind === "summary") return <DecisionSummary results={ctx.results} pick={ctx.pick} runMixes={ctx.runMixes} pricing={ctx.pricing} go={ctx.go} />;
   if (chart.kind === "decision") return <DecisionStep key={chart.decision} id={chart.decision} results={ctx.results} pick={ctx.pick} runMixes={ctx.runMixes} />;
   return <StoryView key={chart.name} name={chart.name} results={ctx.results} pick={ctx.pick} runMixes={ctx.runMixes} versioned={ctx.versioned} onSaveWhatIf={ctx.onSaveWhatIf} go={ctx.go} />;
 }
