@@ -17,10 +17,12 @@ import { OverviewPage, StoryPage, topicNumber, type StoryContext } from "./compo
 import { versionedDatasets } from "../graphing/bridge.js";
 import { BUNDLED_AIRPORTS, bundledAppState, bundledResults, southlakeAppState, southlakeCsvUrls, templateXlsxUrl } from "./southlake.js";
 import { exploreDatasets, isDecision, parseStoryTab, storyTab, topicOf, TOPICS, upgradeTab, type TopicId } from "./story.js";
-import { fileMenuItems, LANDING_DEMOS, landingOffer, opensOnLanding, type FileAction } from "./fileMenu.js";
+import { fileMenuItems, LANDING_EXAMPLES, LANDING_TEST_AIRPORT, landingOffer, openingTab, opensOnLanding, type FileAction } from "./fileMenu.js";
 import type { BundledAirport } from "./southlake.js";
 import { useEngine } from "./useEngine.js";
+import { pricingOf } from "./engineHost.js";
 import { saveWhatIfEdits } from "./capexWhatIf.js";
+import { waccEdits } from "./wacc.js";
 import { capexEditLabel } from "../contracts/run.js";
 import { nodeTitle } from "./names.js";
 import { browserStore, canReload, pickWithHandles, recentLabel, recentRecord, reloadFiles, type RecentFiles } from "./recentFile.js";
@@ -83,11 +85,11 @@ export function App() {
   const openDemo = async (id: BundledAirport) => {
     const results = await bundledResults(id);
     if (results) seed(results);
-    load(bundledAppState(id), "overview");
+    load(bundledAppState(id), openingTab("demo"));
   };
   // The File menu (UI-004): every way to start, open or save a model.
   const fileAction = (a: FileAction) => {
-    if (a.kind === "new") load(emptyState(), "data");
+    if (a.kind === "new") load(emptyState(), openingTab("new"));
     else if (a.kind === "demo") void openDemo(a.id);
     else setDialog(a.kind);
   };
@@ -108,6 +110,7 @@ export function App() {
   };
   const openTopic = (id: TopicId) => open(lastTab[id] ?? storyTab(id, 1));
   const { pick, bar } = useVersionBar(results, model.datasets.versions, state.name);
+  const pricing = useMemo(() => pricingOf(model), [model]);
   const ctx: StoryContext = {
     results, pick, runMixes, versioned, yearEndMonth, sourceNote, cpi: result?.results[CPI_NODE],
     onExplore: (s) => { setSpecs((x) => ({ ...x, [s.node]: s })); open(`ds:${s.node}`); },
@@ -126,7 +129,20 @@ export function App() {
         return err instanceof Error ? err.message : String(err);
       }
     },
+    // A calculated WACC kept in a version's parameters for one pricing period (UI-WACC-002): one step, so one undo.
+    onUseWacc: (version, fys, inputs, wacc, basis) => {
+      try {
+        const steps = waccEdits(state, version, fys, inputs, wacc, basis, yearEndMonth ?? 6);
+        const at = new Date().toISOString();
+        const next = steps.reduce((s, e) => applyEdit(s, e, at), state);
+        setHistory((h) => [...h.slice(-49), next]);
+        return null;
+      } catch (err) {
+        return err instanceof Error ? err.message : String(err);
+      }
+    },
     go: (t) => open(t as Tab),
+    pricing,
   };
   const stepRow = (id: TopicId, mode: "guided" | "explore") => {
     const t = TOPICS.find((x) => x.id === id)!;
@@ -183,7 +199,7 @@ export function App() {
       {loaded && result && Object.entries(result.report.errors).map(([n, m]) => <div key={n} className="issue error banner">{nodeTitle(n)}: {m}</div>)}
       {loaded && result && Object.entries(result.report.warnings ?? {}).flatMap(([n, ws]) => ws.map((w, i) => <div key={`${n}-${i}`} className="issue warning banner">{nodeTitle(n)}: {w}</div>))}
       <main>
-        {(tab === "start" || !loaded) && <Landing onDemo={(id) => fileAction({ kind: "demo", id })} onOpen={(f) => { setOpenFile(f); setDialog("open"); }} />}
+        {(tab === "start" || !loaded) && <Landing onAction={fileAction} onOpen={(f) => { setOpenFile(f); setDialog("open"); }} />}
         {tab === "data" && <DataTab state={state} status={status} apply={apply} selected={selected} onSelect={setSelected} />}
         {tab === "flow" && <FlowGuide go={(t) => open(t as Tab)} title={nodeTitle} has={(n) => n in results} />}
         {tab === "overview" && <OverviewPage ctx={ctx} go={(t) => open(t as Tab)} bar={bar} />}
@@ -216,7 +232,7 @@ export function App() {
         {tab === "audit" && <AuditTab state={state} result={result} />}
       </main>
       {dialog === "save" && <SaveDialog state={state} onClose={() => setDialog(null)} />}
-      {dialog === "open" && <OpenDialog initialFile={openFile} onClose={() => { setDialog(null); setOpenFile(null); }} onLoad={(s, note) => { setDialog(null); setOpenFile(null); load(s, "data", note); }} />}
+      {dialog === "open" && <OpenDialog initialFile={openFile} onClose={() => { setDialog(null); setOpenFile(null); }} onLoad={(s, note) => { setDialog(null); setOpenFile(null); load(s, openingTab("open"), note); }} />}
       {dialog === "templates" && <TemplatesDialog onClose={() => setDialog(null)} />}
     </div>
   );
@@ -250,16 +266,17 @@ function FileMenu(props: { loaded: boolean; onAction: (a: FileAction) => void })
 }
 
 /**
- * The landing page (UI-003): what aeroprice is, and one choice. If a saved model was opened here before, that choice
- * is to open it again (UI-LAST-001); otherwise it is a demonstration model, which stays in the File menu either way.
+ * The landing page (UI-003, UI-LAND-001), in three parts. Your model: open the last saved model again (UI-LAST-001) or
+ * any saved one. Example airports: one card each, plus the small test airport. Start your own: templates or an empty
+ * model. Each choice is the same action as its File menu item.
  */
-function Landing(props: { onDemo: (id: BundledAirport) => void; onOpen: (f: File | null) => void }) {
-  const [demo, setDemo] = useState<BundledAirport>(LANDING_DEMOS[0]!.id);
+function Landing(props: { onAction: (a: FileAction) => void; onOpen: (f: File | null) => void }) {
   const [last, setLast] = useState<RecentFiles | undefined>();
   const [checked, setChecked] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => { void browserStore.get("aero").then((r) => { setLast(r); setChecked(true); }); }, []);
   const offer = landingOffer(last);
+  const test = BUNDLED_AIRPORTS.find((a) => a.id === LANDING_TEST_AIRPORT)!;
   async function openLast() {
     setErr(null);
     if (offer.kind !== "last" || !offer.reload) { props.onOpen(null); return; }
@@ -271,32 +288,61 @@ function Landing(props: { onDemo: (id: BundledAirport) => void; onOpen: (f: File
   }
   return (
     <div className="landing">
-      <section className="panel">
-        <h1>aeroprice</h1>
-        <p>Airport aeronautical pricing with the building-block method, calculated in your browser.</p>
-        {!checked ? null : offer.kind === "last" ? (
-          <label>
-            Open your last model
-            <div className="row">
-              <button className="primary" onClick={() => void openLast()}>Open {offer.label}</button>
-            </div>
-            {!offer.reload && <span className="hint">This browser can't reopen files by itself, so pick {offer.label} again.</span>}
-            {err && <div className="issue error">{err}</div>}
-          </label>
-        ) : (
-          <label>
-            Load a demonstration model
-            <div className="row">
-              <select value={demo} onChange={(e) => setDemo(e.target.value as BundledAirport)}>
-                {LANDING_DEMOS.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
-              </select>
-              <button className="primary" onClick={() => props.onDemo(demo)}>Load</button>
-            </div>
-          </label>
-        )}
-        <p className="hint">To start an empty model, open {offer.kind === "last" ? "another saved one, load a demonstration model" : "a saved one"} or download the templates, use the File menu.</p>
-        <p className="hint">Your data stays on this computer: files are read and calculated in this browser and nothing is uploaded. Saved models are encrypted with your password, which cannot be recovered if lost.</p>
+      <header className="landing-hero">
+        <p className="landing-eyebrow">Airport aeronautical pricing</p>
+        <h1>Build the revenue requirement, set the charges, compare the options.</h1>
+        <p className="landing-lede">aeroprice works through the building-block method from assets and traffic to the price of each charge, and shows every step as a chart. It runs entirely in your browser.</p>
+      </header>
+
+      <section className="landing-card landing-yours" aria-labelledby="landing-yours">
+        <div>
+          <h2 id="landing-yours">Your model</h2>
+          {checked && offer.kind === "last"
+            ? <p>Pick up where you left off with <strong>{offer.label}</strong>.{!offer.reload && " This browser can't reopen files by itself, so you'll pick it again."}</p>
+            : <p>Open a model you saved as an .aero file. You'll need its password.</p>}
+          {err && <div className="issue error">{err}</div>}
+        </div>
+        <div className="landing-actions">
+          {checked && offer.kind === "last" ? (
+            <>
+              <button className="primary big" onClick={() => void openLast()}>Open {offer.label}</button>
+              <button className="link" onClick={() => props.onOpen(null)}>Open a different model…</button>
+            </>
+          ) : (
+            <button className="primary big" onClick={() => props.onOpen(null)}>Open saved model…</button>
+          )}
+        </div>
       </section>
+
+      <section className="landing-section" aria-labelledby="landing-examples">
+        <h2 id="landing-examples">New here? Explore an example airport</h2>
+        <p className="hint">Fictional airports with a full set of data, ready to look around. Nothing you change is kept unless you save it.</p>
+        <div className="example-grid">
+          {LANDING_EXAMPLES.map((e) => (
+            <article key={e.id} className="landing-card example">
+              <span className="example-kind">{e.kind}</span>
+              <h3>{e.name}</h3>
+              <p>{e.about}</p>
+              <ul>{e.facts.map((f) => <li key={f}>{f}</li>)}</ul>
+              <button className="primary" onClick={() => props.onAction({ kind: "demo", id: e.id })}>Open {e.name}</button>
+            </article>
+          ))}
+        </div>
+        <p className="hint">Want something smaller? <button className="link" onClick={() => props.onAction({ kind: "demo", id: test.id })}>Open {test.name.replace(/ \(.*\)$/, "")}</button>, a small test airport with a handful of assets.</p>
+      </section>
+
+      <section className="landing-card landing-start" aria-labelledby="landing-start">
+        <div>
+          <h2 id="landing-start">Start your own</h2>
+          <p>Download the templates, replace the rows with your airport's data, then add the files on the Data tab of an empty model.</p>
+        </div>
+        <div className="landing-actions">
+          <button onClick={() => props.onAction({ kind: "templates" })}>Download templates</button>
+          <button onClick={() => props.onAction({ kind: "new" })}>Start an empty model</button>
+        </div>
+      </section>
+
+      <p className="landing-privacy">Your data stays on this computer. Files are read and calculated in this browser and nothing is uploaded. Saved models are encrypted with your password, which cannot be recovered if lost.</p>
     </div>
   );
 }
