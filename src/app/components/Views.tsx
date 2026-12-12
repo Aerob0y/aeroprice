@@ -3,6 +3,7 @@
  * controls, drawn as story steps (`../story.ts`). One version bar applies to every view. Each view keeps Export CSV and
  * Show numbers, so its sums can be checked.
  */
+import { WaccCalculator, type UseWacc } from "./WaccCalculator.js";
 import { Glossed } from "./Glossary.js";
 import type * as echarts from "echarts";
 import DecimalBase from "decimal.js";
@@ -1762,7 +1763,7 @@ function ComcomChecks({ results, pick, go }: { results: Results; pick: VersionPi
 }
 
 /** A story step's ready-made view, by name (UI-STORY-001). */
-export function StoryView({ name, results, pick, runMixes, versioned = [], onSaveWhatIf, go }: { name: ViewName; results: Results; pick: VersionPick; runMixes?: RunMixes | undefined; versioned?: string[]; onSaveWhatIf?: SaveWhatIf | undefined; go?: ((tab: string) => void) | undefined }) {
+export function StoryView({ name, results, pick, runMixes, versioned = [], onSaveWhatIf, onUseWacc, yearEndMonth, go }: { name: ViewName; results: Results; pick: VersionPick; runMixes?: RunMixes | undefined; versioned?: string[]; onSaveWhatIf?: SaveWhatIf | undefined; onUseWacc?: UseWacc | undefined; yearEndMonth?: number | undefined; go?: ((tab: string) => void) | undefined }) {
   const p = { results, pick };
   switch (name) {
     case "trafficChange": return <TrafficChange {...p} />;
@@ -1796,5 +1797,6 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     case "capexEffect": return <CapexEffect {...p} runMixes={runMixes} versioned={versioned} />;
     case "capexWhatIf": return <CapexWhatIf {...p} runMixes={runMixes} versioned={versioned} onSaveWhatIf={onSaveWhatIf} />;
     case "comcomChecks": return <ComcomChecks {...p} go={go} />;
+    case "waccCalculator": return <WaccCalculator {...p} onUseWacc={onUseWacc} yearEndMonth={yearEndMonth} />;
   }
 }

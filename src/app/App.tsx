@@ -22,6 +22,7 @@ import type { BundledAirport } from "./southlake.js";
 import { useEngine } from "./useEngine.js";
 import { pricingOf } from "./engineHost.js";
 import { saveWhatIfEdits } from "./capexWhatIf.js";
+import { waccEdits } from "./wacc.js";
 import { capexEditLabel } from "../contracts/run.js";
 import { nodeTitle } from "./names.js";
 import { browserStore, canReload, pickWithHandles, recentLabel, recentRecord, reloadFiles, type RecentFiles } from "./recentFile.js";
@@ -123,6 +124,18 @@ export function App() {
         const next = steps.reduce((s, e) => applyEdit(s, e, at), state);
         setHistory((h) => [...h.slice(-49), next]);
         setNotice(`Saved the capex what-if as version "${name}".`);
+        return null;
+      } catch (err) {
+        return err instanceof Error ? err.message : String(err);
+      }
+    },
+    // A calculated WACC kept in a version's parameters for one pricing period (UI-WACC-002): one step, so one undo.
+    onUseWacc: (version, fys, inputs, wacc, basis) => {
+      try {
+        const steps = waccEdits(state, version, fys, inputs, wacc, basis, yearEndMonth ?? 6);
+        const at = new Date().toISOString();
+        const next = steps.reduce((s, e) => applyEdit(s, e, at), state);
+        setHistory((h) => [...h.slice(-49), next]);
         return null;
       } catch (err) {
         return err instanceof Error ? err.message : String(err);
