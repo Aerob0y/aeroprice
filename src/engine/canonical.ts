@@ -56,6 +56,9 @@ export function writeCanonical(value: unknown, out: (text: string) => void): voi
       for (let i = 0; i < v.length; i++) {
         if (i) buf += ",";
         write(v[i]);
+        // Flush between items too, so a long array of plain values (a column, a list of strings) never builds one
+        // string longer than an engine allows.
+        if (buf.length > 65536) flush();
       }
       buf += "]";
       if (buf.length > 65536) flush();

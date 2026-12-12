@@ -1,5 +1,5 @@
 /**
- * Decision steps (GRA-DEC-001 to 004, UI-STORY-006, UI-DEC-ALT-001): the options for one pricing choice drawn side by
+ * Decision steps (GRA-DEC-001 to 004, UI-STORY-009, UI-DEC-ALT-001): the options for one pricing choice drawn side by
  * side, one line per priced version that sets the choice's switch differently, with each option's setting listed
  * above the charts. "Try the alternative" re-prices the chosen version with only the switch changed, in the
  * background, without saving it, and adds each run as one more line.

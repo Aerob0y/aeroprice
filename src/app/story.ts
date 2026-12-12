@@ -45,12 +45,19 @@ export type ViewName =
   | "poolPricedShare"
   | "poolCarries"
   | "requiredRevenue"
+  | "revenueBilled"
+  | "cashFigures"
   | "parameters"
   | "pricePath"
   | "averagePrice"
   | "pricesInYear"
   | "scenarioComparison"
-  | "priceBridge";
+  | "priceBridge"
+  | "sensitivity"
+  | "capexWhatIf"
+  | "capexEffect"
+  | "withoutPlan"
+  | "comcomChecks";
 
 /** A free chart builder (Explorer) chart, set up from a dataset's default chart. */
 export type PresetName = "passengersByMarket" | "forecastsCompared" | "movementsByMarket" | "movementsByAircraft" | "chargeVolumes" | "priceBuildUp" | "priceSmoothing";
@@ -79,7 +86,7 @@ const view = (name: ViewName): StepChart => ({ kind: "view", name });
 const preset = (name: PresetName): StepChart => ({ kind: "preset", preset: name });
 const decision = (id: DecisionId): StepChart => ({ kind: "decision", decision: id });
 
-/** Whether a step is a decision step, badged in the step buttons and heading (UI-STORY-006). */
+/** Whether a step is a decision step, badged in the step buttons and heading (UI-STORY-009). */
 export function isDecision(step: StoryStep): boolean {
   return step.chart.kind === "decision";
 }
@@ -120,6 +127,8 @@ export const TOPICS: readonly Topic[] = [
       { short: "Against traffic", question: "Is investment keeping pace with traffic?", chart: view("capexPax") },
       { short: "Since last plan", question: "What moved since the compared-with version?", chart: view("capexMoved") },
       { short: "WIP return", question: "Should work in progress earn a return before it is commissioned?", chart: decision("wipReturn") },
+      { short: "Price effect", question: "How much does each project add to the price?", chart: view("capexEffect") },
+      { short: "What if", question: "What if a project moved, grew, shrank or was dropped?", chart: view("capexWhatIf") },
     ],
   },
   {
@@ -145,17 +154,19 @@ export const TOPICS: readonly Topic[] = [
   {
     id: "revenue",
     name: "Revenue",
-    datasets: ["building_blocks", "input:other_revenue", "input:parameters", "cpi_index"],
+    datasets: ["building_blocks", "cash_figures", "input:other_revenue", "input:parameters", "cpi_index"],
     steps: [
       { short: "Revenue needed", question: "How much revenue does the airport need each year?", chart: view("requiredRevenue") },
       { short: "Return allowed", question: "What return is allowed, and what are the other rates?", chart: view("parameters") },
       { short: "WACC", question: "What return should be allowed?", chart: decision("wacc") },
+      { short: "Revenue billed", question: "What will the charges bill each year?", chart: view("revenueBilled") },
+      { short: "Cash figures", question: "What cash figures does the funding model need?", chart: view("cashFigures") },
     ],
   },
   {
     id: "prices",
     name: "Prices",
-    datasets: ["periods", "prices", "published_charges", "price_build_up", "average_price", "period_steps", "price_path", "horizon_checks", "confirmation"],
+    datasets: ["periods", "prices", "published_charges", "price_build_up", "average_price", "period_steps", "price_path", "horizon_checks", "confirmation", "comcom_checks"],
     steps: [
       { short: "Each charge", question: "What will each charge be?", chart: view("pricePath") },
       { short: "Per passenger", question: "What is that per passenger?", chart: view("averagePrice") },
@@ -163,6 +174,7 @@ export const TOPICS: readonly Topic[] = [
       { short: "Smoothing", question: "How are prices smoothed between periods?", chart: preset("priceSmoothing") },
       { short: "Price rises", question: "How much should prices rise each year?", chart: decision("priceRise") },
       { short: "Tilt", question: "Should prices be tilted, and how?", chart: decision("tilt") },
+      { short: "Checks", question: "Do the prices pass ComCom's checks?", chart: view("comcomChecks") },
     ],
   },
   {
@@ -173,6 +185,8 @@ export const TOPICS: readonly Topic[] = [
       { short: "Prices compared", question: "How do the options' prices compare in one year?", chart: view("pricesInYear") },
       { short: "Side by side", question: "How do the options compare over the period?", chart: view("scenarioComparison") },
       { short: "What drives it", question: "What drives the difference in price?", chart: view("priceBridge") },
+      { short: "Without capex", question: "What would prices be without the capital plan?", chart: view("withoutPlan") },
+      { short: "Sensitivities", question: "How much would WACC, CPI or traffic move the price?", chart: view("sensitivity") },
     ],
   },
 ];

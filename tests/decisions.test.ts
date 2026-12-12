@@ -1,5 +1,5 @@
 /**
- * Decision steps (docs/modules/graphing/spec.md GRA-DEC-001 to 003, docs/modules/ui/spec.md UI-STORY-006), on
+ * Decision steps (docs/modules/graphing/spec.md GRA-DEC-001 to 003, docs/modules/ui/spec.md UI-STORY-009), on
  * Southlake Regional: Base against "Tilt -2%" (Tilt) and "Board" (WACC).
  */
 import Decimal from "decimal.js";
@@ -87,7 +87,7 @@ describe("decision steps", () => {
     expect(decisionChartData("averagePriceReal", results, versions)!.series).toHaveLength(2);
   });
 
-  it("badges decision steps on Capex, Asset base, Revenue and Prices (covers UI-STORY-006)", () => {
+  it("badges decision steps on Capex, Asset base, Revenue and Prices (covers UI-STORY-009)", () => {
     const found: Record<string, DecisionId[]> = {};
     for (const t of TOPICS) {
       const ds = t.steps.filter(isDecision).map((s) => (s.chart.kind === "decision" ? s.chart.decision : ("" as DecisionId)));

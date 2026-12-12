@@ -5,11 +5,12 @@
  */
 import { Glossed } from "./Glossary.js";
 import type * as echarts from "echarts";
+import DecimalBase from "decimal.js";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ChartData, ChartSpec } from "../../contracts/chart.js";
 import type { Table } from "../../contracts/table.js";
 import { aggregate, drillState, naturalSort, toCsv } from "../../graphing/aggregate.js";
-import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, pricesInYearSpec, yearEndMonthOf, type CapexTiming, capexMovedData, FALL, MOVED_THRESHOLD, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, assetClassSpec, assetClassTable, assetRollData, averagePriceSpec, buildingBlocksData, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, capexProjectsData, capexTotalData, labelFits, largestProjectsData, MAJOR_PROJECT, distinctValues, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX_REAL, periodCallouts, periodStarts, pricedEndPoints, pricePathSpec, REQUIREMENT, type VersionPick } from "../../graphing/views.js";
+import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, pricesInYearSpec, yearEndMonthOf, type CapexTiming, capexMovedData, FALL, MOVED_THRESHOLD, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, assetClassSpec, assetClassTable, assetRollData, averagePriceSpec, buildingBlocksData, CASH_NET, cashFiguresCsv, cashFiguresData, revenueBilledSpec, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, capexProjectsData, capexTotalData, labelFits, largestProjectsData, MAJOR_PROJECT, distinctValues, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX_REAL, periodCallouts, periodStarts, pricedEndPoints, pricePathSpec, REQUIREMENT, type VersionPick } from "../../graphing/views.js";
 import { Chart, OTHER_COLOUR, SERIES_COLOURS } from "./Chart.js";
 import { BACKGROUND_GREYS, INK, SERIES } from "../theme.js";
 import type { RunMix, MixedRun } from "../../contracts/run.js";
@@ -17,6 +18,12 @@ import { averagePriceMeasure, BRIDGE_FALL, BRIDGE_RISE, BRIDGE_TOTAL, bridgeData
 import type { RunMixes } from "../useEngine.js";
 import { defaultVersionPick, type ViewName } from "../story.js";
 import { ParametersView } from "./ParametersView.js";
+import { DEFAULT_SIZES, SENS_DOWN, SENS_UP, sensitivityRuns, tornadoData } from "../../graphing/sensitivity.js";
+import { capexTargets, noEdits, WHAT_IF, whatIfData, whatIfRuns } from "../../graphing/capexWhatIf.js";
+import { wholePlanEdits, withoutPlanData, withoutPlanRuns, WITHOUT_PLAN } from "../../graphing/withoutPlan.js";
+import { capexEffects, effectRuns, INTERACTION, rankedEffects, type EffectLevel } from "../../graphing/capexEffect.js";
+import { capexEditLabel, type CapexEdit } from "../../contracts/run.js";
+import { checksFor, checksSummary, settingFieldId, type CheckLink } from "../checks.js";
 import { comparedVersions, comparisonYears, requirementBridgeData, sideBySide, TOTAL_REVENUE } from "../../graphing/scenarios.js";
 
 type Results = Readonly<Record<string, Table>>;
@@ -406,6 +413,7 @@ function PriceBridge({ results, pick, runMixes, versioned }: MixViewProps) {
 }
 
 const effectText = (v: string | null) => (v === null ? "–" : signedDollars(Number(v)));
+const dollarText = (v: string | null | undefined) => (v === null || v === undefined ? "–" : `$${Number(v).toFixed(2)}`);
 
 /** C06: the average price per passenger with capex and traffic each from the chosen version or the baseline. */
 function CapexPax({ results, pick, runMixes }: MixViewProps) {
@@ -464,6 +472,351 @@ function CapexPax({ results, pick, runMixes }: MixViewProps) {
   );
 }
 
+// ---------------------------------------------------------------- Sensitivities (C30)
+
+/**
+ * C30 drawing: a tornado. Drivers down the side, largest swing on top, the change in price from the version's own as
+ * horizontal bars either side of zero, driver down in ochre and up in teal, signed $ labels.
+ */
+export const tornadoDecorate: Decorate = (option, data) => {
+  const colours: Record<string, string> = { [SENS_DOWN]: SERIES.ochre, [SENS_UP]: SERIES.teal };
+  const series = data.series.map((s) => ({
+    name: s.name,
+    type: "bar",
+    stack: "tornado",
+    barMaxWidth: 36,
+    data: [...s.values].reverse().map((v) => (v === null ? null : Number(v))),
+    itemStyle: { color: colours[s.name], borderRadius: 0 },
+    label: { show: true, position: "outside", color: DARK, formatter: (p: { value: number | null }) => (p.value === null ? "" : signedDollars(p.value)) },
+  }));
+  return {
+    ...option,
+    series,
+    legend: { show: true, data: [SENS_DOWN, SENS_UP], bottom: 0 },
+    tooltip: { trigger: "item", formatter: (p: { seriesName?: string; name?: string; value?: number }) => `${escapeHtml(p.name ?? "")}, ${escapeHtml(String(p.seriesName))}: ${signedDollars(Number(p.value ?? 0))}` },
+    xAxis: { type: "value", axisLabel: { formatter: (v: number) => signedDollars(v) }, splitLine: { lineStyle: { color: BACKGROUND_GREYS[1] } } },
+    yAxis: { type: "category", data: [...data.categories].reverse(), axisLabel: { interval: 0 } },
+    dataZoom: [],
+  } as Option;
+};
+
+const SENS_NODES = ["average_price"];
+
+/** C30: average price per passenger with WACC, CPI and traffic each moved down and up, run in the background. */
+function Sensitivity({ results, pick, runMixes }: MixViewProps) {
+  const table = results.average_price;
+  const years = table ? distinctValues({ ...table, rows: table.rows.filter((r) => r.Version === pick.version) }, "FY") : [];
+  const starts = table ? periodStarts({ ...table, rows: table.rows.filter((r) => r.Version === pick.version) }).map((p) => p.at) : [];
+  const [year, setYear] = useState("");
+  const fy = years.includes(year) ? year : (starts.find((s) => years.includes(s)) ?? years[0] ?? "");
+  const [stopped, setStopped] = useState<string | null>(null);
+  const runs = useMemo(() => sensitivityRuns(pick.version, DEFAULT_SIZES), [pick.version]);
+  const off = stopped === pick.version;
+  const mixes = useMemo(() => (off ? null : runs.map((r) => r.mix)), [runs, off]);
+  const asked = useMixRuns(runMixes, "sensitivity", mixes, SENS_NODES);
+  const built = useMemo(() => {
+    try {
+      return { t: asked.runs && fy ? tornadoData(runs, asked.runs.map((r) => r.results), fy, DEFAULT_SIZES) : null, error: null };
+    } catch (e) {
+      return { t: null, error: e instanceof Error ? e.message : String(e) };
+    }
+  }, [runs, asked.runs, fy]);
+  const stop = () => {
+    setStopped(pick.version);
+    // An empty request on the same channel stops the running one between runs (ENG-019).
+    if (runMixes) void runMixes("sensitivity", [], []);
+  };
+  const hint = !runMixes ? "Mixed runs are not available here." : off ? "Stopped. Press Run to calculate the sensitivities." : asked.busy ? "Running the model seven times in the background…" : "";
+  return (
+    <ViewCard
+      title="Sensitivities"
+      controls={
+        <>
+          <Pick label="Year" value={fy} options={years} onChange={setYear} />
+          {runMixes && (off ? <button onClick={() => setStopped(null)}>Run</button> : asked.busy ? <button onClick={stop}>Stop</button> : null)}
+        </>
+      }
+      data={built.t?.data ?? null}
+      error={built.error ?? asked.error}
+      type="bar"
+      unit={built.t ? `change in $ per passenger from ${pick.version}'s ${dollars(Number(built.t.base))} · ${fy}` : undefined}
+      decorate={tornadoDecorate}
+      fold={false}
+      x="Driver"
+      note={built.t ? `Each bar re-prices ${pick.version} with one input moved and everything else its own: WACC and CPI by ${Number(DEFAULT_SIZES.wacc) * 100} percentage point in every year, traffic by ${Number(DEFAULT_SIZES.traffic) * 100}% in every year. Nothing is saved. Entered revaluation rates are not moved by CPI.` : hint}
+    />
+  );
+}
+
+
+// ---------------------------------------------------------------- Capex what-if (C31)
+
+/** Keep a what-if as a new version: returns an error message, or null when saved. */
+export type SaveWhatIf = (base: string, edits: CapexEdit[], name: string) => string | null;
+
+const WHATIF_NODES = ["average_price"];
+
+/**
+ * C31: pick a group or project, move it whole years, scale it or remove it; the edits make a temporary scenario run in
+ * the background (never saved unless the user saves it as a version), with the price per passenger against the version.
+ */
+function CapexWhatIf({ results, pick, runMixes, onSaveWhatIf }: MixViewProps & { onSaveWhatIf?: SaveWhatIf | undefined }) {
+  const targets = useMemo(() => capexTargets(results["input:capex"], pick.version), [results, pick.version]);
+  const options = [...targets.groups.map((g) => `Group: ${g}`), ...targets.projects.map((p) => `Project: ${p}`)];
+  const [target, setTarget] = useState("");
+  const chosen = options.includes(target) ? target : (options[0] ?? "");
+  const [shift, setShift] = useState("0");
+  const [scale, setScale] = useState("100");
+  const [remove, setRemove] = useState(false);
+  // Edits belong to the version they were made on; changing version starts afresh.
+  const [held, setHeld] = useState<{ version: string; edits: CapexEdit[] }>({ version: pick.version, edits: [] });
+  const edits = held.version === pick.version ? held.edits : [];
+  const [name, setName] = useState("");
+  const [message, setMessage] = useState<string | null>(null);
+  const add = () => {
+    if (!chosen) return;
+    const [kind, ...rest] = chosen.split(": ");
+    const years = Math.trunc(Number(shift) || 0);
+    const pct = scale.trim() === "" ? "100" : scale.trim();
+    if (!/^\d+(\.\d+)?$/.test(pct)) return setMessage(`Scale "${scale}" is not a percentage`);
+    const factor = new DecimalBase(pct).dividedBy(100).toString();
+    const edit: CapexEdit = { column: kind === "Group" ? "Group" : "Project", name: rest.join(": "), ...(remove ? { remove: true } : { ...(years ? { shiftYears: years } : {}), ...(factor !== "1" ? { scale: factor } : {}) }) };
+    setMessage(null);
+    setHeld({ version: pick.version, edits: [...edits, edit] });
+  };
+  const drop = (i: number) => setHeld({ version: pick.version, edits: edits.filter((_, j) => j !== i) });
+  const live = !noEdits(edits);
+  const runs = useMemo(() => (live ? whatIfRuns(pick.version, edits) : null), [live, pick.version, edits]);
+  const asked = useMixRuns(runMixes, "capex-what-if", runs, WHATIF_NODES);
+  const { data, error } = useMemo(() => {
+    try {
+      return { data: asked.runs ? whatIfData(pick.version, asked.runs.map((r) => r.results)) : null, error: null };
+    } catch (e) {
+      return { data: null, error: e instanceof Error ? e.message : String(e) };
+    }
+  }, [asked.runs, pick.version]);
+  const starts = results.average_price ? periodStarts({ ...results.average_price, rows: results.average_price.rows.filter((r) => r.Version === pick.version) }).map((p) => p.at) : [];
+  const shown = data ? (data.change.filter((c) => starts.includes(c.fy)).length ? data.change.filter((c) => starts.includes(c.fy)) : data.change) : [];
+  const decorate = useMemo<Decorate>(() => (option) => {
+    const series = seriesList(option).map((s) => (s.name === WHAT_IF ? { ...s, itemStyle: { color: SERIES.teal }, lineStyle: { color: SERIES.teal, width: 2 } } : { ...s, itemStyle: { color: OTHER_COLOUR }, lineStyle: { color: OTHER_COLOUR, width: 2, type: [8, 4] } }));
+    return { ...option, series, yAxis: { ...(option.yAxis as object), scale: true } } as Option;
+  }, []);
+  const save = () => {
+    if (!onSaveWhatIf) return;
+    const wanted = name.trim() || `${pick.version} what-if`;
+    const err = onSaveWhatIf(pick.version, edits, wanted);
+    if (err) setMessage(err);
+    else {
+      setMessage(`Saved as version "${wanted}".`);
+      setHeld({ version: pick.version, edits: [] });
+      setName("");
+    }
+  };
+  const extra = (
+    <>
+      {data && (
+        <div className="table-wrap">
+          <table className="numbers">
+            <thead><tr><th>$ per passenger</th>{shown.map((c) => <th key={c.fy}>{c.fy}</th>)}</tr></thead>
+            <tbody><tr><td>What-if less {pick.version}</td>{shown.map((c) => <td key={c.fy} className="num">{effectText(c.value)}</td>)}</tr></tbody>
+          </table>
+        </div>
+      )}
+      {edits.length > 0 && (
+        <ul className="what-if-edits" aria-label="What-if changes">
+          {edits.map((e, i) => <li key={i}>{e.column} {capexEditLabel(e)} <button className="link" aria-label={`Undo ${capexEditLabel(e)}`} onClick={() => drop(i)}>✕</button></li>)}
+        </ul>
+      )}
+      {edits.length > 0 && (
+        <div className="row">
+          {onSaveWhatIf && (
+            <>
+              <label>New version <input value={name} placeholder={`${pick.version} what-if`} onChange={(e) => setName(e.target.value)} /></label>
+              <button onClick={save} disabled={!live}>Save as version</button>
+            </>
+          )}
+          <button onClick={() => { setHeld({ version: pick.version, edits: [] }); setMessage(null); }}>Discard</button>
+        </div>
+      )}
+      {message && <p className="hint">{message}</p>}
+    </>
+  );
+  const hint = !runMixes ? "Mixed runs are not available here." : !options.length ? `${pick.version} has no capex projects.` : !live ? "Pick a group or project, move it, scale it or remove it, and press Add." : asked.busy ? "Running the model twice in the background…" : "";
+  return (
+    <ViewCard
+      title="Capex what-if"
+      controls={
+        <>
+          <Pick label="Group or project" value={chosen} options={options} onChange={setTarget} />
+          <label>Move years <input type="number" step={1} value={shift} disabled={remove} onChange={(e) => setShift(e.target.value)} style={{ width: "4em" }} /></label>
+          <label>Scale % <input type="number" min={0} value={scale} disabled={remove} onChange={(e) => setScale(e.target.value)} style={{ width: "5em" }} /></label>
+          <label><input type="checkbox" checked={remove} onChange={(e) => setRemove(e.target.checked)} /> Remove</label>
+          <button onClick={add} disabled={!chosen}>Add</button>
+        </>
+      }
+      data={live ? (data?.lines ?? null) : null}
+      error={live ? (error ?? asked.error) : null}
+      type="line"
+      unit={data ? `$ per passenger · ${pick.version} dashed grey, the what-if in teal` : undefined}
+      decorate={decorate}
+      fold={false}
+      extra={extra}
+      note={data ? `The what-if re-prices ${pick.version} with only these capex changes. It is not saved unless you save it as a version. Capex paid for by landing charges moves landing prices, not the price per passenger.` : hint}
+    />
+  );
+}
+
+// ---------------------------------------------------------------- Price effect per capex project (C32)
+
+/**
+ * C32 drawing: ranked horizontal bars, largest effect on top, rises in teal, falls in ochre, the interaction bar grey,
+ * signed $ labels.
+ */
+export const rankedEffectDecorate: Decorate = (option, data) => {
+  const values = [...(data.series[0]?.values ?? [])].reverse();
+  const names = [...data.categories].reverse();
+  return {
+    ...option,
+    series: [{
+      name: data.series[0]?.name ?? "",
+      type: "bar",
+      barMaxWidth: 28,
+      data: values.map((v, i) => ({ value: v === null ? null : Number(v), itemStyle: { color: names[i] === INTERACTION ? OTHER_COLOUR : Number(v) < 0 ? SERIES.ochre : SERIES.teal } })),
+      label: { show: true, position: "right", color: DARK, formatter: (p: { value: number | null }) => (p.value === null ? "" : signedDollars(p.value)) },
+    }],
+    legend: { show: false },
+    tooltip: { trigger: "item", formatter: (p: { name?: string; value?: number }) => `${escapeHtml(p.name ?? "")}: ${signedDollars(Number(p.value ?? 0))} per passenger` },
+    xAxis: { type: "value", axisLabel: { formatter: (v: number) => signedDollars(v) }, splitLine: { lineStyle: { color: BACKGROUND_GREYS[1] } } },
+    yAxis: { type: "category", data: names, axisLabel: { interval: 0, width: 220, overflow: "truncate" } },
+    grid: { ...((option as { grid?: object }).grid ?? {}), containLabel: true },
+    dataZoom: [],
+  } as Option;
+};
+
+const EFFECT_NODES = ["average_price"];
+
+/** C32: the price per passenger each capex group or project adds, ranked, from background runs without each one. */
+function CapexEffect({ results, pick, runMixes }: MixViewProps) {
+  const [level, setLevel] = useState<EffectLevel>("Group");
+  const targets = useMemo(() => capexTargets(results["input:capex"], pick.version), [results, pick.version]);
+  const names = level === "Group" ? targets.groups : targets.projects;
+  const own = results.average_price ? { ...results.average_price, rows: results.average_price.rows.filter((r) => r.Version === pick.version) } : null;
+  const years = own ? distinctValues(own, "FY") : [];
+  const starts = own ? periodStarts(own).map((p) => p.at).filter((s) => years.includes(s)) : [];
+  const [year, setYear] = useState("");
+  const fy = years.includes(year) ? year : (starts[0] ?? years[0] ?? "");
+  const [stopped, setStopped] = useState<string | null>(null);
+  const key = `${pick.version}|${level}`;
+  const off = stopped === key;
+  const mixes = useMemo(() => (off || !names.length ? null : effectRuns(pick.version, level, names)), [off, pick.version, level, names]);
+  const asked = useMixRuns(runMixes, "capex-effect", mixes, EFFECT_NODES);
+  const built = useMemo(() => {
+    try {
+      const e = asked.runs ? capexEffects(pick.version, names, asked.runs.map((r) => r.results)) : null;
+      return { e, data: e && fy ? rankedEffects(e, fy) : null, error: null };
+    } catch (err) {
+      return { e: null, data: null, error: err instanceof Error ? err.message : String(err) };
+    }
+  }, [asked.runs, pick.version, names, fy]);
+  const stop = () => {
+    setStopped(key);
+    if (runMixes) void runMixes("capex-effect", [], []);
+  };
+  const cols = starts.length ? starts : years;
+  const e = built.e;
+  const order = built.data ? built.data.categories.filter((c) => c !== INTERACTION) : [];
+  const at = (values: string[], fyCol: string) => (e ? (values[e.years.indexOf(fyCol)] ?? null) : null);
+  const extra = e && (
+    <div className="table-wrap">
+      <table className="numbers">
+        <thead><tr><th>$ per passenger, from</th>{cols.map((c) => <th key={c}>{c}</th>)}</tr></thead>
+        <tbody>
+          {order.map((n) => {
+            const it = e.items.find((x) => x.name === n)!;
+            return <tr key={n}><td>{n}</td>{cols.map((c) => <td key={c} className="num">{effectText(at(it.values, c))}</td>)}</tr>;
+          })}
+          <tr><td>{INTERACTION}</td>{cols.map((c) => <td key={c} className="num">{effectText(at(e.interaction, c))}</td>)}</tr>
+          <tr><th>Whole plan</th>{cols.map((c) => <th key={c} className="num">{effectText(at(e.total, c))}</th>)}</tr>
+        </tbody>
+      </table>
+    </div>
+  );
+  const runsText = `${names.length + 2} runs`;
+  const hint = !runMixes ? "Mixed runs are not available here." : !names.length ? `${pick.version} has no capex projects.` : off ? "Stopped. Press Run to calculate the price effects." : asked.busy ? `Running the model ${runsText} in the background…` : "";
+  return (
+    <ViewCard
+      title="Price effect of each capex project"
+      controls={
+        <>
+          <Pick label="Level" value={level} options={["Group", "Project"]} onChange={(v) => setLevel(v as EffectLevel)} />
+          <Pick label="Year" value={fy} options={years} onChange={setYear} />
+          {runMixes && names.length > 0 && (off ? <button onClick={() => setStopped(null)}>Run</button> : asked.busy ? <button onClick={stop}>Stop</button> : null)}
+        </>
+      }
+      data={built.data}
+      error={built.error ?? asked.error}
+      type="bar"
+      unit={built.data ? `$ per passenger added in ${fy} · ${pick.version}` : undefined}
+      decorate={rankedEffectDecorate}
+      fold={false}
+      x={level}
+      height={Math.max(300, 28 * (built.data?.categories.length ?? 0) + 80)}
+      extra={extra}
+      note={built.data ? `Each bar is ${pick.version}'s price per passenger less the same version with that ${level.toLowerCase()}'s capex removed. Interaction is what the bars do not add up to against removing the whole plan at once. Nothing is saved. Capex paid for by landing charges moves landing prices, not the price per passenger.` : hint}
+    />
+  );
+}
+
+// ---------------------------------------------------------------- Prices with and without the capital plan (C33)
+
+/** C33: the chosen version's average price per passenger with its capital plan and with the whole plan removed. */
+function WithoutPlan({ results, pick, runMixes }: MixViewProps) {
+  const edits = useMemo(() => wholePlanEdits(results["input:capex"], pick.version), [results, pick.version]);
+  const runs = useMemo(() => (edits.length ? withoutPlanRuns(pick.version, edits) : null), [edits, pick.version]);
+  const asked = useMixRuns(runMixes, "without-plan", runs, WHATIF_NODES);
+  const { data, error } = useMemo(() => {
+    try {
+      return { data: asked.runs ? withoutPlanData(pick.version, asked.runs.map((r) => r.results)) : null, error: null };
+    } catch (e) {
+      return { data: null, error: e instanceof Error ? e.message : String(e) };
+    }
+  }, [asked.runs, pick.version]);
+  const starts = results.average_price ? periodStarts({ ...results.average_price, rows: results.average_price.rows.filter((r) => r.Version === pick.version) }).map((p) => p.at) : [];
+  const at = (fy: string) => data?.lines.categories.indexOf(fy) ?? -1;
+  const cols = data ? (data.added.some((c) => starts.includes(c.fy)) ? starts.filter((s) => at(s) >= 0) : data.lines.categories) : [];
+  const decorate = useMemo<Decorate>(() => (option) => {
+    const series = seriesList(option).map((s) => (s.name === WITHOUT_PLAN ? { ...s, itemStyle: { color: OTHER_COLOUR }, lineStyle: { color: OTHER_COLOUR, width: 2, type: [8, 4] } } : { ...s, itemStyle: { color: SERIES.teal }, lineStyle: { color: SERIES.teal, width: 2 } }));
+    return { ...option, series, yAxis: { ...(option.yAxis as object), scale: true } } as Option;
+  }, []);
+  const cell = (row: number, fy: string) => data?.lines.series[row]?.values[at(fy)] ?? null;
+  const extra = data && (
+    <div className="table-wrap">
+      <table className="numbers">
+        <thead><tr><th>$ per passenger, from</th>{cols.map((c) => <th key={c}>{c}</th>)}</tr></thead>
+        <tbody>
+          <tr><td>With the plan ({pick.version})</td>{cols.map((c) => <td key={c} className="num">{dollarText(cell(0, c))}</td>)}</tr>
+          <tr><td>{WITHOUT_PLAN}</td>{cols.map((c) => <td key={c} className="num">{dollarText(cell(1, c))}</td>)}</tr>
+          <tr><th>The plan adds</th>{cols.map((c) => <th key={c} className="num">{effectText(data.added.find((a) => a.fy === c)?.value ?? null)}</th>)}</tr>
+        </tbody>
+      </table>
+    </div>
+  );
+  const hint = !runMixes ? "Mixed runs are not available here." : !edits.length ? `${pick.version} has no capex projects.` : asked.busy ? "Running the model twice in the background…" : "";
+  return (
+    <ViewCard
+      title="Prices with and without the capital plan"
+      data={data?.lines ?? null}
+      error={error ?? asked.error}
+      type="line"
+      unit={data ? `$ per passenger · ${pick.version} in teal, without its capital plan dashed grey` : undefined}
+      decorate={decorate}
+      fold={false}
+      extra={extra}
+      note={data ? `The dashed line re-prices ${pick.version} with every capex project removed and everything else unchanged, so the gap is what the capital plan adds. Assets already in the base stay. Nothing is saved. Capex paid for by landing charges moves landing prices, not the price per passenger.` : hint}
+    />
+  );
+}
+
 // ---------------------------------------------------------------- Required revenue
 
 /** Run a pure view builder safely: a missing node or column shows a message instead of breaking the page. */
@@ -502,6 +855,45 @@ function RequiredRevenue({ results, pick }: { results: Results; pick: VersionPic
       decorate={decorate}
       fold={false}
       note="The bars add up to the revenue requirement line in every year. Priced end points are those a charge recovers."
+    />
+  );
+}
+
+// ---------------------------------------------------------------- Revenue billed and cash figures (#62)
+
+/** Revenue billed by charge: price x volume for each charge, stacked, in the chosen version. */
+function RevenueBilled({ results, pick }: { results: Results; pick: VersionPick }) {
+  const spec = useMemo(() => revenueBilledSpec(pick), [pick]);
+  const { data, error } = useAggregate(results.prices, spec);
+  return (
+    <ViewCard
+      title="Revenue billed by charge"
+      data={data}
+      error={error}
+      type="stacked"
+      unit={`$000 · ${pick.version} · nominal`}
+      fold={false}
+      note="What the charges bill airlines each year: price times volume, every charge. Over a pricing period it recovers the revenue requirement in present value, not year by year."
+    />
+  );
+}
+
+/** Cash figures for the airport's own funding model: cash in and out of the priced business, and the net before financing. */
+function CashFigures({ results, pick }: { results: Results; pick: VersionPick }) {
+  const table = results.cash_figures;
+  const { data, error } = useBuilt(() => (table ? cashFiguresData(table, pick) : null), [table, pick]);
+  const decorate = useMemo(() => withLines([{ name: CASH_NET, colour: DARK }]), []);
+  return (
+    <ViewCard
+      title="Cash figures for the funding model"
+      data={data}
+      error={error}
+      type="stacked"
+      unit={`$000 · ${pick.version} · nominal · priced end points · cash out below zero`}
+      decorate={decorate}
+      fold={false}
+      extra={table && <div className="actions"><button onClick={() => download("cash figures, all versions.csv", cashFiguresCsv(table))}>Export cash figures, all versions (CSV)</button></div>}
+      note="Revenue billed, other revenue, opex, capex in the year it is spent and the tax allowance, for the priced (aeronautical) business. Funding and debt (borrowing, gearing, interest cover) are assessed outside aeroprice: use these figures in the airport's own funding model."
     />
   );
 }
@@ -1320,8 +1712,57 @@ function AllocationStep({ results, pick, which }: { results: Results; pick: Vers
   return which === "split" ? <PoolSplit {...props} /> : which === "share" ? <PoolPricedShare {...props} /> : <PoolCarries {...props} />;
 }
 
+const LIGHT_WORD: Record<string, string> = { green: "Aligned", amber: "Explain", red: "Differs", grey: "Info" };
+
+/** The Checks step (UI-CHECKS-001): ComCom checks and the return confirmation per period, with a light and a link each. */
+function ComcomChecks({ results, pick, go }: { results: Results; pick: VersionPick; go?: ((tab: string) => void) | undefined }) {
+  const periods = useMemo(() => checksFor(results.comcom_checks, results.confirmation, pick.version), [results.comcom_checks, results.confirmation, pick.version]);
+  const open = (to: CheckLink) => {
+    if (!go) return;
+    if ("dataset" in to) return go(`ds:${to.dataset}`);
+    go("settings");
+    setTimeout(() => {
+      const el = typeof document === "undefined" ? null : document.getElementById(settingFieldId(to.setting));
+      el?.scrollIntoView({ block: "center" });
+      el?.querySelector<HTMLElement>("input, select")?.focus();
+    }, 50);
+  };
+  if (!periods.length) return <p className="hint">No checks for {pick.version}: checks are run for priced versions only.</p>;
+  const csv = () => {
+    const head = ["Period", "Check", "Topic", "ComCom expects", "Model uses", "Status", "Why", "Set by"];
+    const q = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+    const lines = periods.flatMap((p) => p.rows.map((r) => [p.period, r.check, r.topic, r.expects, r.uses, r.status, r.why ?? "", r.setBy.map((s) => s.label).join("; ")].map(q).join(",")));
+    download(`ComCom checks ${pick.version}.csv`, [head.join(","), ...lines].join("\n"));
+  };
+  return (
+    <section className="panel checks">
+      <p className="hint">How {pick.version}'s treatments line up with the Commerce Commission's price-setting disclosure (ID pricing template, schedules 18 and 19), and proof that the prices earn the allowed return. Green is aligned, amber is allowed but needs explaining in the template's Commentary, red differs, grey is for the record.</p>
+      {periods.map((p) => (
+        <div key={p.period}>
+          <h3>{p.period} <span className="badge">{checksSummary(p.rows)}</span></h3>
+          <table className="numbers checks-table">
+            <thead><tr><th>Status</th><th>Check</th><th>ComCom expects</th><th>Model uses</th><th>Set by</th></tr></thead>
+            <tbody>
+              {p.rows.map((r) => (
+                <tr key={r.check}>
+                  <td><span className={`light ${r.light}`} aria-hidden="true" /> {LIGHT_WORD[r.light]}</td>
+                  <td><strong>{r.topic}</strong> <span className="badge">{r.check}</span>{r.why && <div className="why">{r.why}</div>}</td>
+                  <td>{r.expects}</td>
+                  <td>{r.uses}</td>
+                  <td>{r.setBy.map((s) => <button key={s.label} className="link" disabled={!go} onClick={() => open(s.opens)}>{s.label}</button>)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ))}
+      <div className="row"><span className="spacer" /><button onClick={csv}>Export CSV</button></div>
+    </section>
+  );
+}
+
 /** A story step's ready-made view, by name (UI-STORY-001). */
-export function StoryView({ name, results, pick, runMixes, versioned = [] }: { name: ViewName; results: Results; pick: VersionPick; runMixes?: RunMixes | undefined; versioned?: string[] }) {
+export function StoryView({ name, results, pick, runMixes, versioned = [], onSaveWhatIf, go }: { name: ViewName; results: Results; pick: VersionPick; runMixes?: RunMixes | undefined; versioned?: string[]; onSaveWhatIf?: SaveWhatIf | undefined; go?: ((tab: string) => void) | undefined }) {
   const p = { results, pick };
   switch (name) {
     case "trafficChange": return <TrafficChange {...p} />;
@@ -1339,6 +1780,8 @@ export function StoryView({ name, results, pick, runMixes, versioned = [] }: { n
     case "poolPricedShare": return <AllocationStep {...p} which="share" />;
     case "poolCarries": return <AllocationStep {...p} which="carries" />;
     case "requiredRevenue": return <RequiredRevenue {...p} />;
+    case "revenueBilled": return <RevenueBilled {...p} />;
+    case "cashFigures": return <CashFigures {...p} />;
     case "parameters": {
       const table = results["input:parameters"];
       return table ? <ParametersView table={table} node="input:parameters" /> : <p className="hint">No parameters in this model.</p>;
@@ -1348,5 +1791,10 @@ export function StoryView({ name, results, pick, runMixes, versioned = [] }: { n
     case "pricesInYear": return <PricesInYear {...p} />;
     case "scenarioComparison": return <ScenarioComparison {...p} />;
     case "priceBridge": return <PriceBridge {...p} runMixes={runMixes} versioned={versioned} />;
+    case "sensitivity": return <Sensitivity {...p} runMixes={runMixes} versioned={versioned} />;
+    case "withoutPlan": return <WithoutPlan {...p} runMixes={runMixes} versioned={versioned} />;
+    case "capexEffect": return <CapexEffect {...p} runMixes={runMixes} versioned={versioned} />;
+    case "capexWhatIf": return <CapexWhatIf {...p} runMixes={runMixes} versioned={versioned} onSaveWhatIf={onSaveWhatIf} />;
+    case "comcomChecks": return <ComcomChecks {...p} go={go} />;
   }
 }

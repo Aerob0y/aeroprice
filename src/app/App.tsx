@@ -12,6 +12,7 @@ import { defaultSpec, Explorer } from "./components/Explorer.js";
 import { ParametersView } from "./components/ParametersView.js";
 import { useVersionBar } from "./components/Views.js";
 import { FlowGuide } from "./components/FlowGuide.js";
+import { settingFieldId } from "./checks.js";
 import { OverviewPage, StoryPage, topicNumber, type StoryContext } from "./components/Story.js";
 import { versionedDatasets } from "../graphing/bridge.js";
 import { BUNDLED_AIRPORTS, bundledAppState, bundledResults, southlakeAppState, southlakeCsvUrls, templateXlsxUrl } from "./southlake.js";
@@ -19,6 +20,8 @@ import { exploreDatasets, isDecision, parseStoryTab, storyTab, topicOf, TOPICS, 
 import { fileMenuItems, LANDING_DEMOS, landingOffer, opensOnLanding, type FileAction } from "./fileMenu.js";
 import type { BundledAirport } from "./southlake.js";
 import { useEngine } from "./useEngine.js";
+import { saveWhatIfEdits } from "./capexWhatIf.js";
+import { capexEditLabel } from "../contracts/run.js";
 import { nodeTitle } from "./names.js";
 import { browserStore, canReload, pickWithHandles, recentLabel, recentRecord, reloadFiles, type RecentFiles } from "./recentFile.js";
 
@@ -109,6 +112,21 @@ export function App() {
     results, pick, runMixes, versioned, yearEndMonth, sourceNote, cpi: result?.results[CPI_NODE],
     onExplore: (s) => { setSpecs((x) => ({ ...x, [s.node]: s })); open(`ds:${s.node}`); },
     onSave: (s) => { apply({ kind: "saveChart", chart: s }); setNotice(`Added "${s.title}" to Key charts.`); },
+    // A capex what-if kept as a new version, child of the one it came from (UI-CAPEX-WHATIF-002): one step, so one undo.
+    onSaveWhatIf: (base, edits, name) => {
+      try {
+        const description = `Capex what-if on ${base}: ${edits.map((e) => capexEditLabel(e)).join("; ")}`;
+        const steps = saveWhatIfEdits(state, model, base, edits, name, description);
+        const at = new Date().toISOString();
+        const next = steps.reduce((s, e) => applyEdit(s, e, at), state);
+        setHistory((h) => [...h.slice(-49), next]);
+        setNotice(`Saved the capex what-if as version "${name}".`);
+        return null;
+      } catch (err) {
+        return err instanceof Error ? err.message : String(err);
+      }
+    },
+    go: (t) => open(t as Tab),
   };
   const stepRow = (id: TopicId, mode: "guided" | "explore") => {
     const t = TOPICS.find((x) => x.id === id)!;
@@ -375,13 +393,13 @@ function TemplatesDialog(props: { onClose: () => void }) {
 function SettingsTab(props: { state: AppState; apply: (e: Edit) => void }) {
   const s = props.state.settings;
   const num = (key: string, label: string, min: number, max: number) => (
-    <label key={key}>
+    <label key={key} id={settingFieldId(key)}>
       {label}
       <input type="number" min={min} max={max} value={Number(s[key] ?? "")} onChange={(e) => e.target.value && props.apply({ kind: "setSetting", key, value: Number(e.target.value) })} />
     </label>
   );
   const pick = (key: string, label: string, options: [string, string][]) => (
-    <label key={key}>
+    <label key={key} id={settingFieldId(key)}>
       {label}
       <select value={String(s[key] ?? "")} onChange={(e) => props.apply({ kind: "setSetting", key, value: e.target.value })}>
         {options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
@@ -390,7 +408,7 @@ function SettingsTab(props: { state: AppState; apply: (e: Edit) => void }) {
   );
   // Earlier treatments (CALC-SPLIT-001): what was done before, e.g. "mid-year to FY2032", so a model can show the change.
   const earlier = (key: string, example: string) => (
-    <label key={`${key}Earlier`} className="earlier" title="Leave blank when every year uses the setting above. Earliest first; separate several with ;">
+    <label key={`${key}Earlier`} id={settingFieldId(`${key}Earlier`)} className="earlier" title="Leave blank when every year uses the setting above. Earliest first; separate several with ;">
       Earlier, if different (e.g. {example})
       <input type="text" defaultValue={String(s[`${key}Earlier`] ?? "")} onBlur={(e) => props.apply({ kind: "setSetting", key: `${key}Earlier`, value: e.target.value.trim() })} />
     </label>
@@ -466,6 +484,7 @@ function describe(e: Edit): string {
     case "setMarking": return `Changed columns or hierarchies of ${e.dataset}`;
     case "setCell": return `${e.dataset}: row ${e.row + 1}, column ${e.col + 1} set to "${e.value}"`;
     case "addRow": return `${e.dataset}: added a row`;
+    case "addRows": return `${e.dataset}: added ${e.rows.length} row${e.rows.length === 1 ? "" : "s"}`;
     case "deleteRow": return `${e.dataset}: deleted row ${e.row + 1}`;
     case "setSetting": return `Setting ${e.key} = ${String(e.value)}`;
     case "setScenario": return `Set pricing scenario for ${e.version}`;

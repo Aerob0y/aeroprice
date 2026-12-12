@@ -106,8 +106,8 @@ export const FLOW_BOXES: readonly FlowBox[] = [
     detail: "All aeronautical revenue divided by passengers: the simplest way to see what airlines pay." },
   { id: "build_up", stage: "results", row: 3, label: "What's in the price", sub: "Price by block", nodes: ["price_build_up"], opens: { topic: "prices", step: 3 },
     detail: "Each price split into the building blocks it pays for: how much is opex, depreciation, return and tax." },
-  { id: "checks", stage: "results", row: 4, label: "Checks", sub: "Return confirmed", nodes: ["confirmation", "horizon_checks", "residual_rab"], opens: { dataset: "confirmation" },
-    detail: "Proof that the prices earn exactly the allowed return over each period, and warnings where the forecast horizon falls short." },
+  { id: "checks", stage: "results", row: 4, label: "Checks", sub: "Return and ComCom", nodes: ["confirmation", "comcom_checks", "horizon_checks", "residual_rab"], opens: { topic: "prices", step: 7 },
+    detail: "Proof that the prices earn exactly the allowed return over each period, how the model's treatments line up with ComCom's disclosure checks, and warnings where the forecast horizon falls short." },
 
   { id: "options", stage: "results", row: 5, label: "Options compared", sub: "Versions side by side", nodes: ["comparison"], opens: { topic: "options", step: 1 },
     detail: "Each version's prices and revenue against its base: what a different plan, forecast or rate does to what airlines pay." },
