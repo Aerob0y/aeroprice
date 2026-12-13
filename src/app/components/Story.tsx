@@ -15,6 +15,7 @@ import { DecisionSummary } from "./DecisionSummary.js";
 import type { PricingOf } from "../../graphing/decisionSummary.js";
 import { StoryView, type SaveWhatIf } from "./Views.js";
 import type { UseWacc } from "./WaccCalculator.js";
+import { stepAnswer } from "../answers.js";
 
 type Results = Readonly<Record<string, Table>>;
 
@@ -71,6 +72,12 @@ function StepChartView({ chart, ctx, title }: { chart: StepChart; ctx: StoryCont
   return <StoryView key={chart.name} name={chart.name} results={ctx.results} pick={ctx.pick} runMixes={ctx.runMixes} versioned={ctx.versioned} onSaveWhatIf={ctx.onSaveWhatIf} onUseWacc={ctx.onUseWacc} yearEndMonth={ctx.yearEndMonth} go={ctx.go} />;
 }
 
+/** The one-line answer under a step's question (UI-STORY-010), when the results give one. */
+function Answer({ chart, ctx }: { chart: StepChart; ctx: StoryContext }) {
+  const text = useMemo(() => stepAnswer(chart, ctx.results, ctx.pick), [chart, ctx.results, ctx.pick]);
+  return text ? <p className="story-answer">{text}</p> : null;
+}
+
 /** One story tab: the chart picker, the step's question and chart, Back and Next (which cross into the next tab). */
 export function StoryPage(props: { topic: TopicId; step: number; ctx: StoryContext; go: (tab: string) => void; nav: ReactNode }) {
   const t = topic(props.topic);
@@ -82,6 +89,7 @@ export function StoryPage(props: { topic: TopicId; step: number; ctx: StoryConte
     <div className="story">
       {props.nav}
       <h2 className="story-question"><Glossed text={s.question} />{isDecision(s) && <span className="badge-decision">Decision</span>}</h2>
+      <Answer chart={s.chart} ctx={props.ctx} />
       <StepChartView chart={s.chart} ctx={props.ctx} title={s.short} />
       <div className="row story-next">
         {back ? <button className="link" onClick={() => props.go(storyTab(back.topic, back.step))}>← {label(back)}</button> : <span />}
@@ -107,6 +115,7 @@ export function OverviewPage(props: { ctx: StoryContext; go: (tab: string) => vo
               <span className="spacer" />
               <button className="link" onClick={() => props.go(storyTab(o.topic, o.step))}>See the {topic(o.topic).name} story →</button>
             </div>
+            <Answer chart={s.chart} ctx={props.ctx} />
             <StepChartView chart={s.chart} ctx={props.ctx} title={s.short} />
           </section>
         );
