@@ -343,6 +343,16 @@ button.brand { border: none; background: none; padding: 0; font-size: 16px; }
 .checks-table td:first-child { white-space: nowrap; }
 .checks-table .why { color: var(--ink-2); font-size: 13px; margin-top: 2px; }
 .checks-table button.link { display: block; text-align: left; }
+/* Questions on a chart (UI-QLOG-001) */
+.questions { margin: 12px 0; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; background: var(--card); }
+.questions summary { cursor: pointer; font-weight: 600; }
+.q-list { padding-left: 20px; }
+.q-list li { margin: 8px 0; }
+.q-list p { margin: 2px 0; white-space: pre-wrap; }
+.q-answer { margin-left: 12px; padding-left: 8px; border-left: 2px solid var(--line); }
+.q-form textarea { width: 100%; box-sizing: border-box; font: inherit; }
+.q-form .row { gap: 8px; align-items: center; }
+.q-answer button.link { margin-right: 12px; }
 .light { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; }
 .light.green { background: var(--good); }
 .light.amber { background: #D99A2B; }

@@ -12,6 +12,7 @@
  */
 import DecimalBase from "decimal.js";
 import type { ChartSpec } from "../contracts/chart.js";
+import type { Question } from "../contracts/questions.js";
 import type { Cell, Table } from "../contracts/table.js";
 
 /** Sums of rows added up in a share file: wide enough that a sum of model decimals is exact. */
@@ -73,6 +74,8 @@ export interface SharePayload {
   tables: Table[];
   /** Saved charts that can be drawn from the tables in the file (airline view only). */
   charts: ChartSpec[];
+  /** Questions on charts and their answers, when the airport chose to send its log (STO-QLOG-002). */
+  questions?: Question[];
 }
 
 export interface ShareRequest {
@@ -82,6 +85,9 @@ export interface ShareRequest {
   versions: string[];
   engineVersion: string;
   createdAt: string;
+  /** The question log to send with the file (STO-QLOG-002); left out when empty. */
+  questions?: Question[];
+
   /** Charts chosen to go with an airline view. */
   charts?: ChartSpec[];
   /** Keep asset lines (not only classes) in an airline view. */
@@ -163,6 +169,7 @@ export function buildShare(results: Record<string, Table>, req: ShareRequest): {
       createdAt: req.createdAt,
       tables: [...tables.values()],
       charts,
+      ...(req.questions?.length ? { questions: req.questions.map((q) => ({ ...q })) } : {}),
     },
     leftOut,
   };
