@@ -9,6 +9,7 @@ import { AppState, applyEdit, emptyState, openAppState, toModelState, type Edit 
 import { CPI_NODE, fromAddress, toAddress } from "../graphing/options.js";
 import { saveAero } from "../storage/aero.js";
 import { DataTab } from "./components/DataTab.js";
+import { ExcelDialog } from "./components/ExcelDialog.js";
 import { Sandbox } from "./components/Sandbox.js";
 import { emptyDraft, type SandboxDraft } from "./sandboxDraft.js";
 import { defaultSpec, Explorer } from "./components/Explorer.js";
@@ -68,7 +69,7 @@ export function App() {
   }, [tab, loaded]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<"save" | "open" | "templates" | "openShare" | `share:${Audience}` | null>(null);
+  const [dialog, setDialog] = useState<"save" | "open" | "templates" | "excel" | "openShare" | `share:${Audience}` | null>(null);
   const [openFile, setOpenFile] = useState<File | null>(null);
 
   // Keyed on what the model is built from, so keeping a signing key (STO-SIGNKEY-001) does not recalculate.
@@ -271,6 +272,7 @@ export function App() {
       {dialog === "save" && <SaveDialog state={state} onClose={() => setDialog(null)} />}
       {dialog === "open" && <OpenDialog initialFile={openFile} onClose={() => { setDialog(null); setOpenFile(null); }} onLoad={(s, note) => { setDialog(null); setOpenFile(null); load(s, openingTab("open"), note); }} />}
       {dialog === "templates" && <TemplatesDialog onClose={() => setDialog(null)} />}
+      {dialog === "excel" && <ExcelDialog results={results} pick={pick} model={state.name} engineVersion={ENGINE_VERSION} onClose={() => setDialog(null)} />}
       {dialog?.startsWith("share:") && (
         <ShareDialog audience={dialog.slice(6) as Audience} airport={state.name} results={results} versionsTable={model.datasets.versions} charts={shareableCharts(state.charts)} engineVersion={ENGINE_VERSION}
           makeModel={(versions, charts, name) => reviewerModel(state, model.datasets.versions, versions, charts, name)}

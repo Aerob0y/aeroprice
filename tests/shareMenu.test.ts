@@ -32,11 +32,11 @@ const chart: ChartSpec = { id: "k1", title: "Revenue requirement", node: "buildi
 const createdAt = "2026-12-13T09:00:00Z";
 
 describe("making share files from the Data menu (covers UI-SHARE-001)", () => {
-  it("offers the share items after Save, enabled once a model is loaded", () => {
+  it("offers the share items after Save and the Excel export, enabled once a model is loaded", () => {
     const items = dataMenuItems(true);
     const share = items.filter((i) => i.group === "share");
     expect(share.map((i) => i.label)).toEqual(["Share with an airline…", "Published prices file…", "Reviewer file (read-only)…", "Open a share file…"]);
-    expect(items.indexOf(share[0]!)).toBe(items.findIndex((i) => i.action.kind === "save") + 1);
+    expect(items.indexOf(share[0]!)).toBe(items.findIndex((i) => i.action.kind === "excel") + 1);
     expect(share.every((i) => !i.disabled)).toBe(true);
   });
 

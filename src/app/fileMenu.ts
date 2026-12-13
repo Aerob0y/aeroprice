@@ -13,6 +13,7 @@ export type FileAction =
   | { kind: "save" }
   | { kind: "demo"; id: BundledAirport }
   | { kind: "templates" }
+  | { kind: "excel" }
   | { kind: "share"; audience: Audience }
   | { kind: "openShare" }
   | { kind: "go"; tab: "data" | "settings" | "audit" };
@@ -26,7 +27,7 @@ export interface FileMenuItem {
 }
 
 /**
- * The Data menu on the top bar (UI-004), in the order shown: the file choices, the share files (UI-SHARE-001), the
+ * The Data menu on the top bar (UI-004), in the order shown: the file choices (with the Excel export, UI-XLSX-001), the share files (UI-SHARE-001), the
  * demonstration models, templates, then the Input data, Settings and Audit pages. Save, making a share file and the
  * pages need a model; opening a share file does not.
  */
@@ -37,6 +38,7 @@ export function dataMenuItems(modelLoaded: boolean, readOnly = false): FileMenuI
     { label: "New empty model", action: { kind: "new" }, group: "file" },
     { label: "Open saved model (.aero)…", action: { kind: "open" }, group: "file" },
     { label: "Save as .aero…", action: { kind: "save" }, group: "file", disabled: !editable },
+    { label: "Export results to Excel…", action: { kind: "excel" }, group: "file", disabled: !modelLoaded },
     { label: "Share with an airline…", action: { kind: "share", audience: "airline" }, group: "share", disabled: !editable },
     { label: "Published prices file…", action: { kind: "share", audience: "published" }, group: "share", disabled: !editable },
     { label: "Reviewer file (read-only)…", action: { kind: "share", audience: "reviewer" }, group: "share", disabled: !editable },
