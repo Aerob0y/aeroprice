@@ -276,3 +276,26 @@ export function assetTotalsNode(source: string): CalcNode {
     },
   };
 }
+
+/**
+ * Two `asset_totals` tables added together per Version, FY and End point (CALC-WASH-008): rows of `a` first, then
+ * keys only in `b`; a field blank in both stays blank.
+ */
+export function addAssetTotals(a: Table, b: Table): Table {
+  const sums = new Map<string, Table["rows"][number]>();
+  for (const r of [...a.rows, ...b.rows]) {
+    const key = JSON.stringify([String(r.Version), String(r.FY), String(r["End point"])]);
+    const had = sums.get(key);
+    if (!had) {
+      sums.set(key, { ...r });
+      continue;
+    }
+    for (const f of ASSET_TOTAL_FIELDS) {
+      const x = had[f];
+      const y = r[f];
+      if (y === null || y === undefined) continue;
+      had[f] = x === null || x === undefined ? y : new Decimal(String(x)).plus(String(y)).toString();
+    }
+  }
+  return { ...a, rows: [...sums.values()] };
+}
