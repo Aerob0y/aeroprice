@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ChartData, ChartSpec } from "../../contracts/chart.js";
 import type { Table } from "../../contracts/table.js";
 import { aggregate, drillState, naturalSort, toCsv } from "../../graphing/aggregate.js";
-import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, pricesInYearSpec, yearEndMonthOf, type CapexTiming, capexMovedData, FALL, MOVED_THRESHOLD, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, assetClassSpec, assetClassTable, assetRollData, averagePriceSpec, buildingBlocksData, CASH_NET, cashFiguresCsv, cashFiguresData, revenueBilledSpec, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, capexProjectsData, capexTotalData, labelFits, largestProjectsData, MAJOR_PROJECT, distinctValues, movementsData, PAX_PER_MOVEMENT, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX_REAL, periodCallouts, periodStarts, pricedEndPoints, pricePathSpec, REQUIREMENT, type VersionPick } from "../../graphing/views.js";
+import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, pricesInYearSpec, yearEndMonthOf, type CapexTiming, capexMovedData, FALL, MOVED_THRESHOLD, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, assetClassSpec, assetClassTable, assetRollData, averagePriceSpec, buildingBlocksData, CASH_NET, cashFiguresCsv, cashFiguresData, revenueBilledSpec, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, capexProjectsData, capexTotalData, labelFits, largestProjectsData, MAJOR_PROJECT, distinctValues, movementsData, PAX_PER_MOVEMENT, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX_REAL, periodCallouts, periodStarts, pricedEndPoints, pricePathSpec, REQUIREMENT, type VersionPick, AERO_MEASURES, aeroShareData, chargeCostsSpec, PRICED_PART, assetWaterfallData, pricingPeriodYears } from "../../graphing/views.js";
 import { Chart, OTHER_COLOUR, SERIES_COLOURS } from "./Chart.js";
 import { BACKGROUND_GREYS, INK, SERIES } from "../theme.js";
 import type { RunMix, MixedRun } from "../../contracts/run.js";
@@ -27,6 +27,7 @@ import { capexEffects, effectRuns, INTERACTION, rankedEffects, type EffectLevel 
 import { capexEditLabel, type CapexEdit } from "../../contracts/run.js";
 import { checksFor, checksSummary, settingFieldId, type CheckLink } from "../checks.js";
 import { airlineChanges, airlinePaidSpec, airlineYears } from "../../graphing/airlines.js";
+import { SCHEDULES, scheduleCsv, scheduleFor, type ScheduleId } from "../schedules.js";
 import { comparedVersions, comparisonYears, requirementBridgeData, sideBySide, TOTAL_REVENUE } from "../../graphing/scenarios.js";
 
 type Results = Readonly<Record<string, Table>>;
@@ -1228,13 +1229,59 @@ export function withHidden(names: string[]): Decorate {
 const PRICED_SCOPE = "Priced end points";
 const ALL_ASSETS = "All assets";
 
-/** C15: why the asset base moves: additions and revaluation up, depreciation and disposals down, closing as a line. */
+const OVER_PERIOD = "Over a pricing period";
+const BY_YEAR = "Year by year";
+const ROLL_ALL_YEARS = "All years";
+
+/**
+ * C15: how today's assets and capex become the new asset base. Opens as a waterfall over one pricing period (opening,
+ * additions, revaluation, depreciation, disposals, closing; GRA-AST-003); "Year by year" shows each year's movements.
+ */
 function AssetRoll({ results, pick }: { results: Results; pick: VersionPick }) {
+  const [show, setShow] = useState(OVER_PERIOD);
   const priced = useMemo(() => pricedEndPoints(results.prices), [results.prices]);
   const [scope, setScope] = useState(ALL_ASSETS);
   const isPriced = scope === PRICED_SCOPE;
-  // The totals by end point (a few hundred rows) give the same sums as every asset line, all or priced only.
   const table = results.asset_totals;
+  const periods = useMemo(() => pricingPeriodYears(results.average_price ?? results.prices, pick.version), [results.average_price, results.prices, pick.version]);
+  const allYears = useMemo(() => (table ? distinctValues(table, "FY") : []), [table]);
+  const [period, setPeriod] = useState("");
+  const chosen = periods.find((p) => p.period === period) ?? periods[0];
+  const fys = period === ROLL_ALL_YEARS || !chosen ? allYears : chosen.fys;
+  const built = useBuilt(() => (table && fys.length ? assetWaterfallData(table, pick.version, isPriced ? priced : null, fys) : null), [table, pick.version, isPriced, priced, fys]);
+  const waterfall = useMemo(() => waterfallDecorate(millions, signedMillions), []);
+  const showPick = <Pick label="Show" value={show} options={[OVER_PERIOD, BY_YEAR]} onChange={setShow} />;
+  const scopePick = <Pick label="Assets" value={scope} options={[ALL_ASSETS, PRICED_SCOPE]} onChange={setScope} />;
+  if (show === OVER_PERIOD) {
+    const label = period === ROLL_ALL_YEARS || !chosen ? ROLL_ALL_YEARS : chosen.period;
+    const span = fys.length ? (fys.length === 1 ? fys[0] : `${fys[0]} to ${fys.at(-1)}`) : "";
+    return (
+      <ViewCard
+        title="Asset base over the pricing period"
+        controls={
+          <>
+            {showPick}
+            <Pick label="Period" value={label} options={[...periods.map((p) => p.period), ROLL_ALL_YEARS]} onChange={setPeriod} />
+            {scopePick}
+          </>
+        }
+        data={built.data}
+        error={built.error}
+        type="stacked"
+        x="Step"
+        unit={`$000 · ${pick.version} · ${span} · ${isPriced ? "asset base allocated to priced end points" : "all assets"}`}
+        decorate={waterfall}
+        fold={false}
+        note={`Opening asset base at the start of ${fys[0] ?? "the period"}, plus capex commissioned and revaluation, less depreciation and disposals, to the closing asset base at the end of ${fys.at(-1) ?? "the period"}.${isPriced ? " Allocated shares can change between years; that change is its own step, so the steps add exactly." : ""}`}
+      />
+    );
+  }
+  return <AssetRollByYear table={table} pick={pick} isPriced={isPriced} priced={priced} controls={<>{showPick}{scopePick}</>} />;
+}
+
+/** C15 year by year: additions and revaluation up, depreciation and disposals down, closing as a line. */
+function AssetRollByYear({ table, pick, isPriced, priced, controls }: { table: Table | undefined; pick: VersionPick; isPriced: boolean; priced: string[]; controls: ReactNode }) {
+  // The totals by end point (a few hundred rows) give the same sums as every asset line, all or priced only.
   const { data, error } = useBuilt(() => (table ? assetRollData(table, pick, isPriced ? priced : null) : null), [table, pick, isPriced, priced]);
   const baseClosing = pick.baseline ? `${CLOSING} (${pick.baseline})` : null;
   const ownAxis = data ? needsOwnAxis(data, [OPENING, CLOSING, ...(baseClosing ? [baseClosing] : [])]) : false;
@@ -1248,7 +1295,7 @@ function AssetRoll({ results, pick }: { results: Results; pick: VersionPick }) {
   return (
     <ViewCard
       title="Asset base roll-forward"
-      controls={<Pick label="Assets" value={scope} options={[ALL_ASSETS, PRICED_SCOPE]} onChange={setScope} />}
+      controls={controls}
       data={data}
       error={error}
       type="stacked"
@@ -1414,6 +1461,73 @@ function PoolCarries({ results, pick, fy, years, setFy }: AllocationProps) {
       x="Pool"
       height={Math.max(300, 120 + 48 * (data?.categories.length ?? 0))}
       note="Sorted by opex plus asset value. A pool with no allocator rows keeps its own cost (Southlake: Commercial)."
+    />
+  );
+}
+
+/**
+ * Aeronautical share (#37): two bars per year, the asset base and opex, each split into the share a charge recovers
+ * (in the series colours) and the share no charge recovers (grey), each bar adding to 100%; the tooltip gives the $m.
+ */
+function aeroShareDecorate(amounts: Map<string, string>): Decorate {
+  return (option) => {
+    const measureOf = (n: string) => n.split(" · ")[0]!;
+    const series = seriesList(option)
+      .filter((s) => !(s.silent === true && String(s.name).startsWith("Total")))
+      .map((s) => {
+        const name = String(s.name);
+        const m = Math.max(0, AERO_MEASURES.indexOf(measureOf(name) as (typeof AERO_MEASURES)[number]));
+        const priced = name.endsWith(` · ${PRICED_PART}`);
+        const colour = priced ? SERIES_COLOURS[m % SERIES_COLOURS.length]! : UNPRICED_GREYS[m % UNPRICED_GREYS.length]!;
+        return { ...s, stack: measureOf(name), itemStyle: { ...(s.itemStyle as object), color: colour, opacity: 1 } };
+      })
+      // The priced part always sits at the bottom of its bar, whichever part is larger.
+      .sort((a: Record<string, unknown>, b: Record<string, unknown>) => Number(!String(a.name).endsWith(` · ${PRICED_PART}`)) - Number(!String(b.name).endsWith(` · ${PRICED_PART}`)));
+    const tooltip = {
+      trigger: "item",
+      formatter: (p: { name?: string; seriesName?: string; value?: unknown }) => {
+        const amount = amounts.get(JSON.stringify([p.seriesName ?? "", p.name ?? ""]));
+        const dollars = amount === undefined ? "" : ` · $${(Number(amount) / 1000).toLocaleString("en-NZ", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}m`;
+        return `<b>${escapeHtml(p.seriesName ?? "")}</b>, ${escapeHtml(p.name ?? "")}: ${percent(Number(p.value ?? 0))}${dollars}`;
+      },
+    };
+    return { ...option, series, tooltip, yAxis: { ...(option.yAxis as object), max: 1, axisLabel: { formatter: percent } } } as Option;
+  };
+}
+
+/** Aeronautical share (#37): how much of the asset base and opex a charge recovers, by year. */
+function AeroShare({ results, pick }: { results: Results; pick: VersionPick }) {
+  const table = results.aero_share;
+  const built = useMemo(() => (table ? aeroShareData(table, pick.version) : null), [table, pick.version]);
+  const decorate = useMemo(() => aeroShareDecorate(built?.amounts ?? new Map()), [built]);
+  return (
+    <ViewCard
+      title="How much is aeronautical"
+      data={built && built.categories.length ? built : null}
+      type="stacked"
+      unit={`% of the closing asset base and of opex · ${pick.version} · grey: not recovered by any charge`}
+      decorate={decorate}
+      fold={false}
+      note="Left bar each year: the closing asset base. Right bar: opex. The coloured part reaches end points a charge recovers. Hover a part for its value in $m."
+    />
+  );
+}
+
+/** Which charge carries what (#37): the asset base or opex each charge recovers, by year. */
+function ChargeCosts({ results, pick }: { results: Results; pick: VersionPick }) {
+  const [measure, setMeasure] = useState<string>(AERO_MEASURES[0]);
+  const spec = useMemo(() => chargeCostsSpec(pick, measure), [pick, measure]);
+  const { data, error } = useAggregate(results.charge_costs, spec);
+  return (
+    <ViewCard
+      title={spec.title}
+      controls={<Pick label="Show" value={measure} options={[...AERO_MEASURES]} onChange={setMeasure} />}
+      data={data}
+      error={error}
+      type="stacked"
+      unit={`$000 · ${pick.version} · ${measure === AERO_MEASURES[0] ? "closing value, nominal" : "nominal"}`}
+      fold={false}
+      note="Each charge carries its share of the end point it recovers; charges that share an end point split it by their Share. Costs no charge recovers are left out."
     />
   );
 }
@@ -1848,6 +1962,43 @@ function ComcomChecks({ results, pick, go }: { results: Results; pick: VersionPi
   );
 }
 
+/** The Disclosure step (UI-SCHED-001): ComCom disclosure schedules S18 to S20 for the chosen version, laid out as in the template. */
+function Disclosure({ results, pick }: { results: Results; pick: VersionPick }) {
+  const [which, setWhich] = useState<ScheduleId>("S19");
+  const schedule = SCHEDULES.find((s) => s.id === which)!;
+  const table = results[schedule.node];
+  const periods = useMemo(() => scheduleFor(table, pick.version), [table, pick.version]);
+  return (
+    <section className="panel checks">
+      <p className="hint">The Commerce Commission's price-setting disclosure templates (Airports ID pricing templates, 26 May 2026) filled from {pick.version}'s results. Line numbers are the template's rows; lines marked "model addition" are not in the template. The IRR uses the template's default dates (revenue 148 and expenditure 182 days before each year end), whatever timing the prices were set on.</p>
+      <div className="row">
+        <label>Schedule <select value={which} onChange={(e) => setWhich(e.target.value as ScheduleId)}>{SCHEDULES.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+        <span className="spacer" />
+        <button disabled={!periods.length} onClick={() => download(`${which} ${pick.version}.csv`, scheduleCsv(table, pick.version))}>Export CSV</button>
+      </div>
+      {!periods.length && <p className="hint">No disclosure schedules for {pick.version}: they are filled for priced versions only.</p>}
+      {periods.map((p) => (
+        <div key={p.period}>
+          <h3>{p.period}</h3>
+          <div className="table-scroll">
+            <table className="numbers checks-table schedule-table">
+              <thead><tr><th>Section</th><th>Line</th><th>Item</th>{p.columns.map((c) => <th key={c}>{c}</th>)}</tr></thead>
+              <tbody>
+                {p.lines.map((l) => (
+                  <tr key={`${l.section}|${l.line}|${l.item}`}>
+                    <td>{l.section}</td><td>{l.line}</td><td>{l.item}</td>
+                    {p.columns.map((c) => <td key={c}>{l.cells[c] ?? ""}</td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 /** A story step's ready-made view, by name (UI-STORY-001). */
 export function StoryView({ name, results, pick, runMixes, versioned = [], onSaveWhatIf, onUseWacc, yearEndMonth, go }: { name: ViewName; results: Results; pick: VersionPick; runMixes?: RunMixes | undefined; versioned?: string[]; onSaveWhatIf?: SaveWhatIf | undefined; onUseWacc?: UseWacc | undefined; yearEndMonth?: number | undefined; go?: ((tab: string) => void) | undefined }) {
   const p = { results, pick };
@@ -1867,6 +2018,8 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     case "poolSplit": return <AllocationStep {...p} which="split" />;
     case "poolPricedShare": return <AllocationStep {...p} which="share" />;
     case "poolCarries": return <AllocationStep {...p} which="carries" />;
+    case "aeroShare": return <AeroShare {...p} />;
+    case "chargeCosts": return <ChargeCosts {...p} />;
     case "requiredRevenue": return <RequiredRevenue {...p} />;
     case "revenueBilled": return <RevenueBilled {...p} />;
     case "cashFigures": return <CashFigures {...p} />;
@@ -1885,6 +2038,7 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     case "capexEffect": return <CapexEffect {...p} runMixes={runMixes} versioned={versioned} />;
     case "capexWhatIf": return <CapexWhatIf {...p} runMixes={runMixes} versioned={versioned} onSaveWhatIf={onSaveWhatIf} />;
     case "comcomChecks": return <ComcomChecks {...p} go={go} />;
+    case "disclosure": return <Disclosure {...p} />;
     case "waccCalculator": return <WaccCalculator {...p} onUseWacc={onUseWacc} yearEndMonth={yearEndMonth} />;
   }
 }
