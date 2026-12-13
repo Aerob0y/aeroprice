@@ -413,6 +413,19 @@ button.brand { border: none; background: none; padding: 0; font-size: 16px; }
 .summary-table .summary-total td { font-weight: 600; border-bottom: 1px solid var(--line, #ddd); }
 .summary-table tr:not(.differs) td:nth-child(3) { color: var(--ink-2); }
 
+/* Drill-through (UI-DRILL-001 to 003): the rows behind a clicked value, under its chart. */
+.drill-panel { border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 8px; background: var(--card); padding: 10px 14px; margin: 8px 0 12px; }
+.drill-trail { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 13px; }
+.drill-sep { color: var(--quiet); margin: 0 4px; }
+.drill-point { margin: 6px 0; }
+.drill-table { max-height: 320px; overflow: auto; border: 1px solid var(--soft); border-radius: 6px; }
+.drill-table table { font-size: 12px; width: 100%; }
+.drill-table th { position: sticky; top: 0; background: var(--tan); text-align: left; white-space: nowrap; padding: 4px 8px; }
+.drill-table td { padding: 3px 8px; border-top: 1px solid var(--soft); white-space: nowrap; }
+.drill-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.drill-table .drill-measure { background: var(--accent-tint); }
+.drill-sources { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+.drill-sources button { font-size: 13px; }
 /* Excel export dialog (UI-XLSX-001): the version tick list. */
 .tick-list { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin: 0 0 12px; display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow-y: auto; }
 .tick-list legend { font-weight: 600; color: var(--ink); padding: 0 4px; }

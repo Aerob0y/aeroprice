@@ -14,6 +14,8 @@ import { DecisionStep } from "./Decision.js";
 import { DecisionSummary } from "./DecisionSummary.js";
 import type { PricingOf } from "../../graphing/decisionSummary.js";
 import { StoryView, type SaveWhatIf } from "./Views.js";
+import { Drillable } from "./Drill.js";
+import { DRILL_NODE } from "../drill.js";
 import type { UseWacc } from "./WaccCalculator.js";
 import type { Question } from "../../contracts/questions.js";
 import type { Edit } from "../../state/app.js";
@@ -44,6 +46,8 @@ export interface StoryContext {
   go?: ((tab: string) => void) | undefined;
   /** A version's pricing assumptions as its mixed runs use them (the decision summary). */
   pricing?: PricingOf | undefined;
+  /** What each result is built from, as the engine reads it (drill-through, UI-DRILL-002). */
+  reads?: Readonly<Record<string, readonly string[]>> | undefined;
   /** The question log and how to change it (UI-QLOG-001); no panel when missing. */
   questions?: { list: readonly Question[]; apply: (e: Edit) => void; model: string } | undefined;
 }
@@ -72,7 +76,15 @@ function PresetChart({ preset, ctx, title }: { preset: Extract<StepChart, { kind
   );
 }
 
+/** A step's chart, inside a drill-through card where its result is known (UI-DRILL-001). */
 export function StepChartView({ chart, ctx, title }: { chart: StepChart; ctx: StoryContext; title: string }) {
+  const name = chart.kind === "preset" ? chart.preset : chart.kind === "view" ? chart.name : null;
+  const node = name ? DRILL_NODE[name] : undefined;
+  const inner = <StepChartInner chart={chart} ctx={ctx} title={title} />;
+  return node ? <Drillable node={node} results={ctx.results} reads={ctx.reads} version={ctx.pick.version} go={ctx.go}>{inner}</Drillable> : inner;
+}
+
+function StepChartInner({ chart, ctx, title }: { chart: StepChart; ctx: StoryContext; title: string }) {
   if (chart.kind === "preset") return <PresetChart key={chart.preset} preset={chart.preset} ctx={ctx} title={title} />;
   if (chart.kind === "summary") return <DecisionSummary results={ctx.results} pick={ctx.pick} runMixes={ctx.runMixes} pricing={ctx.pricing} go={ctx.go} />;
   if (chart.kind === "decision") return <DecisionStep key={chart.decision} id={chart.decision} results={ctx.results} pick={ctx.pick} runMixes={ctx.runMixes} />;
