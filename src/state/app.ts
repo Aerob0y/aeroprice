@@ -9,6 +9,7 @@
 import { z } from "zod";
 import { Scenario } from "../contracts/scenario.js";
 import { isFreeChart, isSection, KeyChart, PanelLayout } from "../contracts/chart.js";
+import { Question } from "../contracts/questions.js";
 import { DatasetMarking } from "../contracts/marking.js";
 import { SettingValue, type ModelState } from "../contracts/state.js";
 import type { Table } from "../contracts/table.js";
@@ -36,6 +37,10 @@ export const Edit = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("setScenario"), version: z.string().min(1), scenario: Scenario }),
   z.object({ kind: z.literal("saveChart"), chart: KeyChart }),
   z.object({ kind: z.literal("removeChart"), id: z.string() }),
+  // The question log (STO-QLOG-001).
+  z.object({ kind: z.literal("askQuestion"), question: Question }),
+  z.object({ kind: z.literal("answerQuestion"), id: z.string(), answer: z.string(), by: z.string(), on: z.string() }),
+  z.object({ kind: z.literal("removeQuestion"), id: z.string() }),
   /** Move a Key charts entry to a place in the page order, counted from 0 (UI-KEY-002). */
   z.object({ kind: z.literal("moveChart"), id: z.string(), to: z.number().int().min(0) }),
   /** Rename a Key charts entry, set its note (blank removes it), or a section's panel layout (UI-KEY-002, UI-KEY-003). */
@@ -51,6 +56,8 @@ export const AppState = z.object({
   sources: z.record(z.string(), Source),
   settings: z.record(z.string(), SettingValue),
   scenarios: z.record(z.string(), Scenario).default({}),
+  /** Questions asked against charts, with their answers (STO-QLOG-001); files saved before the log have none. */
+  questions: z.array(Question).optional(),
   /** Key charts in page order: free charts and ready-made story views (UI-KEY-001). */
   charts: z.array(KeyChart),
   log: z.array(LogEntry),
@@ -134,6 +141,20 @@ export function applyEdit(state: AppState, edit: Edit, at: string): AppState {
     }
     case "removeChart":
       next.charts = next.charts.filter((c) => c.id !== e.id);
+      break;
+    case "askQuestion":
+      if ((next.questions ?? []).some((q) => q.id === e.question.id)) throw new Error("That question is already in the log");
+      next.questions = [...(next.questions ?? []), e.question];
+      break;
+    case "answerQuestion": {
+      const q = (next.questions ?? []).find((x) => x.id === e.id);
+      if (!q) throw new Error("No such question in the log");
+      if (e.answer.trim()) Object.assign(q, { answer: e.answer, answeredBy: e.by, answeredOn: e.on });
+      else (delete q.answer, delete q.answeredBy, delete q.answeredOn);
+      break;
+    }
+    case "removeQuestion":
+      next.questions = (next.questions ?? []).filter((q) => q.id !== e.id);
       break;
     case "moveChart": {
       const i = next.charts.findIndex((c) => c.id === e.id);

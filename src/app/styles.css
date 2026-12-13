@@ -360,6 +360,16 @@ button.brand { border: none; background: none; padding: 0; font-size: 16px; }
 .table-scroll { overflow-x: auto; }
 .schedule-table td:nth-child(n+4) { text-align: right; white-space: nowrap; }
 .checks-table button.link { display: block; text-align: left; }
+/* Questions on a chart (UI-QLOG-001) */
+.questions { margin: 12px 0; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; background: var(--card); }
+.questions summary { cursor: pointer; font-weight: 600; }
+.q-list { padding-left: 20px; }
+.q-list li { margin: 8px 0; }
+.q-list p { margin: 2px 0; white-space: pre-wrap; }
+.q-answer { margin-left: 12px; padding-left: 8px; border-left: 2px solid var(--line); }
+.q-form textarea { width: 100%; box-sizing: border-box; font: inherit; }
+.q-form .row { gap: 8px; align-items: center; }
+.q-answer button.link { margin-right: 12px; }
 /* Airline assumptions page (UI-ASSUME-001) */
 .assume-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-top: 8px; }
 .assume-card h3 { margin: 0; font-size: 15px; }

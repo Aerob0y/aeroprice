@@ -181,6 +181,7 @@ export function App() {
     },
     go: (t) => open(t as Tab),
     pricing,
+    questions: { list: state.questions ?? [], apply, model: state.name },
   };
   const stepRow = (id: TopicId, mode: "guided" | "explore") => {
     const t = TOPICS.find((x) => x.id === id)!;
@@ -709,6 +710,9 @@ function describe(e: Edit): string {
     case "setScenario": return `Set pricing scenario for ${e.version}`;
     case "saveChart": return `Saved chart "${e.chart.title}"`;
     case "removeChart": return `Removed a chart`;
+    case "askQuestion": return `Asked a question on ${e.question.chartTitle}`;
+    case "answerQuestion": return e.answer.trim() ? "Answered a question" : "Cleared an answer";
+    case "removeQuestion": return "Removed a question";
     case "moveChart": return `Moved a Key chart to place ${e.to + 1}`;
     case "editKeyChart": return `Changed a Key chart's ${[e.title !== undefined && "name", e.note !== undefined && "note", e.layout !== undefined && "slide layout"].filter(Boolean).join(" and ")}`;
   }

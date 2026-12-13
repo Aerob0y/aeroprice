@@ -11,6 +11,7 @@
  * anywhere.
  */
 import DecimalBase from "decimal.js";
+import type { Question } from "../contracts/questions.js";
 import { isFreeChart, isSection, type ChartSpec, type KeyChart, type KeySection } from "../contracts/chart.js";
 import type { Cell, Table } from "../contracts/table.js";
 
@@ -90,6 +91,8 @@ export interface SharePayload {
   engineVersion: string;
   createdAt: string;
   tables: Table[];
+  /** Questions on charts and their answers, when the airport chose to send its log (STO-QLOG-002). */
+  questions?: Question[];
   /**
    * Key charts that can be drawn from the tables in the file (airline view only), in page order, with their notes and
    * the section headings that still hold a chart; or the chosen Key charts (reviewer).
@@ -106,6 +109,8 @@ export interface ShareRequest {
   versions: string[];
   engineVersion: string;
   createdAt: string;
+  /** The question log to send with the file (STO-QLOG-002); left out when empty. */
+  questions?: Question[];
   /** Key charts chosen to go with an airline view, in page order. */
   charts?: KeyChart[];
   /** Keep asset lines (not only classes) in an airline view. */
@@ -210,6 +215,7 @@ export function buildShare(results: Record<string, Table>, req: ShareRequest): {
       createdAt: req.createdAt,
       tables: [...tables.values()],
       charts,
+      ...(req.questions?.length ? { questions: req.questions.map((q) => ({ ...q })) } : {}),
       ...(req.audience === "reviewer" ? { model: req.model } : {}),
     },
     leftOut,
