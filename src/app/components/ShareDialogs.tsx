@@ -7,8 +7,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChartSpec } from "../../contracts/chart.js";
 import type { Table } from "../../contracts/table.js";
 import { buildShare, generateSigningKey, keyId, signShare, verifyShare, type Audience, type SharePayload } from "../../storage/share.js";
-import { AUDIENCE_NAMES, shareFileName, sharePreview, shareVersions, SHARE_DEMANDS } from "../share.js";
+import type { Question } from "../../contracts/questions.js";
+import { AUDIENCE_NAMES, questionLogOffer, shareFileName, sharePreview, shareVersions, SHARE_DEMANDS } from "../share.js";
 import { Explorer } from "./Explorer.js";
+import { AssumptionCards } from "./Assumptions.js";
+import { exportLog } from "./Questions.js";
 
 type SigningKey = { kty: "EC"; crv: "P-256"; x: string; y: string; d: string };
 
@@ -19,6 +22,8 @@ export function ShareDialog(props: {
   results: Record<string, Table>;
   versionsTable: Table | undefined;
   charts: ChartSpec[];
+  /** The model's question log, offered to send with an airline or reviewer file (UI-SHARE-006). */
+  questions?: readonly Question[];
   engineVersion: string;
   signingKey: SigningKey | undefined;
   /** Keep a newly made signing key in the model (and so in the saved file). */
@@ -37,6 +42,8 @@ export function ShareDialog(props: {
   const [versions, setVersions] = useState<string[]>(first);
   const [chartIds, setChartIds] = useState<string[]>(() => props.charts.map((c) => c.id));
   const [assetLines, setAssetLines] = useState(false);
+  const logOffer = questionLogOffer(audience, props.questions ?? []);
+  const [sendLog, setSendLog] = useState(false);
   const [preview, setPreview] = useState<{ payload: SharePayload; leftOut: string[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -52,7 +59,7 @@ export function ShareDialog(props: {
       const name = airport.trim() || props.airport;
       const chosen = all.filter((v) => versions.includes(v));
       const model = audience === "reviewer" ? props.makeModel?.(chosen, charts, name) : undefined;
-      setPreview(buildShare(results, { audience, airport: name, versions: chosen, engineVersion: props.engineVersion, createdAt: new Date().toISOString(), charts, assetLines, ...(model ? { model } : {}) }));
+      setPreview(buildShare(results, { audience, airport: name, versions: chosen, engineVersion: props.engineVersion, createdAt: new Date().toISOString(), charts, assetLines, ...(model ? { model } : {}), ...(logOffer && sendLog ? { questions: [...(props.questions ?? [])] } : {}) }));
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
     }
@@ -118,6 +125,7 @@ export function ShareDialog(props: {
           </fieldset>
         )}
         {audience === "airline" && <label><input type="checkbox" checked={assetLines} onChange={(e) => setAssetLines(e.target.checked)} /> Show each asset line (otherwise assets by class)</label>}
+        {logOffer && <label><input type="checkbox" checked={sendLog} onChange={(e) => setSendLog(e.target.checked)} /> {logOffer}</label>}
         {err && <div className="issue error">{err}</div>}
         <div className="row">
           <button className="primary" disabled={!versions.length || waiting} onClick={makePreview}>{waiting ? "Building asset figures…" : "Preview"}</button>
@@ -186,6 +194,7 @@ export function ShareView(props: { payload: SharePayload }) {
   const view = sharePreview(props.payload);
   const tables = new Map(props.payload.tables.map((t) => [t.name, t]));
   const [specs, setSpecs] = useState<Record<string, ChartSpec>>({});
+  const byName = useMemo(() => Object.fromEntries(props.payload.tables.map((t) => [t.name, t])), [props.payload]);
   return (
     <div className="share-view">
       <h3>{view.airport}: {view.title}</h3>
@@ -201,6 +210,31 @@ export function ShareView(props: { payload: SharePayload }) {
         const t = tables.get(c.node)!;
         return <section key={c.id} className="panel"><Explorer table={t} spec={specs[c.id] ?? c} sourceNote={`aeroprice share file, ${view.airport}`} onChange={(s) => setSpecs((x) => ({ ...x, [c.id]: s }))} /></section>;
       })}
+      {view.assumptions.map((v) => (
+        <section key={`assume:${v}`} className="panel share-assumptions">
+          <h4>Assumptions{view.assumptions.length > 1 ? `: ${v}` : ""}</h4>
+          <AssumptionCards tables={byName} version={v} />
+        </section>
+      ))}
+      {view.questions.length > 0 && (
+        <section className="panel share-questions">
+          <div className="row">
+            <h4>Questions and answers ({view.questions.length})</h4>
+            <span className="spacer" />
+            <span className="hint">Export the log:</span>
+            <button className="link" onClick={() => exportLog(view.questions, view.airport, "csv")}>CSV</button>
+            <button className="link" onClick={() => exportLog(view.questions, view.airport, "xlsx")}>Excel</button>
+          </div>
+          <ol className="q-list">
+            {view.questions.map((q) => (
+              <li key={q.id}>
+                <p><strong>{q.chartTitle}</strong> <span className="hint">{q.askedBy ? `${q.askedBy}, ` : ""}{q.askedOn}{q.version ? ` · ${q.version}` : ""}</span><br />{q.question}</p>
+                {q.answer ? <p className="q-answer">{q.answer} <span className="hint">{q.answeredBy ? `${q.answeredBy}, ` : ""}{q.answeredOn ?? ""}</span></p> : <p className="q-answer hint">Not answered yet.</p>}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
       {view.tables.map((t) => (
         <details key={t.name} className="share-table">
           <summary>{t.title} <span className="hint">({t.rows.length} rows)</span></summary>

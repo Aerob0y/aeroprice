@@ -9,7 +9,7 @@ import { saveAero } from "../src/storage/aero.js";
 import { AppState, applyEdit, emptyState, openAppState, toModelState } from "../src/state/app.js";
 import { bundledAppState } from "../src/app/southlake.js";
 import { dataMenuItems } from "../src/app/fileMenu.js";
-import { reviewerModel, shareableCharts, shareFileName, sharePreview, shareVersions, withSigningKey, SHARE_DEMANDS } from "../src/app/share.js";
+import { questionLogOffer, reviewerModel, shareableCharts, shareFileName, sharePreview, shareVersions, withSigningKey, SHARE_DEMANDS } from "../src/app/share.js";
 import { airportState } from "./airports.js";
 
 const demo = airportState("ridgeway");
@@ -148,5 +148,50 @@ describe("opening a reviewer file (covers UI-SHARE-004)", () => {
     const items = dataMenuItems(true, true);
     expect(items.filter((i) => i.disabled).map((i) => i.label)).toEqual(["Save as .aero…", "Share with an airline…", "Published prices file…", "Reviewer file (read-only)…", "Input data", "Settings", "Audit"]);
     expect(items.find((i) => i.action.kind === "openShare")!.disabled).toBeFalsy();
+  });
+});
+
+describe("the share viewer's assumptions and questions (covers UI-SHARE-005, UI-SHARE-006)", () => {
+  const withParams: Record<string, Table> = (() => {
+    const e = new Engine(modelNodes(demo.datasets));
+    e.run(demo);
+    const out: Record<string, Table> = { ...results };
+    for (const id of ["input:parameters", "input:asset_classes"]) {
+      try {
+        out[id] = e.result(id);
+      } catch {
+        /* not in this model */
+      }
+    }
+    return out;
+  })();
+  const version = shareVersions(results, demo.datasets.versions).first[0]!;
+  const questions = [
+    { id: "q1", chart: "st:prices:1", chartTitle: "Prices: Per passenger", version, question: "Why does the price rise in FY2029?", askedBy: "Airline A", askedOn: "2026-12-01", answer: "The terminal opens.", answeredBy: "Airport", answeredOn: "2026-12-02" },
+    { id: "q2", chart: "st:capex:1", chartTitle: "Capex: By group", question: "Is the runway in this plan?", askedBy: "Airline B", askedOn: "2026-12-03" },
+  ];
+
+  it("shows each version's assumptions page in an airline file, and none in a published file", () => {
+    const airline = buildShare(withParams, { audience: "airline", airport: "Ridgeway", versions: [version], engineVersion: "t", createdAt });
+    expect(airline.payload.tables.some((t) => t.name === "input:parameters")).toBe(true);
+    expect(sharePreview(airline.payload).assumptions).toEqual([version]);
+    const published = buildShare(withParams, { audience: "published", airport: "Ridgeway", versions: [version], engineVersion: "t", createdAt });
+    expect(sharePreview(published.payload).assumptions).toEqual([]);
+  });
+
+  it("shows the question log only when the airport sent it, unchanged after signing and opening", async () => {
+    const without = buildShare(results, { audience: "airline", airport: "Ridgeway", versions: [version], engineVersion: "t", createdAt });
+    expect(sharePreview(without.payload).questions).toEqual([]);
+    const sent = buildShare(results, { audience: "airline", airport: "Ridgeway", versions: [version], engineVersion: "t", createdAt, questions });
+    const { privateKey } = await generateSigningKey();
+    const opened = await verifyShare(await signShare(sent.payload, privateKey));
+    expect(sharePreview(opened.payload).questions).toEqual(questions);
+  });
+
+  it("offers to include the question log for airline and reviewer files with questions, never for published files", () => {
+    expect(questionLogOffer("airline", questions)).toBe("Include the question log (2 questions, 1 answered)");
+    expect(questionLogOffer("reviewer", questions.slice(0, 1))).toBe("Include the question log (1 question, 1 answered)");
+    expect(questionLogOffer("published", questions)).toBeNull();
+    expect(questionLogOffer("airline", [])).toBeNull();
   });
 });

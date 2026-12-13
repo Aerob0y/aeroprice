@@ -6,6 +6,8 @@
 import { isSection, type ChartSpec } from "../contracts/chart.js";
 import type { Cell, Table } from "../contracts/table.js";
 import type { Audience, SharePayload } from "../storage/share.js";
+import type { Question } from "../contracts/questions.js";
+import { ASSUMPTION_TABLES } from "../graphing/assumptions.js";
 import type { AppState } from "../state/app.js";
 import { versionChain } from "../calc/versions.js";
 import { nodeTitle } from "./names.js";
@@ -69,6 +71,20 @@ export interface SharePreview {
   charts: ChartSpec[];
   /** A reviewer file: the datasets it carries (it opens as the whole model, not as tables). */
   datasets?: string[];
+  /** The versions whose airline assumptions page the file can draw (UI-SHARE-005): an airline file holding the parameters. */
+  assumptions: string[];
+  /** The question log the airport sent with the file, oldest first (STO-QLOG-002, UI-SHARE-005); empty when none. */
+  questions: Question[];
+}
+
+/**
+ * The share dialog's choice to send the question log (UI-SHARE-006): offered for an airline or reviewer file when the
+ * log has any questions, unticked to start; null when not offered.
+ */
+export function questionLogOffer(audience: Audience, questions: readonly Question[]): string | null {
+  if (audience === "published" || !questions.length) return null;
+  const answered = questions.filter((q) => q.answer?.trim()).length;
+  return `Include the question log (${questions.length} question${questions.length === 1 ? "" : "s"}, ${answered} answered)`;
 }
 
 /** What a share file shows its receiver, read only from the file's content (UI-SHARE-002). */
@@ -85,6 +101,8 @@ export function sharePreview(payload: SharePayload): SharePreview {
       rows: t.rows.map((r) => t.columns.map((c) => r[c.name] ?? null)),
     })),
     charts: payload.charts.filter((c): c is ChartSpec => !isSection(c)),
+    assumptions: payload.audience === "airline" && payload.tables.some((t) => t.name === ASSUMPTION_TABLES[0]) ? [...payload.versions] : [],
+    questions: (payload.questions ?? []).map((q) => ({ ...q })),
     ...(payload.audience === "reviewer" ? { datasets: Object.keys((payload.model as { sources?: object } | undefined)?.sources ?? {}).sort() } : {}),
   };
 }
