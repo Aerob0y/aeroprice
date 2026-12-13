@@ -51,6 +51,7 @@ export const Edit = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("setControl"), key: z.string().min(1), value: z.string() }),
   z.object({ kind: z.literal("saveChart"), chart: KeyChart }),
   z.object({ kind: z.literal("removeChart"), id: z.string() }),
+  z.object({ kind: z.literal("setReason"), key: z.string().min(1).max(300), text: z.string().max(2000) }),
   z.object({ kind: z.literal("setBranding"), branding: Branding.nullable() }),
   // The question log (STO-QLOG-001).
   z.object({ kind: z.literal("askQuestion"), question: Question }),
@@ -78,6 +79,8 @@ export const AppState = z.object({
   /** Key charts in page order: free charts and ready-made story views (UI-KEY-001). */
   charts: z.array(KeyChart),
   log: z.array(LogEntry),
+  /** The airport's reasons on judgement settings (UI-REASON-001), by key (`src/app/reasons.ts`); older files have none. */
+  reasons: z.record(z.string(), z.string()).optional(),
   branding: Branding.optional(),
   /**
    * The airport's private key for signing share files (STO-SIGNKEY-001): made on the first share, kept only in the encrypted
@@ -167,6 +170,14 @@ export function applyEdit(state: AppState, edit: Edit, at: string): AppState {
     case "removeChart":
       next.charts = next.charts.filter((c) => c.id !== e.id);
       break;
+    case "setReason": {
+      const reasons = { ...(next.reasons ?? {}) };
+      if (e.text.trim()) reasons[e.key] = e.text.trim();
+      else delete reasons[e.key];
+      if (Object.keys(reasons).length) next.reasons = reasons;
+      else delete next.reasons;
+      break;
+    }
     case "setBranding":
       if (e.branding) next.branding = e.branding;
       else delete next.branding;

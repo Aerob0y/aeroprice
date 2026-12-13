@@ -29,6 +29,7 @@ import { exploreDatasets, isDecision, parseStoryTab, storyTab, topicOf, TOPICS, 
 import { dataMenuItems, showsDataMenu, LANDING_EXAMPLES, ABOUT_STEPS, ABOUT_PRINCIPLES, landingOffer, openingTab, opensOnLanding, statusLine, type FileAction } from "./fileMenu.js";
 import type { BundledAirport } from "./southlake.js";
 import { useEngine } from "./useEngine.js";
+import { ReasonsContext } from "./reasons.js";
 import { nodeReads } from "./drill.js";
 import { OpenShareDialog, ShareDialog } from "./components/ShareDialogs.js";
 import { reviewerModel, shareableCharts, withSigningKey } from "./share.js";
@@ -163,6 +164,8 @@ export function App() {
   const openTopic = (id: TopicId) => open(lastTab[id] ?? storyTab(id, 1));
   const { pick, bar } = useVersionBar(results, model.datasets.versions, state.name);
   const pricing = useMemo(() => pricingOf(model), [model]);
+  // Reasons on judgement settings (UI-REASON-001), kept in the save file, shown by story steps and the Checks step.
+  const reasonsCtx = useMemo(() => ({ reasons: state.reasons ?? {}, set: (key: string, text: string) => apply({ kind: "setReason", key, text }), allocators: model.datasets.allocators, editable: !presenting && !readOnly }), [presenting, readOnly, state.reasons, model.datasets.allocators]);
   const reads = useMemo(() => nodeReads(model.datasets), [model.datasets]);
   const ctx: StoryContext = {
     results, pick, runMixes, versioned, yearEndMonth, sourceNote, cpi: result?.results[CPI_NODE],
@@ -254,7 +257,7 @@ export function App() {
       {loaded && result?.error && <div className="issue error banner">Engine: {result.error}</div>}
       {loaded && result && Object.entries(result.report.errors).map(([n, m]) => <div key={n} className="issue error banner">{nodeTitle(n)}: {m}</div>)}
       {loaded && show.warnings && result && Object.entries(result.report.warnings ?? {}).flatMap(([n, ws]) => ws.map((w, i) => <div key={`${n}-${i}`} className="issue warning banner">{nodeTitle(n)}: {w}</div>))}
-      <main><DemandContext.Provider value={demand}>
+      <main><DemandContext.Provider value={demand}><ReasonsContext.Provider value={reasonsCtx}>
         {(tab === "start" || (!loaded && tab !== "about")) && <Landing onAction={fileAction} onOpen={(f) => { setOpenFile(f); setDialog("open"); }} onAbout={() => setTab("about")} />}
         {tab === "about" && <About onAction={fileAction} onHome={() => setTab("start")} />}
         {tab === "data" && !readOnly && <DataTab state={state} status={status} apply={apply} selected={selected} onSelect={setSelected} results={results} />}
@@ -289,7 +292,7 @@ export function App() {
         {tab === "settings" && !readOnly && <BrandingPanel key={state.name} branding={state.branding} modelName={state.name} apply={apply} onPresent={() => present(true)} />}
         {tab === "settings" && !readOnly && <SettingsTab state={state} apply={apply} />}
         {tab === "audit" && !readOnly && <AuditTab state={state} result={result} />}
-      </DemandContext.Provider></main>
+      </ReasonsContext.Provider></DemandContext.Provider></main>
       {loaded && show.statusBar && <footer className="statusbar" aria-live="polite">
         <span className="model-name" title={state.name}>{state.name}</span>
         {readOnly && <span className="status read-only" title={`Signed with key id ${readOnly.keyId}`}>Read-only reviewer file from {readOnly.from}</span>}
@@ -736,6 +739,7 @@ function describe(e: Edit): string {
     case "setControl": return e.value.trim() ? `Control total source figure ${e.value.trim()}` : "Cleared a control total source figure";
     case "saveChart": return `Saved chart "${e.chart.title}"`;
     case "removeChart": return `Removed a chart`;
+    case "setReason": return e.text.trim() ? `Gave a reason for ${e.key}` : `Took away the reason for ${e.key}`;
     case "setBranding": return e.branding ? "Changed the presentation look" : "Went back to the house style";
     case "askQuestion": return `Asked a question on ${e.question.chartTitle}`;
     case "answerQuestion": return e.answer.trim() ? "Answered a question" : "Cleared an answer";

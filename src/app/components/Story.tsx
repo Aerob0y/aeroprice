@@ -14,6 +14,8 @@ import { DecisionStep } from "./Decision.js";
 import { DecisionSummary } from "./DecisionSummary.js";
 import type { PricingOf } from "../../graphing/decisionSummary.js";
 import { StoryView, type SaveWhatIf } from "./Views.js";
+import { StepReasons } from "./Reasons.js";
+import { stepReasonKinds } from "../reasons.js";
 import { Drillable } from "./Drill.js";
 import { DRILL_NODE } from "../drill.js";
 import type { UseWacc } from "./WaccCalculator.js";
@@ -107,7 +109,7 @@ export function StoryPage(props: { topic: TopicId; step: number; ctx: StoryConte
   return (
     <div className="story">
       {props.nav}
-      <h2 className="story-question"><Glossed text={s.question} />{isDecision(s) && <span className="badge-decision">Decision</span>}</h2>
+      <h2 className="story-question"><Glossed text={s.question} />{isDecision(s) && <span className="badge-decision">Decision</span>}<StepReasons kinds={stepReasonKinds(props.topic, s.chart)} version={props.ctx.pick.version} /></h2>
       <Answer chart={s.chart} ctx={props.ctx} />
       {isReadyMade(s) && props.ctx.onSaveView && (
         <div className="row story-actions">

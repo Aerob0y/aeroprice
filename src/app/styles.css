@@ -422,6 +422,17 @@ button.brand { border: none; background: none; padding: 0; font-size: 16px; }
 .summary-table .summary-total td { font-weight: 600; border-bottom: 1px solid var(--line, #ddd); }
 .summary-table tr:not(.differs) td:nth-child(3) { color: var(--ink-2); }
 
+/* Reasons on judgement settings (UI-REASON-001 to 003): a chip that shows the airport's reason on hover or focus. */
+.reason-chip { position: relative; display: inline-flex; align-items: center; margin-left: 8px; padding: 1px 8px; border: 1px solid var(--accent); border-radius: 10px; background: var(--accent-tint); color: var(--accent); font-family: Inter, Arial, sans-serif; font-size: 12px; font-weight: 500; vertical-align: middle; cursor: default; }
+button.reason-chip { cursor: pointer; }
+.reason-chip.empty { border-style: dashed; background: none; color: var(--quiet); border-color: var(--edge); }
+.checks-table .reason-chip { margin: 4px 0 0; }
+.reason-text { display: none; position: absolute; z-index: 20; left: 0; top: calc(100% + 6px); width: max-content; max-width: 360px; padding: 8px 10px; border-radius: 6px; background: var(--ink); color: #FFFFFF; font-size: 13px; font-weight: 400; line-height: 1.4; white-space: normal; text-align: left; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+.reason-chip:hover .reason-text, .reason-chip:focus .reason-text, .reason-chip:focus-within .reason-text { display: block; }
+.step-reasons { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.reason-edit { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+.reason-edit textarea { font: inherit; font-size: 13px; width: 100%; min-width: 240px; border: 1px solid var(--edge); border-radius: 6px; padding: 6px 8px; }
+.judgement-reasons { margin-top: 16px; }
 /* Presentation mode (UI-PRES-001, UI-PRES-002): the airport's colours on the top bar, no editing controls. */
 .presenting .topbar { background: var(--brand, var(--card)); border-bottom-color: var(--accent); }
 .presenting .topbar .brand, .presenting .topbar .tab { color: var(--brand-on, var(--ink-2)); }

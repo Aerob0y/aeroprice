@@ -106,7 +106,7 @@ export function reviewerModel(state: AppState, versionsTable: Table | undefined,
     sources[dataset] = { ...src, raw: [src.raw[0] ?? [], ...rows] };
   }
   const scenarios = Object.fromEntries(Object.entries(state.scenarios).filter(([v]) => keep.has(v)));
-  return { name, sources, settings: { ...state.settings }, scenarios, charts: [...charts], log: [] };
+  return { name, sources, settings: { ...state.settings }, scenarios, charts: [...charts], log: [], ...(state.reasons ? { reasons: { ...state.reasons } } : {}) };
 }
 
 /**
