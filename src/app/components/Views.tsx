@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ChartData, ChartSpec } from "../../contracts/chart.js";
 import type { Table } from "../../contracts/table.js";
 import { aggregate, drillState, naturalSort, toCsv } from "../../graphing/aggregate.js";
-import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, pricesInYearSpec, yearEndMonthOf, type CapexTiming, capexMovedData, FALL, MOVED_THRESHOLD, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, assetClassSpec, assetClassTable, assetRollData, averagePriceSpec, buildingBlocksData, CASH_NET, cashFiguresCsv, cashFiguresData, revenueBilledSpec, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, capexProjectsData, capexTotalData, labelFits, largestProjectsData, MAJOR_PROJECT, distinctValues, movementsData, PAX_PER_MOVEMENT, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX_REAL, periodCallouts, periodStarts, pricedEndPoints, pricePathSpec, REQUIREMENT, type VersionPick } from "../../graphing/views.js";
+import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, pricesInYearSpec, yearEndMonthOf, type CapexTiming, capexMovedData, FALL, MOVED_THRESHOLD, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, assetClassSpec, assetClassTable, assetRollData, assetWaterfallData, pricingPeriodYears, averagePriceSpec, buildingBlocksData, CASH_NET, cashFiguresCsv, cashFiguresData, revenueBilledSpec, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, capexProjectsData, capexTotalData, labelFits, largestProjectsData, MAJOR_PROJECT, distinctValues, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX_REAL, periodCallouts, periodStarts, pricedEndPoints, pricePathSpec, REQUIREMENT, type VersionPick, movementsData, PAX_PER_MOVEMENT } from "../../graphing/views.js";
 import { Chart, OTHER_COLOUR, SERIES_COLOURS } from "./Chart.js";
 import { BACKGROUND_GREYS, INK, SERIES } from "../theme.js";
 import type { RunMix, MixedRun } from "../../contracts/run.js";
@@ -1227,13 +1227,59 @@ export function withHidden(names: string[]): Decorate {
 const PRICED_SCOPE = "Priced end points";
 const ALL_ASSETS = "All assets";
 
-/** C15: why the asset base moves: additions and revaluation up, depreciation and disposals down, closing as a line. */
+const OVER_PERIOD = "Over a pricing period";
+const BY_YEAR = "Year by year";
+const ROLL_ALL_YEARS = "All years";
+
+/**
+ * C15: how today's assets and capex become the new asset base. Opens as a waterfall over one pricing period (opening,
+ * additions, revaluation, depreciation, disposals, closing; GRA-AST-003); "Year by year" shows each year's movements.
+ */
 function AssetRoll({ results, pick }: { results: Results; pick: VersionPick }) {
+  const [show, setShow] = useState(OVER_PERIOD);
   const priced = useMemo(() => pricedEndPoints(results.prices), [results.prices]);
   const [scope, setScope] = useState(ALL_ASSETS);
   const isPriced = scope === PRICED_SCOPE;
-  // The totals by end point (a few hundred rows) give the same sums as every asset line, all or priced only.
   const table = results.asset_totals;
+  const periods = useMemo(() => pricingPeriodYears(results.average_price ?? results.prices, pick.version), [results.average_price, results.prices, pick.version]);
+  const allYears = useMemo(() => (table ? distinctValues(table, "FY") : []), [table]);
+  const [period, setPeriod] = useState("");
+  const chosen = periods.find((p) => p.period === period) ?? periods[0];
+  const fys = period === ROLL_ALL_YEARS || !chosen ? allYears : chosen.fys;
+  const built = useBuilt(() => (table && fys.length ? assetWaterfallData(table, pick.version, isPriced ? priced : null, fys) : null), [table, pick.version, isPriced, priced, fys]);
+  const waterfall = useMemo(() => waterfallDecorate(millions, signedMillions), []);
+  const showPick = <Pick label="Show" value={show} options={[OVER_PERIOD, BY_YEAR]} onChange={setShow} />;
+  const scopePick = <Pick label="Assets" value={scope} options={[ALL_ASSETS, PRICED_SCOPE]} onChange={setScope} />;
+  if (show === OVER_PERIOD) {
+    const label = period === ROLL_ALL_YEARS || !chosen ? ROLL_ALL_YEARS : chosen.period;
+    const span = fys.length ? (fys.length === 1 ? fys[0] : `${fys[0]} to ${fys.at(-1)}`) : "";
+    return (
+      <ViewCard
+        title="Asset base over the pricing period"
+        controls={
+          <>
+            {showPick}
+            <Pick label="Period" value={label} options={[...periods.map((p) => p.period), ROLL_ALL_YEARS]} onChange={setPeriod} />
+            {scopePick}
+          </>
+        }
+        data={built.data}
+        error={built.error}
+        type="stacked"
+        x="Step"
+        unit={`$000 · ${pick.version} · ${span} · ${isPriced ? "asset base allocated to priced end points" : "all assets"}`}
+        decorate={waterfall}
+        fold={false}
+        note={`Opening asset base at the start of ${fys[0] ?? "the period"}, plus capex commissioned and revaluation, less depreciation and disposals, to the closing asset base at the end of ${fys.at(-1) ?? "the period"}.${isPriced ? " Allocated shares can change between years; that change is its own step, so the steps add exactly." : ""}`}
+      />
+    );
+  }
+  return <AssetRollByYear table={table} pick={pick} isPriced={isPriced} priced={priced} controls={<>{showPick}{scopePick}</>} />;
+}
+
+/** C15 year by year: additions and revaluation up, depreciation and disposals down, closing as a line. */
+function AssetRollByYear({ table, pick, isPriced, priced, controls }: { table: Table | undefined; pick: VersionPick; isPriced: boolean; priced: string[]; controls: ReactNode }) {
+  // The totals by end point (a few hundred rows) give the same sums as every asset line, all or priced only.
   const { data, error } = useBuilt(() => (table ? assetRollData(table, pick, isPriced ? priced : null) : null), [table, pick, isPriced, priced]);
   const baseClosing = pick.baseline ? `${CLOSING} (${pick.baseline})` : null;
   const ownAxis = data ? needsOwnAxis(data, [OPENING, CLOSING, ...(baseClosing ? [baseClosing] : [])]) : false;
@@ -1247,7 +1293,7 @@ function AssetRoll({ results, pick }: { results: Results; pick: VersionPick }) {
   return (
     <ViewCard
       title="Asset base roll-forward"
-      controls={<Pick label="Assets" value={scope} options={[ALL_ASSETS, PRICED_SCOPE]} onChange={setScope} />}
+      controls={controls}
       data={data}
       error={error}
       type="stacked"
