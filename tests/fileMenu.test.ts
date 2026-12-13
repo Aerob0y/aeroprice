@@ -1,6 +1,6 @@
 /** The landing page and the File menu: what they offer and when the app opens on the landing page. */
 import { describe, expect, it } from "vitest";
-import { fileMenuItems, LANDING_DEMOS, LANDING_EXAMPLES, LANDING_TEST_AIRPORT, landingOffer, openingTab, opensOnLanding } from "../src/app/fileMenu.js";
+import { fileMenuItems, LANDING_DEMOS, LANDING_EXAMPLES, LANDING_TEST_AIRPORT, landingOffer, openingTab, opensOnLanding, statusLine } from "../src/app/fileMenu.js";
 import { BUNDLED_AIRPORTS } from "../src/app/southlake.js";
 
 describe("landing page (covers UI-003)", () => {
@@ -57,5 +57,14 @@ describe("the tab a model opens on (covers UI-OPEN-001)", () => {
     expect(openingTab("open")).toBe("overview");
     expect(openingTab("demo")).toBe("overview");
     expect(openingTab("new")).toBe("data");
+  });
+});
+
+describe("one top bar and a status bar at the foot (covers UI-HEAD-001)", () => {
+  it("says calculating, or up to date with the run's time in ms or seconds", () => {
+    expect(statusLine(true, 120)).toBe("Calculating…");
+    expect(statusLine(false, undefined)).toBe("");
+    expect(statusLine(false, 412.4)).toBe("Up to date · 412 ms");
+    expect(statusLine(false, 80741)).toBe("Up to date · 80.7 s");
   });
 });
