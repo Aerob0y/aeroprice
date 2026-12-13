@@ -1,9 +1,10 @@
 /** Cancelling a run at node boundaries, per-node events, and the worker host built on them. */
-import { describe, expect, it } from "vitest";
-import { modelNodes } from "../src/calc/registry.js";
+import { describe, expect, it, vi } from "vitest";
+import { modelNodes, SENT_ON_DEMAND } from "../src/calc/registry.js";
 import type { ModelState } from "../src/contracts/state.js";
-import { Engine, type NodeEvent } from "../src/engine/engine.js";
-import { applyMessage, createEngineHost, currentResult, emptyView, type WorkerMessage } from "../src/app/engineHost.js";
+import { emptyReport, Engine, LARGE_RESULT_CELLS, outputHashOf, type NodeEvent } from "../src/engine/engine.js";
+import { hashValue } from "../src/engine/sha256.js";
+import { applyMessage, createEngineHost, currentResult, emptyView, messageBatcher, type WorkerMessage } from "../src/app/engineHost.js";
 import { southlakeState } from "./southlake.js";
 
 const full = (s: ModelState) => modelNodes(s.datasets);
@@ -56,7 +57,7 @@ describe("per-node events", () => {
     finished = true;
     expect(events.map((e) => e.id)).toEqual(engine.order);
     const pos = new Map(events.map((e, i) => [e.id, i]));
-    for (const n of nodes) for (const d of n.reads.nodes) expect(pos.get(d)!).toBeLessThan(pos.get(n.id)!);
+    for (const n of nodes.filter((x) => !x.onDemand)) for (const d of n.reads.nodes) expect(pos.get(d)!).toBeLessThan(pos.get(n.id)!);
     for (const e of events) {
       expect(e.status).toBe("ran");
       expect(e.table).toEqual(engine.result(e.id));
@@ -108,7 +109,8 @@ describe("engine worker host", () => {
     for (const m of messages.slice(0, 3)) view = applyMessage(view, m, 1);
     expect(Object.keys(currentResult(view)!.results)).toEqual(order.slice(0, 3));
     for (const m of messages.slice(3)) view = applyMessage(view, m, 1);
-    expect(Object.keys(currentResult(view)!.results)).toEqual(order);
+    // The asset roll-forward is sent only when asked for (UI-DEMAND-001).
+    expect(Object.keys(currentResult(view)!.results)).toEqual(order.filter((n) => !(n in SENT_ON_DEMAND)));
     expect(view.live).toBeNull();
   });
 
@@ -133,6 +135,112 @@ describe("engine worker host", () => {
     let view = emptyView;
     for (const m of messages) view = applyMessage(view, m, 2);
     expect(view.done?.id).toBe(2);
-    expect(Object.keys(view.done!.results)).toEqual(new Engine(full(changed)).order);
+    expect(Object.keys(view.done!.results)).toEqual(new Engine(full(changed)).order.filter((n) => !(n in SENT_ON_DEMAND)));
+  });
+});
+
+describe("nodes built on demand", () => {
+  const table = (name: string) => ({ name, columns: [{ name: "x", role: "fact" as const, type: "integer" as const }], rows: [{ x: 1 }] });
+  const nodes = (calls: { n: number }) => [
+    { id: "a", version: 1, reads: { datasets: [], settings: [], nodes: [] }, run: () => table("a") },
+    { id: "big", version: 1, onDemand: true, reads: { datasets: [], settings: [], nodes: ["a"] }, run: () => { calls.n += 1; return table("big"); } },
+  ];
+
+  it("leaves an on-demand node out of a run, builds it when asked, reuses it while its inputs are unchanged, and refuses a node that reads one (covers ENG-026)", () => {
+    const calls = { n: 0 };
+    const engine = new Engine(nodes(calls));
+    expect(engine.order).toEqual(["a"]);
+    expect(engine.onDemand).toEqual(["big"]);
+    const events: NodeEvent[] = [];
+    const report = engine.run(southlakeState(), { onNode: (e) => events.push(e) });
+    expect(events.map((e) => e.id)).toEqual(["a"]);
+    expect(Object.keys(report.outputHashes)).toEqual(["a"]);
+    expect(engine.has("big")).toBe(false);
+    expect(calls.n).toBe(0);
+    expect(engine.demand("big").status).toBe("ran");
+    expect(engine.result("big").rows).toEqual([{ x: 1 }]);
+    engine.run(southlakeState());
+    expect(engine.demand("big").status).toBe("reused");
+    expect(calls.n).toBe(1);
+    expect(() => engine.demand("a")).toThrow(/not a node built on demand/);
+    expect(() => new Engine([...nodes(calls), { id: "c", version: 1, reads: { datasets: [], settings: [], nodes: ["big"] }, run: () => table("c") }])).toThrow(/built only on demand/);
+    // A node it reads failed: skipped.
+    const failing = new Engine([{ ...nodes(calls)[0]!, run: () => { throw new Error("boom"); } }, nodes(calls)[1]!]);
+    failing.run(southlakeState());
+    expect(failing.demand("big").status).toBe("skipped");
+  });
+
+  it("is built by the worker when asked after a run, added to that run's results, and again at the end of later runs (covers ENG-026)", async () => {
+    const state = southlakeState();
+    const messages: WorkerMessage[] = [];
+    const handle = createEngineHost({ post: (m) => messages.push(m), pause: async () => {}, now: () => 0 });
+    await handle({ id: 1, model: state });
+    expect(messages.some((m) => m.type === "node" && m.node === "allocated:asset_roll")).toBe(false);
+    let view = emptyView;
+    for (const m of messages) view = applyMessage(view, m, 1);
+    expect(view.done!.results["allocated:asset_roll"]).toBeUndefined();
+    messages.length = 0;
+    expect(view.done!.results.asset_roll).toBeUndefined();
+    await handle({ type: "demand", nodes: ["allocated:asset_roll", "asset_roll", "prices"] });
+    expect(messages.map((m) => m.type === "node" && [m.id, m.node, m.status])).toEqual([[1, "allocated:asset_roll", "ran"], [1, "asset_roll", "reused"]]);
+    for (const m of messages) view = applyMessage(view, m, 1);
+    expect(view.done!.results["allocated:asset_roll"]!.rows.length).toBeGreaterThan(0);
+    expect(view.done!.results.asset_roll!.rows.length).toBeGreaterThan(0);
+    expect(view.done!.results.prices).toBeDefined();
+    messages.length = 0;
+    await handle({ id: 2, model: oneEdit(state) });
+    const at = messages.findIndex((m) => m.type === "node" && m.node === "allocated:asset_roll");
+    expect(at).toBeGreaterThan(-1);
+    expect(messages.at(-1)!.type).toBe("done");
+  });
+
+  it("times every node of a run (covers ENG-027)", () => {
+    const state = southlakeState();
+    const engine = new Engine(full(state));
+    const report = engine.run(state);
+    expect(Object.keys(report.timings).sort()).toEqual([...engine.order].sort());
+    for (const ms of Object.values(report.timings)) expect(ms).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe("showing node results in batches", () => {
+  it("holds node messages up to the delay and hands them over together, a done message at once (covers UI-006)", () => {
+    vi.useFakeTimers();
+    try {
+      const batches: WorkerMessage[][] = [];
+      const b = messageBatcher((batch) => batches.push(batch), 250);
+      const node = (n: string): WorkerMessage => ({ type: "node", id: 1, node: n, status: "ran" });
+      b.push(node("a"));
+      b.push(node("b"));
+      expect(batches).toEqual([]);
+      vi.advanceTimersByTime(250);
+      expect(batches).toEqual([[node("a"), node("b")]]);
+      b.push(node("c"));
+      const done: WorkerMessage = { type: "done", id: 1, report: emptyReport(), ms: 0 };
+      b.push(done);
+      expect(batches).toEqual([[node("a"), node("b")], [node("c"), done]]);
+      b.push(node("d"));
+      b.cancel();
+      vi.advanceTimersByTime(1000);
+      expect(batches).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("output hashes of large results", () => {
+  it("hashes a small result by its content and a large one by its inputs (covers ENG-028)", () => {
+    const col = [{ name: "x", role: "fact" as const, type: "integer" as const }];
+    const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ x: i }));
+    const engine = new Engine([
+      { id: "small", version: 1, reads: { datasets: [], settings: [], nodes: [] }, run: () => ({ name: "small", columns: col, rows: rows(10) }) },
+      { id: "large", version: 1, reads: { datasets: [], settings: [], nodes: [] }, run: () => ({ name: "large", columns: col, rows: rows(LARGE_RESULT_CELLS + 1) }) },
+    ]);
+    const report = engine.run(southlakeState());
+    expect(report.outputHashes.small).toBe(hashValue(engine.result("small")));
+    const [entry] = engine.snapshot().filter((e) => e.id === "large");
+    expect(report.outputHashes.large).toBe(hashValue({ fromInputs: entry!.inputHash }));
+    expect(outputHashOf(engine.result("small"), "x")).toBe(hashValue(engine.result("small")));
   });
 });

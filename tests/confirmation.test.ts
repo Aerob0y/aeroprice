@@ -1,8 +1,7 @@
 /** Confirmation: the priced cash flows earn exactly the WACC (spec CALC-CONF). */
 import { describe, expect, it } from "vitest";
 import { Decimal } from "../src/calc/decimal.js";
-import { allocatedId } from "../src/calc/nodes/allocation.js";
-import { ASSET_ROLL } from "../src/calc/nodes/assetRoll.js";
+import { ASSET_TOTALS } from "../src/calc/nodes/allocation.js";
 import { BUILDING_BLOCKS } from "../src/calc/nodes/buildingBlocks.js";
 import { CONFIRMATION, confirmationNode } from "../src/calc/nodes/confirmation.js";
 import { inputNodeId } from "../src/calc/nodes/inputs.js";
@@ -25,7 +24,7 @@ function run(settings: Record<string, string> = {}) {
 
 /** Run the node on the chain's own inputs, with the prices table swapped. */
 function confirm(engine: Engine, prices: Table) {
-  const ids = [BUILDING_BLOCKS, allocatedId(ASSET_ROLL), PERIODS, inputNodeId("parameters")];
+  const ids = [BUILDING_BLOCKS, ASSET_TOTALS, PERIODS, inputNodeId("parameters")];
   const nodes: Record<string, Table> = { [PRICES]: prices };
   for (const id of ids) nodes[id] = engine.result(id);
   return confirmationNode.run({ datasets: {}, settings: {}, nodes }).rows;

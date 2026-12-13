@@ -1,7 +1,7 @@
 /** Tax depreciation by asset class and tax losses carried forward (issue #6). */
 import { describe, expect, it } from "vitest";
 import { Decimal } from "../src/calc/decimal.js";
-import { allocatedId } from "../src/calc/nodes/allocation.js";
+import { allocatedId, ASSET_TOTALS } from "../src/calc/nodes/allocation.js";
 import { ASSET_ROLL, assetRollNode } from "../src/calc/nodes/assetRoll.js";
 import { buildingBlocksNode } from "../src/calc/nodes/buildingBlocks.js";
 import { inputNodeId } from "../src/calc/nodes/inputs.js";
@@ -153,7 +153,7 @@ describe("tax losses carried forward in the building blocks", () => {
       settings: {},
       nodes: {
         [allocatedId("opex")]: table("o", fys.map((FY) => ({ Version: "Base", FY, "End point": "E", Amount: "50" })), ["Amount"]),
-        [allocatedId(ASSET_ROLL)]: table(
+        [ASSET_TOTALS]: table(
           "r",
           fys.flatMap((FY, i) => [
             { Version: "Base", FY, "End point": "E", Opening: "1000", Depreciation: "100", Revaluation: "0", Closing: "1000", "Opening gross": "1000", "Tax depreciation": taxDep[i]! },

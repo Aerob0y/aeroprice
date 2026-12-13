@@ -10,6 +10,7 @@ import type { ModelState } from "../src/contracts/state.js";
 import { modelNodes } from "../src/calc/registry.js";
 import { PRICES } from "../src/calc/nodes/prices.js";
 import { Engine } from "../src/engine/engine.js";
+import { hashValue } from "../src/engine/sha256.js";
 import { southlakeState } from "./southlake.js";
 
 const FILE = new URL("./golden/southlake.json", import.meta.url);
@@ -40,12 +41,15 @@ describe("golden results (covers ACC-001)", () => {
     expect(report.errors).toEqual({});
     expect(report.skipped).toEqual([]);
     expect(engine.has(PRICES)).toBe(true);
-    expect(Object.keys(report.outputHashes).sort()).toEqual(nodes.map((n) => n.id).sort());
+    expect(Object.keys(report.outputHashes).sort()).toEqual(nodes.filter((n) => !n.onDemand).map((n) => n.id).sort());
   });
 
   it("matches the recorded output hash of every node modelNodes returns", () => {
     const { engine, report } = runChain(southlakeState());
-    const hashes = report.outputHashes;
+    // Nodes built on demand (ENG-026) are built here, and every result is hashed by its content (a large result's
+    // output hash comes from its inputs, ENG-028), so a change to any result is caught.
+    for (const id of engine.onDemand) engine.demand(id);
+    const hashes = Object.fromEntries([...Object.keys(report.outputHashes), ...engine.onDemand].map((id) => [id, hashValue(engine.result(id))]));
     if (process.env.GOLDEN_UPDATE) {
       writeFileSync(FILE, JSON.stringify({ hashes, sample: priceSample(engine) }, null, 2) + "\n");
     }

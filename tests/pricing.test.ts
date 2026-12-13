@@ -3,7 +3,7 @@ import { Decimal } from "../src/calc/decimal.js";
 import { describe, expect, it } from "vitest";
 import type { Column, Table } from "../src/contracts/table.js";
 import { assetRollNode, ASSET_ROLL } from "../src/calc/nodes/assetRoll.js";
-import { allocatedId } from "../src/calc/nodes/allocation.js";
+import { allocatedId, ASSET_TOTALS } from "../src/calc/nodes/allocation.js";
 import { BUILDING_BLOCKS, buildingBlocksNode } from "../src/calc/nodes/buildingBlocks.js";
 import { inputNodeId } from "../src/calc/nodes/inputs.js";
 import { periodClock, periodsNode } from "../src/calc/nodes/periods.js";
@@ -163,8 +163,30 @@ describe("building blocks and prices on Southlake", () => {
     expect(engine.has(PRICES)).toBe(true);
   });
 
+  it("sums the asset roll-forward per version, year and end point as the line-by-line table does, built only on demand (covers CALC-ALLOC-006, CALC-ALLOC-007)", () => {
+    expect(engine.order).not.toContain(allocatedId(ASSET_ROLL));
+    expect(engine.onDemand).toEqual([allocatedId(ASSET_ROLL)]);
+    engine.demand(allocatedId(ASSET_ROLL));
+    const lines = engine.result(allocatedId(ASSET_ROLL)).rows;
+    const totals = engine.result(ASSET_TOTALS).rows;
+    const fields = ["Opening", "Closing", "Additions", "Revaluation", "Depreciation", "Disposals", "Opening gross", "Tax depreciation"];
+    const sums = new Map<string, Decimal[]>();
+    for (const r of lines) {
+      const k = JSON.stringify([r.Version, r.FY, r["End point"]]);
+      const s = sums.get(k) ?? fields.map(() => new Decimal(0));
+      fields.forEach((f, i) => (s[i] = s[i]!.plus(d(r[f] ?? r.Depreciation))));
+      sums.set(k, s);
+    }
+    expect(totals).toHaveLength(sums.size);
+    for (const t of totals) {
+      const s = sums.get(JSON.stringify([t.Version, t.FY, t["End point"]]))!;
+      fields.forEach((f, i) => expect(d(t[f]).minus(s[i]!).abs().lt("1e-20")).toBe(true));
+    }
+  });
+
   it("spreads asset values along the allocation routes with totals unchanged (covers CALC-ALLOC-005)", () => {
     const total = (t: Table, col: string) => t.rows.reduce((s, r) => s.plus(d(r[col])), new Decimal(0));
+    engine.demand(allocatedId(ASSET_ROLL));
     for (const col of ["Opening", "Depreciation", "Closing"]) expect(total(engine.result(allocatedId(ASSET_ROLL)), col).minus(total(engine.result(ASSET_ROLL), col)).abs().lt("1e-20")).toBe(true);
   });
 

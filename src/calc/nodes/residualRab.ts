@@ -35,8 +35,7 @@ import type { Table } from "../../contracts/table.js";
 import { Decimal } from "../decimal.js";
 import { parameterLookup } from "../parameters.js";
 import { stringSetting } from "../settings.js";
-import { allocatedId } from "./allocation.js";
-import { ASSET_ROLL } from "./assetRoll.js";
+import { ASSET_TOTALS } from "./allocation.js";
 import { BUILDING_BLOCKS } from "./buildingBlocks.js";
 import { inputNodeId } from "./inputs.js";
 import { PERIODS } from "./periods.js";
@@ -63,11 +62,11 @@ export function levelisationHorizon(periods: Table): string[] {
 
 export const residualRabNode: CalcNode = {
   id: RESIDUAL_RAB,
-  version: 2,
+  version: 3,
   reads: {
     datasets: ["charges"],
     settings: ["priceEscalation"],
-    nodes: [PRICES, BUILDING_BLOCKS, allocatedId(ASSET_ROLL), PERIODS, inputNodeId("parameters")],
+    nodes: [PRICES, BUILDING_BLOCKS, ASSET_TOTALS, PERIODS, inputNodeId("parameters")],
   },
   run({ datasets, settings, nodes }) {
     const escalation = stringSetting(settings, "priceEscalation");
@@ -91,7 +90,7 @@ export const residualRabNode: CalcNode = {
       // Building blocks show other revenue negated (a deduction); here it is cash in.
       if (r["Other revenue"] !== null && r["Other revenue"] !== undefined) add(r.Version, r.FY, r["End point"], "Other", new Decimal(String(r["Other revenue"])).negated().toString());
     }
-    for (const r of nodes[allocatedId(ASSET_ROLL)]!.rows) {
+    for (const r of nodes[ASSET_TOTALS]!.rows) {
       // The key is made once per row, not once per field.
       const key = JSON.stringify([String(r.Version), String(r.FY), String(r["End point"])]);
       for (const f of ["Opening", "Closing", "Additions", "Revaluation", "Depreciation", "Disposals"] as const) add(r.Version, r.FY, r["End point"], f, r[f], key);

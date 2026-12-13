@@ -19,8 +19,7 @@ import { Decimal } from "../decimal.js";
 import { parameterLookup } from "../parameters.js";
 import { earlierKey, intSetting, parseEarlier, settingAt } from "../settings.js";
 import { fyLabel } from "../time.js";
-import { allocatedId } from "./allocation.js";
-import { ASSET_ROLL } from "./assetRoll.js";
+import { ASSET_TOTALS } from "./allocation.js";
 import { BUILDING_BLOCKS } from "./buildingBlocks.js";
 import { ALL_YEARS, inputNodeId } from "./inputs.js";
 import { PERIODS, TIMING_EARLIER, TIMING_SETTINGS, timesFor, timingAt, timingLabel } from "./periods.js";
@@ -79,12 +78,12 @@ const pct = (d: Decimal) => `${d.times(100).toDecimalPlaces(4).toString()}%`;
 
 export const comcomChecksNode: CalcNode = {
   id: COMCOM_CHECKS,
-  version: 1,
+  version: 2,
   reads: {
     datasets: [],
     settings: ["firstYearDepreciation", ...TIMING_SETTINGS],
     optionalSettings: [...TIMING_EARLIER, "firstYearDepreciationEarlier"],
-    nodes: [PRICES, BUILDING_BLOCKS, allocatedId(ASSET_ROLL), PERIODS, inputNodeId("parameters")],
+    nodes: [PRICES, BUILDING_BLOCKS, ASSET_TOTALS, PERIODS, inputNodeId("parameters")],
   },
   run({ settings, nodes }) {
     const yem = intSetting(settings, "yearEndMonth");
@@ -113,7 +112,7 @@ export const comcomChecksNode: CalcNode = {
     for (const r of nodes[BUILDING_BLOCKS]!.rows) blocks.set(JSON.stringify([r.Version, r.FY, r["End point"]]), r);
     const FIELDS = ["Opening", "Closing", "Additions", "Revaluation", "Depreciation", "Disposals"] as const;
     const assets = new Map<string, Record<(typeof FIELDS)[number], Decimal>>();
-    for (const r of nodes[allocatedId(ASSET_ROLL)]!.rows) {
+    for (const r of nodes[ASSET_TOTALS]!.rows) {
       const k = JSON.stringify([r.Version, r.FY, r["End point"]]);
       const rec = assets.get(k) ?? (Object.fromEntries(FIELDS.map((f) => [f, ZERO])) as Record<(typeof FIELDS)[number], Decimal>);
       for (const f of FIELDS) rec[f] = rec[f].plus(dec(r[f]));

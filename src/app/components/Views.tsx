@@ -3,6 +3,7 @@
  * controls, drawn as story steps (`../story.ts`). One version bar applies to every view. Each view keeps Export CSV and
  * Show numbers, so its sums can be checked.
  */
+import { useDemand } from "../demand.js";
 import { WaccCalculator, type UseWacc } from "./WaccCalculator.js";
 import { Glossed } from "./Glossary.js";
 import type * as echarts from "echarts";
@@ -1231,7 +1232,8 @@ function AssetRoll({ results, pick }: { results: Results; pick: VersionPick }) {
   const priced = useMemo(() => pricedEndPoints(results.prices), [results.prices]);
   const [scope, setScope] = useState(ALL_ASSETS);
   const isPriced = scope === PRICED_SCOPE;
-  const table = isPriced ? results["allocated:asset_roll"] : results.asset_roll;
+  // The totals by end point (a few hundred rows) give the same sums as every asset line, all or priced only.
+  const table = results.asset_totals;
   const { data, error } = useBuilt(() => (table ? assetRollData(table, pick, isPriced ? priced : null) : null), [table, pick, isPriced, priced]);
   const baseClosing = pick.baseline ? `${CLOSING} (${pick.baseline})` : null;
   const ownAxis = data ? needsOwnAxis(data, [OPENING, CLOSING, ...(baseClosing ? [baseClosing] : [])]) : false;
@@ -1264,6 +1266,7 @@ function AssetClasses({ results, pick }: { results: Results; pick: VersionPick }
   const [separate, setSeparate] = useState(false);
   const [path, setPath] = useState<string[]>([]);
   const isPriced = scope === PRICED_SCOPE;
+  useDemand(isPriced ? "allocated:asset_roll" : "asset_roll");
   const raw = isPriced ? results["allocated:asset_roll"] : results.asset_roll;
   const table = useMemo(() => (raw ? assetClassTable(raw, separate) : undefined), [raw, separate]);
   const spec = useMemo(() => assetClassSpec(pick, isPriced ? priced : null, path), [pick, isPriced, priced, path]);
@@ -1393,7 +1396,9 @@ function PoolPricedShare({ results, pick }: AllocationProps) {
 /** C19: for one year, the opex and closing asset value that flow through each pool. */
 function PoolCarries({ results, pick, fy, years, setFy }: AllocationProps) {
   const opex = results["allocated:opex"];
-  const assets = results["allocated:asset_roll"];
+  // A pool's assets are the same whether summed before or after they are spread to end points (allocation keeps every total).
+  useDemand("asset_roll");
+  const assets = results.asset_roll;
   const { data, error } = useBuilt(() => (opex || assets ? poolCarriesData(opex, assets, pick.version, fy) : null), [opex, assets, pick.version, fy]);
   return (
     <ViewCard

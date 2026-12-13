@@ -26,7 +26,11 @@ const engine = (() => {
   if (Object.keys(report.errors).length) throw new Error(JSON.stringify(report.errors));
   return e;
 })();
-const result = (n: string): Table => engine.result(n);
+// Nodes built on demand (ENG-026) are built the first time a test reads them.
+const result = (n: string): Table => {
+  if (engine.onDemand.includes(n) && !engine.has(n)) engine.demand(n);
+  return engine.result(n);
+};
 const BASE_BOARD = { version: "Base", baseline: "Board" };
 const sum = (vals: (string | null | undefined)[]) => vals.reduce((t, v) => (v === null || v === undefined ? t : t.plus(v)), new Decimal(0));
 type Series = Record<string, unknown>;
@@ -303,8 +307,12 @@ describe("asset views", () => {
   const priced = pricedEndPoints(result("prices"));
 
   it("rolls opening plus additions and revaluation less depreciation and disposals to closing in every year (covers GRA-AST-001)", () => {
-    for (const [table, ends] of [[result("asset_roll"), null], [result("allocated:asset_roll"), priced]] as const) {
-      const data = assetRollData(table, BASE_BOARD, ends);
+    for (const ends of [null, priced]) {
+      const data = assetRollData(result("asset_totals"), BASE_BOARD, ends);
+      // The same sums as every asset line (all assets) or every allocated line (priced end points).
+      const lines = ends === null ? result("asset_roll") : result("allocated:asset_roll");
+      const direct = sum(lines.rows.filter((r) => r.Version === "Base" && r.FY === "FY2030" && (ends === null || ends.includes(String(r["End point"])))).map((r) => String(r.Closing)));
+      expect(new Decimal(valueAt(data, CLOSING, "FY2030")!).minus(direct).abs().lt("1e-9")).toBe(true);
       expect(data.series.map((s) => s.name)).toEqual([...ROLL_UP, ...ROLL_DOWN, OPENING, CLOSING, `${CLOSING} (Board)`]);
       expect(data.categories).toEqual(["FY2026", "FY2027", "FY2028", "FY2029", "FY2030", "FY2031", "FY2032"]);
       data.categories.forEach((fy, i) => {
@@ -385,7 +393,7 @@ describe("allocation views", () => {
   });
 
   it("shows the opex and closing asset value of each pool for one year, largest first (covers GRA-ALLOC-003)", () => {
-    const data = poolCarriesData(result("allocated:opex"), result("allocated:asset_roll"), "Base", "FY2030");
+    const data = poolCarriesData(result("allocated:opex"), result("asset_roll"), "Base", "FY2030");
     expect(data.series.map((s) => s.name)).toEqual([POOL_OPEX, POOL_ASSETS]);
     const direct = (t: Table, m: string, pool: string) => sum(t.rows.filter((r) => r.Version === "Base" && r.FY === "FY2030" && r.Pool === pool).map((r) => String(r[m])));
     for (const pool of data.categories) {

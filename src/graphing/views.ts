@@ -395,8 +395,8 @@ export const POOL_OPEX = "Opex";
 export const POOL_ASSETS = "Closing asset value";
 
 /**
- * C19: for one version and year, the opex and the closing asset value booked to each pool (from the allocated
- * results, summed over end points), pools sorted by the two added together, largest first.
+ * C19: for one version and year, the opex and the closing asset value booked to each pool (opex from the allocated
+ * results summed over end points, assets from the asset roll-forward, whose pool totals allocation keeps), pools sorted by the two added together, largest first.
  */
 export function poolCarriesData(opex: Table | undefined, assets: Table | undefined, version: string, fy: string): ChartData {
   const one = (t: Table | undefined, measure: string) =>

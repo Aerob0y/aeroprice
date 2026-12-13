@@ -117,6 +117,38 @@ export const allocationNode: CalcNode = {
 };
 
 /**
+ * The allocation routes of a cost row (by its Version, FY and Pool) and each route's share as a Decimal, read once.
+ * A pool with no allocator rows keeps its cost: it is its own end point.
+ */
+function routeFinder(alloc: Table, steps: Column[]) {
+  const byStart = new Map<string, Table["rows"]>();
+  for (const r of alloc.rows) {
+    const key = JSON.stringify([r.Version ?? ANY_VERSION, r.FY, r.Pool]);
+    const list = byStart.get(key);
+    if (list) list.push(r);
+    else byStart.set(key, [r]);
+  }
+  const shares = new Map<string, Decimal>();
+  const shareOf = (route: Table["rows"][number]) => {
+    const text = String(route.Share);
+    let d = shares.get(text);
+    if (!d) shares.set(text, (d = new Decimal(text)));
+    return d;
+  };
+  const ownRoutes = new Map<string, Table["rows"]>();
+  const routesFor = (r: Table["rows"][number]): Table["rows"] => {
+    const pool = r.Pool === null || r.Pool === undefined ? null : String(r.Pool);
+    const found = pool === null ? undefined : byStart.get(JSON.stringify([r.Version ?? ANY_VERSION, r.FY, pool])) ?? byStart.get(JSON.stringify([ANY_VERSION, r.FY, pool]));
+    if (found) return found;
+    const own = pool ?? "(no pool)";
+    let list = ownRoutes.get(own);
+    if (!list) ownRoutes.set(own, (list = [{ Share: "1", "End point": own, ...Object.fromEntries(steps.map((s, i) => [s.name, i === 0 ? own : null])) }]));
+    return list;
+  };
+  return { routesFor, shareOf };
+}
+
+/**
  * Spread a table's amounts along the allocation routes of its Pool. The table is the
  * input node of a dataset, or another node (e.g. asset_roll) when `source` is given.
  */
@@ -129,36 +161,17 @@ export function allocatedNode(dataset: string, source: string = inputNodeId(data
       const costs = nodes[source]!;
       const alloc = nodes[ALLOCATION]!;
       const steps = alloc.columns.filter((c) => c.name.startsWith("Step "));
-      const byStart = new Map<string, Table["rows"]>();
-      for (const r of alloc.rows) {
-        const key = JSON.stringify([r.Version ?? ANY_VERSION, r.FY, r.Pool]);
-        const list = byStart.get(key);
-        if (list) list.push(r);
-        else byStart.set(key, [r]);
-      }
-      // Each share is read once as a Decimal, not once per cost row.
-      const shares = new Map<string, Decimal>();
-      const shareOf = (route: Table["rows"][number]) => {
-        const text = String(route.Share);
-        let d = shares.get(text);
-        if (!d) shares.set(text, (d = new Decimal(text)));
-        return d;
-      };
+      const { routesFor, shareOf } = routeFinder(alloc, steps);
       const facts = costs.columns.filter((c) => c.role === "fact" && (c.type === "decimal" || c.type === "integer"));
       const keep = costs.columns.filter((c) => c.role !== "fact");
       const rows: Table["rows"] = [];
       for (const r of costs.rows) {
-        const pool = r.Pool === null || r.Pool === undefined ? null : String(r.Pool);
-        const found = pool === null ? undefined : byStart.get(JSON.stringify([r.Version ?? ANY_VERSION, r.FY, pool])) ?? byStart.get(JSON.stringify([ANY_VERSION, r.FY, pool]));
-        // A pool with no allocator rows keeps its cost: it is its own end point.
-        const own = pool ?? "(no pool)";
-        const routesFor = found ?? [{ Share: "1", "End point": own, ...Object.fromEntries(steps.map((s, i) => [s.name, i === 0 ? own : null])) }];
         // Each amount is read once as a Decimal and then spread along every route.
         const amounts = facts.map((f) => {
           const v = r[f.name];
           return v === null || v === undefined ? null : new Decimal(String(v));
         });
-        for (const route of routesFor) {
+        for (const route of routesFor(r)) {
           const out: Table["rows"][number] = {};
           for (const c of keep) out[c.name] = r[c.name] ?? null;
           out["End point"] = route["End point"] ?? null;
@@ -176,6 +189,89 @@ export function allocatedNode(dataset: string, source: string = inputNodeId(data
         columns: [...keep, { name: "End point", role: "attribute" as const, type: "string" as const }, ...steps, ...facts.map((f) => ({ ...f, type: "decimal" as const }))],
         rows,
         hierarchies: [...(costs.hierarchies ?? []), { name: "Route", levels: steps.map((s) => s.name) }],
+      };
+    },
+  };
+}
+
+export const ASSET_TOTALS = "asset_totals";
+const ZERO = new Decimal(0);
+/** The asset roll-forward amounts summed in `asset_totals`. */
+export const ASSET_TOTAL_FIELDS = ["Opening", "Closing", "Additions", "Revaluation", "Depreciation", "Disposals", "Opening gross", "Tax depreciation"] as const;
+
+/**
+ * Node "asset_totals" (CALC-ALLOC-006): the asset roll-forward per Version, FY and End point. The lines are first
+ * added up per Version, FY and Pool, and each pool's sums are then spread along its routes, so a large register
+ * costs one multiplication per pool and route rather than one per line and route. The building blocks and the
+ * checks read these totals; the line-by-line `allocated:asset_roll` is only for viewing (CALC-ALLOC-007).
+ */
+export function assetTotalsNode(source: string): CalcNode {
+  return {
+    id: ASSET_TOTALS,
+    version: 1,
+    reads: { datasets: [], settings: [], nodes: [source, ALLOCATION] },
+    run({ nodes }) {
+      const costs = nodes[source]!;
+      const alloc = nodes[ALLOCATION]!;
+      const steps = alloc.columns.filter((c) => c.name.startsWith("Step "));
+      const { routesFor, shareOf } = routeFinder(alloc, steps);
+      // Lines added up per version, year and pool, in the order they come. Versions share most of their lines'
+      // values (existing assets, CALC-AST-021), so each value text is read as a Decimal once.
+      const read = new Map<string, Decimal>();
+      const decimal = (v: unknown) => {
+        const text = String(v);
+        let d = read.get(text);
+        if (d === undefined) read.set(text, (d = new Decimal(text)));
+        return d;
+      };
+      const pools = new Map<string, { line: Table["rows"][number]; values: (Decimal | null)[] }>();
+      const fields = ASSET_TOTAL_FIELDS.length;
+      for (const r of costs.rows) {
+        const key = `${String(r.Version ?? null)}\u0000${String(r.FY ?? null)}\u0000${r.Pool === null || r.Pool === undefined ? "\u0001" : String(r.Pool)}`;
+        let rec = pools.get(key);
+        if (!rec) pools.set(key, (rec = { line: r, values: ASSET_TOTAL_FIELDS.map(() => null) }));
+        const values = rec.values;
+        for (let i = 0; i < fields; i++) {
+          const f = ASSET_TOTAL_FIELDS[i]!;
+          // A line without a tax depreciation is depreciated for tax as for book.
+          const v = f === "Tax depreciation" ? (r[f] ?? r.Depreciation) : r[f];
+          if (v === null || v === undefined) continue;
+          const d = decimal(v);
+          const sum = values[i];
+          // Adding zero leaves a sum as it is, so it is skipped (most additions and disposals are zero).
+          values[i] = sum === null || sum === undefined ? ZERO.plus(d) : d.isZero() ? sum : sum.plus(d);
+        }
+      }
+      const sums = new Map<string, { version: unknown; fy: unknown; end: unknown; values: (Decimal | null)[] }>();
+      for (const { line, values } of pools.values()) {
+        for (const route of routesFor(line)) {
+          const end = route["End point"] ?? null;
+          const key = JSON.stringify([String(line.Version), String(line.FY), String(end)]);
+          let rec = sums.get(key);
+          if (!rec) sums.set(key, (rec = { version: line.Version ?? null, fy: line.FY ?? null, end, values: ASSET_TOTAL_FIELDS.map(() => null) }));
+          const share = shareOf(route);
+          const out = rec.values;
+          values.forEach((v, i) => {
+            if (v !== null) out[i] = (out[i] ?? ZERO).plus(v.times(share));
+          });
+        }
+      }
+      const rows: Table["rows"] = [];
+      for (const { version, fy, end, values } of sums.values()) {
+        const row: Table["rows"][number] = { Version: version as string | null, FY: fy as string | null, "End point": end as string | null };
+        ASSET_TOTAL_FIELDS.forEach((f, i) => (row[f] = values[i]?.toString() ?? null));
+        rows.push(row);
+      }
+      const money = (name: string) => ({ name, role: "fact" as const, type: "decimal" as const, unit: "$000" });
+      return {
+        name: ASSET_TOTALS,
+        columns: [
+          { name: "Version", role: "dimension", type: "string" },
+          { name: "FY", role: "dimension", type: "string" },
+          { name: "End point", role: "dimension", type: "string" },
+          ...ASSET_TOTAL_FIELDS.map((f) => (f === "Opening" ? { ...money(f), aggregation: { kind: "snapshot" as const, period: "FY" } } : money(f))),
+        ],
+        rows,
       };
     },
   };

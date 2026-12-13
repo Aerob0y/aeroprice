@@ -1,8 +1,7 @@
 /** Price path with a balance carried at the WACC (spec CALC-PATH, GRA-019; chart C23). */
 import { describe, expect, it } from "vitest";
 import { Decimal } from "../src/calc/decimal.js";
-import { allocatedId } from "../src/calc/nodes/allocation.js";
-import { ASSET_ROLL } from "../src/calc/nodes/assetRoll.js";
+import { ASSET_TOTALS } from "../src/calc/nodes/allocation.js";
 import { BUILDING_BLOCKS } from "../src/calc/nodes/buildingBlocks.js";
 import { confirmationNode } from "../src/calc/nodes/confirmation.js";
 import { inputNodeId } from "../src/calc/nodes/inputs.js";
@@ -137,7 +136,7 @@ describe("price path targets on Southlake", () => {
     // (a) Over the whole horizon (the pricing period) the balance closes at zero, so the confirmation
     // with path revenue in place of the model's still passes for every end point (#14).
     const prices = engine.result(PRICES);
-    const ids = [BUILDING_BLOCKS, allocatedId(ASSET_ROLL), PERIODS, inputNodeId("parameters")];
+    const ids = [BUILDING_BLOCKS, ASSET_TOTALS, PERIODS, inputNodeId("parameters")];
     const inputs: Record<string, Table> = {};
     for (const id of ids) inputs[id] = engine.result(id);
     for (const t of TARGETS) {

@@ -23,6 +23,7 @@ export function buildGraph(nodeList: readonly CalcNode[]): Graph {
   for (const n of nodes.values()) {
     for (const dep of n.reads.nodes) {
       if (!nodes.has(dep)) throw new Error(`Node ${n.id} reads unknown node ${dep}`);
+      if (nodes.get(dep)!.onDemand) throw new Error(`Node ${n.id} reads ${dep}, which is built only on demand`);
       dependents.get(dep)!.push(n.id);
     }
     remaining.set(n.id, new Set(n.reads.nodes).size);

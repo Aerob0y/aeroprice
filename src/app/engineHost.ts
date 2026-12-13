@@ -5,7 +5,7 @@
  * nodes changes. A newer request cancels the run in progress at its next node boundary. Each node's result is
  * posted as soon as it is done, so a chart whose inputs are ready updates before the rest of the model finishes.
  */
-import { modelNodes } from "../calc/registry.js";
+import { modelNodes, SENT_ON_DEMAND } from "../calc/registry.js";
 import { effectiveScenario, mixState } from "../calc/versions.js";
 import type { MixedRun, RunMix } from "../contracts/run.js";
 import type { ModelState } from "../contracts/state.js";
@@ -59,7 +59,16 @@ export interface SeedRequest {
   bytes: Uint8Array;
 }
 
-export type WorkerRequest = RunRequest | MixRequest | SeedRequest;
+/**
+ * Ask for nodes that are built only on demand (ENG-026). The worker builds them from the last completed run and
+ * posts them as node messages of that run, and builds them again at the end of every later run.
+ */
+export interface DemandRequest {
+  type: "demand";
+  nodes: string[];
+}
+
+export type WorkerRequest = RunRequest | MixRequest | SeedRequest | DemandRequest;
 
 /** One node is done in run `id`. `table` is absent when the node failed or was skipped. */
 export interface NodeMessage {
@@ -157,8 +166,30 @@ export function createEngineHost({ post, pause, now = () => performance.now() }:
   // A seed being read; the next run waits for it, then puts its results in the engine's cache.
   let seeding: Promise<SnapshotEntry[] | null> | null = null;
 
+  // On-demand nodes asked for so far, and the last run that completed (ENG-026).
+  const wanted = new Set<string>();
+  let completed: number | null = null;
+  const postDemanded = (id: number, nodes: Iterable<string>) => {
+    for (const node of nodes) {
+      if (!engine || !(node in SENT_ON_DEMAND)) continue;
+      // Built now (an on-demand node), or a result of the run that was held back.
+      const e: NodeEvent = engine.onDemand.includes(node) ? engine.demand(node) : engine.has(node) ? { id: node, status: "reused", table: engine.result(node) } : { id: node, status: "skipped" };
+      const msg: NodeMessage = { type: "node", id, node, status: e.status };
+      if (e.table) msg.table = e.table;
+      if (e.error !== undefined) msg.error = e.error;
+      post(msg);
+    }
+  };
+
   return async function handle(req: WorkerRequest): Promise<void> {
     if (req.type === "mix") return handleMix(req);
+    if (req.type === "demand") {
+      const fresh = req.nodes.filter((n) => !wanted.has(n));
+      for (const n of fresh) wanted.add(n);
+      // Built now when the last run is complete and no newer one has started; otherwise at the end of the next run.
+      if (completed !== null && completed === latest) postDemanded(completed, fresh);
+      return;
+    }
     if (req.type === "seed") {
       // A snapshot that cannot be read is ignored: the model is simply calculated.
       seeding = decodeSnapshot(req.bytes).catch(() => null);
@@ -166,6 +197,7 @@ export function createEngineHost({ post, pause, now = () => performance.now() }:
     }
     const { id, model } = req;
     latest = id;
+    completed = null;
     const t0 = now();
     try {
       const seed = seeding;
@@ -185,12 +217,15 @@ export function createEngineHost({ post, pause, now = () => performance.now() }:
         cancelled: () => latest !== id,
         onNode: (e) => {
           const msg: NodeMessage = { type: "node", id, node: e.id, status: e.status };
-          if (e.table) msg.table = e.table;
+          // A large result the opening views do not need is sent only once asked for (UI-DEMAND-001).
+          if (e.table && (!(e.id in SENT_ON_DEMAND) || wanted.has(e.id))) msg.table = e.table;
           if (e.error !== undefined) msg.error = e.error;
           post(msg);
         },
       });
       if (report.cancelled) return;
+      postDemanded(id, wanted);
+      completed = id;
       post({ type: "done", id, report, ms: now() - t0 });
     } catch (e) {
       if (latest !== id) return;
@@ -210,6 +245,13 @@ export const emptyView: EngineView = { done: null, live: null };
 /** Fold one worker message into the view. Messages from any run but `latest` are ignored. */
 export function applyMessage(view: EngineView, msg: WorkerMessage, latest: number): EngineView {
   if (msg.type === "mixes" || msg.id !== latest) return view;
+  // An on-demand node built after its run was done (ENG-026) joins that run's results.
+  if (msg.type === "node" && !view.live && view.done?.id === msg.id) {
+    const results = { ...view.done.results };
+    if (msg.table) results[msg.node] = msg.table;
+    else delete results[msg.node];
+    return { ...view, done: { ...view.done, results } };
+  }
   const live = view.live?.id === msg.id ? view.live : { id: msg.id, tables: {} };
   if (msg.type === "node") {
     return { ...view, live: { id: msg.id, tables: { ...live.tables, [msg.node]: msg.table ?? null } } };
@@ -230,4 +272,37 @@ export function currentResult(view: EngineView): WorkerResponse | null {
     else delete results[n];
   }
   return { ...(view.done ?? { id: view.live.id, report: emptyReport(), ms: 0 }), results };
+}
+
+/** How long node results wait before being shown together (UI-006). */
+export const BATCH_MS = 250;
+
+/**
+ * Show node results in batches (UI-006): every chart redraws when results change, so drawing once per node would
+ * redraw the page dozens of times while a large model opens. Messages wait up to `delay` ms and are handed over
+ * together, in order; a done message hands over the batch at once.
+ */
+export function messageBatcher(onBatch: (batch: WorkerMessage[]) => void, delay = BATCH_MS) {
+  let pending: WorkerMessage[] = [];
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const flush = () => {
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+    const batch = pending;
+    pending = [];
+    if (batch.length) onBatch(batch);
+  };
+  return {
+    push(msg: WorkerMessage) {
+      pending.push(msg);
+      if (msg.type === "done") flush();
+      else if (timer === null) timer = setTimeout(flush, delay);
+    },
+    /** Drop what is waiting (the worker is going away). */
+    cancel() {
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+      pending = [];
+    },
+  };
 }
