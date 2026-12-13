@@ -10,6 +10,11 @@ import type { Edit } from "../../state/app.js";
 import { keyGroups, LAYOUTS, SLIDE, slideBoxes, slideFileName, type KeyEntry, type KeyGroup } from "../keyCharts.js";
 import { FONTS, INK } from "../theme.js";
 import { pngDataUrlWithDensity, SLIDE_PPI } from "./imageExport.js";
+import { saveFile } from "./DownloadImage.js";
+import { savedViewHeading } from "./Story.js";
+import { packFileName, packSlides } from "../../graphing/pack.js";
+import { buildPptx, type PackPicture } from "../../graphing/pptx.js";
+import { buildPdf, type PdfPicture } from "../../graphing/pdf.js";
 
 export interface KeyChartsProps {
   charts: readonly KeyChart[];
@@ -20,6 +25,9 @@ export interface KeyChartsProps {
   drawView: (v: SavedView, controls: ReactNode) => ReactNode;
   /** A new section's id (the app's clock); tests pass a fixed one. */
   newId?: () => string;
+  /** The model's name, for the pack's file name and title, and the source line for its footers. */
+  modelName?: string;
+  sourceNote?: string;
 }
 
 /** Move up, move down, rename and remove for one entry (UI-KEY-002). */
@@ -43,6 +51,7 @@ function RenameBox(props: { value: string; onDone: (title: string | null) => voi
       className="key-rename"
       aria-label="Name"
       autoFocus
+      onFocus={(e) => e.target.select()}
       value={text}
       onChange={(e) => setText(e.target.value)}
       onKeyDown={(e) => {
@@ -106,13 +115,56 @@ export function KeyChartsPage(props: KeyChartsProps) {
     );
   };
 
+  const page = useRef<HTMLDivElement>(null);
+  const [packNote, setPackNote] = useState<string | null>(null);
+  async function downloadPack(format: "pptx" | "pdf") {
+    setPackNote(null);
+    try {
+      const root = page.current;
+      if (!root) return;
+      const chartOf = (id: string) => {
+        const host = root.querySelector<HTMLElement>(`[data-key-item="${CSS.escape(id)}"] [_echarts_instance_]`);
+        return host ? echarts.getInstanceByDom(host) : undefined;
+      };
+      const { slides, leftOut } = packSlides(charts, (id) => !!chartOf(id), (c) => (isSavedView(c) ? savedViewHeading(c) : c.title));
+      if (!slides.some((sl) => sl.kind === "chart")) throw new Error("No chart on this page can be put in a pack yet: tables and checks are left out.");
+      const name = props.modelName ?? "aeroprice";
+      const source = props.sourceNote ? `Source: ${props.sourceNote}` : "Source: aeroprice";
+      let bytes: Uint8Array;
+      if (format === "pptx") {
+        const pictures = new Map<string, PackPicture>();
+        for (const sl of slides) {
+          const chart = sl.kind === "chart" ? chartOf(sl.id) : undefined;
+          if (chart) pictures.set(sl.id, { png: dataUrlBytes(chart.getDataURL({ type: "png", pixelRatio: 2, backgroundColor: INK.white, excludeComponents: ["toolbox", "dataZoom"] })), width: chart.getWidth(), height: chart.getHeight() });
+        }
+        bytes = buildPptx(slides, pictures, { title: `${name}: Key charts`, source });
+      } else {
+        const pictures = new Map<string, PdfPicture>();
+        for (const sl of slides) {
+          const chart = sl.kind === "chart" ? chartOf(sl.id) : undefined;
+          if (chart) pictures.set(sl.id, await jpegOf(chart.getDataURL({ type: "png", pixelRatio: 2, backgroundColor: INK.white, excludeComponents: ["toolbox", "dataZoom"] })));
+        }
+        bytes = buildPdf(slides, pictures, { title: `${name}: Key charts`, source });
+      }
+      const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: format === "pptx" ? "application/vnd.openxmlformats-officedocument.presentationml.presentation" : "application/pdf" }));
+      saveFile(packFileName(name, format), url);
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      if (leftOut.length) setPackNote(`Left out of the pack (tables and checks, not charts): ${leftOut.join(", ")}.`);
+    } catch (e) {
+      setPackNote(e instanceof Error ? e.message : String(e));
+    }
+  }
+
   return (
-    <div className="saved key-charts">
+    <div className="saved key-charts" ref={page}>
       <div className="row">
         {!charts.length && <p className="hint">Your airport's own page of charts. Use "Add to Key charts" on a story step, or Save on any chart under Explore, and it appears here and in the saved file.</p>}
         <span className="spacer" />
         <button className="link" onClick={addSection}>＋ Section heading</button>
+        <button disabled={!charts.length} onClick={() => void downloadPack("pptx")}>Download PowerPoint</button>
+        <button disabled={!charts.length} onClick={() => void downloadPack("pdf")}>Download PDF</button>
       </div>
+      {packNote && <p className="hint">{packNote}</p>}
       {groups.map((g, gi) => (
         <div key={g.section?.id ?? `top:${gi}`} className="key-group">
           {g.section && <SectionHead section={g.section} group={g} renaming={renaming === g.section.id} onRename={rename(g.section)} controls={controls(g.section)} apply={apply} />}
@@ -216,7 +268,7 @@ async function slideImage(group: KeyGroup, index: number, el: HTMLElement): Prom
     const host = cells[i]?.querySelector<HTMLElement>("[_echarts_instance_]");
     const chart = host ? echarts.getInstanceByDom(host) : undefined;
     if (chart) {
-      const img = await load(chart.getDataURL({ type: "png", pixelRatio: ratio, backgroundColor: INK.white }));
+      const img = await load(chart.getDataURL({ type: "png", pixelRatio: ratio, backgroundColor: INK.white, excludeComponents: ["toolbox", "dataZoom"] }));
       const scale = Math.min(box.chart.width / img.width, box.chart.height / img.height);
       const w = img.width * scale;
       const h = img.height * scale;
@@ -230,4 +282,23 @@ async function slideImage(group: KeyGroup, index: number, el: HTMLElement): Prom
     }
   }
   return pngDataUrlWithDensity(canvas.toDataURL("image/png"), SLIDE_PPI * ratio);
+}
+
+/** The bytes of a data URL. */
+function dataUrlBytes(url: string): Uint8Array {
+  return Uint8Array.from(atob(url.slice(url.indexOf(",") + 1)), (c) => c.charCodeAt(0));
+}
+
+/** A PNG data URL as a JPEG on white, for the PDF pack. */
+async function jpegOf(url: string): Promise<PdfPicture> {
+  const img = await load(url);
+  const canvas = document.createElement("canvas");
+  canvas.width = img.width;
+  canvas.height = img.height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("This browser cannot draw images");
+  ctx.fillStyle = INK.white;
+  ctx.fillRect(0, 0, img.width, img.height);
+  ctx.drawImage(img, 0, 0);
+  return { jpeg: dataUrlBytes(canvas.toDataURL("image/jpeg", 0.92)), width: img.width, height: img.height };
 }

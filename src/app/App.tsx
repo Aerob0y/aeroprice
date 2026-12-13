@@ -251,6 +251,8 @@ export function App() {
           <KeyChartsPage
             charts={state.charts}
             apply={apply}
+            modelName={state.name}
+            sourceNote={sourceNote}
             drawFree={(c) => {
               const table = result?.results[c.node];
               return table ? <Explorer table={table} spec={c} yearEndMonth={yearEndMonth} sourceNote={sourceNote} cpi={result?.results[CPI_NODE]} onChange={(s) => apply({ kind: "saveChart", chart: s })} /> : <p className="hint">The data for this chart is not available.</p>;
