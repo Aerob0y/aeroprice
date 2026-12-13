@@ -176,6 +176,14 @@ table caption { text-align: left; color: var(--quiet); padding: 4px 8px; caption
 .templates { columns: 2; padding-left: 18px; }
 .modal-back { position: fixed; inset: 0; z-index: 30; background: rgba(34,35,38,0.35); display: flex; align-items: center; justify-content: center; }
 .modal { background: var(--card); padding: 20px; border-radius: 10px; width: 420px; display: flex; flex-direction: column; gap: 10px; }
+/* Share files (UI-SHARE-001 to 003): the preview and the receiver's view are wide and scroll inside the dialog. */
+.modal.share-modal { width: min(1100px, 96vw); max-height: 92vh; overflow: auto; }
+.share-pick { display: flex; flex-wrap: wrap; gap: 4px 14px; border: 1px solid var(--line, #ddd); border-radius: 6px; }
+.share-pick label { display: inline-flex; gap: 4px; align-items: center; min-height: 32px; }
+.share-table .table-wrap { max-height: 320px; overflow: auto; }
+.statusbar .read-only { color: var(--ochre, #9a6a12); font-weight: 600; }
+.share-table summary { cursor: pointer; padding: 6px 0; }
+@media (max-width: 640px) { .modal.share-modal { width: 100vw; max-height: 100vh; border-radius: 0; } }
 .download-image { margin-top: 8px; background: var(--bg); }
 .all-years { margin: 4px 0 0; }
 .small-charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 12px; }
