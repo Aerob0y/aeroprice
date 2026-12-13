@@ -37,13 +37,13 @@ const ONE = new Decimal(1);
 const EXACT = new Decimal("1e-20");
 const PROFILES = ["Straight", "Tilted", "Level", "Indexed"] as const;
 
-interface Flow {
+export interface Flow {
   t: Decimal;
   amount: Decimal;
 }
 
 /** NPV of flows at rate r, and its derivative in r. */
-function npv(flows: Flow[], r: Decimal): { value: Decimal; slope: Decimal } {
+export function npv(flows: Flow[], r: Decimal): { value: Decimal; slope: Decimal } {
   const g = ONE.plus(r);
   let value = ZERO;
   let slope = ZERO;
