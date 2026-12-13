@@ -233,7 +233,21 @@ button.portal-example:hover:not(:disabled) { border-color: var(--edge); box-shad
 .portal-tile { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 10px; border-color: var(--line); font-weight: 500; text-align: left; }
 .portal-tile:hover:not(:disabled) { border-color: var(--accent); }
 .landing .landing-privacy { margin-top: 32px; color: var(--quiet); font-size: 13px; text-align: center; }
+.about-steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; counter-reset: none; }
+.about-steps li { position: relative; gap: 6px; padding: 18px; }
+.about-steps li b { font-family: var(--title-font); font-size: 16px; }
+.about-steps li > span:last-child { color: var(--quiet); font-size: 13px; }
+.about-num { position: absolute; top: 14px; right: 16px; font-family: var(--title-font); font-size: 28px; font-weight: 600; color: var(--soft); }
+.about-steps li:not(:last-child)::after { content: "→"; position: absolute; right: -12px; top: 50%; transform: translateY(-50%); color: var(--accent); font-weight: 600; z-index: 1; }
+.about-principles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 28px; }
+.about-principles > div { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: center; }
+.about-principles .portal-icon { grid-row: span 2; }
+.about-principles span:last-child { color: var(--quiet); font-size: 13px; }
+.about-actions { display: flex; gap: 12px; margin-top: 32px; }
+.about-actions button.big { padding: 10px 20px; font-size: 15px; font-weight: 600; }
 @media (max-width: 899px) {
+  .about-steps { grid-template-columns: 1fr 1fr; }
+  .about-steps li::after { display: none; }
   .portal-grid { grid-template-columns: 1fr 1fr; }
   .portal-yours { grid-column: 1 / -1; }
 }
@@ -243,9 +257,11 @@ button.portal-example:hover:not(:disabled) { border-color: var(--edge); box-shad
   .landing h1 { font-size: 26px; }
   .landing-lede { font-size: 15px; }
   .portal-grid, .portal-tiles { grid-template-columns: 1fr; }
-  .portal-art { height: 96px; }
   .portal-actions button.big { align-self: stretch; min-height: 44px; }
   .portal-tile { min-height: 44px; }
+  .about-steps, .about-principles { grid-template-columns: 1fr; }
+  .about-actions { flex-direction: column; }
+  .about-actions button { min-height: 44px; }
 }
 
 /* Story tabs (UI-STORY-001 to 004): version bar and Guided / Explore switch, step chips, the step's question, Back and Next. */

@@ -19,7 +19,7 @@ import { OverviewPage, StoryPage, topicNumber, type StoryContext } from "./compo
 import { versionedDatasets } from "../graphing/bridge.js";
 import { BUNDLED_AIRPORTS, bundledAppState, bundledResults, southlakeAppState, southlakeCsvUrls, templateXlsxUrl } from "./southlake.js";
 import { exploreDatasets, isDecision, parseStoryTab, storyTab, topicOf, TOPICS, upgradeTab, type TopicId } from "./story.js";
-import { fileMenuItems, showsFileMenu, LANDING_EXAMPLES, LANDING_TEST_AIRPORT, landingOffer, openingTab, opensOnLanding, type FileAction } from "./fileMenu.js";
+import { fileMenuItems, showsFileMenu, LANDING_EXAMPLES, ABOUT_STEPS, ABOUT_PRINCIPLES, landingOffer, openingTab, opensOnLanding, type FileAction } from "./fileMenu.js";
 import type { BundledAirport } from "./southlake.js";
 import { useEngine } from "./useEngine.js";
 import { pricingOf } from "./engineHost.js";
@@ -31,7 +31,7 @@ import { browserStore, canReload, pickWithHandles, recentLabel, recentRecord, re
 
 export const ENGINE_VERSION = "0.3.0";
 
-type Tab = "start" | "data" | "overview" | "flow" | `st:${string}` | `ds:${string}` | "keycharts" | "whatif" | "settings" | "audit";
+type Tab = "start" | "about" | "data" | "overview" | "flow" | `st:${string}` | `ds:${string}` | "keycharts" | "whatif" | "settings" | "audit";
 
 export function App() {
   // The page address holds the tab and the chart shown on it (GRA-OPT-003), so a link or a reload opens it as it was.
@@ -44,7 +44,7 @@ export function App() {
   const [tab, setTab] = useState<Tab>(() => {
     const t = address.tab ? upgradeTab(address.tab) : null;
     if (t && parseStoryTab(t)) { const p = parseStoryTab(t)!; return storyTab(p.topic, p.step); }
-    return t && /^(start|data|overview|flow|keycharts|whatif|settings|audit|ds:.+)$/.test(t) ? (t as Tab) : "start";
+    return t && /^(start|about|data|overview|flow|keycharts|whatif|settings|audit|ds:.+)$/.test(t) ? (t as Tab) : "start";
   });
   const [selected, setSelected] = useState<string | null>(null);
   const [specs, setSpecs] = useState<Record<string, ChartSpec>>(() => (address.spec && address.tab === `ds:${address.spec.node}` ? { [address.spec.node]: address.spec } : {}));
@@ -176,7 +176,7 @@ export function App() {
     <div className="app">
       <header className="topbar">
         <button className="brand" title="Home" onClick={() => setTab("start")}>aeroprice</button>
-        {showsFileMenu(tab === "start" || !loaded) && <FileMenu loaded={loaded} onAction={fileAction} />}
+        {showsFileMenu(tab === "start" || tab === "about" || !loaded) && <FileMenu loaded={loaded} onAction={fileAction} />}
         {loaded && <span className="model-name">{state.name}</span>}
         {loaded && <span className={busy ? "status busy" : "status"}>{busy ? "Calculating…" : result ? `Up to date · ${result.ms.toFixed(0)} ms` : ""}</span>}
         <span className="spacer" />
@@ -205,7 +205,8 @@ export function App() {
       {loaded && result && Object.entries(result.report.errors).map(([n, m]) => <div key={n} className="issue error banner">{nodeTitle(n)}: {m}</div>)}
       {loaded && result && Object.entries(result.report.warnings ?? {}).flatMap(([n, ws]) => ws.map((w, i) => <div key={`${n}-${i}`} className="issue warning banner">{nodeTitle(n)}: {w}</div>))}
       <main>
-        {(tab === "start" || !loaded) && <Landing onAction={fileAction} onOpen={(f) => { setOpenFile(f); setDialog("open"); }} />}
+        {(tab === "start" || (!loaded && tab !== "about")) && <Landing onAction={fileAction} onOpen={(f) => { setOpenFile(f); setDialog("open"); }} onAbout={() => setTab("about")} />}
+        {tab === "about" && <About onAction={fileAction} onHome={() => setTab("start")} />}
         {tab === "data" && <DataTab state={state} status={status} apply={apply} selected={selected} onSelect={setSelected} />}
         {tab === "flow" && <FlowGuide go={(t) => open(t as Tab)} title={nodeTitle} has={(n) => n in results} />}
         {tab === "overview" && <OverviewPage ctx={ctx} go={(t) => open(t as Tab)} bar={bar} />}
@@ -278,13 +279,12 @@ function FileMenu(props: { loaded: boolean; onAction: (a: FileAction) => void })
  * picture and three figures each), then tiles for templates, an empty model and the small test airport. Each choice is
  * the same action as its File menu item.
  */
-function Landing(props: { onAction: (a: FileAction) => void; onOpen: (f: File | null) => void }) {
+function Landing(props: { onAction: (a: FileAction) => void; onOpen: (f: File | null) => void; onAbout: () => void }) {
   const [last, setLast] = useState<RecentFiles | undefined>();
   const [checked, setChecked] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => { void browserStore.get("aero").then((r) => { setLast(r); setChecked(true); }); }, []);
   const offer = landingOffer(last);
-  const test = BUNDLED_AIRPORTS.find((a) => a.id === LANDING_TEST_AIRPORT)!;
   async function openLast() {
     setErr(null);
     if (offer.kind !== "last" || !offer.reload) { props.onOpen(null); return; }
@@ -297,7 +297,7 @@ function Landing(props: { onAction: (a: FileAction) => void; onOpen: (f: File | 
   const tiles: { label: string; icon: keyof typeof ICONS; run: () => void }[] = [
     { label: "Download templates", icon: "download", run: () => props.onAction({ kind: "templates" }) },
     { label: "Start an empty model", icon: "plus", run: () => props.onAction({ kind: "new" }) },
-    { label: `${test.name.replace(/ \(.*\)$/, "")} test airport`, icon: "plane", run: () => props.onAction({ kind: "demo", id: test.id }) },
+    { label: "About aeroprice", icon: "info", run: props.onAbout },
   ];
   return (
     <div className="landing">
@@ -360,8 +360,54 @@ const ICONS = {
   download: <svg {...ICON_PROPS}><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14" /></svg>,
   plus: <svg {...ICON_PROPS}><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M12 8.5v7M8.5 12h7" /></svg>,
   plane: <svg {...ICON_PROPS}><path d="M10.5 20 12 15l6 1.5 1-1.5-6.5-4L13 5.5a1.5 1.5 0 0 0-3 0l.5 5.5L4 15l1 1.5L11 15" /></svg>,
+  info: <svg {...ICON_PROPS}><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5M12 7.6v.1" /></svg>,
+  chart: <svg {...ICON_PROPS}><path d="M4 19h16M7 16v-5M11 16V8M15 16v-3M19 16V6" /></svg>,
+  layers: <svg {...ICON_PROPS}><path d="M12 4 3 9l9 5 9-5zM3 14l9 5 9-5" /></svg>,
+  tag: <svg {...ICON_PROPS}><path d="M4 12V5a1 1 0 0 1 1-1h7l8 8-8 8z" /><circle cx="8.5" cy="8.5" r="1.3" /></svg>,
+  compare: <svg {...ICON_PROPS}><path d="M8 4v16M16 4v16M4 8h8M12 16h8" /></svg>,
+  repeat: <svg {...ICON_PROPS}><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4" /></svg>,
   lock: <svg {...ICON_PROPS}><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>,
 };
+
+/**
+ * The About page (UI-ABOUT-001): what aeroprice does as four picture steps, why it can be trusted as three tiles, and
+ * the way back to the landing page or into an example. Few words, like the landing page.
+ */
+const ABOUT_STEP_ICONS: (keyof typeof ICONS)[] = ["layers", "chart", "tag", "compare"];
+const ABOUT_PRINCIPLE_ICONS: (keyof typeof ICONS)[] = ["lock", "repeat", "compare"];
+
+function About(props: { onAction: (a: FileAction) => void; onHome: () => void }) {
+  return (
+    <div className="landing about">
+      <LandingBackground />
+      <header className="landing-hero">
+        <div>
+          <h1>About aeroprice</h1>
+          <p className="landing-lede">Aeronautical pricing for airports, using the building-block method.</p>
+        </div>
+      </header>
+      <ol className="about-steps">
+        {ABOUT_STEPS.map((s, i) => (
+          <li key={s.title} className="portal-card">
+            <span className="portal-icon small">{ICONS[ABOUT_STEP_ICONS[i]!]}</span>
+            <span className="about-num">{i + 1}</span>
+            <b>{s.title}</b>
+            <span>{s.note}</span>
+          </li>
+        ))}
+      </ol>
+      <div className="about-principles">
+        {ABOUT_PRINCIPLES.map((p, i) => (
+          <div key={p.title}><span className="portal-icon small">{ICONS[ABOUT_PRINCIPLE_ICONS[i]!]}</span><b>{p.title}</b><span>{p.note}</span></div>
+        ))}
+      </div>
+      <div className="about-actions">
+        <button className="primary big" onClick={() => props.onAction({ kind: "demo", id: LANDING_EXAMPLES[0]!.id })}>Try {LANDING_EXAMPLES[0]!.name}</button>
+        <button onClick={props.onHome}>Back to start</button>
+      </div>
+    </div>
+  );
+}
 
 /** A light line drawing behind the landing page: flight paths arcing between airports over soft contour lines. Decorative. */
 function LandingBackground() {

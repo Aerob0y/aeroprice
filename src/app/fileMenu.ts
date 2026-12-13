@@ -32,7 +32,7 @@ export function fileMenuItems(modelLoaded: boolean): FileMenuItem[] {
   ];
 }
 
-/** Whether the top bar shows the File menu (UI-004): not while the landing page shows, as it offers the same choices. */
+/** Whether the top bar shows the File menu (UI-004): not while the landing page or About shows, as they offer the same choices. */
 export function showsFileMenu(onLanding: boolean): boolean {
   return !onLanding;
 }
@@ -64,11 +64,21 @@ export const LANDING_EXAMPLES: LandingExample[] = [
   },
 ];
 
-/** The small test airport offered under the example cards. */
-export const LANDING_TEST_AIRPORT: BundledAirport = "southlake";
+/** The About page (UI-ABOUT-001): four steps and three principles, one short line each. */
+export const ABOUT_STEPS: { title: string; note: string }[] = [
+  { title: "Assets and traffic", note: "Asset register, capital plan, forecasts" },
+  { title: "Revenue requirement", note: "Return, depreciation, opex, tax" },
+  { title: "Prices", note: "A price path for each charge" },
+  { title: "Options", note: "Versions side by side" },
+];
+export const ABOUT_PRINCIPLES: { title: string; note: string }[] = [
+  { title: "Private", note: "Runs in your browser. Nothing is uploaded." },
+  { title: "Repeatable", note: "The same file always gives the same numbers." },
+  { title: "Comparable", note: "Switch any pricing choice and compare." },
+];
 
-/** Every bundled airport the landing page offers: the example cards, then the test airport. */
-export const LANDING_DEMOS = [...LANDING_EXAMPLES.map((e) => e.id), LANDING_TEST_AIRPORT].map((id) => ({ id, label: BUNDLED_AIRPORTS.find((a) => a.id === id)!.name }));
+/** Every bundled airport the landing page offers: the two example cards. Southlake Regional is in the File menu only. */
+export const LANDING_DEMOS = LANDING_EXAMPLES.map((e) => ({ id: e.id, label: BUNDLED_AIRPORTS.find((a) => a.id === e.id)!.name }));
 
 /**
  * The tab a model opens on (UI-OPEN-001): a saved model or an example opens on Overview, its summary; an empty model
@@ -83,7 +93,7 @@ export function openingTab(kind: "open" | "demo" | "new"): "overview" | "data" {
  * (GRA-OPT-003) opens Southlake Regional on that tab instead, as before, so the link still shows what it showed.
  */
 export function opensOnLanding(addressTab: string | null | undefined): boolean {
-  return !addressTab || addressTab === "start";
+  return !addressTab || addressTab === "start" || addressTab === "about";
 }
 
 /**

@@ -1,15 +1,16 @@
 /** The landing page and the File menu: what they offer and when the app opens on the landing page. */
 import { describe, expect, it } from "vitest";
-import { fileMenuItems, showsFileMenu, LANDING_DEMOS, LANDING_EXAMPLES, LANDING_TEST_AIRPORT, landingOffer, openingTab, opensOnLanding } from "../src/app/fileMenu.js";
+import { fileMenuItems, showsFileMenu, LANDING_DEMOS, LANDING_EXAMPLES, ABOUT_STEPS, ABOUT_PRINCIPLES, landingOffer, openingTab, opensOnLanding } from "../src/app/fileMenu.js";
 import { BUNDLED_AIRPORTS } from "../src/app/southlake.js";
 
 describe("landing page (covers UI-003)", () => {
   it("opens with no model unless the address names another tab, and offers every demonstration model", () => {
     expect(opensOnLanding(undefined)).toBe(true);
     expect(opensOnLanding("start")).toBe(true);
+    expect(opensOnLanding("about")).toBe(true);
     expect(opensOnLanding("views")).toBe(false);
     expect(opensOnLanding("ds:prices")).toBe(false);
-    expect(LANDING_DEMOS.map((d) => d.id).sort()).toEqual(BUNDLED_AIRPORTS.map((a) => a.id).sort());
+    expect(BUNDLED_AIRPORTS.map((a) => a.id)).toEqual(expect.arrayContaining(LANDING_DEMOS.map((d) => d.id)));
   });
 });
 
@@ -43,7 +44,7 @@ describe("landing page offers the last model (covers UI-LAST-001)", () => {
 });
 
 describe("landing page example airports (covers UI-LAND-001)", () => {
-  it("shows a picture card for each demonstration airport with three figures and no description, then Southlake Regional as a tile", () => {
+  it("shows a picture card for each demonstration airport with three figures and no description, and no Southlake Regional", () => {
     expect(LANDING_EXAMPLES.map((e) => e.id)).toEqual(["ridgeway", "portcalder"]);
     expect(LANDING_EXAMPLES.map((e) => e.name)).toEqual(["Ridgeway Alpine", "Port Calder International"]);
     for (const e of LANDING_EXAMPLES) {
@@ -51,8 +52,15 @@ describe("landing page example airports (covers UI-LAND-001)", () => {
       expect(e.stats.map((s) => s.label)).toEqual(["passengers", "assets", "versions"]);
       expect(e).not.toHaveProperty("about");
     }
-    expect(LANDING_TEST_AIRPORT).toBe("southlake");
-    expect(LANDING_DEMOS.map((d) => d.id)).toEqual(["ridgeway", "portcalder", "southlake"]);
+    expect(LANDING_DEMOS.map((d) => d.id)).toEqual(["ridgeway", "portcalder"]);
+  });
+});
+
+describe("About page (covers UI-ABOUT-001)", () => {
+  it("has four steps and three principles, each one short line", () => {
+    expect(ABOUT_STEPS.map((s) => s.title)).toEqual(["Assets and traffic", "Revenue requirement", "Prices", "Options"]);
+    expect(ABOUT_PRINCIPLES.map((p) => p.title)).toEqual(["Private", "Repeatable", "Comparable"]);
+    for (const x of [...ABOUT_STEPS, ...ABOUT_PRINCIPLES]) expect(x.note.split(" ").length).toBeLessThanOrEqual(9);
   });
 });
 
