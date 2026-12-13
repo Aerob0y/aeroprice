@@ -1434,7 +1434,7 @@ function aeroShareDecorate(amounts: Map<string, string>): Decorate {
         return { ...s, stack: measureOf(name), itemStyle: { ...(s.itemStyle as object), color: colour, opacity: 1 } };
       })
       // The priced part always sits at the bottom of its bar, whichever part is larger.
-      .sort((a, b) => Number(!String(a.name).endsWith(` · ${PRICED_PART}`)) - Number(!String(b.name).endsWith(` · ${PRICED_PART}`)));
+      .sort((a: Record<string, unknown>, b: Record<string, unknown>) => Number(!String(a.name).endsWith(` · ${PRICED_PART}`)) - Number(!String(b.name).endsWith(` · ${PRICED_PART}`)));
     const tooltip = {
       trigger: "item",
       formatter: (p: { name?: string; seriesName?: string; value?: unknown }) => {
