@@ -36,6 +36,16 @@ export const CHARGE_VOLUMES = "charge_volumes";
 /** Columns that describe how a charge is priced, not which traffic it is levied on. */
 const NOT_FILTERS = new Set(["Charge", "Recovers", "Basis", "Share", "Periods", "First charge year", "Profile", "Hold on zero", "Weight"]);
 
+/**
+ * The traffic attributes a charge is levied on: every filled column of the charge row that is not a pricing term, as
+ * [column, value] pairs a traffic row must match. A filter on a column traffic does not have is an error.
+ */
+export function chargeFilters(ch: Table["rows"][number], trafficCols: ReadonlySet<string>): [string, unknown][] {
+  const filters = Object.entries(ch).filter(([k, v]) => !NOT_FILTERS.has(k) && v !== null && v !== undefined);
+  for (const [k] of filters) if (!trafficCols.has(k)) throw new Error(`charges: "${String(ch.Charge)}" filters on ${k}, which traffic does not have`);
+  return filters;
+}
+
 export const chargeVolumesNode: CalcNode = {
   id: CHARGE_VOLUMES,
   version: 5,
@@ -52,8 +62,7 @@ export const chargeVolumesNode: CalcNode = {
     for (const ch of [...charges.rows].sort((a, b) => (String(a.Charge) < String(b.Charge) ? -1 : 1))) {
       const basis = String(ch.Basis);
       if (!facts.has(basis)) throw new Error(`charges: "${String(ch.Charge)}" is charged on ${basis}, which is not a traffic fact`);
-      const filters = Object.entries(ch).filter(([k, v]) => !NOT_FILTERS.has(k) && v !== null && v !== undefined);
-      for (const [k] of filters) if (!trafficCols.has(k)) throw new Error(`charges: "${String(ch.Charge)}" filters on ${k}, which traffic does not have`);
+      const filters = chargeFilters(ch, trafficCols);
       for (const t of traffic.rows) {
         if (filters.some(([k, v]) => t[k] !== v)) continue;
         const key = JSON.stringify([versioned ? t.Version : null, t.FY, ch.Charge, ch.Recovers ?? null, basis]);

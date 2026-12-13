@@ -105,3 +105,38 @@ export interface ChartData {
   /** Set when the values are a difference (ChartSpec `compare`): this version less the baseline. */
   difference?: { version: string; baseline: string };
 }
+
+/**
+ * A ready-made story view saved to Key charts (UI-KEY-001): which step to draw and with which versions, so it comes
+ * back as it was. It names the step by its chart (a view, decision or the decision summary), not its position, so
+ * steps can be reordered without breaking saved files. `options` is room for a view's own settings (a chosen year and
+ * the like) as views come to take them; none are kept yet.
+ */
+export const SavedView = z.object({
+  kind: z.literal("view"),
+  id: z.string().min(1),
+  /** The step's name when it was saved, shown if the step has since gone. */
+  title: z.string(),
+  /** The story tab the step is on ("capex"). */
+  topic: z.string().min(1),
+  /** The step's chart: a ready-made view by name, a decision by id, or the decision summary. */
+  step: z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("view"), name: z.string().min(1) }),
+    z.object({ kind: z.literal("decision"), decision: z.string().min(1) }),
+    z.object({ kind: z.literal("summary") }),
+  ]),
+  /** The version drawn, and the compared-with version (null for none). */
+  version: z.string(),
+  baseline: z.string().nullable(),
+  options: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
+});
+export type SavedView = z.infer<typeof SavedView>;
+
+/** One entry on Key charts: a free chart (ChartSpec) or a ready-made story view (SavedView), in page order. */
+export const KeyChart = z.union([SavedView, ChartSpec]);
+export type KeyChart = z.infer<typeof KeyChart>;
+
+/** Whether a Key charts entry is a ready-made story view rather than a free chart. */
+export function isSavedView(c: KeyChart): c is SavedView {
+  return (c as { kind?: unknown }).kind === "view";
+}

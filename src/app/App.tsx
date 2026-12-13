@@ -3,7 +3,7 @@
  * background, and shows one tab per part of the model.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ChartSpec } from "../contracts/chart.js";
+import { isSavedView, type ChartSpec } from "../contracts/chart.js";
 import { AppState, applyEdit, emptyState, openAppState, toModelState, type Edit } from "../state/app.js";
 import { CPI_NODE, fromAddress, toAddress } from "../graphing/options.js";
 import { saveAero } from "../storage/aero.js";
@@ -15,7 +15,9 @@ import { ParametersView } from "./components/ParametersView.js";
 import { useVersionBar } from "./components/Views.js";
 import { FlowGuide } from "./components/FlowGuide.js";
 import { settingFieldId } from "./checks.js";
-import { OverviewPage, StoryPage, type StoryContext } from "./components/Story.js";
+import { OverviewPage, SavedViewPanel, StoryPage, type StoryContext } from "./components/Story.js";
+import { ChainStrip } from "./components/ChainStrip.js";
+import { showsChainStrip } from "./answers.js";
 import { Menu } from "./components/Menu.js";
 import { versionedDatasets } from "../graphing/bridge.js";
 import { BUNDLED_AIRPORTS, bundledAppState, bundledResults, southlakeAppState, southlakeCsvUrls, templateXlsxUrl } from "./southlake.js";
@@ -119,7 +121,7 @@ export function App() {
   // Nodes built on demand (ENG-026) are listed once the results they are built from are in.
   const datasets = exploreDatasets([...Object.keys(results), ...demandable(results)]);
   // The Explore tab of an on-demand node, and Key charts drawn from one, ask for it (UI-DEMAND-001).
-  const demandedHere = tab.startsWith("ds:") ? [tab.slice(3)] : tab === "keycharts" ? state.charts.map((c) => c.node) : [];
+  const demandedHere = tab.startsWith("ds:") ? [tab.slice(3)] : tab === "keycharts" ? state.charts.flatMap((c) => (isSavedView(c) ? [] : [c.node])) : [];
   useEffect(() => {
     const wanted = demandedHere.filter(isOnDemand);
     if (wanted.length) demand(wanted);
@@ -141,6 +143,7 @@ export function App() {
     results, pick, runMixes, versioned, yearEndMonth, sourceNote, cpi: result?.results[CPI_NODE],
     onExplore: (s) => { setSpecs((x) => ({ ...x, [s.node]: s })); open(`ds:${s.node}`); },
     onSave: (s) => { apply({ kind: "saveChart", chart: s }); setNotice(`Added "${s.title}" to Key charts.`); },
+    onSaveView: (v) => { apply({ kind: "saveChart", chart: v }); setNotice(`Added "${v.title}" (${v.baseline ? `${v.version} against ${v.baseline}` : v.version}) to Key charts.`); },
     // A capex what-if kept as a new version, child of the one it came from (UI-CAPEX-WHATIF-002): one step, so one undo.
     onSaveWhatIf: (base, edits, name) => {
       try {
@@ -212,6 +215,7 @@ export function App() {
         {!loaded && <span className="spacer" />}
         {loaded && <button className="undo" disabled={history.length < 2} onClick={() => setHistory((h) => h.slice(0, -1))}>Undo</button>}
       </header>
+      {loaded && showsChainStrip(tab) && <ChainStrip results={results} version={pick.version} go={(t) => open(t as Tab)} />}
       {error && <div className="issue error banner" onClick={() => setError(null)}>{error}</div>}
       {notice && <div className="issue warning banner" onClick={() => setNotice(null)}>{notice}</div>}
       {loaded && result?.error && <div className="issue error banner">Engine: {result.error}</div>}
@@ -238,6 +242,7 @@ export function App() {
           <div className="saved">
             {!state.charts.length && <p className="hint">Your airport's own page of charts. Use "Add to Key charts" on a story step, or Save on any chart under Explore, and it appears here and in the saved file.</p>}
             {state.charts.map((c) => {
+              if (isSavedView(c)) return <SavedViewPanel key={c.id} view={c} ctx={ctx} known={model.datasets.versions?.rows.map((r) => String(r.Version))} go={(t) => open(t as Tab)} onRemove={() => apply({ kind: "removeChart", id: c.id })} />;
               const table = result?.results[c.node];
               return (
                 <section key={c.id} className="panel">

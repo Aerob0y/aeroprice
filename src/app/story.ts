@@ -3,7 +3,7 @@
  * short run of steps, one question and one chart each, that a reader walks through with Back and Next. Today's free
  * chart builder for each dataset sits under the tab's Explore switch. Pure, so the order and the walk can be tested.
  */
-import type { ChartSpec } from "../contracts/chart.js";
+import type { ChartSpec, SavedView } from "../contracts/chart.js";
 import type { Table } from "../contracts/table.js";
 import type { DecisionId } from "../graphing/decisions.js";
 
@@ -31,6 +31,7 @@ export type TopicId = "traffic" | "opex" | "capex" | "assets" | "allocation" | "
 /** A ready-made view from `components/Views.tsx`, drawn by name. */
 export type ViewName =
   | "trafficChange"
+  | "movements"
   | "opexByDivision"
   | "opexShare"
   | "opexPerPassenger"
@@ -44,6 +45,8 @@ export type ViewName =
   | "poolSplit"
   | "poolPricedShare"
   | "poolCarries"
+  | "aeroShare"
+  | "chargeCosts"
   | "requiredRevenue"
   | "revenueBilled"
   | "cashFigures"
@@ -51,6 +54,7 @@ export type ViewName =
   | "pricePath"
   | "averagePrice"
   | "pricesInYear"
+  | "airlineCharges"
   | "scenarioComparison"
   | "priceBridge"
   | "sensitivity"
@@ -58,10 +62,11 @@ export type ViewName =
   | "capexEffect"
   | "withoutPlan"
   | "comcomChecks"
+  | "disclosure"
   | "waccCalculator";
 
 /** A free chart builder (Explorer) chart, set up from a dataset's default chart. */
-export type PresetName = "passengersByMarket" | "forecastsCompared" | "movementsByMarket" | "movementsByAircraft" | "chargeVolumes" | "priceBuildUp" | "priceSmoothing";
+export type PresetName = "passengersByMarket" | "forecastsCompared" | "movementsByAircraft" | "chargeVolumes" | "priceBuildUp" | "priceSmoothing";
 
 /** A decision step (GRA-DEC-001): the options for one pricing choice side by side, badged "Decision". */
 export type StepChart = { kind: "view"; name: ViewName } | { kind: "preset"; preset: PresetName } | { kind: "decision"; decision: DecisionId } | { kind: "summary" };
@@ -102,7 +107,7 @@ export const TOPICS: readonly Topic[] = [
       { short: "Passenger forecast", question: "What are passenger numbers forecast to be?", chart: preset("passengersByMarket") },
       { short: "Other forecasts", question: "How does this forecast compare with the others?", chart: preset("forecastsCompared") },
       { short: "Change by market", question: "Where does it differ from the compared-with version?", chart: view("trafficChange") },
-      { short: "Movements", question: "How are aircraft movements changing?", chart: preset("movementsByMarket") },
+      { short: "Movements", question: "How are aircraft movements changing?", chart: view("movements") },
       { short: "Aircraft types", question: "What aircraft are being used?", chart: preset("movementsByAircraft") },
       { short: "Charge volumes", question: "What volumes are the charges set on?", chart: preset("chargeVolumes") },
     ],
@@ -145,11 +150,13 @@ export const TOPICS: readonly Topic[] = [
   {
     id: "allocation",
     name: "Allocation",
-    datasets: ["input:allocators", "allocation", "allocated:opex", "allocated:capex", "allocated:asset_roll", "asset_totals", "allocated:other_revenue"],
+    datasets: ["input:allocators", "allocation", "aero_share", "charge_costs", "allocated:opex", "allocated:capex", "allocated:asset_roll", "asset_totals", "allocated:other_revenue"],
     steps: [
+      { short: "Aeronautical share", question: "How much of the asset base and opex is aeronautical?", chart: view("aeroShare") },
       { short: "Pool split", question: "Where does each pool send its costs?", chart: view("poolSplit") },
       { short: "Priced share", question: "Is the aeronautical share changing?", chart: view("poolPricedShare") },
       { short: "Pool size", question: "How much does each pool carry?", chart: view("poolCarries") },
+      { short: "By charge", question: "Which charge carries what?", chart: view("chargeCosts") },
     ],
   },
   {
@@ -168,7 +175,7 @@ export const TOPICS: readonly Topic[] = [
   {
     id: "prices",
     name: "Prices",
-    datasets: ["periods", "prices", "published_charges", "price_build_up", "average_price", "period_steps", "price_path", "horizon_checks", "confirmation", "comcom_checks"],
+    datasets: ["periods", "prices", "published_charges", "price_build_up", "average_price", "period_steps", "price_path", "horizon_checks", "confirmation", "comcom_checks", "comcom_s18", "comcom_s19", "comcom_s20"],
     steps: [
       { short: "Each charge", question: "What will each charge be?", chart: view("pricePath") },
       { short: "Per passenger", question: "What is that per passenger?", chart: view("averagePrice") },
@@ -177,16 +184,18 @@ export const TOPICS: readonly Topic[] = [
       { short: "Price rises", question: "How much should prices rise each year?", chart: decision("priceRise") },
       { short: "Tilt", question: "Should prices be tilted, and how?", chart: decision("tilt") },
       { short: "Checks", question: "Do the prices pass ComCom's checks?", chart: view("comcomChecks") },
+      { short: "Disclosure", question: "What would the ComCom disclosure schedules show?", chart: view("disclosure") },
     ],
   },
   {
     id: "options",
     name: "Options",
-    datasets: ["comparison"],
+    datasets: ["comparison", "airline_charges"],
     steps: [
       { short: "Decisions", question: "What did each decision change from the compared-with version?", chart: { kind: "summary" } },
       { short: "Prices compared", question: "How do the options' prices compare in one year?", chart: view("pricesInYear") },
       { short: "Side by side", question: "How do the options compare over the period?", chart: view("scenarioComparison") },
+      { short: "Each airline", question: "What does each option cost each airline?", chart: view("airlineCharges") },
       { short: "What drives it", question: "What drives the difference in price?", chart: view("priceBridge") },
       { short: "Without capex", question: "What would prices be without the capital plan?", chart: view("withoutPlan") },
       { short: "Sensitivities", question: "How much would WACC, CPI or traffic move the price?", chart: view("sensitivity") },
@@ -198,7 +207,7 @@ export const TOPICS: readonly Topic[] = [
 export const OVERVIEW: readonly { question: string; topic: TopicId; step: number }[] = [
   { question: "What will airlines pay?", topic: "prices", step: 2 },
   { question: "What's in the price?", topic: "prices", step: 3 },
-  { question: "What drives the change from the compared-with version?", topic: "options", step: 4 },
+  { question: "What drives the change from the compared-with version?", topic: "options", step: 5 },
   { question: "How is traffic changing?", topic: "traffic", step: 1 },
   { question: "What is being built?", topic: "capex", step: 1 },
   { question: "What is the asset base becoming?", topic: "assets", step: 2 },
@@ -267,7 +276,6 @@ export function upgradeTab(tab: string): string {
 export const PRESET_NODE: Record<PresetName, string> = {
   passengersByMarket: "input:traffic",
   forecastsCompared: "input:traffic",
-  movementsByMarket: "input:traffic",
   movementsByAircraft: "input:traffic",
   chargeVolumes: "charge_volumes",
   priceBuildUp: "price_build_up",
@@ -287,8 +295,6 @@ export function presetSpec(name: PresetName, base: ChartSpec, pick: { version: s
   switch (name) {
     case "passengersByMarket":
       return traffic("Passengers", "Market");
-    case "movementsByMarket":
-      return traffic("Movements", "Market");
     case "movementsByAircraft":
       return traffic("Movements", "Aircraft");
     case "forecastsCompared": {
@@ -299,4 +305,37 @@ export function presetSpec(name: PresetName, base: ChartSpec, pick: { version: s
     default:
       return spec;
   }
+}
+
+/** Whether a step is drawn by a ready-made view, decision or summary, saved to Key charts as a SavedView (UI-KEY-001). */
+export function isReadyMade(step: StoryStep): step is StoryStep & { chart: Exclude<StepChart, { kind: "preset" }> } {
+  return step.chart.kind !== "preset";
+}
+
+/**
+ * The Key charts record for a ready-made step drawn with these versions (UI-KEY-001). Its id names the step and the
+ * versions, so adding the same view with the same versions again replaces it, and with other versions adds another.
+ */
+export function savedViewOf(id: TopicId, step: number, pick: { version: string; baseline: string | null }): SavedView {
+  const s = topic(id).steps[step - 1];
+  if (!s || !isReadyMade(s)) throw new Error(`Step ${step} of ${id} is not a ready-made view`);
+  const c = s.chart;
+  const ref: SavedView["step"] = c.kind === "view" ? { kind: "view", name: c.name } : c.kind === "decision" ? { kind: "decision", decision: c.decision } : { kind: "summary" };
+  const key = c.kind === "view" ? c.name : c.kind === "decision" ? c.decision : "summary";
+  const baseline = pick.baseline && pick.baseline !== pick.version ? pick.baseline : null;
+  return { kind: "view", id: `view:${id}:${c.kind}:${key}:${pick.version}:${baseline ?? ""}`, title: s.short, topic: id, step: ref, version: pick.version, baseline };
+}
+
+/** The story step a saved view draws, found by its chart wherever the step now sits; null when it has gone. */
+export function findSavedStep(v: SavedView): { topic: TopicId; step: number; storyStep: StoryStep } | null {
+  const t = TOPICS.find((x) => x.id === v.topic);
+  if (!t) return null;
+  const i = t.steps.findIndex((s) => {
+    const c = s.chart;
+    if (c.kind !== v.step.kind) return false;
+    if (c.kind === "view" && v.step.kind === "view") return c.name === v.step.name;
+    if (c.kind === "decision" && v.step.kind === "decision") return c.decision === v.step.decision;
+    return c.kind === "summary";
+  });
+  return i < 0 ? null : { topic: t.id, step: i + 1, storyStep: t.steps[i]! };
 }
