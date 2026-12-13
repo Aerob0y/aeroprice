@@ -32,16 +32,21 @@ export function fileMenuItems(modelLoaded: boolean): FileMenuItem[] {
   ];
 }
 
+/** Whether the top bar shows the File menu (UI-004): not while the landing page or About shows, as they offer the same choices. */
+export function showsFileMenu(onLanding: boolean): boolean {
+  return !onLanding;
+}
+
 /**
- * The example airports the landing page shows as cards (UI-LAND-001): the two demonstration airports, each with what
- * kind of airport it is and what it shows. Southlake Regional, the small test airport, is a line under them.
+ * The example airports the landing page shows as picture cards (UI-LAND-001): the two demonstration airports, each
+ * with a two-word kind and three headline figures instead of a description. Southlake Regional, the small test
+ * airport, is a small tile under them.
  */
 export interface LandingExample {
   id: BundledAirport;
   name: string;
   kind: string;
-  about: string;
-  facts: string[];
+  stats: { value: string; label: string }[];
 }
 
 export const LANDING_EXAMPLES: LandingExample[] = [
@@ -49,23 +54,31 @@ export const LANDING_EXAMPLES: LandingExample[] = [
     id: "ridgeway",
     name: "Ridgeway Alpine",
     kind: "Tourist airport",
-    about: "About 2 million passengers a year, with a peak season, jets, turboprops, scenic flights and many helicopters.",
-    facts: ["Passenger charges and landing by weight", "About 400 assets, two capital plans", "Seven versions to compare"],
+    stats: [{ value: "2m", label: "passengers" }, { value: "400", label: "assets" }, { value: "7", label: "versions" }],
   },
   {
     id: "portcalder",
     name: "Port Calder International",
     kind: "Large hub",
-    about: "About 20 million passengers a year through three terminals, from the A380 to light aircraft and freighters.",
-    facts: ["Airfield and terminal charged separately", "About 450 assets, two capital plans", "Seven versions to compare"],
+    stats: [{ value: "20m", label: "passengers" }, { value: "450", label: "assets" }, { value: "7", label: "versions" }],
   },
 ];
 
-/** The small test airport offered under the example cards. */
-export const LANDING_TEST_AIRPORT: BundledAirport = "southlake";
+/** The About page (UI-ABOUT-001): four steps and three principles, one short line each. */
+export const ABOUT_STEPS: { title: string; note: string }[] = [
+  { title: "Assets and traffic", note: "Asset register, capital plan, forecasts" },
+  { title: "Revenue requirement", note: "Return, depreciation, opex, tax" },
+  { title: "Prices", note: "A price path for each charge" },
+  { title: "Options", note: "Versions side by side" },
+];
+export const ABOUT_PRINCIPLES: { title: string; note: string }[] = [
+  { title: "Private", note: "Runs in your browser. Nothing is uploaded." },
+  { title: "Repeatable", note: "The same file always gives the same numbers." },
+  { title: "Comparable", note: "Switch any pricing choice and compare." },
+];
 
-/** Every bundled airport the landing page offers: the example cards, then the test airport. */
-export const LANDING_DEMOS = [...LANDING_EXAMPLES.map((e) => e.id), LANDING_TEST_AIRPORT].map((id) => ({ id, label: BUNDLED_AIRPORTS.find((a) => a.id === id)!.name }));
+/** Every bundled airport the landing page offers: the two example cards. Southlake Regional is in the File menu only. */
+export const LANDING_DEMOS = LANDING_EXAMPLES.map((e) => ({ id: e.id, label: BUNDLED_AIRPORTS.find((a) => a.id === e.id)!.name }));
 
 /**
  * The tab a model opens on (UI-OPEN-001): a saved model or an example opens on Overview, its summary; an empty model
@@ -80,7 +93,7 @@ export function openingTab(kind: "open" | "demo" | "new"): "overview" | "data" {
  * (GRA-OPT-003) opens Southlake Regional on that tab instead, as before, so the link still shows what it showed.
  */
 export function opensOnLanding(addressTab: string | null | undefined): boolean {
-  return !addressTab || addressTab === "start";
+  return !addressTab || addressTab === "start" || addressTab === "about";
 }
 
 /**
