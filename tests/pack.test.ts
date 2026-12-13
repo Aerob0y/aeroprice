@@ -1,0 +1,126 @@
+/**
+ * The Key charts pack (docs/modules/graphing/spec.md GRA-PACK-001 to 003, docs/modules/ui/spec.md UI-KEY-004).
+ */
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import type { ChartSpec, KeyChart } from "../src/contracts/chart.js";
+import { fitBox, PACK_CHART_BOX, packFileName, packSlides } from "../src/graphing/pack.js";
+import { buildPptx } from "../src/graphing/pptx.js";
+import { buildPdf, pdfText, wrapText } from "../src/graphing/pdf.js";
+import { crc32, zip } from "../src/graphing/zip.js";
+import { KeyChartsPage } from "../src/app/components/KeyCharts.js";
+
+const free = (id: string, note?: string): ChartSpec => ({ id, title: `Chart ${id}`, node: "x", measure: "m", x: "FY", series: null, filters: {}, drill: null, type: "line", ...(note ? { note } : {}) });
+const charts: KeyChart[] = [
+  free("a", "Prices rise 4% a year"),
+  { kind: "section", id: "s1", title: "Capex", layout: "2x1", note: "What the airport builds" },
+  free("b"),
+  { kind: "view", id: "v", title: "Checks", topic: "prices", step: { kind: "view", name: "comcomChecks" }, version: "Base", baseline: null },
+  { kind: "section", id: "s2", title: "Empty", layout: "1x1" },
+  { kind: "section", id: "s3", title: "Tables only", layout: "1x1" },
+  { kind: "view", id: "t", title: "Decisions", topic: "options", step: { kind: "summary" }, version: "Base", baseline: null },
+];
+
+/** Read a stored (uncompressed) ZIP: name to bytes, checking each CRC. */
+function unzip(bytes: Uint8Array): Map<string, Uint8Array> {
+  const out = new Map<string, Uint8Array>();
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let at = 0;
+  while (v.getUint32(at, true) === 0x04034b50) {
+    expect(v.getUint16(at + 8, true)).toBe(0);
+    const crc = v.getUint32(at + 14, true);
+    const size = v.getUint32(at + 18, true);
+    const nameLen = v.getUint16(at + 26, true);
+    const name = new TextDecoder().decode(bytes.subarray(at + 30, at + 30 + nameLen));
+    const data = bytes.subarray(at + 30 + nameLen, at + 30 + nameLen + size);
+    expect(crc32(data)).toBe(crc);
+    out.set(name, data);
+    at += 30 + nameLen + size;
+  }
+  expect(v.getUint32(bytes.length - 22, true)).toBe(0x06054b50);
+  expect(v.getUint16(bytes.length - 12, true)).toBe(out.size);
+  return out;
+}
+
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+const text = (b: Uint8Array | undefined) => new TextDecoder().decode(b);
+
+describe("Key charts pack", () => {
+  it("runs in page order, sections as dividers, notes as takeaway titles, leaving out what has no chart (covers GRA-PACK-001)", () => {
+    const { slides, leftOut } = packSlides(charts, (id) => id !== "v" && id !== "t");
+    expect(slides.map((s) => [s.kind, s.title, s.subtitle, s.section])).toEqual([
+      ["chart", "Prices rise 4% a year", "Chart a", ""],
+      ["section", "Capex", "What the airport builds", "Capex"],
+      ["chart", "Chart b", "", "Capex"],
+    ]);
+    expect(leftOut).toEqual(["Checks", "Decisions"]);
+    expect(packSlides(charts, () => true, (c) => `#${c.id}`).slides.map((s) => s.title)).toEqual(["Prices rise 4% a year", "Capex", "#b", "#v", "Tables only", "#t"]);
+    expect(packFileName("Southlake Regional (draft)", "pptx")).toBe("Southlake-Regional-draft-key-charts.pptx");
+    expect(fitBox(PACK_CHART_BOX, 1200, 1200)).toMatchObject({ height: 5.2, width: 5.2, y: PACK_CHART_BOX.y });
+    expect(fitBox(PACK_CHART_BOX, 2500, 520).width).toBeCloseTo(12.5);
+  });
+
+  it("writes a PowerPoint file with one 16:9 slide each, editable titles and the chart pictures (covers GRA-PACK-002)", () => {
+    const { slides } = packSlides(charts, (id) => id === "a" || id === "b");
+    const pictures = new Map([["a", { png: PNG, width: 2500, height: 1000 }]]);
+    const bytes = buildPptx(slides, pictures, { title: "Southlake: Key charts", source: "Source: aeroprice" });
+    expect(buildPptx(slides, pictures, { title: "Southlake: Key charts", source: "Source: aeroprice" })).toEqual(bytes);
+    const files = unzip(bytes);
+    expect([...files.keys()].slice(0, 2)).toEqual(["[Content_Types].xml", "_rels/.rels"]);
+    const pres = text(files.get("ppt/presentation.xml"));
+    expect(pres).toContain('<p:sldSz cx="12192000" cy="6858000"/>');
+    expect(pres.match(/<p:sldId /g)).toHaveLength(3);
+    const types = text(files.get("[Content_Types].xml"));
+    for (let i = 1; i <= 3; i++) {
+      expect(types).toContain(`/ppt/slides/slide${i}.xml`);
+      expect(files.has(`ppt/slides/slide${i}.xml`)).toBe(true);
+    }
+    const first = text(files.get("ppt/slides/slide1.xml"));
+    expect(first).toContain('<p:cNvSpPr txBox="1"/>');
+    expect(first).toContain("<a:t>Prices rise 4% a year</a:t>");
+    expect(first).toContain("<a:t>Chart a</a:t>");
+    expect(first).toContain('r:embed="rId2"');
+    expect(text(files.get("ppt/slides/_rels/slide1.xml.rels"))).toContain("../media/image1.png");
+    expect(files.get("ppt/media/image1.png")).toEqual(PNG);
+    // Full-width box, 12.5 in, shape kept.
+    expect(first).toContain(`<a:ext cx="${12.5 * 914400}" cy="${5 * 914400}"/>`);
+    expect(text(files.get("ppt/slides/slide2.xml"))).toContain("<a:t>Capex</a:t>");
+    // A chart slide with no picture keeps its title, and no picture part.
+    expect(text(files.get("ppt/slides/slide3.xml"))).not.toContain("<p:pic>");
+    expect(text(files.get("ppt/slides/slide3.xml"))).toContain("<a:t>Capex  ·  Source: aeroprice</a:t>");
+    expect(buildPptx([{ kind: "chart", id: "x", title: "A < B & C", subtitle: "", section: "" }], new Map(), { title: "t", source: "" }).length).toBeGreaterThan(0);
+    expect(text(unzip(buildPptx([{ kind: "chart", id: "x", title: "A < B & C", subtitle: "", section: "" }], new Map(), { title: "t", source: "" })).get("ppt/slides/slide1.xml"))).toContain("A &lt; B &amp; C");
+  });
+
+  it("writes a PDF with one 16:9 page each, real text and the chart pictures (covers GRA-PACK-003)", () => {
+    const { slides } = packSlides(charts, (id) => id === "a" || id === "b");
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+    const bytes = buildPdf(slides, new Map([["a", { jpeg, width: 1200, height: 500 }]]), { title: "Southlake (draft)", source: "Source: aeroprice" });
+    const s = new TextDecoder("latin1").decode(bytes);
+    expect(s.startsWith("%PDF-1.4\n")).toBe(true);
+    expect(s.trimEnd().endsWith("%%EOF")).toBe(true);
+    expect(s).toContain("/Count 3");
+    expect(s.match(/\/MediaBox \[0 0 960 540\]/g)).toHaveLength(3);
+    expect(s).toContain("(Prices rise 4% a year) Tj");
+    expect(s).toContain("/Title (Southlake \\(draft\\))");
+    expect(s.match(/\/Subtype \/Image/g)).toHaveLength(1);
+    expect(s).toContain("/Filter /DCTDecode");
+    // The cross-reference table points at each object.
+    const xref = s.slice(s.indexOf("xref\n"));
+    const offsets = [...xref.matchAll(/^(\d{10}) 00000 n $/gm)].map((m) => Number(m[1]));
+    offsets.forEach((o, i) => expect(s.slice(o, o + 12).startsWith(`${i + 1} 0 obj`)).toBe(true));
+    expect(Number(s.slice(s.lastIndexOf("startxref\n") + 10).trim().split("\n")[0])).toBe(s.indexOf("xref\n"));
+    expect(pdfText("a(b)\\ – é 😀")).toBe("a\\(b\\)\\\\ - \\351 ?");
+    expect(wrapText("one two three four", 9)).toEqual(["one two", "three", "four"]);
+  });
+
+  it("offers PowerPoint and PDF downloads on Key charts (covers UI-KEY-004)", () => {
+    const html = renderToStaticMarkup(createElement(KeyChartsPage, { charts, apply: () => {}, drawFree: () => null, drawView: () => null }));
+    expect(html).toContain("Download PowerPoint");
+    expect(html).toContain("Download PDF");
+    const empty = renderToStaticMarkup(createElement(KeyChartsPage, { charts: [], apply: () => {}, drawFree: () => null, drawView: () => null }));
+    expect(empty).toMatch(/<button disabled="">Download PowerPoint<\/button>/);
+    expect(zip([]).length).toBe(22);
+  });
+});

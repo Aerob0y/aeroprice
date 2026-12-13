@@ -1,7 +1,7 @@
 /** Audience share files: what each audience's file holds, and signing. Southlake Regional only. */
 import { describe, expect, it } from "vitest";
 import Decimal from "decimal.js";
-import type { ChartSpec } from "../src/contracts/chart.js";
+import type { ChartSpec, KeyChart, SavedView } from "../src/contracts/chart.js";
 import type { Table } from "../src/contracts/table.js";
 import { modelNodes } from "../src/calc/registry.js";
 import { Engine } from "../src/engine/engine.js";
@@ -14,7 +14,7 @@ const results: Record<string, Table> = (() => {
   const report = e.run(state);
   if (Object.keys(report.errors).length) throw new Error(JSON.stringify(report.errors));
   const out: Record<string, Table> = {};
-  for (const id of ["prices", "published_charges", "average_price", "building_blocks", "charge_volumes", "asset_roll", "opex_forecast"]) {
+  for (const id of ["prices", "published_charges", "average_price", "building_blocks", "charge_volumes", "asset_roll", "opex_forecast", "airline_charges"]) {
     try {
       out[id] = e.result(id);
     } catch {
@@ -84,6 +84,40 @@ describe("audience share files", () => {
     const withLines = buildShare(results, { ...base, audience: "airline", assetLines: true }).payload;
     expect(table(withLines.tables, "asset_roll").columns.map((c) => c.name)).toContain("Asset");
     expect(() => buildShare(results, { ...base, versions: [], audience: "airline" })).toThrow(/at least one version/);
+  });
+
+  it("an airline's file holds only that airline's lines of what each airline pays; without an airline, none (covers STO-008)", () => {
+    const all = results.airline_charges!.rows.filter((r) => r.Version === "Board");
+    const airlines = [...new Set(all.map((r) => String(r.Airline)))].sort();
+    expect(airlines.length).toBeGreaterThan(1);
+    const own = airlines[0]!;
+    const { payload } = buildShare(results, { ...base, audience: "airline", airline: own });
+    const paid = table(payload.tables, "airline_charges");
+    expect(paid.columns.map((c) => c.name)).toEqual(["Version", "Period", "FY", "Airline", "Charge", "Basis", "Price", "Volume", "Paid"]);
+    expect(paid.rows.length).toBeGreaterThan(0);
+    expect(paid.rows.every((r) => r.Airline === own && r.Version === "Board")).toBe(true);
+    const text = JSON.stringify(payload);
+    for (const other of airlines.slice(1)) expect(text).not.toContain(`"${other}"`);
+    expect(sum(paid.rows, "Paid").toString()).toBe(sum(all.filter((r) => r.Airline === own), "Paid").toString());
+    const none = buildShare(results, { ...base, audience: "airline" }).payload;
+    expect(none.tables.some((t) => t.name === "airline_charges")).toBe(false);
+    const published = buildShare(results, { ...base, audience: "published", airline: own }).payload;
+    expect(published.tables.some((t) => t.name === "airline_charges")).toBe(false);
+  });
+
+  it("carries Key charts in page order with notes and the headings that still hold a chart, never ready-made views (covers STO-005)", () => {
+    const view: SavedView = { kind: "view", id: "v1", title: "Capex by group", topic: "capex", step: { kind: "view", name: "capexByGroup" }, version: "Board", baseline: null };
+    const charts: KeyChart[] = [
+      { kind: "section", id: "s1", title: "Prices", layout: "2x1" },
+      chart({ note: "Prices rise in FY2028" }),
+      view,
+      { kind: "section", id: "s2", title: "Assets", layout: "1x1" },
+      chart({ id: "c2", title: "By asset", node: "asset_roll", measure: "Closing", series: "Asset" }),
+    ];
+    const { payload, leftOut } = buildShare(results, { ...base, audience: "airline", charts });
+    expect(payload.charts.map((c) => c.id)).toEqual(["s1", "c1"]);
+    expect(payload.charts[1]!.note).toBe("Prices rise in FY2028");
+    expect(leftOut).toEqual(["Capex by group", "By asset"]);
   });
 
   it("published view holds only schedules and headline prices, and no charts (covers STO-006)", () => {

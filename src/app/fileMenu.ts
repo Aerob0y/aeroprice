@@ -5,6 +5,7 @@
  */
 import { canReload, recentLabel, type RecentFiles } from "./recentFile.js";
 import { BUNDLED_AIRPORTS, type BundledAirport } from "./southlake.js";
+import type { Audience } from "../storage/share.js";
 
 export type FileAction =
   | { kind: "new" }
@@ -12,30 +13,41 @@ export type FileAction =
   | { kind: "save" }
   | { kind: "demo"; id: BundledAirport }
   | { kind: "templates" }
+  | { kind: "excel" }
+  | { kind: "share"; audience: Audience }
+  | { kind: "openShare" }
   | { kind: "go"; tab: "data" | "settings" | "audit" };
 
 export interface FileMenuItem {
   label: string;
   action: FileAction;
   /** Items in the same group sit together; a rule separates groups. */
-  group: "file" | "demo" | "help" | "go";
+  group: "file" | "share" | "demo" | "help" | "go";
   disabled?: boolean;
 }
 
 /**
- * The Data menu on the top bar (UI-004), in the order shown: the file choices, then the Input data, Settings and Audit
- * pages. Save and the pages need a model.
+ * The Data menu on the top bar (UI-004), in the order shown: the file choices (with the Excel export, UI-XLSX-001), the share files (UI-SHARE-001), the
+ * demonstration models, templates, then the Input data, Settings and Audit pages. Save, making a share file and the
+ * pages need a model; opening a share file does not.
  */
-export function dataMenuItems(modelLoaded: boolean): FileMenuItem[] {
+export function dataMenuItems(modelLoaded: boolean, readOnly = false): FileMenuItem[] {
+  // A reviewer file is read-only (UI-SHARE-004): it can't be saved, shared on, or shown as data, settings or audit.
+  const editable = modelLoaded && !readOnly;
   return [
     { label: "New empty model", action: { kind: "new" }, group: "file" },
     { label: "Open saved model (.aero)…", action: { kind: "open" }, group: "file" },
-    { label: "Save as .aero…", action: { kind: "save" }, group: "file", disabled: !modelLoaded },
+    { label: "Save as .aero…", action: { kind: "save" }, group: "file", disabled: !editable },
+    { label: "Export results to Excel…", action: { kind: "excel" }, group: "file", disabled: !modelLoaded },
+    { label: "Share with an airline…", action: { kind: "share", audience: "airline" }, group: "share", disabled: !editable },
+    { label: "Published prices file…", action: { kind: "share", audience: "published" }, group: "share", disabled: !editable },
+    { label: "Reviewer file (read-only)…", action: { kind: "share", audience: "reviewer" }, group: "share", disabled: !editable },
+    { label: "Open a share file…", action: { kind: "openShare" }, group: "share" },
     ...BUNDLED_AIRPORTS.map((a): FileMenuItem => ({ label: `Demo: ${a.name.replace(/ \(.*\)$/, "")}`, action: { kind: "demo", id: a.id }, group: "demo" })),
     { label: "Download templates…", action: { kind: "templates" }, group: "help" },
-    { label: "Input data", action: { kind: "go", tab: "data" }, group: "go", disabled: !modelLoaded },
-    { label: "Settings", action: { kind: "go", tab: "settings" }, group: "go", disabled: !modelLoaded },
-    { label: "Audit", action: { kind: "go", tab: "audit" }, group: "go", disabled: !modelLoaded },
+    { label: "Input data", action: { kind: "go", tab: "data" }, group: "go", disabled: !editable },
+    { label: "Settings", action: { kind: "go", tab: "settings" }, group: "go", disabled: !editable },
+    { label: "Audit", action: { kind: "go", tab: "audit" }, group: "go", disabled: !editable },
   ];
 }
 
