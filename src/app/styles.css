@@ -198,41 +198,55 @@ table caption { text-align: left; color: var(--quiet); padding: 4px 8px; caption
 .menu-list button { display: block; width: 100%; text-align: left; border: none; background: none; }
 .menu-list button:hover:not(:disabled) { background: var(--bg); }
 .menu-list hr { border: none; border-top: 1px solid var(--line); margin: 4px 0; }
-/* Landing page (UI-LAND-001): a short introduction, then your model, the example airports and templates. */
-.landing { max-width: 920px; margin: 0 auto; padding: 48px 4px 56px; }
-.landing-hero { margin-bottom: 28px; }
-.landing-eyebrow { margin: 0 0 8px; color: var(--accent); font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
-.landing h1 { font-size: 30px; line-height: 1.2; letter-spacing: -0.01em; margin: 0 0 12px; max-width: 22em; }
-.landing h2 { font-size: 18px; margin: 0 0 4px; }
-.landing h3 { font-size: 17px; margin: 2px 0 6px; }
-.landing p { margin: 0 0 8px; }
-.landing-lede { font-size: 16px; color: var(--ink-2); max-width: 40em; }
-.landing-card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 20px 22px; }
-.landing-yours, .landing-start { display: flex; align-items: center; justify-content: space-between; gap: 16px 28px; flex-wrap: wrap; }
-.landing-yours > div:first-child, .landing-start > div:first-child { flex: 1 1 320px; }
-.landing-yours { border-left: 4px solid var(--accent); }
-.landing-start { background: var(--tan); border-color: var(--line); }
-.landing-actions { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; }
-.landing button.big { padding: 10px 20px; font-size: 15px; font-weight: 600; }
-.landing-section { margin: 36px 0; }
-.landing-section > .hint { margin-bottom: 14px; }
-.example-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 12px; }
-.landing-card.example { display: flex; flex-direction: column; transition: border-color 0.12s, box-shadow 0.12s; }
-.landing-card.example:hover { border-color: var(--edge); box-shadow: 0 6px 18px rgba(34,35,38,0.08); }
+/* Landing page (UI-LAND-001): a visual portal. One-line hero beside a small chart, three big cards, three tiles. */
+.landing { max-width: 1040px; margin: 0 auto; padding: 40px 4px 48px; }
+.landing-hero { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 28px; }
+.landing h1 { font-family: var(--title-font); font-size: 34px; line-height: 1.15; letter-spacing: -0.015em; margin: 0 0 10px; max-width: 16em; }
+.landing h2 { font-size: 18px; margin: 0; }
+.landing p { margin: 0; }
+.landing-lede { font-size: 16px; color: var(--quiet); }
+.hero-chart { width: 260px; height: 150px; flex: none; }
+.portal-grid { display: grid; grid-template-columns: 0.8fr 1fr 1fr; gap: 16px; }
+.portal-card { display: flex; flex-direction: column; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 22px; text-align: left; color: var(--ink); }
+.portal-yours { background: #12243D; border-color: #12243D; color: #FFFFFF; }
+.portal-yours p { color: #C9D2DE; overflow-wrap: anywhere; }
+.portal-yours strong, .landing .portal-yours h2 { color: #FFFFFF; }
+.portal-actions { margin-top: auto; padding-top: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.portal-yours button.big { background: #FFFFFF; color: #12243D; border-color: #FFFFFF; padding: 10px 20px; font-size: 15px; font-weight: 600; }
+.portal-yours button.link { color: #CFE3E1; }
+.portal-icon { display: inline-flex; width: 44px; height: 44px; align-items: center; justify-content: center; border-radius: 10px; background: rgba(255,255,255,0.12); }
+.portal-icon.small { width: 36px; height: 36px; border-radius: 8px; background: var(--accent-tint); color: var(--accent); flex: none; }
+.portal-icon.tiny { width: auto; height: auto; background: none; vertical-align: -6px; margin-right: 6px; }
+.portal-icon.tiny svg { width: 18px; height: 18px; }
+button.portal-example { padding: 0; overflow: hidden; gap: 0; cursor: pointer; transition: border-color 0.12s, box-shadow 0.12s, transform 0.12s; }
+button.portal-example:hover:not(:disabled) { border-color: var(--edge); box-shadow: 0 8px 22px rgba(34,35,38,0.10); transform: translateY(-2px); }
+.portal-art { display: block; height: 120px; }
+.portal-art svg { display: block; width: 100%; height: 100%; }
+.portal-body { display: flex; flex-direction: column; gap: 6px; padding: 16px 20px 18px; flex: 1; }
 .example-kind { align-self: flex-start; padding: 2px 10px; border-radius: 12px; background: var(--accent-tint); color: var(--accent); font-size: 12px; font-weight: 600; }
-.landing-card.example ul { margin: 4px 0 16px; padding-left: 18px; color: var(--ink-2); font-size: 13px; }
-.landing-card.example li { margin: 2px 0; }
-.landing-card.example button { margin-top: auto; align-self: flex-start; }
-.landing .hint button.link { padding: 0; }
-.landing-privacy { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--soft); color: var(--quiet); font-size: 13px; }
+.portal-name { font-family: var(--title-font); font-size: 19px; font-weight: 600; }
+.portal-stats { display: flex; gap: 18px; margin: 6px 0 10px; color: var(--quiet); font-size: 12px; }
+.portal-stats span { display: flex; flex-direction: column; }
+.portal-stats b { font-family: var(--title-font); font-size: 22px; color: #12243D; line-height: 1.1; }
+.portal-go { margin-top: auto; color: var(--accent); font-weight: 600; }
+.portal-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; }
+.portal-tile { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 10px; border-color: var(--line); font-weight: 500; text-align: left; }
+.portal-tile:hover:not(:disabled) { border-color: var(--accent); }
+.landing .landing-privacy { margin-top: 32px; color: var(--quiet); font-size: 13px; text-align: center; }
+@media (max-width: 899px) {
+  .portal-grid { grid-template-columns: 1fr 1fr; }
+  .portal-yours { grid-column: 1 / -1; }
+}
 @media (max-width: 699px) {
-  .landing { padding: 24px 0 32px; }
-  .landing h1 { font-size: 24px; }
+  .landing { padding: 20px 0 32px; }
+  .landing-hero { margin-bottom: 20px; }
+  .landing h1 { font-size: 26px; }
   .landing-lede { font-size: 15px; }
-  .example-grid { grid-template-columns: 1fr; }
-  .landing-actions { width: 100%; }
-  .landing-actions button:not(.link) { flex: 1 1 auto; min-height: 44px; }
-  .landing-card.example button { align-self: stretch; min-height: 44px; }
+  .hero-chart { display: none; }
+  .portal-grid, .portal-tiles { grid-template-columns: 1fr; }
+  .portal-art { height: 96px; }
+  .portal-actions button.big { align-self: stretch; min-height: 44px; }
+  .portal-tile { min-height: 44px; }
 }
 
 /* Story tabs (UI-STORY-001 to 004): version bar and Guided / Explore switch, step chips, the step's question, Back and Next. */

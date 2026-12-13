@@ -10,7 +10,7 @@ flowchart LR
   S --> H[Undo history]
 ```
 
-The app opens on a short landing page whose one choice is a demonstration model to load; a File menu on the top bar
+The app opens on a visual landing page (your saved model, the two example airports as picture cards, templates); a File menu on the top bar
 holds new, open, save, the demonstration models and templates. Once a model is loaded the tab bar follows the model's
 logic chain: **Overview** (seven charts, price first, each linking to its story), **How it works** (the pricing chain as a
 clickable diagram), then eight numbered story tabs,

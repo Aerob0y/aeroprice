@@ -33,15 +33,15 @@ export function fileMenuItems(modelLoaded: boolean): FileMenuItem[] {
 }
 
 /**
- * The example airports the landing page shows as cards (UI-LAND-001): the two demonstration airports, each with what
- * kind of airport it is and what it shows. Southlake Regional, the small test airport, is a line under them.
+ * The example airports the landing page shows as picture cards (UI-LAND-001): the two demonstration airports, each
+ * with a two-word kind and three headline figures instead of a description. Southlake Regional, the small test
+ * airport, is a small tile under them.
  */
 export interface LandingExample {
   id: BundledAirport;
   name: string;
   kind: string;
-  about: string;
-  facts: string[];
+  stats: { value: string; label: string }[];
 }
 
 export const LANDING_EXAMPLES: LandingExample[] = [
@@ -49,15 +49,13 @@ export const LANDING_EXAMPLES: LandingExample[] = [
     id: "ridgeway",
     name: "Ridgeway Alpine",
     kind: "Tourist airport",
-    about: "About 2 million passengers a year, with a peak season, jets, turboprops, scenic flights and many helicopters.",
-    facts: ["Passenger charges and landing by weight", "About 400 assets, two capital plans", "Seven versions to compare"],
+    stats: [{ value: "2m", label: "passengers" }, { value: "400", label: "assets" }, { value: "7", label: "versions" }],
   },
   {
     id: "portcalder",
     name: "Port Calder International",
     kind: "Large hub",
-    about: "About 20 million passengers a year through three terminals, from the A380 to light aircraft and freighters.",
-    facts: ["Airfield and terminal charged separately", "About 450 assets, two capital plans", "Seven versions to compare"],
+    stats: [{ value: "20m", label: "passengers" }, { value: "450", label: "assets" }, { value: "7", label: "versions" }],
   },
 ];
 

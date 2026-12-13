@@ -273,9 +273,10 @@ function FileMenu(props: { loaded: boolean; onAction: (a: FileAction) => void })
 }
 
 /**
- * The landing page (UI-003, UI-LAND-001), in three parts. Your model: open the last saved model again (UI-LAST-001) or
- * any saved one. Example airports: one card each, plus the small test airport. Start your own: templates or an empty
- * model. Each choice is the same action as its File menu item.
+ * The landing page (UI-003, UI-LAND-001), a visual portal: a one-line introduction beside a small price chart, then
+ * three cards (Your model, opening the last saved model again (UI-LAST-001), and the two example airports with a
+ * picture and three figures each), then tiles for templates, an empty model and the small test airport. Each choice is
+ * the same action as its File menu item.
  */
 function Landing(props: { onAction: (a: FileAction) => void; onOpen: (f: File | null) => void }) {
   const [last, setLast] = useState<RecentFiles | undefined>();
@@ -293,64 +294,118 @@ function Landing(props: { onAction: (a: FileAction) => void; onOpen: (f: File | 
       setErr(e instanceof Error ? e.message : String(e));
     }
   }
+  const tiles: { label: string; icon: keyof typeof ICONS; run: () => void }[] = [
+    { label: "Download templates", icon: "download", run: () => props.onAction({ kind: "templates" }) },
+    { label: "Start an empty model", icon: "plus", run: () => props.onAction({ kind: "new" }) },
+    { label: `${test.name.replace(/ \(.*\)$/, "")} test airport`, icon: "plane", run: () => props.onAction({ kind: "demo", id: test.id }) },
+  ];
   return (
     <div className="landing">
       <header className="landing-hero">
-        <p className="landing-eyebrow">Airport aeronautical pricing</p>
-        <h1>Build the revenue requirement, set the charges, compare the options.</h1>
-        <p className="landing-lede">aeroprice works through the building-block method from assets and traffic to the price of each charge, and shows every step as a chart. It runs entirely in your browser.</p>
+        <div>
+          <h1>Airport pricing, from assets to charges.</h1>
+          <p className="landing-lede">Every step is a chart. Compare pricing options side by side.</p>
+        </div>
+        <HeroChart />
       </header>
 
-      <section className="landing-card landing-yours" aria-labelledby="landing-yours">
-        <div>
+      <div className="portal-grid">
+        <section className="portal-card portal-yours" aria-labelledby="landing-yours">
+          <span className="portal-icon">{ICONS.folder}</span>
           <h2 id="landing-yours">Your model</h2>
-          {checked && offer.kind === "last"
-            ? <p>Pick up where you left off with <strong>{offer.label}</strong>.{!offer.reload && " This browser can't reopen files by itself, so you'll pick it again."}</p>
-            : <p>Open a model you saved as an .aero file. You'll need its password.</p>}
+          <p>{checked && offer.kind === "last" ? <strong>{offer.label}</strong> : "A saved .aero file and its password."}</p>
           {err && <div className="issue error">{err}</div>}
-        </div>
-        <div className="landing-actions">
-          {checked && offer.kind === "last" ? (
-            <>
-              <button className="primary big" onClick={() => void openLast()}>Open {offer.label}</button>
-              <button className="link" onClick={() => props.onOpen(null)}>Open a different model…</button>
-            </>
-          ) : (
-            <button className="primary big" onClick={() => props.onOpen(null)}>Open saved model…</button>
-          )}
-        </div>
-      </section>
+          <div className="portal-actions">
+            {checked && offer.kind === "last" ? (
+              <>
+                <button className="big" onClick={() => void openLast()}>Open</button>
+                <button className="link" onClick={() => props.onOpen(null)}>Another model…</button>
+              </>
+            ) : (
+              <button className="big" onClick={() => props.onOpen(null)}>Open saved model…</button>
+            )}
+          </div>
+        </section>
 
-      <section className="landing-section" aria-labelledby="landing-examples">
-        <h2 id="landing-examples">New here? Explore an example airport</h2>
-        <p className="hint">Fictional airports with a full set of data, ready to look around. Nothing you change is kept unless you save it.</p>
-        <div className="example-grid">
-          {LANDING_EXAMPLES.map((e) => (
-            <article key={e.id} className="landing-card example">
+        {LANDING_EXAMPLES.map((e) => (
+          <button key={e.id} className="portal-card portal-example" onClick={() => props.onAction({ kind: "demo", id: e.id })} aria-label={`Open ${e.name}, ${e.kind.toLowerCase()} example`}>
+            <span className="portal-art">{e.id === "ridgeway" ? <AlpineArt /> : <HubArt />}</span>
+            <span className="portal-body">
               <span className="example-kind">{e.kind}</span>
-              <h3>{e.name}</h3>
-              <p>{e.about}</p>
-              <ul>{e.facts.map((f) => <li key={f}>{f}</li>)}</ul>
-              <button className="primary" onClick={() => props.onAction({ kind: "demo", id: e.id })}>Open {e.name}</button>
-            </article>
-          ))}
-        </div>
-        <p className="hint">Want something smaller? <button className="link" onClick={() => props.onAction({ kind: "demo", id: test.id })}>Open {test.name.replace(/ \(.*\)$/, "")}</button>, a small test airport with a handful of assets.</p>
-      </section>
+              <span className="portal-name">{e.name}</span>
+              <span className="portal-stats">
+                {e.stats.map((s) => <span key={s.label}><b>{s.value}</b>{s.label}</span>)}
+              </span>
+              <span className="portal-go">Explore <span aria-hidden="true">→</span></span>
+            </span>
+          </button>
+        ))}
+      </div>
 
-      <section className="landing-card landing-start" aria-labelledby="landing-start">
-        <div>
-          <h2 id="landing-start">Start your own</h2>
-          <p>Download the templates, replace the rows with your airport's data, then add the files on the Data tab of an empty model.</p>
-        </div>
-        <div className="landing-actions">
-          <button onClick={() => props.onAction({ kind: "templates" })}>Download templates</button>
-          <button onClick={() => props.onAction({ kind: "new" })}>Start an empty model</button>
-        </div>
-      </section>
+      <div className="portal-tiles" aria-label="Start your own">
+        {tiles.map((t) => (
+          <button key={t.label} className="portal-tile" onClick={t.run}><span className="portal-icon small">{ICONS[t.icon]}</span>{t.label}</button>
+        ))}
+      </div>
 
-      <p className="landing-privacy">Your data stays on this computer. Files are read and calculated in this browser and nothing is uploaded. Saved models are encrypted with your password, which cannot be recovered if lost.</p>
+      <p className="landing-privacy"><span className="portal-icon tiny">{ICONS.lock}</span>Runs in your browser. Nothing is uploaded; saved models are encrypted.</p>
     </div>
+  );
+}
+
+/** Line icons for the landing page, drawn in the text colour. */
+const ICON_PROPS = { width: 24, height: 24, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+const ICONS = {
+  folder: <svg {...ICON_PROPS}><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><path d="M12 11v5M9.5 13.5 12 11l2.5 2.5" /></svg>,
+  download: <svg {...ICON_PROPS}><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14" /></svg>,
+  plus: <svg {...ICON_PROPS}><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M12 8.5v7M8.5 12h7" /></svg>,
+  plane: <svg {...ICON_PROPS}><path d="M10.5 20 12 15l6 1.5 1-1.5-6.5-4L13 5.5a1.5 1.5 0 0 0-3 0l.5 5.5L4 15l1 1.5L11 15" /></svg>,
+  lock: <svg {...ICON_PROPS}><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>,
+};
+
+/** The hero picture: a price path stepping up across two pricing periods over stacked cost blocks. Decorative. */
+function HeroChart() {
+  const bars = [38, 42, 46, 50, 54, 60, 64, 68, 72, 76];
+  return (
+    <svg className="hero-chart" viewBox="0 0 260 150" aria-hidden="true">
+      {bars.map((h, i) => (
+        <g key={i}>
+          <rect x={14 + i * 24} y={140 - h} width="16" height={h * 0.45} fill="#12243D" rx="2" />
+          <rect x={14 + i * 24} y={140 - h * 0.55} width="16" height={h * 0.55} fill="#0E6B6B" rx="2" />
+        </g>
+      ))}
+      <path d="M8 92 H128 V64 H250" fill="none" stroke="#9A5A12" strokeWidth="3" strokeLinejoin="round" />
+      <line x1="128" y1="20" x2="128" y2="142" stroke="#C9C5BC" strokeDasharray="3 4" />
+      <line x1="4" y1="141" x2="256" y2="141" stroke="#C9C5BC" />
+    </svg>
+  );
+}
+
+/** Ridgeway Alpine's card picture: mountains and a jet climbing out. Decorative. */
+function AlpineArt() {
+  return (
+    <svg viewBox="0 0 320 120" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <rect width="320" height="120" fill="#CFE3E1" />
+      <path d="M0 120 L70 38 L104 70 L150 20 L206 84 L238 54 L320 118 V120Z" fill="#0E6B6B" opacity="0.55" />
+      <path d="M150 20 L166 38 L156 36 L146 44 L138 34Z M70 38 L82 52 L72 50 L62 56Z" fill="#FFFFFF" opacity="0.9" />
+      <path d="M0 120 L48 82 L96 108 L150 70 L214 112 L270 88 L320 110 V120Z" fill="#12243D" />
+      <g transform="translate(228 30) rotate(-14)" fill="#12243D"><path d="M0 4 L34 0 L40 3 L34 6 L0 6Z" /><path d="M14 4 L26 -8 L30 -8 L24 4Z" /><path d="M2 4 L-2 -3 L3 -3 L7 4Z" /></g>
+    </svg>
+  );
+}
+
+/** Port Calder's card picture: terminals, a control tower and a widebody on approach. Decorative. */
+function HubArt() {
+  return (
+    <svg viewBox="0 0 320 120" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <rect width="320" height="120" fill="#F6F0E6" />
+      <rect x="0" y="104" width="320" height="16" fill="#12243D" />
+      <path d="M20 104 V84 Q70 66 120 84 V104Z M130 104 V78 Q190 58 250 78 V104Z M258 104 V88 Q285 78 312 88 V104Z" fill="#0E6B6B" />
+      <rect x="236" y="44" width="8" height="40" fill="#12243D" />
+      <path d="M228 34 H252 L248 46 H232Z" fill="#12243D" />
+      <path d="M0 112 H320" stroke="#F6F0E6" strokeWidth="1.5" strokeDasharray="10 8" />
+      <g transform="translate(60 28) rotate(8)" fill="#12243D"><path d="M0 5 L52 0 L60 4 L52 8 L0 8Z" /><path d="M20 5 L36 -10 L42 -10 L33 5Z M20 7 L36 20 L42 20 L33 7Z" /><path d="M2 5 L-3 -4 L3 -4 L8 5Z" /></g>
+    </svg>
   );
 }
 

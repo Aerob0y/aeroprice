@@ -1,5 +1,5 @@
 # aeroprice status
-_Last updated: 2026-12-12 by Claude_
+_Last updated: 2026-12-13 by Claude_
 
 Issue and PR numbers before 2026-12-11 refer to the archived `Aerob0y/aeroprice-sha256`; this repo's numbers restarted (see `docs/handover.md`).
 
@@ -20,6 +20,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - [ ] 10. First full run of the four protocols; independent check against the existing engines
 
 ## Done recently
+- 2026-12-13: landing page redesigned as a visual portal (UI-LAND-001): one-line headline beside a small price chart; Your model, Ridgeway Alpine and Port Calder as three large cards, the airports with a picture and three figures instead of a description; templates, empty model and Southlake as icon tiles; one-line privacy note
 - 2026-12-12: What-if sandbox tab (after Key charts): drag pricing period flags, type traffic growth % by measure and year, move/scale/remove capex, and a test project sheet (spend by year, asset class, own life, cost pool) showing what the projects add to the price per passenger; background mixed runs, nothing saved (CALC-SANDBOX-001, 002, GRA-SANDBOX-001, 002, UI-SANDBOX-001, 002). Next: changing allocator shares, opex and WACC in the sandbox; growth by market; Save as version from the sandbox
 - 2026-12-12: draft wash-up options for discussion (`docs/plans/washup-options.md`): passenger and volume wash-up `volume_washup` with a trigger (Full, %, or units), whole difference or only the excess, and direction (CALC-VWASH-001 to 004); capex amount wash-up beside timing (`washupCapexBasis`, `washupAmountTrigger`, CALC-WASH-006, 007); off unless set, Settings fields marked draft. Next: Michael to settle the framing questions in the paper, then one-way capex, a period-total trigger, sharing factors and a chart
 - 2026-12-12: landing page restyled (your model, two example airport cards, templates); opening a saved model lands on Overview (UI-LAND-001, UI-OPEN-001)

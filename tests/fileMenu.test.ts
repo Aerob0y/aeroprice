@@ -39,13 +39,13 @@ describe("landing page offers the last model (covers UI-LAST-001)", () => {
 });
 
 describe("landing page example airports (covers UI-LAND-001)", () => {
-  it("shows a card for each demonstration airport, then Southlake Regional as the small test airport", () => {
+  it("shows a picture card for each demonstration airport with three figures and no description, then Southlake Regional as a tile", () => {
     expect(LANDING_EXAMPLES.map((e) => e.id)).toEqual(["ridgeway", "portcalder"]);
     expect(LANDING_EXAMPLES.map((e) => e.name)).toEqual(["Ridgeway Alpine", "Port Calder International"]);
     for (const e of LANDING_EXAMPLES) {
-      expect(e.kind.length).toBeGreaterThan(0);
-      expect(e.about.length).toBeGreaterThan(0);
-      expect(e.facts.length).toBeGreaterThanOrEqual(2);
+      expect(e.kind.split(" ").length).toBeLessThanOrEqual(2);
+      expect(e.stats.map((s) => s.label)).toEqual(["passengers", "assets", "versions"]);
+      expect(e).not.toHaveProperty("about");
     }
     expect(LANDING_TEST_AIRPORT).toBe("southlake");
     expect(LANDING_DEMOS.map((d) => d.id)).toEqual(["ridgeway", "portcalder", "southlake"]);
