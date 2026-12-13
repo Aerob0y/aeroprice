@@ -6,9 +6,10 @@ import { modelNodes } from "../src/calc/registry.js";
 import { Engine } from "../src/engine/engine.js";
 import { buildShare, generateSigningKey, keyId, signShare, verifyShare } from "../src/storage/share.js";
 import { saveAero } from "../src/storage/aero.js";
-import { AppState, applyEdit, emptyState, openAppState } from "../src/state/app.js";
+import { AppState, applyEdit, emptyState, openAppState, toModelState } from "../src/state/app.js";
+import { bundledAppState } from "../src/app/southlake.js";
 import { dataMenuItems } from "../src/app/fileMenu.js";
-import { shareableCharts, shareFileName, sharePreview, shareVersions, withSigningKey, SHARE_DEMANDS } from "../src/app/share.js";
+import { reviewerModel, shareableCharts, shareFileName, sharePreview, shareVersions, withSigningKey, SHARE_DEMANDS } from "../src/app/share.js";
 import { airportState } from "./airports.js";
 
 const demo = airportState("ridgeway");
@@ -34,7 +35,7 @@ describe("making share files from the Data menu (covers UI-SHARE-001)", () => {
   it("offers the share items after Save, enabled once a model is loaded", () => {
     const items = dataMenuItems(true);
     const share = items.filter((i) => i.group === "share");
-    expect(share.map((i) => i.label)).toEqual(["Share with an airline…", "Published prices file…", "Open a share file…"]);
+    expect(share.map((i) => i.label)).toEqual(["Share with an airline…", "Published prices file…", "Reviewer file (read-only)…", "Open a share file…"]);
     expect(items.indexOf(share[0]!)).toBe(items.findIndex((i) => i.action.kind === "save") + 1);
     expect(share.every((i) => !i.disabled)).toBe(true);
   });
@@ -109,5 +110,43 @@ describe("the airport's signing key (covers STO-SIGNKEY-001)", () => {
     expect(AppState.parse(s).signingKey).toBeUndefined();
     const { state } = await openAppState(await saveAero(s, "password1", "t", 1000), "password1", createdAt);
     expect(state.signingKey).toBeUndefined();
+  });
+});
+
+describe("reviewer file content (covers STO-REV-001)", () => {
+  it("holds the model cut to the chosen versions and their parents, with no log, key or result tables", async () => {
+    const state = bundledAppState("ridgeway");
+    const keyed = { ...state, signingKey: (await generateSigningKey()).privateKey as NonNullable<AppState["signingKey"]> };
+    const model = reviewerModel(keyed, demo.datasets.versions, ["Minimal capex"], [chart]);
+    const versionsKept = new Set(model.sources.versions!.raw.slice(1).map((r) => r[0]));
+    expect([...versionsKept].sort()).toEqual(["Actuals", "Minimal capex"]);
+    for (const src of Object.values(model.sources)) {
+      const col = src.marking.columns.findIndex((c) => c.name === "Version");
+      if (col >= 0) for (const r of src.raw.slice(1)) expect(["", "Actuals", "Minimal capex"]).toContain(r[col]!.trim());
+    }
+    expect(model.log).toEqual([]);
+    expect(model.signingKey).toBeUndefined();
+    expect(model.charts).toEqual([chart]);
+    const key = await generateSigningKey();
+    const { payload } = buildShare(results, { audience: "reviewer", airport: "Ridgeway Alpine", versions: ["Minimal capex"], engineVersion: "t", createdAt, charts: [chart], model });
+    expect(payload.tables).toEqual([]);
+    const opened = await verifyShare(await signShare(payload, key.privateKey), key.keyId);
+    expect(AppState.parse(opened.payload.model)).toEqual(model);
+    expect(JSON.stringify(opened)).not.toContain(String(keyed.signingKey.d));
+    expect(sharePreview(opened.payload).datasets).toEqual(Object.keys(model.sources).sort());
+  });
+});
+
+describe("opening a reviewer file (covers UI-SHARE-004)", () => {
+  it("recalculates to the same prices for the chosen version, and the Data menu stays read-only", () => {
+    const model = reviewerModel(bundledAppState("ridgeway"), demo.datasets.versions, ["Minimal capex"], []);
+    const { model: ms } = toModelState(model);
+    const e = new Engine(modelNodes(ms.datasets));
+    expect(Object.keys(e.run(ms).errors)).toEqual([]);
+    const only = (t: Table) => t.rows.filter((r) => r.Version === "Minimal capex");
+    expect(only(e.result("prices"))).toEqual(only(results.prices!));
+    const items = dataMenuItems(true, true);
+    expect(items.filter((i) => i.disabled).map((i) => i.label)).toEqual(["Save as .aero…", "Share with an airline…", "Published prices file…", "Reviewer file (read-only)…", "Input data", "Settings", "Audit"]);
+    expect(items.find((i) => i.action.kind === "openShare")!.disabled).toBeFalsy();
   });
 });

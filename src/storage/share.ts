@@ -21,7 +21,11 @@ type Decimal = InstanceType<typeof Decimal>;
 export const SHARE_FORMAT = "aero-share";
 export const SHARE_FORMAT_VERSION = 1;
 
-export type Audience = "airline" | "published";
+/**
+ * Who a share file is for. A reviewer file (STO-REV-001) holds the whole model, cut to the chosen versions, and opens
+ * read-only; the others hold only their audience's tables.
+ */
+export type Audience = "airline" | "published" | "reviewer";
 
 /**
  * One table an audience may see: the columns kept, in order. `allFacts` also keeps every fact column. `only` keeps just
@@ -41,6 +45,8 @@ const ASSET_MONEY = ["Opening", "Additions", "Revaluation", "Depreciation", "Dis
  * (`airline_charges`) is in an airline view only for the airline it is made for, and only that airline's lines (STO-008).
  */
 export function audienceTables(audience: Audience, options: { assetLines?: boolean; airline?: string } = {}): TableView[] {
+  // A reviewer file carries the model itself, not result tables: it is recalculated on open.
+  if (audience === "reviewer") return [];
   if (audience === "published") {
     return [
       { table: "published_charges", keep: ["Version", "FY", "Published charge", "Basis", "Components", "Price"] },
@@ -81,8 +87,10 @@ export interface SharePayload {
   engineVersion: string;
   createdAt: string;
   tables: Table[];
-  /** Saved charts that can be drawn from the tables in the file (airline view only). */
+  /** Saved charts that can be drawn from the tables in the file (airline view), or the chosen Key charts (reviewer). */
   charts: ChartSpec[];
+  /** A reviewer file only: the model, cut to the chosen versions, with no signing key or edit log (STO-REV-001). */
+  model?: unknown;
 }
 
 export interface ShareRequest {
@@ -96,6 +104,8 @@ export interface ShareRequest {
   charts?: ChartSpec[];
   /** Keep asset lines (not only classes) in an airline view. */
   assetLines?: boolean;
+  /** A reviewer file only: the model to carry, already cut to the chosen versions. */
+  model?: unknown;
   /** The airline an airline view is made for: its own lines of what each airline pays go in, no other airline's. */
   airline?: string;
 }
@@ -165,8 +175,10 @@ export function buildShare(results: Record<string, Table>, req: ShareRequest): {
     if (t) tables.set(view.table, cutTable(t, view, versions));
   }
   const chosen = req.audience === "airline" ? (req.charts ?? []) : [];
-  const charts = chosen.filter((c) => chartFits(c, tables, versions));
+  // A reviewer file recalculates the whole model, so every chosen chart can be drawn.
+  const charts = req.audience === "reviewer" ? (req.charts ?? []) : chosen.filter((c) => chartFits(c, tables, versions));
   const leftOut = [...(req.audience === "published" ? (req.charts ?? []) : []), ...chosen.filter((c) => !charts.includes(c))].map((c) => c.title);
+  if (req.audience === "reviewer" && req.model === undefined) throw new Error("A reviewer file needs the model");
   return {
     payload: {
       audience: req.audience,
@@ -176,6 +188,7 @@ export function buildShare(results: Record<string, Table>, req: ShareRequest): {
       createdAt: req.createdAt,
       tables: [...tables.values()],
       charts,
+      ...(req.audience === "reviewer" ? { model: req.model } : {}),
     },
     leftOut,
   };

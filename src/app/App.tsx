@@ -26,7 +26,7 @@ import { dataMenuItems, showsDataMenu, LANDING_EXAMPLES, ABOUT_STEPS, ABOUT_PRIN
 import type { BundledAirport } from "./southlake.js";
 import { useEngine } from "./useEngine.js";
 import { OpenShareDialog, ShareDialog } from "./components/ShareDialogs.js";
-import { shareableCharts, withSigningKey } from "./share.js";
+import { reviewerModel, shareableCharts, withSigningKey } from "./share.js";
 import type { Audience } from "../storage/share.js";
 import { DemandContext, demandable, isOnDemand, slowestSteps } from "./demand.js";
 import { pricingOf } from "./engineHost.js";
@@ -77,7 +77,11 @@ export function App() {
   const { result, busy, runMixes, seed, demand } = useEngine(model);
   const versioned = useMemo(() => versionedDatasets(model.datasets), [model]);
 
+  // A reviewer file (UI-SHARE-004) opens read-only: who sent it and their key id; null for an ordinary model.
+  const [readOnly, setReadOnly] = useState<{ from: string; keyId: string } | null>(null);
+  const READ_ONLY = "This is a read-only reviewer file: it can't be changed or saved.";
   const apply = (e: Edit) => {
+    if (readOnly) { setNotice(READ_ONLY); return; }
     try {
       setError(null);
       setHistory((h) => [...h.slice(-49), applyEdit(h[h.length - 1]!, e, new Date().toISOString())]);
@@ -89,6 +93,7 @@ export function App() {
   const [sandbox, setSandbox] = useState<SandboxDraft>(emptyDraft);
   const replace = (s: AppState) => {
     setHistory([s]);
+    setReadOnly(null);
     setSandbox(emptyDraft());
     setNotice(null);
     setSpecs({});
@@ -142,10 +147,11 @@ export function App() {
   const ctx: StoryContext = {
     results, pick, runMixes, versioned, yearEndMonth, sourceNote, cpi: result?.results[CPI_NODE],
     onExplore: (s) => { setSpecs((x) => ({ ...x, [s.node]: s })); open(`ds:${s.node}`); },
-    onSave: (s) => { apply({ kind: "saveChart", chart: s }); setNotice(`Added "${s.title}" to Key charts.`); },
-    onSaveView: (v) => { apply({ kind: "saveChart", chart: v }); setNotice(`Added "${v.title}" (${v.baseline ? `${v.version} against ${v.baseline}` : v.version}) to Key charts.`); },
+    onSave: (s) => { if (readOnly) { setNotice(READ_ONLY); return; } apply({ kind: "saveChart", chart: s }); setNotice(`Added "${s.title}" to Key charts.`); },
+    onSaveView: (v) => { if (readOnly) { setNotice(READ_ONLY); return; } apply({ kind: "saveChart", chart: v }); setNotice(`Added "${v.title}" (${v.baseline ? `${v.version} against ${v.baseline}` : v.version}) to Key charts.`); },
     // A capex what-if kept as a new version, child of the one it came from (UI-CAPEX-WHATIF-002): one step, so one undo.
     onSaveWhatIf: (base, edits, name) => {
+      if (readOnly) return READ_ONLY;
       try {
         const description = `Capex what-if on ${base}: ${edits.map((e) => capexEditLabel(e)).join("; ")}`;
         const steps = saveWhatIfEdits(state, model, base, edits, name, description);
@@ -160,6 +166,7 @@ export function App() {
     },
     // A calculated WACC kept in a version's parameters for one pricing period (UI-WACC-002): one step, so one undo.
     onUseWacc: (version, fys, inputs, wacc, basis) => {
+      if (readOnly) return READ_ONLY;
       try {
         const steps = waccEdits(state, version, fys, inputs, wacc, basis, yearEndMonth ?? 6);
         const at = new Date().toISOString();
@@ -202,7 +209,7 @@ export function App() {
       {/* One bar on top (UI-HEAD-001): name, Data menu, every section, Undo. The model's name and status sit at the bottom. */}
       <header className="topbar">
         <button className="brand" title="Home" onClick={() => setTab("start")}>aeroprice</button>
-        {showsDataMenu(tab === "start" || tab === "about" || !loaded) && <DataMenu loaded={loaded} active={tab === "data" || tab === "settings" || tab === "audit"} onAction={fileAction} />}
+        {showsDataMenu(tab === "start" || tab === "about" || !loaded) && <DataMenu loaded={loaded} readOnly={!!readOnly} active={tab === "data" || tab === "settings" || tab === "audit"} onAction={fileAction} />}
         {loaded && <nav className="tabs" aria-label="Sections" ref={tabsRef}>
           <TabButton tab="overview" cur={tab} set={open}>Overview</TabButton>
           <TabButton tab="flow" cur={tab} set={open}>How it works</TabButton>
@@ -213,7 +220,7 @@ export function App() {
           <TabButton tab="whatif" cur={tab} set={open}>What-if</TabButton>
         </nav>}
         {!loaded && <span className="spacer" />}
-        {loaded && <button className="undo" disabled={history.length < 2} onClick={() => setHistory((h) => h.slice(0, -1))}>Undo</button>}
+        {loaded && !readOnly && <button className="undo" disabled={history.length < 2} onClick={() => setHistory((h) => h.slice(0, -1))}>Undo</button>}
       </header>
       {loaded && showsChainStrip(tab) && <ChainStrip results={results} version={pick.version} go={(t) => open(t as Tab)} />}
       {error && <div className="issue error banner" onClick={() => setError(null)}>{error}</div>}
@@ -224,7 +231,7 @@ export function App() {
       <main><DemandContext.Provider value={demand}>
         {(tab === "start" || (!loaded && tab !== "about")) && <Landing onAction={fileAction} onOpen={(f) => { setOpenFile(f); setDialog("open"); }} onAbout={() => setTab("about")} />}
         {tab === "about" && <About onAction={fileAction} onHome={() => setTab("start")} />}
-        {tab === "data" && <DataTab state={state} status={status} apply={apply} selected={selected} onSelect={setSelected} />}
+        {tab === "data" && !readOnly && <DataTab state={state} status={status} apply={apply} selected={selected} onSelect={setSelected} />}
         {tab === "flow" && <FlowGuide go={(t) => open(t as Tab)} title={nodeTitle} has={(n) => n in results} />}
         {tab === "overview" && <OverviewPage ctx={ctx} go={(t) => open(t as Tab)} bar={bar} />}
         {story && <StoryPage key={tab} topic={story.topic} step={story.step} ctx={ctx} go={(t) => open(t as Tab)} nav={stepRow(story.topic, "guided")} />}
@@ -254,11 +261,12 @@ export function App() {
           </div>
         )}
         {tab === "whatif" && <Sandbox model={model} pick={pick} bar={bar} results={results} runMixes={runMixes} draft={sandbox} setDraft={setSandbox} />}
-        {tab === "settings" && <SettingsTab state={state} apply={apply} />}
-        {tab === "audit" && <AuditTab state={state} result={result} />}
+        {tab === "settings" && !readOnly && <SettingsTab state={state} apply={apply} />}
+        {tab === "audit" && !readOnly && <AuditTab state={state} result={result} />}
       </DemandContext.Provider></main>
       {loaded && <footer className="statusbar" aria-live="polite">
         <span className="model-name" title={state.name}>{state.name}</span>
+        {readOnly && <span className="status read-only" title={`Signed with key id ${readOnly.keyId}`}>Read-only reviewer file from {readOnly.from}</span>}
         <span className={busy ? "status busy" : "status"}>{statusLine(busy, result?.ms)}</span>
       </footer>}
       {dialog === "save" && <SaveDialog state={state} onClose={() => setDialog(null)} />}
@@ -266,9 +274,21 @@ export function App() {
       {dialog === "templates" && <TemplatesDialog onClose={() => setDialog(null)} />}
       {dialog?.startsWith("share:") && (
         <ShareDialog audience={dialog.slice(6) as Audience} airport={state.name} results={results} versionsTable={model.datasets.versions} charts={shareableCharts(state.charts)} engineVersion={ENGINE_VERSION}
+          makeModel={(versions, charts, name) => reviewerModel(state, model.datasets.versions, versions, charts, name)}
           signingKey={state.signingKey} onKey={(k) => setHistory((h) => withSigningKey(h, k))} demand={demand} onClose={() => setDialog(null)} />
       )}
-      {dialog === "openShare" && <OpenShareDialog onClose={() => setDialog(null)} />}
+      {dialog === "openShare" && (
+        <OpenShareDialog onClose={() => setDialog(null)} onReviewer={(payload, keyId) => {
+          try {
+            const opened = AppState.parse(payload.model);
+            setDialog(null);
+            load({ ...opened, log: [], signingKey: undefined }, "overview", `Read-only reviewer file from ${payload.airport} (${payload.versions.join(", ")}), signed with key id ${keyId.slice(0, 16)}…`);
+            setReadOnly({ from: payload.airport, keyId });
+          } catch {
+            setError("This reviewer file's model could not be read.");
+          }
+        }} />
+      )}
     </div>
   );
 }
@@ -283,8 +303,8 @@ function stepLabel(s: StoryStep) {
 }
 
 /** The Data menu on the top bar (UI-004): the file choices, then the Input data, Settings and Audit pages. */
-function DataMenu(props: { loaded: boolean; active: boolean; onAction: (a: FileAction) => void }) {
-  const items = dataMenuItems(props.loaded);
+function DataMenu(props: { loaded: boolean; readOnly: boolean; active: boolean; onAction: (a: FileAction) => void }) {
+  const items = dataMenuItems(props.loaded, props.readOnly);
   return <Menu label="Data" active={props.active} choices={items.map((item) => ({ key: item.label, label: item.label, group: item.group, disabled: item.disabled ?? false, pick: () => props.onAction(item.action) }))} />;
 }
 
