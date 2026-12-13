@@ -22,6 +22,7 @@ import { exploreDatasets, isDecision, parseStoryTab, storyTab, topicOf, TOPICS, 
 import { fileMenuItems, LANDING_EXAMPLES, LANDING_TEST_AIRPORT, landingOffer, openingTab, opensOnLanding, type FileAction } from "./fileMenu.js";
 import type { BundledAirport } from "./southlake.js";
 import { useEngine } from "./useEngine.js";
+import { DemandContext, demandable, isOnDemand, slowestSteps } from "./demand.js";
 import { pricingOf } from "./engineHost.js";
 import { saveWhatIfEdits } from "./capexWhatIf.js";
 import { waccEdits } from "./wacc.js";
@@ -60,7 +61,7 @@ export function App() {
   const { model, status } = useMemo(() => toModelState(state), [state]);
   const yearEndMonth = Number(state.settings.yearEndMonth) || undefined;
   const sourceNote = `aeroprice, ${state.name}, engine ${ENGINE_VERSION}`;
-  const { result, busy, runMixes, seed } = useEngine(model);
+  const { result, busy, runMixes, seed, demand } = useEngine(model);
   const versioned = useMemo(() => versionedDatasets(model.datasets), [model]);
 
   const apply = (e: Edit) => {
@@ -102,7 +103,14 @@ export function App() {
   // The tab bar follows the model's logic chain (UI-001): Overview, How it works (UI-FLOW-003), eight story tabs, Key charts. Each story tab has
   // guided steps and an Explore switch over its datasets (UI-STORY-001, UI-STORY-003), and reopens where it was left.
   const results = result?.results ?? {};
-  const datasets = exploreDatasets(Object.keys(results));
+  // Nodes built on demand (ENG-026) are listed once the results they are built from are in.
+  const datasets = exploreDatasets([...Object.keys(results), ...demandable(results)]);
+  // The Explore tab of an on-demand node, and Key charts drawn from one, ask for it (UI-DEMAND-001).
+  const demandedHere = tab.startsWith("ds:") ? [tab.slice(3)] : tab === "keycharts" ? state.charts.map((c) => c.node) : [];
+  useEffect(() => {
+    const wanted = demandedHere.filter(isOnDemand);
+    if (wanted.length) demand(wanted);
+  }, [demand, demandedHere.join("\n")]);
   const story = parseStoryTab(tab);
   const currentTopic: TopicId | null = story ? story.topic : tab.startsWith("ds:") ? topicOf(tab.slice(3)) : null;
   const [lastTab, setLastTab] = useState<Partial<Record<TopicId, Tab>>>({});
@@ -204,7 +212,7 @@ export function App() {
       {loaded && result?.error && <div className="issue error banner">Engine: {result.error}</div>}
       {loaded && result && Object.entries(result.report.errors).map(([n, m]) => <div key={n} className="issue error banner">{nodeTitle(n)}: {m}</div>)}
       {loaded && result && Object.entries(result.report.warnings ?? {}).flatMap(([n, ws]) => ws.map((w, i) => <div key={`${n}-${i}`} className="issue warning banner">{nodeTitle(n)}: {w}</div>))}
-      <main>
+      <main><DemandContext.Provider value={demand}>
         {(tab === "start" || !loaded) && <Landing onAction={fileAction} onOpen={(f) => { setOpenFile(f); setDialog("open"); }} />}
         {tab === "data" && <DataTab state={state} status={status} apply={apply} selected={selected} onSelect={setSelected} />}
         {tab === "flow" && <FlowGuide go={(t) => open(t as Tab)} title={nodeTitle} has={(n) => n in results} />}
@@ -214,7 +222,7 @@ export function App() {
         {tab.startsWith("ds:") && (() => {
           const node = tab.slice(3);
           const table = result?.results[node];
-          if (!table) return <p className="hint">{result?.report.errors[node] ?? "No results for this yet."}</p>;
+          if (!table) return <p className="hint">{result?.report.errors[node] ?? (isOnDemand(node) ? "Building this table…" : "No results for this yet.")}</p>;
           const spec = specs[node] ?? defaultSpec(table, node, nodeTitle(node));
           const explorer = <Explorer table={table} spec={spec} yearEndMonth={yearEndMonth} sourceNote={sourceNote} cpi={result?.results[CPI_NODE]} onChange={(s) => setSpecs({ ...specs, [node]: s })} onSave={(s) => apply({ kind: "saveChart", chart: { ...s, id: `${node}:${state.charts.length + 1}:${s.title}` } })} />;
           // Parameters: each in its own unit first (#9), then the free explorer.
@@ -237,7 +245,7 @@ export function App() {
         {tab === "whatif" && <Sandbox model={model} pick={pick} bar={bar} results={results} runMixes={runMixes} draft={sandbox} setDraft={setSandbox} />}
         {tab === "settings" && <SettingsTab state={state} apply={apply} />}
         {tab === "audit" && <AuditTab state={state} result={result} />}
-      </main>
+      </DemandContext.Provider></main>
       {dialog === "save" && <SaveDialog state={state} onClose={() => setDialog(null)} />}
       {dialog === "open" && <OpenDialog initialFile={openFile} onClose={() => { setDialog(null); setOpenFile(null); }} onLoad={(s, note) => { setDialog(null); setOpenFile(null); load(s, openingTab("open"), note); }} />}
       {dialog === "templates" && <TemplatesDialog onClose={() => setDialog(null)} />}
@@ -525,6 +533,21 @@ function AuditTab(props: { state: AppState; result: ReturnType<typeof useEngine>
             <li>Reused unchanged: {result.report.reused.map(nodeTitle).join(", ") || "nothing"}</li>
             {Object.entries(result.report.errors).map(([n, m]) => <li key={n} className="issue error">{nodeTitle(n)}: {m}</li>)}
           </ul>
+        )}
+        {result && Object.keys(result.report.timings ?? {}).length > 0 && (
+          <>
+            <h3>Slowest steps</h3>
+            {/* UI-AUDIT-001 */}
+            <p className="hint">Where the time went: the steps that took longest, and how many rows each gave.</p>
+            <table className="numbers">
+              <thead><tr><th>Step</th><th>ms</th><th>Rows</th></tr></thead>
+              <tbody>
+                {slowestSteps(result.report.timings, result.results).map((t) => (
+                  <tr key={t.node}><td>{nodeTitle(t.node)}</td><td>{t.ms.toFixed(0)}</td><td>{t.rows === null ? "" : t.rows.toLocaleString("en-NZ")}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </>
         )}
       </section>
       <section className="panel">

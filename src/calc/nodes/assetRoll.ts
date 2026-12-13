@@ -183,7 +183,7 @@ export const INTEREST_RATES = "interest_rates";
 
 export const assetRollNode: CalcNode = {
   id: ASSET_ROLL,
-  version: 13,
+  version: 14,
   reads: {
     datasets: [],
     settings: ["firstFY", "lastFY", "yearEndMonth", "firstYearDepreciation"],
@@ -328,6 +328,28 @@ export const assetRollNode: CalcNode = {
     }
 
     const rows: Table["rows"] = [];
+    /** Existing assets' rows by the version terms they depend on (CALC-AST-021). */
+    const shared = new Map<string, Table["rows"]>();
+    const revaluedClasses = [...new Set(lines.filter((l) => l.revalued).map((l) => l.assetClass))].sort();
+    const revaluedPools = [...new Set(lines.filter((l) => l.revalued).map((l) => l.pool))].sort();
+    /**
+     * Everything an existing asset's roll-forward reads from its version: each revalued class's rate and each pool's
+     * revaluation switch in every year. Null (never shared) when the version profiles existing assets, or a term
+     * cannot be read (the roll-forward then reports it as usual).
+     */
+    const existingSignature = (version: string): string | null => {
+      try {
+        const opts = profileOptions(params, version, ALL_YEARS);
+        if (opts.profile !== "Straight" && opts.existing) return null;
+        const years = Array.from({ length: last - first + 1 }, (_, i) => fyLabel(first + i));
+        return JSON.stringify([
+          revaluedClasses.map((c) => years.map((fy) => (revaluationRate(params, version, fy, c) ?? params.need(version, fy, "CPI")).toString())),
+          revaluedPools.map((p) => years.map((fy) => revaluationApplies(params, version, fy, p))),
+        ]);
+      } catch {
+        return null;
+      }
+    };
     for (const version of params.versions) {
       const mine = [...lines, ...[...capex.values()].filter((l) => l.version === version)];
       // CPI is needed in every year a revalued line has no rate of its own (CALC-AST-008, CALC-AST-017).
@@ -343,7 +365,7 @@ export const assetRollNode: CalcNode = {
         if (growthOf !== null) return ONE.plus(cpiOf(fy)).times(ONE.plus(growthOf(pool, fy))).minus(ONE);
         return opts.indexCpi ? cpiOf(fy) : opts.growth;
       };
-      for (const l of mine) {
+      const roll = (l: Line) => {
         let opening = l.opening;
         // The same line under straight line, for "Carried forward".
         let slOpening = l.opening;
@@ -439,7 +461,19 @@ export const assetRollNode: CalcNode = {
           gross = gross.plus(additions).plus(revaluation);
           taxOpening = taxClosing;
         }
+      };
+      // Existing assets roll the same in every version with the same revaluation rates and switches and no profile
+      // of their own, so their rows are worked out once and copied for the other versions (CALC-AST-021).
+      const sig = existingSignature(version);
+      const done = sig === null ? undefined : shared.get(sig);
+      if (done) {
+        for (const r of done) rows.push({ ...r, Version: version });
+      } else {
+        const start = rows.length;
+        for (const l of lines) roll(l);
+        if (sig !== null) shared.set(sig, rows.slice(start));
       }
+      for (const l of mine) if (l.source !== "Existing") roll(l);
     }
     const money = (name: string) => ({ name, role: "fact" as const, type: "decimal" as const, unit: "$000" });
     return {

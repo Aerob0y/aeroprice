@@ -32,6 +32,8 @@ export interface RunReport {
   skipped: string[];
   /** Warnings per node, from the rows of a result with a Warning column (ran or reused); nodes without warnings are left out. */
   warnings: Record<string, string[]>;
+  /** Milliseconds each node took in this run (run or reused), for finding what is slow (ENG-027). */
+  timings: Record<string, number>;
   /**
    * True when the run was cancelled at a node boundary. Nodes not reached keep
    * whatever result an earlier run left; the next run recalculates them only if
@@ -69,13 +71,22 @@ export class Engine {
   private copies = new Map<string, Table>();
   /** The datasets of the run in progress: each hashed and copied once per run, not once per node (ENG-024). */
   private runDatasets = new Map<Table, { table: Table; hash: string }>();
+  /** The model and failed nodes of the last run, for building on-demand nodes from its results (ENG-026). */
+  private lastState: ModelState | null = null;
+  private failed = new Set<string>();
 
   constructor(nodes: readonly CalcNode[]) {
     this.graph = buildGraph(nodes);
   }
 
+  /** The nodes a run calculates, in run order; on-demand nodes (ENG-026) are left out. */
   get order(): readonly string[] {
-    return this.graph.order;
+    return this.graph.order.filter((id) => !this.graph.nodes.get(id)!.onDemand);
+  }
+
+  /** The nodes built only when asked for (ENG-026). */
+  get onDemand(): readonly string[] {
+    return this.graph.order.filter((id) => this.graph.nodes.get(id)!.onDemand);
   }
 
   result(id: string): Table {
@@ -121,9 +132,13 @@ export class Engine {
       this.copies.set(hash, table);
       this.runDatasets.set(t, { table, hash });
     }
+    this.lastState = state;
+    this.failed = failed;
     for (const id of this.graph.order) {
-      yield;
       const node = this.graph.nodes.get(id)!;
+      // Built only when asked for (ENG-026).
+      if (node.onDemand) continue;
+      yield;
       if (node.reads.nodes.some((n) => failed.has(n))) {
         failed.add(id);
         this.cache.delete(id);
@@ -132,7 +147,9 @@ export class Engine {
         continue;
       }
       try {
+        const t0 = performance.now();
         const status = this.runNode(node, state, report);
+        report.timings[id] = performance.now() - t0;
         const r = this.cache.get(id)!;
         onNode?.({ id, status, table: r.table, outputHash: r.outputHash });
       } catch (e) {
@@ -167,7 +184,7 @@ export class Engine {
       } else {
         // The result is validated and frozen once, so later nodes can read it without copying.
         const table = freezeTable(parseTable(node.run(inputs)));
-        this.cache.set(id, { table, inputHash, outputHash: hashValue(table) });
+        this.cache.set(id, { table, inputHash, outputHash: outputHashOf(table, inputHash) });
         report.ran.push(id);
       }
       const result = this.cache.get(id)!;
@@ -202,6 +219,31 @@ export class Engine {
     for (const e of entries) {
       if (!this.graph.nodes.has(e.id)) continue;
       this.cache.set(e.id, { table: freezeTable(e.table), inputHash: e.inputHash, outputHash: e.outputHash });
+    }
+  }
+
+  /**
+   * Build an on-demand node (ENG-026) from the results of the last run, or reuse its cached result when its inputs
+   * are unchanged. Throws when the node is unknown or not on demand, no run has been made, or a node it reads
+   * failed or was not reached.
+   */
+  demand(id: string): NodeEvent {
+    const node = this.graph.nodes.get(id);
+    if (!node?.onDemand) throw new Error(`${id} is not a node built on demand`);
+    const state = this.lastState;
+    if (!state) throw new Error(`No run yet to build ${id} from`);
+    const missing = node.reads.nodes.find((n) => this.failed.has(n) || !this.cache.has(n));
+    if (missing) {
+      this.cache.delete(id);
+      return { id, status: "skipped" };
+    }
+    try {
+      const status = this.runNode(node, state, emptyReport());
+      const r = this.cache.get(id)!;
+      return { id, status, table: r.table, outputHash: r.outputHash };
+    } catch (e) {
+      this.cache.delete(id);
+      return { id, status: "failed", error: e instanceof Error ? e.message : String(e) };
     }
   }
 
@@ -247,8 +289,20 @@ export class Engine {
   }
 }
 
+/**
+ * A result with more cells than this is identified by its input hash rather than by hashing its content (ENG-028).
+ * Hashing a large asset roll-forward took longer than calculating it; nodes are pure, so the same inputs always
+ * give the same result.
+ */
+export const LARGE_RESULT_CELLS = 500_000;
+
+/** The output hash of a result: its content hash, or for a large result one made from its input hash (ENG-028). */
+export function outputHashOf(table: Table, inputHash: string): string {
+  return table.rows.length * table.columns.length > LARGE_RESULT_CELLS ? hashValue({ fromInputs: inputHash }) : hashValue(table);
+}
+
 export function emptyReport(): RunReport {
-  return { ran: [], reused: [], outputHashes: {}, errors: {}, skipped: [], warnings: {} };
+  return { ran: [], reused: [], outputHashes: {}, errors: {}, skipped: [], warnings: {}, timings: {} };
 }
 
 /** Freeze a table and everything in it. Rows hold only strings, numbers and nulls, so each row is frozen as it is. */

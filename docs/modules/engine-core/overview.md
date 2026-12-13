@@ -14,3 +14,7 @@ flowchart TD
 
 **Takes in:** the list of calculation nodes (once), then a model state on each run.
 **Gives out:** one result Table per node, and a run report listing which nodes ran and which were reused.
+
+**Large models:** a node marked `onDemand` (the line-by-line assets allocated) is left out of a run and built only
+when a view asks for it, and a result of more than 500,000 cells takes its output hash from its inputs instead of
+hashing its content (ENG-026, ENG-028). Each run reports the time every node took, shown on the Audit tab (ENG-027).

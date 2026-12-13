@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RunMix } from "../contracts/run.js";
 import type { ModelState } from "../contracts/state.js";
-import { applyMessage, currentResult, emptyView, type MixesMessage, type WorkerMessage, type WorkerRequest } from "./engineHost.js";
+import { applyMessage, currentResult, emptyView, messageBatcher, type MixesMessage, type WorkerMessage, type WorkerRequest } from "./engineHost.js";
 
 /** Ask for mixed runs on one channel; resolves with the worker's answer (cancelled when a newer request overtook it). */
 export type RunMixes = (channel: string, mixes: RunMix[], nodes: string[]) => Promise<MixesMessage>;
@@ -29,11 +29,18 @@ export function useEngine(model: ModelState) {
         return;
       }
       if (msg.id !== latest.current) return;
-      setView((v) => applyMessage(v, msg, latest.current));
-      if (msg.type === "done") setBusy(false);
+      batcher.push(msg);
     };
+    // Node results are shown in batches, not one redraw per node (UI-006).
+    const batcher = messageBatcher((batch) => {
+      setView((v) => batch.reduce((acc, m) => applyMessage(acc, m, latest.current), v));
+      if (batch.some((m) => m.type === "done")) setBusy(false);
+    });
     worker.current = w;
-    return () => w.terminate();
+    return () => {
+      batcher.cancel();
+      w.terminate();
+    };
   }, []);
 
   useEffect(() => {
@@ -63,6 +70,16 @@ export function useEngine(model: ModelState) {
     worker.current?.postMessage(req, [bytes.buffer as ArrayBuffer]);
   }, []);
 
+  /** Ask for nodes built only on demand (ENG-026); each is asked for once, and kept up to date from then on. */
+  const asked = useRef(new Set<string>());
+  const demand = useCallback((nodes: string[]) => {
+    const fresh = nodes.filter((n) => !asked.current.has(n));
+    if (!fresh.length || !worker.current) return;
+    for (const n of fresh) asked.current.add(n);
+    const req: WorkerRequest = { type: "demand", nodes: fresh };
+    worker.current.postMessage(req);
+  }, []);
+
   const result = useMemo(() => currentResult(view), [view]);
-  return { result, busy, runMixes, seed };
+  return { result, busy, runMixes, seed, demand };
 }

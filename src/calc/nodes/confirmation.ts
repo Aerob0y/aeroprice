@@ -11,8 +11,7 @@ import type { CalcNode } from "../../contracts/node.js";
 import type { Table } from "../../contracts/table.js";
 import { Decimal } from "../decimal.js";
 import { parameterLookup } from "../parameters.js";
-import { allocatedId } from "./allocation.js";
-import { ASSET_ROLL } from "./assetRoll.js";
+import { ASSET_TOTALS } from "./allocation.js";
 import { BUILDING_BLOCKS } from "./buildingBlocks.js";
 import { inputNodeId } from "./inputs.js";
 import { PERIODS } from "./periods.js";
@@ -28,8 +27,8 @@ type Field = (typeof FIELDS)[number];
 
 export const confirmationNode: CalcNode = {
   id: CONFIRMATION,
-  version: 3,
-  reads: { datasets: [], settings: [], nodes: [PRICES, BUILDING_BLOCKS, allocatedId(ASSET_ROLL), PERIODS, inputNodeId("parameters")] },
+  version: 4,
+  reads: { datasets: [], settings: [], nodes: [PRICES, BUILDING_BLOCKS, ASSET_TOTALS, PERIODS, inputNodeId("parameters")] },
   run({ nodes }) {
     const params = parameterLookup(nodes[inputNodeId("parameters")]!);
     const sums = new Map<string, Record<Field, Decimal>>();
@@ -62,7 +61,7 @@ export const confirmationNode: CalcNode = {
       add(r.Version, r.FY, r["End point"], "Opex", r.Opex);
       add(r.Version, r.FY, r["End point"], "Tax", r.Tax);
     }
-    for (const r of nodes[allocatedId(ASSET_ROLL)]!.rows) {
+    for (const r of nodes[ASSET_TOTALS]!.rows) {
       // The key is made once per row, not once per field.
       const key = JSON.stringify([String(r.Version), String(r.FY), String(r["End point"])]);
       for (const f of ["Opening", "Closing", "Additions", "Disposals"] as const) add(r.Version, r.FY, r["End point"], f, r[f], key);
@@ -86,7 +85,14 @@ export const confirmationNode: CalcNode = {
       for (const end of ends) {
         for (const [period, years] of periodsOf(version, end)) {
           const growth = ONE.plus(params.need(version, years[0]!.fy, "WACC"));
-          const df = (t: Decimal) => ONE.dividedBy(growth.pow(t));
+          // The same few dates are discounted many times; each factor is worked out once (the same digits).
+          const factors = new Map<string, Decimal>();
+          const df = (t: Decimal) => {
+            const k = t.toString();
+            let f = factors.get(k);
+            if (f === undefined) factors.set(k, (f = ONE.dividedBy(growth.pow(t))));
+            return f;
+          };
           const global = periods.get(period);
           const at = years.map((y) => {
             // The timing `prices` discounted the year at; else the global period's discount years; else end of year.

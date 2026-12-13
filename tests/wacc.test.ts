@@ -123,7 +123,7 @@ describe("notional interest in tax", () => {
       settings: {},
       nodes: {
         "allocated:opex": { name: "allocated:opex", columns: [], rows: [] },
-        "allocated:asset_roll": { name: "allocated:asset_roll", columns: [], rows: [{ ...roll, FY: "FY2028" }, { ...roll, FY: "FY2029" }] },
+        asset_totals: { name: "asset_totals", columns: [], rows: [{ ...roll, FY: "FY2028" }, { ...roll, FY: "FY2029" }] },
         "input:parameters": params,
         timegrid: { name: "timegrid", columns: [], rows: [{ fy: "FY2028" }, { fy: "FY2029" }] },
       },

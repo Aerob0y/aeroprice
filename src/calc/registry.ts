@@ -1,7 +1,7 @@
 /** Every calculation node the engine knows about. */
 import type { CalcNode } from "../contracts/node.js";
 import type { Table } from "../contracts/table.js";
-import { allocatedId, allocatedNode, allocationNode } from "./nodes/allocation.js";
+import { allocatedId, allocatedNode, allocationNode, ASSET_TOTALS, assetTotalsNode } from "./nodes/allocation.js";
 import { ASSET_ROLL, INTEREST_RATES, makeAssetRollNode } from "./nodes/assetRoll.js";
 import { averagePriceNode } from "./nodes/averagePrice.js";
 import { buildingBlocks } from "./nodes/buildingBlocks.js";
@@ -36,6 +36,19 @@ const has = (t: Table | undefined, ...cols: string[]) => !!t && cols.every((c) =
  * The nodes for a set of loaded datasets: the time grid, an input node per dataset with facts, the
  * allocation and charge nodes, and the pricing chain where the datasets they need are loaded with the columns they need.
  */
+/**
+ * Nodes built only when a view asks for them (ENG-026, CALC-ALLOC-007): the asset roll-forward spread line by line
+ * along every allocation route is by far the largest table and nothing else reads it, so opening a model leaves it out.
+ */
+export const ON_DEMAND_NODES: readonly string[] = [allocatedId(ASSET_ROLL)];
+
+/**
+ * Results the app is sent only when a view asks for them (UI-DEMAND-001), each with the result whose arrival shows
+ * it can be had: the on-demand nodes, and the asset roll-forward, one row per asset line, version and year, which
+ * the opening views do not need (they read `asset_totals`).
+ */
+export const SENT_ON_DEMAND: Readonly<Record<string, string>> = { [allocatedId(ASSET_ROLL)]: ASSET_TOTALS, [ASSET_ROLL]: ASSET_TOTALS };
+
 export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[] {
   const nodes: CalcNode[] = [timegrid, ...inputNodes(datasets)];
   // Opex is forecast after its input years when parameters (CPI, priced versions) and passenger traffic are loaded.
@@ -60,7 +73,7 @@ export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[
     const otherRevenue = nodes.some((n) => n.id === allocatedId("other_revenue"));
     // Capitalised interest: an interest_rates dataset with a Rate column replaces the WACC for work in progress (CALC-AST-020).
     const interest = has(datasets[INTEREST_RATES], "Rate") && nodes.some((n) => n.id === inputNodeId(INTEREST_RATES));
-    nodes.push(makeAssetRollNode(interest), allocatedNode(ASSET_ROLL, ASSET_ROLL), buildingBlocks(otherRevenue));
+    nodes.push(makeAssetRollNode(interest), { ...allocatedNode(ASSET_ROLL, ASSET_ROLL), onDemand: true }, assetTotalsNode(ASSET_ROLL), buildingBlocks(otherRevenue));
     // Locked years: when a past_prices dataset (with a Charge and its facts) is loaded, prices also read it.
     const past = has(datasets[PAST_PRICES], "Charge") && nodes.some((n) => n.id === inputNodeId(PAST_PRICES));
     if (charges) {

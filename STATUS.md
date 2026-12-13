@@ -1,5 +1,5 @@
 # aeroprice status
-_Last updated: 2026-12-12 by Claude_
+_Last updated: 2026-12-13 by Claude_
 
 Issue and PR numbers before 2026-12-11 refer to the archived `Aerob0y/aeroprice-sha256`; this repo's numbers restarted (see `docs/handover.md`).
 
@@ -20,6 +20,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - [ ] 10. First full run of the four protocols; independent check against the existing engines
 
 ## Done recently
+- 2026-12-13: large models open much faster (ZQN took 81 s): Port Calder unseeded 21.2 s → 3.4 s in a production build, and Port Calder with 10x the assets (4,500 lines) 7.4 s, where the browser ran out of memory before. The asset roll-forward is summed per pool then spread to end points once (`asset_totals`, CALC-ALLOC-006), which the building blocks and checks read; the line-by-line `allocated:asset_roll` is built only when a view asks (ENG-026, CALC-ALLOC-007); existing assets roll once and are shared by versions with the same revaluation terms (CALC-AST-021); results over 500,000 cells are not content-hashed (ENG-028); the asset roll-forward is sent to the screen only when a view needs it (UI-DEMAND-001); results are drawn in batches (UI-006); the Audit tab lists the slowest steps (ENG-027, UI-AUDIT-001). Results move only in the 33rd significant digit (sums in a different order). Next: Michael to open ZQN and send the Audit tab's slowest steps
 - 2026-12-12: What-if sandbox tab (after Key charts): drag pricing period flags, type traffic growth % by measure and year, move/scale/remove capex, and a test project sheet (spend by year, asset class, own life, cost pool) showing what the projects add to the price per passenger; background mixed runs, nothing saved (CALC-SANDBOX-001, 002, GRA-SANDBOX-001, 002, UI-SANDBOX-001, 002). Next: changing allocator shares, opex and WACC in the sandbox; growth by market; Save as version from the sandbox
 - 2026-12-12: draft wash-up options for discussion (`docs/plans/washup-options.md`): passenger and volume wash-up `volume_washup` with a trigger (Full, %, or units), whole difference or only the excess, and direction (CALC-VWASH-001 to 004); capex amount wash-up beside timing (`washupCapexBasis`, `washupAmountTrigger`, CALC-WASH-006, 007); off unless set, Settings fields marked draft. Next: Michael to settle the framing questions in the paper, then one-way capex, a period-total trigger, sharing factors and a chart
 - 2026-12-12: landing page restyled (your model, two example airport cards, templates); opening a saved model lands on Overview (UI-LAND-001, UI-OPEN-001)

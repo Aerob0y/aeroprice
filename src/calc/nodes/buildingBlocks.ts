@@ -23,8 +23,7 @@ import type { CalcNode } from "../../contracts/node.js";
 import type { Table } from "../../contracts/table.js";
 import { Decimal } from "../decimal.js";
 import { parameterLookup } from "../parameters.js";
-import { allocatedId } from "./allocation.js";
-import { ASSET_ROLL } from "./assetRoll.js";
+import { allocatedId, ASSET_TOTALS } from "./allocation.js";
 import { inputNodeId } from "./inputs.js";
 
 export const BUILDING_BLOCKS = "building_blocks";
@@ -36,8 +35,8 @@ type Part = (typeof PARTS)[number];
 export function buildingBlocks(otherRevenue: boolean): CalcNode {
   return {
     id: BUILDING_BLOCKS,
-    version: 5,
-    reads: { datasets: [], settings: [], nodes: [allocatedId("opex"), allocatedId(ASSET_ROLL), inputNodeId("parameters"), "timegrid", ...(otherRevenue ? [allocatedId("other_revenue")] : [])] },
+    version: 6,
+    reads: { datasets: [], settings: [], nodes: [allocatedId("opex"), ASSET_TOTALS, inputNodeId("parameters"), "timegrid", ...(otherRevenue ? [allocatedId("other_revenue")] : [])] },
     run({ nodes }) {
       const params = parameterLookup(nodes[inputNodeId("parameters")]!);
       const fys = new Set(nodes.timegrid!.rows.map((r) => String(r.fy)));
@@ -57,14 +56,14 @@ export function buildingBlocks(otherRevenue: boolean): CalcNode {
       };
       for (const r of nodes[allocatedId("opex")]!.rows) adder(r.Version, r.FY, r["End point"])("Opex", r.Amount);
       if (otherRevenue) for (const r of nodes[allocatedId("other_revenue")]!.rows) adder(r.Version, r.FY, r["End point"])("Other revenue", r.Amount);
-      for (const r of nodes[allocatedId(ASSET_ROLL)]!.rows) {
+      for (const r of nodes[ASSET_TOTALS]!.rows) {
         const add = adder(r.Version, r.FY, r["End point"]);
         add("Opening asset value", r.Opening);
         add("Depreciation", r.Depreciation);
         add("Revaluation", r.Revaluation);
         add("Closing asset value", r.Closing);
         add("Opening gross asset value", r["Opening gross"]);
-        add("Tax depreciation", r["Tax depreciation"] ?? r.Depreciation);
+        add("Tax depreciation", r["Tax depreciation"]);
       }
       const rows: Table["rows"] = [];
       /** Tax losses carried forward per version and end point; keys sort by version, then year. */

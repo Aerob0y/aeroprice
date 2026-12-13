@@ -40,6 +40,7 @@ describe("large asset registers", () => {
     const engine = new Engine(upTo(modelNodes(big.datasets), "allocated:asset_roll"));
     const report = engine.run(big);
     expect(report.errors).toEqual({});
+    expect(engine.demand("allocated:asset_roll").status).toBe("ran");
     expect(engine.result("allocated:asset_roll").rows.length).toBeGreaterThan(1_000_000);
   }, 300_000);
 });

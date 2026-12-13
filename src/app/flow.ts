@@ -80,7 +80,7 @@ export const FLOW_BOXES: readonly FlowBox[] = [
     detail: "Each year: opening value, plus commissioned capex, plus revaluation by CPI, less depreciation, gives the closing value." },
 
   // Allocation.
-  { id: "allocation", stage: "allocation", row: 3.5, label: "Aeronautical share", sub: "Costs and assets to charges", nodes: ["allocation", "allocated:opex", "allocated:asset_roll", "allocated:other_revenue"], opens: { topic: "allocation", step: 1 },
+  { id: "allocation", stage: "allocation", row: 3.5, label: "Aeronautical share", sub: "Costs and assets to charges", nodes: ["allocation", "allocated:opex", "allocated:asset_roll", "asset_totals", "allocated:other_revenue"], opens: { topic: "allocation", step: 1 },
     detail: "The allocation rules send opex, the asset base and other revenue from each pool to the end points. Only the priced share goes on to set prices." },
 
   // Building blocks: one column of the building_blocks node each.

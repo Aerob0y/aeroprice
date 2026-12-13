@@ -26,6 +26,11 @@ export interface CalcNode {
   /** Bump when the node's logic changes, so cached results are not reused. */
   version: number;
   reads: NodeReads;
+  /**
+   * Built only when asked for (ENG-026): a run leaves it out, and `Engine.demand` builds it from the run's results.
+   * For large tables that are only viewed; no other node may read it.
+   */
+  onDemand?: boolean;
   run(inputs: NodeInputs): Table;
 }
 
