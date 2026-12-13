@@ -24,6 +24,18 @@ export const Source = z.object({
 });
 export type Source = z.infer<typeof Source>;
 
+/**
+ * The airport's own look for presentation mode (UI-PRES-001): the name to show, a logo as a data URL (PNG, JPEG or
+ * SVG), and two colours. Kept in the save file (STO-PRES-001); older files have none.
+ */
+export const Branding = z.object({
+  title: z.string().max(80).optional(),
+  logo: z.string().regex(/^data:image\/(png|jpeg|svg\+xml);base64,[A-Za-z0-9+/=]+$/).optional(),
+  primary: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  accent: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+});
+export type Branding = z.infer<typeof Branding>;
+
 export const Edit = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("addSource"), dataset: z.string().min(1), source: Source }),
   z.object({ kind: z.literal("removeSource"), dataset: z.string() }),
@@ -36,6 +48,7 @@ export const Edit = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("setScenario"), version: z.string().min(1), scenario: Scenario }),
   z.object({ kind: z.literal("saveChart"), chart: ChartSpec }),
   z.object({ kind: z.literal("removeChart"), id: z.string() }),
+  z.object({ kind: z.literal("setBranding"), branding: Branding.nullable() }),
 ]);
 export type Edit = z.infer<typeof Edit>;
 
@@ -49,6 +62,7 @@ export const AppState = z.object({
   scenarios: z.record(z.string(), Scenario).default({}),
   charts: z.array(ChartSpec),
   log: z.array(LogEntry),
+  branding: Branding.optional(),
 });
 export type AppState = z.infer<typeof AppState>;
 
@@ -124,6 +138,10 @@ export function applyEdit(state: AppState, edit: Edit, at: string): AppState {
     }
     case "removeChart":
       next.charts = next.charts.filter((c) => c.id !== e.id);
+      break;
+    case "setBranding":
+      if (e.branding) next.branding = e.branding;
+      else delete next.branding;
       break;
   }
   next.log.push({ at, edit: e });
