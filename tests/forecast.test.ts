@@ -95,18 +95,17 @@ describe("opex forecast on Southlake", () => {
 });
 
 describe("horizon warnings", () => {
-  it("warns, naming the period, when a pricing period runs past lastFY, and prices it on its first years (covers CALC-PER-004)", () => {
+  it("prices a pricing period that runs past lastFY on its years up to lastFY, without a warning (covers CALC-PER-004)", () => {
     const s = southlakeState();
     s.settings = { ...s.settings, pricingPeriods: "PSE4: FY2028-FY2030; PSE5: FY2031-FY2035" };
     const { e, report } = run(s);
     expect(report.errors).toEqual({});
-    expect(report.warnings[HORIZON_CHECKS]).toEqual(["Pricing period PSE5 (pricingPeriods) runs to FY2035, past the model end FY2032; it is priced on FY2031-FY2032 only"]);
+    expect(report.warnings).toEqual({});
     expect([...new Set(e.result(PRICES).rows.filter((r) => r.Period === "PSE5").map((r) => r.FY))]).toEqual(["FY2031", "FY2032"]);
-    // A levy's own period is checked too; Southlake as shipped has no warnings.
+    // A levy's own period is treated the same way.
     const levy = southlakeState();
     Object.assign(levy.datasets.charges!.rows.find((r) => r.Charge === "Baggage development levy")!, { Periods: "BDL1: FY2027-FY2040" });
-    expect(run(levy).report.warnings[HORIZON_CHECKS]![0]).toMatch(/^Pricing period BDL1 \(charge "Baggage development levy"\) runs to FY2040/);
-    expect(run(southlakeState()).report.warnings).toEqual({});
+    expect(run(levy).report.warnings).toEqual({});
   });
 
   it("warns when the asset roll-forward or opex of a priced version stops before the last priced year (covers CALC-HOR-001)", () => {
