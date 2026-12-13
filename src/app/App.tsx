@@ -19,7 +19,7 @@ import { OverviewPage, StoryPage, topicNumber, type StoryContext } from "./compo
 import { versionedDatasets } from "../graphing/bridge.js";
 import { BUNDLED_AIRPORTS, bundledAppState, bundledResults, southlakeAppState, southlakeCsvUrls, templateXlsxUrl } from "./southlake.js";
 import { exploreDatasets, isDecision, parseStoryTab, storyTab, topicOf, TOPICS, upgradeTab, type TopicId } from "./story.js";
-import { fileMenuItems, LANDING_EXAMPLES, LANDING_TEST_AIRPORT, landingOffer, openingTab, opensOnLanding, type FileAction } from "./fileMenu.js";
+import { fileMenuItems, LANDING_EXAMPLES, LANDING_TEST_AIRPORT, landingOffer, openingTab, opensOnLanding, statusLine, type FileAction } from "./fileMenu.js";
 import type { BundledAirport } from "./southlake.js";
 import { useEngine } from "./useEngine.js";
 import { pricingOf } from "./engineHost.js";
@@ -52,6 +52,12 @@ export function App() {
   useEffect(() => {
     if (typeof window !== "undefined" && typeof window.history?.replaceState === "function") window.history.replaceState(null, "", toAddress(tab, shownSpec));
   }, [tab, shownSpec]);
+  // When the section tabs don't fit the top bar they scroll sideways; keep the open one in view (UI-HEAD-001).
+  const tabsRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const active = tabsRef.current?.querySelector<HTMLElement>(".tab.active");
+    active?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [tab, loaded]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [dialog, setDialog] = useState<"save" | "open" | "templates" | null>(null);
@@ -174,16 +180,11 @@ export function App() {
 
   return (
     <div className="app">
+      {/* One bar on top (UI-HEAD-001): name, File, every section, Undo. The model's name and status sit at the bottom. */}
       <header className="topbar">
         <button className="brand" title="Home" onClick={() => setTab("start")}>aeroprice</button>
         <FileMenu loaded={loaded} onAction={fileAction} />
-        {loaded && <span className="model-name">{state.name}</span>}
-        {loaded && <span className={busy ? "status busy" : "status"}>{busy ? "Calculating…" : result ? `Up to date · ${result.ms.toFixed(0)} ms` : ""}</span>}
-        <span className="spacer" />
-        {loaded && <button disabled={history.length < 2} onClick={() => setHistory((h) => h.slice(0, -1))}>Undo</button>}
-      </header>
-      {loaded && <nav className="tabs" aria-label="Sections">
-        <div className="tab-row">
+        {loaded && <nav className="tabs" aria-label="Sections" ref={tabsRef}>
           <TabButton tab="overview" cur={tab} set={open}>Overview</TabButton>
           <TabButton tab="flow" cur={tab} set={open}>How it works</TabButton>
           {TOPICS.map((t) => (
@@ -193,12 +194,14 @@ export function App() {
           ))}
           <TabButton tab="keycharts" cur={tab} set={open}>Key charts ({state.charts.length})</TabButton>
           <TabButton tab="whatif" cur={tab} set={open}>What-if</TabButton>
-          <span className="spacer" />
+          <span className="tab-gap" />
           <TabButton tab="data" cur={tab} set={open}>Data</TabButton>
           <TabButton tab="settings" cur={tab} set={open}>Settings</TabButton>
           <TabButton tab="audit" cur={tab} set={open}>Audit</TabButton>
-        </div>
-      </nav>}
+        </nav>}
+        {!loaded && <span className="spacer" />}
+        {loaded && <button className="undo" disabled={history.length < 2} onClick={() => setHistory((h) => h.slice(0, -1))}>Undo</button>}
+      </header>
       {error && <div className="issue error banner" onClick={() => setError(null)}>{error}</div>}
       {notice && <div className="issue warning banner" onClick={() => setNotice(null)}>{notice}</div>}
       {loaded && result?.error && <div className="issue error banner">Engine: {result.error}</div>}
@@ -238,6 +241,10 @@ export function App() {
         {tab === "settings" && <SettingsTab state={state} apply={apply} />}
         {tab === "audit" && <AuditTab state={state} result={result} />}
       </main>
+      {loaded && <footer className="statusbar" aria-live="polite">
+        <span className="model-name" title={state.name}>{state.name}</span>
+        <span className={busy ? "status busy" : "status"}>{statusLine(busy, result?.ms)}</span>
+      </footer>}
       {dialog === "save" && <SaveDialog state={state} onClose={() => setDialog(null)} />}
       {dialog === "open" && <OpenDialog initialFile={openFile} onClose={() => { setDialog(null); setOpenFile(null); }} onLoad={(s, note) => { setDialog(null); setOpenFile(null); load(s, openingTab("open"), note); }} />}
       {dialog === "templates" && <TemplatesDialog onClose={() => setDialog(null)} />}

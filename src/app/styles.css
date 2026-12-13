@@ -24,12 +24,20 @@ h2 { font-size: 16px; margin: 0 0 8px; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .spacer { flex: 1; }
 
-.topbar { display: flex; align-items: center; gap: 12px; padding: 10px 20px; background: var(--card); border-bottom: 1px solid var(--line); }
-.brand { font-size: 16px; }
-.model-name { color: var(--ink-2); }
-.status { color: var(--quiet); font-size: 13px; }
+/* One bar on top (UI-HEAD-001): name, File, the section tabs (scrolling sideways when they don't fit), Undo. */
+.topbar { display: flex; align-items: center; gap: 8px; padding: 0 16px; min-height: 48px; background: var(--card); border-bottom: 1px solid var(--line); }
+.brand { font-size: 16px; flex: none; }
+.topbar .menu, .topbar .undo { flex: none; }
+.topbar .menu > button, .topbar .undo { padding: 4px 10px; }
+.tabs { flex: 1; min-width: 0; display: flex; align-items: stretch; align-self: stretch; overflow-x: auto; scrollbar-width: thin; }
+.tabs .tab { padding: 0 7px; min-height: 48px; }
+.tab-gap { flex: 1; min-width: 12px; }
+/* The model's name and status, always in view at the foot of the screen (UI-HEAD-001). */
+.statusbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 8; display: flex; align-items: center; gap: 12px; padding: 3px 16px; background: var(--card); border-top: 1px solid var(--line); font-size: 12px; }
+.app { padding-bottom: 28px; }
+.model-name { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.status { color: var(--quiet); white-space: nowrap; flex: none; }
 .status.busy { color: var(--warn); }
-.tabs { background: var(--card); border-bottom: 1px solid var(--line); }
 .tab-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 0 16px; }
 .tab-row.sub { background: var(--bg); border-top: 1px solid var(--line); }
 .tab-row.sub .tab { padding: 7px 10px; font-size: 13px; }
@@ -149,8 +157,12 @@ table caption { text-align: left; color: var(--quiet); padding: 4px 8px; caption
   .segmented button { flex: 1; padding: 8px 4px; }
   .chart-tools { display: grid; grid-template-columns: 1fr 1fr; }
   .chart-tools .tool, .chart-tools .pop-wrap { width: 100%; min-height: 40px; }
-  .topbar { flex-wrap: wrap; padding: 8px 12px; }
-  .model-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60vw; }
+  .topbar { flex-wrap: wrap; padding: 0 12px; column-gap: 10px; }
+  .topbar .undo { margin-left: auto; }
+  .tabs { order: 3; flex: 0 0 calc(100% + 24px); margin: 0 -12px; padding: 0 6px; border-top: 1px solid var(--soft); scrollbar-width: none; }
+  .tabs .tab { min-height: 44px; }
+  .tab-gap { flex: none; min-width: 8px; }
+  .statusbar { padding: 3px 12px; }
   .tab-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .tab-row.sub { flex-wrap: nowrap; }
   .pop-back { background: rgba(34,35,38,0.35); }
@@ -163,7 +175,7 @@ table caption { text-align: left; color: var(--quiet); padding: 4px 8px; caption
 }
 
 .templates { columns: 2; padding-left: 18px; }
-.modal-back { position: fixed; inset: 0; background: rgba(34,35,38,0.35); display: flex; align-items: center; justify-content: center; }
+.modal-back { position: fixed; inset: 0; z-index: 30; background: rgba(34,35,38,0.35); display: flex; align-items: center; justify-content: center; }
 .modal { background: var(--card); padding: 20px; border-radius: 10px; width: 420px; display: flex; flex-direction: column; gap: 10px; }
 .download-image { margin-top: 8px; background: var(--bg); }
 .all-years { margin: 4px 0 0; }
@@ -253,7 +265,7 @@ button.brand { border: none; background: none; padding: 0; font-size: 16px; }
 .tab .count { font-size: 11px; color: var(--quiet); font-weight: 400; }
 @media (max-width: 700px) {
   .steps { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .story-next { position: sticky; bottom: 0; background: var(--bg); padding: 8px 0; }
+  .story-next { position: sticky; bottom: 24px; background: var(--bg); padding: 8px 0; }
   .story-next button.primary { min-height: 44px; }
 }
 
