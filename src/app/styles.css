@@ -288,6 +288,13 @@ button.brand { border: none; background: none; padding: 0; font-size: 16px; }
 .chart-picker .menu-button { min-width: 200px; text-align: left; font-weight: 600; display: flex; align-items: center; gap: 8px; }
 .chart-picker .caret { margin-left: auto; color: var(--quiet); }
 .story-question { font-size: 17px; margin: 8px 0 10px; }
+.story-answer { margin: -4px 0 10px; font-size: 15px; color: var(--ink); }
+.chain-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; padding: 4px 16px; background: var(--accent-tint); border-bottom: 1px solid var(--line); font-size: 13px; }
+.chain-strip .chain-head { color: var(--quiet); }
+.chain-strip .chain-item { display: inline-flex; align-items: center; gap: 14px; }
+.chain-strip .chain-arrow { color: var(--quiet); }
+.chain-strip .chain-label { color: var(--quiet); }
+.chain-strip button.link { color: var(--ink); text-decoration: none; }
 .story-actions { display: flex; gap: 12px; margin-bottom: 6px; }
 .story-next { display: flex; align-items: center; margin: 16px 0 8px; }
 .overview-card { margin: 18px 0 28px; }
