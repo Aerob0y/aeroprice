@@ -8,7 +8,8 @@
  */
 import { z } from "zod";
 import { Scenario } from "../contracts/scenario.js";
-import { ChartSpec } from "../contracts/chart.js";
+import { isFreeChart, isSection, KeyChart, PanelLayout } from "../contracts/chart.js";
+import { Question } from "../contracts/questions.js";
 import { DatasetMarking } from "../contracts/marking.js";
 import { SettingValue, type ModelState } from "../contracts/state.js";
 import type { Table } from "../contracts/table.js";
@@ -24,6 +25,18 @@ export const Source = z.object({
 });
 export type Source = z.infer<typeof Source>;
 
+/**
+ * The airport's own look for presentation mode (UI-PRES-001): the name to show, a logo as a data URL (PNG, JPEG or
+ * SVG), and two colours. Kept in the save file (STO-PRES-001); older files have none.
+ */
+export const Branding = z.object({
+  title: z.string().max(80).optional(),
+  logo: z.string().regex(/^data:image\/(png|jpeg|svg\+xml);base64,[A-Za-z0-9+/=]+$/).optional(),
+  primary: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  accent: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+});
+export type Branding = z.infer<typeof Branding>;
+
 export const Edit = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("addSource"), dataset: z.string().min(1), source: Source }),
   z.object({ kind: z.literal("removeSource"), dataset: z.string() }),
@@ -34,8 +47,20 @@ export const Edit = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("deleteRow"), dataset: z.string(), row: z.number().int().min(1) }),
   z.object({ kind: z.literal("setSetting"), key: z.string(), value: SettingValue }),
   z.object({ kind: z.literal("setScenario"), version: z.string().min(1), scenario: Scenario }),
-  z.object({ kind: z.literal("saveChart"), chart: ChartSpec }),
+  // A source figure typed against an input control total (INP-CTRL-002); blank removes it.
+  z.object({ kind: z.literal("setControl"), key: z.string().min(1), value: z.string() }),
+  z.object({ kind: z.literal("saveChart"), chart: KeyChart }),
   z.object({ kind: z.literal("removeChart"), id: z.string() }),
+  z.object({ kind: z.literal("setReason"), key: z.string().min(1).max(300), text: z.string().max(2000) }),
+  z.object({ kind: z.literal("setBranding"), branding: Branding.nullable() }),
+  // The question log (STO-QLOG-001).
+  z.object({ kind: z.literal("askQuestion"), question: Question }),
+  z.object({ kind: z.literal("answerQuestion"), id: z.string(), answer: z.string(), by: z.string(), on: z.string() }),
+  z.object({ kind: z.literal("removeQuestion"), id: z.string() }),
+  /** Move a Key charts entry to a place in the page order, counted from 0 (UI-KEY-002). */
+  z.object({ kind: z.literal("moveChart"), id: z.string(), to: z.number().int().min(0) }),
+  /** Rename a Key charts entry, set its note (blank removes it), or a section's panel layout (UI-KEY-002, UI-KEY-003). */
+  z.object({ kind: z.literal("editKeyChart"), id: z.string(), title: z.string().optional(), note: z.string().optional(), layout: PanelLayout.optional() }),
 ]);
 export type Edit = z.infer<typeof Edit>;
 
@@ -47,8 +72,21 @@ export const AppState = z.object({
   sources: z.record(z.string(), Source),
   settings: z.record(z.string(), SettingValue),
   scenarios: z.record(z.string(), Scenario).default({}),
-  charts: z.array(ChartSpec),
+  /** Source figures typed against input control totals, by line key (INP-CTRL-002); older files have none. */
+  controls: z.record(z.string(), z.string()).optional(),
+  /** Questions asked against charts, with their answers (STO-QLOG-001); files saved before the log have none. */
+  questions: z.array(Question).optional(),
+  /** Key charts in page order: free charts and ready-made story views (UI-KEY-001). */
+  charts: z.array(KeyChart),
   log: z.array(LogEntry),
+  /** The airport's reasons on judgement settings (UI-REASON-001), by key (`src/app/reasons.ts`); older files have none. */
+  reasons: z.record(z.string(), z.string()).optional(),
+  branding: Branding.optional(),
+  /**
+   * The airport's private key for signing share files (STO-SIGNKEY-001): made on the first share, kept only in the encrypted
+   * save file, outside the edit log so Undo never loses it.
+   */
+  signingKey: z.object({ kty: z.literal("EC"), crv: z.literal("P-256"), x: z.string(), y: z.string(), d: z.string() }).passthrough().optional(),
 });
 export type AppState = z.infer<typeof AppState>;
 
@@ -79,7 +117,7 @@ export function applyEdit(state: AppState, edit: Edit, at: string): AppState {
     case "removeSource":
       need(next, e.dataset);
       delete next.sources[e.dataset];
-      next.charts = next.charts.filter((c) => c.node !== `input:${e.dataset}`);
+      next.charts = next.charts.filter((c) => !isFreeChart(c) || c.node !== `input:${e.dataset}`);
       break;
     case "setMarking":
       need(next, e.dataset).marking = { ...e.marking, dataset: e.dataset };
@@ -116,6 +154,13 @@ export function applyEdit(state: AppState, edit: Edit, at: string): AppState {
     case "setScenario":
       next.scenarios[e.version] = e.scenario;
       break;
+    case "setControl": {
+      const controls = { ...(next.controls ?? {}) };
+      if (e.value.trim()) controls[e.key] = e.value.trim();
+      else delete controls[e.key];
+      next.controls = controls;
+      break;
+    }
     case "saveChart": {
       const i = next.charts.findIndex((c) => c.id === e.chart.id);
       if (i >= 0) next.charts[i] = e.chart;
@@ -125,6 +170,56 @@ export function applyEdit(state: AppState, edit: Edit, at: string): AppState {
     case "removeChart":
       next.charts = next.charts.filter((c) => c.id !== e.id);
       break;
+    case "setReason": {
+      const reasons = { ...(next.reasons ?? {}) };
+      if (e.text.trim()) reasons[e.key] = e.text.trim();
+      else delete reasons[e.key];
+      if (Object.keys(reasons).length) next.reasons = reasons;
+      else delete next.reasons;
+      break;
+    }
+    case "setBranding":
+      if (e.branding) next.branding = e.branding;
+      else delete next.branding;
+      break;
+    case "askQuestion":
+      if ((next.questions ?? []).some((q) => q.id === e.question.id)) throw new Error("That question is already in the log");
+      next.questions = [...(next.questions ?? []), e.question];
+      break;
+    case "answerQuestion": {
+      const q = (next.questions ?? []).find((x) => x.id === e.id);
+      if (!q) throw new Error("No such question in the log");
+      if (e.answer.trim()) Object.assign(q, { answer: e.answer, answeredBy: e.by, answeredOn: e.on });
+      else (delete q.answer, delete q.answeredBy, delete q.answeredOn);
+      break;
+    }
+    case "removeQuestion":
+      next.questions = (next.questions ?? []).filter((q) => q.id !== e.id);
+      break;
+    case "moveChart": {
+      const i = next.charts.findIndex((c) => c.id === e.id);
+      if (i < 0) throw new Error("That chart is not on Key charts");
+      const [entry] = next.charts.splice(i, 1);
+      next.charts.splice(Math.min(e.to, next.charts.length), 0, entry!);
+      break;
+    }
+    case "editKeyChart": {
+      const c = next.charts.find((x) => x.id === e.id);
+      if (!c) throw new Error("That chart is not on Key charts");
+      if (e.title !== undefined) {
+        if (!e.title.trim()) throw new Error("A name cannot be blank");
+        c.title = e.title.trim();
+      }
+      if (e.note !== undefined) {
+        if (e.note.trim()) c.note = e.note.trim();
+        else delete c.note;
+      }
+      if (e.layout !== undefined) {
+        if (!isSection(c)) throw new Error("Only a section has a panel layout");
+        c.layout = e.layout;
+      }
+      break;
+    }
   }
   next.log.push({ at, edit: e });
   return next;
@@ -148,6 +243,10 @@ const MIGRATIONS: Record<number, (raw: unknown) => unknown> = {
   1: (raw) => raw,
   // 2 -> 3: scenarios are optional in old saves; the parser supplies an empty set.
   2: (raw) => raw,
+  // 3 -> 4: Key charts can also hold ready-made story views; every older chart is a free chart and keeps its shape.
+  3: (raw) => raw,
+  // 4 -> 5: Key charts can hold section headings and notes; older entries keep their shape.
+  4: (raw) => raw,
 };
 
 /**

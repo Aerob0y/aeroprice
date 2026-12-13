@@ -9,13 +9,18 @@ import type { Issue } from "../../inputs/marking.js";
 import { datasetName, suggestMarking } from "../../inputs/suggest.js";
 import { readXlsx } from "../../inputs/xlsx.js";
 import type { AppState, DatasetStatus, Edit } from "../../state/app.js";
+import type { Table } from "../../contracts/table.js";
+import { ControlTotals } from "./ControlTotals.js";
 import { browserStore, canReload, pickWithHandles, recentLabel, recentRecord, reloadFiles, type RecentFiles } from "../recentFile.js";
 
 const DATA_ACCEPT = { "text/csv": [".csv"], "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"] };
 
 const MAX_GRID_ROWS = 200;
 
-export function DataTab(props: { state: AppState; status: Record<string, DatasetStatus>; apply: (e: Edit) => void; selected: string | null; onSelect: (d: string | null) => void }) {
+/** The Data list's entry for the control totals page (UI-CTRL-001); never a dataset name. */
+export const CONTROL_TOTALS = "#control-totals";
+
+export function DataTab(props: { state: AppState; status: Record<string, DatasetStatus>; apply: (e: Edit) => void; selected: string | null; onSelect: (d: string | null) => void; results?: Readonly<Record<string, Table>> }) {
   const { state, status, apply, selected, onSelect } = props;
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [recent, setRecent] = useState<RecentFiles | undefined>();
@@ -81,6 +86,7 @@ export function DataTab(props: { state: AppState; status: Record<string, Dataset
         )}
         <p className="hint">Files are read in this browser and never sent anywhere.</p>
         {uploadError && <div className="issue error">{uploadError}</div>}
+        {names.length > 0 && <button className={selected === CONTROL_TOTALS ? "link ctrl-link active" : "link ctrl-link"} onClick={() => onSelect(CONTROL_TOTALS)}>Control totals</button>}
         <ul>
           {names.map((n) => {
             const st = status[n];
@@ -95,7 +101,9 @@ export function DataTab(props: { state: AppState; status: Record<string, Dataset
         </ul>
       </aside>
       <section className="dataset-detail">
-        {!src || !selected ? (
+        {selected === CONTROL_TOTALS ? (
+          <ControlTotals results={props.results ?? {}} entered={state.controls ?? {}} apply={apply} />
+        ) : !src || !selected ? (
           <p className="hint">Pick a dataset on the left, or upload a file.</p>
         ) : (
           <>

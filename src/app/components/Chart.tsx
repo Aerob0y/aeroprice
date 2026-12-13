@@ -5,12 +5,13 @@
  * the legend below the plot so it never overlaps the data.
  */
 import * as echarts from "echarts";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useContext } from "react";
 import type { ChartData } from "../../contracts/chart.js";
 import { totals } from "../../graphing/totals.js";
 import { axisScale, isRate, moneyBasis, splitUnit, type AxisScale } from "../../graphing/units.js";
 import { FONTS, INK, SERIES, WARM_GREY } from "../theme.js";
 import { headline, headlineText, isPhone, phoneFold, phoneOption, PHONE_WIDTH, type Headline } from "../../graphing/phone.js";
+import { DrillContext } from "../drill.js";
 
 /** Categorical colours in fixed order (house style, docs/style.md). A 9th series folds into "Other". */
 export const SERIES_COLOURS: string[] = Object.values(SERIES);
@@ -345,6 +346,10 @@ export function Chart(props: {
   // Under 700 px wide the phone rules apply (GRA-PHONE-001 to 004): fewer series, a headline number, larger text.
   const phone = usePhone();
   const [head, setHead] = useState<{ h: Headline; text: (v: number) => string } | null>(null);
+  // On a card that offers drill-through (UI-DRILL-001), a click also opens the rows behind the value.
+  const drillTo = useContext(DrillContext);
+  const drill = useRef(drillTo);
+  drill.current = drillTo;
 
   useEffect(() => {
     if (!el.current) return;
@@ -353,6 +358,9 @@ export function Chart(props: {
     c.on("click", (p) => {
       const s = p.seriesIndex === undefined ? undefined : shown.current?.series[p.seriesIndex];
       if (s) pick.current?.(groupOf(s));
+      const cats = shown.current?.categories ?? [];
+      const category = typeof p.name === "string" && cats.includes(p.name) ? p.name : p.dataIndex !== undefined ? cats[p.dataIndex] : undefined;
+      if (s) drill.current?.({ category, series: groupOf(s), version: s.version });
     });
     const resize = new ResizeObserver(() => c.resize());
     resize.observe(el.current);
@@ -368,7 +376,7 @@ export function Chart(props: {
     const folded = props.fold === false ? props.data : foldOther(props.data);
     const data = largestFirst(phone && props.fold !== false ? phoneFold(folded) : folded, props.type);
     shown.current = data;
-    const base = chartOption(data, props.type, props.title, props.unit, !!pick.current, props.context);
+    const base = chartOption(data, props.type, props.title, props.unit, !!pick.current || !!drill.current, props.context);
     // A view adds its own marks (period lines, overlay lines, hatching) as the last step.
     // The decorated option keeps the house-rule option's shape (decorators only add marks), so the image export can read it.
     const desk = props.decorate ? retotal(props.decorate(base as unknown as echarts.EChartsOption, data) as unknown as typeof base, data, props.type, props.unit) : base;

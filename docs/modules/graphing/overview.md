@@ -39,3 +39,5 @@ not among the years. Parameters show each parameter in its own unit, with a smal
 Choices made: [detail](detail.md).
 
 Charts to add next, with a spec for each: [catalogue](catalogue.md).
+
+Key charts packs (GRA-PACK-001 to 003): `pack.ts` sets the running order, `pptx.ts` and `pdf.ts` write the files from chart pictures, using the small stored-ZIP writer in `zip.ts`. There's no dependency, and the same pack gives the same bytes.

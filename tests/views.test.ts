@@ -11,7 +11,7 @@ import { periodStepsNode } from "../src/calc/nodes/periodSteps.js";
 import { modelNodes } from "../src/calc/registry.js";
 import { Engine } from "../src/engine/engine.js";
 import { aggregate } from "../src/graphing/aggregate.js";
-import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, pricesInYearSpec, yearEndMonthOf, capexMovedData, FALL, movedBars, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, assetClassSpec, assetClassTable, assetRollData, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, ROLL_DOWN, ROLL_UP, averagePriceSpec, periodCallouts, STEP_AVERAGE, BLOCKS, capexProjectsData, capexTotalData, labelFits, largestProjectsData, buildingBlocksData, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX, PER_PAX_REAL, periodStarts, pricedEndPoints, pricePathSpec, REQUIREMENT } from "../src/graphing/views.js";
+import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, pricesInYearSpec, yearEndMonthOf, capexMovedData, FALL, movedBars, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, assetClassSpec, assetClassTable, assetRollData, assetWaterfallData, pricingPeriodYears, SHARE_CHANGES, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, ROLL_DOWN, ROLL_UP, averagePriceSpec, periodCallouts, STEP_AVERAGE, BLOCKS, capexProjectsData, capexTotalData, labelFits, largestProjectsData, buildingBlocksData, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX, PER_PAX_REAL, periodStarts, pricedEndPoints, pricePathSpec, REQUIREMENT, movementsData, PAX_PER_MOVEMENT } from "../src/graphing/views.js";
 import { cpiIndexNode } from "../src/calc/nodes/cpiIndex.js";
 import { opexShareNode } from "../src/calc/nodes/opexMeasures.js";
 import { movedDecorate, textOn, withPeriodLabels, withPeriodMarks } from "../src/app/components/Views.js";
@@ -185,6 +185,28 @@ describe("opex views", () => {
   });
 });
 
+describe("traffic views", () => {
+  it("stacks movements by market with passengers per movement as a line, and the baseline's dashed (covers GRA-TRAF-001)", () => {
+    const close = (a: string | null | undefined, b: string) => expect(new Decimal(a!).minus(b).abs().lt("1e-9")).toBe(true);
+    const traffic = result("input:traffic");
+    const data = movementsData(traffic, BASE_BOARD);
+    const lines = [PAX_PER_MOVEMENT, `${PAX_PER_MOVEMENT} (Board)`];
+    expect(data.series.slice(-2).map((s) => s.name)).toEqual(lines);
+    const markets = data.series.filter((s) => !lines.includes(s.name));
+    expect(markets.length).toBeGreaterThan(1);
+    const cat = data.categories[data.categories.length - 1]!;
+    // The bars add to the year's movements; the line is the year's passengers over its movements, exact.
+    const year = (version: string, col: string) => {
+      const one = aggregate(traffic, { id: "t", title: "t", node: traffic.name, measure: col, x: "FY", series: null, drill: null, type: "line", filters: { Version: [version] } });
+      return new Decimal(one.series[0]!.values[one.categories.indexOf(cat)]!);
+    };
+    expect(sum(markets.map((s) => s.values[data.categories.indexOf(cat)])).toString()).toBe(year("Base", "Movements").toString());
+    close(valueAt(data, PAX_PER_MOVEMENT, cat), year("Base", "Passengers").div(year("Base", "Movements")).toString());
+    close(valueAt(data, `${PAX_PER_MOVEMENT} (Board)`, cat), year("Board", "Passengers").div(year("Board", "Movements")).toString());
+    expect(movementsData(traffic, { version: "Base", baseline: null }).series.filter((s) => s.name.startsWith(PAX_PER_MOVEMENT)).length).toBe(1);
+  });
+});
+
 describe("opex and CPI nodes", () => {
   it("gives total, priced and priced share of opex by version, year and division (covers CALC-OPX-003)", () => {
     const priced = pricedEndPoints(result("prices"));
@@ -332,6 +354,51 @@ describe("asset views", () => {
     const two = (line: string, bar: string): ChartData => ({ categories: ["A"], series: [{ name: "Bar", values: [bar] }, { name: "Line", values: [line] }], seriesColumn: null, versions: null });
     expect(needsOwnAxis(two("600", "100"), ["Line"])).toBe(true);
     expect(needsOwnAxis(two("400", "-100"), ["Line"])).toBe(false);
+  });
+
+  it("draws the asset base over a pricing period as a waterfall from opening to closing (covers GRA-AST-003)", () => {
+    const periods = pricingPeriodYears(result("average_price"), "Base");
+    expect(periods.length).toBeGreaterThan(0);
+    const fys = periods[0]!.fys;
+    const totals = result("asset_totals");
+    for (const ends of [null, priced]) {
+      const data = assetWaterfallData(totals, "Base", ends, fys);
+      expect(data.categories[0]).toBe(`${OPENING} ${fys[0]}`);
+      expect(data.categories.at(-1)).toBe(`${CLOSING} ${fys.at(-1)}`);
+      expect(data.categories.slice(1, 5)).toEqual([...ROLL_UP, ...ROLL_DOWN]);
+      const val = (s: string, i: number) => data.series.find((x) => x.name === s)!.values[i];
+      const n = data.categories.length;
+      const lines = (ends === null ? result("asset_roll") : result("allocated:asset_roll")).rows.filter((r) => r.Version === "Base" && (ends === null || ends.includes(String(r["End point"]))));
+      // Opening is the first year's, closing the last year's, movements summed over the period.
+      const at = (fy: string, m: string) => sum(lines.filter((r) => r.FY === fy).map((r) => String(r[m])));
+      expect(new Decimal(val("Price", 0)!).minus(at(fys[0]!, OPENING)).abs().lt("1e-9")).toBe(true);
+      expect(new Decimal(val("Price", n - 1)!).minus(at(fys.at(-1)!, CLOSING)).abs().lt("1e-9")).toBe(true);
+      const additions = sum(fys.map((fy) => at(fy, "Additions").toString()));
+      expect(new Decimal(val("Rise", 1)!).minus(additions).abs().lt("1e-9")).toBe(true);
+      // Depreciation is a fall; steps add exactly from opening to closing.
+      expect(Number(val("Fall", 3))).toBeLessThan(0);
+      let level = new Decimal(val("Price", 0)!);
+      for (let i = 1; i < n - 1; i++) level = level.plus(val("Rise", i) ?? val("Fall", i) ?? "0");
+      // Exactly for priced end points (the share step takes up the rest); within the engine's rounding for all assets.
+      expect(level.minus(val("Price", n - 1)!).abs().lt(ends === null ? "1e-9" : "1e-20")).toBe(true);
+      if (ends === null) expect(data.categories).not.toContain(SHARE_CHANGES);
+    }
+    // A share change step appears when allocated shares move between years, and keeps the steps adding up.
+    const shifted: Table = {
+      ...totals,
+      rows: [
+        { Version: "V", FY: "FY2027", "End point": "A", Opening: "100", Additions: "10", Revaluation: "0", Depreciation: "5", Disposals: "0", Closing: "105" },
+        { Version: "V", FY: "FY2028", "End point": "A", Opening: "110", Additions: "0", Revaluation: "2", Depreciation: "6", Disposals: "1", Closing: "105" },
+      ],
+    };
+    const moved = assetWaterfallData(shifted, "V", ["A"], ["FY2027", "FY2028"]);
+    expect(moved.categories).toEqual(["Opening FY2027", "Additions", "Revaluation", "Depreciation", "Disposals", SHARE_CHANGES, "Closing FY2028"]);
+    expect(moved.series.map((s) => s.values)).toEqual([
+      ["100", null, null, null, null, null, "105"],
+      [null, "10", "2", null, null, "5", null],
+      [null, null, null, "-11", "-1", null, null],
+    ]);
+    expect(assetWaterfallData(shifted, "V", null, ["FY2027", "FY2028"]).categories).not.toContain(SHARE_CHANGES);
   });
 
   it("puts every capital-plan row into one New capex series, whatever its class, only when asked (covers GRA-AST-002)", () => {
