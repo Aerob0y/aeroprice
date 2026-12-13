@@ -26,6 +26,7 @@ import { wholePlanEdits, withoutPlanData, withoutPlanRuns, WITHOUT_PLAN } from "
 import { capexEffects, effectRuns, INTERACTION, rankedEffects, type EffectLevel } from "../../graphing/capexEffect.js";
 import { capexEditLabel, type CapexEdit } from "../../contracts/run.js";
 import { checksFor, checksSummary, settingFieldId, type CheckLink } from "../checks.js";
+import { SCHEDULES, scheduleCsv, scheduleFor, type ScheduleId } from "../schedules.js";
 import { comparedVersions, comparisonYears, requirementBridgeData, sideBySide, TOTAL_REVENUE } from "../../graphing/scenarios.js";
 
 type Results = Readonly<Record<string, Table>>;
@@ -1767,6 +1768,43 @@ function ComcomChecks({ results, pick, go }: { results: Results; pick: VersionPi
   );
 }
 
+/** The Disclosure step (UI-SCHED-001): ComCom disclosure schedules S18 to S20 for the chosen version, laid out as in the template. */
+function Disclosure({ results, pick }: { results: Results; pick: VersionPick }) {
+  const [which, setWhich] = useState<ScheduleId>("S19");
+  const schedule = SCHEDULES.find((s) => s.id === which)!;
+  const table = results[schedule.node];
+  const periods = useMemo(() => scheduleFor(table, pick.version), [table, pick.version]);
+  return (
+    <section className="panel checks">
+      <p className="hint">The Commerce Commission's price-setting disclosure templates (Airports ID pricing templates, 26 May 2026) filled from {pick.version}'s results. Line numbers are the template's rows; lines marked "model addition" are not in the template. The IRR uses the template's default dates (revenue 148 and expenditure 182 days before each year end), whatever timing the prices were set on.</p>
+      <div className="row">
+        <label>Schedule <select value={which} onChange={(e) => setWhich(e.target.value as ScheduleId)}>{SCHEDULES.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+        <span className="spacer" />
+        <button disabled={!periods.length} onClick={() => download(`${which} ${pick.version}.csv`, scheduleCsv(table, pick.version))}>Export CSV</button>
+      </div>
+      {!periods.length && <p className="hint">No disclosure schedules for {pick.version}: they are filled for priced versions only.</p>}
+      {periods.map((p) => (
+        <div key={p.period}>
+          <h3>{p.period}</h3>
+          <div className="table-scroll">
+            <table className="numbers checks-table schedule-table">
+              <thead><tr><th>Section</th><th>Line</th><th>Item</th>{p.columns.map((c) => <th key={c}>{c}</th>)}</tr></thead>
+              <tbody>
+                {p.lines.map((l) => (
+                  <tr key={`${l.section}|${l.line}|${l.item}`}>
+                    <td>{l.section}</td><td>{l.line}</td><td>{l.item}</td>
+                    {p.columns.map((c) => <td key={c}>{l.cells[c] ?? ""}</td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 /** A story step's ready-made view, by name (UI-STORY-001). */
 export function StoryView({ name, results, pick, runMixes, versioned = [], onSaveWhatIf, onUseWacc, yearEndMonth, go }: { name: ViewName; results: Results; pick: VersionPick; runMixes?: RunMixes | undefined; versioned?: string[]; onSaveWhatIf?: SaveWhatIf | undefined; onUseWacc?: UseWacc | undefined; yearEndMonth?: number | undefined; go?: ((tab: string) => void) | undefined }) {
   const p = { results, pick };
@@ -1802,6 +1840,7 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     case "capexEffect": return <CapexEffect {...p} runMixes={runMixes} versioned={versioned} />;
     case "capexWhatIf": return <CapexWhatIf {...p} runMixes={runMixes} versioned={versioned} onSaveWhatIf={onSaveWhatIf} />;
     case "comcomChecks": return <ComcomChecks {...p} go={go} />;
+    case "disclosure": return <Disclosure {...p} />;
     case "waccCalculator": return <WaccCalculator {...p} onUseWacc={onUseWacc} yearEndMonth={yearEndMonth} />;
   }
 }

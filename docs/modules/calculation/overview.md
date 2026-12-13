@@ -18,6 +18,8 @@ flowchart LR
   prices --> pub[Published charges]
   prices --> conf[Confirmation]
   prices --> cc[ComCom checks]
+  prices --> sched[Disclosure schedules]
+  bb --> sched
   prices --> bup[What's in the price]
   bb --> bup
   prices --> cmp[Version comparison]
@@ -48,6 +50,7 @@ flowchart LR
 | `price_build_up` | `prices`, `building_blocks` | Each charge's price per year split into Opex, Depreciation, Return on capital, Tax, Revaluation and Other revenue (chart C03) | Step 5 |
 | `confirmation` | `prices`, `building_blocks`, `allocated:asset_roll`, `periods`, `input:parameters` | Per version, period and end point: PV of cash flows against the opening asset value, difference and pass (IRR = WACC) | Step 5 |
 | `comcom_checks` | `prices`, `building_blocks`, `allocated:asset_roll`, `periods`, `input:parameters`; timing and `firstYearDepreciation` settings with their earlier treatments | Per priced version and global period, checks CC-01 to CC-09 against the Commerce Commission pricing disclosure (S18, S19): timing against 148/182 days, IRR at ComCom dates against the WACC, RAB roll-forward, revaluation by CPI, depreciation profile, one WACC, first-year depreciation; each Aligned, Differs, Explain or Info | ComCom checks |
+| `comcom_s18`, `comcom_s19`, `comcom_s20` | `prices`, `building_blocks`, `asset_totals`, `periods`, `input:parameters`, timing settings; S18 also `allocated:capex` when loaded; S20 `input:traffic` | The Commerce Commission's price-setting disclosure schedules (ID pricing templates, 26 May 2026) per priced version and global period, one row per template cell: S18 total asset base (every charged end point) and S19 pricing asset base (end points priced in the period) with the IRR proof on the default dates, revenue requirement, opening and forecast asset base, capex by key project, opex, CPI and revaluations; S20 passengers, landings and MCTOW. Not yet: busy-hour demand, inbound/outbound split, capex and opex categories, revaluations by asset category, works under construction, assets held for future use, carry-forward adjustments other than zero | Disclosure schedules (#4) |
 | `comparison` | dataset `versions`, `prices`, `building_blocks` | Each priced version against its base (parent, or nearest priced ancestor): price, revenue and requirement by block, with difference and % difference | Step 5 |
 | `price_path` | `prices`, `periods`, `input:parameters` (WACC, CPI, tax rate), `input:price_paths` and `input:agreed_prices` when loaded | Per version, charge and year of the horizon: model and path price and revenue, the balance carried at the WACC (zero at the horizon end) and the after-tax carry-forward adjustment (chart C23) | Step 5 |
 | `residual_rab` | dataset `charges`, `prices`, `building_blocks`, `allocated:asset_roll`, `periods`, `input:parameters` (WACC, CPI, tilt, tax rate); setting `priceEscalation` | Per version, charge and year of all pricing periods: one levelised price path across the periods, RAB* (the asset base that path leaves), implied depreciation and the deferral RAB* - straight-line RAB | Step 5 |

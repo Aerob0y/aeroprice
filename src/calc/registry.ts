@@ -8,6 +8,7 @@ import { buildingBlocks } from "./nodes/buildingBlocks.js";
 import { cashFiguresNode } from "./nodes/cashFigures.js";
 import { chargeVolumesNode } from "./nodes/chargeVolumes.js";
 import { comcomChecksNode } from "./nodes/comcomChecks.js";
+import { comcomS19Node, comcomS20Node, makeComcomS18Node } from "./nodes/comcomSchedules.js";
 import { comparisonNode } from "./nodes/comparison.js";
 import { confirmationNode } from "./nodes/confirmation.js";
 import { cpiIndexNode } from "./nodes/cpiIndex.js";
@@ -80,6 +81,8 @@ export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[
       nodes.push(periodsNode, makePricesNode(past), horizonChecksNode(opexSource));
       if (has(datasets.published_charges, "Published charge", "Charge")) nodes.push(publishedChargesNode);
       nodes.push(priceBuildUpNode, confirmationNode, comcomChecksNode);
+      // ComCom disclosure schedules S18 to S20 (#4); S18(xi) names capex projects when capex is allocated.
+      nodes.push(makeComcomS18Node(nodes.some((n) => n.id === allocatedId("capex"))), comcomS19Node, comcomS20Node);
       // Chart measures (#42, #48): average price per passenger, the CPI index and opex measures.
       nodes.push(averagePriceNode, periodStepsNode, cpiIndexNode, opexShareNode, opexPerPassengerNode);
       // Cash figures for the airport's own funding model (#62): revenue billed, opex, capex cashflow and tax.
