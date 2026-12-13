@@ -34,6 +34,8 @@ export const Edit = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("deleteRow"), dataset: z.string(), row: z.number().int().min(1) }),
   z.object({ kind: z.literal("setSetting"), key: z.string(), value: SettingValue }),
   z.object({ kind: z.literal("setScenario"), version: z.string().min(1), scenario: Scenario }),
+  // A source figure typed against an input control total (INP-CTRL-002); blank removes it.
+  z.object({ kind: z.literal("setControl"), key: z.string().min(1), value: z.string() }),
   z.object({ kind: z.literal("saveChart"), chart: ChartSpec }),
   z.object({ kind: z.literal("removeChart"), id: z.string() }),
 ]);
@@ -47,6 +49,8 @@ export const AppState = z.object({
   sources: z.record(z.string(), Source),
   settings: z.record(z.string(), SettingValue),
   scenarios: z.record(z.string(), Scenario).default({}),
+  /** Source figures typed against input control totals, by line key (INP-CTRL-002); older files have none. */
+  controls: z.record(z.string(), z.string()).optional(),
   charts: z.array(ChartSpec),
   log: z.array(LogEntry),
 });
@@ -116,6 +120,13 @@ export function applyEdit(state: AppState, edit: Edit, at: string): AppState {
     case "setScenario":
       next.scenarios[e.version] = e.scenario;
       break;
+    case "setControl": {
+      const controls = { ...(next.controls ?? {}) };
+      if (e.value.trim()) controls[e.key] = e.value.trim();
+      else delete controls[e.key];
+      next.controls = controls;
+      break;
+    }
     case "saveChart": {
       const i = next.charts.findIndex((c) => c.id === e.chart.id);
       if (i >= 0) next.charts[i] = e.chart;

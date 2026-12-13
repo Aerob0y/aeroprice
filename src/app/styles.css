@@ -343,6 +343,15 @@ button.brand { border: none; background: none; padding: 0; font-size: 16px; }
 .checks-table td:first-child { white-space: nowrap; }
 .checks-table .why { color: var(--ink-2); font-size: 13px; margin-top: 2px; }
 .checks-table button.link { display: block; text-align: left; }
+/* Input control totals (UI-CTRL-001) */
+.ctrl-link { display: block; margin: 8px 0; font-weight: 600; }
+.ctrl-link.active { text-decoration: underline; }
+.ctrl-card { margin: 12px 0; }
+.ctrl-card h3 { margin: 0; font-size: 15px; }
+.ctrl-card header { gap: 12px; align-items: baseline; }
+.ctrl-input { width: 130px; text-align: right; font-variant-numeric: tabular-nums; }
+.ctrl-ok { color: var(--good); font-weight: 600; }
+.ctrl-bad { color: var(--bad); font-weight: 600; }
 .light { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; }
 .light.green { background: var(--good); }
 .light.amber { background: #D99A2B; }
