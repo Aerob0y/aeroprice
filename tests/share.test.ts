@@ -1,7 +1,7 @@
 /** Audience share files: what each audience's file holds, and signing. Southlake Regional only. */
 import { describe, expect, it } from "vitest";
 import Decimal from "decimal.js";
-import type { ChartSpec } from "../src/contracts/chart.js";
+import type { ChartSpec, KeyChart, SavedView } from "../src/contracts/chart.js";
 import type { Table } from "../src/contracts/table.js";
 import { modelNodes } from "../src/calc/registry.js";
 import { Engine } from "../src/engine/engine.js";
@@ -103,6 +103,21 @@ describe("audience share files", () => {
     expect(none.tables.some((t) => t.name === "airline_charges")).toBe(false);
     const published = buildShare(results, { ...base, audience: "published", airline: own }).payload;
     expect(published.tables.some((t) => t.name === "airline_charges")).toBe(false);
+  });
+
+  it("carries Key charts in page order with notes and the headings that still hold a chart, never ready-made views (covers STO-005)", () => {
+    const view: SavedView = { kind: "view", id: "v1", title: "Capex by group", topic: "capex", step: { kind: "view", name: "capexByGroup" }, version: "Board", baseline: null };
+    const charts: KeyChart[] = [
+      { kind: "section", id: "s1", title: "Prices", layout: "2x1" },
+      chart({ note: "Prices rise in FY2028" }),
+      view,
+      { kind: "section", id: "s2", title: "Assets", layout: "1x1" },
+      chart({ id: "c2", title: "By asset", node: "asset_roll", measure: "Closing", series: "Asset" }),
+    ];
+    const { payload, leftOut } = buildShare(results, { ...base, audience: "airline", charts });
+    expect(payload.charts.map((c) => c.id)).toEqual(["s1", "c1"]);
+    expect(payload.charts[1]!.note).toBe("Prices rise in FY2028");
+    expect(leftOut).toEqual(["Capex by group", "By asset"]);
   });
 
   it("published view holds only schedules and headline prices, and no charts (covers STO-006)", () => {

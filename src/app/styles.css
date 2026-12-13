@@ -387,3 +387,16 @@ button.brand { border: none; background: none; padding: 0; font-size: 16px; }
 .summary-table .num { text-align: right; white-space: nowrap; }
 .summary-table .summary-total td { font-weight: 600; border-bottom: 1px solid var(--line, #ddd); }
 .summary-table tr:not(.differs) td:nth-child(3) { color: var(--ink-2); }
+
+/* Key charts (UI-KEY-002, UI-KEY-003): slides of a section's panel layout, controls, notes. */
+.key-section { margin: 18px 0 8px; }
+.key-section h2 { margin: 0; }
+.key-controls { display: inline-flex; gap: 10px; }
+.key-rename { font: inherit; font-size: 1.1em; flex: 1; max-width: 520px; }
+.key-note { width: 100%; box-sizing: border-box; font: inherit; color: var(--quiet); margin: -6px 0 12px; resize: vertical; }
+.key-slide { display: grid; gap: 12px; grid-template-columns: 1fr; }
+.key-slide.layout-2x1, .key-slide.layout-2x2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.key-slide.layout-3x1 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.key-slide + .key-slide { border-top: 1px dashed var(--line); padding-top: 12px; }
+.key-item { min-width: 0; }
+@media (max-width: 899px) { .key-slide.layout-2x1, .key-slide.layout-2x2, .key-slide.layout-3x1 { grid-template-columns: 1fr; } }

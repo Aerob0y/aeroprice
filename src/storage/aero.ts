@@ -11,8 +11,9 @@ export const FORMAT = "aero";
  * step to the open path (`openAppState` in src/state/app.ts) that brings an older
  * file up to date. 1: first release. 2: settings include the pricing settings. 3: saved pricing scenarios.
  * 4: Key charts can hold ready-made story views (SavedView) beside free charts.
+ * 5: Key charts can hold section headings (with panel layouts) and notes.
  */
-export const FORMAT_VERSION = 4;
+export const FORMAT_VERSION = 5;
 export const PBKDF2_ITERATIONS = 600_000;
 
 export interface AeroEnvelope {
