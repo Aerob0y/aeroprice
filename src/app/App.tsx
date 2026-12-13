@@ -23,6 +23,7 @@ import { exploreDatasets, isDecision, parseStoryTab, storyTab, topicOf, TOPICS, 
 import { dataMenuItems, showsDataMenu, LANDING_EXAMPLES, ABOUT_STEPS, ABOUT_PRINCIPLES, landingOffer, openingTab, opensOnLanding, statusLine, type FileAction } from "./fileMenu.js";
 import type { BundledAirport } from "./southlake.js";
 import { useEngine } from "./useEngine.js";
+import { nodeReads } from "./drill.js";
 import { DemandContext, demandable, isOnDemand, slowestSteps } from "./demand.js";
 import { pricingOf } from "./engineHost.js";
 import { saveWhatIfEdits } from "./capexWhatIf.js";
@@ -132,6 +133,7 @@ export function App() {
   const openTopic = (id: TopicId) => open(lastTab[id] ?? storyTab(id, 1));
   const { pick, bar } = useVersionBar(results, model.datasets.versions, state.name);
   const pricing = useMemo(() => pricingOf(model), [model]);
+  const reads = useMemo(() => nodeReads(model.datasets), [model.datasets]);
   const ctx: StoryContext = {
     results, pick, runMixes, versioned, yearEndMonth, sourceNote, cpi: result?.results[CPI_NODE],
     onExplore: (s) => { setSpecs((x) => ({ ...x, [s.node]: s })); open(`ds:${s.node}`); },
@@ -164,6 +166,7 @@ export function App() {
     },
     go: (t) => open(t as Tab),
     pricing,
+    reads,
   };
   const stepRow = (id: TopicId, mode: "guided" | "explore") => {
     const t = TOPICS.find((x) => x.id === id)!;

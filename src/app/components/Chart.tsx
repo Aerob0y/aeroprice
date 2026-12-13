@@ -5,11 +5,12 @@
  * the legend below the plot so it never overlaps the data.
  */
 import * as echarts from "echarts";
-import { useEffect, useRef } from "react";
+import { useContext, useEffect, useRef } from "react";
 import type { ChartData } from "../../contracts/chart.js";
 import { totals } from "../../graphing/totals.js";
 import { axisScale, isRate, moneyBasis, splitUnit, type AxisScale } from "../../graphing/units.js";
 import { FONTS, INK, SERIES, WARM_GREY } from "../theme.js";
+import { DrillContext } from "../drill.js";
 
 /** Categorical colours in fixed order (house style, docs/style.md). A 9th series folds into "Other". */
 export const SERIES_COLOURS: string[] = Object.values(SERIES);
@@ -341,6 +342,10 @@ export function Chart(props: {
   const pick = useRef(props.onPick);
   const shown = useRef<ChartData | null>(null);
   pick.current = props.onPick;
+  // On a card that offers drill-through (UI-DRILL-001), a click also opens the rows behind the value.
+  const drillTo = useContext(DrillContext);
+  const drill = useRef(drillTo);
+  drill.current = drillTo;
 
   useEffect(() => {
     if (!el.current) return;
@@ -349,6 +354,9 @@ export function Chart(props: {
     c.on("click", (p) => {
       const s = p.seriesIndex === undefined ? undefined : shown.current?.series[p.seriesIndex];
       if (s) pick.current?.(groupOf(s));
+      const cats = shown.current?.categories ?? [];
+      const category = typeof p.name === "string" && cats.includes(p.name) ? p.name : p.dataIndex !== undefined ? cats[p.dataIndex] : undefined;
+      if (s) drill.current?.({ category, series: groupOf(s), version: s.version });
     });
     const resize = new ResizeObserver(() => c.resize());
     resize.observe(el.current);
@@ -363,7 +371,7 @@ export function Chart(props: {
     if (!c) return;
     const data = largestFirst(props.fold === false ? props.data : foldOther(props.data), props.type);
     shown.current = data;
-    const base = chartOption(data, props.type, props.title, props.unit, !!pick.current, props.context);
+    const base = chartOption(data, props.type, props.title, props.unit, !!pick.current || !!drill.current, props.context);
     // A view adds its own marks (period lines, overlay lines, hatching) as the last step.
     // The decorated option keeps the house-rule option's shape (decorators only add marks), so the image export can read it.
     const option = props.decorate ? retotal(props.decorate(base as unknown as echarts.EChartsOption, data) as unknown as typeof base, data, props.type, props.unit) : base;
