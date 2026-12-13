@@ -23,17 +23,24 @@ export const SHARE_FORMAT_VERSION = 1;
 
 export type Audience = "airline" | "published";
 
-/** One table an audience may see: the columns kept, in order. `allFacts` also keeps every fact column. */
+/**
+ * One table an audience may see: the columns kept, in order. `allFacts` also keeps every fact column. `only` keeps just
+ * the rows whose column holds the value (an airline's own lines).
+ */
 interface TableView {
   table: string;
   keep: string[];
   allFacts?: boolean;
+  only?: { column: string; value: string };
 }
 
 const ASSET_MONEY = ["Opening", "Additions", "Revaluation", "Depreciation", "Disposals", "Closing"];
 
-/** What each audience may see. Asset lines are in an airline view only when asked for. */
-export function audienceTables(audience: Audience, options: { assetLines?: boolean } = {}): TableView[] {
+/**
+ * What each audience may see. Asset lines are in an airline view only when asked for. What each airline pays
+ * (`airline_charges`) is in an airline view only for the airline it is made for, and only that airline's lines (STO-008).
+ */
+export function audienceTables(audience: Audience, options: { assetLines?: boolean; airline?: string } = {}): TableView[] {
   if (audience === "published") {
     return [
       { table: "published_charges", keep: ["Version", "FY", "Published charge", "Basis", "Components", "Price"] },
@@ -58,6 +65,9 @@ export function audienceTables(audience: Audience, options: { assetLines?: boole
       keep: options.assetLines ? ["Version", "FY", "Asset", "Class group", "Asset class", "Pool", ...ASSET_MONEY] : ["Version", "FY", "Class group", "Asset class", ...ASSET_MONEY],
     },
     { table: "opex_forecast", keep: ["Version", "FY", "Date", "Pool"], allFacts: true },
+    ...(options.airline
+      ? [{ table: "airline_charges", keep: ["Version", "Period", "FY", "Airline", "Charge", "Basis", "Price", "Volume", "Paid"], only: { column: "Airline", value: options.airline } }]
+      : []),
   ];
 }
 
@@ -86,6 +96,8 @@ export interface ShareRequest {
   charts?: ChartSpec[];
   /** Keep asset lines (not only classes) in an airline view. */
   assetLines?: boolean;
+  /** The airline an airline view is made for: its own lines of what each airline pays go in, no other airline's. */
+  airline?: string;
 }
 
 const isBlank = (v: Cell | undefined) => v === null || v === undefined || v === "";
@@ -99,6 +111,7 @@ function cutTable(source: Table, view: TableView, versions: Set<string>): Table 
   const groups = new Map<string, Record<string, Cell>[]>();
   for (const row of source.rows) {
     if (hasVersion && !versions.has(String(row.Version))) continue;
+    if (view.only && String(row[view.only.column]) !== view.only.value) continue;
     const k = JSON.stringify(keys.map((c) => row[c.name] ?? null));
     const g = groups.get(k);
     if (g) g.push(row);
@@ -147,7 +160,7 @@ export function buildShare(results: Record<string, Table>, req: ShareRequest): {
   if (!req.versions.length) throw new Error("Choose at least one version to share");
   const versions = new Set(req.versions);
   const tables = new Map<string, Table>();
-  for (const view of audienceTables(req.audience, { assetLines: req.assetLines === true })) {
+  for (const view of audienceTables(req.audience, { assetLines: req.assetLines === true, ...(req.airline ? { airline: req.airline } : {}) })) {
     const t = results[view.table];
     if (t) tables.set(view.table, cutTable(t, view, versions));
   }

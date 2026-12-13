@@ -1,6 +1,7 @@
 /** Every calculation node the engine knows about. */
 import type { CalcNode } from "../contracts/node.js";
 import type { Table } from "../contracts/table.js";
+import { AIRLINE, airlineChargesNode } from "./nodes/airlineCharges.js";
 import { allocatedId, allocatedNode, allocationNode, ASSET_TOTALS, assetTotalsNode } from "./nodes/allocation.js";
 import { ASSET_ROLL, INTEREST_RATES, makeAssetRollNode } from "./nodes/assetRoll.js";
 import { averagePriceNode } from "./nodes/averagePrice.js";
@@ -86,6 +87,8 @@ export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[
       nodes.push(makeComcomS18Node(nodes.some((n) => n.id === allocatedId("capex"))), comcomS19Node, comcomS20Node);
       // Chart measures (#42, #48): average price per passenger, the CPI index and opex measures.
       nodes.push(averagePriceNode, periodStepsNode, cpiIndexNode, opexShareNode, opexPerPassengerNode);
+      // What each airline pays (#38), when traffic names the airline.
+      if (has(datasets.traffic, AIRLINE)) nodes.push(airlineChargesNode);
       // Aeronautical share of assets and opex, and what each charge carries (#37).
       nodes.push(aeroShareNode, chargeCostsNode);
       // Cash figures for the airport's own funding model (#62): revenue billed, opex, capex cashflow and tax.
