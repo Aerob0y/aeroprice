@@ -27,7 +27,7 @@ const fyNum = (fy: unknown) => Number(String(fy).slice(2));
 export function horizonChecksNode(opexSource: string): CalcNode {
   return {
     id: HORIZON_CHECKS,
-    version: 2,
+    version: 3,
     reads: {
       datasets: ["charges"],
       settings: ["firstFY", "lastFY", "pricingPeriods"],
@@ -50,7 +50,7 @@ export function horizonChecksNode(opexSource: string): CalcNode {
         for (const p of periods) {
           lastPriced = Math.max(lastPriced, p.last);
           if (p.declaredLast > p.last) {
-            warn(null, "Truncated period", p.name, `Pricing period ${p.name} (${where}) runs to ${fyLabel(p.declaredLast)}, past the model end ${fyLabel(lastFY)}; it is priced on ${fyLabel(p.first)}-${fyLabel(p.last)} only`);
+            warn(null, "Truncated period", p.name, `Pricing period ${p.name} (${where}) runs to ${fyLabel(p.declaredLast)}, past the model end ${fyLabel(lastFY)}; it is priced on ${fyLabel(p.first)}-${fyLabel(p.last)} only. To price all of it, set Last financial year in Settings to ${fyLabel(p.declaredLast)} (with asset and opex data to then), or end the period at ${fyLabel(lastFY)}`);
           }
         }
       }

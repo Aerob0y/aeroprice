@@ -100,7 +100,7 @@ describe("horizon warnings", () => {
     s.settings = { ...s.settings, pricingPeriods: "PSE4: FY2028-FY2030; PSE5: FY2031-FY2035" };
     const { e, report } = run(s);
     expect(report.errors).toEqual({});
-    expect(report.warnings[HORIZON_CHECKS]).toEqual(["Pricing period PSE5 (pricingPeriods) runs to FY2035, past the model end FY2032; it is priced on FY2031-FY2032 only"]);
+    expect(report.warnings[HORIZON_CHECKS]).toEqual(["Pricing period PSE5 (pricingPeriods) runs to FY2035, past the model end FY2032; it is priced on FY2031-FY2032 only. To price all of it, set Last financial year in Settings to FY2035 (with asset and opex data to then), or end the period at FY2032"]);
     expect([...new Set(e.result(PRICES).rows.filter((r) => r.Period === "PSE5").map((r) => r.FY))]).toEqual(["FY2031", "FY2032"]);
     // A levy's own period is checked too; Southlake as shipped has no warnings.
     const levy = southlakeState();
