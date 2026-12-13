@@ -5,11 +5,12 @@
  * the legend below the plot so it never overlaps the data.
  */
 import * as echarts from "echarts";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ChartData } from "../../contracts/chart.js";
 import { totals } from "../../graphing/totals.js";
 import { axisScale, isRate, moneyBasis, splitUnit, type AxisScale } from "../../graphing/units.js";
 import { FONTS, INK, SERIES, WARM_GREY } from "../theme.js";
+import { headline, headlineText, isPhone, phoneFold, phoneOption, PHONE_WIDTH, type Headline } from "../../graphing/phone.js";
 
 /** Categorical colours in fixed order (house style, docs/style.md). A 9th series folds into "Other". */
 export const SERIES_COLOURS: string[] = Object.values(SERIES);
@@ -341,6 +342,9 @@ export function Chart(props: {
   const pick = useRef(props.onPick);
   const shown = useRef<ChartData | null>(null);
   pick.current = props.onPick;
+  // Under 700 px wide the phone rules apply (GRA-PHONE-001 to 004): fewer series, a headline number, larger text.
+  const phone = usePhone();
+  const [head, setHead] = useState<{ h: Headline; text: (v: number) => string } | null>(null);
 
   useEffect(() => {
     if (!el.current) return;
@@ -361,12 +365,17 @@ export function Chart(props: {
   useEffect(() => {
     const c = chart.current;
     if (!c) return;
-    const data = largestFirst(props.fold === false ? props.data : foldOther(props.data), props.type);
+    const folded = props.fold === false ? props.data : foldOther(props.data);
+    const data = largestFirst(phone && props.fold !== false ? phoneFold(folded) : folded, props.type);
     shown.current = data;
     const base = chartOption(data, props.type, props.title, props.unit, !!pick.current, props.context);
     // A view adds its own marks (period lines, overlay lines, hatching) as the last step.
     // The decorated option keeps the house-rule option's shape (decorators only add marks), so the image export can read it.
-    const option = props.decorate ? retotal(props.decorate(base as unknown as echarts.EChartsOption, data) as unknown as typeof base, data, props.type, props.unit) : base;
+    const desk = props.decorate ? retotal(props.decorate(base as unknown as echarts.EChartsOption, data) as unknown as typeof base, data, props.type, props.unit) : base;
+    const option = phone ? phoneOption(desk, data.categories.length) : desk;
+    const h = phone ? headline(data, props.type) : null;
+    const scale = chartScale(data, props.type, splitUnit(props.unit ?? data.unit).unit);
+    setHead(h ? { h, text: (v) => headlineText(scaled(v, { ...scale, fixed: true }), scale.label) } : null);
     c.setOption(option, { notMerge: true });
     if (props.imageSource) {
       props.imageSource.current = {
@@ -382,7 +391,41 @@ export function Chart(props: {
         },
       };
     }
-  }, [props.data, props.type, props.title, props.unit, (props.context ?? []).join("\u0000"), props.fold, props.decorate]);
+  }, [props.data, props.type, props.title, props.unit, (props.context ?? []).join("\u0000"), props.fold, props.decorate, phone]);
 
-  return <div ref={el} className="chart" style={{ height: props.height ?? 420 }} />;
+  return (
+    <>
+      {head && <PhoneHeadline head={head.h} text={head.text} />}
+      <div ref={el} className="chart" style={{ height: phone ? Math.min(props.height ?? 420, 340) : (props.height ?? 420) }} />
+    </>
+  );
+}
+
+/** Whether the screen is phone-sized (narrower than PHONE_WIDTH), following rotation and resizing. */
+function usePhone(): boolean {
+  const query = `(max-width: ${PHONE_WIDTH - 1}px)`;
+  const [phone, setPhone] = useState(() => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(query).matches);
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const m = window.matchMedia(query);
+    const on = () => setPhone(m.matches);
+    on();
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, [query]);
+  return phone && isPhone(typeof window === "undefined" ? PHONE_WIDTH : window.innerWidth);
+}
+
+/** The headline number over a chart on a phone (GRA-PHONE-002): the latest value, and the change since the first year. */
+function PhoneHeadline({ head, text }: { head: Headline; text: (v: number) => string }) {
+  const change = head.from?.change;
+  return (
+    <div className="chart-headline">
+      <span className="chart-headline-value">{text(head.value)}</span>
+      <span className="chart-headline-at">{head.at}</span>
+      {head.from && change !== null && change !== undefined && Number.isFinite(change) && (
+        <span className={change >= 0 ? "chart-headline-change up" : "chart-headline-change down"}>{change >= 0 ? "▲" : "▼"} {Math.abs(change * 100).toLocaleString("en-NZ", { maximumFractionDigits: 1 })}% since {head.from.at}</span>
+      )}
+    </div>
+  );
 }

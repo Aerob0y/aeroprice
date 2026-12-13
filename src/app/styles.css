@@ -378,3 +378,11 @@ button.brand { border: none; background: none; padding: 0; font-size: 16px; }
 .summary-table .num { text-align: right; white-space: nowrap; }
 .summary-table .summary-total td { font-weight: 600; border-bottom: 1px solid var(--line, #ddd); }
 .summary-table tr:not(.differs) td:nth-child(3) { color: var(--ink-2); }
+
+/* Phone charts (GRA-PHONE-002): the headline number above a chart under 700 px wide. */
+.chart-headline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 4px 0 2px; }
+.chart-headline-value { font-family: var(--title-font); font-size: 26px; font-weight: 600; color: var(--ink); line-height: 1.2; }
+.chart-headline-at { color: var(--quiet); font-size: 14px; }
+.chart-headline-change { font-size: 14px; font-weight: 500; }
+.chart-headline-change.up { color: var(--accent); }
+.chart-headline-change.down { color: var(--warn); }
