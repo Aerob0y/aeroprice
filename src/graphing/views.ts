@@ -343,6 +343,72 @@ export function assetRollData(table: Table, pick: VersionPick, endPoints: string
   return combine(parts, "Movement");
 }
 
+/** C15 waterfall: the step for the change in allocated shares between years (priced end points only). */
+export const SHARE_CHANGES = "Allocation share changes";
+
+/**
+ * The pricing periods of one version, in order, each with its financial years, from any result with Version, FY and
+ * Period columns (such as `average_price`). Years outside a pricing period are left out.
+ */
+export function pricingPeriodYears(table: Table | undefined, version: string): { period: string; fys: string[] }[] {
+  if (!table) return [];
+  const out = new Map<string, Set<string>>();
+  for (const r of table.rows) {
+    if (text(r.Version) !== version || r.Period === null || r.Period === undefined) continue;
+    const p = String(r.Period);
+    out.set(p, (out.get(p) ?? new Set()).add(text(r.FY)));
+  }
+  return [...out]
+    .map(([period, fys]) => ({ period, fys: [...fys].sort(naturalSort) }))
+    .sort((a, b) => naturalSort(a.fys[0]!, b.fys[0]!));
+}
+
+/**
+ * C15 as a waterfall (GRA-AST-003): for one version over the financial years `fys`, the first year's opening asset base,
+ * then the additions and revaluation over those years as rises and the depreciation and disposals as falls, to the last
+ * year's closing. All assets, or (with `endPoints`) the asset base allocated to those end points, where shares can move
+ * between years: that change is one more step, "Allocation share changes", when it is not zero, so the steps always add
+ * exactly from opening to closing. Uses the price bridge's series names, so its waterfall drawing applies.
+ */
+export function assetWaterfallData(table: Table, version: string, endPoints: string[] | null, fys: string[]): ChartData {
+  const years = [...fys].sort(naturalSort);
+  const first = years[0], last = years.at(-1);
+  const sums = new Map<string, Decimal>();
+  const add = (k: string, v: unknown) => {
+    if (v !== null && v !== undefined) sums.set(k, (sums.get(k) ?? new Decimal(0)).plus(String(v)));
+  };
+  for (const r of table.rows) {
+    if (text(r.Version) !== version || (endPoints && !endPoints.includes(text(r["End point"])))) continue;
+    const fy = text(r.FY);
+    if (!years.includes(fy)) continue;
+    if (fy === first) add(OPENING, r[OPENING]);
+    if (fy === last) add(CLOSING, r[CLOSING]);
+    for (const m of [...ROLL_UP, ...ROLL_DOWN]) add(m, r[m]);
+  }
+  const get = (k: string) => sums.get(k) ?? new Decimal(0);
+  const steps: { name: string; d: Decimal }[] = [...ROLL_UP.map((m) => ({ name: m, d: get(m) })), ...ROLL_DOWN.map((m) => ({ name: m, d: get(m).negated() }))];
+  const moved = steps.reduce((t, s) => t.plus(s.d), get(OPENING));
+  const shares = get(CLOSING).minus(moved);
+  if (endPoints && !shares.isZero()) steps.push({ name: SHARE_CHANGES, d: shares });
+  const n = steps.length;
+  const categories = first && last ? [`${OPENING} ${first}`, ...steps.map((s) => s.name), `${CLOSING} ${last}`] : [];
+  const at = (f: (j: number) => string | null) => categories.map((_, j) => f(j));
+  const step = (j: number, rise: boolean) => {
+    const s = j > 0 && j <= n ? steps[j - 1]! : null;
+    return s && (rise ? !s.d.isNegative() : s.d.isNegative()) ? s.d.toString() : null;
+  };
+  return {
+    categories,
+    series: [
+      { name: BRIDGE_TOTAL, values: at((j) => (j === 0 ? get(OPENING).toString() : j === n + 1 ? get(CLOSING).toString() : null)) },
+      { name: BRIDGE_RISE, values: at((j) => step(j, true)) },
+      { name: BRIDGE_FALL, values: at((j) => step(j, false)) },
+    ],
+    seriesColumn: "Step",
+    versions: null,
+  };
+}
+
 /**
  * Whether the named line series should go on their own (right) axis: their largest size is more than `ratio` times
  * the tallest stack of the other series, above or below zero (C15: "a right axis if the scale differs by more than 5x").
@@ -433,6 +499,44 @@ export function poolCarriesData(opex: Table | undefined, assets: Table | undefin
   const total = (c: string) => parts.reduce((t, p) => t.plus(at(p.data, c) ?? "0"), new Decimal(0));
   const categories = pools.sort((a, b) => total(b).comparedTo(total(a)) || naturalSort(a, b));
   return { categories, series: parts.map((p) => ({ name: p.name, values: categories.map((c) => at(p.data, c)) })), seriesColumn: null, versions: null };
+}
+
+/** The two measures of `aero_share` (CALC-AERO-001), in drawing order. */
+export const AERO_MEASURES = ["Asset base", "Opex"] as const;
+export const PRICED_PART = "priced";
+export const NOT_PRICED_PART = "not priced";
+
+/** "Asset base · priced": a series of the aeronautical share chart; its measure is the text before " · ". */
+export const aeroSeriesName = (measure: string, part: string) => `${measure} · ${part}`;
+
+/**
+ * Aeronautical share (#37): for the chosen version, two bars per FY, the asset base and opex, each split into the
+ * share priced (recovered by a charge) and not priced, so each bar adds to 100%. `amounts` holds the $000 behind
+ * each value, keyed by `JSON.stringify([series, FY])`, for the tooltip.
+ */
+export function aeroShareData(table: Table, version: string): ChartData & { amounts: Map<string, string> } {
+  const rows = table.rows.filter((r) => text(r.Version) === version);
+  const categories = [...new Set(rows.map((r) => text(r.FY)))].sort(naturalSort);
+  const amounts = new Map<string, string>();
+  const series = AERO_MEASURES.flatMap((measure) =>
+    ([[PRICED_PART, "Priced"], [NOT_PRICED_PART, "Not priced"]] as const).map(([part, column]) => {
+      const name = aeroSeriesName(measure, part);
+      const values = categories.map((fy) => {
+        const r = rows.find((x) => text(x.FY) === fy && text(x.Measure) === measure);
+        if (!r) return null;
+        const total = new Decimal(String(r.Total ?? "0"));
+        amounts.set(JSON.stringify([name, fy]), String(r[column] ?? "0"));
+        return total.isZero() ? null : new Decimal(String(r[column] ?? "0")).dividedBy(total).toString();
+      });
+      return { name, values };
+    }),
+  );
+  return { categories, series, seriesColumn: null, versions: null, amounts };
+}
+
+/** Which charge carries what (#37): the chosen version's asset base or opex (`charge_costs`) by FY, stacked by charge. */
+export function chargeCostsSpec(pick: VersionPick, measure: string): ChartSpec {
+  return spec({ title: `${measure} carried by each charge`, node: "charge_costs", measure, x: "FY", series: "Charge", type: "stacked", filters: { Version: [pick.version] } });
 }
 
 // ---------------------------------------------------------------- Change from baseline (C08)
