@@ -1,5 +1,5 @@
 /**
- * One-line answers and the chain strip (docs/modules/ui/spec.md UI-STORY-010, UI-CHAIN-001), on Southlake Regional.
+ * One-line answers and the chain strip (docs/modules/ui/spec.md UI-STORY-012, UI-CHAIN-001), on Southlake Regional.
  */
 import { describe, expect, it } from "vitest";
 import type { Table } from "../src/contracts/table.js";
@@ -21,7 +21,7 @@ const base = { version: "Base", baseline: null };
 const vsBase = { version: "High pax", baseline: "Base" };
 
 describe("one-line answers", () => {
-  it("formats money, counts and growth without the locale (covers UI-STORY-010)", () => {
+  it("formats money, counts and growth without the locale (covers UI-STORY-012)", () => {
     expect(money000(new Decimal("8819.3"))).toBe("$8.8m");
     expect(money000(new Decimal("1250000"))).toBe("$1.25bn");
     expect(money000(new Decimal("950"))).toBe("$950k");
@@ -33,7 +33,7 @@ describe("one-line answers", () => {
     expect(growthAYear(new Decimal(0), new Decimal(121), 2)).toBeNull();
   });
 
-  it("answers each step from the chosen version's results (covers UI-STORY-010)", () => {
+  it("answers each step from the chosen version's results (covers UI-STORY-012)", () => {
     expect(stepAnswer(step("traffic", "Passenger forecast"), results, base)).toBe("Passengers grow from 2.70 million in FY2026 to 3.37 million in FY2032, 3.8% a year.");
     expect(stepAnswer(step("traffic", "Movements"), results, base)).toMatch(/^Aircraft movements grow from [\d.]+ thousand in FY2026 to [\d.]+ thousand in FY2032, [\d.]+% a year\.$/);
     expect(stepAnswer(step("capex", "Big projects"), results, base)).toBe("The largest project is 1.1.01 Terminal expansion stage 1, $48.0m.");
@@ -49,13 +49,13 @@ describe("one-line answers", () => {
     }
   });
 
-  it("compares with the compared-with version only when there is one (covers UI-STORY-010)", () => {
+  it("compares with the compared-with version only when there is one (covers UI-STORY-012)", () => {
     expect(stepAnswer(step("traffic", "Change by market"), results, base)).toBeNull();
     expect(stepAnswer(step("traffic", "Change by market"), results, vsBase)).toMatch(/^High pax has [\d.]+% more passengers than Base over FY2026 to FY2032\.$/);
     expect(stepAnswer(step("options", "Side by side"), results, vsBase)).toMatch(/^In FY2032 High pax's average price per passenger is \$[\d.]+, \$[\d.]+ \([\d.]+%\) below Base's\.$/);
   });
 
-  it("gives no answer for decision steps, calculators, what-ifs or missing results (covers UI-STORY-010)", () => {
+  it("gives no answer for decision steps, calculators, what-ifs or missing results (covers UI-STORY-012)", () => {
     for (const t of TOPICS) for (const s of t.steps) if (s.chart.kind === "decision" || s.chart.kind === "summary") expect(stepAnswer(s.chart, results, base)).toBeNull();
     expect(stepAnswer(step("capex", "What if"), results, base)).toBeNull();
     expect(stepAnswer(step("revenue", "WACC calculator"), results, base)).toBeNull();

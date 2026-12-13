@@ -45,6 +45,8 @@ export type ViewName =
   | "poolSplit"
   | "poolPricedShare"
   | "poolCarries"
+  | "aeroShare"
+  | "chargeCosts"
   | "requiredRevenue"
   | "revenueBilled"
   | "cashFigures"
@@ -52,6 +54,7 @@ export type ViewName =
   | "pricePath"
   | "averagePrice"
   | "pricesInYear"
+  | "airlineCharges"
   | "scenarioComparison"
   | "priceBridge"
   | "sensitivity"
@@ -59,6 +62,7 @@ export type ViewName =
   | "capexEffect"
   | "withoutPlan"
   | "comcomChecks"
+  | "disclosure"
   | "waccCalculator";
 
 /** A free chart builder (Explorer) chart, set up from a dataset's default chart. */
@@ -146,11 +150,13 @@ export const TOPICS: readonly Topic[] = [
   {
     id: "allocation",
     name: "Allocation",
-    datasets: ["input:allocators", "allocation", "allocated:opex", "allocated:capex", "allocated:asset_roll", "asset_totals", "allocated:other_revenue"],
+    datasets: ["input:allocators", "allocation", "aero_share", "charge_costs", "allocated:opex", "allocated:capex", "allocated:asset_roll", "asset_totals", "allocated:other_revenue"],
     steps: [
+      { short: "Aeronautical share", question: "How much of the asset base and opex is aeronautical?", chart: view("aeroShare") },
       { short: "Pool split", question: "Where does each pool send its costs?", chart: view("poolSplit") },
       { short: "Priced share", question: "Is the aeronautical share changing?", chart: view("poolPricedShare") },
       { short: "Pool size", question: "How much does each pool carry?", chart: view("poolCarries") },
+      { short: "By charge", question: "Which charge carries what?", chart: view("chargeCosts") },
     ],
   },
   {
@@ -169,7 +175,7 @@ export const TOPICS: readonly Topic[] = [
   {
     id: "prices",
     name: "Prices",
-    datasets: ["periods", "prices", "published_charges", "price_build_up", "average_price", "period_steps", "price_path", "horizon_checks", "confirmation", "comcom_checks"],
+    datasets: ["periods", "prices", "published_charges", "price_build_up", "average_price", "period_steps", "price_path", "horizon_checks", "confirmation", "comcom_checks", "comcom_s18", "comcom_s19", "comcom_s20"],
     steps: [
       { short: "Each charge", question: "What will each charge be?", chart: view("pricePath") },
       { short: "Per passenger", question: "What is that per passenger?", chart: view("averagePrice") },
@@ -178,16 +184,18 @@ export const TOPICS: readonly Topic[] = [
       { short: "Price rises", question: "How much should prices rise each year?", chart: decision("priceRise") },
       { short: "Tilt", question: "Should prices be tilted, and how?", chart: decision("tilt") },
       { short: "Checks", question: "Do the prices pass ComCom's checks?", chart: view("comcomChecks") },
+      { short: "Disclosure", question: "What would the ComCom disclosure schedules show?", chart: view("disclosure") },
     ],
   },
   {
     id: "options",
     name: "Options",
-    datasets: ["comparison"],
+    datasets: ["comparison", "airline_charges"],
     steps: [
       { short: "Decisions", question: "What did each decision change from the compared-with version?", chart: { kind: "summary" } },
       { short: "Prices compared", question: "How do the options' prices compare in one year?", chart: view("pricesInYear") },
       { short: "Side by side", question: "How do the options compare over the period?", chart: view("scenarioComparison") },
+      { short: "Each airline", question: "What does each option cost each airline?", chart: view("airlineCharges") },
       { short: "What drives it", question: "What drives the difference in price?", chart: view("priceBridge") },
       { short: "Without capex", question: "What would prices be without the capital plan?", chart: view("withoutPlan") },
       { short: "Sensitivities", question: "How much would WACC, CPI or traffic move the price?", chart: view("sensitivity") },
@@ -199,7 +207,7 @@ export const TOPICS: readonly Topic[] = [
 export const OVERVIEW: readonly { question: string; topic: TopicId; step: number }[] = [
   { question: "What will airlines pay?", topic: "prices", step: 2 },
   { question: "What's in the price?", topic: "prices", step: 3 },
-  { question: "What drives the change from the compared-with version?", topic: "options", step: 4 },
+  { question: "What drives the change from the compared-with version?", topic: "options", step: 5 },
   { question: "How is traffic changing?", topic: "traffic", step: 1 },
   { question: "What is being built?", topic: "capex", step: 1 },
   { question: "What is the asset base becoming?", topic: "assets", step: 2 },

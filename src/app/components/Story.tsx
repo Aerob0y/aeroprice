@@ -72,7 +72,7 @@ function StepChartView({ chart, ctx, title }: { chart: StepChart; ctx: StoryCont
   return <StoryView key={chart.name} name={chart.name} results={ctx.results} pick={ctx.pick} runMixes={ctx.runMixes} versioned={ctx.versioned} onSaveWhatIf={ctx.onSaveWhatIf} onUseWacc={ctx.onUseWacc} yearEndMonth={ctx.yearEndMonth} go={ctx.go} />;
 }
 
-/** The one-line answer under a step's question (UI-STORY-010), when the results give one. */
+/** The one-line answer under a step's question (UI-STORY-012), when the results give one. */
 function Answer({ chart, ctx }: { chart: StepChart; ctx: StoryContext }) {
   const text = useMemo(() => stepAnswer(chart, ctx.results, ctx.pick), [chart, ctx.results, ctx.pick]);
   return text ? <p className="story-answer">{text}</p> : null;

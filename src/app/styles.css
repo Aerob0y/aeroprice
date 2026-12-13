@@ -349,6 +349,8 @@ button.brand { border: none; background: none; padding: 0; font-size: 16px; }
 .checks-table td { vertical-align: top; text-align: left; white-space: normal; }
 .checks-table td:first-child { white-space: nowrap; }
 .checks-table .why { color: var(--ink-2); font-size: 13px; margin-top: 2px; }
+.table-scroll { overflow-x: auto; }
+.schedule-table td:nth-child(n+4) { text-align: right; white-space: nowrap; }
 .checks-table button.link { display: block; text-align: left; }
 .light { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; }
 .light.green { background: var(--good); }

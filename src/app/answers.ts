@@ -1,5 +1,5 @@
 /**
- * One-line answers and the chain strip (UI-STORY-010, UI-CHAIN-001): a plain sentence under each story question, drawn
+ * One-line answers and the chain strip (UI-STORY-012, UI-CHAIN-001): a plain sentence under each story question, drawn
  * from the results (growth a year, the largest project), and the asset base, revenue required and price per passenger
  * for the chosen version's first pricing period, shown under the tab row as the pricing explainer repeats on each slide.
  * Pure: sums and ratios of result tables in Decimal, formatted without the browser's locale.
@@ -214,7 +214,7 @@ function priceVersus(results: Results, pick: VersionPick): string | null {
 }
 
 /**
- * The one-line answer under a story step's question (UI-STORY-010), or null where the step has none (decision steps,
+ * The one-line answer under a story step's question (UI-STORY-012), or null where the step has none (decision steps,
  * calculators, what-ifs) or the results to answer it are missing.
  */
 export function stepAnswer(chart: StepChart, results: Results, pick: VersionPick): string | null {
