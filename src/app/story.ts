@@ -45,6 +45,8 @@ export type ViewName =
   | "poolSplit"
   | "poolPricedShare"
   | "poolCarries"
+  | "aeroShare"
+  | "chargeCosts"
   | "requiredRevenue"
   | "revenueBilled"
   | "cashFigures"
@@ -147,11 +149,13 @@ export const TOPICS: readonly Topic[] = [
   {
     id: "allocation",
     name: "Allocation",
-    datasets: ["input:allocators", "allocation", "allocated:opex", "allocated:capex", "allocated:asset_roll", "asset_totals", "allocated:other_revenue"],
+    datasets: ["input:allocators", "allocation", "aero_share", "charge_costs", "allocated:opex", "allocated:capex", "allocated:asset_roll", "asset_totals", "allocated:other_revenue"],
     steps: [
+      { short: "Aeronautical share", question: "How much of the asset base and opex is aeronautical?", chart: view("aeroShare") },
       { short: "Pool split", question: "Where does each pool send its costs?", chart: view("poolSplit") },
       { short: "Priced share", question: "Is the aeronautical share changing?", chart: view("poolPricedShare") },
       { short: "Pool size", question: "How much does each pool carry?", chart: view("poolCarries") },
+      { short: "By charge", question: "Which charge carries what?", chart: view("chargeCosts") },
     ],
   },
   {
