@@ -24,6 +24,8 @@ export function ShareDialog(props: {
   /** Keep a newly made signing key in the model (and so in the saved file). */
   onKey: (key: SigningKey) => void;
   demand: (nodes: string[]) => void;
+  /** A reviewer file: the model cut to these versions, with these Key charts (STO-REV-001). */
+  makeModel?: (versions: string[], charts: ChartSpec[], name: string) => unknown;
   onClose: () => void;
 }) {
   const { audience, results } = props;
@@ -47,7 +49,10 @@ export function ShareDialog(props: {
     setErr(null);
     try {
       const charts = props.charts.filter((c) => chartIds.includes(c.id));
-      setPreview(buildShare(results, { audience, airport: airport.trim() || props.airport, versions: all.filter((v) => versions.includes(v)), engineVersion: props.engineVersion, createdAt: new Date().toISOString(), charts, assetLines }));
+      const name = airport.trim() || props.airport;
+      const chosen = all.filter((v) => versions.includes(v));
+      const model = audience === "reviewer" ? props.makeModel?.(chosen, charts, name) : undefined;
+      setPreview(buildShare(results, { audience, airport: name, versions: chosen, engineVersion: props.engineVersion, createdAt: new Date().toISOString(), charts, assetLines, ...(model ? { model } : {}) }));
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
     }
@@ -105,7 +110,7 @@ export function ShareDialog(props: {
           {all.map((v) => <label key={v}><input type="checkbox" checked={versions.includes(v)} onChange={() => setVersions(toggle(versions, v))} /> {v}</label>)}
           {!all.length && <span className="hint">No priced versions yet.</span>}
         </fieldset>
-        {audience === "airline" && (
+        {audience !== "published" && (
           <fieldset className="share-pick">
             <legend>Key charts</legend>
             {props.charts.map((c) => <label key={c.id}><input type="checkbox" checked={chartIds.includes(c.id)} onChange={() => setChartIds(toggle(chartIds, c.id))} /> {c.title}</label>)}
@@ -124,7 +129,7 @@ export function ShareDialog(props: {
 }
 
 /** Open a share file (UI-SHARE-003): check its signature, optionally against the key id the airport sent, and show it. */
-export function OpenShareDialog(props: { onClose: () => void }) {
+export function OpenShareDialog(props: { onClose: () => void; onReviewer: (payload: SharePayload, keyId: string) => void }) {
   const [file, setFile] = useState<File | null>(null);
   const [trusted, setTrusted] = useState("");
   const [opened, setOpened] = useState<{ payload: SharePayload; keyId: string } | null>(null);
@@ -134,7 +139,10 @@ export function OpenShareDialog(props: { onClose: () => void }) {
     if (!file) return;
     setErr(null);
     try {
-      setOpened(await verifyShare(await file.text(), trusted.trim() || undefined));
+      const opened = await verifyShare(await file.text(), trusted.trim() || undefined);
+      // A reviewer file opens as the whole model, read-only (UI-SHARE-004); the others show in the viewer.
+      if (opened.payload.audience === "reviewer") props.onReviewer(opened.payload, opened.keyId);
+      else setOpened(opened);
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
     }
@@ -182,7 +190,14 @@ export function ShareView(props: { payload: SharePayload }) {
     <div className="share-view">
       <h3>{view.airport}: {view.title}</h3>
       <p className="hint">{view.versions.join(", ")} · made {view.createdAt.slice(0, 10)} · read-only</p>
-      {view.charts.map((c) => {
+      {view.datasets && (
+        <>
+          <p>Opens as the whole model, read-only, on every story tab: no Data, Settings, edits or saving.</p>
+          <p className="hint">Datasets: {view.datasets.join(", ")}</p>
+          <p className="hint">Key charts: {view.charts.length ? view.charts.map((c) => c.title).join(", ") : "none"}</p>
+        </>
+      )}
+      {!view.datasets && view.charts.map((c) => {
         const t = tables.get(c.node)!;
         return <section key={c.id} className="panel"><Explorer table={t} spec={specs[c.id] ?? c} sourceNote={`aeroprice share file, ${view.airport}`} onChange={(s) => setSpecs((x) => ({ ...x, [c.id]: s }))} /></section>;
       })}

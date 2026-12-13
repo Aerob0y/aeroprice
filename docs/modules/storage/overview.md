@@ -21,6 +21,8 @@ is written. Only the chosen versions go in.
   requirement by block), charge volumes, the asset roll by asset class (asset lines only when chosen) and opex by
   pool, plus the saved charts the file can draw.
 - **Published view:** published charges, price per charge, and average price per passenger. No charts.
+- **Reviewer view:** the model itself (inputs, settings, scenarios and chosen Key charts) for the chosen versions and
+  their parents, with no edit log or signing key. It is recalculated on open and shown read-only on every story tab.
 
 The file is signed with the airport's key (Web Crypto ECDSA P-256, SHA-256). It carries the public key and a key id
 (SHA-256 of the public key); the airport gives the key id to its airlines by another route, and the receiver checks

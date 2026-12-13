@@ -30,19 +30,22 @@ export interface FileMenuItem {
  * demonstration models, templates, then the Input data, Settings and Audit pages. Save, making a share file and the
  * pages need a model; opening a share file does not.
  */
-export function dataMenuItems(modelLoaded: boolean): FileMenuItem[] {
+export function dataMenuItems(modelLoaded: boolean, readOnly = false): FileMenuItem[] {
+  // A reviewer file is read-only (UI-SHARE-004): it can't be saved, shared on, or shown as data, settings or audit.
+  const editable = modelLoaded && !readOnly;
   return [
     { label: "New empty model", action: { kind: "new" }, group: "file" },
     { label: "Open saved model (.aero)…", action: { kind: "open" }, group: "file" },
-    { label: "Save as .aero…", action: { kind: "save" }, group: "file", disabled: !modelLoaded },
-    { label: "Share with an airline…", action: { kind: "share", audience: "airline" }, group: "share", disabled: !modelLoaded },
-    { label: "Published prices file…", action: { kind: "share", audience: "published" }, group: "share", disabled: !modelLoaded },
+    { label: "Save as .aero…", action: { kind: "save" }, group: "file", disabled: !editable },
+    { label: "Share with an airline…", action: { kind: "share", audience: "airline" }, group: "share", disabled: !editable },
+    { label: "Published prices file…", action: { kind: "share", audience: "published" }, group: "share", disabled: !editable },
+    { label: "Reviewer file (read-only)…", action: { kind: "share", audience: "reviewer" }, group: "share", disabled: !editable },
     { label: "Open a share file…", action: { kind: "openShare" }, group: "share" },
     ...BUNDLED_AIRPORTS.map((a): FileMenuItem => ({ label: `Demo: ${a.name.replace(/ \(.*\)$/, "")}`, action: { kind: "demo", id: a.id }, group: "demo" })),
     { label: "Download templates…", action: { kind: "templates" }, group: "help" },
-    { label: "Input data", action: { kind: "go", tab: "data" }, group: "go", disabled: !modelLoaded },
-    { label: "Settings", action: { kind: "go", tab: "settings" }, group: "go", disabled: !modelLoaded },
-    { label: "Audit", action: { kind: "go", tab: "audit" }, group: "go", disabled: !modelLoaded },
+    { label: "Input data", action: { kind: "go", tab: "data" }, group: "go", disabled: !editable },
+    { label: "Settings", action: { kind: "go", tab: "settings" }, group: "go", disabled: !editable },
+    { label: "Audit", action: { kind: "go", tab: "audit" }, group: "go", disabled: !editable },
   ];
 }
 

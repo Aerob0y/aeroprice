@@ -6,6 +6,8 @@
 import type { ChartSpec } from "../contracts/chart.js";
 import type { Cell, Table } from "../contracts/table.js";
 import type { Audience, SharePayload } from "../storage/share.js";
+import type { AppState } from "../state/app.js";
+import { versionChain } from "../calc/versions.js";
 import { nodeTitle } from "./names.js";
 import { defaultVersionPick } from "./story.js";
 
@@ -21,6 +23,10 @@ export const AUDIENCE_NAMES: Record<Audience, { title: string; note: string }> =
   published: {
     title: "Published prices file",
     note: "Published charges, the price of each charge and the average price per passenger. No charts.",
+  },
+  reviewer: {
+    title: "Reviewer file",
+    note: "The whole model for the chosen versions, opened read-only with every story tab: no Data, Settings, edits or saving.",
   },
 };
 
@@ -61,6 +67,8 @@ export interface SharePreview {
   createdAt: string;
   tables: PreviewTable[];
   charts: ChartSpec[];
+  /** A reviewer file: the datasets it carries (it opens as the whole model, not as tables). */
+  datasets?: string[];
 }
 
 /** What a share file shows its receiver, read only from the file's content (UI-SHARE-002). */
@@ -77,7 +85,28 @@ export function sharePreview(payload: SharePayload): SharePreview {
       rows: t.rows.map((r) => t.columns.map((c) => r[c.name] ?? null)),
     })),
     charts: payload.charts,
+    ...(payload.audience === "reviewer" ? { datasets: Object.keys((payload.model as { sources?: object } | undefined)?.sources ?? {}).sort() } : {}),
   };
+}
+
+/**
+ * The model a reviewer file carries (STO-REV-001): the chosen versions and the versions they inherit from, every
+ * other version's rows taken out of every versioned dataset (rows with no version, shared by all, stay); their saved
+ * scenarios; the chosen Key charts; settings as they are. No edit log and no signing key.
+ */
+export function reviewerModel(state: AppState, versionsTable: Table | undefined, versions: string[], charts: ChartSpec[], name = state.name): AppState {
+  const keep = new Set(versions.flatMap((v) => (versionsTable ? versionChain(versionsTable, v) : [v])));
+  const sources: AppState["sources"] = {};
+  for (const [dataset, src] of Object.entries(state.sources)) {
+    const col = src.marking.columns.findIndex((c) => c.name === "Version" && c.role !== "ignore");
+    const rows = col < 0 ? src.raw.slice(1) : src.raw.slice(1).filter((r) => {
+      const v = (r[col] ?? "").trim();
+      return v === "" || keep.has(v);
+    });
+    sources[dataset] = { ...src, raw: [src.raw[0] ?? [], ...rows] };
+  }
+  const scenarios = Object.fromEntries(Object.entries(state.scenarios).filter(([v]) => keep.has(v)));
+  return { name, sources, settings: { ...state.settings }, scenarios, charts: [...charts], log: [] };
 }
 
 /**

@@ -15,11 +15,12 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - [ ] 5. Tilt switches, IRR confirmation, scenario comparison: built, in review (#13, #14, #15, #25 still backlog)
 - [ ] 6. ComCom view and IRR proof: confirmation node built (#14); disclosure schedules are backlog #21
 - [ ] 7. UI tabs and chart builder: tab sections, chart options panel, Key charts views built, in review
-- [ ] 8. Save file, encryption, share files: older files upgrade on open (#17); signed airline and published share files built (#7), made and opened from the Data menu with the key kept in the save file (#55); reviewer file (#67) next
+- [ ] 8. Save file, encryption, share files: older files upgrade on open (#17); signed airline and published share files built (#7), made and opened from the Data menu with the key kept in the save file (#55); reviewer read-only file (#67)
 - [ ] 9. Licence server, free tier, trial week
 - [ ] 10. First full run of the four protocols; independent check against the existing engines
 
 ## Done recently
+- 2026-12-13: reviewer share file (#67): Data menu > Reviewer file signs the model itself, cut to the chosen versions and their parents with the chosen Key charts, no edit log or signing key (STO-REV-001); opening it recalculates and shows every story tab read-only, with no Undo, Data, Settings, Audit, saving, sharing or edits (UI-SHARE-004). Next: branding (#63)
 - 2026-12-13: share files from the Data menu (#55): Share with an airline and Published prices file pick versions (base case ticked), Key charts and asset lines, preview exactly what the receiver sees, then download a signed `.aeroshare`; Open a share file (Data menu and landing page) checks the signature, optionally against the airport's key id, and shows it read-only in the same viewer (UI-SHARE-001 to 003). The airport's signing key is made on the first share and kept in the encrypted save file, outside Undo (STO-SIGNKEY-001). Next: reviewer read-only file (#67)
 - 2026-12-13: simpler header and chart picking: the File menu is now a Data menu that also holds Input data, Settings and Audit (no longer tabs); story tabs have no numbers; each tab's step buttons (and Explore's dataset buttons) are one drop-down chart picker; Opex steps renamed Total Opex, Opex Allocations, Opex Per Unit, Opex Versions (UI-001, UI-004, UI-HEAD-001, UI-STORY-001). Next: rename the other tabs' charts in the same style if Michael wants
 - 2026-12-13: ZQN opened in 8.9 s after PR 90 (from 81 s), 7.2 s of it the capex wash-up re-runs; each re-run now rolls only the capital plan and adds the existing assets' totals, rolled once per priced version (CALC-WASH-008). Next: Michael to re-time ZQN
