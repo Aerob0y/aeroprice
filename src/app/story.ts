@@ -61,6 +61,7 @@ export type ViewName =
   | "capexEffect"
   | "withoutPlan"
   | "comcomChecks"
+  | "disclosure"
   | "waccCalculator";
 
 /** A free chart builder (Explorer) chart, set up from a dataset's default chart. */
@@ -173,7 +174,7 @@ export const TOPICS: readonly Topic[] = [
   {
     id: "prices",
     name: "Prices",
-    datasets: ["periods", "prices", "published_charges", "price_build_up", "average_price", "period_steps", "price_path", "horizon_checks", "confirmation", "comcom_checks"],
+    datasets: ["periods", "prices", "published_charges", "price_build_up", "average_price", "period_steps", "price_path", "horizon_checks", "confirmation", "comcom_checks", "comcom_s18", "comcom_s19", "comcom_s20"],
     steps: [
       { short: "Each charge", question: "What will each charge be?", chart: view("pricePath") },
       { short: "Per passenger", question: "What is that per passenger?", chart: view("averagePrice") },
@@ -182,6 +183,7 @@ export const TOPICS: readonly Topic[] = [
       { short: "Price rises", question: "How much should prices rise each year?", chart: decision("priceRise") },
       { short: "Tilt", question: "Should prices be tilted, and how?", chart: decision("tilt") },
       { short: "Checks", question: "Do the prices pass ComCom's checks?", chart: view("comcomChecks") },
+      { short: "Disclosure", question: "What would the ComCom disclosure schedules show?", chart: view("disclosure") },
     ],
   },
   {
