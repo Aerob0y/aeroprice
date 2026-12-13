@@ -8,7 +8,7 @@
  */
 import { z } from "zod";
 import { Scenario } from "../contracts/scenario.js";
-import { ChartSpec } from "../contracts/chart.js";
+import { isSavedView, KeyChart } from "../contracts/chart.js";
 import { DatasetMarking } from "../contracts/marking.js";
 import { SettingValue, type ModelState } from "../contracts/state.js";
 import type { Table } from "../contracts/table.js";
@@ -34,7 +34,7 @@ export const Edit = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("deleteRow"), dataset: z.string(), row: z.number().int().min(1) }),
   z.object({ kind: z.literal("setSetting"), key: z.string(), value: SettingValue }),
   z.object({ kind: z.literal("setScenario"), version: z.string().min(1), scenario: Scenario }),
-  z.object({ kind: z.literal("saveChart"), chart: ChartSpec }),
+  z.object({ kind: z.literal("saveChart"), chart: KeyChart }),
   z.object({ kind: z.literal("removeChart"), id: z.string() }),
 ]);
 export type Edit = z.infer<typeof Edit>;
@@ -47,7 +47,8 @@ export const AppState = z.object({
   sources: z.record(z.string(), Source),
   settings: z.record(z.string(), SettingValue),
   scenarios: z.record(z.string(), Scenario).default({}),
-  charts: z.array(ChartSpec),
+  /** Key charts in page order: free charts and ready-made story views (UI-KEY-001). */
+  charts: z.array(KeyChart),
   log: z.array(LogEntry),
 });
 export type AppState = z.infer<typeof AppState>;
@@ -79,7 +80,7 @@ export function applyEdit(state: AppState, edit: Edit, at: string): AppState {
     case "removeSource":
       need(next, e.dataset);
       delete next.sources[e.dataset];
-      next.charts = next.charts.filter((c) => c.node !== `input:${e.dataset}`);
+      next.charts = next.charts.filter((c) => isSavedView(c) || c.node !== `input:${e.dataset}`);
       break;
     case "setMarking":
       need(next, e.dataset).marking = { ...e.marking, dataset: e.dataset };
@@ -148,6 +149,8 @@ const MIGRATIONS: Record<number, (raw: unknown) => unknown> = {
   1: (raw) => raw,
   // 2 -> 3: scenarios are optional in old saves; the parser supplies an empty set.
   2: (raw) => raw,
+  // 3 -> 4: Key charts can also hold ready-made story views; every older chart is a free chart and keeps its shape.
+  3: (raw) => raw,
 };
 
 /**

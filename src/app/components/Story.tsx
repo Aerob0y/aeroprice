@@ -4,10 +4,10 @@
  */
 import { Glossed } from "./Glossary.js";
 import { useMemo, useState, type ReactNode } from "react";
-import type { ChartSpec } from "../../contracts/chart.js";
+import type { ChartSpec, SavedView } from "../../contracts/chart.js";
 import type { Table } from "../../contracts/table.js";
 import { distinctValues, type VersionPick } from "../../graphing/views.js";
-import { isDecision, nextStep, OVERVIEW, PRESET_NODE, presetSpec, previousStep, storyTab, topic, TOPICS, type StepChart, type TopicId } from "../story.js";
+import { findSavedStep, isDecision, isReadyMade, nextStep, OVERVIEW, PRESET_NODE, presetSpec, previousStep, savedViewOf, storyTab, topic, TOPICS, type StepChart, type TopicId } from "../story.js";
 import type { RunMixes } from "../useEngine.js";
 import { defaultSpec, Explorer } from "./Explorer.js";
 import { DecisionStep } from "./Decision.js";
@@ -30,6 +30,8 @@ export interface StoryContext {
   onExplore: (spec: ChartSpec) => void;
   /** Add a chart to Key charts. */
   onSave: (spec: ChartSpec) => void;
+  /** Add a ready-made step, with the versions it is drawn with, to Key charts (UI-KEY-001). */
+  onSaveView?: ((view: SavedView) => void) | undefined;
   /** Keep a capex what-if as a new version (UI-CAPEX-WHATIF-002). */
   onSaveWhatIf?: SaveWhatIf | undefined;
   /** Keep a calculated WACC in a version's parameters (UI-WACC-002). */
@@ -64,7 +66,7 @@ function PresetChart({ preset, ctx, title }: { preset: Extract<StepChart, { kind
   );
 }
 
-function StepChartView({ chart, ctx, title }: { chart: StepChart; ctx: StoryContext; title: string }) {
+export function StepChartView({ chart, ctx, title }: { chart: StepChart; ctx: StoryContext; title: string }) {
   if (chart.kind === "preset") return <PresetChart key={chart.preset} preset={chart.preset} ctx={ctx} title={title} />;
   if (chart.kind === "summary") return <DecisionSummary results={ctx.results} pick={ctx.pick} runMixes={ctx.runMixes} pricing={ctx.pricing} go={ctx.go} />;
   if (chart.kind === "decision") return <DecisionStep key={chart.decision} id={chart.decision} results={ctx.results} pick={ctx.pick} runMixes={ctx.runMixes} />;
@@ -82,6 +84,12 @@ export function StoryPage(props: { topic: TopicId; step: number; ctx: StoryConte
     <div className="story">
       {props.nav}
       <h2 className="story-question"><Glossed text={s.question} />{isDecision(s) && <span className="badge-decision">Decision</span>}</h2>
+      {isReadyMade(s) && props.ctx.onSaveView && (
+        <div className="row story-actions">
+          <span className="spacer" />
+          <button className="link" onClick={() => props.ctx.onSaveView?.(savedViewOf(props.topic, props.step, props.ctx.pick))}>☆ Add to Key charts</button>
+        </div>
+      )}
       <StepChartView chart={s.chart} ctx={props.ctx} title={s.short} />
       <div className="row story-next">
         {back ? <button className="link" onClick={() => props.go(storyTab(back.topic, back.step))}>← {label(back)}</button> : <span />}
@@ -112,5 +120,30 @@ export function OverviewPage(props: { ctx: StoryContext; go: (tab: string) => vo
         );
       })}
     </div>
+  );
+}
+
+/**
+ * A ready-made story view on Key charts (UI-KEY-001): the step's question and chart drawn with the versions it was saved
+ * with, whatever the version bar shows, and a link back to its step. A step or version that has gone is named, not drawn.
+ */
+export function SavedViewPanel(props: { view: SavedView; ctx: StoryContext; known: string[] | undefined; go: (tab: string) => void; onRemove: () => void }) {
+  const { view } = props;
+  const found = findSavedStep(view);
+  const missing = [view.version, view.baseline].filter((v): v is string => !!v && !!props.known && !props.known.includes(v));
+  const versions = view.baseline ? `${view.version} compared with ${view.baseline}` : view.version;
+  return (
+    <section className="panel">
+      <div className="row">
+        <h2 className="story-question">{found ? found.storyStep.question : view.title}</h2>
+        <span className="spacer" />
+        {found && <button className="link" onClick={() => props.go(storyTab(found.topic, found.step))}>Open step</button>}
+        <button className="link" onClick={props.onRemove}>Remove</button>
+      </div>
+      <p className="hint">{versions}</p>
+      {!found ? <p className="hint">The "{view.title}" chart is no longer in the stories.</p>
+        : missing.length ? <p className="hint">This model has no version called {missing.map((m) => `"${m}"`).join(" or ")}.</p>
+        : <StepChartView chart={found.storyStep.chart} ctx={{ ...props.ctx, pick: { version: view.version, baseline: view.baseline } }} title={found.storyStep.short} />}
+    </section>
   );
 }

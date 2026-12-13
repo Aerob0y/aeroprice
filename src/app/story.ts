@@ -3,7 +3,7 @@
  * short run of steps, one question and one chart each, that a reader walks through with Back and Next. Today's free
  * chart builder for each dataset sits under the tab's Explore switch. Pure, so the order and the walk can be tested.
  */
-import type { ChartSpec } from "../contracts/chart.js";
+import type { ChartSpec, SavedView } from "../contracts/chart.js";
 import type { Table } from "../contracts/table.js";
 import type { DecisionId } from "../graphing/decisions.js";
 
@@ -299,4 +299,37 @@ export function presetSpec(name: PresetName, base: ChartSpec, pick: { version: s
     default:
       return spec;
   }
+}
+
+/** Whether a step is drawn by a ready-made view, decision or summary, saved to Key charts as a SavedView (UI-KEY-001). */
+export function isReadyMade(step: StoryStep): step is StoryStep & { chart: Exclude<StepChart, { kind: "preset" }> } {
+  return step.chart.kind !== "preset";
+}
+
+/**
+ * The Key charts record for a ready-made step drawn with these versions (UI-KEY-001). Its id names the step and the
+ * versions, so adding the same view with the same versions again replaces it, and with other versions adds another.
+ */
+export function savedViewOf(id: TopicId, step: number, pick: { version: string; baseline: string | null }): SavedView {
+  const s = topic(id).steps[step - 1];
+  if (!s || !isReadyMade(s)) throw new Error(`Step ${step} of ${id} is not a ready-made view`);
+  const c = s.chart;
+  const ref: SavedView["step"] = c.kind === "view" ? { kind: "view", name: c.name } : c.kind === "decision" ? { kind: "decision", decision: c.decision } : { kind: "summary" };
+  const key = c.kind === "view" ? c.name : c.kind === "decision" ? c.decision : "summary";
+  const baseline = pick.baseline && pick.baseline !== pick.version ? pick.baseline : null;
+  return { kind: "view", id: `view:${id}:${c.kind}:${key}:${pick.version}:${baseline ?? ""}`, title: s.short, topic: id, step: ref, version: pick.version, baseline };
+}
+
+/** The story step a saved view draws, found by its chart wherever the step now sits; null when it has gone. */
+export function findSavedStep(v: SavedView): { topic: TopicId; step: number; storyStep: StoryStep } | null {
+  const t = TOPICS.find((x) => x.id === v.topic);
+  if (!t) return null;
+  const i = t.steps.findIndex((s) => {
+    const c = s.chart;
+    if (c.kind !== v.step.kind) return false;
+    if (c.kind === "view" && v.step.kind === "view") return c.name === v.step.name;
+    if (c.kind === "decision" && v.step.kind === "decision") return c.decision === v.step.decision;
+    return c.kind === "summary";
+  });
+  return i < 0 ? null : { topic: t.id, step: i + 1, storyStep: t.steps[i]! };
 }
