@@ -20,6 +20,7 @@ import { averagePriceMeasure, BRIDGE_FALL, BRIDGE_RISE, BRIDGE_TOTAL, bridgeData
 import type { RunMixes } from "../useEngine.js";
 import { defaultVersionPick, type ViewName } from "../story.js";
 import { ParametersView } from "./ParametersView.js";
+import { Assumptions } from "./Assumptions.js";
 import { DEFAULT_SIZES, SENS_DOWN, SENS_UP, sensitivityRuns, tornadoData } from "../../graphing/sensitivity.js";
 import { capexTargets, noEdits, WHAT_IF, whatIfData, whatIfRuns } from "../../graphing/capexWhatIf.js";
 import { wholePlanEdits, withoutPlanData, withoutPlanRuns, WITHOUT_PLAN } from "../../graphing/withoutPlan.js";
@@ -2040,5 +2041,6 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     case "comcomChecks": return <ComcomChecks {...p} go={go} />;
     case "disclosure": return <Disclosure {...p} />;
     case "waccCalculator": return <WaccCalculator {...p} onUseWacc={onUseWacc} yearEndMonth={yearEndMonth} />;
+    case "assumptions": return <Assumptions {...p} go={go} />;
   }
 }

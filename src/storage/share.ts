@@ -66,6 +66,9 @@ export function audienceTables(audience: Audience, options: { assetLines?: boole
       keep: ["Version", "FY", "End point", "Revenue requirement", "Opex", "Depreciation", "Revaluation", "Return on capital", "Tax", "Other revenue", "Opening asset value", "Closing asset value"],
     },
     { table: "charge_volumes", keep: ["Version", "FY", "Charge", "Recovers", "Basis", "Volume"] },
+    // The airline assumptions page (STO-005, GRA-ASSUME-003): WACC and its parts, CPI, and how each class is depreciated.
+    { table: "input:parameters", keep: ["Version", "FY", "Parameter", "Value", "Unit"] },
+    { table: "input:asset_classes", keep: ["Class group", "Asset class", "Life years", "Method", "Revalued"] },
     {
       table: "asset_roll",
       keep: options.assetLines ? ["Version", "FY", "Asset", "Class group", "Asset class", "Pool", ...ASSET_MONEY] : ["Version", "FY", "Class group", "Asset class", ...ASSET_MONEY],

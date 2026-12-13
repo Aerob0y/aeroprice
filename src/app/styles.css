@@ -360,6 +360,13 @@ button.brand { border: none; background: none; padding: 0; font-size: 16px; }
 .table-scroll { overflow-x: auto; }
 .schedule-table td:nth-child(n+4) { text-align: right; white-space: nowrap; }
 .checks-table button.link { display: block; text-align: left; }
+/* Airline assumptions page (UI-ASSUME-001) */
+.assume-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-top: 8px; }
+.assume-card h3 { margin: 0; font-size: 15px; }
+.assume-card header { margin-bottom: 6px; }
+.assume-table { width: 100%; font-size: 13px; }
+.assume-table th[scope="row"] { background: none; position: static; font-weight: 500; }
+.assume-headline { font-size: 20px; font-weight: 600; margin: 4px 0; color: var(--ink); }
 .light { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; }
 .light.green { background: var(--good); }
 .light.amber { background: #D99A2B; }
