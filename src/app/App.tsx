@@ -19,7 +19,7 @@ import { OverviewPage, StoryPage, topicNumber, type StoryContext } from "./compo
 import { versionedDatasets } from "../graphing/bridge.js";
 import { BUNDLED_AIRPORTS, bundledAppState, bundledResults, southlakeAppState, southlakeCsvUrls, templateXlsxUrl } from "./southlake.js";
 import { exploreDatasets, isDecision, parseStoryTab, storyTab, topicOf, TOPICS, upgradeTab, type TopicId } from "./story.js";
-import { fileMenuItems, LANDING_EXAMPLES, LANDING_TEST_AIRPORT, landingOffer, openingTab, opensOnLanding, type FileAction } from "./fileMenu.js";
+import { fileMenuItems, showsFileMenu, LANDING_EXAMPLES, LANDING_TEST_AIRPORT, landingOffer, openingTab, opensOnLanding, type FileAction } from "./fileMenu.js";
 import type { BundledAirport } from "./southlake.js";
 import { useEngine } from "./useEngine.js";
 import { pricingOf } from "./engineHost.js";
@@ -176,7 +176,7 @@ export function App() {
     <div className="app">
       <header className="topbar">
         <button className="brand" title="Home" onClick={() => setTab("start")}>aeroprice</button>
-        <FileMenu loaded={loaded} onAction={fileAction} />
+        {showsFileMenu(tab === "start" || !loaded) && <FileMenu loaded={loaded} onAction={fileAction} />}
         {loaded && <span className="model-name">{state.name}</span>}
         {loaded && <span className={busy ? "status busy" : "status"}>{busy ? "Calculating…" : result ? `Up to date · ${result.ms.toFixed(0)} ms` : ""}</span>}
         <span className="spacer" />
@@ -273,7 +273,7 @@ function FileMenu(props: { loaded: boolean; onAction: (a: FileAction) => void })
 }
 
 /**
- * The landing page (UI-003, UI-LAND-001), a visual portal: a one-line introduction beside a small price chart, then
+ * The landing page (UI-003, UI-LAND-001), a visual portal: a one-line introduction, then
  * three cards (Your model, opening the last saved model again (UI-LAST-001), and the two example airports with a
  * picture and three figures each), then tiles for templates, an empty model and the small test airport. Each choice is
  * the same action as its File menu item.
@@ -301,12 +301,12 @@ function Landing(props: { onAction: (a: FileAction) => void; onOpen: (f: File | 
   ];
   return (
     <div className="landing">
+      <LandingBackground />
       <header className="landing-hero">
         <div>
           <h1>Airport pricing, from assets to charges.</h1>
           <p className="landing-lede">Every step is a chart. Compare pricing options side by side.</p>
         </div>
-        <HeroChart />
       </header>
 
       <div className="portal-grid">
@@ -363,20 +363,21 @@ const ICONS = {
   lock: <svg {...ICON_PROPS}><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>,
 };
 
-/** The hero picture: a price path stepping up across two pricing periods over stacked cost blocks. Decorative. */
-function HeroChart() {
-  const bars = [38, 42, 46, 50, 54, 60, 64, 68, 72, 76];
+/** A light line drawing behind the landing page: flight paths arcing between airports over soft contour lines. Decorative. */
+function LandingBackground() {
+  const contours = [0, 1, 2, 3, 4, 5].map((i) => `M-40 ${640 + i * 34} C 260 ${560 + i * 30}, 520 ${700 + i * 26}, 820 ${600 + i * 30} S 1300 ${520 + i * 34}, 1640 ${620 + i * 30}`);
+  const routes: [number, number, number, number, number][] = [
+    [120, 520, 760, 300, -180], [760, 300, 1420, 420, -140], [220, 180, 760, 300, -90], [760, 300, 1180, 760, 160], [1180, 760, 1500, 160, -260],
+  ];
   return (
-    <svg className="hero-chart" viewBox="0 0 260 150" aria-hidden="true">
-      {bars.map((h, i) => (
-        <g key={i}>
-          <rect x={14 + i * 24} y={140 - h} width="16" height={h * 0.45} fill="#12243D" rx="2" />
-          <rect x={14 + i * 24} y={140 - h * 0.55} width="16" height={h * 0.55} fill="#0E6B6B" rx="2" />
-        </g>
-      ))}
-      <path d="M8 92 H128 V64 H250" fill="none" stroke="#9A5A12" strokeWidth="3" strokeLinejoin="round" />
-      <line x1="128" y1="20" x2="128" y2="142" stroke="#C9C5BC" strokeDasharray="3 4" />
-      <line x1="4" y1="141" x2="256" y2="141" stroke="#C9C5BC" />
+    <svg className="landing-bg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <g fill="none" stroke="#0E6B6B" strokeWidth="1.2" opacity="0.10">{contours.map((d) => <path key={d} d={d} />)}</g>
+      <g fill="none" stroke="#12243D" strokeWidth="1.4" strokeDasharray="2 7" strokeLinecap="round" opacity="0.16">
+        {routes.map(([x1, y1, x2, y2, lift]) => <path key={`${x1}-${x2}`} d={`M${x1} ${y1} Q ${(x1 + x2) / 2} ${(y1 + y2) / 2 + lift} ${x2} ${y2}`} />)}
+      </g>
+      <g fill="#0E6B6B" opacity="0.18">
+        {[[120, 520], [760, 300], [1420, 420], [220, 180], [1180, 760], [1500, 160]].map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r="5" />)}
+      </g>
     </svg>
   );
 }
@@ -389,7 +390,7 @@ function AlpineArt() {
       <path d="M0 120 L70 38 L104 70 L150 20 L206 84 L238 54 L320 118 V120Z" fill="#0E6B6B" opacity="0.55" />
       <path d="M150 20 L166 38 L156 36 L146 44 L138 34Z M70 38 L82 52 L72 50 L62 56Z" fill="#FFFFFF" opacity="0.9" />
       <path d="M0 120 L48 82 L96 108 L150 70 L214 112 L270 88 L320 110 V120Z" fill="#12243D" />
-      <g transform="translate(228 30) rotate(-14)" fill="#12243D"><path d="M0 4 L34 0 L40 3 L34 6 L0 6Z" /><path d="M14 4 L26 -8 L30 -8 L24 4Z" /><path d="M2 4 L-2 -3 L3 -3 L7 4Z" /></g>
+      <g transform="translate(228 30) rotate(-14)" fill="#12243D"><path d="M0 4 L34 0 L40 3 L34 6 L0 6Z" /><path d="M17 4 L9 -9 L14 -9 L28 4Z" /><path d="M2 4 L-2 -3 L3 -3 L7 4Z" /></g>
     </svg>
   );
 }
@@ -400,11 +401,11 @@ function HubArt() {
     <svg viewBox="0 0 320 120" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
       <rect width="320" height="120" fill="#F6F0E6" />
       <rect x="0" y="104" width="320" height="16" fill="#12243D" />
-      <path d="M20 104 V84 Q70 66 120 84 V104Z M130 104 V78 Q190 58 250 78 V104Z M258 104 V88 Q285 78 312 88 V104Z" fill="#0E6B6B" />
-      <rect x="236" y="44" width="8" height="40" fill="#12243D" />
-      <path d="M228 34 H252 L248 46 H232Z" fill="#12243D" />
+      <path d="M20 104 V84 Q70 66 120 84 V104Z M130 104 V78 Q190 58 250 78 V104Z M286 104 V90 Q300 84 314 90 V104Z" fill="#0E6B6B" />
+      <rect x="270" y="44" width="8" height="60" fill="#12243D" />
+      <path d="M262 34 H286 L282 46 H266Z" fill="#12243D" />
       <path d="M0 112 H320" stroke="#F6F0E6" strokeWidth="1.5" strokeDasharray="10 8" />
-      <g transform="translate(60 28) rotate(8)" fill="#12243D"><path d="M0 5 L52 0 L60 4 L52 8 L0 8Z" /><path d="M20 5 L36 -10 L42 -10 L33 5Z M20 7 L36 20 L42 20 L33 7Z" /><path d="M2 5 L-3 -4 L3 -4 L8 5Z" /></g>
+      <g transform="translate(60 28) rotate(8)" fill="#12243D"><path d="M0 5 L52 0 L60 4 L52 8 L0 8Z" /><path d="M24 5 L14 -11 L20 -11 L38 5Z M24 7 L14 23 L20 23 L38 7Z" /><path d="M2 5 L-3 -4 L3 -4 L8 5Z" /></g>
     </svg>
   );
 }

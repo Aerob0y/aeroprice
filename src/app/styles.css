@@ -198,14 +198,14 @@ table caption { text-align: left; color: var(--quiet); padding: 4px 8px; caption
 .menu-list button { display: block; width: 100%; text-align: left; border: none; background: none; }
 .menu-list button:hover:not(:disabled) { background: var(--bg); }
 .menu-list hr { border: none; border-top: 1px solid var(--line); margin: 4px 0; }
-/* Landing page (UI-LAND-001): a visual portal. One-line hero beside a small chart, three big cards, three tiles. */
-.landing { max-width: 1040px; margin: 0 auto; padding: 40px 4px 48px; }
+/* Landing page (UI-LAND-001): a visual portal. One-line hero, three big cards, three tiles. */
+.landing { position: relative; z-index: 0; max-width: 1040px; margin: 0 auto; padding: 40px 4px 48px; }
+.landing-bg { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -1; pointer-events: none; }
 .landing-hero { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 28px; }
-.landing h1 { font-family: var(--title-font); font-size: 34px; line-height: 1.15; letter-spacing: -0.015em; margin: 0 0 10px; max-width: 16em; }
+.landing h1 { font-family: var(--title-font); font-size: 34px; line-height: 1.15; letter-spacing: -0.015em; margin: 0 0 10px; }
 .landing h2 { font-size: 18px; margin: 0; }
 .landing p { margin: 0; }
 .landing-lede { font-size: 16px; color: var(--quiet); }
-.hero-chart { width: 260px; height: 150px; flex: none; }
 .portal-grid { display: grid; grid-template-columns: 0.8fr 1fr 1fr; gap: 16px; }
 .portal-card { display: flex; flex-direction: column; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 22px; text-align: left; color: var(--ink); }
 .portal-yours { background: #12243D; border-color: #12243D; color: #FFFFFF; }
@@ -242,7 +242,6 @@ button.portal-example:hover:not(:disabled) { border-color: var(--edge); box-shad
   .landing-hero { margin-bottom: 20px; }
   .landing h1 { font-size: 26px; }
   .landing-lede { font-size: 15px; }
-  .hero-chart { display: none; }
   .portal-grid, .portal-tiles { grid-template-columns: 1fr; }
   .portal-art { height: 96px; }
   .portal-actions button.big { align-self: stretch; min-height: 44px; }

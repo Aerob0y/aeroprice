@@ -1,6 +1,6 @@
 /** The landing page and the File menu: what they offer and when the app opens on the landing page. */
 import { describe, expect, it } from "vitest";
-import { fileMenuItems, LANDING_DEMOS, LANDING_EXAMPLES, LANDING_TEST_AIRPORT, landingOffer, openingTab, opensOnLanding } from "../src/app/fileMenu.js";
+import { fileMenuItems, showsFileMenu, LANDING_DEMOS, LANDING_EXAMPLES, LANDING_TEST_AIRPORT, landingOffer, openingTab, opensOnLanding } from "../src/app/fileMenu.js";
 import { BUNDLED_AIRPORTS } from "../src/app/southlake.js";
 
 describe("landing page (covers UI-003)", () => {
@@ -14,6 +14,10 @@ describe("landing page (covers UI-003)", () => {
 });
 
 describe("File menu (covers UI-004)", () => {
+  it("is hidden while the landing page shows", () => {
+    expect(showsFileMenu(true)).toBe(false);
+    expect(showsFileMenu(false)).toBe(true);
+  });
   it("holds new, open, save, the demonstration models and templates, in that order", () => {
     const items = fileMenuItems(true);
     expect(items.map((i) => i.action.kind)).toEqual(["new", "open", "save", ...BUNDLED_AIRPORTS.map(() => "demo"), "templates"]);

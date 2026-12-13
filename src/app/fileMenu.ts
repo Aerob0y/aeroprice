@@ -32,6 +32,11 @@ export function fileMenuItems(modelLoaded: boolean): FileMenuItem[] {
   ];
 }
 
+/** Whether the top bar shows the File menu (UI-004): not while the landing page shows, as it offers the same choices. */
+export function showsFileMenu(onLanding: boolean): boolean {
+  return !onLanding;
+}
+
 /**
  * The example airports the landing page shows as picture cards (UI-LAND-001): the two demonstration airports, each
  * with a two-word kind and three headline figures instead of a description. Southlake Regional, the small test
