@@ -11,7 +11,7 @@ import { moveYearHandle } from "../src/graphing/filters.js";
 import { defaultSpec, pct } from "../src/app/components/Explorer.js";
 import { datedParameters, parameterRows } from "../src/app/components/ParametersView.js";
 import type { ChartData, ChartSpec } from "../src/contracts/chart.js";
-import { scaled, chartOption, chartScale, retotal, FIXED_COLOURS, foldOther, OTHER_COLOUR, SERIES_COLOURS, seriesStyles } from "../src/app/components/Chart.js";
+import { BAR_GAP, largestFirst, scaled, chartOption, chartScale, retotal, FIXED_COLOURS, foldOther, OTHER_COLOUR, SERIES_COLOURS, seriesStyles } from "../src/app/components/Chart.js";
 import { modelNodes } from "../src/calc/registry.js";
 import { chartContext, exportFileName } from "../src/graphing/context.js";
 import { fontScale, IMAGE_SIZES, imageOption, pngWithDensity, renderImage, SLIDE_PPI, wrapParts } from "../src/app/components/imageExport.js";
@@ -129,7 +129,7 @@ describe("units", () => {
       }
     }
     expect(subtitle(inputNodeId("capex"))).toMatch(/^\$m|^\$k/);
-    expect(subtitle("charge_volumes")).toBe("passengers");
+    expect(subtitle("charge_volumes")).toMatch(/^(million |thousand )?passengers$/);
     expect(subtitle(inputNodeId("parameters"))).toBe("%");
     expect(subtitle("prices")).toMatch(/^(\$|cents) per passenger/);
     // Money: $m, then $k, then $. Prices: $ then cents. Rates: % with enough decimals.
@@ -454,5 +454,41 @@ describe("chart polish", () => {
     expect(total.labelLayout).toEqual({ hideOverlap: true });
     const shares: ChartData = { categories: ["Pool"], seriesColumn: "End", unit: "share", series: [{ name: "A", values: ["0.4"] }, { name: "B", values: ["0.6"] }] };
     expect(chartOption(shares, "stacked", "t", undefined, false).series.some((s) => s.name === "Total")).toBe(false);
+  });
+
+  it("scales counts to millions to two decimals or thousands to one (covers GRA-009)", () => {
+    const pax: ChartData = { categories: ["FY2027", "FY2028"], seriesColumn: "Market", unit: "passengers", series: [{ name: "Domestic", values: ["1800000", "1900000"] }, { name: "International", values: ["500000", "545678"] }] };
+    const scale = chartScale(pax, "stacked", "passengers");
+    expect(scale).toMatchObject({ label: "million passengers", factor: 1e-6, decimals: 2 });
+    const total = chartOption(pax, "stacked", "t", undefined, false).series.find((s) => s.name === "Total") as unknown as { label: { formatter: (p: { dataIndex: number }) => string } };
+    expect(total.label.formatter({ dataIndex: 0 })).toBe("2.30");
+    expect(total.label.formatter({ dataIndex: 1 })).toBe("2.45");
+    expect(chartOption(pax, "stacked", "t", undefined, false).title.subtext).toMatch(/^million passengers/);
+    expect(axisScale("movements", 45_000, 1)).toMatchObject({ label: "thousand movements", factor: 1e-3, decimals: 1 });
+    expect(axisScale("movements", 4_500, 1)).toMatchObject({ label: "movements", factor: 1 });
+    expect(axisScale("passengers per movement", 2e6, 1).label).toBe("passengers per movement");
+  });
+
+  it("stacks bars largest to smallest, Other last, versions kept together (covers GRA-025)", () => {
+    const data: ChartData = {
+      categories: ["FY2027", "FY2028"], seriesColumn: "Group", versions: { primary: "Base", list: ["Base", "Low"] },
+      series: [
+        { name: "Small (Base)", group: "Small", version: "Base", values: ["1", "1"] },
+        { name: "Small (Low)", group: "Small", version: "Low", values: ["90", "90"] },
+        { name: "Big (Base)", group: "Big", version: "Base", values: ["10", "12"] },
+        { name: "Other (3) (Base)", group: "Other (3)", version: "Base", values: ["50", "50"] },
+        { name: "Mid (Base)", group: "Mid", version: "Base", values: ["5", "5"] },
+      ],
+    };
+    expect(largestFirst(data, "stacked").series.map((s) => s.name)).toEqual(["Big (Base)", "Mid (Base)", "Small (Base)", "Small (Low)", "Other (3) (Base)"]);
+    expect(largestFirst(data, "line")).toBe(data);
+  });
+
+  it("leaves a 20% gap between bars (covers GRA-026)", () => {
+    expect(BAR_GAP).toBe("20%");
+    const bar = chartOption(blocks, "stacked", "t", undefined, false).series[0] as unknown as Record<string, unknown>;
+    expect(bar.barCategoryGap).toBe("20%");
+    expect(bar.barGap).toBe("20%");
+    expect(bar).not.toHaveProperty("barMaxWidth");
   });
 });
