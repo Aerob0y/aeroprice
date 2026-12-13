@@ -2,8 +2,6 @@
  * Horizon checks (spec CALC-HOR). Node "horizon_checks": warnings, not errors, about the model's horizons.
  * Each row is one warning; the engine copies the `Warning` column into the run report (ENG-018).
  *
- *   Truncated period   a pricing period (global, or a charge's own Periods) that runs past lastFY, so it is
- *                      priced on its first years only
  *   Asset horizon      a priced version whose asset roll-forward stops before the last priced year
  *   Opex horizon       a priced version whose opex (after the forecast) stops before the last priced year
  *
@@ -46,12 +44,10 @@ export function horizonChecksNode(opexSource: string): CalcNode {
         if (own !== "") sets.push([`charge "${String(c.Charge)}"`, parsePeriods(own, firstFY, lastFY, `charges: "${String(c.Charge)}" Periods`)]);
       }
       let lastPriced = 0;
-      for (const [where, periods] of sets) {
+      for (const [, periods] of sets) {
         for (const p of periods) {
+          // A period running past lastFY is priced to lastFY without a warning (CALC-PER-004).
           lastPriced = Math.max(lastPriced, p.last);
-          if (p.declaredLast > p.last) {
-            warn(null, "Truncated period", p.name, `Pricing period ${p.name} (${where}) runs to ${fyLabel(p.declaredLast)}, past the model end ${fyLabel(lastFY)}; it is priced on ${fyLabel(p.first)}-${fyLabel(p.last)} only. To price all of it, set Last financial year in Settings to ${fyLabel(p.declaredLast)} (with asset and opex data to then), or end the period at ${fyLabel(lastFY)}`);
-          }
         }
       }
 
