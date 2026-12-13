@@ -26,6 +26,7 @@ import { wholePlanEdits, withoutPlanData, withoutPlanRuns, WITHOUT_PLAN } from "
 import { capexEffects, effectRuns, INTERACTION, rankedEffects, type EffectLevel } from "../../graphing/capexEffect.js";
 import { capexEditLabel, type CapexEdit } from "../../contracts/run.js";
 import { checksFor, checksSummary, settingFieldId, type CheckLink } from "../checks.js";
+import { airlineChanges, airlinePaidSpec, airlineYears } from "../../graphing/airlines.js";
 import { SCHEDULES, scheduleCsv, scheduleFor, type ScheduleId } from "../schedules.js";
 import { comparedVersions, comparisonYears, requirementBridgeData, sideBySide, TOTAL_REVENUE } from "../../graphing/scenarios.js";
 
@@ -1732,6 +1733,53 @@ function PricesInYear({ results, pick }: { results: Results; pick: VersionPick }
   );
 }
 
+/** What each airline pays (GRA-AIR-001, 002): $000 by airline in a year or a whole pricing period, with each airline's change. */
+function AirlineCharges({ results, pick }: { results: Results; pick: VersionPick }) {
+  const table = results.airline_charges;
+  const years = table ? distinctValues(table, "FY") : [];
+  const periods = table ? [...new Set(table.rows.filter((r) => r.Version === pick.version && r.Period !== null).map((r) => String(r.Period)))].sort(naturalSort) : [];
+  const [choice, setChoice] = useState("");
+  const c = [...periods, ...years].includes(choice) ? choice : (periods[0] ?? years[0] ?? "");
+  const inYears = useMemo(() => (table ? airlineYears(table, pick.version, c) : []), [table, pick.version, c]);
+  const spec = useMemo(() => airlinePaidSpec(pick, inYears), [pick, inYears]);
+  const { data, error } = useAggregate(table, spec);
+  const changes = useMemo(() => (table ? airlineChanges(table, pick, inYears) : null), [table, pick, inYears]);
+  const span = inYears.length > 1 ? `${c} (${inYears[0]} to ${inYears[inYears.length - 1]})` : c;
+  const base = pick.baseline && pick.baseline !== pick.version ? pick.baseline : null;
+  if (!table) return <p className="hint">This model's traffic has no Airline column, so what each airline pays can't be shown.</p>;
+  const extra = changes ? (
+    <div className="table-wrap">
+      <table className="numbers">
+        <thead>
+          <tr><th>$000 · {span}</th><th>{pick.version}</th>{base && <><th>{base}</th><th>Change</th><th>Change %</th></>}</tr>
+        </thead>
+        <tbody>
+          {[...changes.airlines, changes.total].map((r) => (
+            <tr key={r.airline} className={r.airline === "Total" ? "total" : undefined}>
+              <td>{r.airline}</td>
+              <td className="num">{fmt(r.paid)}</td>
+              {base && <><td className="num">{fmt(r.before)}</td><td className="num">{r.change === null ? "–" : signedFmt(r.change)}</td><td className="num">{signedPercent(r.changePct)}</td></>}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  ) : null;
+  return (
+    <ViewCard
+      title="What each airline pays"
+      controls={<Pick label="Years" value={c} options={[...periods, ...years]} onChange={setChoice} />}
+      data={data}
+      error={error}
+      type="bar"
+      x="Airline"
+      unit={`$000 · ${span} · all charges`}
+      extra={extra}
+      note={base ? `Each airline's charges under ${pick.version} beside ${base}: price times the airline's own passengers, movements or tonnes.` : "Each airline's charges: price times the airline's own passengers, movements or tonnes. Choose a version to compare with at the top to see each airline's change."}
+    />
+  );
+}
+
 /** C27: capex by group, counted when spent or when commissioned, all or the part allocated to priced end points, with the change from the baseline. */
 function CapexByGroup({ results, pick }: { results: Results; pick: VersionPick }) {
   const [timing, setTiming] = useState<CapexTiming>("commissioning");
@@ -1982,6 +2030,7 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     case "pricePath": return <PricePath {...p} />;
     case "averagePrice": return <AveragePrice {...p} />;
     case "pricesInYear": return <PricesInYear {...p} />;
+    case "airlineCharges": return <AirlineCharges {...p} />;
     case "scenarioComparison": return <ScenarioComparison {...p} />;
     case "priceBridge": return <PriceBridge {...p} runMixes={runMixes} versioned={versioned} />;
     case "sensitivity": return <Sensitivity {...p} runMixes={runMixes} versioned={versioned} />;

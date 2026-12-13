@@ -1,6 +1,6 @@
 /**
  * Ready-made story views on Key charts (docs/modules/ui/spec.md UI-KEY-001) and their place in the save file
- * (docs/modules/storage/spec.md STO-008), on Southlake Regional.
+ * (docs/modules/storage/spec.md STO-009), on Southlake Regional.
  */
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -102,7 +102,7 @@ describe("Key charts in the save file", () => {
     return JSON.stringify(env);
   }
 
-  it("keeps free charts and saved views in one ordered list, and opens older files' charts unchanged (covers STO-008)", async () => {
+  it("keeps free charts and saved views in one ordered list, and opens older files' charts unchanged (covers STO-009)", async () => {
     expect(FORMAT_VERSION).toBe(4);
     let s = applyEdit(emptyState(), { kind: "saveChart", chart: savedViewOf("capex", 1, { version: "Base", baseline: "Board" }) }, T);
     s = applyEdit(s, { kind: "saveChart", chart }, T);

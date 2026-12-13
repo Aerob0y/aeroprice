@@ -54,6 +54,7 @@ export type ViewName =
   | "pricePath"
   | "averagePrice"
   | "pricesInYear"
+  | "airlineCharges"
   | "scenarioComparison"
   | "priceBridge"
   | "sensitivity"
@@ -189,11 +190,12 @@ export const TOPICS: readonly Topic[] = [
   {
     id: "options",
     name: "Options",
-    datasets: ["comparison"],
+    datasets: ["comparison", "airline_charges"],
     steps: [
       { short: "Decisions", question: "What did each decision change from the compared-with version?", chart: { kind: "summary" } },
       { short: "Prices compared", question: "How do the options' prices compare in one year?", chart: view("pricesInYear") },
       { short: "Side by side", question: "How do the options compare over the period?", chart: view("scenarioComparison") },
+      { short: "Each airline", question: "What does each option cost each airline?", chart: view("airlineCharges") },
       { short: "What drives it", question: "What drives the difference in price?", chart: view("priceBridge") },
       { short: "Without capex", question: "What would prices be without the capital plan?", chart: view("withoutPlan") },
       { short: "Sensitivities", question: "How much would WACC, CPI or traffic move the price?", chart: view("sensitivity") },
@@ -205,7 +207,7 @@ export const TOPICS: readonly Topic[] = [
 export const OVERVIEW: readonly { question: string; topic: TopicId; step: number }[] = [
   { question: "What will airlines pay?", topic: "prices", step: 2 },
   { question: "What's in the price?", topic: "prices", step: 3 },
-  { question: "What drives the change from the compared-with version?", topic: "options", step: 4 },
+  { question: "What drives the change from the compared-with version?", topic: "options", step: 5 },
   { question: "How is traffic changing?", topic: "traffic", step: 1 },
   { question: "What is being built?", topic: "capex", step: 1 },
   { question: "What is the asset base becoming?", topic: "assets", step: 2 },
