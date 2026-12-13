@@ -35,6 +35,7 @@ describe("one-line answers", () => {
 
   it("answers each step from the chosen version's results (covers UI-STORY-010)", () => {
     expect(stepAnswer(step("traffic", "Passenger forecast"), results, base)).toBe("Passengers grow from 2.70 million in FY2026 to 3.37 million in FY2032, 3.8% a year.");
+    expect(stepAnswer(step("traffic", "Movements"), results, base)).toMatch(/^Aircraft movements grow from [\d.]+ thousand in FY2026 to [\d.]+ thousand in FY2032, [\d.]+% a year\.$/);
     expect(stepAnswer(step("capex", "Big projects"), results, base)).toBe("The largest project is 1.1.01 Terminal expansion stage 1, $48.0m.");
     expect(stepAnswer(step("capex", "Investment"), results, base)).toMatch(/^\$[\d.]+m of capex over FY2027 to FY2031, the most in Terminal \(\$[\d.]+m\)\.$/);
     expect(stepAnswer(step("opex", "Opex Allocations"), results, base)).toMatch(/^Airlines pay for [\d.]+% of opex in FY2032\.$/);

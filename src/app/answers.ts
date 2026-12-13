@@ -224,7 +224,7 @@ export function stepAnswer(chart: StepChart, results: Results, pick: VersionPick
   switch (key) {
     case "passengersByMarket":
       return growthSentence("Passengers", byFy(rowsOf(traffic, v), "Passengers"), count, true);
-    case "movementsByMarket":
+    case "movements":
       return growthSentence("Aircraft movements", byFy(rowsOf(traffic, v), "Movements"), count, true);
     case "movementsByAircraft": {
       const rows = rowsOf(traffic, v);
