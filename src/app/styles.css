@@ -24,12 +24,20 @@ h2 { font-size: 16px; margin: 0 0 8px; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .spacer { flex: 1; }
 
-.topbar { display: flex; align-items: center; gap: 12px; padding: 10px 20px; background: var(--card); border-bottom: 1px solid var(--line); }
-.brand { font-size: 16px; }
-.model-name { color: var(--ink-2); }
-.status { color: var(--quiet); font-size: 13px; }
+/* One bar on top (UI-HEAD-001): name, File, the section tabs (scrolling sideways when they don't fit), Undo. */
+.topbar { display: flex; align-items: center; gap: 8px; padding: 0 16px; min-height: 48px; background: var(--card); border-bottom: 1px solid var(--line); }
+.brand { font-size: 16px; flex: none; }
+.topbar .menu, .topbar .undo { flex: none; }
+.topbar .menu > button, .topbar .undo { padding: 4px 10px; }
+.tabs { flex: 1; min-width: 0; display: flex; align-items: stretch; align-self: stretch; overflow-x: auto; scrollbar-width: thin; }
+.tabs .tab { padding: 0 7px; min-height: 48px; }
+.tab-gap { flex: 1; min-width: 12px; }
+/* The model's name and status, always in view at the foot of the screen (UI-HEAD-001). */
+.statusbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 8; display: flex; align-items: center; gap: 12px; padding: 3px 16px; background: var(--card); border-top: 1px solid var(--line); font-size: 12px; }
+.app { padding-bottom: 28px; }
+.model-name { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.status { color: var(--quiet); white-space: nowrap; flex: none; }
 .status.busy { color: var(--warn); }
-.tabs { background: var(--card); border-bottom: 1px solid var(--line); }
 .tab-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 0 16px; }
 .tab-row.sub { background: var(--bg); border-top: 1px solid var(--line); }
 .tab-row.sub .tab { padding: 7px 10px; font-size: 13px; }
@@ -149,8 +157,12 @@ table caption { text-align: left; color: var(--quiet); padding: 4px 8px; caption
   .segmented button { flex: 1; padding: 8px 4px; }
   .chart-tools { display: grid; grid-template-columns: 1fr 1fr; }
   .chart-tools .tool, .chart-tools .pop-wrap { width: 100%; min-height: 40px; }
-  .topbar { flex-wrap: wrap; padding: 8px 12px; }
-  .model-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60vw; }
+  .topbar { flex-wrap: wrap; padding: 0 12px; column-gap: 10px; }
+  .topbar .undo { margin-left: auto; }
+  .tabs { order: 3; flex: 0 0 calc(100% + 24px); margin: 0 -12px; padding: 0 6px; border-top: 1px solid var(--soft); scrollbar-width: none; }
+  .tabs .tab { min-height: 44px; }
+  .tab-gap { flex: none; min-width: 8px; }
+  .statusbar { padding: 3px 12px; }
   .tab-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .tab-row.sub { flex-wrap: nowrap; }
   .pop-back { background: rgba(34,35,38,0.35); }
@@ -163,7 +175,7 @@ table caption { text-align: left; color: var(--quiet); padding: 4px 8px; caption
 }
 
 .templates { columns: 2; padding-left: 18px; }
-.modal-back { position: fixed; inset: 0; background: rgba(34,35,38,0.35); display: flex; align-items: center; justify-content: center; }
+.modal-back { position: fixed; inset: 0; z-index: 30; background: rgba(34,35,38,0.35); display: flex; align-items: center; justify-content: center; }
 .modal { background: var(--card); padding: 20px; border-radius: 10px; width: 420px; display: flex; flex-direction: column; gap: 10px; }
 .download-image { margin-top: 8px; background: var(--bg); }
 .all-years { margin: 4px 0 0; }
@@ -198,41 +210,70 @@ table caption { text-align: left; color: var(--quiet); padding: 4px 8px; caption
 .menu-list button { display: block; width: 100%; text-align: left; border: none; background: none; }
 .menu-list button:hover:not(:disabled) { background: var(--bg); }
 .menu-list hr { border: none; border-top: 1px solid var(--line); margin: 4px 0; }
-/* Landing page (UI-LAND-001): a short introduction, then your model, the example airports and templates. */
-.landing { max-width: 920px; margin: 0 auto; padding: 48px 4px 56px; }
-.landing-hero { margin-bottom: 28px; }
-.landing-eyebrow { margin: 0 0 8px; color: var(--accent); font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
-.landing h1 { font-size: 30px; line-height: 1.2; letter-spacing: -0.01em; margin: 0 0 12px; max-width: 22em; }
-.landing h2 { font-size: 18px; margin: 0 0 4px; }
-.landing h3 { font-size: 17px; margin: 2px 0 6px; }
-.landing p { margin: 0 0 8px; }
-.landing-lede { font-size: 16px; color: var(--ink-2); max-width: 40em; }
-.landing-card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 20px 22px; }
-.landing-yours, .landing-start { display: flex; align-items: center; justify-content: space-between; gap: 16px 28px; flex-wrap: wrap; }
-.landing-yours > div:first-child, .landing-start > div:first-child { flex: 1 1 320px; }
-.landing-yours { border-left: 4px solid var(--accent); }
-.landing-start { background: var(--tan); border-color: var(--line); }
-.landing-actions { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; }
-.landing button.big { padding: 10px 20px; font-size: 15px; font-weight: 600; }
-.landing-section { margin: 36px 0; }
-.landing-section > .hint { margin-bottom: 14px; }
-.example-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 12px; }
-.landing-card.example { display: flex; flex-direction: column; transition: border-color 0.12s, box-shadow 0.12s; }
-.landing-card.example:hover { border-color: var(--edge); box-shadow: 0 6px 18px rgba(34,35,38,0.08); }
+/* Landing page (UI-LAND-001): a visual portal. One-line hero, three big cards, three tiles. */
+.landing { position: relative; z-index: 0; max-width: 1040px; margin: 0 auto; padding: 40px 4px 48px; }
+.landing-bg { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -1; pointer-events: none; }
+.landing-hero { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 28px; }
+.landing h1 { font-family: var(--title-font); font-size: 34px; line-height: 1.15; letter-spacing: -0.015em; margin: 0 0 10px; }
+.landing h2 { font-size: 18px; margin: 0; }
+.landing p { margin: 0; }
+.landing-lede { font-size: 16px; color: var(--quiet); }
+.portal-grid { display: grid; grid-template-columns: 0.8fr 1fr 1fr; gap: 16px; }
+.portal-card { display: flex; flex-direction: column; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 22px; text-align: left; color: var(--ink); }
+.portal-yours { background: #12243D; border-color: #12243D; color: #FFFFFF; }
+.portal-yours p { color: #C9D2DE; overflow-wrap: anywhere; }
+.portal-yours strong, .landing .portal-yours h2 { color: #FFFFFF; }
+.portal-actions { margin-top: auto; padding-top: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.portal-yours button.big { background: #FFFFFF; color: #12243D; border-color: #FFFFFF; padding: 10px 20px; font-size: 15px; font-weight: 600; }
+.portal-yours button.link { color: #CFE3E1; }
+.portal-icon { display: inline-flex; width: 44px; height: 44px; align-items: center; justify-content: center; border-radius: 10px; background: rgba(255,255,255,0.12); }
+.portal-icon.small { width: 36px; height: 36px; border-radius: 8px; background: var(--accent-tint); color: var(--accent); flex: none; }
+.portal-icon.tiny { width: auto; height: auto; background: none; vertical-align: -6px; margin-right: 6px; }
+.portal-icon.tiny svg { width: 18px; height: 18px; }
+button.portal-example { padding: 0; overflow: hidden; gap: 0; cursor: pointer; transition: border-color 0.12s, box-shadow 0.12s, transform 0.12s; }
+button.portal-example:hover:not(:disabled) { border-color: var(--edge); box-shadow: 0 8px 22px rgba(34,35,38,0.10); transform: translateY(-2px); }
+.portal-art { display: block; height: 120px; }
+.portal-art svg { display: block; width: 100%; height: 100%; }
+.portal-body { display: flex; flex-direction: column; gap: 6px; padding: 16px 20px 18px; flex: 1; }
 .example-kind { align-self: flex-start; padding: 2px 10px; border-radius: 12px; background: var(--accent-tint); color: var(--accent); font-size: 12px; font-weight: 600; }
-.landing-card.example ul { margin: 4px 0 16px; padding-left: 18px; color: var(--ink-2); font-size: 13px; }
-.landing-card.example li { margin: 2px 0; }
-.landing-card.example button { margin-top: auto; align-self: flex-start; }
-.landing .hint button.link { padding: 0; }
-.landing-privacy { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--soft); color: var(--quiet); font-size: 13px; }
+.portal-name { font-family: var(--title-font); font-size: 19px; font-weight: 600; }
+.portal-stats { display: flex; gap: 18px; margin: 6px 0 10px; color: var(--quiet); font-size: 12px; }
+.portal-stats span { display: flex; flex-direction: column; }
+.portal-stats b { font-family: var(--title-font); font-size: 22px; color: #12243D; line-height: 1.1; }
+.portal-go { margin-top: auto; color: var(--accent); font-weight: 600; }
+.portal-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; }
+.portal-tile { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 10px; border-color: var(--line); font-weight: 500; text-align: left; }
+.portal-tile:hover:not(:disabled) { border-color: var(--accent); }
+.landing .landing-privacy { margin-top: 32px; color: var(--quiet); font-size: 13px; text-align: center; }
+.about-steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; counter-reset: none; }
+.about-steps li { position: relative; gap: 6px; padding: 18px; }
+.about-steps li b { font-family: var(--title-font); font-size: 16px; }
+.about-steps li > span:last-child { color: var(--quiet); font-size: 13px; }
+.about-num { position: absolute; top: 14px; right: 16px; font-family: var(--title-font); font-size: 28px; font-weight: 600; color: var(--soft); }
+.about-steps li:not(:last-child)::after { content: "→"; position: absolute; right: -12px; top: 50%; transform: translateY(-50%); color: var(--accent); font-weight: 600; z-index: 1; }
+.about-principles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 28px; }
+.about-principles > div { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: center; }
+.about-principles .portal-icon { grid-row: span 2; }
+.about-principles span:last-child { color: var(--quiet); font-size: 13px; }
+.about-actions { display: flex; gap: 12px; margin-top: 32px; }
+.about-actions button.big { padding: 10px 20px; font-size: 15px; font-weight: 600; }
+@media (max-width: 899px) {
+  .about-steps { grid-template-columns: 1fr 1fr; }
+  .about-steps li::after { display: none; }
+  .portal-grid { grid-template-columns: 1fr 1fr; }
+  .portal-yours { grid-column: 1 / -1; }
+}
 @media (max-width: 699px) {
-  .landing { padding: 24px 0 32px; }
-  .landing h1 { font-size: 24px; }
+  .landing { padding: 20px 0 32px; }
+  .landing-hero { margin-bottom: 20px; }
+  .landing h1 { font-size: 26px; }
   .landing-lede { font-size: 15px; }
-  .example-grid { grid-template-columns: 1fr; }
-  .landing-actions { width: 100%; }
-  .landing-actions button:not(.link) { flex: 1 1 auto; min-height: 44px; }
-  .landing-card.example button { align-self: stretch; min-height: 44px; }
+  .portal-grid, .portal-tiles { grid-template-columns: 1fr; }
+  .portal-actions button.big { align-self: stretch; min-height: 44px; }
+  .portal-tile { min-height: 44px; }
+  .about-steps, .about-principles { grid-template-columns: 1fr; }
+  .about-actions { flex-direction: column; }
+  .about-actions button { min-height: 44px; }
 }
 
 /* Story tabs (UI-STORY-001 to 004): version bar and Guided / Explore switch, step chips, the step's question, Back and Next. */
@@ -253,7 +294,7 @@ button.brand { border: none; background: none; padding: 0; font-size: 16px; }
 .tab .count { font-size: 11px; color: var(--quiet); font-weight: 400; }
 @media (max-width: 700px) {
   .steps { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .story-next { position: sticky; bottom: 0; background: var(--bg); padding: 8px 0; }
+  .story-next { position: sticky; bottom: 24px; background: var(--bg); padding: 8px 0; }
   .story-next button.primary { min-height: 44px; }
 }
 

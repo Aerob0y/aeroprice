@@ -19,7 +19,7 @@ import { OverviewPage, StoryPage, topicNumber, type StoryContext } from "./compo
 import { versionedDatasets } from "../graphing/bridge.js";
 import { BUNDLED_AIRPORTS, bundledAppState, bundledResults, southlakeAppState, southlakeCsvUrls, templateXlsxUrl } from "./southlake.js";
 import { exploreDatasets, isDecision, parseStoryTab, storyTab, topicOf, TOPICS, upgradeTab, type TopicId } from "./story.js";
-import { fileMenuItems, LANDING_EXAMPLES, LANDING_TEST_AIRPORT, landingOffer, openingTab, opensOnLanding, type FileAction } from "./fileMenu.js";
+import { fileMenuItems, showsFileMenu, LANDING_EXAMPLES, ABOUT_STEPS, ABOUT_PRINCIPLES, landingOffer, openingTab, opensOnLanding, statusLine, type FileAction } from "./fileMenu.js";
 import type { BundledAirport } from "./southlake.js";
 import { useEngine } from "./useEngine.js";
 import { DemandContext, demandable, isOnDemand, slowestSteps } from "./demand.js";
@@ -32,7 +32,7 @@ import { browserStore, canReload, pickWithHandles, recentLabel, recentRecord, re
 
 export const ENGINE_VERSION = "0.3.0";
 
-type Tab = "start" | "data" | "overview" | "flow" | `st:${string}` | `ds:${string}` | "keycharts" | "whatif" | "settings" | "audit";
+type Tab = "start" | "about" | "data" | "overview" | "flow" | `st:${string}` | `ds:${string}` | "keycharts" | "whatif" | "settings" | "audit";
 
 export function App() {
   // The page address holds the tab and the chart shown on it (GRA-OPT-003), so a link or a reload opens it as it was.
@@ -45,7 +45,7 @@ export function App() {
   const [tab, setTab] = useState<Tab>(() => {
     const t = address.tab ? upgradeTab(address.tab) : null;
     if (t && parseStoryTab(t)) { const p = parseStoryTab(t)!; return storyTab(p.topic, p.step); }
-    return t && /^(start|data|overview|flow|keycharts|whatif|settings|audit|ds:.+)$/.test(t) ? (t as Tab) : "start";
+    return t && /^(start|about|data|overview|flow|keycharts|whatif|settings|audit|ds:.+)$/.test(t) ? (t as Tab) : "start";
   });
   const [selected, setSelected] = useState<string | null>(null);
   const [specs, setSpecs] = useState<Record<string, ChartSpec>>(() => (address.spec && address.tab === `ds:${address.spec.node}` ? { [address.spec.node]: address.spec } : {}));
@@ -53,6 +53,12 @@ export function App() {
   useEffect(() => {
     if (typeof window !== "undefined" && typeof window.history?.replaceState === "function") window.history.replaceState(null, "", toAddress(tab, shownSpec));
   }, [tab, shownSpec]);
+  // When the section tabs don't fit the top bar they scroll sideways; keep the open one in view (UI-HEAD-001).
+  const tabsRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const active = tabsRef.current?.querySelector<HTMLElement>(".tab.active");
+    active?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [tab, loaded]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [dialog, setDialog] = useState<"save" | "open" | "templates" | null>(null);
@@ -182,16 +188,11 @@ export function App() {
 
   return (
     <div className="app">
+      {/* One bar on top (UI-HEAD-001): name, File, every section, Undo. The model's name and status sit at the bottom. */}
       <header className="topbar">
         <button className="brand" title="Home" onClick={() => setTab("start")}>aeroprice</button>
-        <FileMenu loaded={loaded} onAction={fileAction} />
-        {loaded && <span className="model-name">{state.name}</span>}
-        {loaded && <span className={busy ? "status busy" : "status"}>{busy ? "Calculating…" : result ? `Up to date · ${result.ms.toFixed(0)} ms` : ""}</span>}
-        <span className="spacer" />
-        {loaded && <button disabled={history.length < 2} onClick={() => setHistory((h) => h.slice(0, -1))}>Undo</button>}
-      </header>
-      {loaded && <nav className="tabs" aria-label="Sections">
-        <div className="tab-row">
+        {showsFileMenu(tab === "start" || tab === "about" || !loaded) && <FileMenu loaded={loaded} onAction={fileAction} />}
+        {loaded && <nav className="tabs" aria-label="Sections" ref={tabsRef}>
           <TabButton tab="overview" cur={tab} set={open}>Overview</TabButton>
           <TabButton tab="flow" cur={tab} set={open}>How it works</TabButton>
           {TOPICS.map((t) => (
@@ -201,19 +202,22 @@ export function App() {
           ))}
           <TabButton tab="keycharts" cur={tab} set={open}>Key charts ({state.charts.length})</TabButton>
           <TabButton tab="whatif" cur={tab} set={open}>What-if</TabButton>
-          <span className="spacer" />
+          <span className="tab-gap" />
           <TabButton tab="data" cur={tab} set={open}>Data</TabButton>
           <TabButton tab="settings" cur={tab} set={open}>Settings</TabButton>
           <TabButton tab="audit" cur={tab} set={open}>Audit</TabButton>
-        </div>
-      </nav>}
+        </nav>}
+        {!loaded && <span className="spacer" />}
+        {loaded && <button className="undo" disabled={history.length < 2} onClick={() => setHistory((h) => h.slice(0, -1))}>Undo</button>}
+      </header>
       {error && <div className="issue error banner" onClick={() => setError(null)}>{error}</div>}
       {notice && <div className="issue warning banner" onClick={() => setNotice(null)}>{notice}</div>}
       {loaded && result?.error && <div className="issue error banner">Engine: {result.error}</div>}
       {loaded && result && Object.entries(result.report.errors).map(([n, m]) => <div key={n} className="issue error banner">{nodeTitle(n)}: {m}</div>)}
       {loaded && result && Object.entries(result.report.warnings ?? {}).flatMap(([n, ws]) => ws.map((w, i) => <div key={`${n}-${i}`} className="issue warning banner">{nodeTitle(n)}: {w}</div>))}
       <main><DemandContext.Provider value={demand}>
-        {(tab === "start" || !loaded) && <Landing onAction={fileAction} onOpen={(f) => { setOpenFile(f); setDialog("open"); }} />}
+        {(tab === "start" || (!loaded && tab !== "about")) && <Landing onAction={fileAction} onOpen={(f) => { setOpenFile(f); setDialog("open"); }} onAbout={() => setTab("about")} />}
+        {tab === "about" && <About onAction={fileAction} onHome={() => setTab("start")} />}
         {tab === "data" && <DataTab state={state} status={status} apply={apply} selected={selected} onSelect={setSelected} />}
         {tab === "flow" && <FlowGuide go={(t) => open(t as Tab)} title={nodeTitle} has={(n) => n in results} />}
         {tab === "overview" && <OverviewPage ctx={ctx} go={(t) => open(t as Tab)} bar={bar} />}
@@ -246,6 +250,10 @@ export function App() {
         {tab === "settings" && <SettingsTab state={state} apply={apply} />}
         {tab === "audit" && <AuditTab state={state} result={result} />}
       </DemandContext.Provider></main>
+      {loaded && <footer className="statusbar" aria-live="polite">
+        <span className="model-name" title={state.name}>{state.name}</span>
+        <span className={busy ? "status busy" : "status"}>{statusLine(busy, result?.ms)}</span>
+      </footer>}
       {dialog === "save" && <SaveDialog state={state} onClose={() => setDialog(null)} />}
       {dialog === "open" && <OpenDialog initialFile={openFile} onClose={() => { setDialog(null); setOpenFile(null); }} onLoad={(s, note) => { setDialog(null); setOpenFile(null); load(s, openingTab("open"), note); }} />}
       {dialog === "templates" && <TemplatesDialog onClose={() => setDialog(null)} />}
@@ -281,17 +289,17 @@ function FileMenu(props: { loaded: boolean; onAction: (a: FileAction) => void })
 }
 
 /**
- * The landing page (UI-003, UI-LAND-001), in three parts. Your model: open the last saved model again (UI-LAST-001) or
- * any saved one. Example airports: one card each, plus the small test airport. Start your own: templates or an empty
- * model. Each choice is the same action as its File menu item.
+ * The landing page (UI-003, UI-LAND-001), a visual portal: a one-line introduction, then
+ * three cards (Your model, opening the last saved model again (UI-LAST-001), and the two example airports with a
+ * picture and three figures each), then tiles for templates, an empty model and the small test airport. Each choice is
+ * the same action as its File menu item.
  */
-function Landing(props: { onAction: (a: FileAction) => void; onOpen: (f: File | null) => void }) {
+function Landing(props: { onAction: (a: FileAction) => void; onOpen: (f: File | null) => void; onAbout: () => void }) {
   const [last, setLast] = useState<RecentFiles | undefined>();
   const [checked, setChecked] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => { void browserStore.get("aero").then((r) => { setLast(r); setChecked(true); }); }, []);
   const offer = landingOffer(last);
-  const test = BUNDLED_AIRPORTS.find((a) => a.id === LANDING_TEST_AIRPORT)!;
   async function openLast() {
     setErr(null);
     if (offer.kind !== "last" || !offer.reload) { props.onOpen(null); return; }
@@ -301,64 +309,165 @@ function Landing(props: { onAction: (a: FileAction) => void; onOpen: (f: File | 
       setErr(e instanceof Error ? e.message : String(e));
     }
   }
+  const tiles: { label: string; icon: keyof typeof ICONS; run: () => void }[] = [
+    { label: "Download templates", icon: "download", run: () => props.onAction({ kind: "templates" }) },
+    { label: "Start an empty model", icon: "plus", run: () => props.onAction({ kind: "new" }) },
+    { label: "About aeroprice", icon: "info", run: props.onAbout },
+  ];
   return (
     <div className="landing">
+      <LandingBackground />
       <header className="landing-hero">
-        <p className="landing-eyebrow">Airport aeronautical pricing</p>
-        <h1>Build the revenue requirement, set the charges, compare the options.</h1>
-        <p className="landing-lede">aeroprice works through the building-block method from assets and traffic to the price of each charge, and shows every step as a chart. It runs entirely in your browser.</p>
+        <div>
+          <h1>Airport pricing, from assets to charges.</h1>
+          <p className="landing-lede">Every step is a chart. Compare pricing options side by side.</p>
+        </div>
       </header>
 
-      <section className="landing-card landing-yours" aria-labelledby="landing-yours">
-        <div>
+      <div className="portal-grid">
+        <section className="portal-card portal-yours" aria-labelledby="landing-yours">
+          <span className="portal-icon">{ICONS.folder}</span>
           <h2 id="landing-yours">Your model</h2>
-          {checked && offer.kind === "last"
-            ? <p>Pick up where you left off with <strong>{offer.label}</strong>.{!offer.reload && " This browser can't reopen files by itself, so you'll pick it again."}</p>
-            : <p>Open a model you saved as an .aero file. You'll need its password.</p>}
+          <p>{checked && offer.kind === "last" ? <strong>{offer.label}</strong> : "A saved .aero file and its password."}</p>
           {err && <div className="issue error">{err}</div>}
-        </div>
-        <div className="landing-actions">
-          {checked && offer.kind === "last" ? (
-            <>
-              <button className="primary big" onClick={() => void openLast()}>Open {offer.label}</button>
-              <button className="link" onClick={() => props.onOpen(null)}>Open a different model…</button>
-            </>
-          ) : (
-            <button className="primary big" onClick={() => props.onOpen(null)}>Open saved model…</button>
-          )}
-        </div>
-      </section>
+          <div className="portal-actions">
+            {checked && offer.kind === "last" ? (
+              <>
+                <button className="big" onClick={() => void openLast()}>Open</button>
+                <button className="link" onClick={() => props.onOpen(null)}>Another model…</button>
+              </>
+            ) : (
+              <button className="big" onClick={() => props.onOpen(null)}>Open saved model…</button>
+            )}
+          </div>
+        </section>
 
-      <section className="landing-section" aria-labelledby="landing-examples">
-        <h2 id="landing-examples">New here? Explore an example airport</h2>
-        <p className="hint">Fictional airports with a full set of data, ready to look around. Nothing you change is kept unless you save it.</p>
-        <div className="example-grid">
-          {LANDING_EXAMPLES.map((e) => (
-            <article key={e.id} className="landing-card example">
+        {LANDING_EXAMPLES.map((e) => (
+          <button key={e.id} className="portal-card portal-example" onClick={() => props.onAction({ kind: "demo", id: e.id })} aria-label={`Open ${e.name}, ${e.kind.toLowerCase()} example`}>
+            <span className="portal-art">{e.id === "ridgeway" ? <AlpineArt /> : <HubArt />}</span>
+            <span className="portal-body">
               <span className="example-kind">{e.kind}</span>
-              <h3>{e.name}</h3>
-              <p>{e.about}</p>
-              <ul>{e.facts.map((f) => <li key={f}>{f}</li>)}</ul>
-              <button className="primary" onClick={() => props.onAction({ kind: "demo", id: e.id })}>Open {e.name}</button>
-            </article>
-          ))}
-        </div>
-        <p className="hint">Want something smaller? <button className="link" onClick={() => props.onAction({ kind: "demo", id: test.id })}>Open {test.name.replace(/ \(.*\)$/, "")}</button>, a small test airport with a handful of assets.</p>
-      </section>
+              <span className="portal-name">{e.name}</span>
+              <span className="portal-stats">
+                {e.stats.map((s) => <span key={s.label}><b>{s.value}</b>{s.label}</span>)}
+              </span>
+              <span className="portal-go">Explore <span aria-hidden="true">→</span></span>
+            </span>
+          </button>
+        ))}
+      </div>
 
-      <section className="landing-card landing-start" aria-labelledby="landing-start">
-        <div>
-          <h2 id="landing-start">Start your own</h2>
-          <p>Download the templates, replace the rows with your airport's data, then add the files on the Data tab of an empty model.</p>
-        </div>
-        <div className="landing-actions">
-          <button onClick={() => props.onAction({ kind: "templates" })}>Download templates</button>
-          <button onClick={() => props.onAction({ kind: "new" })}>Start an empty model</button>
-        </div>
-      </section>
+      <div className="portal-tiles" aria-label="Start your own">
+        {tiles.map((t) => (
+          <button key={t.label} className="portal-tile" onClick={t.run}><span className="portal-icon small">{ICONS[t.icon]}</span>{t.label}</button>
+        ))}
+      </div>
 
-      <p className="landing-privacy">Your data stays on this computer. Files are read and calculated in this browser and nothing is uploaded. Saved models are encrypted with your password, which cannot be recovered if lost.</p>
+      <p className="landing-privacy"><span className="portal-icon tiny">{ICONS.lock}</span>Runs in your browser. Nothing is uploaded; saved models are encrypted.</p>
     </div>
+  );
+}
+
+/** Line icons for the landing page, drawn in the text colour. */
+const ICON_PROPS = { width: 24, height: 24, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+const ICONS = {
+  folder: <svg {...ICON_PROPS}><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><path d="M12 11v5M9.5 13.5 12 11l2.5 2.5" /></svg>,
+  download: <svg {...ICON_PROPS}><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14" /></svg>,
+  plus: <svg {...ICON_PROPS}><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M12 8.5v7M8.5 12h7" /></svg>,
+  plane: <svg {...ICON_PROPS}><path d="M10.5 20 12 15l6 1.5 1-1.5-6.5-4L13 5.5a1.5 1.5 0 0 0-3 0l.5 5.5L4 15l1 1.5L11 15" /></svg>,
+  info: <svg {...ICON_PROPS}><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5M12 7.6v.1" /></svg>,
+  chart: <svg {...ICON_PROPS}><path d="M4 19h16M7 16v-5M11 16V8M15 16v-3M19 16V6" /></svg>,
+  layers: <svg {...ICON_PROPS}><path d="M12 4 3 9l9 5 9-5zM3 14l9 5 9-5" /></svg>,
+  tag: <svg {...ICON_PROPS}><path d="M4 12V5a1 1 0 0 1 1-1h7l8 8-8 8z" /><circle cx="8.5" cy="8.5" r="1.3" /></svg>,
+  compare: <svg {...ICON_PROPS}><path d="M8 4v16M16 4v16M4 8h8M12 16h8" /></svg>,
+  repeat: <svg {...ICON_PROPS}><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4" /></svg>,
+  lock: <svg {...ICON_PROPS}><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>,
+};
+
+/**
+ * The About page (UI-ABOUT-001): what aeroprice does as four picture steps, why it can be trusted as three tiles, and
+ * the way back to the landing page or into an example. Few words, like the landing page.
+ */
+const ABOUT_STEP_ICONS: (keyof typeof ICONS)[] = ["layers", "chart", "tag", "compare"];
+const ABOUT_PRINCIPLE_ICONS: (keyof typeof ICONS)[] = ["lock", "repeat", "compare"];
+
+function About(props: { onAction: (a: FileAction) => void; onHome: () => void }) {
+  return (
+    <div className="landing about">
+      <LandingBackground />
+      <header className="landing-hero">
+        <div>
+          <h1>About aeroprice</h1>
+          <p className="landing-lede">Aeronautical pricing for airports, using the building-block method.</p>
+        </div>
+      </header>
+      <ol className="about-steps">
+        {ABOUT_STEPS.map((s, i) => (
+          <li key={s.title} className="portal-card">
+            <span className="portal-icon small">{ICONS[ABOUT_STEP_ICONS[i]!]}</span>
+            <span className="about-num">{i + 1}</span>
+            <b>{s.title}</b>
+            <span>{s.note}</span>
+          </li>
+        ))}
+      </ol>
+      <div className="about-principles">
+        {ABOUT_PRINCIPLES.map((p, i) => (
+          <div key={p.title}><span className="portal-icon small">{ICONS[ABOUT_PRINCIPLE_ICONS[i]!]}</span><b>{p.title}</b><span>{p.note}</span></div>
+        ))}
+      </div>
+      <div className="about-actions">
+        <button className="primary big" onClick={() => props.onAction({ kind: "demo", id: LANDING_EXAMPLES[0]!.id })}>Try {LANDING_EXAMPLES[0]!.name}</button>
+        <button onClick={props.onHome}>Back to start</button>
+      </div>
+    </div>
+  );
+}
+
+/** A light line drawing behind the landing page: flight paths arcing between airports over soft contour lines. Decorative. */
+function LandingBackground() {
+  const contours = [0, 1, 2, 3, 4, 5].map((i) => `M-40 ${640 + i * 34} C 260 ${560 + i * 30}, 520 ${700 + i * 26}, 820 ${600 + i * 30} S 1300 ${520 + i * 34}, 1640 ${620 + i * 30}`);
+  const routes: [number, number, number, number, number][] = [
+    [120, 520, 760, 300, -180], [760, 300, 1420, 420, -140], [220, 180, 760, 300, -90], [760, 300, 1180, 760, 160], [1180, 760, 1500, 160, -260],
+  ];
+  return (
+    <svg className="landing-bg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <g fill="none" stroke="#0E6B6B" strokeWidth="1.2" opacity="0.10">{contours.map((d) => <path key={d} d={d} />)}</g>
+      <g fill="none" stroke="#12243D" strokeWidth="1.4" strokeDasharray="2 7" strokeLinecap="round" opacity="0.16">
+        {routes.map(([x1, y1, x2, y2, lift]) => <path key={`${x1}-${x2}`} d={`M${x1} ${y1} Q ${(x1 + x2) / 2} ${(y1 + y2) / 2 + lift} ${x2} ${y2}`} />)}
+      </g>
+      <g fill="#0E6B6B" opacity="0.18">
+        {[[120, 520], [760, 300], [1420, 420], [220, 180], [1180, 760], [1500, 160]].map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r="5" />)}
+      </g>
+    </svg>
+  );
+}
+
+/** Ridgeway Alpine's card picture: mountains and a jet climbing out. Decorative. */
+function AlpineArt() {
+  return (
+    <svg viewBox="0 0 320 120" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <rect width="320" height="120" fill="#CFE3E1" />
+      <path d="M0 120 L70 38 L104 70 L150 20 L206 84 L238 54 L320 118 V120Z" fill="#0E6B6B" opacity="0.55" />
+      <path d="M150 20 L166 38 L156 36 L146 44 L138 34Z M70 38 L82 52 L72 50 L62 56Z" fill="#FFFFFF" opacity="0.9" />
+      <path d="M0 120 L48 82 L96 108 L150 70 L214 112 L270 88 L320 110 V120Z" fill="#12243D" />
+      <g transform="translate(228 30) rotate(-14)" fill="#12243D"><path d="M0 4 L34 0 L40 3 L34 6 L0 6Z" /><path d="M17 4 L9 -9 L14 -9 L28 4Z" /><path d="M2 4 L-2 -3 L3 -3 L7 4Z" /></g>
+    </svg>
+  );
+}
+
+/** Port Calder's card picture: terminals, a control tower and a widebody on approach. Decorative. */
+function HubArt() {
+  return (
+    <svg viewBox="0 0 320 120" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <rect width="320" height="120" fill="#F6F0E6" />
+      <rect x="0" y="104" width="320" height="16" fill="#12243D" />
+      <path d="M20 104 V84 Q70 66 120 84 V104Z M130 104 V78 Q190 58 250 78 V104Z M286 104 V90 Q300 84 314 90 V104Z" fill="#0E6B6B" />
+      <rect x="270" y="44" width="8" height="60" fill="#12243D" />
+      <path d="M262 34 H286 L282 46 H266Z" fill="#12243D" />
+      <path d="M0 112 H320" stroke="#F6F0E6" strokeWidth="1.5" strokeDasharray="10 8" />
+      <g transform="translate(60 28) rotate(8)" fill="#12243D"><path d="M0 5 L52 0 L60 4 L52 8 L0 8Z" /><path d="M24 5 L14 -11 L20 -11 L38 5Z M24 7 L14 23 L20 23 L38 7Z" /><path d="M2 5 L-3 -4 L3 -4 L8 5Z" /></g>
+    </svg>
   );
 }
 

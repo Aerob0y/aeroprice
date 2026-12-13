@@ -94,6 +94,28 @@ export function seriesStyles(data: ChartData, type: "bar" | "stacked" | "line" |
 
 type ChartType = "bar" | "stacked" | "line" | "area";
 
+/** The gap between bars: 20% of each category's width (GRA-026). */
+export const BAR_GAP = "20%";
+
+/**
+ * Stacked bars with the largest series at the bottom (GRA-025): series are ordered by their total across the chart
+ * in the chosen version (every version when none is chosen), largest first, so ECharts stacks them largest to
+ * smallest; every version of a series stays together, and "Other" stays last. Other chart types keep their order.
+ */
+export function largestFirst(data: ChartData, type: ChartType): ChartData {
+  if (type !== "stacked") return data;
+  const primary = data.versions?.primary;
+  const size = new Map<string, number>();
+  for (const s of data.series) {
+    if (primary !== undefined && s.version !== undefined && s.version !== primary) continue;
+    const t = s.values.reduce((a, v) => a + (v === null || v === undefined ? 0 : Number(v)), 0);
+    size.set(groupOf(s), (size.get(groupOf(s)) ?? 0) + t);
+  }
+  const rank = (s: ChartData["series"][number]) => (isOther(groupOf(s)) ? -Infinity : (size.get(groupOf(s)) ?? -Infinity));
+  const series = data.series.map((s, i) => ({ s, i })).sort((a, b) => rank(b.s) - rank(a.s) || a.i - b.i).map(({ s }) => s);
+  return { ...data, series };
+}
+
 /**
  * The axis scale for chart data, chosen from the largest value the axis must reach (the largest stack when the chart
  * stacks) and the smallest non-zero value (so no rate shows as 0.0%).
@@ -124,7 +146,7 @@ export function chartScale(data: ChartData, type: ChartType, unit: string | null
 /** A value in an axis scale, with thousands separators; a rate or share reads as a percentage ("28.0%"). */
 export function scaled(v: number, scale: AxisScale): string {
   if (scale.label === "%") return `${(v * scale.factor).toLocaleString("en-NZ", { minimumFractionDigits: scale.decimals, maximumFractionDigits: scale.decimals })}%`;
-  return (v * scale.factor).toLocaleString("en-NZ", { maximumFractionDigits: scale.decimals });
+  return (v * scale.factor).toLocaleString("en-NZ", { minimumFractionDigits: scale.fixed ? scale.decimals : 0, maximumFractionDigits: scale.decimals });
 }
 
 /** A value with its unit, for tooltips: "$12.3m"-style scales keep the label after the number; % is already in it. */
@@ -202,7 +224,7 @@ export function chartOption(data: ChartData, type: ChartType, title: string, uni
       axisLabel: {
         color: INK.muted,
         formatter: (v: number) =>
-          scale.factor === 1 && Math.abs(v) >= 1e6 ? v.toLocaleString("en-NZ", { notation: "compact" }) : scaled(v, scale),
+          scale.factor === 1 && Math.abs(v) >= 1e6 ? v.toLocaleString("en-NZ", { notation: "compact" }) : scaled(v, { ...scale, fixed: false }),
       },
     },
     series: [...data.series.map((s, i) => {
@@ -229,7 +251,9 @@ export function chartOption(data: ChartData, type: ChartType, title: string, uni
         stack: stacked ? stack : undefined,
         areaStyle: type === "area" ? { opacity: secondary ? 0.25 : 0.85 } : undefined,
         data: values,
-        barMaxWidth: 36,
+        // A gap of 20% of each category's width between bars (and 20% of a bar between versions side by side).
+        barCategoryGap: BAR_GAP,
+        barGap: BAR_GAP,
         // A negative bar keeps its series' own fill (GRA-006): no inverse colour, same colour either side of zero.
         itemStyle: isLine
           ? { color: colour }
@@ -337,7 +361,7 @@ export function Chart(props: {
   useEffect(() => {
     const c = chart.current;
     if (!c) return;
-    const data = props.fold === false ? props.data : foldOther(props.data);
+    const data = largestFirst(props.fold === false ? props.data : foldOther(props.data), props.type);
     shown.current = data;
     const base = chartOption(data, props.type, props.title, props.unit, !!pick.current, props.context);
     // A view adds its own marks (period lines, overlay lines, hatching) as the last step.
