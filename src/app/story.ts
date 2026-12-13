@@ -31,6 +31,7 @@ export type TopicId = "traffic" | "opex" | "capex" | "assets" | "allocation" | "
 /** A ready-made view from `components/Views.tsx`, drawn by name. */
 export type ViewName =
   | "trafficChange"
+  | "movements"
   | "opexByDivision"
   | "opexShare"
   | "opexPerPassenger"
@@ -62,7 +63,7 @@ export type ViewName =
   | "waccCalculator";
 
 /** A free chart builder (Explorer) chart, set up from a dataset's default chart. */
-export type PresetName = "passengersByMarket" | "forecastsCompared" | "movementsByMarket" | "movementsByAircraft" | "chargeVolumes" | "priceBuildUp" | "priceSmoothing";
+export type PresetName = "passengersByMarket" | "forecastsCompared" | "movementsByAircraft" | "chargeVolumes" | "priceBuildUp" | "priceSmoothing";
 
 /** A decision step (GRA-DEC-001): the options for one pricing choice side by side, badged "Decision". */
 export type StepChart = { kind: "view"; name: ViewName } | { kind: "preset"; preset: PresetName } | { kind: "decision"; decision: DecisionId } | { kind: "summary" };
@@ -103,7 +104,7 @@ export const TOPICS: readonly Topic[] = [
       { short: "Passenger forecast", question: "What are passenger numbers forecast to be?", chart: preset("passengersByMarket") },
       { short: "Other forecasts", question: "How does this forecast compare with the others?", chart: preset("forecastsCompared") },
       { short: "Change by market", question: "Where does it differ from the compared-with version?", chart: view("trafficChange") },
-      { short: "Movements", question: "How are aircraft movements changing?", chart: preset("movementsByMarket") },
+      { short: "Movements", question: "How are aircraft movements changing?", chart: view("movements") },
       { short: "Aircraft types", question: "What aircraft are being used?", chart: preset("movementsByAircraft") },
       { short: "Charge volumes", question: "What volumes are the charges set on?", chart: preset("chargeVolumes") },
     ],
@@ -269,7 +270,6 @@ export function upgradeTab(tab: string): string {
 export const PRESET_NODE: Record<PresetName, string> = {
   passengersByMarket: "input:traffic",
   forecastsCompared: "input:traffic",
-  movementsByMarket: "input:traffic",
   movementsByAircraft: "input:traffic",
   chargeVolumes: "charge_volumes",
   priceBuildUp: "price_build_up",
@@ -289,8 +289,6 @@ export function presetSpec(name: PresetName, base: ChartSpec, pick: { version: s
   switch (name) {
     case "passengersByMarket":
       return traffic("Passengers", "Market");
-    case "movementsByMarket":
-      return traffic("Movements", "Market");
     case "movementsByAircraft":
       return traffic("Movements", "Aircraft");
     case "forecastsCompared": {
