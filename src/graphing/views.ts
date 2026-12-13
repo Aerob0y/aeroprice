@@ -192,6 +192,29 @@ export function opexPerPassengerData(table: Table, version: string): ChartData {
   );
 }
 
+export const PAX_PER_MOVEMENT = "Passengers per movement";
+
+/**
+ * Traffic "Movements" step: the chosen version's movements by FY stacked by market, with passengers per movement
+ * (all passengers over all movements in the year, exact) as a line, and the baseline's as a second line when one is
+ * chosen. A year with no movements has no value on the line.
+ */
+export function movementsData(table: Table, pick: VersionPick): ChartData {
+  const bars = aggregate(table, spec({ title: "Movements", node: table.name, measure: "Movements", x: "FY", series: "Market", type: "stacked", filters: { Version: [pick.version] } }));
+  const perMovement = (version: string) => {
+    const one = (measure: string) => aggregate(table, spec({ title: measure, node: table.name, measure, x: "FY", series: null, filters: { Version: [version] } }));
+    const pax = one("Passengers"), moves = one("Movements");
+    const at = (d: ChartData, c: string) => d.series[0]?.values[d.categories.indexOf(c)] ?? null;
+    return bars.categories.map((c) => {
+      const p = at(pax, c), m = at(moves, c);
+      return p === null || m === null || new Decimal(m).isZero() ? null : new Decimal(p).div(m).toString();
+    });
+  };
+  const lines = [{ name: PAX_PER_MOVEMENT, values: perMovement(pick.version) }];
+  if (pick.baseline && pick.baseline !== pick.version) lines.push({ name: `${PAX_PER_MOVEMENT} (${pick.baseline})`, values: perMovement(pick.baseline) });
+  return { ...bars, series: [...bars.series, ...lines] };
+}
+
 /** C12: the default size, in the table's money unit ($000), from which a project is drawn on its own. */
 export const MAJOR_PROJECT = "5000";
 const CALL_OUT = "Call out";
