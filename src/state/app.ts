@@ -36,6 +36,7 @@ export const Edit = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("setScenario"), version: z.string().min(1), scenario: Scenario }),
   z.object({ kind: z.literal("saveChart"), chart: ChartSpec }),
   z.object({ kind: z.literal("removeChart"), id: z.string() }),
+  z.object({ kind: z.literal("setReason"), key: z.string().min(1).max(300), text: z.string().max(2000) }),
 ]);
 export type Edit = z.infer<typeof Edit>;
 
@@ -49,6 +50,8 @@ export const AppState = z.object({
   scenarios: z.record(z.string(), Scenario).default({}),
   charts: z.array(ChartSpec),
   log: z.array(LogEntry),
+  /** The airport's reasons on judgement settings (UI-REASON-001), by key (`src/app/reasons.ts`); older files have none. */
+  reasons: z.record(z.string(), z.string()).optional(),
 });
 export type AppState = z.infer<typeof AppState>;
 
@@ -125,6 +128,14 @@ export function applyEdit(state: AppState, edit: Edit, at: string): AppState {
     case "removeChart":
       next.charts = next.charts.filter((c) => c.id !== e.id);
       break;
+    case "setReason": {
+      const reasons = { ...(next.reasons ?? {}) };
+      if (e.text.trim()) reasons[e.key] = e.text.trim();
+      else delete reasons[e.key];
+      if (Object.keys(reasons).length) next.reasons = reasons;
+      else delete next.reasons;
+      break;
+    }
   }
   next.log.push({ at, edit: e });
   return next;

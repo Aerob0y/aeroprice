@@ -23,6 +23,7 @@ import { exploreDatasets, isDecision, parseStoryTab, storyTab, topicOf, TOPICS, 
 import { dataMenuItems, showsDataMenu, LANDING_EXAMPLES, ABOUT_STEPS, ABOUT_PRINCIPLES, landingOffer, openingTab, opensOnLanding, statusLine, type FileAction } from "./fileMenu.js";
 import type { BundledAirport } from "./southlake.js";
 import { useEngine } from "./useEngine.js";
+import { ReasonsContext } from "./reasons.js";
 import { DemandContext, demandable, isOnDemand, slowestSteps } from "./demand.js";
 import { pricingOf } from "./engineHost.js";
 import { saveWhatIfEdits } from "./capexWhatIf.js";
@@ -132,6 +133,8 @@ export function App() {
   const openTopic = (id: TopicId) => open(lastTab[id] ?? storyTab(id, 1));
   const { pick, bar } = useVersionBar(results, model.datasets.versions, state.name);
   const pricing = useMemo(() => pricingOf(model), [model]);
+  // Reasons on judgement settings (UI-REASON-001), kept in the save file, shown by story steps and the Checks step.
+  const reasonsCtx = useMemo(() => ({ reasons: state.reasons ?? {}, set: (key: string, text: string) => apply({ kind: "setReason", key, text }), allocators: model.datasets.allocators, editable: true }), [state.reasons, model.datasets.allocators]);
   const ctx: StoryContext = {
     results, pick, runMixes, versioned, yearEndMonth, sourceNote, cpi: result?.results[CPI_NODE],
     onExplore: (s) => { setSpecs((x) => ({ ...x, [s.node]: s })); open(`ds:${s.node}`); },
@@ -212,7 +215,7 @@ export function App() {
       {loaded && result?.error && <div className="issue error banner">Engine: {result.error}</div>}
       {loaded && result && Object.entries(result.report.errors).map(([n, m]) => <div key={n} className="issue error banner">{nodeTitle(n)}: {m}</div>)}
       {loaded && result && Object.entries(result.report.warnings ?? {}).flatMap(([n, ws]) => ws.map((w, i) => <div key={`${n}-${i}`} className="issue warning banner">{nodeTitle(n)}: {w}</div>))}
-      <main><DemandContext.Provider value={demand}>
+      <main><DemandContext.Provider value={demand}><ReasonsContext.Provider value={reasonsCtx}>
         {(tab === "start" || (!loaded && tab !== "about")) && <Landing onAction={fileAction} onOpen={(f) => { setOpenFile(f); setDialog("open"); }} onAbout={() => setTab("about")} />}
         {tab === "about" && <About onAction={fileAction} onHome={() => setTab("start")} />}
         {tab === "data" && <DataTab state={state} status={status} apply={apply} selected={selected} onSelect={setSelected} />}
@@ -246,7 +249,7 @@ export function App() {
         {tab === "whatif" && <Sandbox model={model} pick={pick} bar={bar} results={results} runMixes={runMixes} draft={sandbox} setDraft={setSandbox} />}
         {tab === "settings" && <SettingsTab state={state} apply={apply} />}
         {tab === "audit" && <AuditTab state={state} result={result} />}
-      </DemandContext.Provider></main>
+      </ReasonsContext.Provider></DemandContext.Provider></main>
       {loaded && <footer className="statusbar" aria-live="polite">
         <span className="model-name" title={state.name}>{state.name}</span>
         <span className={busy ? "status busy" : "status"}>{statusLine(busy, result?.ms)}</span>
@@ -672,6 +675,7 @@ function describe(e: Edit): string {
     case "setScenario": return `Set pricing scenario for ${e.version}`;
     case "saveChart": return `Saved chart "${e.chart.title}"`;
     case "removeChart": return `Removed a chart`;
+    case "setReason": return e.text.trim() ? `Gave a reason for ${e.key}` : `Took away the reason for ${e.key}`;
   }
 }
 

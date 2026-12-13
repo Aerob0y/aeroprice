@@ -14,6 +14,8 @@ import type { Table } from "../../contracts/table.js";
 import { aggregate, drillState, naturalSort, toCsv } from "../../graphing/aggregate.js";
 import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, pricesInYearSpec, yearEndMonthOf, type CapexTiming, capexMovedData, FALL, MOVED_THRESHOLD, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, assetClassSpec, assetClassTable, assetRollData, averagePriceSpec, buildingBlocksData, CASH_NET, cashFiguresCsv, cashFiguresData, revenueBilledSpec, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, capexProjectsData, capexTotalData, labelFits, largestProjectsData, MAJOR_PROJECT, distinctValues, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX_REAL, periodCallouts, periodStarts, pricedEndPoints, pricePathSpec, REQUIREMENT, type VersionPick } from "../../graphing/views.js";
 import { Chart, OTHER_COLOUR, SERIES_COLOURS } from "./Chart.js";
+import { JudgementReasons, ReasonNote } from "./Reasons.js";
+import { reasonKey } from "../reasons.js";
 import { BACKGROUND_GREYS, INK, SERIES } from "../theme.js";
 import type { RunMix, MixedRun } from "../../contracts/run.js";
 import { averagePriceMeasure, BRIDGE_FALL, BRIDGE_RISE, BRIDGE_TOTAL, bridgeData, bridgeRuns, CAPEX_EFFECT, capexPaxData, capexPaxRuns, chargePriceMeasure, PASSENGER_EFFECT } from "../../graphing/bridge.js";
@@ -1752,7 +1754,7 @@ function ComcomChecks({ results, pick, go }: { results: Results; pick: VersionPi
               {p.rows.map((r) => (
                 <tr key={r.check}>
                   <td><span className={`light ${r.light}`} aria-hidden="true" /> {LIGHT_WORD[r.light]}</td>
-                  <td><strong>{r.topic}</strong> <span className="badge">{r.check}</span>{r.why && <div className="why">{r.why}</div>}</td>
+                  <td><strong>{r.topic}</strong> <span className="badge">{r.check}</span>{r.why && <div className="why">{r.why}</div>}{r.light === "amber" && <ReasonNote k={reasonKey.check(pick.version, p.period, r.check)} label={r.topic} />}</td>
                   <td>{r.expects}</td>
                   <td>{r.uses}</td>
                   <td>{r.setBy.map((s) => <button key={s.label} className="link" disabled={!go} onClick={() => open(s.opens)}>{s.label}</button>)}</td>
@@ -1762,6 +1764,7 @@ function ComcomChecks({ results, pick, go }: { results: Results; pick: VersionPi
           </table>
         </div>
       ))}
+      <JudgementReasons version={pick.version} />
       <div className="row"><span className="spacer" /><button onClick={csv}>Export CSV</button></div>
     </section>
   );

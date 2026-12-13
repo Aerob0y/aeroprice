@@ -14,6 +14,8 @@ import { DecisionStep } from "./Decision.js";
 import { DecisionSummary } from "./DecisionSummary.js";
 import type { PricingOf } from "../../graphing/decisionSummary.js";
 import { StoryView, type SaveWhatIf } from "./Views.js";
+import { StepReasons } from "./Reasons.js";
+import { stepReasonKinds } from "../reasons.js";
 import type { UseWacc } from "./WaccCalculator.js";
 
 type Results = Readonly<Record<string, Table>>;
@@ -81,7 +83,7 @@ export function StoryPage(props: { topic: TopicId; step: number; ctx: StoryConte
   return (
     <div className="story">
       {props.nav}
-      <h2 className="story-question"><Glossed text={s.question} />{isDecision(s) && <span className="badge-decision">Decision</span>}</h2>
+      <h2 className="story-question"><Glossed text={s.question} />{isDecision(s) && <span className="badge-decision">Decision</span>}<StepReasons kinds={stepReasonKinds(props.topic, s.chart)} version={props.ctx.pick.version} /></h2>
       <StepChartView chart={s.chart} ctx={props.ctx} title={s.short} />
       <div className="row story-next">
         {back ? <button className="link" onClick={() => props.go(storyTab(back.topic, back.step))}>← {label(back)}</button> : <span />}
