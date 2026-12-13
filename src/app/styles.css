@@ -378,3 +378,8 @@ button.brand { border: none; background: none; padding: 0; font-size: 16px; }
 .summary-table .num { text-align: right; white-space: nowrap; }
 .summary-table .summary-total td { font-weight: 600; border-bottom: 1px solid var(--line, #ddd); }
 .summary-table tr:not(.differs) td:nth-child(3) { color: var(--ink-2); }
+
+/* Excel export dialog (UI-XLSX-001): the version tick list. */
+.tick-list { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin: 0 0 12px; display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow-y: auto; }
+.tick-list legend { font-weight: 600; color: var(--ink); padding: 0 4px; }
+.tick-list .row { gap: 12px; margin-top: 4px; }

@@ -12,6 +12,7 @@ export type FileAction =
   | { kind: "save" }
   | { kind: "demo"; id: BundledAirport }
   | { kind: "templates" }
+  | { kind: "excel" }
   | { kind: "go"; tab: "data" | "settings" | "audit" };
 
 export interface FileMenuItem {
@@ -23,7 +24,7 @@ export interface FileMenuItem {
 }
 
 /**
- * The Data menu on the top bar (UI-004), in the order shown: the file choices, then the Input data, Settings and Audit
+ * The Data menu on the top bar (UI-004), in the order shown: the file choices (with the Excel export, UI-XLSX-001), then the Input data, Settings and Audit
  * pages. Save and the pages need a model.
  */
 export function dataMenuItems(modelLoaded: boolean): FileMenuItem[] {
@@ -31,6 +32,7 @@ export function dataMenuItems(modelLoaded: boolean): FileMenuItem[] {
     { label: "New empty model", action: { kind: "new" }, group: "file" },
     { label: "Open saved model (.aero)…", action: { kind: "open" }, group: "file" },
     { label: "Save as .aero…", action: { kind: "save" }, group: "file", disabled: !modelLoaded },
+    { label: "Export results to Excel…", action: { kind: "excel" }, group: "file", disabled: !modelLoaded },
     ...BUNDLED_AIRPORTS.map((a): FileMenuItem => ({ label: `Demo: ${a.name.replace(/ \(.*\)$/, "")}`, action: { kind: "demo", id: a.id }, group: "demo" })),
     { label: "Download templates…", action: { kind: "templates" }, group: "help" },
     { label: "Input data", action: { kind: "go", tab: "data" }, group: "go", disabled: !modelLoaded },
