@@ -88,11 +88,14 @@ export interface AxisScale {
   factor: number;
   decimals: number;
   label: string;
+  /** Show exactly `decimals` decimals ("2.30"), for counts scaled to millions or thousands. */
+  fixed?: boolean;
 }
 
 /**
  * The scale for one axis, chosen from its largest value: money in $m, falling to $k then $; prices in $ falling to
- * cents; rates in % with enough decimals that no value shows as 0.0%. Other units are shown as they are.
+ * cents; rates in % with enough decimals that no value shows as 0.0%; counts (passengers, movements) in millions to
+ * two decimals or thousands to one. Other units are shown as they are.
  */
 export function axisScale(unit: string | null | undefined, largest: number, smallestNonZero: number): AxisScale {
   if (!unit) return { factor: 1, decimals: 2, label: "" };
@@ -121,6 +124,12 @@ export function axisScale(unit: string | null | undefined, largest: number, smal
     // Enough decimals that the smallest non-zero value does not round to 0.0%.
     while (decimals < 6 && smallestNonZero > 0 && smallestNonZero * factor < 0.5 * 10 ** -decimals) decimals++;
     return { factor, decimals, label: "%" };
+  }
+  // Counts (passengers, movements, MCTOW tonnes) in the millions or tens of thousands are shown in millions to two
+  // decimals or thousands to one, so a bar's label stays short ("2.35" million passengers, not "2,345,678").
+  if (!/\bper\b/i.test(unit)) {
+    if (largest >= 1e6) return { factor: 1e-6, decimals: 2, label: `million ${unit.trim()}`, fixed: true };
+    if (largest >= 1e4) return { factor: 1e-3, decimals: 1, label: `thousand ${unit.trim()}`, fixed: true };
   }
   return { factor: 1, decimals: 2, label: unit };
 }
