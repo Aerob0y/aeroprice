@@ -50,6 +50,11 @@ export const AppState = z.object({
   /** Key charts in page order: free charts and ready-made story views (UI-KEY-001). */
   charts: z.array(KeyChart),
   log: z.array(LogEntry),
+  /**
+   * The airport's private key for signing share files (STO-SIGNKEY-001): made on the first share, kept only in the encrypted
+   * save file, outside the edit log so Undo never loses it.
+   */
+  signingKey: z.object({ kty: z.literal("EC"), crv: z.literal("P-256"), x: z.string(), y: z.string(), d: z.string() }).passthrough().optional(),
 });
 export type AppState = z.infer<typeof AppState>;
 
