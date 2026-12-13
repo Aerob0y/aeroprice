@@ -21,9 +21,13 @@ is written. Only the chosen versions go in.
   requirement by block), charge volumes, the asset roll by asset class (asset lines only when chosen) and opex by
   pool, plus the saved charts the file can draw.
 - **Published view:** published charges, price per charge, and average price per passenger. No charts.
+- **Reviewer view:** the model itself (inputs, settings, scenarios and chosen Key charts) for the chosen versions and
+  their parents, with no edit log or signing key. It is recalculated on open and shown read-only on every story tab.
 
 The file is signed with the airport's key (Web Crypto ECDSA P-256, SHA-256). It carries the public key and a key id
 (SHA-256 of the public key); the airport gives the key id to its airlines by another route, and the receiver checks
 it on open. A changed file, or one signed with another key, is refused.
 
-Not yet built: keeping the airport's private key in the encrypted save file, and the share and open buttons in the UI.
+The private key is made on the first share and kept in the model state, so the encrypted save file carries it
+(STO-SIGNKEY-001); it sits outside the edit log so Undo never drops it. The Data menu makes and opens share files (UI-SHARE-001
+to 003, `src/app/share.ts`, `src/app/components/ShareDialogs.tsx`).

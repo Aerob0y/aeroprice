@@ -15,10 +15,10 @@ holds new, open, save, the demonstration models and templates, and the Input dat
 logic chain: **Overview** (seven charts, price first, each linking to its story), **How it works** (the pricing chain as a
 clickable diagram), then eight story tabs (no numbers),
 **Traffic, Opex, Capex, Asset base, Allocation, Revenue, Prices, Options**, then **Key charts** (the airport's own saved
-charts) and **What-if**; the aeroprice name goes Home. Each story tab opens on a guided
+charts: free charts and ready-made story views, each view kept with its versions as a `SavedView`, in the user's order with notes and section headings whose charts sit on slide panels; `src/app/keyCharts.ts`) and **What-if**; the aeroprice name goes Home. Each story tab opens on a guided
 run of steps, one question and one chart each, picked from a drop-down chart picker, with Back and Next running across tabs; a Guided / Explore switch shows
 the tab's datasets with the free chart builder instead. One version bar applies to every step. The steps are listed in
-`src/app/story.ts`; the plan behind them is the "Chart story plan" document (decision steps, badged, compare versions that set one switch differently; new charts to follow).
+`src/app/story.ts`. Each question has a one-line answer drawn from the results, and a thin chain strip under the tab row shows the chosen version's asset base, revenue required and price per passenger for its first pricing period (`src/app/answers.ts`, UI-STORY-010, UI-CHAIN-001); the plan behind them is the "Chart story plan" document (decision steps, badged, compare versions that set one switch differently; new charts to follow).
 
 **How it works**, next to Overview, draws how prices are set as a clickable chain: what the airport plans, the
 asset base and volumes, allocation, the building blocks, the revenue requirement, prices, and what they mean (per passenger, what is in
