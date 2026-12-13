@@ -58,7 +58,8 @@ export type ViewName =
   | "capexEffect"
   | "withoutPlan"
   | "comcomChecks"
-  | "waccCalculator";
+  | "waccCalculator"
+  | "assumptions";
 
 /** A free chart builder (Explorer) chart, set up from a dataset's default chart. */
 export type PresetName = "passengersByMarket" | "forecastsCompared" | "movementsByMarket" | "movementsByAircraft" | "chargeVolumes" | "priceBuildUp" | "priceSmoothing";
@@ -159,6 +160,7 @@ export const TOPICS: readonly Topic[] = [
     steps: [
       { short: "Revenue needed", question: "How much revenue does the airport need each year?", chart: view("requiredRevenue") },
       { short: "Return allowed", question: "What return is allowed, and what are the other rates?", chart: view("parameters") },
+      { short: "Assumptions", question: "What are the key assumptions an airline should check first?", chart: view("assumptions") },
       { short: "WACC calculator", question: "What WACC do today's interest rates give?", chart: view("waccCalculator") },
       { short: "WACC", question: "What return should be allowed?", chart: decision("wacc") },
       { short: "Revenue billed", question: "What will the charges bill each year?", chart: view("revenueBilled") },
@@ -300,3 +302,22 @@ export function presetSpec(name: PresetName, base: ChartSpec, pick: { version: s
       return spec;
   }
 }
+
+/** The story step that draws a chart (the first, in tab order), or null when no step does. */
+export function stepOf(chart: StepChart): { topic: TopicId; step: number } | null {
+  const same = (c: StepChart) => JSON.stringify(c) === JSON.stringify(chart);
+  for (const t of TOPICS) {
+    const i = t.steps.findIndex((s) => same(s.chart));
+    if (i >= 0) return { topic: t.id, step: i + 1 };
+  }
+  return null;
+}
+
+/** Where each part of the airline assumptions page links to (UI-ASSUME-001): the step charting it. */
+export const ASSUMPTION_LINKS = {
+  returnLines: view("parameters"),
+  assetBase: view("assetClasses"),
+  opex: view("opexByDivision"),
+  traffic: preset("passengersByMarket"),
+  depreciation: view("assetRoll"),
+} as const satisfies Record<string, StepChart>;
