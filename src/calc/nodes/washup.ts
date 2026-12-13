@@ -40,7 +40,7 @@ import { parameterLookup } from "../parameters.js";
 import { intSetting, stringSetting } from "../settings.js";
 import { choiceSetting, parseTrigger, triggered } from "../washupTerms.js";
 import { financialYearOf, fyLabel } from "../time.js";
-import { ALLOCATION, allocatedId, ASSET_TOTALS, assetTotalsNode } from "./allocation.js";
+import { addAssetTotals, ALLOCATION, allocatedId, ASSET_TOTALS, assetTotalsNode } from "./allocation.js";
 import { ASSET_ROLL, INTEREST_RATES, makeAssetRollNode } from "./assetRoll.js";
 import { BUILDING_BLOCKS, buildingBlocks } from "./buildingBlocks.js";
 import { CHARGE_VOLUMES } from "./chargeVolumes.js";
@@ -159,8 +159,28 @@ function editOf(m: ProjectMove): ProjectEdit {
   return { move: t ? m.move : 0, scale: a && !m.amount.isZero() ? m.outturnAmount.dividedBy(m.amount) : ONE };
 }
 
+/** The asset totals of a roll-forward of the given assets and capex, for one version's parameters. */
+function rolledTotals(inputs: NodeInputs, params: Table, assets: Table, capex: Table): Table {
+  const { settings, nodes } = inputs;
+  // The interest-rate file, when the model loads one, carries work in progress as in the base (CALC-AST-020).
+  const interest = nodes[inputNodeId(INTEREST_RATES)];
+  const roll = makeAssetRollNode(interest !== undefined).run({
+    datasets: {},
+    settings: { firstFY: settings.firstFY!, lastFY: settings.lastFY!, yearEndMonth: settings.yearEndMonth!, firstYearDepreciation: settings.firstYearDepreciation ?? "next-year", ...(settings.firstYearDepreciationEarlier !== undefined ? { firstYearDepreciationEarlier: settings.firstYearDepreciationEarlier } : {}) },
+    nodes: { [inputNodeId("assets")]: assets, [inputNodeId("asset_classes")]: nodes[inputNodeId("asset_classes")]!, [CAPEX]: capex, [PARAMS]: params, ...(interest ? { [inputNodeId(INTEREST_RATES)]: interest } : {}) },
+  });
+  return assetTotalsNode(ASSET_ROLL).run({ datasets: {}, settings: {}, nodes: { [ASSET_ROLL]: roll, [ALLOCATION]: nodes[ALLOCATION]! } });
+}
+
+/** The existing assets' totals for a priced version (its capital plan left out), rolled once for all its re-runs. */
+function existingTotals(inputs: NodeInputs, priced: string): Table {
+  const { nodes } = inputs;
+  const params: Table = { ...nodes[PARAMS]!, rows: nodes[PARAMS]!.rows.filter((r) => String(r.Version) === priced) };
+  return rolledTotals(inputs, params, nodes[inputNodeId("assets")]!, { ...nodes[CAPEX]!, rows: [] });
+}
+
 /** The base's revenue by FY and charge, re-run with the given projects moved and scaled. */
-function rerun(inputs: NodeInputs, priced: string, edits: ReadonlyMap<string, ProjectEdit>, pastPrices: boolean): Map<string, Decimal> {
+function rerun(inputs: NodeInputs, priced: string, edits: ReadonlyMap<string, ProjectEdit>, pastPrices: boolean, existing: Table): Map<string, Decimal> {
   const { datasets, settings, nodes } = inputs;
   // Other revenue is netted off as in the base's building blocks when it is loaded (CALC-BB-002).
   const otherRevenue = nodes[allocatedId("other_revenue")] !== undefined;
@@ -176,14 +196,8 @@ function rerun(inputs: NodeInputs, priced: string, edits: ReadonlyMap<string, Pr
       if (!e.scale.equals(ONE)) out.Amount = new Decimal(String(r.Amount ?? 0)).times(e.scale).toString();
       return out;
     });
-  // The interest-rate file, when the model loads one, carries work in progress as in the base (CALC-AST-020).
-  const interest = nodes[inputNodeId(INTEREST_RATES)];
-  const roll = makeAssetRollNode(interest !== undefined).run({
-    datasets: {},
-    settings: { firstFY: settings.firstFY!, lastFY: settings.lastFY!, yearEndMonth: settings.yearEndMonth!, firstYearDepreciation: settings.firstYearDepreciation ?? "next-year", ...(settings.firstYearDepreciationEarlier !== undefined ? { firstYearDepreciationEarlier: settings.firstYearDepreciationEarlier } : {}) },
-    nodes: { [inputNodeId("assets")]: nodes[inputNodeId("assets")]!, [inputNodeId("asset_classes")]: nodes[inputNodeId("asset_classes")]!, [CAPEX]: { ...capex, rows: capexRows }, [PARAMS]: params, ...(interest ? { [inputNodeId(INTEREST_RATES)]: interest } : {}) },
-  });
-  const totals = assetTotalsNode(ASSET_ROLL).run({ datasets: {}, settings: {}, nodes: { [ASSET_ROLL]: roll, [ALLOCATION]: nodes[ALLOCATION]! } });
+  // Only the capital plan is rolled again; the existing assets' totals, which no capex move changes, are added (CALC-WASH-008).
+  const totals = addAssetTotals(existing, rolledTotals(inputs, params, { ...nodes[inputNodeId("assets")]!, rows: [] }, { ...capex, rows: capexRows }));
   const blocks = buildingBlocks(otherRevenue).run({
     datasets: {},
     settings: {},
@@ -252,10 +266,11 @@ export function washUp(inputs: NodeInputs, pairs: readonly (readonly [string, st
     const moves = projectMoves(nodes[CAPEX]!, priced, outturn, settings).filter((m) => m.status === "Washed up");
     const { factor, nextStart } = carryTerms(base, params, priced);
     const sets: { attribution: string; project: string; move: ProjectMove | null; revenue: Map<string, Decimal> | null }[] = [];
-    const together = moves.length ? rerun(inputs, priced, new Map(moves.map((m) => [m.project, editOf(m)])), pastPrices) : null;
+    const existing = moves.length ? existingTotals(inputs, priced) : null;
+    const together = existing ? rerun(inputs, priced, new Map(moves.map((m) => [m.project, editOf(m)])), pastPrices, existing) : null;
     sets.push({ attribution: "Together", project: ALL_MOVED, move: null, revenue: together });
     for (const m of moves) {
-      sets.push({ attribution: "One at a time", project: m.project, move: m, revenue: moves.length === 1 ? together : rerun(inputs, priced, new Map([[m.project, editOf(m)]]), pastPrices) });
+      sets.push({ attribution: "One at a time", project: m.project, move: m, revenue: moves.length === 1 ? together : rerun(inputs, priced, new Map([[m.project, editOf(m)]]), pastPrices, existing!) });
     }
     for (const set of sets) {
       for (const r of base) {
@@ -325,7 +340,7 @@ export function washUp(inputs: NodeInputs, pairs: readonly (readonly [string, st
 export function makeWashupNode(pastPrices: boolean, otherRevenue = false, interestRates = false): CalcNode {
   return {
     id: WASHUP,
-    version: 5,
+    version: 6,
     reads: {
       datasets: ["charges", "versions"],
       settings: ["firstFY", "lastFY", "priceEscalation", "firstYearDepreciation", ...TIMING_SETTINGS, ...WASHUP_SETTINGS],
