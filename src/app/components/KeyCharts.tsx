@@ -1,0 +1,233 @@
+/**
+ * The Key charts page (UI-STORY-005, UI-KEY-001 to 003): the airport's own charts in page order, each with move up and
+ * down, rename, remove and a short note; section headings whose charts sit on slides of the section's panel layout;
+ * and each section's slides downloaded as PowerPoint-sized pictures.
+ */
+import * as echarts from "echarts";
+import { useRef, useState, type ReactNode } from "react";
+import { isSavedView, type ChartSpec, type KeyChart, type KeySection, type PanelLayout, type SavedView } from "../../contracts/chart.js";
+import type { Edit } from "../../state/app.js";
+import { keyGroups, LAYOUTS, SLIDE, slideBoxes, slideFileName, type KeyEntry, type KeyGroup } from "../keyCharts.js";
+import { FONTS, INK } from "../theme.js";
+import { pngDataUrlWithDensity, SLIDE_PPI } from "./imageExport.js";
+
+export interface KeyChartsProps {
+  charts: readonly KeyChart[];
+  apply: (e: Edit) => void;
+  /** Draw a free chart (the chart builder) without its panel. */
+  drawFree: (c: ChartSpec) => ReactNode;
+  /** Draw a saved view in its panel, with these controls in its heading row. */
+  drawView: (v: SavedView, controls: ReactNode) => ReactNode;
+  /** A new section's id (the app's clock); tests pass a fixed one. */
+  newId?: () => string;
+}
+
+/** Move up, move down, rename and remove for one entry (UI-KEY-002). */
+function Controls(props: { entry: KeyChart; index: number; count: number; apply: (e: Edit) => void; onRename: () => void }) {
+  const { entry, index, apply } = props;
+  return (
+    <span className="key-controls">
+      <button className="link" title="Move up" aria-label="Move up" disabled={index === 0} onClick={() => apply({ kind: "moveChart", id: entry.id, to: index - 1 })}>↑</button>
+      <button className="link" title="Move down" aria-label="Move down" disabled={index === props.count - 1} onClick={() => apply({ kind: "moveChart", id: entry.id, to: index + 1 })}>↓</button>
+      <button className="link" onClick={props.onRename}>Rename</button>
+      <button className="link" onClick={() => apply({ kind: "removeChart", id: entry.id })}>Remove</button>
+    </span>
+  );
+}
+
+/** A name box shown while renaming; Enter or leaving the box keeps the name, Escape drops it. */
+function RenameBox(props: { value: string; onDone: (title: string | null) => void }) {
+  const [text, setText] = useState(props.value);
+  return (
+    <input
+      className="key-rename"
+      aria-label="Name"
+      autoFocus
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") props.onDone(text);
+        if (e.key === "Escape") props.onDone(null);
+      }}
+      onBlur={() => props.onDone(text)}
+    />
+  );
+}
+
+/** The short note under a chart, kept when the box is left (UI-KEY-002). */
+function NoteBox(props: { entry: KeyChart; apply: (e: Edit) => void }) {
+  const [text, setText] = useState(props.entry.note ?? "");
+  return (
+    <textarea
+      className="key-note"
+      rows={2}
+      aria-label="Note"
+      placeholder="Add a note: the point this chart makes"
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={() => {
+        if (text.trim() !== (props.entry.note ?? "")) props.apply({ kind: "editKeyChart", id: props.entry.id, note: text });
+      }}
+    />
+  );
+}
+
+export function KeyChartsPage(props: KeyChartsProps) {
+  const { charts, apply } = props;
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const groups = keyGroups(charts);
+  const index = (id: string) => charts.findIndex((c) => c.id === id);
+  const rename = (entry: KeyChart) => (title: string | null) => {
+    setRenaming(null);
+    if (title !== null && title.trim() && title.trim() !== entry.title) apply({ kind: "editKeyChart", id: entry.id, title });
+  };
+  const controls = (entry: KeyChart) => <Controls entry={entry} index={index(entry.id)} count={charts.length} apply={apply} onRename={() => setRenaming(entry.id)} />;
+  const addSection = () => {
+    const id = props.newId ? props.newId() : `section:${Date.now()}`;
+    apply({ kind: "saveChart", chart: { kind: "section", id, title: "New section", layout: "1x1" } });
+    setRenaming(id);
+  };
+
+  const entry = (c: KeyEntry) => {
+    const naming = renaming === c.id ? <RenameBox value={c.title} onDone={rename(c)} /> : null;
+    const body = isSavedView(c)
+      ? props.drawView(c, naming ?? controls(c))
+      : (
+        <section className="panel">
+          <div className="row">{naming ?? <><span className="spacer" />{controls(c)}</>}</div>
+          {props.drawFree(c)}
+        </section>
+      );
+    return (
+      <div key={c.id} className="key-item" data-key-item={c.id}>
+        {body}
+        <NoteBox key={`${c.id}:${c.note ?? ""}`} entry={c} apply={apply} />
+      </div>
+    );
+  };
+
+  return (
+    <div className="saved key-charts">
+      <div className="row">
+        {!charts.length && <p className="hint">Your airport's own page of charts. Use "Add to Key charts" on a story step, or Save on any chart under Explore, and it appears here and in the saved file.</p>}
+        <span className="spacer" />
+        <button className="link" onClick={addSection}>＋ Section heading</button>
+      </div>
+      {groups.map((g, gi) => (
+        <div key={g.section?.id ?? `top:${gi}`} className="key-group">
+          {g.section && <SectionHead section={g.section} group={g} renaming={renaming === g.section.id} onRename={rename(g.section)} controls={controls(g.section)} apply={apply} />}
+          {g.slides.map((slide, si) => (
+            <div key={si} className={`key-slide layout-${g.layout}`} data-slide={`${gi}:${si}`}>
+              {slide.map(entry)}
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SectionHead(props: { section: KeySection; group: KeyGroup; renaming: boolean; onRename: (t: string | null) => void; controls: ReactNode; apply: (e: Edit) => void }) {
+  const { section, group } = props;
+  const head = useRef<HTMLDivElement>(null);
+  const [err, setErr] = useState<string | null>(null);
+  async function download() {
+    setErr(null);
+    try {
+      const root = head.current?.parentElement;
+      if (!root) return;
+      const slides = [...root.querySelectorAll<HTMLElement>(".key-slide")];
+      for (let i = 0; i < slides.length; i++) {
+        const url = await slideImage(group, i, slides[i]!);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = slideFileName(group, i);
+        a.click();
+      }
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    }
+  }
+  return (
+    <div className="key-section" ref={head}>
+      <div className="row">
+        {props.renaming ? <RenameBox value={section.title} onDone={props.onRename} /> : <h2>{section.title}</h2>}
+        <span className="spacer" />
+        <label className="hint">
+          Slides{" "}
+          <select value={section.layout} onChange={(e) => props.apply({ kind: "editKeyChart", id: section.id, layout: e.target.value as PanelLayout })}>
+            {(Object.keys(LAYOUTS) as PanelLayout[]).map((l) => <option key={l} value={l}>{l} · {LAYOUTS[l].label}</option>)}
+          </select>
+        </label>
+        <button className="link" disabled={!group.slides.length} onClick={() => void download()}>Download slides</button>
+        {!props.renaming && props.controls}
+      </div>
+      {section.note && <p className="hint">{section.note}</p>}
+      {err && <p className="issue error">{err}</p>}
+    </div>
+  );
+}
+
+/** Wrap text to lines that fit a width on a canvas. */
+function wrap(ctx: CanvasRenderingContext2D, text: string, width: number): string[] {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of text.split(/\s+/)) {
+    const next = line ? `${line} ${word}` : word;
+    if (ctx.measureText(next).width > width && line) {
+      lines.push(line);
+      line = word;
+    } else line = next;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+const load = (url: string) => new Promise<HTMLImageElement>((resolve, reject) => {
+  const img = new Image();
+  img.onload = () => resolve(img);
+  img.onerror = () => reject(new Error("A chart could not be drawn into the slide"));
+  img.src = url;
+});
+
+/**
+ * One slide as a PNG (UI-KEY-003): the section's name on top, then each chart on the page drawn into its box with its
+ * note under it, on a 13.33 x 7.5 in slide at 96 px per inch (twice as sharp), so it pastes full-slide in PowerPoint.
+ */
+async function slideImage(group: KeyGroup, index: number, el: HTMLElement): Promise<string> {
+  const ratio = 2;
+  const canvas = document.createElement("canvas");
+  canvas.width = SLIDE.width * ratio;
+  canvas.height = SLIDE.height * ratio;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("This browser cannot draw images");
+  ctx.scale(ratio, ratio);
+  ctx.fillStyle = INK.white;
+  ctx.fillRect(0, 0, SLIDE.width, SLIDE.height);
+  ctx.fillStyle = INK.offBlack;
+  ctx.font = `600 26px ${FONTS.title}`;
+  ctx.textBaseline = "top";
+  ctx.fillText(group.section?.title ?? "Key charts", SLIDE.margin, SLIDE.margin);
+  const boxes = slideBoxes(group.layout);
+  const items = group.slides[index] ?? [];
+  const cells = [...el.querySelectorAll<HTMLElement>("[data-key-item]")];
+  for (let i = 0; i < items.length; i++) {
+    const box = boxes[i]!;
+    const host = cells[i]?.querySelector<HTMLElement>("[_echarts_instance_]");
+    const chart = host ? echarts.getInstanceByDom(host) : undefined;
+    if (chart) {
+      const img = await load(chart.getDataURL({ type: "png", pixelRatio: ratio, backgroundColor: INK.white }));
+      const scale = Math.min(box.chart.width / img.width, box.chart.height / img.height);
+      const w = img.width * scale;
+      const h = img.height * scale;
+      ctx.drawImage(img, box.chart.x + (box.chart.width - w) / 2, box.chart.y + (box.chart.height - h) / 2, w, h);
+    }
+    const note = items[i]!.note;
+    if (note) {
+      ctx.fillStyle = INK.muted;
+      ctx.font = `14px ${FONTS.body}`;
+      wrap(ctx, note, box.note.width).slice(0, 2).forEach((line, n) => ctx.fillText(line, box.note.x, box.note.y + 4 + n * 18));
+    }
+  }
+  return pngDataUrlWithDensity(canvas.toDataURL("image/png"), SLIDE_PPI * ratio);
+}

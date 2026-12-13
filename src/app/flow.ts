@@ -68,7 +68,7 @@ export const FLOW_BOXES: readonly FlowBox[] = [
     detail: "What it costs to run the airport, by division and pool. Years after the entered ones are forecast from CPI and passenger growth." },
   { id: "other_revenue", stage: "inputs", row: 4, label: "Other revenue", sub: "Regulated, not a charge", input: true, nodes: ["input:other_revenue"], opens: { dataset: "input:other_revenue" },
     detail: "Regulated revenue that is not one of the priced charges. It is netted off, so the charges need to recover less." },
-  { id: "allocators", stage: "inputs", row: 5, label: "Allocation rules", sub: "Who uses what", input: true, nodes: ["input:allocators"], opens: { topic: "allocation", step: 1 },
+  { id: "allocators", stage: "inputs", row: 5, label: "Allocation rules", sub: "Who uses what", input: true, nodes: ["input:allocators"], opens: { topic: "allocation", step: 2 },
     detail: "How each cost pool's costs and assets are shared between end points: the priced charges, and the airport's own unpriced activities." },
   { id: "rates", stage: "inputs", row: 6, label: "Rates", sub: "WACC, CPI, tax", input: true, nodes: ["input:parameters", "cpi_index"], opens: { topic: "revenue", step: 2 },
     detail: "The allowed return (WACC), inflation, the tax rate and the other rates the chain uses, by version and year." },

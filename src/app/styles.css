@@ -176,6 +176,14 @@ table caption { text-align: left; color: var(--quiet); padding: 4px 8px; caption
 .templates { columns: 2; padding-left: 18px; }
 .modal-back { position: fixed; inset: 0; z-index: 30; background: rgba(34,35,38,0.35); display: flex; align-items: center; justify-content: center; }
 .modal { background: var(--card); padding: 20px; border-radius: 10px; width: 420px; display: flex; flex-direction: column; gap: 10px; }
+/* Share files (UI-SHARE-001 to 003): the preview and the receiver's view are wide and scroll inside the dialog. */
+.modal.share-modal { width: min(1100px, 96vw); max-height: 92vh; overflow: auto; }
+.share-pick { display: flex; flex-wrap: wrap; gap: 4px 14px; border: 1px solid var(--line, #ddd); border-radius: 6px; }
+.share-pick label { display: inline-flex; gap: 4px; align-items: center; min-height: 32px; }
+.share-table .table-wrap { max-height: 320px; overflow: auto; }
+.statusbar .read-only { color: var(--ochre, #9a6a12); font-weight: 600; }
+.share-table summary { cursor: pointer; padding: 6px 0; }
+@media (max-width: 640px) { .modal.share-modal { width: 100vw; max-height: 100vh; border-radius: 0; } }
 .download-image { margin-top: 8px; background: var(--bg); }
 .all-years { margin: 4px 0 0; }
 .small-charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 12px; }
@@ -288,6 +296,13 @@ button.brand { border: none; background: none; padding: 0; font-size: 16px; }
 .chart-picker .menu-button { min-width: 200px; text-align: left; font-weight: 600; display: flex; align-items: center; gap: 8px; }
 .chart-picker .caret { margin-left: auto; color: var(--quiet); }
 .story-question { font-size: 17px; margin: 8px 0 10px; }
+.story-answer { margin: -4px 0 10px; font-size: 15px; color: var(--ink); }
+.chain-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; padding: 4px 16px; background: var(--accent-tint); border-bottom: 1px solid var(--line); font-size: 13px; }
+.chain-strip .chain-head { color: var(--quiet); }
+.chain-strip .chain-item { display: inline-flex; align-items: center; gap: 14px; }
+.chain-strip .chain-arrow { color: var(--quiet); }
+.chain-strip .chain-label { color: var(--quiet); }
+.chain-strip button.link { color: var(--ink); text-decoration: none; }
 .story-actions { display: flex; gap: 12px; margin-bottom: 6px; }
 .story-next { display: flex; align-items: center; margin: 16px 0 8px; }
 .overview-card { margin: 18px 0 28px; }
@@ -342,6 +357,8 @@ button.brand { border: none; background: none; padding: 0; font-size: 16px; }
 .checks-table td { vertical-align: top; text-align: left; white-space: normal; }
 .checks-table td:first-child { white-space: nowrap; }
 .checks-table .why { color: var(--ink-2); font-size: 13px; margin-top: 2px; }
+.table-scroll { overflow-x: auto; }
+.schedule-table td:nth-child(n+4) { text-align: right; white-space: nowrap; }
 .checks-table button.link { display: block; text-align: left; }
 .light { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; }
 .light.green { background: var(--good); }
@@ -383,3 +400,16 @@ button.brand { border: none; background: none; padding: 0; font-size: 16px; }
 .tick-list { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin: 0 0 12px; display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow-y: auto; }
 .tick-list legend { font-weight: 600; color: var(--ink); padding: 0 4px; }
 .tick-list .row { gap: 12px; margin-top: 4px; }
+
+/* Key charts (UI-KEY-002, UI-KEY-003): slides of a section's panel layout, controls, notes. */
+.key-section { margin: 18px 0 8px; }
+.key-section h2 { margin: 0; }
+.key-controls { display: inline-flex; gap: 10px; }
+.key-rename { font: inherit; font-size: 1.1em; flex: 1; max-width: 520px; }
+.key-note { width: 100%; box-sizing: border-box; font: inherit; color: var(--quiet); margin: -6px 0 12px; resize: vertical; }
+.key-slide { display: grid; gap: 12px; grid-template-columns: 1fr; }
+.key-slide.layout-2x1, .key-slide.layout-2x2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.key-slide.layout-3x1 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.key-slide + .key-slide { border-top: 1px dashed var(--line); padding-top: 12px; }
+.key-item { min-width: 0; }
+@media (max-width: 899px) { .key-slide.layout-2x1, .key-slide.layout-2x2, .key-slide.layout-3x1 { grid-template-columns: 1fr; } }

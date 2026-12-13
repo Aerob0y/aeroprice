@@ -19,9 +19,9 @@ describe("Data menu (covers UI-004)", () => {
     expect(showsDataMenu(true)).toBe(false);
     expect(showsDataMenu(false)).toBe(true);
   });
-  it("holds new, open, save, the demonstration models, templates, then the Input data, Settings and Audit pages, in that order", () => {
+  it("holds new, open, save, the share files, the demonstration models, templates, then the Input data, Settings and Audit pages, in that order", () => {
     const items = dataMenuItems(true);
-    expect(items.map((i) => i.action.kind)).toEqual(["new", "open", "save", "excel", ...BUNDLED_AIRPORTS.map(() => "demo"), "templates", "go", "go", "go"]);
+    expect(items.map((i) => i.action.kind)).toEqual(["new", "open", "save", "excel", "share", "share", "share", "openShare", ...BUNDLED_AIRPORTS.map(() => "demo"), "templates", "go", "go", "go"]);
     expect(items.slice(-3).map((i) => [i.label, i.action])).toEqual([
       ["Input data", { kind: "go", tab: "data" }],
       ["Settings", { kind: "go", tab: "settings" }],
@@ -31,8 +31,8 @@ describe("Data menu (covers UI-004)", () => {
     expect(items.every((i) => !i.disabled)).toBe(true);
   });
 
-  it("disables Save and the pages until a model is loaded", () => {
-    expect(dataMenuItems(false).filter((i) => i.disabled).map((i) => i.action.kind)).toEqual(["save", "excel", "go", "go", "go"]);
+  it("disables Save, making share files and the pages until a model is loaded", () => {
+    expect(dataMenuItems(false).filter((i) => i.disabled).map((i) => i.action.kind)).toEqual(["save", "excel", "share", "share", "share", "go", "go", "go"]);
   });
 });
 
