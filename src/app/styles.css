@@ -360,6 +360,15 @@ button.brand { border: none; background: none; padding: 0; font-size: 16px; }
 .table-scroll { overflow-x: auto; }
 .schedule-table td:nth-child(n+4) { text-align: right; white-space: nowrap; }
 .checks-table button.link { display: block; text-align: left; }
+/* Input control totals (UI-CTRL-001) */
+.ctrl-link { display: block; margin: 8px 0; font-weight: 600; }
+.ctrl-link.active { text-decoration: underline; }
+.ctrl-card { margin: 12px 0; }
+.ctrl-card h3 { margin: 0; font-size: 15px; }
+.ctrl-card header { gap: 12px; align-items: baseline; }
+.ctrl-input { width: 130px; text-align: right; font-variant-numeric: tabular-nums; }
+.ctrl-ok { color: var(--good); font-weight: 600; }
+.ctrl-bad { color: var(--bad); font-weight: 600; }
 /* Questions on a chart (UI-QLOG-001) */
 .questions { margin: 12px 0; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; background: var(--card); }
 .questions summary { cursor: pointer; font-weight: 600; }
