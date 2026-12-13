@@ -9,6 +9,8 @@ import { AppState, applyEdit, emptyState, openAppState, toModelState, type Edit 
 import { CPI_NODE, fromAddress, toAddress } from "../graphing/options.js";
 import { saveAero } from "../storage/aero.js";
 import { DataTab } from "./components/DataTab.js";
+import { BrandingPanel } from "./components/BrandingPanel.js";
+import { brandVars, chrome, presentedName } from "./presentation.js";
 import { ExcelDialog } from "./components/ExcelDialog.js";
 import { Sandbox } from "./components/Sandbox.js";
 import { emptyDraft, type SandboxDraft } from "./sandboxDraft.js";
@@ -94,7 +96,21 @@ export function App() {
   };
   // The what-if sandbox (UI-SANDBOX-001): kept in memory across tabs, never in the model; a new model starts it afresh.
   const [sandbox, setSandbox] = useState<SandboxDraft>(emptyDraft);
+  // Presentation mode (UI-PRES-001): the airport's look, without the Data menu, editing or Explore. Off for a new model.
+  const [presenting, setPresenting] = useState(false);
+  const show = chrome(presenting);
+  const present = (on: boolean) => {
+    setPresenting(on);
+    if (on && (tab === "data" || tab === "settings" || tab === "audit" || tab.startsWith("ds:"))) setTab("overview");
+  };
+  useEffect(() => {
+    if (!presenting) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setPresenting(false); };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [presenting]);
   const replace = (s: AppState) => {
+    setPresenting(false);
     setHistory([s]);
     setReadOnly(null);
     setSandbox(emptyDraft());
@@ -196,10 +212,10 @@ export function App() {
         <div className="row">
           {bar}
           <span className="spacer" />
-          <div className="switch" role="group" aria-label="Guided or Explore">
+          {show.explore && <div className="switch" role="group" aria-label="Guided or Explore">
             <button className={mode === "guided" ? "on" : ""} onClick={() => open(guidedTab)}>Guided</button>
             <button className={mode === "explore" ? "on" : ""} disabled={!firstData} onClick={() => firstData && open(`ds:${firstData}`)}>Explore</button>
-          </div>
+          </div>}
         </div>
         <div className="steps" aria-label={`${t.name} charts`}>
           {mode === "guided"
@@ -211,11 +227,13 @@ export function App() {
   };
 
   return (
-    <div className="app">
+    <div className={presenting ? "app presenting" : "app"} style={presenting ? brandVars(state.branding) : undefined}>
       {/* One bar on top (UI-HEAD-001): name, Data menu, every section, Undo. The model's name and status sit at the bottom. */}
       <header className="topbar">
-        <button className="brand" title="Home" onClick={() => setTab("start")}>aeroprice</button>
-        {showsDataMenu(tab === "start" || tab === "about" || !loaded) && <DataMenu loaded={loaded} readOnly={!!readOnly} active={tab === "data" || tab === "settings" || tab === "audit"} onAction={fileAction} />}
+        {presenting
+          ? <button className="brand brand-airport" title="Overview" onClick={() => open("overview")}>{state.branding?.logo && <img src={state.branding.logo} alt="" />}{presentedName(state.branding, state.name)}</button>
+          : <button className="brand" title="Home" onClick={() => setTab("start")}>aeroprice</button>}
+        {show.dataMenu && showsDataMenu(tab === "start" || tab === "about" || !loaded) && <DataMenu loaded={loaded} readOnly={!!readOnly} active={tab === "data" || tab === "settings" || tab === "audit"} onAction={fileAction} />}
         {loaded && <nav className="tabs" aria-label="Sections" ref={tabsRef}>
           <TabButton tab="overview" cur={tab} set={open}>Overview</TabButton>
           <TabButton tab="flow" cur={tab} set={open}>How it works</TabButton>
@@ -226,14 +244,16 @@ export function App() {
           <TabButton tab="whatif" cur={tab} set={open}>What-if</TabButton>
         </nav>}
         {!loaded && <span className="spacer" />}
-        {loaded && !readOnly && <button className="undo" disabled={history.length < 2} onClick={() => setHistory((h) => h.slice(0, -1))}>Undo</button>}
+        {loaded && !presenting && <button className="undo present" title="Show the model to others in the airport's look" onClick={() => present(true)}>Present</button>}
+        {loaded && show.undo && !readOnly && <button className="undo" disabled={history.length < 2} onClick={() => setHistory((h) => h.slice(0, -1))}>Undo</button>}
+        {presenting && <button className="undo" title="Exit presentation (Esc)" onClick={() => present(false)}>Exit</button>}
       </header>
       {loaded && showsChainStrip(tab) && <ChainStrip results={results} version={pick.version} go={(t) => open(t as Tab)} />}
       {error && <div className="issue error banner" onClick={() => setError(null)}>{error}</div>}
       {notice && <div className="issue warning banner" onClick={() => setNotice(null)}>{notice}</div>}
       {loaded && result?.error && <div className="issue error banner">Engine: {result.error}</div>}
       {loaded && result && Object.entries(result.report.errors).map(([n, m]) => <div key={n} className="issue error banner">{nodeTitle(n)}: {m}</div>)}
-      {loaded && result && Object.entries(result.report.warnings ?? {}).flatMap(([n, ws]) => ws.map((w, i) => <div key={`${n}-${i}`} className="issue warning banner">{nodeTitle(n)}: {w}</div>))}
+      {loaded && show.warnings && result && Object.entries(result.report.warnings ?? {}).flatMap(([n, ws]) => ws.map((w, i) => <div key={`${n}-${i}`} className="issue warning banner">{nodeTitle(n)}: {w}</div>))}
       <main><DemandContext.Provider value={demand}>
         {(tab === "start" || (!loaded && tab !== "about")) && <Landing onAction={fileAction} onOpen={(f) => { setOpenFile(f); setDialog("open"); }} onAbout={() => setTab("about")} />}
         {tab === "about" && <About onAction={fileAction} onHome={() => setTab("start")} />}
@@ -261,14 +281,16 @@ export function App() {
               const table = result?.results[c.node];
               return table ? <Explorer table={table} spec={c} yearEndMonth={yearEndMonth} sourceNote={sourceNote} cpi={result?.results[CPI_NODE]} onChange={(s) => apply({ kind: "saveChart", chart: s })} /> : <p className="hint">The data for this chart is not available.</p>;
             }}
+            editable={show.chartEdits}
             drawView={(v, controls) => <SavedViewPanel view={v} ctx={ctx} known={model.datasets.versions?.rows.map((r) => String(r.Version))} go={(t) => open(t as Tab)} controls={controls} />}
           />
         )}
         {tab === "whatif" && <Sandbox model={model} pick={pick} bar={bar} results={results} runMixes={runMixes} draft={sandbox} setDraft={setSandbox} />}
+        {tab === "settings" && !readOnly && <BrandingPanel key={state.name} branding={state.branding} modelName={state.name} apply={apply} onPresent={() => present(true)} />}
         {tab === "settings" && !readOnly && <SettingsTab state={state} apply={apply} />}
         {tab === "audit" && !readOnly && <AuditTab state={state} result={result} />}
       </DemandContext.Provider></main>
-      {loaded && <footer className="statusbar" aria-live="polite">
+      {loaded && show.statusBar && <footer className="statusbar" aria-live="polite">
         <span className="model-name" title={state.name}>{state.name}</span>
         {readOnly && <span className="status read-only" title={`Signed with key id ${readOnly.keyId}`}>Read-only reviewer file from {readOnly.from}</span>}
         <span className={busy ? "status busy" : "status"}>{statusLine(busy, result?.ms)}</span>
@@ -714,6 +736,7 @@ function describe(e: Edit): string {
     case "setControl": return e.value.trim() ? `Control total source figure ${e.value.trim()}` : "Cleared a control total source figure";
     case "saveChart": return `Saved chart "${e.chart.title}"`;
     case "removeChart": return `Removed a chart`;
+    case "setBranding": return e.branding ? "Changed the presentation look" : "Went back to the house style";
     case "askQuestion": return `Asked a question on ${e.question.chartTitle}`;
     case "answerQuestion": return e.answer.trim() ? "Answered a question" : "Cleared an answer";
     case "removeQuestion": return "Removed a question";

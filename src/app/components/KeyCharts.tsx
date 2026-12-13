@@ -28,6 +28,8 @@ export interface KeyChartsProps {
   /** The model's name, for the pack's file name and title, and the source line for its footers. */
   modelName?: string;
   sourceNote?: string;
+  /** False in presentation mode (UI-PRES-001): no moving, renaming, removing, sections or note editing; notes still show. */
+  editable?: boolean;
 }
 
 /** Move up, move down, rename and remove for one entry (UI-KEY-002). */
@@ -90,7 +92,8 @@ export function KeyChartsPage(props: KeyChartsProps) {
     setRenaming(null);
     if (title !== null && title.trim() && title.trim() !== entry.title) apply({ kind: "editKeyChart", id: entry.id, title });
   };
-  const controls = (entry: KeyChart) => <Controls entry={entry} index={index(entry.id)} count={charts.length} apply={apply} onRename={() => setRenaming(entry.id)} />;
+  const editable = props.editable ?? true;
+  const controls = (entry: KeyChart) => !editable ? null : <Controls entry={entry} index={index(entry.id)} count={charts.length} apply={apply} onRename={() => setRenaming(entry.id)} />;
   const addSection = () => {
     const id = props.newId ? props.newId() : `section:${Date.now()}`;
     apply({ kind: "saveChart", chart: { kind: "section", id, title: "New section", layout: "1x1" } });
@@ -110,7 +113,7 @@ export function KeyChartsPage(props: KeyChartsProps) {
     return (
       <div key={c.id} className="key-item" data-key-item={c.id}>
         {body}
-        <NoteBox key={`${c.id}:${c.note ?? ""}`} entry={c} apply={apply} />
+        {editable ? <NoteBox key={`${c.id}:${c.note ?? ""}`} entry={c} apply={apply} /> : c.note && <p className="hint">{c.note}</p>}
       </div>
     );
   };
@@ -160,7 +163,7 @@ export function KeyChartsPage(props: KeyChartsProps) {
       <div className="row">
         {!charts.length && <p className="hint">Your airport's own page of charts. Use "Add to Key charts" on a story step, or Save on any chart under Explore, and it appears here and in the saved file.</p>}
         <span className="spacer" />
-        <button className="link" onClick={addSection}>＋ Section heading</button>
+        {editable && <button className="link" onClick={addSection}>＋ Section heading</button>}
         <button disabled={!charts.length} onClick={() => void downloadPack("pptx")}>Download PowerPoint</button>
         <button disabled={!charts.length} onClick={() => void downloadPack("pdf")}>Download PDF</button>
       </div>
@@ -205,12 +208,12 @@ function SectionHead(props: { section: KeySection; group: KeyGroup; renaming: bo
       <div className="row">
         {props.renaming ? <RenameBox value={section.title} onDone={props.onRename} /> : <h2>{section.title}</h2>}
         <span className="spacer" />
-        <label className="hint">
+        {props.controls && <label className="hint">
           Slides{" "}
           <select value={section.layout} onChange={(e) => props.apply({ kind: "editKeyChart", id: section.id, layout: e.target.value as PanelLayout })}>
             {(Object.keys(LAYOUTS) as PanelLayout[]).map((l) => <option key={l} value={l}>{l} · {LAYOUTS[l].label}</option>)}
           </select>
-        </label>
+        </label>}
         <button className="link" disabled={!group.slides.length} onClick={() => void download()}>Download slides</button>
         {!props.renaming && props.controls}
       </div>

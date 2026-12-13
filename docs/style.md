@@ -156,3 +156,13 @@ Charts copied into a deck should drop into the 16:9 template's panels (`1×1`, `
 | Series colours | Navy, teal, ochre, slate, olive, mauve | Eight fixed colours | The house colours plus light teal and sand to make eight. |
 | Faded other versions | Tints, not opacity | Faded bars | Faded bars (45%) for now, so each version keeps its series colour. |
 | Negative bars, baseline, units, "Other" | Not covered | C00 rules | Unchanged. |
+
+---
+
+## 7. Presentation mode: the airport's own look
+
+When a model is shown to others (Present on the top bar, UI-PRES-001), the airport's look replaces the house style
+on the page frame only: the top bar takes the airport's main colour, with white or near-black text (whichever has
+the better contrast), and its logo and name replace "aeroprice"; links, active tabs and highlights take its accent
+colour. Charts keep the house series colours, so versions and series read the same in every pack. The look is set on
+the Settings page and kept in the save file (UI-PRES-002, STO-PRES-001).

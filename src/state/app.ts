@@ -25,6 +25,18 @@ export const Source = z.object({
 });
 export type Source = z.infer<typeof Source>;
 
+/**
+ * The airport's own look for presentation mode (UI-PRES-001): the name to show, a logo as a data URL (PNG, JPEG or
+ * SVG), and two colours. Kept in the save file (STO-PRES-001); older files have none.
+ */
+export const Branding = z.object({
+  title: z.string().max(80).optional(),
+  logo: z.string().regex(/^data:image\/(png|jpeg|svg\+xml);base64,[A-Za-z0-9+/=]+$/).optional(),
+  primary: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  accent: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+});
+export type Branding = z.infer<typeof Branding>;
+
 export const Edit = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("addSource"), dataset: z.string().min(1), source: Source }),
   z.object({ kind: z.literal("removeSource"), dataset: z.string() }),
@@ -39,6 +51,7 @@ export const Edit = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("setControl"), key: z.string().min(1), value: z.string() }),
   z.object({ kind: z.literal("saveChart"), chart: KeyChart }),
   z.object({ kind: z.literal("removeChart"), id: z.string() }),
+  z.object({ kind: z.literal("setBranding"), branding: Branding.nullable() }),
   // The question log (STO-QLOG-001).
   z.object({ kind: z.literal("askQuestion"), question: Question }),
   z.object({ kind: z.literal("answerQuestion"), id: z.string(), answer: z.string(), by: z.string(), on: z.string() }),
@@ -65,6 +78,7 @@ export const AppState = z.object({
   /** Key charts in page order: free charts and ready-made story views (UI-KEY-001). */
   charts: z.array(KeyChart),
   log: z.array(LogEntry),
+  branding: Branding.optional(),
   /**
    * The airport's private key for signing share files (STO-SIGNKEY-001): made on the first share, kept only in the encrypted
    * save file, outside the edit log so Undo never loses it.
@@ -152,6 +166,10 @@ export function applyEdit(state: AppState, edit: Edit, at: string): AppState {
     }
     case "removeChart":
       next.charts = next.charts.filter((c) => c.id !== e.id);
+      break;
+    case "setBranding":
+      if (e.branding) next.branding = e.branding;
+      else delete next.branding;
       break;
     case "askQuestion":
       if ((next.questions ?? []).some((q) => q.id === e.question.id)) throw new Error("That question is already in the log");

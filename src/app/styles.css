@@ -422,6 +422,19 @@ button.brand { border: none; background: none; padding: 0; font-size: 16px; }
 .summary-table .summary-total td { font-weight: 600; border-bottom: 1px solid var(--line, #ddd); }
 .summary-table tr:not(.differs) td:nth-child(3) { color: var(--ink-2); }
 
+/* Presentation mode (UI-PRES-001, UI-PRES-002): the airport's colours on the top bar, no editing controls. */
+.presenting .topbar { background: var(--brand, var(--card)); border-bottom-color: var(--accent); }
+.presenting .topbar .brand, .presenting .topbar .tab { color: var(--brand-on, var(--ink-2)); }
+.presenting .topbar .tab.active { color: var(--brand-on, var(--ink)); border-bottom-color: var(--accent); }
+.brand-airport { display: flex; align-items: center; gap: 8px; border: none; background: none; padding: 0 4px 0 0; }
+.brand-airport img { height: 32px; max-width: 140px; object-fit: contain; }
+.presenting .story-actions, .presenting .drill-panel, .presenting .chart-edit { display: none; }
+.presenting main { padding-bottom: 16px; }
+.branding-fields { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: flex-end; margin: 8px 0; }
+.branding-fields label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.branding-fields input[type="color"] { width: 64px; height: 32px; padding: 2px; }
+.branding-logo { display: flex; align-items: center; gap: 8px; }
+.branding-logo img { height: 40px; max-width: 160px; object-fit: contain; border: 1px solid var(--soft); border-radius: 4px; padding: 2px; }
 /* Drill-through (UI-DRILL-001 to 003): the rows behind a clicked value, under its chart. */
 .drill-panel { border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 8px; background: var(--card); padding: 10px 14px; margin: 8px 0 12px; }
 .drill-trail { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 13px; }
