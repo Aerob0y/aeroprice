@@ -24,14 +24,14 @@ h2 { font-size: 16px; margin: 0 0 8px; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .spacer { flex: 1; }
 
-/* One bar on top (UI-HEAD-001): name, File, the section tabs (scrolling sideways when they don't fit), Undo. */
+/* One bar on top (UI-HEAD-001): name, Data menu, the section tabs (scrolling sideways when they don't fit), Undo. */
 .topbar { display: flex; align-items: center; gap: 8px; padding: 0 16px; min-height: 48px; background: var(--card); border-bottom: 1px solid var(--line); }
 .brand { font-size: 16px; flex: none; }
 .topbar .menu, .topbar .undo { flex: none; }
 .topbar .menu > button, .topbar .undo { padding: 4px 10px; }
+.topbar .menu-button.active { border-color: var(--accent); background: var(--accent-tint); }
 .tabs { flex: 1; min-width: 0; display: flex; align-items: stretch; align-self: stretch; overflow-x: auto; scrollbar-width: thin; }
 .tabs .tab { padding: 0 7px; min-height: 48px; }
-.tab-gap { flex: 1; min-width: 12px; }
 /* The model's name and status, always in view at the foot of the screen (UI-HEAD-001). */
 .statusbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 8; display: flex; align-items: center; gap: 12px; padding: 3px 16px; background: var(--card); border-top: 1px solid var(--line); font-size: 12px; }
 .app { padding-bottom: 28px; }
@@ -161,7 +161,6 @@ table caption { text-align: left; color: var(--quiet); padding: 4px 8px; caption
   .topbar .undo { margin-left: auto; }
   .tabs { order: 3; flex: 0 0 calc(100% + 24px); margin: 0 -12px; padding: 0 6px; border-top: 1px solid var(--soft); scrollbar-width: none; }
   .tabs .tab { min-height: 44px; }
-  .tab-gap { flex: none; min-width: 8px; }
   .statusbar { padding: 3px 12px; }
   .tab-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .tab-row.sub { flex-wrap: nowrap; }
@@ -203,12 +202,13 @@ table caption { text-align: left; color: var(--quiet); padding: 4px 8px; caption
 .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 @media (max-width: 900px) { .compare-grid { grid-template-columns: 1fr; } }
 
-/* File menu and landing page (UI-003, UI-004). Layout only; colours come from the variables above. */
+/* Data menu and landing page (UI-003, UI-004). Layout only; colours come from the variables above. */
 .menu { position: relative; }
 .menu-back { position: fixed; inset: 0; z-index: 9; }
-.menu-list { position: absolute; top: 100%; left: 0; margin-top: 4px; z-index: 10; min-width: 240px; padding: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+.menu-list { position: absolute; top: 100%; left: 0; margin-top: 4px; z-index: 10; min-width: 240px; max-height: 70vh; overflow-y: auto; padding: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
 .menu-list button { display: block; width: 100%; text-align: left; border: none; background: none; }
 .menu-list button:hover:not(:disabled) { background: var(--bg); }
+.menu-list button.on { background: var(--accent-tint); font-weight: 600; }
 .menu-list hr { border: none; border-top: 1px solid var(--line); margin: 4px 0; }
 /* Landing page (UI-LAND-001): a visual portal. One-line hero, three big cards, three tiles. */
 .landing { position: relative; z-index: 0; max-width: 1040px; margin: 0 auto; padding: 40px 4px 48px; }
@@ -276,7 +276,7 @@ button.portal-example:hover:not(:disabled) { border-color: var(--edge); box-shad
   .about-actions button { min-height: 44px; }
 }
 
-/* Story tabs (UI-STORY-001 to 004): version bar and Guided / Explore switch, step chips, the step's question, Back and Next. */
+/* Story tabs (UI-STORY-001 to 004): version bar and Guided / Explore switch, chart picker, the step's question, Back and Next. */
 button.brand { border: none; background: none; padding: 0; font-size: 16px; }
 .story-nav { margin-bottom: 12px; }
 .story-nav .row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -284,16 +284,18 @@ button.brand { border: none; background: none; padding: 0; font-size: 16px; }
 .switch { display: inline-flex; border: 1px solid var(--edge); border-radius: 6px; overflow: hidden; }
 .switch button { border: none; border-radius: 0; padding: 5px 14px; }
 .switch button.on { background: var(--accent-tint); color: var(--ink); font-weight: 600; }
-.steps { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-.steps .chip { border: 1px solid var(--edge); color: var(--ink-2); }
+.steps { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+.chart-picker .menu-button { min-width: 200px; text-align: left; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.chart-picker .caret { margin-left: auto; color: var(--quiet); }
 .story-question { font-size: 17px; margin: 8px 0 10px; }
 .story-actions { display: flex; gap: 12px; margin-bottom: 6px; }
 .story-next { display: flex; align-items: center; margin: 16px 0 8px; }
 .overview-card { margin: 18px 0 28px; }
 .overview-card > .row { display: flex; align-items: baseline; gap: 12px; }
-.tab .count { font-size: 11px; color: var(--quiet); font-weight: 400; }
 @media (max-width: 700px) {
-  .steps { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .chart-picker, .chart-picker .menu-button { width: 100%; min-height: 44px; }
+  .chart-picker .menu-list { left: 0; right: 0; }
+  .menu-list button { min-height: 44px; }
   .story-next { position: sticky; bottom: 24px; background: var(--bg); padding: 8px 0; }
   .story-next button.primary { min-height: 44px; }
 }

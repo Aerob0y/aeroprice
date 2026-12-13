@@ -10,13 +10,13 @@ flowchart LR
   S --> H[Undo history]
 ```
 
-The app opens on a visual landing page (your saved model, the two example airports as picture cards, templates); a File menu on the top bar
-holds new, open, save, the demonstration models and templates. Once a model is loaded the tab bar follows the model's
+The app opens on a visual landing page (your saved model, the two example airports as picture cards, templates); a Data menu on the top bar
+holds new, open, save, the demonstration models and templates, and the Input data, Settings and Audit pages. Once a model is loaded the tab bar follows the model's
 logic chain: **Overview** (seven charts, price first, each linking to its story), **How it works** (the pricing chain as a
-clickable diagram), then eight numbered story tabs,
+clickable diagram), then eight story tabs (no numbers),
 **Traffic, Opex, Capex, Asset base, Allocation, Revenue, Prices, Options**, then **Key charts** (the airport's own saved
-charts); Data, Settings and Audit sit on the right, and the aeroprice name goes Home. Each story tab opens on a guided
-run of steps, one question and one chart each, with Back and Next running across tabs; a Guided / Explore switch shows
+charts) and **What-if**; the aeroprice name goes Home. Each story tab opens on a guided
+run of steps, one question and one chart each, picked from a drop-down chart picker, with Back and Next running across tabs; a Guided / Explore switch shows
 the tab's datasets with the free chart builder instead. One version bar applies to every step. The steps are listed in
 `src/app/story.ts`; the plan behind them is the "Chart story plan" document (decision steps, badged, compare versions that set one switch differently; new charts to follow).
 

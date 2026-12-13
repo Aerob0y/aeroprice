@@ -31,7 +31,7 @@ describe("tab bar", () => {
 });
 
 describe("story steps", () => {
-  it("gives each tab numbered steps, one question each, addressed by tab and step (covers UI-STORY-001)", () => {
+  it("gives each tab steps, one question each, addressed by tab and step (covers UI-STORY-001)", () => {
     for (const t of TOPICS) {
       expect(t.steps.length).toBeGreaterThanOrEqual(2);
       expect(t.steps.length).toBeLessThanOrEqual(7);
@@ -43,6 +43,9 @@ describe("story steps", () => {
     expect(parseStoryTab("st:assets:9")).toEqual({ topic: "assets", step: topic("assets").steps.length });
     expect(parseStoryTab("st:nope:1")).toBeNull();
     expect(parseStoryTab("ds:prices")).toBeNull();
+    // Tabs carry no numbers, and the Opex charts are named for the chart picker.
+    for (const t of TOPICS) expect(t.name).not.toMatch(/\d/);
+    expect(topic("opex").steps.map((s) => s.short)).toEqual(["Total Opex", "Opex Allocations", "Opex Per Unit", "Opex Versions"]);
   });
 
   it("ends the Options tab with the Sensitivities step (covers UI-STORY-007)", () => {

@@ -26,15 +26,15 @@ Choices made where an issue left room for more than one reading. Each is listed 
 - **One version bar** for every step and Overview, as the old Key charts page had; Explore keeps its own filters.
 - **Key charts is the old Saved charts**, so there is one list of saved charts. Free-chart steps can be added to it
   now; ready-made views need a saved-view record in the file format (follow-up).
-- **Data, Settings and Audit stay as tabs on the right** rather than a Model menu: simpler, and they fit at 1024 px.
+- **Data, Settings and Audit were tabs on the right** at first; since 2026-12-13 they sit in the Data menu with the file choices (Michael), so the tab bar holds only the story.
   Home is reached from the aeroprice name.
 
-## Landing page and File menu
+## Landing page and Data menu
 
 - **Opens with no model:** the landing page is the first thing shown, with one choice, a demonstration model from a
   drop-down (Southlake Regional first). The tabs, Undo and the calculation status appear once a model is loaded. A link
   or reload naming another tab still opens Southlake Regional on that tab, so chart links keep working.
-- **File menu:** new empty model, open a saved model, save, the demonstration models, and templates, which used to be
+- **Data menu:** new empty model, open a saved model, save, the demonstration models, templates, then the Input data, Settings and Audit pages (it replaced the File menu and the Data, Settings and Audit tabs, 2026-12-13); the file choices used to be
   buttons on the Start page and the top bar. Open and templates are small dialogs. The Start tab is now Home.
 - **A demonstration model opens on Overview** (formerly Key charts), to show the model; a new or opened model opens on Data, as before.
 - **Styling kept minimal** (layout only, existing colour variables) so a later style guide applies cleanly.
@@ -49,4 +49,4 @@ Choices made where an issue left room for more than one reading. Each is listed 
 - **Landing page opens the last model first:** once a saved model has been opened in this browser, the landing page's
   one button is "Open <file>", which goes straight to the password box (Chrome, Edge) or to the file picker with the
   name as a reminder (Firefox, Safari). The demonstration drop-down shows only before any model has been opened; the
-  demos stay in the File menu. "Opened" means a .aero file was picked in the Open dialog.
+  demos stay in the Data menu. "Opened" means a .aero file was picked in the Open dialog.
