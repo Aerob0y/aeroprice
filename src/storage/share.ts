@@ -11,7 +11,7 @@
  * anywhere.
  */
 import DecimalBase from "decimal.js";
-import type { ChartSpec } from "../contracts/chart.js";
+import { isFreeChart, isSection, type ChartSpec, type KeyChart, type KeySection } from "../contracts/chart.js";
 import type { Cell, Table } from "../contracts/table.js";
 
 /** Sums of rows added up in a share file: wide enough that a sum of model decimals is exact. */
@@ -87,8 +87,11 @@ export interface SharePayload {
   engineVersion: string;
   createdAt: string;
   tables: Table[];
-  /** Saved charts that can be drawn from the tables in the file (airline view), or the chosen Key charts (reviewer). */
-  charts: ChartSpec[];
+  /**
+   * Key charts that can be drawn from the tables in the file (airline view only), in page order, with their notes and
+   * the section headings that still hold a chart; or the chosen Key charts (reviewer).
+   */
+  charts: (ChartSpec | KeySection)[];
   /** A reviewer file only: the model, cut to the chosen versions, with no signing key or edit log (STO-REV-001). */
   model?: unknown;
 }
@@ -100,8 +103,8 @@ export interface ShareRequest {
   versions: string[];
   engineVersion: string;
   createdAt: string;
-  /** Charts chosen to go with an airline view. */
-  charts?: ChartSpec[];
+  /** Key charts chosen to go with an airline view, in page order. */
+  charts?: KeyChart[];
   /** Keep asset lines (not only classes) in an airline view. */
   assetLines?: boolean;
   /** A reviewer file only: the model to carry, already cut to the chosen versions. */
@@ -174,10 +177,26 @@ export function buildShare(results: Record<string, Table>, req: ShareRequest): {
     const t = results[view.table];
     if (t) tables.set(view.table, cutTable(t, view, versions));
   }
+  // Free charts go in only when the file can draw them. Ready-made views read results the file does not carry, so they
+  // never go in. A heading goes in only when a chart under it does.
   const chosen = req.audience === "airline" ? (req.charts ?? []) : [];
-  // A reviewer file recalculates the whole model, so every chosen chart can be drawn.
-  const charts = req.audience === "reviewer" ? (req.charts ?? []) : chosen.filter((c) => chartFits(c, tables, versions));
-  const leftOut = [...(req.audience === "published" ? (req.charts ?? []) : []), ...chosen.filter((c) => !charts.includes(c))].map((c) => c.title);
+  const charts: (ChartSpec | KeySection)[] = [];
+  if (req.audience === "reviewer") {
+    // A reviewer file recalculates the whole model, so every chosen chart can be drawn.
+    for (const c of req.charts ?? []) if (isSection(c) || isFreeChart(c)) charts.push(c);
+  } else {
+    let heading: KeySection | null = null;
+    for (const c of chosen) {
+      if (isSection(c)) heading = c;
+      else if (isFreeChart(c) && chartFits(c, tables, versions)) {
+        if (heading) charts.push(heading);
+        heading = null;
+        charts.push(c);
+      }
+    }
+  }
+  const kept = new Set(charts.map((c) => c.id));
+  const leftOut = (req.charts ?? []).filter((c) => !isSection(c) && !kept.has(c.id)).map((c) => c.title);
   if (req.audience === "reviewer" && req.model === undefined) throw new Error("A reviewer file needs the model");
   return {
     payload: {

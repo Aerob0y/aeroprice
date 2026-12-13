@@ -136,7 +136,7 @@ export function OverviewPage(props: { ctx: StoryContext; go: (tab: string) => vo
  * A ready-made story view on Key charts (UI-KEY-001): the step's question and chart drawn with the versions it was saved
  * with, whatever the version bar shows, and a link back to its step. A step or version that has gone is named, not drawn.
  */
-export function SavedViewPanel(props: { view: SavedView; ctx: StoryContext; known: string[] | undefined; go: (tab: string) => void; onRemove: () => void }) {
+export function SavedViewPanel(props: { view: SavedView; ctx: StoryContext; known: string[] | undefined; go: (tab: string) => void; controls?: ReactNode }) {
   const { view } = props;
   const found = findSavedStep(view);
   const missing = [view.version, view.baseline].filter((v): v is string => !!v && !!props.known && !props.known.includes(v));
@@ -144,10 +144,10 @@ export function SavedViewPanel(props: { view: SavedView; ctx: StoryContext; know
   return (
     <section className="panel">
       <div className="row">
-        <h2 className="story-question">{found ? found.storyStep.question : view.title}</h2>
+        <h2 className="story-question">{savedViewHeading(view)}</h2>
         <span className="spacer" />
         {found && <button className="link" onClick={() => props.go(storyTab(found.topic, found.step))}>Open step</button>}
-        <button className="link" onClick={props.onRemove}>Remove</button>
+        {props.controls}
       </div>
       <p className="hint">{versions}</p>
       {!found ? <p className="hint">The "{view.title}" chart is no longer in the stories.</p>
@@ -155,4 +155,10 @@ export function SavedViewPanel(props: { view: SavedView; ctx: StoryContext; know
         : <StepChartView chart={found.storyStep.chart} ctx={{ ...props.ctx, pick: { version: view.version, baseline: view.baseline } }} title={found.storyStep.short} />}
     </section>
   );
+}
+
+/** A saved view's heading: the step's question, or the name the user gave it on Key charts (UI-KEY-002). */
+export function savedViewHeading(view: SavedView): string {
+  const found = findSavedStep(view);
+  return found && view.title === found.storyStep.short ? found.storyStep.question : view.title;
 }

@@ -3,7 +3,8 @@
  * background, and shows one tab per part of the model.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { isSavedView, type ChartSpec } from "../contracts/chart.js";
+import { isFreeChart, isSection, type ChartSpec } from "../contracts/chart.js";
+import { KeyChartsPage } from "./components/KeyCharts.js";
 import { AppState, applyEdit, emptyState, openAppState, toModelState, type Edit } from "../state/app.js";
 import { CPI_NODE, fromAddress, toAddress } from "../graphing/options.js";
 import { saveAero } from "../storage/aero.js";
@@ -126,7 +127,7 @@ export function App() {
   // Nodes built on demand (ENG-026) are listed once the results they are built from are in.
   const datasets = exploreDatasets([...Object.keys(results), ...demandable(results)]);
   // The Explore tab of an on-demand node, and Key charts drawn from one, ask for it (UI-DEMAND-001).
-  const demandedHere = tab.startsWith("ds:") ? [tab.slice(3)] : tab === "keycharts" ? state.charts.flatMap((c) => (isSavedView(c) ? [] : [c.node])) : [];
+  const demandedHere = tab.startsWith("ds:") ? [tab.slice(3)] : tab === "keycharts" ? state.charts.flatMap((c) => (isFreeChart(c) ? [c.node] : [])) : [];
   useEffect(() => {
     const wanted = demandedHere.filter(isOnDemand);
     if (wanted.length) demand(wanted);
@@ -216,7 +217,7 @@ export function App() {
           {TOPICS.map((t) => (
             <button key={t.id} className={currentTopic === t.id ? "tab active" : "tab"} onClick={() => openTopic(t.id)}>{t.name}</button>
           ))}
-          <TabButton tab="keycharts" cur={tab} set={open}>Key charts ({state.charts.length})</TabButton>
+          <TabButton tab="keycharts" cur={tab} set={open}>Key charts ({state.charts.filter((c) => !isSection(c)).length})</TabButton>
           <TabButton tab="whatif" cur={tab} set={open}>What-if</TabButton>
         </nav>}
         {!loaded && <span className="spacer" />}
@@ -246,19 +247,15 @@ export function App() {
           return node === "input:parameters" ? <>{<ParametersView table={table} node={node} />}{explorer}</> : explorer;
         })()}
         {tab === "keycharts" && (
-          <div className="saved">
-            {!state.charts.length && <p className="hint">Your airport's own page of charts. Use "Add to Key charts" on a story step, or Save on any chart under Explore, and it appears here and in the saved file.</p>}
-            {state.charts.map((c) => {
-              if (isSavedView(c)) return <SavedViewPanel key={c.id} view={c} ctx={ctx} known={model.datasets.versions?.rows.map((r) => String(r.Version))} go={(t) => open(t as Tab)} onRemove={() => apply({ kind: "removeChart", id: c.id })} />;
+          <KeyChartsPage
+            charts={state.charts}
+            apply={apply}
+            drawFree={(c) => {
               const table = result?.results[c.node];
-              return (
-                <section key={c.id} className="panel">
-                  <div className="row"><span className="spacer" /><button className="link" onClick={() => apply({ kind: "removeChart", id: c.id })}>Remove</button></div>
-                  {table ? <Explorer table={table} spec={c} yearEndMonth={yearEndMonth} sourceNote={sourceNote} cpi={result?.results[CPI_NODE]} onChange={(s) => apply({ kind: "saveChart", chart: s })} /> : <p className="hint">The data for this chart is not available.</p>}
-                </section>
-              );
-            })}
-          </div>
+              return table ? <Explorer table={table} spec={c} yearEndMonth={yearEndMonth} sourceNote={sourceNote} cpi={result?.results[CPI_NODE]} onChange={(s) => apply({ kind: "saveChart", chart: s })} /> : <p className="hint">The data for this chart is not available.</p>;
+            }}
+            drawView={(v, controls) => <SavedViewPanel view={v} ctx={ctx} known={model.datasets.versions?.rows.map((r) => String(r.Version))} go={(t) => open(t as Tab)} controls={controls} />}
+          />
         )}
         {tab === "whatif" && <Sandbox model={model} pick={pick} bar={bar} results={results} runMixes={runMixes} draft={sandbox} setDraft={setSandbox} />}
         {tab === "settings" && !readOnly && <SettingsTab state={state} apply={apply} />}
@@ -708,6 +705,8 @@ function describe(e: Edit): string {
     case "setScenario": return `Set pricing scenario for ${e.version}`;
     case "saveChart": return `Saved chart "${e.chart.title}"`;
     case "removeChart": return `Removed a chart`;
+    case "moveChart": return `Moved a Key chart to place ${e.to + 1}`;
+    case "editKeyChart": return `Changed a Key chart's ${[e.title !== undefined && "name", e.note !== undefined && "note", e.layout !== undefined && "slide layout"].filter(Boolean).join(" and ")}`;
   }
 }
 

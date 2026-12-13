@@ -8,7 +8,7 @@
  */
 import { z } from "zod";
 import { Scenario } from "../contracts/scenario.js";
-import { isSavedView, KeyChart } from "../contracts/chart.js";
+import { isFreeChart, isSection, KeyChart, PanelLayout } from "../contracts/chart.js";
 import { DatasetMarking } from "../contracts/marking.js";
 import { SettingValue, type ModelState } from "../contracts/state.js";
 import type { Table } from "../contracts/table.js";
@@ -36,6 +36,10 @@ export const Edit = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("setScenario"), version: z.string().min(1), scenario: Scenario }),
   z.object({ kind: z.literal("saveChart"), chart: KeyChart }),
   z.object({ kind: z.literal("removeChart"), id: z.string() }),
+  /** Move a Key charts entry to a place in the page order, counted from 0 (UI-KEY-002). */
+  z.object({ kind: z.literal("moveChart"), id: z.string(), to: z.number().int().min(0) }),
+  /** Rename a Key charts entry, set its note (blank removes it), or a section's panel layout (UI-KEY-002, UI-KEY-003). */
+  z.object({ kind: z.literal("editKeyChart"), id: z.string(), title: z.string().optional(), note: z.string().optional(), layout: PanelLayout.optional() }),
 ]);
 export type Edit = z.infer<typeof Edit>;
 
@@ -85,7 +89,7 @@ export function applyEdit(state: AppState, edit: Edit, at: string): AppState {
     case "removeSource":
       need(next, e.dataset);
       delete next.sources[e.dataset];
-      next.charts = next.charts.filter((c) => isSavedView(c) || c.node !== `input:${e.dataset}`);
+      next.charts = next.charts.filter((c) => !isFreeChart(c) || c.node !== `input:${e.dataset}`);
       break;
     case "setMarking":
       need(next, e.dataset).marking = { ...e.marking, dataset: e.dataset };
@@ -131,6 +135,30 @@ export function applyEdit(state: AppState, edit: Edit, at: string): AppState {
     case "removeChart":
       next.charts = next.charts.filter((c) => c.id !== e.id);
       break;
+    case "moveChart": {
+      const i = next.charts.findIndex((c) => c.id === e.id);
+      if (i < 0) throw new Error("That chart is not on Key charts");
+      const [entry] = next.charts.splice(i, 1);
+      next.charts.splice(Math.min(e.to, next.charts.length), 0, entry!);
+      break;
+    }
+    case "editKeyChart": {
+      const c = next.charts.find((x) => x.id === e.id);
+      if (!c) throw new Error("That chart is not on Key charts");
+      if (e.title !== undefined) {
+        if (!e.title.trim()) throw new Error("A name cannot be blank");
+        c.title = e.title.trim();
+      }
+      if (e.note !== undefined) {
+        if (e.note.trim()) c.note = e.note.trim();
+        else delete c.note;
+      }
+      if (e.layout !== undefined) {
+        if (!isSection(c)) throw new Error("Only a section has a panel layout");
+        c.layout = e.layout;
+      }
+      break;
+    }
   }
   next.log.push({ at, edit: e });
   return next;
@@ -156,6 +184,8 @@ const MIGRATIONS: Record<number, (raw: unknown) => unknown> = {
   2: (raw) => raw,
   // 3 -> 4: Key charts can also hold ready-made story views; every older chart is a free chart and keeps its shape.
   3: (raw) => raw,
+  // 4 -> 5: Key charts can hold section headings and notes; older entries keep their shape.
+  4: (raw) => raw,
 };
 
 /**

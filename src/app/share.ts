@@ -3,7 +3,7 @@
  * preview. The preview is drawn from the share file's own content, by the same function the receiver's viewer uses,
  * so what the airport previews is exactly what the receiver sees. Pure, so it can be tested without a browser.
  */
-import type { ChartSpec } from "../contracts/chart.js";
+import { isSection, type ChartSpec } from "../contracts/chart.js";
 import type { Cell, Table } from "../contracts/table.js";
 import type { Audience, SharePayload } from "../storage/share.js";
 import type { AppState } from "../state/app.js";
@@ -84,7 +84,7 @@ export function sharePreview(payload: SharePayload): SharePreview {
       columns: t.columns.map((c) => c.name),
       rows: t.rows.map((r) => t.columns.map((c) => r[c.name] ?? null)),
     })),
-    charts: payload.charts,
+    charts: payload.charts.filter((c): c is ChartSpec => !isSection(c)),
     ...(payload.audience === "reviewer" ? { datasets: Object.keys((payload.model as { sources?: object } | undefined)?.sources ?? {}).sort() } : {}),
   };
 }
