@@ -11,7 +11,7 @@
  * anywhere.
  */
 import DecimalBase from "decimal.js";
-import type { ChartSpec } from "../contracts/chart.js";
+import { isFreeChart, isSection, type ChartSpec, type KeyChart, type KeySection } from "../contracts/chart.js";
 import type { Cell, Table } from "../contracts/table.js";
 
 /** Sums of rows added up in a share file: wide enough that a sum of model decimals is exact. */
@@ -21,19 +21,32 @@ type Decimal = InstanceType<typeof Decimal>;
 export const SHARE_FORMAT = "aero-share";
 export const SHARE_FORMAT_VERSION = 1;
 
-export type Audience = "airline" | "published";
+/**
+ * Who a share file is for. A reviewer file (STO-REV-001) holds the whole model, cut to the chosen versions, and opens
+ * read-only; the others hold only their audience's tables.
+ */
+export type Audience = "airline" | "published" | "reviewer";
 
-/** One table an audience may see: the columns kept, in order. `allFacts` also keeps every fact column. */
+/**
+ * One table an audience may see: the columns kept, in order. `allFacts` also keeps every fact column. `only` keeps just
+ * the rows whose column holds the value (an airline's own lines).
+ */
 interface TableView {
   table: string;
   keep: string[];
   allFacts?: boolean;
+  only?: { column: string; value: string };
 }
 
 const ASSET_MONEY = ["Opening", "Additions", "Revaluation", "Depreciation", "Disposals", "Closing"];
 
-/** What each audience may see. Asset lines are in an airline view only when asked for. */
-export function audienceTables(audience: Audience, options: { assetLines?: boolean } = {}): TableView[] {
+/**
+ * What each audience may see. Asset lines are in an airline view only when asked for. What each airline pays
+ * (`airline_charges`) is in an airline view only for the airline it is made for, and only that airline's lines (STO-008).
+ */
+export function audienceTables(audience: Audience, options: { assetLines?: boolean; airline?: string } = {}): TableView[] {
+  // A reviewer file carries the model itself, not result tables: it is recalculated on open.
+  if (audience === "reviewer") return [];
   if (audience === "published") {
     return [
       { table: "published_charges", keep: ["Version", "FY", "Published charge", "Basis", "Components", "Price"] },
@@ -61,6 +74,9 @@ export function audienceTables(audience: Audience, options: { assetLines?: boole
       keep: options.assetLines ? ["Version", "FY", "Asset", "Class group", "Asset class", "Pool", ...ASSET_MONEY] : ["Version", "FY", "Class group", "Asset class", ...ASSET_MONEY],
     },
     { table: "opex_forecast", keep: ["Version", "FY", "Date", "Pool"], allFacts: true },
+    ...(options.airline
+      ? [{ table: "airline_charges", keep: ["Version", "Period", "FY", "Airline", "Charge", "Basis", "Price", "Volume", "Paid"], only: { column: "Airline", value: options.airline } }]
+      : []),
   ];
 }
 
@@ -74,8 +90,13 @@ export interface SharePayload {
   engineVersion: string;
   createdAt: string;
   tables: Table[];
-  /** Saved charts that can be drawn from the tables in the file (airline view only). */
-  charts: ChartSpec[];
+  /**
+   * Key charts that can be drawn from the tables in the file (airline view only), in page order, with their notes and
+   * the section headings that still hold a chart; or the chosen Key charts (reviewer).
+   */
+  charts: (ChartSpec | KeySection)[];
+  /** A reviewer file only: the model, cut to the chosen versions, with no signing key or edit log (STO-REV-001). */
+  model?: unknown;
 }
 
 export interface ShareRequest {
@@ -85,10 +106,14 @@ export interface ShareRequest {
   versions: string[];
   engineVersion: string;
   createdAt: string;
-  /** Charts chosen to go with an airline view. */
-  charts?: ChartSpec[];
+  /** Key charts chosen to go with an airline view, in page order. */
+  charts?: KeyChart[];
   /** Keep asset lines (not only classes) in an airline view. */
   assetLines?: boolean;
+  /** A reviewer file only: the model to carry, already cut to the chosen versions. */
+  model?: unknown;
+  /** The airline an airline view is made for: its own lines of what each airline pays go in, no other airline's. */
+  airline?: string;
 }
 
 const isBlank = (v: Cell | undefined) => v === null || v === undefined || v === "";
@@ -102,6 +127,7 @@ function cutTable(source: Table, view: TableView, versions: Set<string>): Table 
   const groups = new Map<string, Record<string, Cell>[]>();
   for (const row of source.rows) {
     if (hasVersion && !versions.has(String(row.Version))) continue;
+    if (view.only && String(row[view.only.column]) !== view.only.value) continue;
     const k = JSON.stringify(keys.map((c) => row[c.name] ?? null));
     const g = groups.get(k);
     if (g) g.push(row);
@@ -150,13 +176,31 @@ export function buildShare(results: Record<string, Table>, req: ShareRequest): {
   if (!req.versions.length) throw new Error("Choose at least one version to share");
   const versions = new Set(req.versions);
   const tables = new Map<string, Table>();
-  for (const view of audienceTables(req.audience, { assetLines: req.assetLines === true })) {
+  for (const view of audienceTables(req.audience, { assetLines: req.assetLines === true, ...(req.airline ? { airline: req.airline } : {}) })) {
     const t = results[view.table];
     if (t) tables.set(view.table, cutTable(t, view, versions));
   }
+  // Free charts go in only when the file can draw them. Ready-made views read results the file does not carry, so they
+  // never go in. A heading goes in only when a chart under it does.
   const chosen = req.audience === "airline" ? (req.charts ?? []) : [];
-  const charts = chosen.filter((c) => chartFits(c, tables, versions));
-  const leftOut = [...(req.audience === "published" ? (req.charts ?? []) : []), ...chosen.filter((c) => !charts.includes(c))].map((c) => c.title);
+  const charts: (ChartSpec | KeySection)[] = [];
+  if (req.audience === "reviewer") {
+    // A reviewer file recalculates the whole model, so every chosen chart can be drawn.
+    for (const c of req.charts ?? []) if (isSection(c) || isFreeChart(c)) charts.push(c);
+  } else {
+    let heading: KeySection | null = null;
+    for (const c of chosen) {
+      if (isSection(c)) heading = c;
+      else if (isFreeChart(c) && chartFits(c, tables, versions)) {
+        if (heading) charts.push(heading);
+        heading = null;
+        charts.push(c);
+      }
+    }
+  }
+  const kept = new Set(charts.map((c) => c.id));
+  const leftOut = (req.charts ?? []).filter((c) => !isSection(c) && !kept.has(c.id)).map((c) => c.title);
+  if (req.audience === "reviewer" && req.model === undefined) throw new Error("A reviewer file needs the model");
   return {
     payload: {
       audience: req.audience,
@@ -166,6 +210,7 @@ export function buildShare(results: Record<string, Table>, req: ShareRequest): {
       createdAt: req.createdAt,
       tables: [...tables.values()],
       charts,
+      ...(req.audience === "reviewer" ? { model: req.model } : {}),
     },
     leftOut,
   };
