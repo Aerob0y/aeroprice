@@ -27,5 +27,5 @@ The file is signed with the airport's key (Web Crypto ECDSA P-256, SHA-256). It 
 it on open. A changed file, or one signed with another key, is refused.
 
 The private key is made on the first share and kept in the model state, so the encrypted save file carries it
-(STO-008); it sits outside the edit log so Undo never drops it. The Data menu makes and opens share files (UI-SHARE-001
+(STO-SIGNKEY-001); it sits outside the edit log so Undo never drops it. The Data menu makes and opens share files (UI-SHARE-001
 to 003, `src/app/share.ts`, `src/app/components/ShareDialogs.tsx`).

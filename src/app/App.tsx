@@ -68,7 +68,7 @@ export function App() {
   const [dialog, setDialog] = useState<"save" | "open" | "templates" | "openShare" | `share:${Audience}` | null>(null);
   const [openFile, setOpenFile] = useState<File | null>(null);
 
-  // Keyed on what the model is built from, so keeping a signing key (STO-008) does not recalculate.
+  // Keyed on what the model is built from, so keeping a signing key (STO-SIGNKEY-001) does not recalculate.
   const { model, status } = useMemo(() => toModelState(state), [state.sources, state.settings, state.scenarios]);
   const yearEndMonth = Number(state.settings.yearEndMonth) || undefined;
   const sourceNote = `aeroprice, ${state.name}, engine ${ENGINE_VERSION}`;

@@ -50,7 +50,7 @@ export const AppState = z.object({
   charts: z.array(ChartSpec),
   log: z.array(LogEntry),
   /**
-   * The airport's private key for signing share files (STO-008): made on the first share, kept only in the encrypted
+   * The airport's private key for signing share files (STO-SIGNKEY-001): made on the first share, kept only in the encrypted
    * save file, outside the edit log so Undo never loses it.
    */
   signingKey: z.object({ kty: z.literal("EC"), crv: z.literal("P-256"), x: z.string(), y: z.string(), d: z.string() }).passthrough().optional(),

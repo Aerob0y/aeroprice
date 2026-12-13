@@ -81,7 +81,7 @@ export function sharePreview(payload: SharePayload): SharePreview {
 }
 
 /**
- * Put the airport's signing key on every state in the Undo history (STO-008), so undoing an edit never drops the key
+ * Put the airport's signing key on every state in the Undo history (STO-SIGNKEY-001), so undoing an edit never drops the key
  * and every later share file is signed with the same key id.
  */
 export function withSigningKey<S extends { signingKey?: unknown }>(history: readonly S[], key: NonNullable<S["signingKey"]>): S[] {

@@ -87,7 +87,7 @@ describe("opening a share file (covers UI-SHARE-003)", () => {
   });
 });
 
-describe("the airport's signing key (covers STO-008)", () => {
+describe("the airport's signing key (covers STO-SIGNKEY-001)", () => {
   it("is kept in the encrypted save file, outside the edit log, and survives edits and Undo", async () => {
     const key = (await generateSigningKey()).privateKey;
     const s0 = emptyState("Ridgeway Alpine");
