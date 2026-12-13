@@ -11,7 +11,7 @@ import { periodStepsNode } from "../src/calc/nodes/periodSteps.js";
 import { modelNodes } from "../src/calc/registry.js";
 import { Engine } from "../src/engine/engine.js";
 import { aggregate } from "../src/graphing/aggregate.js";
-import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, pricesInYearSpec, yearEndMonthOf, capexMovedData, FALL, movedBars, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, assetClassSpec, assetClassTable, assetRollData, assetWaterfallData, pricingPeriodYears, SHARE_CHANGES, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, ROLL_DOWN, ROLL_UP, averagePriceSpec, periodCallouts, STEP_AVERAGE, BLOCKS, capexProjectsData, capexTotalData, labelFits, largestProjectsData, buildingBlocksData, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX, PER_PAX_REAL, periodStarts, pricedEndPoints, pricePathSpec, REQUIREMENT } from "../src/graphing/views.js";
+import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, pricesInYearSpec, yearEndMonthOf, capexMovedData, FALL, movedBars, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, assetClassSpec, assetClassTable, assetRollData, assetWaterfallData, pricingPeriodYears, SHARE_CHANGES, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, ROLL_DOWN, ROLL_UP, averagePriceSpec, periodCallouts, STEP_AVERAGE, BLOCKS, capexProjectsData, capexTotalData, labelFits, largestProjectsData, buildingBlocksData, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX, PER_PAX_REAL, periodStarts, pricedEndPoints, pricePathSpec, REQUIREMENT, movementsData, PAX_PER_MOVEMENT } from "../src/graphing/views.js";
 import { cpiIndexNode } from "../src/calc/nodes/cpiIndex.js";
 import { opexShareNode } from "../src/calc/nodes/opexMeasures.js";
 import { movedDecorate, textOn, withPeriodLabels, withPeriodMarks } from "../src/app/components/Views.js";
@@ -182,6 +182,28 @@ describe("opex views", () => {
     close(valueAt(data, PER_PAX_REAL, "FY2031"), String(row["Opex per passenger (real)"]));
     close(valueAt(data, OPEX_REAL, "FY2031"), String(row["Priced opex (real)"]));
     expect(valueAt(data, PER_PAX, "FY2026")).toBe(valueAt(data, PER_PAX_REAL, "FY2026"));
+  });
+});
+
+describe("traffic views", () => {
+  it("stacks movements by market with passengers per movement as a line, and the baseline's dashed (covers GRA-TRAF-001)", () => {
+    const close = (a: string | null | undefined, b: string) => expect(new Decimal(a!).minus(b).abs().lt("1e-9")).toBe(true);
+    const traffic = result("input:traffic");
+    const data = movementsData(traffic, BASE_BOARD);
+    const lines = [PAX_PER_MOVEMENT, `${PAX_PER_MOVEMENT} (Board)`];
+    expect(data.series.slice(-2).map((s) => s.name)).toEqual(lines);
+    const markets = data.series.filter((s) => !lines.includes(s.name));
+    expect(markets.length).toBeGreaterThan(1);
+    const cat = data.categories[data.categories.length - 1]!;
+    // The bars add to the year's movements; the line is the year's passengers over its movements, exact.
+    const year = (version: string, col: string) => {
+      const one = aggregate(traffic, { id: "t", title: "t", node: traffic.name, measure: col, x: "FY", series: null, drill: null, type: "line", filters: { Version: [version] } });
+      return new Decimal(one.series[0]!.values[one.categories.indexOf(cat)]!);
+    };
+    expect(sum(markets.map((s) => s.values[data.categories.indexOf(cat)])).toString()).toBe(year("Base", "Movements").toString());
+    close(valueAt(data, PAX_PER_MOVEMENT, cat), year("Base", "Passengers").div(year("Base", "Movements")).toString());
+    close(valueAt(data, `${PAX_PER_MOVEMENT} (Board)`, cat), year("Board", "Passengers").div(year("Board", "Movements")).toString());
+    expect(movementsData(traffic, { version: "Base", baseline: null }).series.filter((s) => s.name.startsWith(PAX_PER_MOVEMENT)).length).toBe(1);
   });
 });
 

@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ChartData, ChartSpec } from "../../contracts/chart.js";
 import type { Table } from "../../contracts/table.js";
 import { aggregate, drillState, naturalSort, toCsv } from "../../graphing/aggregate.js";
-import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, pricesInYearSpec, yearEndMonthOf, type CapexTiming, capexMovedData, FALL, MOVED_THRESHOLD, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, assetClassSpec, assetClassTable, assetRollData, assetWaterfallData, pricingPeriodYears, averagePriceSpec, buildingBlocksData, CASH_NET, cashFiguresCsv, cashFiguresData, revenueBilledSpec, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, capexProjectsData, capexTotalData, labelFits, largestProjectsData, MAJOR_PROJECT, distinctValues, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX_REAL, periodCallouts, periodStarts, pricedEndPoints, pricePathSpec, REQUIREMENT, type VersionPick } from "../../graphing/views.js";
+import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, pricesInYearSpec, yearEndMonthOf, type CapexTiming, capexMovedData, FALL, MOVED_THRESHOLD, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, assetClassSpec, assetClassTable, assetRollData, assetWaterfallData, pricingPeriodYears, averagePriceSpec, buildingBlocksData, CASH_NET, cashFiguresCsv, cashFiguresData, revenueBilledSpec, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, capexProjectsData, capexTotalData, labelFits, largestProjectsData, MAJOR_PROJECT, distinctValues, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX_REAL, periodCallouts, periodStarts, pricedEndPoints, pricePathSpec, REQUIREMENT, type VersionPick, movementsData, PAX_PER_MOVEMENT } from "../../graphing/views.js";
 import { Chart, OTHER_COLOUR, SERIES_COLOURS } from "./Chart.js";
 import { BACKGROUND_GREYS, INK, SERIES } from "../theme.js";
 import type { RunMix, MixedRun } from "../../contracts/run.js";
@@ -1474,6 +1474,39 @@ interface AllocationProps {
 // ---------------------------------------------------------------- Change from baseline
 
 /** C08: traffic of the chosen version less the baseline, by year and market (or another split), negatives filled. */
+const perMovement = (v: unknown) => (v === null || v === undefined ? "–" : `${Number(v).toLocaleString("en-NZ", { maximumFractionDigits: 1 })} passengers per movement`);
+
+/** Passengers per movement on its own right axis, in passengers (not the movements' scale), with its own tooltip. */
+const paxPerMovementAxis: Decorate = (option) => {
+  const left = option.yAxis as object;
+  const right = { type: "value", position: "right", splitLine: { show: false }, axisLine: { show: false }, axisLabel: { color: INK.muted, formatter: (v: number) => v.toLocaleString("en-NZ") } };
+  const series = seriesList(option).map((s) => (String(s.name).startsWith(PAX_PER_MOVEMENT) ? { ...s, tooltip: { valueFormatter: perMovement } } : s));
+  return { ...option, yAxis: [{ ...left }, right], series } as Option;
+};
+
+/** Traffic "Movements" step (GRA-TRAF-001): movements by market, passengers per movement as a line on the right axis. */
+function Movements({ results, pick }: { results: Results; pick: VersionPick }) {
+  const table = results["input:traffic"];
+  const { data, error } = useBuilt(() => (table ? movementsData(table, pick) : null), [table, pick]);
+  const baseLine = pick.baseline && pick.baseline !== pick.version ? `${PAX_PER_MOVEMENT} (${pick.baseline})` : null;
+  const decorate = useMemo(
+    () => chain(withLines([{ name: PAX_PER_MOVEMENT, colour: DARK, yAxisIndex: 1 }, ...(baseLine ? [{ name: baseLine, colour: DARK, dashed: true, yAxisIndex: 1 }] : [])]), paxPerMovementAxis),
+    [baseLine],
+  );
+  return (
+    <ViewCard
+      title="Movements by market"
+      data={data}
+      error={error}
+      type="stacked"
+      unit={`movements · ${pick.version} · line: passengers per movement, right axis${baseLine ? ` · dashed: ${pick.baseline}` : ""}`}
+      decorate={decorate}
+      fold={false}
+      note="Passengers per movement is the year's passengers over its movements: a rising line means larger or fuller aircraft."
+    />
+  );
+}
+
 function TrafficChange({ results, pick }: { results: Results; pick: VersionPick }) {
   const table = results["input:traffic"];
   const facts = table ? table.columns.filter((c) => c.role === "fact").map((c) => c.name) : [];
@@ -1818,6 +1851,7 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
   const p = { results, pick };
   switch (name) {
     case "trafficChange": return <TrafficChange {...p} />;
+    case "movements": return <Movements {...p} />;
     case "opexByDivision": return <OpexByDivision {...p} />;
     case "opexShare": return <OpexShare {...p} />;
     case "opexPerPassenger": return <OpexPerPassenger {...p} />;
