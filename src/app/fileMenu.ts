@@ -5,6 +5,7 @@
  */
 import { canReload, recentLabel, type RecentFiles } from "./recentFile.js";
 import { BUNDLED_AIRPORTS, type BundledAirport } from "./southlake.js";
+import type { Audience } from "../storage/share.js";
 
 export type FileAction =
   | { kind: "new" }
@@ -12,25 +13,31 @@ export type FileAction =
   | { kind: "save" }
   | { kind: "demo"; id: BundledAirport }
   | { kind: "templates" }
+  | { kind: "share"; audience: Audience }
+  | { kind: "openShare" }
   | { kind: "go"; tab: "data" | "settings" | "audit" };
 
 export interface FileMenuItem {
   label: string;
   action: FileAction;
   /** Items in the same group sit together; a rule separates groups. */
-  group: "file" | "demo" | "help" | "go";
+  group: "file" | "share" | "demo" | "help" | "go";
   disabled?: boolean;
 }
 
 /**
- * The Data menu on the top bar (UI-004), in the order shown: the file choices, then the Input data, Settings and Audit
- * pages. Save and the pages need a model.
+ * The Data menu on the top bar (UI-004), in the order shown: the file choices, the share files (UI-SHARE-001), the
+ * demonstration models, templates, then the Input data, Settings and Audit pages. Save, making a share file and the
+ * pages need a model; opening a share file does not.
  */
 export function dataMenuItems(modelLoaded: boolean): FileMenuItem[] {
   return [
     { label: "New empty model", action: { kind: "new" }, group: "file" },
     { label: "Open saved model (.aero)…", action: { kind: "open" }, group: "file" },
     { label: "Save as .aero…", action: { kind: "save" }, group: "file", disabled: !modelLoaded },
+    { label: "Share with an airline…", action: { kind: "share", audience: "airline" }, group: "share", disabled: !modelLoaded },
+    { label: "Published prices file…", action: { kind: "share", audience: "published" }, group: "share", disabled: !modelLoaded },
+    { label: "Open a share file…", action: { kind: "openShare" }, group: "share" },
     ...BUNDLED_AIRPORTS.map((a): FileMenuItem => ({ label: `Demo: ${a.name.replace(/ \(.*\)$/, "")}`, action: { kind: "demo", id: a.id }, group: "demo" })),
     { label: "Download templates…", action: { kind: "templates" }, group: "help" },
     { label: "Input data", action: { kind: "go", tab: "data" }, group: "go", disabled: !modelLoaded },

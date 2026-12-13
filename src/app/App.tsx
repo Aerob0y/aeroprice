@@ -23,6 +23,9 @@ import { exploreDatasets, isDecision, parseStoryTab, storyTab, topicOf, TOPICS, 
 import { dataMenuItems, showsDataMenu, LANDING_EXAMPLES, ABOUT_STEPS, ABOUT_PRINCIPLES, landingOffer, openingTab, opensOnLanding, statusLine, type FileAction } from "./fileMenu.js";
 import type { BundledAirport } from "./southlake.js";
 import { useEngine } from "./useEngine.js";
+import { OpenShareDialog, ShareDialog } from "./components/ShareDialogs.js";
+import { shareableCharts, withSigningKey } from "./share.js";
+import type { Audience } from "../storage/share.js";
 import { DemandContext, demandable, isOnDemand, slowestSteps } from "./demand.js";
 import { pricingOf } from "./engineHost.js";
 import { saveWhatIfEdits } from "./capexWhatIf.js";
@@ -62,10 +65,11 @@ export function App() {
   }, [tab, loaded]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<"save" | "open" | "templates" | null>(null);
+  const [dialog, setDialog] = useState<"save" | "open" | "templates" | "openShare" | `share:${Audience}` | null>(null);
   const [openFile, setOpenFile] = useState<File | null>(null);
 
-  const { model, status } = useMemo(() => toModelState(state), [state]);
+  // Keyed on what the model is built from, so keeping a signing key (STO-008) does not recalculate.
+  const { model, status } = useMemo(() => toModelState(state), [state.sources, state.settings, state.scenarios]);
   const yearEndMonth = Number(state.settings.yearEndMonth) || undefined;
   const sourceNote = `aeroprice, ${state.name}, engine ${ENGINE_VERSION}`;
   const { result, busy, runMixes, seed, demand } = useEngine(model);
@@ -105,6 +109,7 @@ export function App() {
     if (a.kind === "go") setTab(a.tab);
     else if (a.kind === "new") load(emptyState(), openingTab("new"));
     else if (a.kind === "demo") void openDemo(a.id);
+    else if (a.kind === "share") setDialog(`share:${a.audience}`);
     else setDialog(a.kind);
   };
 
@@ -254,6 +259,11 @@ export function App() {
       {dialog === "save" && <SaveDialog state={state} onClose={() => setDialog(null)} />}
       {dialog === "open" && <OpenDialog initialFile={openFile} onClose={() => { setDialog(null); setOpenFile(null); }} onLoad={(s, note) => { setDialog(null); setOpenFile(null); load(s, openingTab("open"), note); }} />}
       {dialog === "templates" && <TemplatesDialog onClose={() => setDialog(null)} />}
+      {dialog?.startsWith("share:") && (
+        <ShareDialog audience={dialog.slice(6) as Audience} airport={state.name} results={results} versionsTable={model.datasets.versions} charts={shareableCharts(state.charts)} engineVersion={ENGINE_VERSION}
+          signingKey={state.signingKey} onKey={(k) => setHistory((h) => withSigningKey(h, k))} demand={demand} onClose={() => setDialog(null)} />
+      )}
+      {dialog === "openShare" && <OpenShareDialog onClose={() => setDialog(null)} />}
     </div>
   );
 }
@@ -297,6 +307,7 @@ function Landing(props: { onAction: (a: FileAction) => void; onOpen: (f: File | 
   const tiles: { label: string; icon: keyof typeof ICONS; run: () => void }[] = [
     { label: "Download templates", icon: "download", run: () => props.onAction({ kind: "templates" }) },
     { label: "Start an empty model", icon: "plus", run: () => props.onAction({ kind: "new" }) },
+    { label: "Open a share file", icon: "plane", run: () => props.onAction({ kind: "openShare" }) },
     { label: "About aeroprice", icon: "info", run: props.onAbout },
   ];
   return (
