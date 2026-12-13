@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ChartData, ChartSpec } from "../../contracts/chart.js";
 import type { Table } from "../../contracts/table.js";
 import { aggregate, drillState, naturalSort, toCsv } from "../../graphing/aggregate.js";
-import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, pricesInYearSpec, yearEndMonthOf, type CapexTiming, capexMovedData, FALL, MOVED_THRESHOLD, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, assetClassSpec, assetClassTable, assetRollData, averagePriceSpec, buildingBlocksData, CASH_NET, cashFiguresCsv, cashFiguresData, revenueBilledSpec, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, capexProjectsData, capexTotalData, labelFits, largestProjectsData, MAJOR_PROJECT, distinctValues, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX_REAL, periodCallouts, periodStarts, pricedEndPoints, pricePathSpec, REQUIREMENT, type VersionPick } from "../../graphing/views.js";
+import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, pricesInYearSpec, yearEndMonthOf, type CapexTiming, capexMovedData, FALL, MOVED_THRESHOLD, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, AERO_MEASURES, aeroShareData, chargeCostsSpec, PRICED_PART, assetClassSpec, assetClassTable, assetRollData, averagePriceSpec, buildingBlocksData, CASH_NET, cashFiguresCsv, cashFiguresData, revenueBilledSpec, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, capexProjectsData, capexTotalData, labelFits, largestProjectsData, MAJOR_PROJECT, distinctValues, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX_REAL, periodCallouts, periodStarts, pricedEndPoints, pricePathSpec, REQUIREMENT, type VersionPick } from "../../graphing/views.js";
 import { Chart, OTHER_COLOUR, SERIES_COLOURS } from "./Chart.js";
 import { BACKGROUND_GREYS, INK, SERIES } from "../theme.js";
 import type { RunMix, MixedRun } from "../../contracts/run.js";
@@ -1417,6 +1417,73 @@ function PoolCarries({ results, pick, fy, years, setFy }: AllocationProps) {
   );
 }
 
+/**
+ * Aeronautical share (#37): two bars per year, the asset base and opex, each split into the share a charge recovers
+ * (in the series colours) and the share no charge recovers (grey), each bar adding to 100%; the tooltip gives the $m.
+ */
+function aeroShareDecorate(amounts: Map<string, string>): Decorate {
+  return (option) => {
+    const measureOf = (n: string) => n.split(" · ")[0]!;
+    const series = seriesList(option)
+      .filter((s) => !(s.silent === true && String(s.name).startsWith("Total")))
+      .map((s) => {
+        const name = String(s.name);
+        const m = Math.max(0, AERO_MEASURES.indexOf(measureOf(name) as (typeof AERO_MEASURES)[number]));
+        const priced = name.endsWith(` · ${PRICED_PART}`);
+        const colour = priced ? SERIES_COLOURS[m % SERIES_COLOURS.length]! : UNPRICED_GREYS[m % UNPRICED_GREYS.length]!;
+        return { ...s, stack: measureOf(name), itemStyle: { ...(s.itemStyle as object), color: colour, opacity: 1 } };
+      })
+      // The priced part always sits at the bottom of its bar, whichever part is larger.
+      .sort((a, b) => Number(!String(a.name).endsWith(` · ${PRICED_PART}`)) - Number(!String(b.name).endsWith(` · ${PRICED_PART}`)));
+    const tooltip = {
+      trigger: "item",
+      formatter: (p: { name?: string; seriesName?: string; value?: unknown }) => {
+        const amount = amounts.get(JSON.stringify([p.seriesName ?? "", p.name ?? ""]));
+        const dollars = amount === undefined ? "" : ` · $${(Number(amount) / 1000).toLocaleString("en-NZ", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}m`;
+        return `<b>${escapeHtml(p.seriesName ?? "")}</b>, ${escapeHtml(p.name ?? "")}: ${percent(Number(p.value ?? 0))}${dollars}`;
+      },
+    };
+    return { ...option, series, tooltip, yAxis: { ...(option.yAxis as object), max: 1, axisLabel: { formatter: percent } } } as Option;
+  };
+}
+
+/** Aeronautical share (#37): how much of the asset base and opex a charge recovers, by year. */
+function AeroShare({ results, pick }: { results: Results; pick: VersionPick }) {
+  const table = results.aero_share;
+  const built = useMemo(() => (table ? aeroShareData(table, pick.version) : null), [table, pick.version]);
+  const decorate = useMemo(() => aeroShareDecorate(built?.amounts ?? new Map()), [built]);
+  return (
+    <ViewCard
+      title="How much is aeronautical"
+      data={built && built.categories.length ? built : null}
+      type="stacked"
+      unit={`% of the closing asset base and of opex · ${pick.version} · grey: not recovered by any charge`}
+      decorate={decorate}
+      fold={false}
+      note="Left bar each year: the closing asset base. Right bar: opex. The coloured part reaches end points a charge recovers. Hover a part for its value in $m."
+    />
+  );
+}
+
+/** Which charge carries what (#37): the asset base or opex each charge recovers, by year. */
+function ChargeCosts({ results, pick }: { results: Results; pick: VersionPick }) {
+  const [measure, setMeasure] = useState<string>(AERO_MEASURES[0]);
+  const spec = useMemo(() => chargeCostsSpec(pick, measure), [pick, measure]);
+  const { data, error } = useAggregate(results.charge_costs, spec);
+  return (
+    <ViewCard
+      title={spec.title}
+      controls={<Pick label="Show" value={measure} options={[...AERO_MEASURES]} onChange={setMeasure} />}
+      data={data}
+      error={error}
+      type="stacked"
+      unit={`$000 · ${pick.version} · ${measure === AERO_MEASURES[0] ? "closing value, nominal" : "nominal"}`}
+      fold={false}
+      note="Each charge carries its share of the end point it recovers; charges that share an end point split it by their Share. Costs no charge recovers are left out."
+    />
+  );
+}
+
 interface AllocationProps {
   results: Results;
   pick: VersionPick;
@@ -1785,6 +1852,8 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     case "poolSplit": return <AllocationStep {...p} which="split" />;
     case "poolPricedShare": return <AllocationStep {...p} which="share" />;
     case "poolCarries": return <AllocationStep {...p} which="carries" />;
+    case "aeroShare": return <AeroShare {...p} />;
+    case "chargeCosts": return <ChargeCosts {...p} />;
     case "requiredRevenue": return <RequiredRevenue {...p} />;
     case "revenueBilled": return <RevenueBilled {...p} />;
     case "cashFigures": return <CashFigures {...p} />;

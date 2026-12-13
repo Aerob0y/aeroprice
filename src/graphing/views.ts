@@ -412,6 +412,44 @@ export function poolCarriesData(opex: Table | undefined, assets: Table | undefin
   return { categories, series: parts.map((p) => ({ name: p.name, values: categories.map((c) => at(p.data, c)) })), seriesColumn: null, versions: null };
 }
 
+/** The two measures of `aero_share` (CALC-AERO-001), in drawing order. */
+export const AERO_MEASURES = ["Asset base", "Opex"] as const;
+export const PRICED_PART = "priced";
+export const NOT_PRICED_PART = "not priced";
+
+/** "Asset base · priced": a series of the aeronautical share chart; its measure is the text before " · ". */
+export const aeroSeriesName = (measure: string, part: string) => `${measure} · ${part}`;
+
+/**
+ * Aeronautical share (#37): for the chosen version, two bars per FY, the asset base and opex, each split into the
+ * share priced (recovered by a charge) and not priced, so each bar adds to 100%. `amounts` holds the $000 behind
+ * each value, keyed by `JSON.stringify([series, FY])`, for the tooltip.
+ */
+export function aeroShareData(table: Table, version: string): ChartData & { amounts: Map<string, string> } {
+  const rows = table.rows.filter((r) => text(r.Version) === version);
+  const categories = [...new Set(rows.map((r) => text(r.FY)))].sort(naturalSort);
+  const amounts = new Map<string, string>();
+  const series = AERO_MEASURES.flatMap((measure) =>
+    ([[PRICED_PART, "Priced"], [NOT_PRICED_PART, "Not priced"]] as const).map(([part, column]) => {
+      const name = aeroSeriesName(measure, part);
+      const values = categories.map((fy) => {
+        const r = rows.find((x) => text(x.FY) === fy && text(x.Measure) === measure);
+        if (!r) return null;
+        const total = new Decimal(String(r.Total ?? "0"));
+        amounts.set(JSON.stringify([name, fy]), String(r[column] ?? "0"));
+        return total.isZero() ? null : new Decimal(String(r[column] ?? "0")).dividedBy(total).toString();
+      });
+      return { name, values };
+    }),
+  );
+  return { categories, series, seriesColumn: null, versions: null, amounts };
+}
+
+/** Which charge carries what (#37): the chosen version's asset base or opex (`charge_costs`) by FY, stacked by charge. */
+export function chargeCostsSpec(pick: VersionPick, measure: string): ChartSpec {
+  return spec({ title: `${measure} carried by each charge`, node: "charge_costs", measure, x: "FY", series: "Charge", type: "stacked", filters: { Version: [pick.version] } });
+}
+
 // ---------------------------------------------------------------- Change from baseline (C08)
 
 /**
