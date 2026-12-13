@@ -303,7 +303,7 @@ export function App() {
       {dialog === "templates" && <TemplatesDialog onClose={() => setDialog(null)} />}
       {dialog === "excel" && <ExcelDialog results={results} pick={pick} model={state.name} engineVersion={ENGINE_VERSION} onClose={() => setDialog(null)} />}
       {dialog?.startsWith("share:") && (
-        <ShareDialog audience={dialog.slice(6) as Audience} airport={state.name} results={results} versionsTable={model.datasets.versions} charts={shareableCharts(state.charts)} engineVersion={ENGINE_VERSION}
+        <ShareDialog audience={dialog.slice(6) as Audience} airport={state.name} results={results} versionsTable={model.datasets.versions} charts={shareableCharts(state.charts)} questions={state.questions ?? []} engineVersion={ENGINE_VERSION}
           makeModel={(versions, charts, name) => reviewerModel(state, model.datasets.versions, versions, charts, name)}
           signingKey={state.signingKey} onKey={(k) => setHistory((h) => withSigningKey(h, k))} demand={demand} onClose={() => setDialog(null)} />
       )}
@@ -312,7 +312,8 @@ export function App() {
           try {
             const opened = AppState.parse(payload.model);
             setDialog(null);
-            load({ ...opened, log: [], signingKey: undefined }, "overview", `Read-only reviewer file from ${payload.airport} (${payload.versions.join(", ")}), signed with key id ${keyId.slice(0, 16)}…`);
+            // The question log goes in only when the airport sent it with the file (UI-SHARE-006).
+            load({ ...opened, log: [], signingKey: undefined, ...(payload.questions?.length ? { questions: payload.questions } : {}) }, "overview", `Read-only reviewer file from ${payload.airport} (${payload.versions.join(", ")}), signed with key id ${keyId.slice(0, 16)}…`);
             setReadOnly({ from: payload.airport, keyId });
           } catch {
             setError("This reviewer file's model could not be read.");
