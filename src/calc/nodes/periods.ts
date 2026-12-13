@@ -47,7 +47,7 @@ export function parsePeriods(text: string, firstFY: number, lastFY: number, what
     const declaredLast = Number(m[3]);
     const p = { name: m[1]!.trim(), first: Number(m[2]), last: Math.min(declaredLast, lastFY), declaredLast };
     if (declaredLast < p.first) throw new Error(`${what}: ${p.name} ends before it starts`);
-    // A period that starts inside the model but runs past its end is truncated at lastFY (a warning, CALC-PER-004).
+    // A period that starts inside the model but runs past its end is truncated at lastFY, without a warning (CALC-PER-004).
     if (p.first < firstFY || p.first > lastFY) throw new Error(`${what}: ${p.name} runs outside the model years FY${firstFY}-FY${lastFY}`);
     const clash = out.find((q) => p.first <= q.last && q.first <= p.last);
     if (clash) throw new Error(`${what}: ${p.name} overlaps ${clash.name}`);
