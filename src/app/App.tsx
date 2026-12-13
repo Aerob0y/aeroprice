@@ -15,11 +15,12 @@ import { ParametersView } from "./components/ParametersView.js";
 import { useVersionBar } from "./components/Views.js";
 import { FlowGuide } from "./components/FlowGuide.js";
 import { settingFieldId } from "./checks.js";
-import { OverviewPage, StoryPage, topicNumber, type StoryContext } from "./components/Story.js";
+import { OverviewPage, StoryPage, type StoryContext } from "./components/Story.js";
+import { Menu } from "./components/Menu.js";
 import { versionedDatasets } from "../graphing/bridge.js";
 import { BUNDLED_AIRPORTS, bundledAppState, bundledResults, southlakeAppState, southlakeCsvUrls, templateXlsxUrl } from "./southlake.js";
-import { exploreDatasets, isDecision, parseStoryTab, storyTab, topicOf, TOPICS, upgradeTab, type TopicId } from "./story.js";
-import { fileMenuItems, showsFileMenu, LANDING_EXAMPLES, ABOUT_STEPS, ABOUT_PRINCIPLES, landingOffer, openingTab, opensOnLanding, statusLine, type FileAction } from "./fileMenu.js";
+import { exploreDatasets, isDecision, parseStoryTab, storyTab, topicOf, TOPICS, upgradeTab, type StoryStep, type TopicId } from "./story.js";
+import { dataMenuItems, showsDataMenu, LANDING_EXAMPLES, ABOUT_STEPS, ABOUT_PRINCIPLES, landingOffer, openingTab, opensOnLanding, statusLine, type FileAction } from "./fileMenu.js";
 import type { BundledAirport } from "./southlake.js";
 import { useEngine } from "./useEngine.js";
 import { DemandContext, demandable, isOnDemand, slowestSteps } from "./demand.js";
@@ -99,9 +100,10 @@ export function App() {
     if (results) seed(results);
     load(bundledAppState(id), openingTab("demo"));
   };
-  // The File menu (UI-004): every way to start, open or save a model.
+  // The Data menu (UI-004): every way to start, open or save a model, and the Input data, Settings and Audit pages.
   const fileAction = (a: FileAction) => {
-    if (a.kind === "new") load(emptyState(), openingTab("new"));
+    if (a.kind === "go") setTab(a.tab);
+    else if (a.kind === "new") load(emptyState(), openingTab("new"));
     else if (a.kind === "demo") void openDemo(a.id);
     else setDialog(a.kind);
   };
@@ -167,6 +169,7 @@ export function App() {
     const t = TOPICS.find((x) => x.id === id)!;
     const guidedTab = lastTab[id] && parseStoryTab(lastTab[id]!) ? lastTab[id]! : storyTab(id, 1);
     const firstData = datasets[id][0];
+    const currentStep = story && story.topic === id ? t.steps[story.step - 1] : undefined;
     return (
       <div className="story-nav">
         <div className="row">
@@ -177,10 +180,10 @@ export function App() {
             <button className={mode === "explore" ? "on" : ""} disabled={!firstData} onClick={() => firstData && open(`ds:${firstData}`)}>Explore</button>
           </div>
         </div>
-        <div className="steps" aria-label={`${t.name} steps`}>
+        <div className="steps" aria-label={`${t.name} charts`}>
           {mode === "guided"
-            ? t.steps.map((s, i) => <TabButton key={s.short} tab={storyTab(id, i + 1)} cur={tab} set={open} chip>{`${i + 1} ${s.short}`}{isDecision(s) && <span className="badge-decision">Decision</span>}</TabButton>)
-            : datasets[id].map((n) => <TabButton key={n} tab={`ds:${n}`} cur={tab} set={open} chip>{nodeTitle(n)}</TabButton>)}
+            ? <Menu className="chart-picker" title={`${t.name} charts`} label={currentStep ? stepLabel(currentStep) : "Choose a chart"} choices={t.steps.map((s, i) => ({ key: s.short, label: stepLabel(s), on: tab === storyTab(id, i + 1), pick: () => open(storyTab(id, i + 1)) }))} />
+            : <Menu className="chart-picker" title={`${t.name} datasets`} label={tab.startsWith("ds:") ? nodeTitle(tab.slice(3)) : "Choose a dataset"} choices={datasets[id].map((n) => ({ key: n, label: nodeTitle(n), on: tab === `ds:${n}`, pick: () => open(`ds:${n}`) }))} />}
         </div>
       </div>
     );
@@ -188,24 +191,18 @@ export function App() {
 
   return (
     <div className="app">
-      {/* One bar on top (UI-HEAD-001): name, File, every section, Undo. The model's name and status sit at the bottom. */}
+      {/* One bar on top (UI-HEAD-001): name, Data menu, every section, Undo. The model's name and status sit at the bottom. */}
       <header className="topbar">
         <button className="brand" title="Home" onClick={() => setTab("start")}>aeroprice</button>
-        {showsFileMenu(tab === "start" || tab === "about" || !loaded) && <FileMenu loaded={loaded} onAction={fileAction} />}
+        {showsDataMenu(tab === "start" || tab === "about" || !loaded) && <DataMenu loaded={loaded} active={tab === "data" || tab === "settings" || tab === "audit"} onAction={fileAction} />}
         {loaded && <nav className="tabs" aria-label="Sections" ref={tabsRef}>
           <TabButton tab="overview" cur={tab} set={open}>Overview</TabButton>
           <TabButton tab="flow" cur={tab} set={open}>How it works</TabButton>
           {TOPICS.map((t) => (
-            <button key={t.id} className={currentTopic === t.id ? "tab active" : "tab"} onClick={() => openTopic(t.id)}>
-              <span className="count">{topicNumber(t.id)}</span> {t.name}
-            </button>
+            <button key={t.id} className={currentTopic === t.id ? "tab active" : "tab"} onClick={() => openTopic(t.id)}>{t.name}</button>
           ))}
           <TabButton tab="keycharts" cur={tab} set={open}>Key charts ({state.charts.length})</TabButton>
           <TabButton tab="whatif" cur={tab} set={open}>What-if</TabButton>
-          <span className="tab-gap" />
-          <TabButton tab="data" cur={tab} set={open}>Data</TabButton>
-          <TabButton tab="settings" cur={tab} set={open}>Settings</TabButton>
-          <TabButton tab="audit" cur={tab} set={open}>Audit</TabButton>
         </nav>}
         {!loaded && <span className="spacer" />}
         {loaded && <button className="undo" disabled={history.length < 2} onClick={() => setHistory((h) => h.slice(0, -1))}>Undo</button>}
@@ -261,38 +258,26 @@ export function App() {
   );
 }
 
-function TabButton(props: { tab: Tab; cur: Tab; set: (t: Tab) => void; children: React.ReactNode; chip?: boolean }) {
-  const base = props.chip ? "chip" : "tab";
-  return <button className={props.tab === props.cur ? (props.chip ? "chip on" : "tab active") : base} onClick={() => props.set(props.tab)}>{props.children}</button>;
+function TabButton(props: { tab: Tab; cur: Tab; set: (t: Tab) => void; children: React.ReactNode }) {
+  return <button className={props.tab === props.cur ? "tab active" : "tab"} onClick={() => props.set(props.tab)}>{props.children}</button>;
 }
 
-/** The File menu on the top bar (UI-004). Closes on a choice, a click outside it, or Escape. */
-function FileMenu(props: { loaded: boolean; onAction: (a: FileAction) => void }) {
-  const [shown, setShown] = useState(false);
-  const items = fileMenuItems(props.loaded);
-  return (
-    <div className="menu" onKeyDown={(e) => e.key === "Escape" && setShown(false)}>
-      <button aria-haspopup="menu" aria-expanded={shown} onClick={() => setShown(!shown)}>File ▾</button>
-      {shown && <div className="menu-back" onClick={() => setShown(false)} />}
-      {shown && (
-        <div className="menu-list" role="menu">
-          {items.map((item, i) => (
-            <div key={item.label}>
-              {i > 0 && items[i - 1]!.group !== item.group && <hr />}
-              <button role="menuitem" disabled={item.disabled} onClick={() => { setShown(false); props.onAction(item.action); }}>{item.label}</button>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
+/** A story step in the chart picker: its name, badged when it is a decision (UI-STORY-009). */
+function stepLabel(s: StoryStep) {
+  return <>{s.short}{isDecision(s) && <span className="badge-decision">Decision</span>}</>;
+}
+
+/** The Data menu on the top bar (UI-004): the file choices, then the Input data, Settings and Audit pages. */
+function DataMenu(props: { loaded: boolean; active: boolean; onAction: (a: FileAction) => void }) {
+  const items = dataMenuItems(props.loaded);
+  return <Menu label="Data" active={props.active} choices={items.map((item) => ({ key: item.label, label: item.label, group: item.group, disabled: item.disabled ?? false, pick: () => props.onAction(item.action) }))} />;
 }
 
 /**
  * The landing page (UI-003, UI-LAND-001), a visual portal: a one-line introduction, then
  * three cards (Your model, opening the last saved model again (UI-LAST-001), and the two example airports with a
  * picture and three figures each), then tiles for templates, an empty model and the small test airport. Each choice is
- * the same action as its File menu item.
+ * the same action as its Data menu item.
  */
 function Landing(props: { onAction: (a: FileAction) => void; onOpen: (f: File | null) => void; onAbout: () => void }) {
   const [last, setLast] = useState<RecentFiles | undefined>();

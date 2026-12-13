@@ -71,13 +71,13 @@ function StepChartView({ chart, ctx, title }: { chart: StepChart; ctx: StoryCont
   return <StoryView key={chart.name} name={chart.name} results={ctx.results} pick={ctx.pick} runMixes={ctx.runMixes} versioned={ctx.versioned} onSaveWhatIf={ctx.onSaveWhatIf} onUseWacc={ctx.onUseWacc} yearEndMonth={ctx.yearEndMonth} go={ctx.go} />;
 }
 
-/** One story tab: the step buttons, the step's question and chart, Back and Next (which cross into the next tab). */
+/** One story tab: the chart picker, the step's question and chart, Back and Next (which cross into the next tab). */
 export function StoryPage(props: { topic: TopicId; step: number; ctx: StoryContext; go: (tab: string) => void; nav: ReactNode }) {
   const t = topic(props.topic);
   const s = t.steps[props.step - 1]!;
   const next = nextStep(props.topic, props.step);
   const back = previousStep(props.topic, props.step);
-  const label = (to: { topic: TopicId; step: number }) => (to.topic === props.topic ? topic(to.topic).steps[to.step - 1]!.short : `${topicNumber(to.topic)} ${topic(to.topic).name}`);
+  const label = (to: { topic: TopicId; step: number }) => (to.topic === props.topic ? topic(to.topic).steps[to.step - 1]!.short : topic(to.topic).name);
   return (
     <div className="story">
       {props.nav}
@@ -90,11 +90,6 @@ export function StoryPage(props: { topic: TopicId; step: number; ctx: StoryConte
       </div>
     </div>
   );
-}
-
-/** The tab's number in the chain, from 1. */
-export function topicNumber(id: TopicId): number {
-  return TOPICS.findIndex((t) => t.id === id) + 1;
 }
 
 /** Overview (UI-STORY-004): one step from each stage, answer first, each linking to its tab's story. */

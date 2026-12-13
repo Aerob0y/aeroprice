@@ -7,13 +7,12 @@ import { Glossed, GlossaryList } from "./Glossary.js";
 import { useMemo, useState } from "react";
 import { BOX_H, BOX_W, FLOW_STAGES, FLOW_BOXES, connected, flowBox, flowLayout, flowTab, neighbours, type FlowBox, type FlowLink } from "../flow.js";
 import { topic } from "../story.js";
-import { topicNumber } from "./Story.js";
 
-/** What a click opens, in words ("3 Capex: Investment"). */
+/** What a click opens, in words ("Capex: Investment"). */
 export function opensLabel(link: FlowLink, title: (node: string) => string): string {
   if ("dataset" in link) return `${title(link.dataset)} (Explore)`;
   const t = topic(link.topic);
-  return `${topicNumber(link.topic)} ${t.name}: ${t.steps[link.step - 1]!.short}`;
+  return `${t.name}: ${t.steps[link.step - 1]!.short}`;
 }
 
 export function FlowGuide(props: { go: (tab: string) => void; title: (node: string) => string; has: (node: string) => boolean }) {

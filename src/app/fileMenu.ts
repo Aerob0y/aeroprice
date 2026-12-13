@@ -1,6 +1,6 @@
 /**
- * The landing page and the File menu (UI-003, UI-004, UI-LAND-001). The app opens on a landing page with three parts:
- * your own model, the example airports, and templates to start your own. The File menu on the top bar holds the same
+ * The landing page and the Data menu (UI-003, UI-004, UI-LAND-001). The app opens on a landing page with three parts:
+ * your own model, the example airports, and templates to start your own. The Data menu on the top bar holds the same
  * choices once a model is open. Pure, so the menu and the first page can be tested without a browser.
  */
 import { canReload, recentLabel, type RecentFiles } from "./recentFile.js";
@@ -11,29 +11,36 @@ export type FileAction =
   | { kind: "open" }
   | { kind: "save" }
   | { kind: "demo"; id: BundledAirport }
-  | { kind: "templates" };
+  | { kind: "templates" }
+  | { kind: "go"; tab: "data" | "settings" | "audit" };
 
 export interface FileMenuItem {
   label: string;
   action: FileAction;
   /** Items in the same group sit together; a rule separates groups. */
-  group: "file" | "demo" | "help";
+  group: "file" | "demo" | "help" | "go";
   disabled?: boolean;
 }
 
-/** The File menu, in the order shown. Save needs a model to save. */
-export function fileMenuItems(modelLoaded: boolean): FileMenuItem[] {
+/**
+ * The Data menu on the top bar (UI-004), in the order shown: the file choices, then the Input data, Settings and Audit
+ * pages. Save and the pages need a model.
+ */
+export function dataMenuItems(modelLoaded: boolean): FileMenuItem[] {
   return [
     { label: "New empty model", action: { kind: "new" }, group: "file" },
     { label: "Open saved model (.aero)…", action: { kind: "open" }, group: "file" },
     { label: "Save as .aero…", action: { kind: "save" }, group: "file", disabled: !modelLoaded },
     ...BUNDLED_AIRPORTS.map((a): FileMenuItem => ({ label: `Demo: ${a.name.replace(/ \(.*\)$/, "")}`, action: { kind: "demo", id: a.id }, group: "demo" })),
     { label: "Download templates…", action: { kind: "templates" }, group: "help" },
+    { label: "Input data", action: { kind: "go", tab: "data" }, group: "go", disabled: !modelLoaded },
+    { label: "Settings", action: { kind: "go", tab: "settings" }, group: "go", disabled: !modelLoaded },
+    { label: "Audit", action: { kind: "go", tab: "audit" }, group: "go", disabled: !modelLoaded },
   ];
 }
 
-/** Whether the top bar shows the File menu (UI-004): not while the landing page or About shows, as they offer the same choices. */
-export function showsFileMenu(onLanding: boolean): boolean {
+/** Whether the top bar shows the Data menu (UI-004): not while the landing page or About shows, as they offer the same choices. */
+export function showsDataMenu(onLanding: boolean): boolean {
   return !onLanding;
 }
 
@@ -77,7 +84,7 @@ export const ABOUT_PRINCIPLES: { title: string; note: string }[] = [
   { title: "Comparable", note: "Switch any pricing choice and compare." },
 ];
 
-/** Every bundled airport the landing page offers: the two example cards. Southlake Regional is in the File menu only. */
+/** Every bundled airport the landing page offers: the two example cards. Southlake Regional is in the Data menu only. */
 export const LANDING_DEMOS = LANDING_EXAMPLES.map((e) => ({ id: e.id, label: BUNDLED_AIRPORTS.find((a) => a.id === e.id)!.name }));
 
 /**

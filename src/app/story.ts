@@ -67,7 +67,7 @@ export type PresetName = "passengersByMarket" | "forecastsCompared" | "movements
 export type StepChart = { kind: "view"; name: ViewName } | { kind: "preset"; preset: PresetName } | { kind: "decision"; decision: DecisionId } | { kind: "summary" };
 
 export interface StoryStep {
-  /** The step's button label. */
+  /** The step's name in the tab's chart picker. */
   short: string;
   /** The question the step answers, shown as its heading. */
   question: string;
@@ -76,7 +76,7 @@ export interface StoryStep {
 
 export interface Topic {
   id: TopicId;
-  /** The tab label, shown with its number ("1 Traffic"). */
+  /** The tab label ("Traffic"). */
   name: string;
   /** Result nodes under this tab's Explore switch, in reading order. */
   datasets: string[];
@@ -112,10 +112,10 @@ export const TOPICS: readonly Topic[] = [
     name: "Opex",
     datasets: ["input:opex", "opex_forecast", "opex_share", "opex_per_passenger"],
     steps: [
-      { short: "Cost to run", question: "What does it cost to run the airport?", chart: view("opexByDivision") },
-      { short: "Priced share", question: "How much of that do airlines pay for?", chart: view("opexShare") },
-      { short: "Per passenger", question: "Is it getting more efficient?", chart: view("opexPerPassenger") },
-      { short: "Since last plan", question: "What changed from the compared-with version?", chart: view("opexBridge") },
+      { short: "Total Opex", question: "What does it cost to run the airport?", chart: view("opexByDivision") },
+      { short: "Opex Allocations", question: "How much of that do airlines pay for?", chart: view("opexShare") },
+      { short: "Opex Per Unit", question: "Is it getting more efficient?", chart: view("opexPerPassenger") },
+      { short: "Opex Versions", question: "What changed from the compared-with version?", chart: view("opexBridge") },
     ],
   },
   {
