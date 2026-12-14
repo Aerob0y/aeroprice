@@ -7,7 +7,7 @@ import { Engine } from "../src/engine/engine.js";
 import { aggregate } from "../src/graphing/aggregate.js";
 import { distinctValues } from "../src/graphing/views.js";
 import { defaultSpec } from "../src/app/components/Explorer.js";
-import { defaultVersionPick, exploreDatasets, nextStep, OVERVIEW, PRESET_NODE, presetSpec, previousStep, parseStoryTab, storyTab, topic, topicOf, TOPICS, upgradeTab, type PresetName } from "../src/app/story.js";
+import { defaultVersionPick, exploreDatasets, groupOf, nextStep, OVERVIEW, PRESET_NODE, presetSpec, previousStep, parseStoryTab, storyTab, TAB_GROUPS, topic, topicOf, TOPICS, upgradeTab, type PresetName } from "../src/app/story.js";
 import { southlakeState } from "./southlake.js";
 
 const state = southlakeState();
@@ -27,6 +27,20 @@ describe("tab bar", () => {
     expect(topicOf("something_new")).toBe("prices");
     expect(exploreDatasets([...nodes, "zzz_new"]).prices.at(-1)).toBe("zzz_new");
     for (const n of all) expect(ds[topicOf(n)]).toContain(n);
+  });
+});
+
+describe("Inputs and Outputs groups", () => {
+  it("puts the input tabs under Inputs, Revenue and Prices under Outputs, and leaves Options its own tab (covers UI-NAV-001)", () => {
+    expect(TAB_GROUPS.map((g) => [g.name, g.topics.map((id) => topic(id).name)])).toEqual([
+      ["Inputs", ["Traffic", "Opex", "Capex", "Asset base", "Allocation"]],
+      ["Outputs", ["Revenue", "Prices"]],
+    ]);
+    // The groups keep the logic chain's order, and Options is the only tab with its own button.
+    expect(TAB_GROUPS.flatMap((g) => g.topics)).toEqual(TOPICS.map((t) => t.id).filter((id) => groupOf(id)));
+    expect(TOPICS.filter((t) => !groupOf(t.id)).map((t) => t.id)).toEqual(["options"]);
+    expect(groupOf("allocation")?.id).toBe("inputs");
+    expect(groupOf("prices")?.id).toBe("outputs");
   });
 });
 

@@ -98,6 +98,20 @@ export function isDecision(step: StoryStep): boolean {
   return step.chart.kind === "decision";
 }
 
+/**
+ * How the top bar groups the story tabs (UI-NAV-001): the model's inputs and its outputs each sit under one drop-down,
+ * and a tab in no group (Options) keeps its own button after them.
+ */
+export const TAB_GROUPS: readonly { id: "inputs" | "outputs"; name: string; topics: readonly TopicId[] }[] = [
+  { id: "inputs", name: "Inputs", topics: ["traffic", "opex", "capex", "assets", "allocation"] },
+  { id: "outputs", name: "Outputs", topics: ["revenue", "prices"] },
+];
+
+/** The group a story tab sits under on the top bar, or null for a tab with its own button. */
+export function groupOf(id: TopicId): (typeof TAB_GROUPS)[number] | null {
+  return TAB_GROUPS.find((g) => g.topics.includes(id)) ?? null;
+}
+
 /** The eight story tabs in the order the money flows: what the airport plans and spends, to what airlines pay. */
 export const TOPICS: readonly Topic[] = [
   {

@@ -40,10 +40,10 @@ describe("trial Traffic page", () => {
     expect(volumes.node).toBe("charge_volumes");
     expect(volumes.filters.Basis).toEqual(["Passengers"]);
     expect(volumes.filters.Version).toBeUndefined();
-    // The tab sits beside the Traffic story, which stays.
+    // The page sits beside the Traffic story in the Inputs drop-down (UI-NAV-001), and the story stays.
     const app = readFileSync("src/app/App.tsx", "utf8");
-    expect(app).toContain('t.id === "traffic" && <TabButton tab="lab:traffic"');
-    expect(app).toContain("onClick={() => openTopic(t.id)}>{t.name}</button>");
+    expect(app).toContain('id === "traffic" ? [{ key: "lab:traffic", label: "Traffic (trial)"');
+    expect(app).toContain("pick: () => openTopic(id)");
   });
 
   it("draws the chosen version in the middle and the compared-with forecast or the difference on the right (covers UI-LAB-002)", () => {

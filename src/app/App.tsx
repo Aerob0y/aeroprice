@@ -2,7 +2,7 @@
  * The app shell. Holds the model state (with undo), sends it to the engine in the
  * background, and shows one tab per part of the model.
  */
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { isFreeChart, isSection, type ChartSpec } from "../contracts/chart.js";
 import { KeyChartsPage } from "./components/KeyCharts.js";
 import { AppState, applyEdit, emptyState, openAppState, toModelState, type Edit } from "../state/app.js";
@@ -24,7 +24,7 @@ import { OverviewPage, SavedViewPanel, StoryPage, type StoryContext } from "./co
 import { Menu } from "./components/Menu.js";
 import { versionedDatasets } from "../graphing/bridge.js";
 import { BUNDLED_AIRPORTS, bundledAppState, bundledResults, southlakeAppState, southlakeCsvUrls, templateXlsxUrl } from "./southlake.js";
-import { exploreDatasets, isDecision, parseStoryTab, storyTab, topicOf, TOPICS, upgradeTab, type StoryStep, type TopicId } from "./story.js";
+import { exploreDatasets, groupOf, isDecision, parseStoryTab, storyTab, TAB_GROUPS, topic, topicOf, TOPICS, upgradeTab, type StoryStep, type TopicId } from "./story.js";
 import { dataMenuItems, showsDataMenu, LANDING_EXAMPLES, ABOUT_STEPS, ABOUT_PRINCIPLES, landingOffer, openingTab, opensOnLanding, statusLine, type FileAction } from "./fileMenu.js";
 import type { BundledAirport } from "./southlake.js";
 import { useEngine } from "./useEngine.js";
@@ -238,12 +238,21 @@ export function App() {
         {loaded && <nav className="tabs" aria-label="Sections" ref={tabsRef}>
           <TabButton tab="overview" cur={tab} set={open}>Overview</TabButton>
           <TabButton tab="flow" cur={tab} set={open}>How it works</TabButton>
-          {TOPICS.map((t) => (
-            <Fragment key={t.id}>
-              <button className={currentTopic === t.id ? "tab active" : "tab"} onClick={() => openTopic(t.id)}>{t.name}</button>
-              {/* The trial Traffic page sits beside the Traffic story while it is an experiment (UI-LAB-001). */}
-              {t.id === "traffic" && <TabButton tab="lab:traffic" cur={tab} set={open}>Traffic (trial)</TabButton>}
-            </Fragment>
+          {/* The story tabs sit under Inputs and Outputs drop-downs (UI-NAV-001); Options keeps its own tab. */}
+          {TAB_GROUPS.map((g) => {
+            const here = g.topics.find((id) => id === currentTopic) ?? (g.id === "inputs" && tab === "lab:traffic" ? "lab" : undefined);
+            const hereName = here === "lab" ? "Traffic (trial)" : here ? topic(here).name : undefined;
+            return (
+              <Menu key={g.id} className="tab-group" fixed active={!!here} title={g.name} label={hereName ? <>{g.name}: <b>{hereName}</b></> : g.name}
+                choices={g.topics.flatMap((id) => [
+                  { key: id, label: topic(id).name, on: currentTopic === id, pick: () => openTopic(id) },
+                  // The trial Traffic page sits beside the Traffic story while it is an experiment (UI-LAB-001).
+                  ...(id === "traffic" ? [{ key: "lab:traffic", label: "Traffic (trial)", on: tab === "lab:traffic", pick: () => open("lab:traffic") }] : []),
+                ])} />
+            );
+          })}
+          {TOPICS.filter((t) => !groupOf(t.id)).map((t) => (
+            <button key={t.id} className={currentTopic === t.id ? "tab active" : "tab"} onClick={() => openTopic(t.id)}>{t.name}</button>
           ))}
           <TabButton tab="keycharts" cur={tab} set={open}>Key charts ({state.charts.filter((c) => !isSection(c)).length})</TabButton>
           <TabButton tab="whatif" cur={tab} set={open}>What-if</TabButton>
