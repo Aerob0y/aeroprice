@@ -14,6 +14,7 @@ import { WASHUPS } from "./washups.js";
 import { makeWashupsNode, washupPaymentsNode } from "./nodes/washups.js";
 import { averagePriceNode } from "./nodes/averagePrice.js";
 import { buildingBlocks } from "./nodes/buildingBlocks.js";
+import { revenueSplitNode } from "./nodes/revenueSplit.js";
 import { cashFiguresNode } from "./nodes/cashFigures.js";
 import { chargeVolumesNode } from "./nodes/chargeVolumes.js";
 import { comcomChecksNode } from "./nodes/comcomChecks.js";
@@ -112,6 +113,8 @@ export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[
     nodes.push(makeAssetRollNode(interest, escalators, revaluations, disposals), { ...allocatedNode(ASSET_ROLL, ASSET_ROLL), onDemand: true }, assetTotalsNode(ASSET_ROLL), buildingBlocks(otherRevenue));
     // Revaluation, depreciation and lives by class, pool and source, for the Index tabs (CALC-LIFE-002).
     nodes.push(assetLivesNode);
+    // The revenue requirement split into opex, existing assets and new capex (CALC-RRS-001, #167).
+    nodes.push(revenueSplitNode);
     // Locked years: when a past_prices dataset (with a Charge and its facts) is loaded, prices also read it.
     const past = has(datasets[PAST_PRICES], "Charge") && nodes.some((n) => n.id === inputNodeId(PAST_PRICES));
     if (charges) {

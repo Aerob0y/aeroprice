@@ -77,9 +77,9 @@ describe("Revenue on the chart page", () => {
   it("lists its steps, the revenue requirement by end point, the CPI index and other revenue, with Difference on building blocks (covers UI-PAGE-003)", () => {
     expect(hasPage("revenue")).toBe(true);
     const list = names("revenue");
-    expect(list.slice(0, 6)).toEqual([
+    expect(list.slice(0, 7)).toEqual([
       "Selected charts: Revenue needed", "Selected charts: Assumptions",
-      "Selected charts: Revenue billed", "Selected charts: Cash figures", "Selected charts: Revenue requirement by end point", "Selected charts: CPI index",
+      "Selected charts: Revenue billed", "Selected charts: Cash figures", "Selected charts: Opex, existing, new", "Selected charts: Revenue requirement by end point", "Selected charts: CPI index",
     ]);
     expect(list).toContain("Amount: Amount by Group");
     const rr = pageCharts("revenue", results).find((c) => c.id === "bb:Revenue requirement") as SpecChart;
@@ -96,13 +96,13 @@ describe("Prices on the chart page", () => {
     expect(hasPage("prices")).toBe(true);
     const page = pageCharts("prices", results);
     const list = names("prices");
-    expect(list.slice(0, 12)).toEqual([
+    expect(list.slice(0, 13)).toEqual([
       "Selected charts: Each charge", "Selected charts: Per passenger", "Selected charts: What's in it", "Selected charts: Smoothing",
-      "Selected charts: Checks", "Selected charts: Disclosure",
+      "Selected charts: Checks", "Selected charts: Disclosure", "Selected charts: By category",
       "Selected charts: What each airline pays", "Selected charts: Each airline by pricing period", "Selected charts: Each airline by charge",
       "Tables and checks: Airlines by pricing period", "Tables and checks: Horizon checks", "Tables and checks: Return confirmation",
     ]);
-    expect(list.slice(12)).toEqual(["Revenue: Revenue by Charge", "Revenue: Revenue by Version"]);
+    expect(list.slice(13)).toEqual(["Revenue: Revenue by Charge", "Revenue: Revenue by Version"]);
     // The price build-up and the price path are the page's own charts, so Forecast and Difference work.
     for (const id of ["preset:priceBuildUp", "preset:priceSmoothing"]) {
       const c = page.find((x) => x.id === id) as SpecChart;

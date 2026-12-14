@@ -8,6 +8,9 @@ import { useDemand } from "../demand.js";
 import { WaccCalculator, type UseWacc } from "./WaccCalculator.js";
 import { escalatorIndexData, assetLivesData, disposalSaleData, escalatorRateData, periodRevenueData, waccByYearData } from "../../graphing/indexViews.js";
 import { Glossed } from "./Glossary.js";
+import { revenueSplitData } from "../../graphing/revenueSplit.js";
+import { ALL_CAPEX, capexPeriodTotals, PRICED_CAPEX, scopedCapex, type CapexPeriodTotals, type CapexScope } from "../../graphing/capexScope.js";
+import { categoryFirstYears, categoryPriceData, periodFirstYears } from "../../graphing/categoryPrices.js";
 import { washupPaymentData, washupPeriodData, washupPriceData, washupYearData } from "../../graphing/washupViews.js";
 import type * as echarts from "echarts";
 import DecimalBase from "decimal.js";
@@ -287,6 +290,58 @@ function AveragePrice({ results, pick }: { results: Results; pick: VersionPick }
       decorate={decorate}
       note="Revenue of all passenger charges over their passengers, by year. Boxes show how prices move as each pricing period starts: the average, and the charge that moves most."
     />
+  );
+}
+
+/**
+ * Price per passenger by category across runs (GRA-CAT-001 to 003): one small panel per passenger category, a line per
+ * version, the chosen version solid with its price labelled at the start of each pricing period, then a table of each
+ * category's price in the first year of each of the chosen version's periods.
+ */
+function CategoryPrices({ results, pick }: { results: Results; pick: VersionPick }) {
+  const [runs, setRuns] = useState<"compared" | "all">("compared");
+  const all = useMemo(() => (results.prices ? distinctValues(results.prices, "Version") : []), [results.prices]);
+  const versions = useMemo(() => (runs === "all" ? [pick.version, ...all.filter((v) => v !== pick.version)] : versionFilter(pick)), [runs, all, pick]);
+  const data = useMemo(() => categoryPriceData(results.prices, results.published_charges, versions), [results.prices, results.published_charges, versions]);
+  const table = useMemo(() => categoryFirstYears(results.prices, results.published_charges, versions), [results.prices, results.published_charges, versions]);
+  const starts = useMemo(() => periodFirstYears(results.prices, pick.version), [results.prices, pick.version]);
+  const decorate = useMemo(() => withPeriodLabels(starts, dollars), [starts]);
+  const controls = (
+    <Pick label="Runs" value={runs === "all" ? "Every version" : "Chosen and compared-with"} options={["Chosen and compared-with", "Every version"]} onChange={(v) => setRuns(v === "Every version" ? "all" : "compared")} />
+  );
+  if (!data) return <ViewCard title="Price per passenger by category" controls={controls} data={null} type="line" note="Needs a charge on a passenger basis." />;
+  const money = (v: string | null) => (v === null ? "–" : `$${Number(v).toFixed(2)}`);
+  return (
+    <section className="panel view">
+      <div className="controls">{controls}</div>
+      <div className="small-charts">
+        {data.panels.map((p) => (
+          <ViewCard key={p.category} title={p.category} data={p.data} type="line" unit="$ per passenger" decorate={decorate} height={280} />
+        ))}
+      </div>
+      <p className="hint">
+        <Glossed text={data.source === "published"
+          ? "Each published charge on a passenger basis: the charges it adds (for example airfield and terminal) summed, by year. Solid: the chosen version, labelled at the start of each pricing period; dashed: the other versions."
+          : "Each passenger charge by year (no published charges add charges together). Solid: the chosen version, labelled at the start of each pricing period; dashed: the other versions."} />
+      </p>
+      {table && table.periods.length > 0 && (
+        <div className="table-wrap">
+          <table className="numbers">
+            <caption>Price per passenger in the first year of each pricing period of {pick.version}</caption>
+            <thead><tr><th>Category</th><th>Version</th>{table.periods.map((p) => <th key={p.period}>{p.period} ({p.at})</th>)}</tr></thead>
+            <tbody>
+              {table.lines.map((l) => (
+                <tr key={`${l.category}|${l.version}`}>
+                  <th scope="row">{l.category}</th>
+                  <td>{l.version}</td>
+                  {l.values.map((v, i) => <td key={table.periods[i]!.period} className="num">{money(v)}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -718,6 +773,31 @@ function RequiredRevenue({ results, pick }: { results: Results; pick: VersionPic
 // ---------------------------------------------------------------- Revenue billed and cash figures (#62)
 
 /** Revenue billed by charge: price x volume for each charge, stacked, in the chosen version. */
+/**
+ * The revenue requirement split (GRA-RRS-001, 002): opex, existing assets and new capex stacked for the chosen version
+ * with the baseline's stack beside it, by year or by pricing period, over the priced end points.
+ */
+function RevenueSplit({ results, pick }: { results: Results; pick: VersionPick }) {
+  const [by, setBy] = useState("Pricing period");
+  const priced = useMemo(() => pricedEndPoints(results.prices), [results.prices]);
+  const periods = useMemo(() => pricingPeriodYears(results.average_price, pick.version), [results.average_price, pick.version]);
+  const byPeriod = by === "Pricing period" && periods.length > 0;
+  const { data, error } = useBuilt(() => revenueSplitData(results.revenue_split, versionFilter(pick), priced, byPeriod ? periods : null), [results.revenue_split, pick, priced, byPeriod, periods]);
+  return (
+    <ViewCard
+      title={`Revenue requirement: opex, existing assets and new capex${pick.baseline ? `, ${pick.version} and ${pick.baseline}` : `, ${pick.version}`}`}
+      controls={<Pick label="By" value={by} options={["Pricing period", "Year"]} onChange={setBy} />}
+      data={data}
+      error={error}
+      type="stacked"
+      x={byPeriod ? "Period" : "FY"}
+      unit={`$000 · priced end points${byPeriod ? ` · ${pick.version}'s pricing periods` : ""}${pick.baseline ? " · faded: baseline" : ""}`}
+      fold={false}
+      note="The parts add up to the revenue requirement. Existing assets are the asset register's depreciation, return and tax less their revaluation; new capex the same for the capital plan. Tax is shared between them in proportion to each one's taxable base. Other revenue is below zero."
+    />
+  );
+}
+
 function RevenueBilled({ results, pick }: { results: Results; pick: VersionPick }) {
   const spec = useMemo(() => revenueBilledSpec(pick), [pick]);
   const { data, error } = useAggregate(results.prices, spec);
@@ -902,7 +982,16 @@ function capexDecorate(minor: string[], plotHeight: number): Decorate {
 
 /** C12: capex by year and project, major projects named, the rest of each group hatched; the baseline total dashed. */
 function CapexByProject({ results, pick }: { results: Results; pick: VersionPick }) {
-  const table = results["input:capex"];
+  // Scope and timing (GRA-CAPEX-008): all capex by year of spend by default, or the priced share, or when commissioned.
+  const [scope, setScope] = useState<CapexScope>(ALL_CAPEX);
+  const [timing, setTiming] = useState<CapexTiming>("spend");
+  const priced = useMemo(() => pricedEndPoints(results.prices), [results.prices]);
+  const yem = yearEndMonthOf(results.timegrid) ?? 6;
+  const usePriced = scope === PRICED_CAPEX && !!results["allocated:capex"];
+  const table = useMemo(() => {
+    const scoped = scopedCapex(results["input:capex"], results["allocated:capex"], priced, scope);
+    return scoped ? capexTimingTable(scoped, timing, yem) : undefined;
+  }, [results, priced, scope, timing, yem]);
   const [threshold, setThreshold] = useState(MAJOR_PROJECT);
   const height = 460;
   const plotHeight = height - 56 - 80;
@@ -920,6 +1009,7 @@ function CapexByProject({ results, pick }: { results: Results; pick: VersionPick
       minor: own.minor,
     };
   }, [table, pick, threshold]);
+  const words = timing === "spend" ? "by year of spend" : "by year commissioned";
   const minor = (data as { minor?: string[] } | null)?.minor ?? [];
   const decorate = useMemo(
     () => chain(capexDecorate(minor, plotHeight), withLines(pick.baseline ? [{ name: `Total (${pick.baseline})`, colour: DARK, dashed: true }] : [])),
@@ -927,17 +1017,21 @@ function CapexByProject({ results, pick }: { results: Results; pick: VersionPick
   );
   return (
     <ViewCard
-      title="What's being built"
+      title={`What's being built${usePriced ? ", priced share" : ""}`}
       controls={
-        <label>
-          Name projects from ($000)
-          <input type="number" min="0" step="500" value={threshold} onChange={(e) => setThreshold(e.target.value)} style={{ width: "7em" }} />
-        </label>
+        <>
+          <label>
+            Name projects from ($000)
+            <input type="number" min="0" step="500" value={threshold} onChange={(e) => setThreshold(e.target.value)} style={{ width: "7em" }} />
+          </label>
+          <Pick label="Count capex" value={timing === "spend" ? "When spent (cashflow)" : "When commissioned"} options={["When spent (cashflow)", "When commissioned"]} onChange={(v) => setTiming(v.startsWith("When spent") ? "spend" : "commissioning")} />
+          <Pick label="Scope" value={scope} options={results["allocated:capex"] ? [ALL_CAPEX, PRICED_CAPEX] : [ALL_CAPEX]} onChange={(v) => setScope(v as CapexScope)} />
+        </>
       }
       data={data}
       error={error}
       type="stacked"
-      unit={`$000 by year of spend · ${pick.version} · colours: project group · hatched: smaller projects${pick.baseline ? " · dashed: baseline total" : ""}`}
+      unit={`$000 ${words} · ${pick.version}${usePriced ? " · priced share" : ""} · colours: project group · hatched: smaller projects${pick.baseline ? " · dashed: baseline total" : ""}`}
       decorate={decorate}
       fold={false}
       height={height}
@@ -1468,10 +1562,10 @@ const splitColumns = (t: Table | undefined) =>
 /** C27: capex by group, counted when spent or when commissioned, all or the part allocated to priced end points, with the change from the baseline. */
 function CapexByGroup({ results, pick }: { results: Results; pick: VersionPick }) {
   const [timing, setTiming] = useState<CapexTiming>("commissioning");
-  const [scope, setScope] = useState("All capex");
+  const [scope, setScope] = useState<CapexScope>(ALL_CAPEX);
   const priced = useMemo(() => pricedEndPoints(results.prices), [results.prices]);
   const yem = yearEndMonthOf(results.timegrid) ?? 6;
-  const usePriced = scope === "Priced capex" && !!results["allocated:capex"];
+  const usePriced = scope === PRICED_CAPEX && !!results["allocated:capex"];
   const raw = usePriced ? results["allocated:capex"] : results["input:capex"];
   const table = useMemo(() => (raw ? capexTimingTable(raw, timing, yem) : undefined), [raw, timing, yem]);
   const node = usePriced ? "allocated:capex" : "input:capex";
@@ -1479,23 +1573,30 @@ function CapexByGroup({ results, pick }: { results: Results; pick: VersionPick }
   const change = useMemo(() => capexGroupChangeSpec(pick, node, usePriced ? priced : null), [pick, node, usePriced, priced]);
   const main = useAggregate(table, spec);
   const diff = useBuilt(() => (table && change ? aggregate(table, change) : null), [table, change]);
+  // Totals by pricing period (GRA-CAPEX-009), over the same rows the chart draws.
+  const periods = useMemo(() => pricingPeriodYears(results.average_price, pick.version), [results.average_price, pick.version]);
+  const totals = useMemo(() => {
+    const scoped = table ? scopedCapex(table, table, priced, usePriced ? PRICED_CAPEX : ALL_CAPEX) : undefined;
+    return scoped && periods.length ? capexPeriodTotals(scoped, periods, pick.version, pick.baseline) : null;
+  }, [table, priced, usePriced, periods, pick.version, pick.baseline]);
   const words = timing === "spend" ? "by year of spend (cashflow)" : "by year commissioned";
   const controls = (
     <>
       <Pick label="Count capex" value={timing === "spend" ? "When spent (cashflow)" : "When commissioned"} options={["When spent (cashflow)", "When commissioned"]} onChange={(v) => setTiming(v.startsWith("When spent") ? "spend" : "commissioning")} />
-      <Pick label="Scope" value={scope} options={results["allocated:capex"] ? ["All capex", "Priced capex"] : ["All capex"]} onChange={setScope} />
+      <Pick label="Scope" value={scope} options={results["allocated:capex"] ? [ALL_CAPEX, PRICED_CAPEX] : [ALL_CAPEX]} onChange={(v) => setScope(v as CapexScope)} />
     </>
   );
   return (
     <>
       <ViewCard
-        title={`Capex by group, ${timing === "spend" ? "cashflow" : "commissioning"}`}
+        title={`Capex by group, ${timing === "spend" ? "cashflow" : "commissioning"}${usePriced ? ", priced share" : ""}`}
         controls={controls}
         data={main.data}
         error={main.error}
         type="stacked"
         unit={`$000 ${words} · ${usePriced ? "allocated to end points a charge recovers" : "all capex"}`}
-        note="Commissioning is when an asset enters the asset base and starts to be priced; cashflow is when the money is spent. Priced capex is the part the allocation sends to end points a charge recovers."
+        note="Commissioning is when an asset enters the asset base and starts to be priced; cashflow is when the money is spent. The priced share is the part the allocation sends to end points a charge recovers."
+        extra={totals && <PeriodTotals totals={totals} caption={`Capex ${words} by pricing period of ${pick.version}, $000${usePriced ? ", priced share" : ""}`} />}
       />
       {pick.baseline && (
         <ViewCard
@@ -1510,6 +1611,28 @@ function CapexByGroup({ results, pick }: { results: Results; pick: VersionPick }
   );
 }
 
+/** Capex totals by pricing period (GRA-CAPEX-009): the chosen version, the baseline and the difference. */
+function PeriodTotals({ totals, caption }: { totals: CapexPeriodTotals; caption: string }) {
+  const money = (v: string) => Number(v).toLocaleString("en-NZ", { maximumFractionDigits: 0 });
+  return (
+    <div className="table-wrap">
+      <table className="numbers">
+        <caption>{caption}</caption>
+        <thead><tr><th />{totals.periods.map((p) => <th key={p.period}>{p.period} ({p.from}–{p.to})</th>)}<th>All periods</th></tr></thead>
+        <tbody>
+          {totals.lines.map((l, i) => (
+            <tr key={l.name} className={i === 2 ? "total" : undefined}>
+              <th scope="row">{l.name}</th>
+              {l.values.map((v, j) => <td key={totals.periods[j]!.period} className="num">{money(v)}</td>)}
+              <td className="num">{money(l.total)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 /**
  * C28: a waterfall from the baseline's total to the chosen version's, one step per category, for opex or capex, over
  * a range of years (GRA-BRIDGE-001).
@@ -1520,7 +1643,7 @@ function VersionBridge({ results, pick, kind }: { results: Results; pick: Versio
   const priced = useMemo(() => pricedEndPoints(results.prices), [results.prices]);
   const yem = yearEndMonthOf(results.timegrid) ?? 6;
   const allocated = results[`allocated:${kind}`];
-  const usePriced = scope === "Priced" && !!allocated;
+  const usePriced = scope === PRICED_CAPEX && !!allocated;
   const raw = usePriced ? allocated : results[`input:${kind}`];
   const table = useMemo(() => (raw && kind === "capex" ? capexTimingTable(raw, timing, yem) : raw), [raw, kind, timing, yem]);
   const splits = splitColumns(table);
@@ -1544,7 +1667,7 @@ function VersionBridge({ results, pick, kind }: { results: Results; pick: Versio
       controls={
         <>
           <Pick label="Steps by" value={by} options={splits} onChange={setSplit} />
-          <Pick label="Scope" value={scope} options={allocated ? ["All", "Priced"] : ["All"]} onChange={setScope} />
+          <Pick label="Scope" value={scope} options={allocated ? ["All", PRICED_CAPEX] : ["All"]} onChange={setScope} />
           {kind === "capex" && <Pick label="Count capex" value={timing === "spend" ? "When spent (cashflow)" : "When commissioned"} options={["When spent (cashflow)", "When commissioned"]} onChange={(v) => setTiming(v.startsWith("When spent") ? "spend" : "commissioning")} />}
           <Pick label="From" value={f} options={years} onChange={setFrom} />
           <Pick label="To" value={t} options={years} onChange={setTo} />
@@ -1827,6 +1950,7 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     case "assetsByCharge": return <ChargeCosts {...p} measure="Asset base" />;
     case "requiredRevenue": return <RequiredRevenue {...p} />;
     case "revenueBilled": return <RevenueBilled {...p} />;
+    case "revenueSplit": return <RevenueSplit {...p} />;
     case "cashFigures": return <CashFigures {...p} />;
     case "pricingPeriods": return <PricingPeriods {...p} />;
     case "parameters": {
@@ -1835,6 +1959,7 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     }
     case "pricePath": return <PricePath {...p} />;
     case "averagePrice": return <AveragePrice {...p} />;
+    case "categoryPrices": return <CategoryPrices {...p} />;
     case "capexEffect": return <CapexEffect {...p} runMixes={runMixes} versioned={versioned} />;
     case "capexWhatIf": return <CapexWhatIf {...p} runMixes={runMixes} versioned={versioned} onSaveWhatIf={onSaveWhatIf} />;
     case "comcomChecks": return <ComcomChecks {...p} go={go} />;

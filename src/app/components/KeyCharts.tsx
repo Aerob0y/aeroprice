@@ -13,6 +13,8 @@ import { pngDataUrlWithDensity, SLIDE_PPI } from "./imageExport.js";
 import { saveFile } from "./DownloadImage.js";
 import { savedViewHeading } from "./Story.js";
 import { packFileName, packSlides } from "../../graphing/pack.js";
+import { chartExcelFileName, chartSheet, chartWorkbookPlan, writeChartWorkbook } from "../../graphing/chartExcel.js";
+import { chartSources } from "./Chart.js";
 import { buildPptx, type PackPicture } from "../../graphing/pptx.js";
 import { buildPdf, type PdfPicture } from "../../graphing/pdf.js";
 
@@ -120,6 +122,39 @@ export function KeyChartsPage(props: KeyChartsProps) {
 
   const page = useRef<HTMLDivElement>(null);
   const [packNote, setPackNote] = useState<string | null>(null);
+  /**
+   * The pack's numbers as one workbook (GRA-XLSX-006): a contents sheet, then each chart's sheet in pack order, from
+   * the same slides the PowerPoint takes, so a template can link to fixed cells.
+   */
+  async function downloadPackData() {
+    setPackNote(null);
+    try {
+      const root = page.current;
+      if (!root) return;
+      const sourceOf = (id: string) => {
+        const host = root.querySelector<HTMLElement>(`[data-key-item="${CSS.escape(id)}"] [_echarts_instance_]`);
+        return host ? (chartSources.get(host)?.current ?? undefined) : undefined;
+      };
+      const { slides, leftOut } = packSlides(charts, (id) => !!sourceOf(id), (c) => (isSavedView(c) ? savedViewHeading(c) : c.title));
+      const source = `Source: ${props.sourceNote ?? "aeroprice"}`;
+      const sheets = slides.flatMap((sl) => {
+        const src = sl.kind === "chart" ? sourceOf(sl.id) : undefined;
+        if (!src) return [];
+        const o = src.option() as { title?: { text?: string; subtext?: string } };
+        return [chartSheet(src.data(), { title: o.title?.text || sl.title, subtitle: o.title?.subtext ?? "", source })];
+      });
+      if (!sheets.length) throw new Error("No chart on this page has numbers to export yet: tables and checks are left out.");
+      const name = props.modelName ?? "aeroprice";
+      const bytes = await writeChartWorkbook(chartWorkbookPlan(sheets, { name: `${name}: Key charts`, exportedAt: new Date().toISOString().slice(0, 16).replace("T", " ") }));
+      const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+      saveFile(chartExcelFileName(`${name} Key charts data`), url);
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      if (leftOut.length) setPackNote(`Left out of the workbook (tables and checks, not charts): ${leftOut.join(", ")}.`);
+    } catch (e) {
+      setPackNote(e instanceof Error ? e.message : String(e));
+    }
+  }
+
   async function downloadPack(format: "pptx" | "pdf") {
     setPackNote(null);
     try {
@@ -166,6 +201,7 @@ export function KeyChartsPage(props: KeyChartsProps) {
         {editable && <button className="link" onClick={addSection}>＋ Section heading</button>}
         <button disabled={!charts.length} onClick={() => void downloadPack("pptx")}>Download PowerPoint</button>
         <button disabled={!charts.length} onClick={() => void downloadPack("pdf")}>Download PDF</button>
+        <button disabled={!charts.length} onClick={() => void downloadPackData()}>Download data (Excel)</button>
       </div>
       {packNote && <p className="hint">{packNote}</p>}
       {groups.map((g, gi) => (

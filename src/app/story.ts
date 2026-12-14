@@ -51,10 +51,12 @@ export type ViewName =
   | "assetsByCharge"
   | "requiredRevenue"
   | "revenueBilled"
+  | "revenueSplit"
   | "cashFigures"
   | "parameters"
   | "pricePath"
   | "averagePrice"
+  | "categoryPrices"
   | "capexWhatIf"
   | "capexEffect"
   | "comcomChecks"
@@ -302,12 +304,13 @@ export const TOPICS: readonly Topic[] = [
   {
     id: "revenue",
     name: "Revenue",
-    datasets: ["building_blocks", "cash_figures", "input:other_revenue", "cpi_index"],
+    datasets: ["building_blocks", "revenue_split", "cash_figures", "input:other_revenue", "cpi_index"],
     steps: [
       { short: "Revenue needed", question: "How much revenue does the airport need each year?", chart: view("requiredRevenue") },
       { short: "Assumptions", question: "What are the key assumptions an airline should check first?", chart: view("assumptions") },
       { short: "Revenue billed", question: "What will the charges bill each year?", chart: view("revenueBilled") },
       { short: "Cash figures", question: "What cash figures does the funding model need?", chart: view("cashFigures") },
+      { short: "Opex, existing, new", question: "How much of the revenue needed is opex, existing assets and new capex?", chart: view("revenueSplit") },
     ],
   },
   {
@@ -321,6 +324,7 @@ export const TOPICS: readonly Topic[] = [
       { short: "Smoothing", question: "How are prices smoothed between periods?", chart: preset("priceSmoothing") },
       { short: "Checks", question: "Do the prices pass ComCom's checks?", chart: view("comcomChecks") },
       { short: "Disclosure", question: "What would the ComCom disclosure schedules show?", chart: view("disclosure") },
+      { short: "By category", question: "What does a passenger of each category pay in each run?", chart: view("categoryPrices") },
     ],
   },
 ];
