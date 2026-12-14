@@ -111,16 +111,15 @@ describe("the diagram", () => {
     expect(lit.has("traffic")).toBe(false);
     expect(lit.has("volumes")).toBe(false);
     expect(neighbours("traffic").feeds.map((b) => b.id)).toEqual(["volumes"]);
-    // The tab comes first while Overview is parked (UI-NAV-001), and Overview links to it.
+    // Overview links to it (UI-STORY-004).
     const app = readFileSync("src/app/App.tsx", "utf8");
-    expect(app).not.toContain('tab="overview"');
     // How it works sits at the right of the bar, after the section tabs (UI-HEAD-001).
     expect(app.indexOf('onClick={() => open("flow")}>How it works</button>')).toBeGreaterThan(app.indexOf("</nav>}"));
     expect(app).toContain("overview|flow|keycharts");
     // The Old chain tab is gone; its address opens How it works.
     expect(app).not.toContain("Old chain");
     expect(upgradeTab("chain")).toBe("flow");
-    expect(readFileSync("src/app/components/Story.tsx", "utf8")).toContain('props.go("flow")');
+    expect(readFileSync("src/app/components/Overview.tsx", "utf8")).toContain('props.go("flow")');
   });
 
   it("is written into the UI overview as a Mermaid flowchart from the same data (covers UI-FLOW-004)", () => {

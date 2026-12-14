@@ -73,8 +73,8 @@ describe("About page (covers UI-ABOUT-001)", () => {
 
 describe("the tab a model opens on (covers UI-OPEN-001)", () => {
   it("opens a saved model or an example on Overview, and an empty model on Data", () => {
-    expect(openingTab("open")).toBe("flow");
-    expect(openingTab("demo")).toBe("flow");
+    expect(openingTab("open")).toBe("overview");
+    expect(openingTab("demo")).toBe("overview");
     expect(openingTab("new")).toBe("data");
   });
 });

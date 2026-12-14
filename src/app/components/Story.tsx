@@ -7,7 +7,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import type { ChartSpec, SavedView } from "../../contracts/chart.js";
 import type { Table } from "../../contracts/table.js";
 import { distinctValues, type VersionPick } from "../../graphing/views.js";
-import { findSavedStep, isReadyMade, nextStep, OVERVIEW, PRESET_NODE, presetSpec, previousStep, savedViewOf, storyTab, topic, TOPICS, type StepChart, type TopicId } from "../story.js";
+import { findSavedStep, isReadyMade, nextStep, PRESET_NODE, presetSpec, previousStep, savedViewOf, storyTab, topic, TOPICS, type StepChart, type TopicId } from "../story.js";
 import type { RunMixes } from "../useEngine.js";
 import { defaultSpec, Explorer } from "./Explorer.js";
 import { StoryView, type SaveWhatIf } from "./Views.js";
@@ -118,29 +118,6 @@ export function StoryPage(props: { topic: TopicId; step: number; ctx: StoryConte
 }
 
 /** Overview (UI-STORY-004): one step from each stage, answer first, each linking to its tab's story. */
-export function OverviewPage(props: { ctx: StoryContext; go: (tab: string) => void; bar: ReactNode }) {
-  return (
-    <div className="story overview">
-      <section className="panel">{props.bar}</section>
-      <p className="hint overview-guide">New to the model? <button className="link" onClick={() => props.go("flow")}>See how prices are set →</button></p>
-      {OVERVIEW.map((o) => {
-        const s = topic(o.topic).steps[o.step - 1]!;
-        return (
-          <section key={o.question} className="overview-card">
-            <div className="row">
-              <h2 className="story-question"><Glossed text={o.question} /></h2>
-              <span className="spacer" />
-              <button className="link" onClick={() => props.go(storyTab(o.topic, o.step))}>See the {topic(o.topic).name} story →</button>
-            </div>
-            <Answer chart={s.chart} ctx={props.ctx} />
-            <StepChartView chart={s.chart} ctx={props.ctx} title={s.short} />
-          </section>
-        );
-      })}
-    </div>
-  );
-}
-
 /**
  * A ready-made story view on Key charts (UI-KEY-001): the step's question and chart drawn with the versions it was saved
  * with, whatever the version bar shows, and a link back to its step. A step or version that has gone is named, not drawn.

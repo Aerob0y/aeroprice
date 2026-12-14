@@ -42,9 +42,9 @@ describe("Inputs and Outputs groups", () => {
     ]);
     // The groups keep the logic chain's order, and every story tab sits in a group.
     expect(TAB_GROUPS.flatMap((g) => g.topics)).toEqual(TOPICS.map((t) => t.id));
-    // Overview is parked: no tab, but its page still opens from its address; the open tab is filled light green.
+    // Overview is its own tab, first on the bar (UI-OVER-001); the open tab is filled light green.
     const app = readFileSync("src/app/App.tsx", "utf8");
-    expect(app).not.toContain('tab="overview"');
+    expect(app).toContain('<TabButton tab="overview"');
     expect(app).toContain('tab === "overview" && <OverviewPage');
     expect(readFileSync("src/app/styles.css", "utf8")).toContain(".tabs .tab.active { background: var(--tab-on); }");
     expect(groupOf("allocation")?.id).toBe("inputs");
@@ -146,7 +146,7 @@ describe("story steps", () => {
     expect([pax.measure, pax.series, pax.type, pax.baseline]).toEqual(["Passengers", "Market", "stacked", undefined]);
   });
 
-  it("shows six Overview cards, price first, each pointing at a real step (covers UI-STORY-004)", () => {
+  it("links Overview to six steps, price first, each a real step (covers UI-STORY-004)", () => {
     expect(OVERVIEW.length).toBe(6);
     expect(OVERVIEW[0]!.topic).toBe("prices");
     for (const o of OVERVIEW) expect(topic(o.topic).steps[o.step - 1]).toBeDefined();
