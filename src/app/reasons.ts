@@ -50,11 +50,7 @@ export function judgementItems(version: string, allocators: Table | undefined): 
 export function stepReasonKinds(topic: string, chart: StepChart): ReasonKind[] {
   if (topic === "allocation" || topic === "capexAllocation") return ["allocation"];
   if (topic === "opex") return ["opex"];
-  if (chart.kind === "decision" && chart.decision === "wacc") return ["wacc"];
-  if (chart.kind === "view" && chart.name === "pricingSettings") return ["wacc", "tilt"];
   if (chart.kind === "view" && (chart.name === "parameters" || chart.name === "waccCalculator" || chart.name === "waccByYear")) return ["wacc"];
-  if (chart.kind === "view" && chart.name === "settingWhatIf") return ["wacc", "tilt"];
-  if (chart.kind === "decision" && (chart.decision === "tilt" || chart.decision === "priceRise")) return ["tilt"];
   return [];
 }
 

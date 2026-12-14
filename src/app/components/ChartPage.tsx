@@ -439,7 +439,7 @@ export function ChartPage(props: {
       )}
 
       <div className="lab-panel lab-middle">
-        <h2 className="story-question">{item?.question ?? t.name}{step && step.chart.kind === "decision" && <span className="badge-decision">Decision</span>}</h2>
+        <h2 className="story-question">{item?.question ?? t.name}</h2>
         {props.note && <p className="lab-note">{props.note}</p>}
         {missing && <div className="issue warning">{missing}</div>}
         {!item && <p className="hint">No charts for this tab yet.</p>}

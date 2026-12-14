@@ -30,14 +30,12 @@ describe("judgement settings that take a reason (covers UI-REASON-001)", () => {
 });
 
 describe("reasons beside the charts they affect (covers UI-REASON-002)", () => {
-  it("puts allocation reasons on the Allocation steps, opex on Opex, WACC and tilt on the Pricing settings and What-if pages, WACC on the WACC page", () => {
+  it("puts allocation reasons on the Allocation steps, opex on Opex, WACC on the WACC pages", () => {
     const kinds = (topic: string, short: string) => stepReasonKinds(topic, TOPICS.find((t) => t.id === topic)!.steps.find((s) => s.short === short)!.chart);
     for (const s of TOPICS.find((t) => t.id === "allocation")!.steps) expect(stepReasonKinds("allocation", s.chart)).toEqual(["allocation"]);
     expect(kinds("opex", "Total Opex")).toEqual(["opex"]);
-    expect(kinds("pricing", "Settings")).toEqual(["wacc", "tilt"]);
     expect(kinds("wacc", "WACC scenarios")).toEqual(["wacc"]);
     expect(kinds("wacc", "WACC by year")).toEqual(["wacc"]);
-    expect(kinds("pricing", "What-if a setting")).toEqual(["wacc", "tilt"]);
     expect(kinds("capex", "Investment")).toEqual([]);
   });
   it("shows only the settings that have a reason", () => {

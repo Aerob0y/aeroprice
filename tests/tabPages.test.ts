@@ -7,10 +7,9 @@ import { aggregate } from "../src/graphing/aggregate.js";
 import { chartForStep, compareSpec, hasPage, labStartSpec, mainSpec, pageCharts, type SpecChart } from "../src/app/chartPage.js";
 import { defaultSpec } from "../src/app/components/Explorer.js";
 import { renderPage, southlakeResults } from "./pages.js";
-import { groupOf, topic } from "../src/app/story.js";
+import { groupOf, topic, TOPICS } from "../src/app/story.js";
 
 const results = southlakeResults();
-const pick = { version: "Base", baseline: "High pax" };
 const names = (id: Parameters<typeof pageCharts>[0]) => pageCharts(id, results).map((c) => `${c.group}: ${c.name}`);
 
 /** A spec chart's middle and Difference data, to check compare works. */
@@ -92,15 +91,6 @@ describe("Revenue on the chart page", () => {
   });
 });
 
-describe("Pricing on the chart page", () => {
-  it("lists only its two pages, each comparing versions itself (covers UI-NAV-002)", () => {
-    expect(hasPage("pricing")).toBe(true);
-    expect(names("pricing")).toEqual(["Settings", "What-if a setting"].map((n) => `Selected charts: ${n}`));
-    const own = pageCharts("pricing", results).filter((c) => c.kind === "step" && c.ownCompare).map((c) => c.name);
-    expect(own).toEqual(["Settings", "What-if a setting"]);
-  });
-});
-
 describe("Prices on the chart page", () => {
   it("lists its steps, the checks as tables and revenue by charge, with compare on the price path and build-up (covers UI-PAGE-004)", () => {
     expect(hasPage("prices")).toBe(true);
@@ -133,8 +123,8 @@ describe("Prices on the chart page", () => {
 });
 
 describe("tab pages", () => {
-  it("every tab but Options opens on the chart page; Options keeps its story (covers UI-PAGE-001, UI-PAGE-004)", () => {
-    expect((["traffic", "opex", "capex", "assets", "allocation", "capexAllocation", "pricing", "revenue", "prices", "options"] as const).filter(hasPage)).toEqual(["traffic", "opex", "capex", "assets", "allocation", "capexAllocation", "pricing", "revenue", "prices"]);
+  it("every story tab opens on the chart page (covers UI-PAGE-001, UI-PAGE-004)", () => {
+    expect(TOPICS.map((t) => t.id).filter((id) => !hasPage(id))).toEqual([]);
   });
 });
 

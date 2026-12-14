@@ -8,8 +8,9 @@ import { Engine } from "../src/engine/engine.js";
 import { aggregate } from "../src/graphing/aggregate.js";
 import { distinctValues } from "../src/graphing/views.js";
 import { defaultSpec } from "../src/app/components/Explorer.js";
-import { defaultVersionPick, exploreDatasets, groupOf, nextStep, OVERVIEW, PRESET_NODE, presetSpec, previousStep, parseStoryTab, storyTab, TAB_GROUPS, topic, topicOf, TOPICS, upgradeTab, type PresetName, type StoryStep, type TopicId } from "../src/app/story.js";
+import { defaultVersionPick, exploreDatasets, findSavedStep, groupOf, nextStep, OVERVIEW, PRESET_NODE, presetSpec, previousStep, parseStoryTab, storyTab, TAB_GROUPS, topic, topicOf, TOPICS, upgradeTab, type PresetName, type TopicId } from "../src/app/story.js";
 import { hasPage } from "../src/app/chartPage.js";
+import type { SavedView } from "../src/contracts/chart.js";
 import { southlakeState } from "./southlake.js";
 
 const state = southlakeState();
@@ -17,7 +18,7 @@ const nodes = modelNodes(state.datasets).map((n) => n.id);
 
 describe("tab bar", () => {
   it("follows the logic chain, with every result under one tab's Explore (covers UI-001)", () => {
-    expect(TOPICS.map((t) => t.name)).toEqual(["Traffic", "Opex", "Capex", "Asset base", "Opex allocation", "Capex allocation", "WACC", "Pricing periods", "Escalators", "Pricing (old)", "Revenue", "Prices", "Options"]);
+    expect(TOPICS.map((t) => t.name)).toEqual(["Traffic", "Opex", "Capex", "Asset base", "Opex allocation", "Capex allocation", "WACC", "Pricing periods", "Escalators", "Revenue", "Prices"]);
     const ds = exploreDatasets(nodes);
     const all = Object.values(ds).flat();
     // Every result node except the time grid sits under exactly one tab.
@@ -39,9 +40,8 @@ describe("Inputs and Outputs groups", () => {
       ["Index", ["WACC", "Pricing periods", "Escalators"]],
       ["Outputs", ["Revenue", "Prices"]],
     ]);
-    // The groups keep the logic chain's order, and Options is the only tab with its own button.
-    expect(TAB_GROUPS.flatMap((g) => g.topics)).toEqual(TOPICS.map((t) => t.id).filter((id) => groupOf(id)));
-    expect(TOPICS.filter((t) => !groupOf(t.id)).map((t) => t.id)).toEqual(["pricing", "options"]);
+    // The groups keep the logic chain's order, and every story tab sits in a group.
+    expect(TAB_GROUPS.flatMap((g) => g.topics)).toEqual(TOPICS.map((t) => t.id));
     // Overview is parked: no tab, but its page still opens from its address; the open tab is filled light green.
     const app = readFileSync("src/app/App.tsx", "utf8");
     expect(app).not.toContain('tab="overview"');
@@ -52,15 +52,18 @@ describe("Inputs and Outputs groups", () => {
   });
 });
 
-describe("Pricing tab", () => {
-  it("gathers the levers in order, each on no other tab (covers UI-NAV-002)", () => {
-    const pricing = topic("pricing");
-    expect(pricing.name).toBe("Pricing (old)");
-    expect(pricing.steps.map((s) => s.short)).toEqual(["Settings", "What-if a setting"]);
-    expect(pricing.datasets).toEqual([]);
-    const key = (s: StoryStep) => JSON.stringify(s.chart);
-    const levers = new Set(pricing.steps.map(key));
-    for (const t of TOPICS) if (t.id !== "pricing") for (const s of t.steps) expect(levers.has(key(s))).toBe(false);
+describe("removed tabs", () => {
+  it("has no Pricing (old) or Options tab, their addresses and saved views finding no step (covers UI-NAV-002)", () => {
+    expect(TOPICS.map((t) => t.name)).not.toContain("Pricing (old)");
+    expect(TOPICS.map((t) => t.name)).not.toContain("Options");
+    expect(parseStoryTab("st:pricing:1")).toBeNull();
+    expect(parseStoryTab("st:options:2")).toBeNull();
+    const saved = (topic: string, step: SavedView["step"]): SavedView => ({ kind: "view", id: "x", title: "Gone", topic, step, version: "Base", baseline: null });
+    expect(findSavedStep(saved("options", { kind: "summary" }))).toBeNull();
+    expect(findSavedStep(saved("options", { kind: "view", name: "sensitivity" }))).toBeNull();
+    expect(findSavedStep(saved("pricing", { kind: "view", name: "pricingSettings" }))).toBeNull();
+    // Their results stay under Explore, going to Prices.
+    expect(exploreDatasets(["comparison", "airline_charges"]).prices).toEqual(["airline_charges", "comparison"]);
   });
 });
 
@@ -92,18 +95,12 @@ describe("story steps", () => {
     expect(topic("opex").steps.map((s) => s.short)).toEqual(["Total Opex", "Opex Allocations", "Opex Per Unit", "Opex Versions"]);
   });
 
-  it("ends the Options tab with the Sensitivities step (covers UI-STORY-007)", () => {
-    const last = topic("options").steps.at(-1)!;
-    expect(last.short).toBe("Sensitivities");
-    expect(last.chart).toEqual({ kind: "view", name: "sensitivity" });
-  });
-
-  it("walks Back and Next across tabs, from Traffic step 1 to the last Options step (covers UI-STORY-002)", () => {
+  it("walks Back and Next across tabs, from Traffic step 1 to the last Prices step (covers UI-STORY-002)", () => {
     expect(previousStep("traffic", 1)).toBeNull();
     expect(nextStep("traffic", 1)).toEqual({ topic: "traffic", step: 2 });
     expect(nextStep("traffic", topic("traffic").steps.length)).toEqual({ topic: "opex", step: 1 });
     expect(previousStep("opex", 1)).toEqual({ topic: "traffic", step: topic("traffic").steps.length });
-    expect(nextStep("options", topic("options").steps.length)).toBeNull();
+    expect(nextStep("prices", topic("prices").steps.length)).toBeNull();
     // Next from the start visits every step once, in order.
     let at: { topic: (typeof TOPICS)[number]["id"]; step: number } | null = { topic: "traffic", step: 1 };
     let n = 0;
@@ -137,8 +134,8 @@ describe("story steps", () => {
     expect([pax.measure, pax.series, pax.type, pax.baseline]).toEqual(["Passengers", "Market", "stacked", undefined]);
   });
 
-  it("shows seven Overview cards, price first, each pointing at a real step (covers UI-STORY-004)", () => {
-    expect(OVERVIEW.length).toBe(7);
+  it("shows six Overview cards, price first, each pointing at a real step (covers UI-STORY-004)", () => {
+    expect(OVERVIEW.length).toBe(6);
     expect(OVERVIEW[0]!.topic).toBe("prices");
     for (const o of OVERVIEW) expect(topic(o.topic).steps[o.step - 1]).toBeDefined();
   });

@@ -143,19 +143,6 @@ const averagePrice = (results: Results, version: string) => {
   return new Map([...m].sort((a, b) => naturalSort(a[0], b[0])));
 };
 
-/** The average price in the last year against the compared-with version's. */
-function priceVersus(results: Results, pick: VersionPick): string | null {
-  if (!pick.baseline || pick.baseline === pick.version) return null;
-  const a = averagePrice(results, pick.version), b = averagePrice(results, pick.baseline);
-  const fy = [...a.keys()].filter((k) => b.has(k)).at(-1);
-  if (!fy) return null;
-  const x = a.get(fy)!, y = b.get(fy)!;
-  if (x.eq(y)) return `In ${fy} ${pick.version}'s average price per passenger is the same as ${pick.baseline}'s, ${dollars(x)}.`;
-  const d = x.minus(y);
-  const rel = y.isZero() ? "" : ` (${percent(d.abs().div(y))})`;
-  return `In ${fy} ${pick.version}'s average price per passenger is ${dollars(x)}, ${dollars(d.abs())}${rel} ${d.isPos() ? "above" : "below"} ${pick.baseline}'s.`;
-}
-
 /**
  * The one-line answer under a story step's question (UI-STORY-012), or null where the step has none (decision steps,
  * calculators, what-ifs) or the results to answer it are missing.
@@ -235,10 +222,6 @@ export function stepAnswer(chart: StepChart, results: Results, pick: VersionPick
     case "pricePath":
     case "averagePrice":
       return growthSentence("The average price per passenger", averagePrice(results, v), dollars);
-    case "pricesInYear":
-    case "scenarioComparison":
-    case "priceBridge":
-      return priceVersus(results, pick);
     default:
       return null;
   }

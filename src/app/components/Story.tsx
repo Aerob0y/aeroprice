@@ -7,12 +7,9 @@ import { useMemo, useState, type ReactNode } from "react";
 import type { ChartSpec, SavedView } from "../../contracts/chart.js";
 import type { Table } from "../../contracts/table.js";
 import { distinctValues, type VersionPick } from "../../graphing/views.js";
-import { findSavedStep, isDecision, isReadyMade, nextStep, OVERVIEW, PRESET_NODE, presetSpec, previousStep, savedViewOf, storyTab, topic, TOPICS, type StepChart, type TopicId } from "../story.js";
+import { findSavedStep, isReadyMade, nextStep, OVERVIEW, PRESET_NODE, presetSpec, previousStep, savedViewOf, storyTab, topic, TOPICS, type StepChart, type TopicId } from "../story.js";
 import type { RunMixes } from "../useEngine.js";
 import { defaultSpec, Explorer } from "./Explorer.js";
-import { DecisionStep } from "./Decision.js";
-import { DecisionSummary } from "./DecisionSummary.js";
-import type { PricingOf } from "../../graphing/decisionSummary.js";
 import { StoryView, type SaveWhatIf } from "./Views.js";
 import { StepReasons } from "./Reasons.js";
 import { stepReasonKinds } from "../reasons.js";
@@ -43,8 +40,6 @@ export interface StoryContext {
   onUseWacc?: UseWacc | undefined;
   /** Open another tab (a check's setting or dataset). */
   go?: ((tab: string) => void) | undefined;
-  /** A version's pricing assumptions as its mixed runs use them (the decision summary). */
-  pricing?: PricingOf | undefined;
   /** What each result is built from, as the engine reads it (drill-through, UI-DRILL-002). */
   reads?: Readonly<Record<string, readonly string[]>> | undefined;
   /** The optional wacc_scenarios input file's cells (UI-WACC-004). */
@@ -85,9 +80,7 @@ export function StepChartView({ chart, ctx, title }: { chart: StepChart; ctx: St
 
 function StepChartInner({ chart, ctx, title }: { chart: StepChart; ctx: StoryContext; title: string }) {
   if (chart.kind === "preset") return <PresetChart key={chart.preset} preset={chart.preset} ctx={ctx} title={title} />;
-  if (chart.kind === "summary") return <DecisionSummary results={ctx.results} pick={ctx.pick} runMixes={ctx.runMixes} pricing={ctx.pricing} go={ctx.go} />;
-  if (chart.kind === "decision") return <DecisionStep key={chart.decision} id={chart.decision} results={ctx.results} pick={ctx.pick} runMixes={ctx.runMixes} />;
-  return <StoryView key={chart.name} name={chart.name} results={ctx.results} pick={ctx.pick} runMixes={ctx.runMixes} versioned={ctx.versioned} onSaveWhatIf={ctx.onSaveWhatIf} onUseWacc={ctx.onUseWacc} yearEndMonth={ctx.yearEndMonth} go={ctx.go} pricing={ctx.pricing} waccScenarios={ctx.waccScenarios} />;
+  return <StoryView key={chart.name} name={chart.name} results={ctx.results} pick={ctx.pick} runMixes={ctx.runMixes} versioned={ctx.versioned} onSaveWhatIf={ctx.onSaveWhatIf} onUseWacc={ctx.onUseWacc} yearEndMonth={ctx.yearEndMonth} go={ctx.go} waccScenarios={ctx.waccScenarios} />;
 }
 
 /** The one-line answer under a step's question (UI-STORY-012), when the results give one. */
@@ -106,7 +99,7 @@ export function StoryPage(props: { topic: TopicId; step: number; ctx: StoryConte
   return (
     <div className="story">
       {props.nav}
-      <h2 className="story-question"><Glossed text={s.question} />{isDecision(s) && <span className="badge-decision">Decision</span>}<StepReasons kinds={stepReasonKinds(props.topic, s.chart)} version={props.ctx.pick.version} /></h2>
+      <h2 className="story-question"><Glossed text={s.question} /><StepReasons kinds={stepReasonKinds(props.topic, s.chart)} version={props.ctx.pick.version} /></h2>
       <Answer chart={s.chart} ctx={props.ctx} />
       {isReadyMade(s) && props.ctx.onSaveView && (
         <div className="row story-actions">
