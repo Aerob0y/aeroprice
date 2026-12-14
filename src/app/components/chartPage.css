@@ -107,3 +107,13 @@ main.lab-main { max-width: none; margin: 0; padding: 0; }
 .lab-charts button.lab-star { flex: 0 0 auto; width: 30px; padding: 0; text-align: center; border-left: none; color: var(--quiet); font-size: 16px; line-height: 1; }
 .lab-charts button.lab-star.on { color: #C08A12; background: none; border-left: none; font-weight: 400; }
 .lab-charts button.lab-star:hover:not(:disabled) { color: #C08A12; background: none; }
+
+/* Isolate (UI-ISO-001): a fold per part inside the section, each with Include/Exclude and a tree of ticks. */
+.lab-section.lab-isolate { --lab-bg: #FBEDEA; --lab-edge: #EBCFC8; }
+.isolate-part { border-top: 1px solid var(--lab-edge, var(--soft)); padding: 4px 0; }
+.isolate-part > summary { cursor: pointer; display: flex; gap: 8px; align-items: baseline; padding: 4px 0; font-weight: 600; }
+.isolate-words { margin-left: auto; font-weight: 400; font-size: 12px; color: var(--quiet); text-align: right; }
+.isolate .tree { max-height: 320px; overflow-y: auto; background: var(--card); border-radius: 6px; padding: 2px 4px; }
+.isolate-search { width: 100%; box-sizing: border-box; margin-bottom: 4px; }
+.isolate > .lab-check { margin-top: 8px; }
+.lab-note { margin: 0 0 8px; padding: 6px 10px; border-radius: 6px; background: #FBEDEA; border: 1px solid #EBCFC8; font-size: 13px; }

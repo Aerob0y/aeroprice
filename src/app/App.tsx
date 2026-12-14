@@ -24,6 +24,8 @@ import { useVersionBar } from "./components/Views.js";
 import { FlowGuide } from "./components/FlowGuide.js";
 import { HowItWorks } from "./components/HowItWorks.js";
 import { ChartPage } from "./components/ChartPage.js";
+import { IsolatePanel } from "./components/Isolate.js";
+import { emptyIsolate, fullName, isolateNote, isolateMix, isolateSections, mergeIsolated, type IsolateDraft } from "./isolate.js";
 import { hasPage, type OtherTab } from "./chartPage.js";
 import { settingFieldId } from "./checks.js";
 import { OverviewPage, SavedViewPanel, StoryPage, type StoryContext } from "./components/Story.js";
@@ -128,6 +130,8 @@ export function App() {
   };
   // The what-if sandbox (UI-SANDBOX-001): kept in memory across tabs, never in the model; a new model starts it afresh.
   const [sandbox, setSandbox] = useState<SandboxDraft>(emptyDraft);
+  // Isolate on Revenue and Prices (UI-ISO-001, 002): kept in memory across both tabs, never in the model.
+  const [isolate, setIsolate] = useState<IsolateDraft>(emptyIsolate);
   // Presentation mode (UI-PRES-001): the airport's look, without the Data menu, editing or Explore. Off for a new model.
   const [presenting, setPresenting] = useState(false);
   const show = chrome(presenting);
@@ -146,6 +150,7 @@ export function App() {
     setHistory([s]);
     setReadOnly(null);
     setSandbox(emptyDraft());
+    setIsolate(emptyIsolate());
     setNotice(null);
     setSpecs({});
     setSelected(null);
@@ -242,6 +247,29 @@ export function App() {
   // Reasons on judgement settings (UI-REASON-001), kept in the save file, shown by story steps and the Checks step.
   const reasonsCtx = useMemo(() => ({ reasons: state.reasons ?? {}, set: (key: string, text: string) => apply({ kind: "setReason", key, text }), allocators: model.datasets.allocators, editable: !presenting && !readOnly }), [presenting, readOnly, state.reasons, model.datasets.allocators]);
   const reads = useMemo(() => nodeReads(model.datasets), [model.datasets]);
+  // Isolate (UI-ISO-002): the chosen version priced with only what is picked, run beside the model.
+  const isolateHere = !!story && (story.topic === "revenue" || story.topic === "prices");
+  const isolateParts = useMemo(() => (isolateHere ? isolateSections(model, pick.version) : []), [isolateHere, model, pick.version]);
+  const isoMix = isolateHere ? isolateMix(pick.version, isolate) : null;
+  const isoKey = isoMix ? JSON.stringify(isoMix) : "";
+  const [isoRun, setIsoRun] = useState<{ key: string; results: Record<string, Table> | null; error: string | null; running: boolean }>({ key: "", results: null, error: null, running: false });
+  useEffect(() => {
+    if (!isoMix) return;
+    setIsoRun({ key: isoKey, results: null, error: null, running: true });
+    const nodes = Object.keys(reads).filter((n) => !isOnDemand(n));
+    let live = true;
+    const timer = setTimeout(() => {
+      void runMixes("isolate", [isoMix], nodes).then((m) => {
+        if (!live || m.cancelled) return;
+        const run = m.runs[0];
+        const failed = run ? Object.entries(run.errors)[0] : undefined;
+        setIsoRun({ key: isoKey, results: run?.results ?? null, error: m.error ?? (failed ? `${nodeTitle(failed[0])}: ${failed[1]}` : null), running: false });
+      });
+    }, 250);
+    return () => { live = false; clearTimeout(timer); };
+  }, [isoKey, runMixes]); // eslint-disable-line react-hooks/exhaustive-deps
+  const isoResults = useMemo(() => (isoMix && isoRun.key === isoKey && isoRun.results ? mergeIsolated(results, pick.version, isoRun.results) : null), [isoKey, isoRun, results, pick.version]); // eslint-disable-line react-hooks/exhaustive-deps
+  const isolatePanel = isolateHere ? <IsolatePanel sections={isolateParts} draft={isolate} setDraft={setIsolate} version={pick.version} status={{ running: !!isoMix && (isoRun.key !== isoKey || isoRun.running), error: isoMix && isoRun.key === isoKey ? isoRun.error : null }} /> : null;
   const ctx: StoryContext = {
     results, pick, runMixes, versioned, yearEndMonth, sourceNote, cpi: result?.results[CPI_NODE],
     onExplore: (s) => { setSpecs((x) => ({ ...x, [s.node]: s })); open(`ds:${s.node}`); },
@@ -357,7 +385,7 @@ export function App() {
         {tab === "chain" && <FlowGuide go={(t) => open(t as Tab)} title={nodeTitle} has={(n) => n in results} />}
         {tab === "overview" && <OverviewPage ctx={ctx} go={(t) => open(t as Tab)} bar={bar} />}
         {/* Tabs with a chart page open on it, at the step's chart (UI-LAB-001); the others keep the guided story. */}
-        {story && hasPage(story.topic) && <ChartPage key={story.topic} topic={story.topic} step={story.step} ctx={ctx} bar={bar} madeOf={madeOfPanel} versionLabel={versionLabel} setPick={setPick} keyCharts={{ list: state.charts, apply, editable: !readOnly && !presenting }} datasets={show.explore ? datasets[story.topic] : []} go={(t) => open(t as Tab)} otherTab={otherTab} setOtherTab={setOtherTab} />}
+        {story && hasPage(story.topic) && <ChartPage key={story.topic} topic={story.topic} step={story.step} ctx={isoResults ? { ...ctx, results: isoResults, pick: isolate.full ? { version: pick.version, baseline: fullName(pick.version) } : pick } : ctx} bar={bar} madeOf={madeOfPanel} isolate={isolatePanel} note={isoResults ? `${pick.version} isolated: ${isolateNote(isolateParts, isolate)}${isolate.full ? `. Compare shows ${fullName(pick.version)}.` : "."}` : null} versionLabel={isoResults ? (v) => (v === pick.version ? `${versionLabel(v)} isolated` : versionLabel(v)) : versionLabel} setPick={setPick} keyCharts={{ list: state.charts, apply, editable: !readOnly && !presenting }} datasets={show.explore ? datasets[story.topic] : []} go={(t) => open(t as Tab)} otherTab={otherTab} setOtherTab={setOtherTab} />}
         {story && !hasPage(story.topic) && <StoryPage key={tab} topic={story.topic} step={story.step} ctx={ctx} go={(t) => open(t as Tab)} nav={stepRow(story.topic, "guided")} />}
         {tab.startsWith("ds:") && stepRow(topicOf(tab.slice(3)), "explore")}
         {tab.startsWith("ds:") && (() => {

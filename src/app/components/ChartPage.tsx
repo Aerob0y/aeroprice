@@ -70,6 +70,10 @@ export function ChartPage(props: {
   bar: ReactNode;
   /** What the chosen pricing is made of, under the picker (UI-PRICING-002); absent without pricings. */
   madeOf?: ReactNode;
+  /** The Isolate section after Versions, on Revenue and Prices (UI-ISO-001); absent elsewhere. */
+  isolate?: ReactNode;
+  /** A line over the chart saying what it shows, e.g. that the version is isolated (UI-ISO-002). */
+  note?: string | null;
   /** The name to show for a version in titles: on an input page, the input version it uses (UI-PRICING-005). */
   versionLabel?: (version: string) => string;
   /** Set the version and compared-with version, as when a kept view opens. */
@@ -297,6 +301,13 @@ export function ChartPage(props: {
         </div>
       </details>
 
+      {props.isolate && (
+        <details className="lab-section lab-isolate" name="lab-sections">
+          <summary>Isolate</summary>
+          {props.isolate}
+        </details>
+      )}
+
       <details className="lab-section" name="lab-sections">
         <summary>Starred</summary>
         {!story.length && <p className="hint">Star a chart in the list below to keep it here, or set up a view and add it. Starred charts are the story you tell, one view at a time, and also show on Key charts.</p>}
@@ -429,6 +440,7 @@ export function ChartPage(props: {
 
       <div className="lab-panel lab-middle">
         <h2 className="story-question">{item?.question ?? t.name}{step && step.chart.kind === "decision" && <span className="badge-decision">Decision</span>}</h2>
+        {props.note && <p className="lab-note">{props.note}</p>}
         {missing && <div className="issue warning">{missing}</div>}
         {!item && <p className="hint">No charts for this tab yet.</p>}
         {step && <StepChartView key={`${step.id}|${step.ownCompare || !rightOpen ? "" : ctx.pick.baseline}`} chart={step.chart} ctx={step.ownCompare ? ctx : pickTo(ctx.pick.version)} title={step.name} />}

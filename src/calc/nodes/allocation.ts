@@ -13,6 +13,7 @@
 import type { CalcNode } from "../../contracts/node.js";
 import type { Column, Table } from "../../contracts/table.js";
 import { Decimal } from "../decimal.js";
+import { blockRules, ISOLATE_SETTING, keeps } from "../isolate.js";
 import { ALL_YEARS, inputNodeId } from "./inputs.js";
 
 export const ALLOCATION = "allocation";
@@ -208,9 +209,18 @@ export const ASSET_TOTAL_FIELDS = ["Opening", "Closing", "Additions", "Revaluati
 export function assetTotalsNode(source: string): CalcNode {
   return {
     id: ASSET_TOTALS,
-    version: 1,
-    reads: { datasets: [], settings: [], nodes: [source, ALLOCATION] },
-    run({ nodes }) {
+    version: 2,
+    reads: { datasets: [], settings: [], optionalSettings: [ISOLATE_SETTING], nodes: [source, ALLOCATION] },
+    run({ settings, nodes }) {
+      // Isolate (CALC-ISO-002): a line whose depreciation (with its tax depreciation) or revaluation is not kept adds none.
+      const rules = blockRules(settings[ISOLATE_SETTING]);
+      const dropped = (r: Table["rows"][number]) => {
+        const out = new Set<string>();
+        if (!keeps(rules.depreciation, r)) out.add("Depreciation").add("Tax depreciation");
+        if (!keeps(rules.revaluation, r)) out.add("Revaluation");
+        return out;
+      };
+      const ruled = !!(rules.depreciation || rules.revaluation);
       const costs = nodes[source]!;
       const alloc = nodes[ALLOCATION]!;
       const steps = alloc.columns.filter((c) => c.name.startsWith("Step "));
@@ -231,8 +241,10 @@ export function assetTotalsNode(source: string): CalcNode {
         let rec = pools.get(key);
         if (!rec) pools.set(key, (rec = { line: r, values: ASSET_TOTAL_FIELDS.map(() => null) }));
         const values = rec.values;
+        const skip = ruled ? dropped(r) : null;
         for (let i = 0; i < fields; i++) {
           const f = ASSET_TOTAL_FIELDS[i]!;
+          if (skip?.has(f)) continue;
           // A line without a tax depreciation is depreciated for tax as for book.
           const v = f === "Tax depreciation" ? (r[f] ?? r.Depreciation) : r[f];
           if (v === null || v === undefined) continue;
