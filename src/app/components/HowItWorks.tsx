@@ -5,9 +5,10 @@
  * edited) and explains it below the drawing, with a link to its chart.
  */
 import { useMemo, useState } from "react";
+import { Decimal } from "../../calc/decimal.js";
 import type { Table } from "../../contracts/table.js";
-import { flowTab } from "../flow.js";
-import { formulaParts, KIND_NAMES, precedents, rowOpens, rowParts, SECTIONS, sheetData, showValue, type PartId, type SheetRow } from "../modelSheet.js";
+import { BOX_H, BOX_W, connected, flowLayout, flowTab } from "../flow.js";
+import { formulaParts, KIND_NAMES, precedents, rowOpens, rowParts, SECTIONS, sheetData, showValue, type PartId, type SheetData, type SheetRow } from "../modelSheet.js";
 import { AirportMap } from "./AirportMap.js";
 import { GlossaryList } from "./Glossary.js";
 import { opensLabel } from "./FlowGuide.js";
@@ -32,6 +33,8 @@ export function HowItWorks(props: {
   const [period, setPeriod] = useState<string | null>(null);
   const [sel, setSel] = useState("ret");
   const [col, setCol] = useState(1);
+  // The mini graph under the airport: the small chain at the top level, or the picked row's numbers (UI-FLOW-008).
+  const [view, setView] = useState<"chain" | "row">("chain");
   const data = useMemo(() => sheetData(props.results, props.version, charge, period), [props.results, props.version, charge, period]);
   if (!data) return <div className="how"><h2 className="story-question">How prices are set</h2><p className="hint">This model has no prices yet: load its data to see how they are set.</p></div>;
 
@@ -50,6 +53,7 @@ export function HowItWorks(props: {
   const step = (k: number) => {
     const i = rows.findIndex((r) => r.id === row.id);
     setSel(rows[(i + k + rows.length) % rows.length]!.id);
+    setView("row");
   };
   const value = (id: string, i: number) => (i < totalCol ? (data.values[id]?.[i] ?? null) : (data.totals[id] ?? null));
   const unitOf = (id: string) => rows.find((r) => r.id === id)?.unit ?? "money";
@@ -65,43 +69,41 @@ export function HowItWorks(props: {
     : null;
   const parts = rowParts(row, data.basis);
   const opens = rowOpens(row);
-  const pick = (id: string, i?: number) => { setSel(id); if (i !== undefined) setCol(i); };
+  const pick = (id: string, i?: number) => { setSel(id); setView("row"); if (i !== undefined) setCol(i); };
+  // A box of the small chain picks the first row it explains, keeping the chain in view.
+  const pickBox = (box: string) => { const r = rows.find((x) => x.box === box); if (r) setSel(r.id); };
   const scopeNote = data.charge ? `${data.charge}, $m unless shown` : "All charges, average per passenger, $m unless shown";
 
   return (
     <div className="how">
-      <div className="how-head">
-        <div>
-          <h2 className="story-question">How prices are set</h2>
-          <p className="hint">Each row is one line of the pricing model. Pick a row, a number or a part of the airport to see where it sits and what it is built from.</p>
-        </div>
-        <div className="how-step">
-          <button onClick={() => step(-1)} aria-label="Previous row">‹ Back</button>
-          <select aria-label="Model row" value={row.id} onChange={(e) => setSel(e.target.value)}>
-            {rows.map((r) => <option key={r.id} value={r.id}>{strip(r.label)}</option>)}
-          </select>
-          <button onClick={() => step(1)} aria-label="Next row">Next ›</button>
-        </div>
-      </div>
-      <div className="how-pick controls">
-        <label>Pricing<select value={data.version} onChange={(e) => props.setVersion(e.target.value)}>{data.versions.map((v) => <option key={v}>{v}</option>)}</select></label>
-        <label>Charge<select value={data.charge ?? ""} onChange={(e) => setCharge(e.target.value || null)}>
-          <option value="">All charges (average per passenger)</option>
-          {data.charges.map((x) => <option key={x}>{x}</option>)}
-        </select></label>
-        {data.periods.length > 1 && <label>Pricing period<select value={data.period} onChange={(e) => setPeriod(e.target.value)}>{data.periods.map((p) => <option key={p}>{p}</option>)}</select></label>}
-      </div>
+      {/* The model runs from the top on the right; the steps, pickers, airport, mini graph and caption stack on the left. */}
       <div className="how-grid">
         <div className="how-left">
+          <div className="how-step">
+            <button onClick={() => step(-1)} aria-label="Previous row">‹ Back</button>
+            <select aria-label="Model row" value={row.id} onChange={(e) => { setSel(e.target.value); setView("row"); }}>
+              {rows.map((r) => <option key={r.id} value={r.id}>{strip(r.label)}</option>)}
+            </select>
+            <button onClick={() => step(1)} aria-label="Next row">Next ›</button>
+          </div>
+          <div className="how-pick controls">
+            <label>Pricing<select value={data.version} onChange={(e) => props.setVersion(e.target.value)}>{data.versions.map((v) => <option key={v}>{v}</option>)}</select></label>
+            <label>Charge<select value={data.charge ?? ""} onChange={(e) => setCharge(e.target.value || null)}>
+              <option value="">All charges (average per passenger)</option>
+              {data.charges.map((x) => <option key={x}>{x}</option>)}
+            </select></label>
+            {data.periods.length > 1 && <label>Pricing period<select value={data.period} onChange={(e) => setPeriod(e.target.value)}>{data.periods.map((p) => <option key={p}>{p}</option>)}</select></label>}
+          </div>
           <section className="panel how-map">
             <h3>The airport{row.pools && <span className="muted"> coloured by pool</span>}</h3>
-            <AirportMap lit={parts} pools={!!row.pools} onPick={(p) => setSel(PART_ROW[p])} />
+            <AirportMap lit={parts} pools={!!row.pools} onPick={(p) => { setSel(PART_ROW[p]); setView("row"); }} />
             <p className="muted how-note">
               {row.pools
                 ? `Coloured by the kind of pool each part usually sits in: ${Object.values(KIND_NAMES).join(", ")}. The allocation rules decide how much of each pool goes into prices.`
                 : parts.length ? "Outlined parts are the ones this row covers. The drawing is the same for every airport." : "This row covers the whole model, not one place."}
             </p>
           </section>
+          <MiniGraph view={view} setView={setView} row={row} data={data} colour={colour} onBox={pickBox} />
           <section className="panel how-caption" aria-live="polite">
             <h3>{strip(row.label)}</h3>
             <p>{row.detail}</p>
@@ -131,7 +133,7 @@ export function HowItWorks(props: {
               </thead>
               <tbody>
                 {sections.map((x, i) => {
-                  if (typeof x === "string") return <tr key={`s${i}`} className="sec"><th className="rn">{i + 2}</th><td className="lbl" colSpan={years.length + 3}>{x}</td></tr>;
+                  if (typeof x === "string") return <tr key={`s${i}`} className="sec"><th className="rn">{i + 2}</th><td className="lbl" colSpan={years.length + 3} title="Show the whole chain" onClick={() => setView("chain")}>{x}</td></tr>;
                   const r = x;
                   const cls = [r.input ? "in" : "", r.key ? "key" : "", r.id === row.id ? "sel" : ""].filter(Boolean).join(" ");
                   const unit = r.unit === "money" ? "$m" : r.unit === "rate" ? "%" : r.unit === "price" ? "$" : "count";
@@ -164,4 +166,90 @@ export function HowItWorks(props: {
       <GlossaryList />
     </div>
   );
+}
+
+/** The parts of the revenue required that its mini graph stacks, as the formula bar names them. */
+const STACKED: Record<string, string[]> = { req: ["opex", "bbDepreciation", "bbRevaluation", "ret", "tax", "other"] };
+
+/**
+ * One small graph under the airport (UI-FLOW-008): the chain from the Old chain tab, small and without its second
+ * lines, lit for the picked row; or the picked row by year, the revenue required stacked from its blocks in the
+ * formula bar's colours.
+ */
+export function MiniGraph(props: { view: "chain" | "row"; setView: (v: "chain" | "row") => void; row: SheetRow; data: SheetData; colour: (id: string) => number; onBox: (box: string) => void }) {
+  const { row, data } = props;
+  const hasNumbers = (data.values[row.id] ?? []).some((v) => v !== null);
+  const view = props.view === "row" && hasNumbers ? "row" : "chain";
+  return (
+    <section className="panel how-mini">
+      <div className="how-mini-head" role="group" aria-label="Mini graph">
+        <button className={view === "chain" ? "on" : ""} aria-pressed={view === "chain"} onClick={() => props.setView("chain")}>The chain</button>
+        <button className={view === "row" ? "on" : ""} aria-pressed={view === "row"} disabled={!hasNumbers} onClick={() => props.setView("row")}>{strip(row.label)}</button>
+      </div>
+      {view === "chain" ? <MiniChain box={row.box} onBox={props.onBox} /> : <MiniBars row={row} data={data} colour={props.colour} />}
+    </section>
+  );
+}
+
+function MiniChain(props: { box: string; onBox: (box: string) => void }) {
+  const layout = useMemo(() => flowLayout(), []);
+  const lit = connected(props.box);
+  return (
+    <svg className="mini-chain" viewBox={`-4 30 ${layout.width + 8} ${layout.height - 30}`} role="group" aria-label="The chain, in small">
+      {layout.edges.map((e) => <path key={`${e.from}-${e.to}`} d={e.path} className={lit.has(e.from) && lit.has(e.to) ? "edge on" : "edge"} />)}
+      {layout.boxes.map((b) => (
+        <g key={b.id} className={["box", b.input ? "input" : "", lit.has(b.id) ? "on" : "", b.id === props.box ? "here" : ""].filter(Boolean).join(" ")}
+          transform={`translate(${b.x},${b.y})`} onClick={() => props.onBox(b.id)}>
+          <rect width={BOX_W} height={BOX_H} rx={6} />
+          <text x={BOX_W / 2} y={BOX_H / 2 + 7} textAnchor="middle">
+            {twoLines(b.label).map((l, i, all) => <tspan key={i} x={BOX_W / 2} dy={i === 0 ? (all.length - 1) * -11 : 22}>{l}</tspan>)}
+          </text>
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+function MiniBars(props: { row: SheetRow; data: SheetData; colour: (id: string) => number }) {
+  const { row, data } = props;
+  const W = 600, H = 190, top = 22, base = 26, left = 8;
+  const parts = STACKED[row.id] ?? [row.id];
+  const val = (id: string, i: number) => (data.values[id]?.[i] ?? new Decimal(0)).toNumber();
+  const ups = data.years.map((_, i) => parts.reduce((t, id) => t + Math.max(val(id, i), 0), 0));
+  const downs = data.years.map((_, i) => parts.reduce((t, id) => t - Math.min(val(id, i), 0), 0));
+  const scale = (H - top - base) / (Math.max(...ups) + Math.max(...downs) || 1);
+  const zero = top + Math.max(...ups) * scale;
+  const slot = (W - left * 2) / data.years.length;
+  const bw = slot * 0.6;
+  return (
+    <svg className="mini-bars" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${strip(row.label)} by year`}>
+      {data.years.map((fy, i) => {
+        const x = left + i * slot + (slot - bw) / 2;
+        let up = zero, down = zero;
+        return (
+          <g key={fy}>
+            {parts.map((id) => {
+              const v = val(id, i);
+              const h = Math.abs(v) * scale;
+              const y = v >= 0 ? (up -= h) : down;
+              if (v < 0) down += h;
+              const n = parts.length > 1 ? props.colour(id) : 0;
+              return <rect key={id} x={x} y={y} width={bw} height={h} className={n ? `bar pre-${n}` : "bar"} />;
+            })}
+            <text x={x + bw / 2} y={zero - ups[i]! * scale - 6} textAnchor="middle" className="val">{showValue(row.unit, data.values[row.id]?.[i] ?? null)}</text>
+            <text x={x + bw / 2} y={H - 6} textAnchor="middle" className="yr">{fy}</text>
+          </g>
+        );
+      })}
+      <line x1={left} x2={W - left} y1={zero} y2={zero} className="axis" />
+    </svg>
+  );
+}
+
+/** A box label on one line, or two when it is long, split at the space nearest the middle. */
+function twoLines(label: string): string[] {
+  if (label.length <= 11) return [label];
+  const mid = label.length / 2;
+  const at = [...label].map((ch, i) => (ch === " " ? i : -1)).filter((i) => i > 0).sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0];
+  return at === undefined ? [label] : [label.slice(0, at), label.slice(at + 1)];
 }
