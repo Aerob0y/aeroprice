@@ -70,6 +70,7 @@ describe("the chain as data", () => {
     const reached = new Set(FLOW_BOXES.map((b) => parseStoryTab(flowTab(b.opens))?.topic).filter(Boolean));
     expect([...reached].sort()).toEqual(TOPICS.map((t) => t.id).sort());
     expect(flowTab({ topic: "prices", step: 1 })).toBe("st:prices:1");
+    expect(parseStoryTab("st:capexAllocation:2")).toEqual({ topic: "capexAllocation", step: 2 });
     expect(flowTab({ dataset: "confirmation" })).toBe("ds:confirmation");
   });
 });
