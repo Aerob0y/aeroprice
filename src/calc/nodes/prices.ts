@@ -41,10 +41,11 @@
  * locked member drops out of that year's weighted units.
  */
 import type { CalcNode } from "../../contracts/node.js";
+import type { SettingValue } from "../../contracts/state.js";
 import type { Table } from "../../contracts/table.js";
 import { Decimal } from "../decimal.js";
 import { parameterLookup, type Parameters } from "../parameters.js";
-import { intSetting, stringSetting } from "../settings.js";
+import { intSetting, parseEarlier, stringSetting } from "../settings.js";
 import { fyLabel } from "../time.js";
 import { BUILDING_BLOCKS } from "./buildingBlocks.js";
 import { CHARGE_VOLUMES } from "./chargeVolumes.js";
@@ -176,13 +177,15 @@ export function chargeTerms(
  * Fare index: 1 in each period's first year, then x (1 + CPI) x (1 + tilt). Asset growth: from the
  * first charge year (or the first year of the first period), x (opening gross asset value / last year's)
  * x (1 + CPI) x (1 + tilt) every year, never reset at a new period; a zero last-year value holds the
- * ratio at 1 with Hold on zero, and is an error otherwise.
+ * ratio at 1 with Hold on zero, and is an error otherwise. `gross` gives the value the index follows in a year
+ * (by default the opening gross asset value; see `assetGrowthBasis`, CALC-PRC-015).
  */
 export function priceIndex(
   c: ChargeTerms,
   block: (fy: number, col: string) => Decimal,
   cpi: (fy: number) => Decimal,
   tilt: (fy: number) => Decimal,
+  gross: (fy: number) => Decimal = (fy) => block(fy, "Opening gross asset value"),
 ): Map<string, Decimal> {
   const out = new Map<string, Decimal>();
   const fyNum = (fy: string) => Number(fy.slice(2));
@@ -198,8 +201,8 @@ export function priceIndex(
     else {
       let ratio = ONE;
       if (c.profile === "Asset growth") {
-        const before = block(fy - 1, "Opening gross asset value");
-        const now = block(fy, "Opening gross asset value");
+        const before = gross(fy - 1);
+        const now = gross(fy);
         if (!before.isZero()) ratio = now.dividedBy(before);
         else if (!c.holdOnZero) throw new Error(`prices: "${c.charge}" follows its gross asset value, which is zero in FY${fy - 1}; set Hold on zero to Y to hold the price`);
       }
@@ -208,6 +211,37 @@ export function priceIndex(
     out.set(fyLabel(fy), index);
   }
   return out;
+}
+
+/** The value an Asset growth price follows in a year (CALC-PRC-015). */
+export type AssetGrowthBasis = "opening" | "closing";
+
+/**
+ * The `assetGrowthBasis` in force in each financial year: "opening" (the default) or "closing", with any
+ * earlier treatment from `assetGrowthBasisEarlier`, e.g. "closing to FY2026" (CALC-PRC-015, CALC-SPLIT-001).
+ */
+export function assetGrowthBasis(settings: Readonly<Record<string, SettingValue>>, firstFY: number, lastFY: number): (fy: number) => AssetGrowthBasis {
+  const check = (v: unknown, key: string): AssetGrowthBasis => {
+    if (v !== "opening" && v !== "closing") throw new Error(`${key} must be "opening" or "closing", got "${String(v)}"`);
+    return v;
+  };
+  const raw = settings.assetGrowthBasis;
+  const current = raw === undefined || raw === null || raw === "" ? "opening" : check(raw, "assetGrowthBasis");
+  const earlier = parseEarlier(settings, "assetGrowthBasis").map((t) => ({ to: t.to, value: check(t.value, "assetGrowthBasisEarlier") }));
+  const byYear = new Map<number, AssetGrowthBasis>();
+  for (let fy = firstFY - 1; fy <= lastFY; fy++) byYear.set(fy, earlier.find((t) => fy <= t.to)?.value ?? current);
+  return (fy) => byYear.get(fy) ?? current;
+}
+
+/**
+ * The gross asset value an Asset growth price follows in year `fy`: this year's opening value, or with the
+ * "closing" basis this year's closing value (next year's opening, CALC-AST-013). Closing is unknown in the
+ * last model year, so asking for it there is an error.
+ */
+export function assetGrowthValue(basis: (fy: number) => AssetGrowthBasis, block: (fy: number, col: string) => Decimal, fy: number, lastFY: number, charge: string): Decimal {
+  if (basis(fy) === "opening") return block(fy, "Opening gross asset value");
+  if (fy >= lastFY) throw new Error(`prices: "${charge}" follows the closing gross asset value, which is not known in FY${fy}, the last model year; use "opening" for that year`);
+  return block(fy + 1, "Opening gross asset value");
 }
 
 interface Locked {
@@ -236,11 +270,11 @@ export function lockedYears(table: Table | undefined, charges: ReadonlySet<strin
 export function makePricesNode(pastPrices: boolean): CalcNode {
   return {
   id: PRICES,
-  version: 11,
+  version: 12,
   reads: {
     datasets: ["charges"],
     settings: ["priceEscalation", "firstFY", "lastFY", ...TIMING_SETTINGS],
-    optionalSettings: [...TIMING_EARLIER],
+    optionalSettings: [...TIMING_EARLIER, "assetGrowthBasis", "assetGrowthBasisEarlier"],
     nodes: [BUILDING_BLOCKS, CHARGE_VOLUMES, PERIODS, inputNodeId("parameters"), ...(pastPrices ? [inputNodeId(PAST_PRICES)] : [])],
   },
   run({ datasets, settings, nodes }) {
@@ -277,6 +311,7 @@ export function makePricesNode(pastPrices: boolean): CalcNode {
     const firstFY = intSetting(settings, "firstFY");
     const lastFY = intSetting(settings, "lastFY");
     const clock = periodClock(settings);
+    const growthBasis = assetGrowthBasis(settings, firstFY, lastFY);
     const rows: Table["rows"] = [];
     const terms = new Map(datasets.charges!.rows.map((c) => [String(c.Charge), chargeTerms(c, firstFY, lastFY, clock, globalPeriods)]));
     const groups = pricingGroups(datasets.charges!);
@@ -293,7 +328,8 @@ export function makePricesNode(pastPrices: boolean): CalcNode {
       for (const g of groups) {
         const { end, share } = g;
         const c = terms.get(g.members[0]!.charge)!;
-        const indexOf = (charge: string) => priceIndex(c, (fy, col) => block(version, fyLabel(fy), end, col), (fy) => (escalation === "CPI" ? params.need(version, fyLabel(fy), "CPI") : ZERO), (fy) => chargeTilt(params, version, fyLabel(fy), charge));
+        const blockAt = (fy: number, col: string) => block(version, fyLabel(fy), end, col);
+        const indexOf = (charge: string) => priceIndex(c, blockAt, (fy) => (escalation === "CPI" ? params.need(version, fyLabel(fy), "CPI") : ZERO), (fy) => chargeTilt(params, version, fyLabel(fy), charge), (fy) => assetGrowthValue(growthBasis, blockAt, fy, lastFY, c.charge));
         const index = indexOf(g.members[0]!.charge);
         for (const m of g.members.slice(1)) {
           const own = indexOf(m.charge);
