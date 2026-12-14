@@ -22,6 +22,7 @@ import { DEFAULT_OPEX_ESCALATOR, ESCALATORS_DATASET, escalatorLookup, OPEX_ESCAL
 import { parameterLookup } from "../parameters.js";
 import { fyLabel } from "../time.js";
 import { sumByKey } from "../versions.js";
+import { PROJECT_OPEX_GROUP, PROJECTS, projectOpex, readProjects } from "../projects.js";
 import { ALL_YEARS, inputNodeId } from "./inputs.js";
 
 export const OPEX_FORECAST = "opex_forecast";
@@ -52,15 +53,15 @@ export function opexMethods(table: Table | undefined): Map<string, { from: numbe
  * The opex forecast node; it reads the `opex_forecast` dataset only when that is loaded, and the escalators file's
  * node only when `withEscalators`.
  */
-export function opexForecastNode(withMethods: boolean, withEscalators = false): CalcNode {
+export function opexForecastNode(withMethods: boolean, withEscalators = false, withProjects = false): CalcNode {
   return {
     id: OPEX_FORECAST,
-    version: 2,
+    version: withProjects ? 3 : 2,
     reads: {
-      datasets: withMethods ? ["opex_forecast"] : [],
-      settings: [],
+      datasets: [...(withMethods ? ["opex_forecast"] : []), ...(withProjects ? [PROJECTS] : [])],
+      settings: withProjects ? ["yearEndMonth"] : [],
       optionalSettings: [OPEX_ESCALATOR],
-      nodes: [inputNodeId("opex"), inputNodeId("traffic"), inputNodeId("parameters"), "timegrid", ...(withEscalators ? [inputNodeId(ESCALATORS_DATASET)] : [])],
+      nodes: [inputNodeId("opex"), inputNodeId("traffic"), inputNodeId("parameters"), "timegrid", ...(withEscalators ? [inputNodeId(ESCALATORS_DATASET)] : []), ...(withProjects ? [inputNodeId("capex")] : [])],
     },
     run({ datasets, settings, nodes }) {
       const opex = nodes[inputNodeId("opex")]!;
@@ -120,6 +121,23 @@ export function opexForecastNode(withMethods: boolean, withEscalators = false): 
             byYear.set(fy, row);
             added.push(row);
           }
+        }
+      }
+      // Opex the capex projects add (CALC-PROJ-003): one line per project, its first dimension "Capex projects" and the
+      // others the project's name.
+      if (withProjects) {
+        const capex = nodes[inputNodeId("capex")]!;
+        const list = readProjects(datasets[PROJECTS], capex, false) ?? [];
+        const dims = opex.columns.filter((c) => c.role === "dimension" && !["Version", "FY", "Pool"].includes(c.name)).map((c) => c.name);
+        const amountCol = facts.includes("Amount") ? "Amount" : facts[0]!;
+        for (const o of projectOpex(list, capex, params.versions, lastFY, Number(settings.yearEndMonth), escalators, methodOf)) {
+          const row: Table["rows"][number] = Object.fromEntries(opex.columns.map((c) => [c.name, null]));
+          dims.forEach((d, i) => (row[d] = i === 0 && dims.length > 1 ? PROJECT_OPEX_GROUP : o.project));
+          row.Version = o.version;
+          row.FY = fyLabel(o.fy);
+          row.Pool = o.pool;
+          row[amountCol] = o.amount.toString();
+          added.push(row);
         }
       }
       const keyCols = opex.columns.filter((c) => c.role === "dimension" || c.role === "date").map((c) => c.name);

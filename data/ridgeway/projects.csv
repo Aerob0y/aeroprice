@@ -1,0 +1,6 @@
+Project,Description,Status,Life years,Revaluation index,Revaluation method,Opex a year,Opex pool,Opex from,Opex escalator,Note
+4.2.01 New terminal stage 1,"Domestic half of the new terminal, opening FY2030",Committed,,,,,,,,Board approved; opex is in the opex file's new cost centres
+4.2.02 New terminal stage 2,International half of the new terminal,Proposed,,CPI,Opening,,,,,Revalued by CPI as an illustration
+4.1.03 Parallel taxiway,Full-length parallel taxiway,Proposed,50,,,,,,,"Concrete pavement, longer life than the class"
+4.1.04 Evening operations lighting,Runway and approach lighting for evening flights,Committed,,,,85,Airfield,,CPI,Power and maintenance
+4.1.07 New fire station,Replacement rescue fire station,Committed,,,,,,,,

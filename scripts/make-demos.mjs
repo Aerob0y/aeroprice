@@ -291,6 +291,25 @@ function build(cfg) {
     };
   }
 
+  // Capex project assumptions (CALC-PROJ-001): only Ridgeway has the file. It gives a few redevelopment projects a status
+  // and description, the parallel taxiway its own 50-year life, terminal stage 2 a CPI revaluation, and the evening
+  // lighting the opex it adds, so only the Major versions move.
+  if (cfg.pricings) {
+    const J = ["Project", "Description", "Status", "Life years", "Revaluation index", "Revaluation method", "Opex a year", "Opex pool", "Opex from", "Opex escalator", "Note"];
+    write(dir, "projects.csv", J, [
+      ["4.2.01 New terminal stage 1", "Domestic half of the new terminal, opening FY2030", "Committed", "", "", "", "", "", "", "", "Board approved; opex is in the opex file's new cost centres"],
+      ["4.2.02 New terminal stage 2", "International half of the new terminal", "Proposed", "", "CPI", "Opening", "", "", "", "", "Revalued by CPI as an illustration"],
+      ["4.1.03 Parallel taxiway", "Full-length parallel taxiway", "Proposed", "50", "", "", "", "", "", "", "Concrete pavement, longer life than the class"],
+      ["4.1.04 Evening operations lighting", "Runway and approach lighting for evening flights", "Committed", "", "", "", "85", "Airfield", "", "CPI", "Power and maintenance"],
+      ["4.1.07 New fire station", "Replacement rescue fire station", "Committed", "", "", "", "", "", "", "", ""],
+    ]);
+    marking.projects = {
+      dataset: "projects",
+      file: "projects.csv",
+      columns: J.map((name) => ({ name, role: name === "Note" ? "ignore" : name === "Project" ? "dimension" : "attribute", type: "string" })),
+    };
+  }
+
   // Wash-ups (CALC-WASHUPS-001): only Ridgeway has the file. Four wash-ups side by side, each version against the
   // pricing it is compared with: passengers on the period total with a 5% band, airfield volumes shared 50/50 and
   // capped, capex delivery refunded only, and capex amount by group envelope with a de minimis.

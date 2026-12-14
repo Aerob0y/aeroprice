@@ -7,6 +7,8 @@ import { allocatedId, allocatedNode, allocationNode, ASSET_TOTALS, assetTotalsNo
 import { ASSET_ROLL, INTEREST_RATES, makeAssetRollNode } from "./nodes/assetRoll.js";
 import { assetLivesNode } from "./nodes/assetLives.js";
 import { REVALUATIONS } from "./revaluations.js";
+import { PROJECTS } from "./projects.js";
+import { projectImpactsNode } from "./nodes/projectImpacts.js";
 import { DISPOSALS } from "./disposals.js";
 import { WASHUPS } from "./washups.js";
 import { makeWashupsNode, washupPaymentsNode } from "./nodes/washups.js";
@@ -77,7 +79,9 @@ export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[
   // Opex is forecast after its input years when parameters (CPI, priced versions) and passenger traffic are loaded.
   const opexDated = has(datasets.opex, "Amount", "Pool") && datasets.opex!.columns.some((c) => c.role === "date");
   const forecast = opexDated && withParameters && !!datasets.traffic?.columns.some((c) => c.name === "Passengers" && c.role === "fact");
-  if (forecast) nodes.push(opexForecastNode(has(datasets.opex_forecast, "Pool"), escalators));
+  // Capex project assumptions (CALC-PROJ-001): the opex a project adds joins the opex forecast.
+  const projects = has(datasets[PROJECTS], "Project") && has(datasets.capex, "Project", "Amount");
+  if (forecast) nodes.push(opexForecastNode(has(datasets.opex_forecast, "Pool"), escalators, projects));
   const opexSource = forecast ? OPEX_FORECAST : inputNodeId("opex");
   // Every escalator's rate by year, charted on the Escalators tab (CALC-ESC-005).
   if (withParameters && inputs.some((n) => n.id === inputNodeId("parameters"))) nodes.push(escalatorRatesNode(withTraffic, escalators, has(datasets.opex_forecast, "Pool")));
@@ -129,6 +133,8 @@ export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[
       nodes.push(makePricePathNode({ paths: loaded(PRICE_PATHS, "Target"), agreed: loaded(AGREED_PRICES, "Charge") }));
       // Residual RAB: one long path over every pricing period and the asset base it leaves.
       nodes.push(residualRabNode);
+      // What each capex project adds to the revenue requirement and the price per passenger (CALC-PROJ-004).
+      if (has(datasets.capex, "Project") && withTraffic) nodes.push(projectImpactsNode(projects, forecast));
       if (has(datasets.versions, "Version", "Parent")) nodes.push(comparisonNode, makeWashupNode(past, otherRevenue, interest, escalators, revaluations, disposals), makeVolumeWashupNode(past));
       // Wash-ups from the washups file, side by side, and their payments (CALC-WASHUPS-001).
       if (has(datasets.versions, "Version", "Parent") && has(datasets[WASHUPS], "Wash-up", "Input")) nodes.push(makeWashupsNode(past, otherRevenue, interest, escalators, revaluations, disposals), washupPaymentsNode);
