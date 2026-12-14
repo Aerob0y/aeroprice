@@ -1886,7 +1886,7 @@ function VersionBridge({ results, pick, kind }: { results: Results; pick: Versio
  * The version bar (UI-STORY-003): one version and one "compared with" version for every story step and Overview. It
  * opens on the base case against the previous plan (UI-BASE-001), and again whenever another model (`modelKey`) loads.
  */
-export function useVersionBar(results: Results, versionsTable?: Table, modelKey = ""): { pick: VersionPick; bar: ReactNode } {
+export function useVersionBar(results: Results, versionsTable?: Table, modelKey = ""): { pick: VersionPick; bar: ReactNode; setPick: (p: VersionPick) => void } {
   const versions = useMemo(() => {
     const t = results.prices ?? results.building_blocks ?? results["input:opex"];
     return t ? distinctValues(t, "Version") : [];
@@ -1904,7 +1904,9 @@ export function useVersionBar(results: Results, versionsTable?: Table, modelKey 
       <Pick label="Compared with" value={pick.baseline ?? ""} options={versions.filter((x) => x !== v)} onChange={(x) => setChoice({ ...own, key: modelKey, baseline: x || null })} none="None" />
     </div>
   );
-  return { pick, bar };
+  // Set both at once, as when a saved view is opened (UI-LAB-005).
+  const setPick = (p: VersionPick) => setChoice({ key: modelKey, version: p.version, baseline: p.baseline });
+  return { pick, bar, setPick };
 }
 
 /** One allocation view with its own year (the three shared one year on the old Key charts page). */
