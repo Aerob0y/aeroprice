@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Table } from "../src/contracts/table.js";
-import { assetLivesData, escalatorIndexData, escalatorRateData, periodRevenueData, waccByYearData } from "../src/graphing/indexViews.js";
+import { assetLivesData, disposalSaleData, escalatorIndexData, escalatorRateData, periodRevenueData, waccByYearData } from "../src/graphing/indexViews.js";
 
 const t = (name: string, rows: Table["rows"]): Table => ({ name, columns: [{ name: "Revenue requirement", role: "fact", type: "decimal", unit: "NZD000" }], rows });
 const average = t("average_price", [
@@ -69,7 +69,7 @@ describe("Revaluation, Depreciation, Useful lives and Remaining lives (covers UI
   it("adds four Index tabs on the chart page, each with two steps and charts by asset class, pool and source", async () => {
     const { TAB_GROUPS, topic } = await import("../src/app/story.js");
     const { PAGES } = await import("../src/app/chartPage.js");
-    expect(TAB_GROUPS.find((g) => g.id === "index")!.topics.slice(3)).toEqual(["revaluation", "depreciation", "usefulLives", "remainingLives"]);
+    expect(TAB_GROUPS.find((g) => g.id === "index")!.topics.slice(3)).toEqual(["revaluation", "depreciation", "disposals", "usefulLives", "remainingLives"]);
     expect(topic("revaluation").datasets).toEqual(["asset_lives"]);
     for (const id of ["revaluation", "depreciation", "usefulLives", "remainingLives"] as const) {
       expect(topic(id).steps.length).toBe(2);
@@ -104,6 +104,40 @@ describe("Revaluation, Depreciation, Useful lives and Remaining lives (covers UI
     expect(life.series.map((s) => [s.name, s.values])).toEqual([["Airfield", ["4"]]]);
     expect(assetLivesData(lives, "C", "Depreciation", "Pool")).toBeNull();
     expect(assetLivesData(undefined, "A", "Depreciation", "Pool")).toBeNull();
+  });
+});
+
+describe("Disposals (covers UI-INDEX-006)", () => {
+  it("adds a Disposals tab after Depreciation with two steps and charts by asset class, pool and source", async () => {
+    const { TAB_GROUPS, topic } = await import("../src/app/story.js");
+    const { PAGES } = await import("../src/app/chartPage.js");
+    const index = TAB_GROUPS.find((g) => g.id === "index")!.topics;
+    expect(index.indexOf("disposals")).toBe(index.indexOf("depreciation") + 1);
+    expect(topic("disposals").steps.map((s) => s.short)).toEqual(["Disposals by class", "Gain or loss on sale"]);
+    const extra = PAGES.disposals!.extra!;
+    expect(extra.every((e) => e.node === "asset_lives")).toBe(true);
+    expect(extra.map((e) => [e.measure, e.series])).toEqual([["Disposals", "Class group"], ["Disposals", "Pool"], ["Disposals", "Source"], ["Disposal proceeds", "Class group"], ["Gain on disposal", "Class group"]]);
+    expect(extra[0]!.drill).toBe("Asset classes");
+  });
+
+  it("draws the value disposed of, the sale proceeds and the gain or loss in each year with a disposal", () => {
+    const money = (name: string) => ({ name, role: "fact" as const, type: "decimal" as const, unit: "$000" });
+    const lives: Table = {
+      name: "asset_lives",
+      columns: [...["Version", "FY", "Class group"].map((name) => ({ name, role: "dimension" as const, type: "string" as const })), money("Disposals"), money("Disposal proceeds"), money("Gain on disposal")],
+      rows: [
+        { Version: "A", FY: "FY2028", "Class group": "Land", Disposals: "0", "Disposal proceeds": "0", "Gain on disposal": "0" },
+        { Version: "A", FY: "FY2029", "Class group": "Land", Disposals: "100", "Disposal proceeds": "150", "Gain on disposal": "50" },
+        { Version: "A", FY: "FY2029", "Class group": "Buildings", Disposals: "40", "Disposal proceeds": "0", "Gain on disposal": "-40" },
+        { Version: "B", FY: "FY2029", "Class group": "Land", Disposals: "7", "Disposal proceeds": "0", "Gain on disposal": "0" },
+      ],
+    };
+    const d = disposalSaleData(lives, "A")!;
+    expect(d.categories).toEqual(["FY2029"]);
+    expect(d.series.map((s) => [s.name, s.values])).toEqual([["Value disposed of", ["140"]], ["Sale proceeds", ["150"]], ["Gain or loss on sale", ["10"]]]);
+    expect(d.unit).toBe("$000");
+    expect(disposalSaleData(lives, "C")).toBeNull();
+    expect(disposalSaleData({ ...lives, rows: lives.rows.slice(0, 1) }, "A")).toBeNull();
   });
 });
 

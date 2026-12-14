@@ -84,7 +84,7 @@ export function escalatorIndexData(table: Table | undefined, version: string): C
 }
 
 /** The `asset_lives` measures the Revaluation, Depreciation and lives tabs draw (UI-INDEX-005). */
-export type AssetLivesMeasure = "Revaluation" | "Revaluation rate" | "Depreciation" | "Gross value ending" | "Lives ending" | "Average useful life" | "Average remaining life";
+export type AssetLivesMeasure = "Revaluation" | "Revaluation rate" | "Depreciation" | "Gross value ending" | "Lives ending" | "Average useful life" | "Average remaining life" | "Disposals" | "Disposal proceeds" | "Gain on disposal";
 
 /**
  * UI-INDEX-005: one `asset_lives` measure for the version by year, split by a column (Class group, Pool or Source):
@@ -94,4 +94,19 @@ export function assetLivesData(table: Table | undefined, version: string, measur
   if (!table || !table.rows.some((r) => text(r.Version) === version)) return null;
   const pooled = measure === "Revaluation rate" || measure.startsWith("Average");
   return aggregate(table, { id: `${table.name}:${measure}|${series}`, title: measure, node: table.name, measure, x: "FY", series, filters: { Version: [version] }, drill: null, type: pooled ? "line" : "stacked" });
+}
+
+/**
+ * UI-INDEX-006: the version's disposals by year from `asset_lives` (CALC-DISP-004): the value they left the asset base
+ * at, their sale proceeds and the gain or loss on sale, one bar each, in the years anything was disposed of; null when
+ * nothing was.
+ */
+export function disposalSaleData(table: Table | undefined, version: string): ChartData | null {
+  const rows = (table?.rows ?? []).filter((r) => text(r.Version) === version);
+  const sum = (fy: string, c: string) => rows.filter((r) => text(r.FY) === fy).reduce((s, r) => s.plus(text(r[c]) || "0"), new Decimal(0));
+  const years = [...new Set(rows.map((r) => text(r.FY)))].sort(naturalSort).filter((fy) => !sum(fy, "Disposals").isZero());
+  if (!years.length) return null;
+  const series = [["Value disposed of", "Disposals"], ["Sale proceeds", "Disposal proceeds"], ["Gain or loss on sale", "Gain on disposal"]].map(([name, c]) => ({ name: name!, values: years.map((fy) => sum(fy, c!).toString()) }));
+  const unit = table!.columns.find((c) => c.name === "Disposals")?.unit ?? null;
+  return { categories: years, series, seriesColumn: null, unit };
 }
