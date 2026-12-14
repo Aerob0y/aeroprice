@@ -142,6 +142,9 @@ describe("the How it works page", () => {
     // The tab sits at the right of the top bar; the old chain keeps a tab of its own beside it for now.
     const app = readFileSync("src/app/App.tsx", "utf8");
     expect(app).toContain('tab === "flow" && <HowItWorks');
+    // Full width: the page's main area drops its usual cap.
+    expect(app).toContain('tab === "flow" ? "how-main"');
+    expect(readFileSync("src/app/styles.css", "utf8")).toContain("main.how-main { max-width: none; }");
     expect(app).toContain('tab === "chain" && <FlowGuide');
     expect(app.indexOf('open("chain")}>Old chain</button>')).toBeGreaterThan(app.indexOf('open("flow")}>How it works</button>'));
   });

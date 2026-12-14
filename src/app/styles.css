@@ -554,7 +554,9 @@ button.reason-chip { cursor: pointer; }
 .versions-page .used-by { color: var(--accent); }
 
 /* How it works (UI-FLOW-005 to 008): the airport drawing beside the model as spreadsheet rows. */
-.how { max-width: 1440px; margin: 0 auto; --map-grass: #E4EBDD; --map-grass-2: #D8E2CF; --map-tarmac: #6E7177; --map-apron: #B9BBBE; --map-roof: #F3F1EC; --map-roof-2: #E3DFD6; --map-glass: #9CC3E6;
+/* How it works uses the full width of the screen (UI-FLOW-007). */
+main.how-main { max-width: none; }
+.how { --map-grass: #E4EBDD; --map-grass-2: #D8E2CF; --map-tarmac: #6E7177; --map-apron: #B9BBBE; --map-roof: #F3F1EC; --map-roof-2: #E3DFD6; --map-glass: #9CC3E6;
   --pool-airfield: #9CC3E6; --pool-terminal: #E8B86A; --pool-commercial: #C9A0DC; --pool-corporate: #A9B4C2;
   --pre-1: #2F6FD6; --pre-2: #C2410C; --pre-3: #7C3AED; --pre-4: #0F8A4B; --pre-5: #B4236B; --pre-6: #0E7490; }
 .how-step { display: flex; gap: 8px; align-items: center; }
