@@ -15,8 +15,11 @@ flowchart LR
 
 Charts follow the house style in [docs/style.md](../../style.md): Inter, horizontal soft gridlines, the legend below the plot, and eight fixed categorical colours (navy, teal, ochre first); a ninth series and
 beyond fold into "Other". Zoom with the mouse wheel or by dragging (no slider under the chart); the toolbar resets. The subtitle says what the chart
-shows (unit, versions, drill path, filters). "Download image" saves a PNG or SVG at a chosen size with that context and
-a source line; "Download data (CSV)" saves the numbers drawn.
+shows (unit, versions, drill path, filters). Every chart offers "Download image" (from its page's download menu or its
+own toolbar), saving a PNG or SVG in a ratio (from the input files, or custom) at a chosen width, or a PowerPoint box,
+with that context and a source line; "Download data (CSV)" saves the numbers drawn. An optional `chart_style` input
+file lists the ratios offered and can replace the house colours with the airport's own (GRA-STYLE-001 to 004,
+`src/graphing/chartStyle.ts`); without it the house style stays.
 The explorer reads as a sentence ("Show Capex by FY split by Group as Stacked compared with Nothing") above one row
 of filter pills; each pill opens chips, a tick list, a year range or a searchable tree to suit the list. On a phone the
 chart comes first and the settings fold away; see [detail](detail.md#filter-bar-gra-flt).

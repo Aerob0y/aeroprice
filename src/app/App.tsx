@@ -2,6 +2,7 @@
  * The app shell. Holds the model state (with undo), sends it to the engine in the
  * background, and shows one tab per part of the model.
  */
+import { ChartExportContext, chartStyleOf } from "./chartStyle.js";
 import { withDerivedInputs } from "./derived.js";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { isFreeChart, isSection, type ChartSpec } from "../contracts/chart.js";
@@ -82,6 +83,8 @@ export function App() {
   const { model, status } = useMemo(() => toModelState(state), [state.sources, state.settings, state.scenarios]);
   const yearEndMonth = Number(state.settings.yearEndMonth) || undefined;
   const sourceNote = `aeroprice, ${state.name}, engine ${ENGINE_VERSION}`;
+  // Ratios and colours for every chart from the optional chart_style input file (GRA-STYLE-001 to 004).
+  const chartExport = useMemo(() => ({ style: chartStyleOf(state.sources), sourceNote }), [state.sources, sourceNote]);
   const { result, busy, runMixes, seed, demand } = useEngine(model);
   const versioned = useMemo(() => versionedDatasets(model.datasets), [model]);
 
@@ -261,7 +264,7 @@ export function App() {
       {loaded && result?.error && <div className="issue error banner">Engine: {result.error}</div>}
       {loaded && result && Object.entries(result.report.errors).map(([n, m]) => <div key={n} className="issue error banner">{nodeTitle(n)}: {m}</div>)}
       {loaded && show.warnings && result && Object.entries(result.report.warnings ?? {}).flatMap(([n, ws]) => ws.map((w, i) => <div key={`${n}-${i}`} className="issue warning banner">{nodeTitle(n)}: {w}</div>))}
-      <main className={story && hasPage(story.topic) ? "lab-main" : undefined}><DemandContext.Provider value={demand}><ReasonsContext.Provider value={reasonsCtx}>
+      <main className={story && hasPage(story.topic) ? "lab-main" : undefined}><ChartExportContext.Provider value={chartExport}><DemandContext.Provider value={demand}><ReasonsContext.Provider value={reasonsCtx}>
         {(tab === "start" || (!loaded && tab !== "about")) && <Landing onAction={fileAction} onOpen={(f) => { setOpenFile(f); setDialog("open"); }} onAbout={() => setTab("about")} />}
         {tab === "about" && <About onAction={fileAction} onHome={() => setTab("start")} />}
         {tab === "data" && !readOnly && <DataTab state={state} status={status} apply={apply} selected={selected} onSelect={setSelected} results={results} />}
@@ -298,7 +301,7 @@ export function App() {
         {tab === "settings" && !readOnly && <BrandingPanel key={state.name} branding={state.branding} modelName={state.name} apply={apply} onPresent={() => present(true)} />}
         {tab === "settings" && !readOnly && <SettingsTab state={state} apply={apply} />}
         {tab === "audit" && !readOnly && <AuditTab state={state} result={result} />}
-      </ReasonsContext.Provider></DemandContext.Provider></main>
+      </ReasonsContext.Provider></DemandContext.Provider></ChartExportContext.Provider></main>
       {loaded && show.statusBar && <footer className="statusbar" aria-live="polite">
         <span className="model-name" title={state.name}>{state.name}</span>
         {readOnly && <span className="status read-only" title={`Signed with key id ${readOnly.keyId}`}>Read-only reviewer file from {readOnly.from}</span>}
