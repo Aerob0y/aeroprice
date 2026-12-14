@@ -75,6 +75,15 @@ export const PAGES: Partial<Record<TopicId, PageConfig>> = {
       { id: "roll:Closing", name: "Closing value by class", question: "What is the asset base worth at each year end?", node: "asset_roll", measure: "Closing", series: "Class group", type: "stacked", drill: "Asset classes" },
     ],
   },
+  // Revenue (UI-PAGE-003): its steps, the revenue requirement by end point and the CPI index (calculation results
+  // with fixed shapes), then other revenue by its dimensions.
+  revenue: {
+    generate: [{ node: "input:other_revenue" }],
+    extra: [
+      { id: "bb:Revenue requirement", name: "Revenue requirement by end point", question: "Which end points need the revenue?", node: "building_blocks", measure: "Revenue requirement", series: "End point", type: "stacked" },
+      { id: "cpi:CPI index", name: "CPI index", question: "How are prices indexed to inflation?", node: "cpi_index", measure: "CPI index", series: null, type: "line" },
+    ],
+  },
 };
 
 export function hasPage(id: TopicId): boolean {

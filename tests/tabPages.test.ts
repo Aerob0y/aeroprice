@@ -13,7 +13,7 @@ const pick = { version: "Base", baseline: "High pax" };
 const names = (id: Parameters<typeof pageCharts>[0]) => pageCharts(id, results).map((c) => `${c.group}: ${c.name}`);
 
 /** A spec chart's middle and Difference data, to check compare works. */
-function compared(c: SpecChart) {
+function compared(c: SpecChart, pick = { version: "Base", baseline: "High pax" }) {
   const t = results[c.node]!;
   const start = labStartSpec(c, defaultSpec(t, c.node, c.name), t.columns.filter((x) => x.role === "fact").map((x) => x.name));
   const main = aggregate(t, mainSpec(start, c, pick.version, true), { yearEndMonth: 6 });
@@ -70,5 +70,26 @@ describe("Asset base on the chart page", () => {
     expect(renderPage("assets", 2, results)).toContain('aria-current="true">Roll-forward</button>');
     // The roll-forward is built only when shown: the page asks for it.
     expect(readFileSync("src/app/components/ChartPage.tsx", "utf8")).toContain("useDemand(chart?.node)");
+  });
+});
+
+describe("Revenue on the chart page", () => {
+  it("lists its steps, the revenue requirement by end point, the CPI index and other revenue, with Difference on building blocks (covers UI-PAGE-003)", () => {
+    expect(hasPage("revenue")).toBe(true);
+    const list = names("revenue");
+    expect(list.slice(0, 9)).toEqual([
+      "Selected charts: Revenue needed", "Selected charts: Return allowed", "Selected charts: Assumptions", "Selected charts: WACC calculator", "Selected charts: WACC",
+      "Selected charts: Revenue billed", "Selected charts: Cash figures", "Selected charts: Revenue requirement by end point", "Selected charts: CPI index",
+    ]);
+    expect(list).toContain("Amount: Amount by Group");
+    const rr = pageCharts("revenue", results).find((c) => c.id === "bb:Revenue requirement") as SpecChart;
+    const { main, diff } = compared(rr, { version: "Board", baseline: "Base" });
+    expect(main.seriesColumn).toBe("End point");
+    expect(diff.difference).toEqual({ version: "Board", baseline: "Base" });
+    expect(diff.series.some((s) => s.values.some((v) => v !== null && Number(v) !== 0))).toBe(true);
+    // The WACC calculator and the WACC decision compare versions themselves.
+    const steps = pageCharts("revenue", results).filter((c) => c.kind === "step");
+    expect(steps.filter((c) => c.kind === "step" && c.ownCompare).map((c) => c.name)).toEqual(["WACC calculator", "WACC"]);
+    expect(renderPage("revenue", 1, results)).toContain('aria-current="true">Revenue needed</button>');
   });
 });
