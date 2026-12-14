@@ -10,7 +10,7 @@ import { aggregate, BLANK, columnValues, drillState, naturalSort, toCsv } from "
 import { totals } from "../../graphing/totals.js";
 import { isRate, measureIsRate, rowUnit, unitWords } from "../../graphing/units.js";
 import Decimal from "decimal.js";
-import { chartContext, exportFileName } from "../../graphing/context.js";
+import { chartContext, exportFileName, subtitleWords } from "../../graphing/context.js";
 import type { ChartImageSource } from "./Chart.js";
 import { applyView, besideSpec, isMoney, setBeside, setLinkYears, updateView, viewOf } from "../../graphing/options.js";
 import { ChartPane } from "./ChartOptions.js";
@@ -186,7 +186,7 @@ export function Explorer(props: {
   const splitValue = spec.drill ? `h:${spec.drill.hierarchy}` : spec.series ? `d:${spec.series}` : "";
   const versions = distinct(table, "Version");
   // What the chart shows, in words: subtitle and file names (GRA-015).
-  const context = chartContext(spec, data, (col) => columnValues(table, col, options));
+  const context = subtitleWords(spec, chartContext(spec, data, (col) => columnValues(table, col, options)));
   // Rates and shares read as % and are never totalled (GRA-017).
   const rate = isRate(data?.unit);
   const cell = fmtIn(data?.unit);

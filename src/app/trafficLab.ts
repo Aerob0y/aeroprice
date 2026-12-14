@@ -165,15 +165,40 @@ const KEY = /:lab:([a-z]+):(none|forecast|difference):/;
  * comparison as Key charts draws it, the compared-with version dashed ("forecast") or the difference. Its id names the
  * chart and the comparison so the page can open it again as it was.
  */
-export function labKeyChart(spec: ChartSpec, chart: LabChart, pick: { version: string; baseline: string | null }, compare: CompareChoice, hasVersions: boolean, stamp: string): ChartSpec {
+export function labKeyChart(spec: ChartSpec, chart: LabChart, pick: { version: string; baseline: string | null }, compare: CompareChoice, hasVersions: boolean, stamp: string, name = ""): ChartSpec {
   const main = mainSpec(spec, chart, pick.version, hasVersions);
   const other = compare === "none" ? null : compareSpec(spec, chart, pick, compare, hasVersions);
   const shown: CompareChoice = other ? compare : "none";
-  const versions = chart.allVersions || !hasVersions ? "" : shown === "none" ? `: ${pick.version}` : shown === "forecast" ? `: ${pick.version} and ${pick.baseline}` : `: ${pick.version} less ${pick.baseline}`;
-  const out: ChartSpec = { ...main, id: `${chart.node}:lab:${chart.id}:${shown}:${stamp}`, title: `${chart.name}${versions}` };
+  const title = name.trim() || (isOwnTitle(spec, chart) ? spec.title : keyTitle(chart, pick, shown, hasVersions));
+  const out: ChartSpec = { ...main, id: `${chart.node}:lab:${chart.id}:${shown}:${stamp}`, title };
   if (shown === "forecast" && pick.baseline) out.baseline = pick.baseline;
   if (shown === "difference" && other?.compare) return { ...out, compare: other.compare, type: other.type };
   return out;
+}
+
+/** The name a kept view gets when none is typed (UI-LAB-005): the chart and its versions. */
+export function keyTitle(chart: LabChart, pick: { version: string; baseline: string | null }, shown: CompareChoice, hasVersions: boolean): string {
+  if (chart.allVersions || !hasVersions) return chart.name;
+  if (shown === "forecast") return `${chart.name}: ${pick.version} and ${pick.baseline}`;
+  if (shown === "difference") return `${chart.name}: ${pick.version} less ${pick.baseline}`;
+  return `${chart.name}: ${pick.version}`;
+}
+
+/** Whether the reader has given the chart a title of their own (UI-LAB-006). */
+export function isOwnTitle(spec: ChartSpec, chart: LabChart): boolean {
+  return spec.title.trim() !== "" && spec.title !== chart.name;
+}
+
+/**
+ * The middle and right charts' titles (UI-LAB-006): the reader's own title as typed in the middle, and with the
+ * compared-with version or "change" on the right; otherwise the chart's name with its versions.
+ */
+export function panelTitles(spec: ChartSpec, chart: LabChart, pick: { version: string; baseline: string | null }, mode: CompareMode, hasVersions: boolean): { main: string; other: string } {
+  const own = isOwnTitle(spec, chart);
+  const base = own ? spec.title : chart.name;
+  const main = own ? spec.title : keyTitle(chart, pick, "none", hasVersions);
+  const other = mode === "forecast" ? `${base}: ${pick.baseline ?? ""}` : own ? `${base}: change from ${pick.baseline ?? ""}` : `${base}: ${pick.version} less ${pick.baseline ?? ""}`;
+  return { main, other };
 }
 
 /** The trial page's own Key charts, in Key charts order: its storyline (UI-LAB-005). */
@@ -191,7 +216,10 @@ export function openLabKeyChart(entry: ChartSpec, start: { version: string; base
   const baseline = entry.compare?.baseline ?? entry.baseline ?? (compare === "none" ? start.baseline : null);
   const { baseline: _b, compare: _c, ...rest } = entry;
   const { Version: _v, ...filters } = entry.filters;
-  const spec: ChartSpec = { ...rest, id: `${chart.node}:lab:${chart.id}`, title: chart.name, filters: chart.allVersions ? entry.filters : filters, type: compare === "difference" ? (chart.type) : entry.type };
+  // A typed name stays as the chart's own title; the name made from the versions goes back to the chart's name.
+  const made = keyTitle(chart, { version, baseline: baseline ?? null }, compare, true);
+  const title = entry.title === made || entry.title === chart.name ? chart.name : entry.title;
+  const spec: ChartSpec = { ...rest, id: `${chart.node}:lab:${chart.id}`, title, filters: chart.allVersions ? entry.filters : filters, type: compare === "difference" ? (chart.type) : entry.type };
   return { chartId, compare, pick: { version, baseline: baseline && baseline !== version ? baseline : null }, spec };
 }
 

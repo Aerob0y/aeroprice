@@ -8,8 +8,10 @@ import type { Table } from "../src/contracts/table.js";
 import { modelNodes } from "../src/calc/registry.js";
 import { Engine } from "../src/engine/engine.js";
 import { aggregate } from "../src/graphing/aggregate.js";
+import { subtitleWords } from "../src/graphing/context.js";
+import { ChartSpec } from "../src/contracts/chart.js";
 import { defaultSpec } from "../src/app/components/Explorer.js";
-import { compareGap, compareSpec, extent, labChart, labStartSpec, LAB_CHARTS, mainSpec, openLabKeyChart, roundUp, sameColours, sharedAxis, storyMove, labKeyChart, labStory } from "../src/app/trafficLab.js";
+import { compareGap, compareSpec, extent, labChart, labStartSpec, LAB_CHARTS, mainSpec, openLabKeyChart, panelTitles, keyTitle, roundUp, sameColours, sharedAxis, storyMove, labKeyChart, labStory } from "../src/app/trafficLab.js";
 import { southlakeState } from "./southlake.js";
 
 const state = southlakeState();
@@ -118,7 +120,7 @@ describe("trial Traffic page", () => {
     expect([plain.title, plain.filters.Version, plain.baseline, plain.compare]).toEqual(["Passengers by market: High pax", ["High pax"], undefined, undefined]);
     const forecast = labKeyChart(pax, labChart("pax"), pick, "forecast", true, "2");
     expect([forecast.title, forecast.baseline]).toEqual(["Passengers by market: High pax and Base", "Base"]);
-    const diff = labKeyChart(pax, labChart("aircraft"), pick, "difference", true, "3");
+    const diff = labKeyChart({ ...startOf("aircraft"), filters: pax.filters }, labChart("aircraft"), pick, "difference", true, "3");
     expect([diff.title, diff.compare]).toEqual(["Movements by aircraft type: High pax less Base", { baseline: "Base", mode: "difference" }]);
     // No compared-with version: kept without a comparison.
     expect(labKeyChart(pax, labChart("pax"), { version: "Base", baseline: null }, "forecast", true, "4").id).toContain(":none:");
@@ -148,7 +150,46 @@ describe("trial Traffic page", () => {
     // Read-only readers see the list without the buttons that change it.
     const page = readFileSync("src/app/components/TrafficLab.tsx", "utf8");
     expect(page).toMatch(/props\.keyCharts\.editable && \(\s*<span className="lab-story-tools">/);
-    expect(page).toContain("{props.keyCharts.editable && <button className=\"lab-story-add\"");
+    expect(page).toMatch(/props\.keyCharts\.editable && \(\s*<form className="lab-story-form"/);
     expect(readFileSync("src/app/App.tsx", "utf8")).toContain("editable: !readOnly && !presenting");
+  });
+
+  it("takes the reader's own title and subtitle, and a name for a kept view (covers UI-LAB-006, GRA-SUB-001, UI-LAB-005)", () => {
+    const pax = startOf("pax");
+    const c = labChart("pax");
+    // No title of their own: the chart's name with its versions.
+    expect(panelTitles(pax, c, pick, "forecast", true)).toEqual({ main: "Passengers by market: High pax", other: "Passengers by market: Base" });
+    expect(panelTitles(pax, c, pick, "difference", true).other).toBe("Passengers by market: High pax less Base");
+    const own = { ...pax, title: "Growth is international" };
+    expect(panelTitles(own, c, pick, "forecast", true)).toEqual({ main: "Growth is international", other: "Growth is international: Base" });
+    expect(panelTitles(own, c, pick, "difference", true).other).toBe("Growth is international: change from Base");
+
+    // Subtitle: the reader's words in place of the built ones; blank keeps the built ones; older charts load unchanged.
+    expect(subtitleWords({ subtitle: "Mid-case, NZ$" }, ["High pax", "by Market"])).toEqual(["Mid-case, NZ$"]);
+    expect(subtitleWords({ subtitle: "  " }, ["High pax"])).toEqual(["High pax"]);
+    expect(subtitleWords({}, ["High pax"])).toEqual(["High pax"]);
+    expect(ChartSpec.parse({ ...pax, subtitle: "Mine" }).subtitle).toBe("Mine");
+    expect(ChartSpec.parse(pax).subtitle).toBeUndefined();
+
+    // A kept view takes the typed name, else the chart's own title, else the chart and its versions; all come back on opening.
+    const withSub = { ...own, subtitle: "Mid-case" };
+    const named = labKeyChart(withSub, c, pick, "forecast", true, "1", "  International leads  ");
+    expect([named.title, named.subtitle]).toEqual(["International leads", "Mid-case"]);
+    expect(labKeyChart(withSub, c, pick, "forecast", true, "2").title).toBe("Growth is international");
+    const made = labKeyChart(pax, c, pick, "forecast", true, "3");
+    expect(made.title).toBe(keyTitle(c, pick, "forecast", true));
+    const back = openLabKeyChart(named, { version: "Base", baseline: null });
+    expect([back.spec.title, back.spec.subtitle]).toEqual(["International leads", "Mid-case"]);
+    expect(openLabKeyChart(made, { version: "Base", baseline: null }).spec.title).toBe("Passengers by market");
+
+    const page = readFileSync("src/app/components/TrafficLab.tsx", "utf8");
+    const change = page.slice(page.indexOf("<summary>Change this chart</summary>"));
+    expect(change.indexOf("<span>Title</span>")).toBeGreaterThan(0);
+    expect(change.indexOf("<span>Subtitle</span>")).toBeGreaterThan(change.indexOf("<span>Title</span>"));
+    expect(change.indexOf("<span>Subtitle</span>")).toBeLessThan(change.indexOf("<span>Show</span>"));
+    expect(page).toMatch(/<span>Name<\/span>[\s\S]*\+ Add this view/);
+    const css = readFileSync("src/app/components/trafficLab.css", "utf8");
+    expect(css).toContain(".lab-left { position: sticky; top: 0; height: calc(100vh - 49px - 28px);");
+    expect(css).toContain("main.lab-main { max-width: none; margin: 0; padding: 0; }");
   });
 });

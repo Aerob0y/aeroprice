@@ -65,6 +65,8 @@ export const ChartSpec = z.object({
   options: ChartOptions.nullable().optional(),
   /** A short note shown under the chart on Key charts, and the slide's takeaway in an export (UI-KEY-002). */
   note: z.string().optional(),
+  /** The reader's own subtitle, in place of the words built from the chart's state (GRA-SUB-001); the unit stays. */
+  subtitle: z.string().optional(),
 });
 export type ChartSpec = z.infer<typeof ChartSpec>;
 
