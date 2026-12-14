@@ -1,18 +1,26 @@
 /**
- * Options decision summary (issue #33; docs/modules/graphing/spec.md GRA-DEC-SUM-001 to 003, docs/modules/ui/spec.md
- * UI-OPT-SUM-001), on Southlake Regional: Board against Base differs in WACC, its capital plan and allocation rules.
+ * Decision summary (issue #33; docs/modules/graphing/spec.md GRA-DEC-SUM-001 to 003), on Southlake Regional: Board against Base differs in WACC, its capital plan and allocation rules.
  */
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Table } from "../src/contracts/table.js";
 import { modelNodes } from "../src/calc/registry.js";
 import { Engine } from "../src/engine/engine.js";
-import { createEngineHost, pricingOf, type MixesMessage, type WorkerMessage } from "../src/app/engineHost.js";
-import { DecisionSummary } from "../src/app/components/DecisionSummary.js";
-import { topic } from "../src/app/story.js";
-import { OTHER_ROW, SUMMARY_DECISIONS, summaryChanges, summaryRows, summaryRuns } from "../src/graphing/decisionSummary.js";
+import { createEngineHost, type MixesMessage, type WorkerMessage } from "../src/app/engineHost.js";
+import { effectiveScenario } from "../src/calc/versions.js";
+import type { ModelState } from "../src/contracts/state.js";
+import { SUMMARY_DECISIONS, summaryChanges, summaryRows, summaryRuns, type PricingOf } from "../src/graphing/decisionSummary.js";
 import { southlakeState } from "./southlake.js";
+
+/** A version's pricing assumptions as its mixed runs take them; an unknown version has none. */
+function pricingOf(model: ModelState): PricingOf {
+  return (version) => {
+    try {
+      return Object.fromEntries(Object.entries(effectiveScenario(model, { base: version }).pricing).map(([k, c]) => [k, c.value]));
+    } catch {
+      return {};
+    }
+  };
+}
 
 const state = southlakeState();
 const engine = new Engine(modelNodes(state.datasets));
@@ -87,19 +95,4 @@ describe("decision summary", () => {
     expect(sum).toBeCloseTo(Number(s.total), 10);
     expect(() => summaryChanges(runs, out.slice(1), fy)).toThrow(/one result per run/);
   }, 120_000);
-
-  it("opens the Options tab on the Decisions table (covers UI-OPT-SUM-001)", () => {
-    const first = topic("options").steps[0]!;
-    expect(first).toEqual({ short: "Decisions", question: "What did each decision change from the compared-with version?", chart: { kind: "summary" } });
-    const html = renderToStaticMarkup(createElement(DecisionSummary, { results, pick: { version: "Board", baseline: "Base" }, pricing }));
-    expect(html).toContain("<th>Board</th><th>Base</th>");
-    expect(html).toContain(">same<");
-    expect(html).toContain("Mixed runs are not available here");
-    const alone = renderToStaticMarkup(createElement(DecisionSummary, { results, pick: { version: "Board", baseline: null }, pricing }));
-    expect(alone).toContain("Choose a version to compare with");
-    expect(alone).not.toContain(OTHER_ROW);
-    // Decisions with a story step link to it.
-    const linked = renderToStaticMarkup(createElement(DecisionSummary, { results, pick: { version: "Board", baseline: "Base" }, pricing, go: () => {} }));
-    expect(linked).toContain('<button class="link">WACC</button>');
-  });
 });

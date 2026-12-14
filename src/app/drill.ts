@@ -24,7 +24,6 @@ export const DrillContext = createContext<((p: DrillPoint) => void) | null>(null
 export const DRILL_NODE: Readonly<Record<string, string>> = {
   averagePrice: "average_price",
   priceBuildUp: "price_build_up",
-  priceBridge: "comparison",
   passengersByMarket: "input:traffic",
   forecastsCompared: "input:traffic",
   movementsByMarket: "input:traffic",

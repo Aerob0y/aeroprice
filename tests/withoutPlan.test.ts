@@ -3,7 +3,6 @@ import DecimalBase from "decimal.js";
 import { describe, expect, it } from "vitest";
 import { createEngineHost, type MixesMessage, type WorkerMessage } from "../src/app/engineHost.js";
 import { bundledAppState } from "../src/app/southlake.js";
-import { topic } from "../src/app/story.js";
 import { mixState } from "../src/calc/versions.js";
 import { mixLabel, type RunMix } from "../src/contracts/run.js";
 import type { ModelState } from "../src/contracts/state.js";
@@ -78,14 +77,4 @@ describe("without the capital plan on Southlake and the demonstration airports",
     const d = withoutPlanData("Board", results.slice(0, 2));
     expect(d.added.map((a) => a.value)).toEqual(e.total.map((t) => new Exact(t).toString()));
   }, 120_000);
-});
-
-describe("without the capital plan step", () => {
-  it("sits on the Options tab just before Sensitivities (covers UI-STORY-008)", () => {
-    const steps = topic("options").steps;
-    const i = steps.findIndex((s) => s.short === "Without capex");
-    expect(steps[i]!.question).toBe("What would prices be without the capital plan?");
-    expect(steps[i]!.chart).toEqual({ kind: "view", name: "withoutPlan" });
-    expect(steps[i + 1]!.short).toBe("Sensitivities");
-  });
 });

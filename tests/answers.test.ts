@@ -52,13 +52,10 @@ describe("one-line answers", () => {
   it("compares with the compared-with version only when there is one (covers UI-STORY-012)", () => {
     expect(stepAnswer(step("traffic", "Change by market"), results, base)).toBeNull();
     expect(stepAnswer(step("traffic", "Change by market"), results, vsBase)).toMatch(/^High pax has [\d.]+% more passengers than Base over FY2026 to FY2032\.$/);
-    expect(stepAnswer(step("options", "Side by side"), results, vsBase)).toMatch(/^In FY2032 High pax's average price per passenger is \$[\d.]+, \$[\d.]+ \([\d.]+%\) below Base's\.$/);
   });
 
-  it("gives no answer for decision steps, calculators, what-ifs or missing results (covers UI-STORY-012)", () => {
-    for (const t of TOPICS) for (const s of t.steps) if (s.chart.kind === "decision" || s.chart.kind === "summary") expect(stepAnswer(s.chart, results, base)).toBeNull();
+  it("gives no answer for calculators, what-ifs or missing results (covers UI-STORY-012)", () => {
     expect(stepAnswer(step("capex", "What if"), results, base)).toBeNull();
-    for (const name of ["Settings", "What-if a setting"]) expect(stepAnswer(step("pricing", name), results, base)).toBeNull();
     expect(stepAnswer(step("wacc", "WACC scenarios"), results, base)).toBeNull();
     expect(stepAnswer(step("traffic", "Passenger forecast"), {}, base)).toBeNull();
     expect(stepAnswer(step("traffic", "Passenger forecast"), results, { version: "Nope", baseline: null })).toBeNull();

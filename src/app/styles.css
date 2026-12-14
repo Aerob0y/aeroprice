@@ -348,44 +348,8 @@ button.brand { border: none; background: none; padding: 0; font-size: 16px; }
   .story-next button.primary { min-height: 44px; }
 }
 
-/* How prices are set (UI-FLOW-003): the chain as a diagram on wide screens, as a list on phones. */
-.flow-guide { max-width: 1280px; margin: 0 auto; }
-.flow-diagram { padding: 14px 14px 10px; }
-.flow-diagram svg { width: 100%; height: auto; display: block; font-family: Inter, Arial, sans-serif; }
-.flow-stage { font-family: var(--title-font); font-weight: 600; font-size: 12px; fill: var(--ink); }
-.flow-edge { fill: none; stroke: var(--edge); stroke-width: 1.5; transition: stroke 0.12s, opacity 0.12s; }
-.flow-edge.on { stroke: var(--accent); stroke-width: 2; }
-.flow-edge.dim { opacity: 0.35; }
-.flow-box { cursor: pointer; outline: none; transition: opacity 0.12s; }
-.flow-box rect { fill: var(--card); stroke: var(--edge); stroke-width: 1; }
-.flow-box.input rect { fill: var(--tan); stroke: var(--line); }
-.flow-box.key rect { stroke: var(--ink); stroke-width: 1.5; }
-.flow-box.on rect { stroke: var(--accent); }
-.flow-box.hover rect, .flow-box:focus-visible rect { fill: var(--accent-tint); stroke: var(--accent); stroke-width: 2; }
-.flow-box.dim { opacity: 0.4; }
-.flow-box.absent { cursor: default; opacity: 0.35; }
-.flow-label { font-size: 12.5px; font-weight: 600; fill: var(--ink); }
-.flow-sub { font-size: 10.5px; fill: var(--quiet); }
-.flow-caption { min-height: 3em; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--soft); font-size: 13px; }
-.flow-caption .muted, .flow-list .muted { color: var(--quiet); }
-.flow-list { display: none; list-style: none; padding: 0; margin: 0; }
-.flow-list h3 { font-size: 15px; margin: 18px 0 6px; }
-.flow-list li { counter-increment: flow; }
-.flow-list h3::before { content: counter(flow) " "; color: var(--accent); }
-.flow-item { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; margin: 0 0 8px; padding: 10px 12px; min-height: 44px; font-size: 13px; }
-.flow-item.input { background: var(--tan); border-color: var(--line); }
-.flow-item.key { border-color: var(--ink); border-width: 1.5px; }
-.flow-item-head { display: flex; justify-content: space-between; font-size: 14px; color: var(--ink); }
-.flow-item-detail { color: var(--ink-2); }
+/* Overview links to How it works (UI-FLOW-003). */
 .overview-guide { margin: 4px 0 0; }
-@media (max-width: 699px) {
-  .flow-diagram { display: none; }
-  .flow-list { display: block; }
-}
-.badge-decision { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 8px; font-size: 11px; font-weight: 600; vertical-align: middle; color: var(--warn); border: 1px solid var(--warn); }
-.decision-options { border-collapse: collapse; font-size: 13px; margin: 4px 0 8px; }
-.decision-options td, .decision-options th { padding: 2px 10px 2px 0; text-align: left; }
-.decision-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
 /* The Checks step (UI-CHECKS-001): a traffic light with its word, the reason under the check's name. */
 .checks-table td { vertical-align: top; text-align: left; white-space: normal; }
 .checks-table td:first-child { white-space: nowrap; }
@@ -452,14 +416,6 @@ button.brand { border: none; background: none; padding: 0; font-size: 16px; }
 .wacc-scenarios td.borrowed { color: var(--ink-2); opacity: 0.6; }
 .wacc-scenarios tr.wacc-results-head th { padding-top: 12px; border-top: 2px solid var(--edge); }
 .wacc-scenarios tr.wacc-headline td { font-weight: 600; }
-.settings-table tr.differs td { background: #fdf3d8; }
-.parameters-fold > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
-.what-if-settings { margin: 0 0 10px; }
-.what-if-question { margin: 6px 0 10px; font-size: 15px; }
-/* The Options decision summary (UI-OPT-SUM-001): changes right-aligned, the price row first and bold. */
-.summary-table .num { text-align: right; white-space: nowrap; }
-.summary-table .summary-total td { font-weight: 600; border-bottom: 1px solid var(--line, #ddd); }
-.summary-table tr:not(.differs) td:nth-child(3) { color: var(--ink-2); }
 
 /* Phone charts (GRA-PHONE-002): the headline number above a chart under 700 px wide. */
 .chart-headline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 4px 0 2px; }
