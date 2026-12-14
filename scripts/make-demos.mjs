@@ -54,6 +54,9 @@ const V = {
   majNeg: "Major negative growth",
   last: "Last plan",
   mixed: "Major on last plan traffic",
+  // Ridgeway only: parameter versions that tilt prices (CALC-TILT-001, CALC-TILT-004), used by two pricings.
+  tiltOverall: "Tilted overall to real price",
+  tiltAsset: "Tilted per asset to real price",
 };
 const GROWTH = {
   slow: [0.025, 0.022, 0.02, 0.02, 0.018, 0.018, 0.016, 0.016, 0.015, 0.015, 0.015],
@@ -79,6 +82,10 @@ function build(cfg) {
     [V.majHigh, V.major, "Major redevelopment with high passenger growth", ""],
     [V.majNeg, V.major, "Major redevelopment with passengers falling for six years, then flat", ""],
     [V.last, V.minimal, "Previous plan: the forecast behind the last price setting, with faster passenger growth and development projects costed 15% lower", "Previous plan"],
+    ...(cfg.pricings ? [
+      [V.tiltOverall, V.minimal, "Parameters that hold the real price steady across every pricing period, with the difference kept in a tilt balance", ""],
+      [V.tiltAsset, V.minimal, "Parameters that recover each asset by a charge rising with CPI and passengers, so its price per passenger is steady in real terms", ""],
+    ] : []),
   ]);
 
   // traffic
@@ -233,6 +240,7 @@ function build(cfg) {
     [V.minimal, "", "Leverage", "0.40", "share"],
     [V.minimal, "", "Cost of debt", "0.057", "rate"],
     ...[0.029, 0.026, 0.024, 0.022, 0.021, 0.02].map((cpi, i) => [V.minimal, start(FIRST + i), "CPI", cpi.toFixed(3), "rate"]),
+    ...(cfg.pricings ? [[V.tiltOverall, "", "Overall tilt: Real price", "1", "flag"], [V.tiltAsset, "", "Asset tilt: Real price", "1", "flag"]] : []),
   ];
   write(dir, "parameters.csv", ["Version", "Date", "Parameter", "Value", "Unit"], pRows);
   write(dir, "charges.csv", ["Charge", "Recovers", "Basis", "Market", "Aircraft", "Weight band", "Time band", "Share", "Periods", "First charge year", "Profile", "Hold on zero", "Weight"],
@@ -257,6 +265,8 @@ function build(cfg) {
       [V.majHigh, "Option", "", V.major, "Major redevelopment, high passenger growth", V.major, V.major, V.major, V.minHigh, V.minimal],
       [V.majNeg, "Option", "", V.major, "Major redevelopment, passengers falling then flat", V.major, V.major, V.major, V.minNeg, V.minimal],
       [V.mixed, "Option", "", V.major, "Major redevelopment priced on the last plan's passenger forecast", V.major, V.major, V.major, V.last, V.minimal],
+      ["Major tilted overall", "Option", "", V.major, "Major redevelopment with the real price held steady across every pricing period (a tilt balance)", V.major, V.major, V.major, V.minimal, V.tiltOverall],
+      ["Major tilted per asset", "Option", "", V.major, "Major redevelopment with each asset's charge rising with CPI and passengers", V.major, V.major, V.major, V.minimal, V.tiltAsset],
       [V.last, "Set", "2022-12-01", "", "Prices set for PSE3, on the last plan's capex and traffic", V.minimal, V.minimal, V.last, V.last, V.minimal],
     ]);
     marking.pricings = {
