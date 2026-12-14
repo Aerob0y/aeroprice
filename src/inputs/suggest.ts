@@ -1,7 +1,7 @@
 /**
  * Suggest a column marking from the file itself, for the user to confirm.
  * Rules, in order, for each column:
- * - "Version" is a dimension.
+ * - A column named "Version" has the version role.
  * - All filled cells are ISO dates: the first such column is the date, later ones are attributes.
  * - All filled cells are whole numbers: a fact (integer); a column named like "...year(s)" or "...ID" stays as is.
  * - All filled cells are numbers: a fact (decimal).
@@ -21,7 +21,7 @@ export function suggestMarking(raw: readonly (readonly string[])[], dataset: str
   const columns: ColumnMarking[] = header.map((name, i) => {
     const values = raw.slice(1).map((r) => (r[i] ?? "").trim()).filter((v) => v !== "");
     const all = (re: RegExp) => values.length > 0 && values.every((v) => re.test(v));
-    if (name === "Version") return { name, role: "dimension", type: "string" };
+    if (/^version$/i.test(name.trim())) return { name, role: "version", type: "string" };
     if (IGNORE.test(name)) return { name, role: "ignore", type: "string" };
     if (all(ISO)) {
       const role = haveDate ? "attribute" : "date";
