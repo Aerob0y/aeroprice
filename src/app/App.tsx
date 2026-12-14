@@ -161,7 +161,7 @@ export function App() {
     if (typeof window !== "undefined" && typeof window.scrollTo === "function" && p) window.scrollTo(0, 0);
   };
   const openTopic = (id: TopicId) => open(lastTab[id] ?? storyTab(id, 1));
-  const { pick, bar } = useVersionBar(results, model.datasets.versions, state.name);
+  const { pick, bar, setPick } = useVersionBar(results, model.datasets.versions, state.name);
   const pricing = useMemo(() => pricingOf(model), [model]);
   // Reasons on judgement settings (UI-REASON-001), kept in the save file, shown by story steps and the Checks step.
   const reasonsCtx = useMemo(() => ({ reasons: state.reasons ?? {}, set: (key: string, text: string) => apply({ kind: "setReason", key, text }), allocators: model.datasets.allocators, editable: !presenting && !readOnly }), [presenting, readOnly, state.reasons, model.datasets.allocators]);
@@ -262,7 +262,7 @@ export function App() {
         {(tab === "start" || (!loaded && tab !== "about")) && <Landing onAction={fileAction} onOpen={(f) => { setOpenFile(f); setDialog("open"); }} onAbout={() => setTab("about")} />}
         {tab === "about" && <About onAction={fileAction} onHome={() => setTab("start")} />}
         {tab === "data" && !readOnly && <DataTab state={state} status={status} apply={apply} selected={selected} onSelect={setSelected} results={results} />}
-        {tab === "lab:traffic" && <TrafficLab ctx={ctx} bar={bar} />}
+        {tab === "lab:traffic" && <TrafficLab ctx={ctx} bar={bar} setPick={setPick} keyCharts={{ list: state.charts, apply, editable: !readOnly && !presenting }} />}
         {tab === "flow" && <FlowGuide go={(t) => open(t as Tab)} title={nodeTitle} has={(n) => n in results} />}
         {tab === "overview" && <OverviewPage ctx={ctx} go={(t) => open(t as Tab)} bar={bar} />}
         {story && <StoryPage key={tab} topic={story.topic} step={story.step} ctx={ctx} go={(t) => open(t as Tab)} nav={stepRow(story.topic, "guided")} />}

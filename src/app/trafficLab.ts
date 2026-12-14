@@ -4,7 +4,7 @@
  * comparison on the right that shows the compared-with version's own chart or the difference between the two.
  * This file holds the page's rules; `components/TrafficLab.tsx` draws it.
  */
-import type { ChartData, ChartSpec } from "../contracts/chart.js";
+import { isFreeChart, type ChartData, type ChartSpec, type KeyChart } from "../contracts/chart.js";
 
 /** How the comparison panel shows the compared-with version (UI-LAB-002). */
 export type CompareMode = "forecast" | "difference";
@@ -152,4 +152,54 @@ export function sharedAxis(a: ChartData | null, b: ChartData | null, type: Chart
   const x = extent(a, type);
   const y = extent(b, type);
   return { min: roundUp(Math.min(x.min, y.min)), max: roundUp(Math.max(x.max, y.max)) };
+}
+
+/** What the right panel shows: nothing, the compared-with forecast, or the difference (UI-LAB-002). */
+export type CompareChoice = "none" | CompareMode;
+
+/** The part of a Key charts id that marks a view kept from the trial page, with its chart and comparison. */
+const KEY = /:lab:([a-z]+):(none|forecast|difference):/;
+
+/**
+ * The page as it stands, kept as a Key chart (UI-LAB-005): the chart with its settings and the chosen version, and the
+ * comparison as Key charts draws it, the compared-with version dashed ("forecast") or the difference. Its id names the
+ * chart and the comparison so the page can open it again as it was.
+ */
+export function labKeyChart(spec: ChartSpec, chart: LabChart, pick: { version: string; baseline: string | null }, compare: CompareChoice, hasVersions: boolean, stamp: string): ChartSpec {
+  const main = mainSpec(spec, chart, pick.version, hasVersions);
+  const other = compare === "none" ? null : compareSpec(spec, chart, pick, compare, hasVersions);
+  const shown: CompareChoice = other ? compare : "none";
+  const versions = chart.allVersions || !hasVersions ? "" : shown === "none" ? `: ${pick.version}` : shown === "forecast" ? `: ${pick.version} and ${pick.baseline}` : `: ${pick.version} less ${pick.baseline}`;
+  const out: ChartSpec = { ...main, id: `${chart.node}:lab:${chart.id}:${shown}:${stamp}`, title: `${chart.name}${versions}` };
+  if (shown === "forecast" && pick.baseline) out.baseline = pick.baseline;
+  if (shown === "difference" && other?.compare) return { ...out, compare: other.compare, type: other.type };
+  return out;
+}
+
+/** The trial page's own Key charts, in Key charts order: its storyline (UI-LAB-005). */
+export function labStory(charts: readonly KeyChart[]): ChartSpec[] {
+  return charts.filter((c): c is ChartSpec => isFreeChart(c) && KEY.test(c.id) && LAB_CHARTS.some((l) => l.id === KEY.exec(c.id)![1]));
+}
+
+/** How to put the page back as a kept view showed it: its chart, settings, versions and comparison. */
+export function openLabKeyChart(entry: ChartSpec, start: { version: string; baseline: string | null }): { chartId: string; compare: CompareChoice; pick: { version: string; baseline: string | null }; spec: ChartSpec } {
+  const m = KEY.exec(entry.id);
+  const chartId = m?.[1] ?? LAB_CHARTS[0]!.id;
+  const compare = (m?.[2] ?? "none") as CompareChoice;
+  const chart = labChart(chartId);
+  const version = chart.allVersions ? start.version : (entry.compare ? (entry.filters.Version ?? []).find((v) => v !== entry.compare!.baseline) : entry.filters.Version?.[0]) ?? start.version;
+  const baseline = entry.compare?.baseline ?? entry.baseline ?? (compare === "none" ? start.baseline : null);
+  const { baseline: _b, compare: _c, ...rest } = entry;
+  const { Version: _v, ...filters } = entry.filters;
+  const spec: ChartSpec = { ...rest, id: `${chart.node}:lab:${chart.id}`, title: chart.name, filters: chart.allVersions ? entry.filters : filters, type: compare === "difference" ? (chart.type) : entry.type };
+  return { chartId, compare, pick: { version, baseline: baseline && baseline !== version ? baseline : null }, spec };
+}
+
+/** Where a storyline entry goes in the whole Key charts list when it moves up or down past its neighbour; null at an end. */
+export function storyMove(charts: readonly KeyChart[], id: string, step: -1 | 1): number | null {
+  const story = labStory(charts);
+  const i = story.findIndex((c) => c.id === id);
+  const neighbour = story[i + step];
+  if (i < 0 || !neighbour) return null;
+  return charts.findIndex((c) => c.id === neighbour.id);
 }

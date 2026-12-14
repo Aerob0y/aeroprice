@@ -6,14 +6,15 @@
  */
 import type * as echarts from "echarts";
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import type { ChartData, ChartSpec, ChartView } from "../../contracts/chart.js";
+import type { ChartData, ChartSpec, ChartView, KeyChart } from "../../contracts/chart.js";
+import type { Edit } from "../../state/app.js";
 import type { Table } from "../../contracts/table.js";
 import { aggregate, columnValues, toCsv } from "../../graphing/aggregate.js";
 import { chartContext, exportFileName } from "../../graphing/context.js";
 import { filterDefs } from "../../graphing/filters.js";
 import { applyView, updateView, viewOf, type Shown } from "../../graphing/options.js";
 import { isRate, unitWords } from "../../graphing/units.js";
-import { compareGap, compareSpec, labChart, labStartSpec, LAB_CHARTS, mainSpec, sameColours, sharedAxis, type CompareMode } from "../trafficLab.js";
+import { compareGap, compareSpec, labChart, labKeyChart, labStartSpec, labStory, LAB_CHARTS, mainSpec, openLabKeyChart, storyMove, sameColours, sharedAxis, type CompareMode } from "../trafficLab.js";
 import { Chart, type ChartImageSource } from "./Chart.js";
 import { viewDecorate } from "./ChartOptions.js";
 import { DownloadImage, today } from "./DownloadImage.js";
@@ -57,7 +58,14 @@ function decorateWith(view: ChartView, axis: { min: number; max: number } | null
   };
 }
 
-export function TrafficLab(props: { ctx: StoryContext; bar: ReactNode }) {
+export function TrafficLab(props: {
+  ctx: StoryContext;
+  bar: ReactNode;
+  /** Set the version and compared-with version, as when a kept view opens. */
+  setPick: (p: { version: string; baseline: string | null }) => void;
+  /** Key charts, how to change them, and whether this reader may (UI-LAB-005). */
+  keyCharts: { list: readonly KeyChart[]; apply: (e: Edit) => void; editable: boolean };
+}) {
   const { ctx } = props;
   const [chartId, setChartId] = useState(LAB_CHARTS[0]!.id);
   const [edits, setEdits] = useState<Record<string, ChartSpec>>({});
@@ -65,6 +73,7 @@ export function TrafficLab(props: { ctx: StoryContext; bar: ReactNode }) {
   const [rightOpen, setRightOpen] = useState(false);
   const [mode, setMode] = useState<CompareMode>("forecast");
   const [sameScale, setSameScale] = useState(true);
+  const [active, setActive] = useState<string | null>(null);
   const [numbers, setNumbers] = useState(false);
   const [image, setImage] = useState(false);
   const imageSource = useRef<ChartImageSource | null>(null);
@@ -129,6 +138,29 @@ export function TrafficLab(props: { ctx: StoryContext; bar: ReactNode }) {
   const dims = table?.columns.filter((c) => (c.role === "dimension" || c.role === "attribute") && c.name !== "FY") ?? [];
   const types: [ChartSpec["type"], string][] = [["stacked", "Stacked"], ["bar", "Bars"], ["line", "Lines"], ["area", "Area"]];
 
+  // The storyline (UI-LAB-005): this page's own Key charts, in order, each opening the page as it was kept.
+  const story = labStory(props.keyCharts.list);
+  const at = story.findIndex((c) => c.id === active);
+  const openEntry = (entry: ChartSpec) => {
+    const o = openLabKeyChart(entry, ctx.pick);
+    setChartId(o.chartId);
+    setEdits((e) => ({ ...e, [o.chartId]: o.spec }));
+    props.setPick(o.pick);
+    setRightOpen(o.compare !== "none");
+    if (o.compare !== "none") setMode(o.compare);
+    setActive(entry.id);
+  };
+  const addView = () => {
+    if (!spec) return;
+    const entry = labKeyChart(spec, chart, ctx.pick, rightOpen ? mode : "none", hasVersions, String(Date.now()));
+    props.keyCharts.apply({ kind: "saveChart", chart: entry });
+    setActive(entry.id);
+  };
+  const move = (id: string, step: -1 | 1) => {
+    const to = storyMove(props.keyCharts.list, id, step);
+    if (to !== null) props.keyCharts.apply({ kind: "moveChart", id, to });
+  };
+
   const left = (
     <aside className="lab-left" aria-label="Traffic settings">
       <div className="lab-head">
@@ -137,21 +169,21 @@ export function TrafficLab(props: { ctx: StoryContext; bar: ReactNode }) {
         <button className="link" onClick={() => setLeftOpen(false)} title="Hide the settings panel">◀ Hide</button>
       </div>
 
-      <section className="lab-section">
-        <h3>Versions</h3>
+      <details className="lab-section" open>
+        <summary>Versions</summary>
         {props.bar}
         <div className="lab-field">
-          <span>Compare as</span>
-          <div className="segmented" role="group" aria-label="Compare as">
-            <button className={mode === "forecast" ? "on" : undefined} aria-pressed={mode === "forecast"} onClick={() => { setMode("forecast"); setRightOpen(true); }}>Forecast</button>
-            <button className={mode === "difference" ? "on" : undefined} aria-pressed={mode === "difference"} onClick={() => { setMode("difference"); setRightOpen(true); }}>Difference</button>
+          <span>Compare</span>
+          <div className="segmented" role="group" aria-label="Compare">
+            <button className={!rightOpen ? "on" : undefined} aria-pressed={!rightOpen} onClick={() => setRightOpen(false)}>None</button>
+            <button className={rightOpen && mode === "forecast" ? "on" : undefined} aria-pressed={rightOpen && mode === "forecast"} onClick={() => { setMode("forecast"); setRightOpen(true); }}>Forecast</button>
+            <button className={rightOpen && mode === "difference" ? "on" : undefined} aria-pressed={rightOpen && mode === "difference"} onClick={() => { setMode("difference"); setRightOpen(true); }}>Difference</button>
           </div>
         </div>
-        <button className="link" onClick={() => setRightOpen(!rightOpen)}>{rightOpen ? "Hide the comparison" : "Show the comparison →"}</button>
-      </section>
+      </details>
 
-      <section className="lab-section">
-        <h3>Charts</h3>
+      <details className="lab-section" open>
+        <summary>Charts</summary>
         <ul className="lab-charts">
           {LAB_CHARTS.map((c) => (
             <li key={c.id}>
@@ -159,11 +191,38 @@ export function TrafficLab(props: { ctx: StoryContext; bar: ReactNode }) {
             </li>
           ))}
         </ul>
-      </section>
+      </details>
+
+      <details className="lab-section" open>
+        <summary>Key charts</summary>
+        {!story.length && <p className="hint">The story you want to tell, one view at a time. Set up a view, then add it here.</p>}
+        <ol className="lab-story">
+          {story.map((c) => (
+            <li key={c.id} className={c.id === active ? "on" : undefined}>
+              <button className="lab-story-open" aria-current={c.id === active ? "true" : undefined} onClick={() => openEntry(c)} title="Open this view">{c.title}</button>
+              {props.keyCharts.editable && (
+                <span className="lab-story-tools">
+                  <button className="link" title="Move up" aria-label={`Move ${c.title} up`} disabled={storyMove(props.keyCharts.list, c.id, -1) === null} onClick={() => move(c.id, -1)}>↑</button>
+                  <button className="link" title="Move down" aria-label={`Move ${c.title} down`} disabled={storyMove(props.keyCharts.list, c.id, 1) === null} onClick={() => move(c.id, 1)}>↓</button>
+                  <button className="link" title="Remove" aria-label={`Remove ${c.title}`} onClick={() => { props.keyCharts.apply({ kind: "removeChart", id: c.id }); if (active === c.id) setActive(null); }}>×</button>
+                </span>
+              )}
+            </li>
+          ))}
+        </ol>
+        {story.length > 1 && (
+          <div className="lab-story-nav">
+            <button disabled={at <= 0} onClick={() => openEntry(story[at - 1]!)}>◀ Back</button>
+            <span className="hint">{at >= 0 ? `${at + 1} of ${story.length}` : `${story.length} views`}</span>
+            <button disabled={at >= story.length - 1} onClick={() => openEntry(story[at + 1]!)}>{at < 0 ? "Start ▶" : "Next ▶"}</button>
+          </div>
+        )}
+        {props.keyCharts.editable && <button className="lab-story-add" disabled={!spec || !table} onClick={addView}>+ Add this view</button>}
+      </details>
 
       {spec && table && (
-        <section className="lab-section">
-          <h3>Change this chart</h3>
+        <details className="lab-section">
+          <summary>Change this chart</summary>
           <label className="lab-field">
             <span>Show</span>
             <select value={spec.measure} onChange={(e) => set({ measure: e.target.value })}>
@@ -186,33 +245,32 @@ export function TrafficLab(props: { ctx: StoryContext; bar: ReactNode }) {
             </div>
           </div>
           <FilterBar table={table} defs={defs} filters={spec.filters} onFilter={setFilter} years={yearsCtl} onReset={() => setSpec(start ?? spec)} stacked />
-        </section>
+        </details>
       )}
 
       {spec && (
-        <section className="lab-section">
-          <h3>Options</h3>
+        <details className="lab-section">
+          <summary>Options</summary>
           <label className="lab-check"><input type="checkbox" checked={!!spec.cumulative} onChange={(e) => { const { cumulative: _c, ...rest } = spec; setSpec(e.target.checked ? { ...rest, cumulative: true } : rest); }} /> Cumulative</label>
           <label className="lab-check"><input type="checkbox" checked={view.legend !== false} onChange={(e) => onView({ legend: e.target.checked ? undefined : false })} /> Show legend</label>
           <label className="lab-check"><input type="checkbox" checked={view.axis === "auto"} onChange={(e) => onView({ axis: e.target.checked ? "auto" : undefined })} /> Fit the axis to the data</label>
           <label className="lab-check"><input type="checkbox" checked={sameScale} onChange={(e) => setSameScale(e.target.checked)} /> Same scale on both forecasts</label>
-        </section>
+        </details>
       )}
 
-      <section className="lab-section">
-        <h3>Numbers</h3>
+      <details className="lab-section">
+        <summary>Numbers</summary>
         <label className="lab-check"><input type="checkbox" checked={numbers} onChange={(e) => setNumbers(e.target.checked)} /> Show the numbers under the charts</label>
-      </section>
+      </details>
 
-      <section className="lab-section">
-        <h3>Downloads</h3>
+      <details className="lab-section">
+        <summary>Downloads</summary>
         <div className="lab-buttons">
           <button disabled={!shown} onClick={() => setImage(true)}>Chart image…</button>
           <button disabled={!shown || !main} onClick={() => shown && main && download(fileName(main, context, "csv"), toCsv(shown.data, main.x))}>Chart data (CSV)</button>
           {rightOpen && other && <button disabled={!shownOther} onClick={() => shownOther && download(fileName(other, otherContext, "csv"), toCsv(shownOther.data, other.x))}>Comparison data (CSV)</button>}
-          {main && <button onClick={() => ctx.onSave({ ...main, id: `${main.node}:lab:${chart.id}:${Date.now()}` })}>☆ Add to Key charts</button>}
         </div>
-      </section>
+      </details>
     </aside>
   );
 

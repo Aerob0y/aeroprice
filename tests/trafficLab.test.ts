@@ -3,13 +3,13 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { ChartData } from "../src/contracts/chart.js";
+import type { ChartData, KeyChart } from "../src/contracts/chart.js";
 import type { Table } from "../src/contracts/table.js";
 import { modelNodes } from "../src/calc/registry.js";
 import { Engine } from "../src/engine/engine.js";
 import { aggregate } from "../src/graphing/aggregate.js";
 import { defaultSpec } from "../src/app/components/Explorer.js";
-import { compareGap, compareSpec, extent, labChart, labStartSpec, LAB_CHARTS, mainSpec, roundUp, sameColours, sharedAxis } from "../src/app/trafficLab.js";
+import { compareGap, compareSpec, extent, labChart, labStartSpec, LAB_CHARTS, mainSpec, openLabKeyChart, roundUp, sameColours, sharedAxis, storyMove, labKeyChart, labStory } from "../src/app/trafficLab.js";
 import { southlakeState } from "./southlake.js";
 
 const state = southlakeState();
@@ -101,7 +101,54 @@ describe("trial Traffic page", () => {
     const page = readFileSync("src/app/components/TrafficLab.tsx", "utf8");
     expect(page).toContain("useState(true)"); // left open at first
     expect(page).toMatch(/\[rightOpen, setRightOpen\] = useState\(false\)/);
-    const order = ["<h3>Versions</h3>", "<h3>Charts</h3>", "<h3>Change this chart</h3>", "<h3>Options</h3>", "<h3>Numbers</h3>", "<h3>Downloads</h3>"].map((h) => page.indexOf(h));
+    const order = ["<summary>Versions</summary>", "<summary>Charts</summary>", "<summary>Key charts</summary>", "<summary>Change this chart</summary>", "<summary>Options</summary>", "<summary>Numbers</summary>", "<summary>Downloads</summary>"].map((h) => page.indexOf(h));
     expect(order.every((i, k) => i > 0 && (k === 0 || i > order[k - 1]!))).toBe(true);
+    // Every section folds; only Versions and Charts start open.
+    const sections = [...page.matchAll(/<details className="lab-section"( open)?>\s*<summary>([^<]+)<\/summary>/g)].map((m) => [m[2], !!m[1]]);
+    expect(sections).toEqual([["Versions", true], ["Charts", true], ["Key charts", true], ["Change this chart", false], ["Options", false], ["Numbers", false], ["Downloads", false]]);
+    // The comparison is chosen with None, Forecast or Difference; no separate show or hide link.
+    expect(page).toMatch(/>None<\/button>[\s\S]*>Forecast<\/button>[\s\S]*>Difference<\/button>/);
+    expect(page).not.toContain("Hide the comparison");
+    expect(css).toMatch(/\.lab-section:nth-of-type\(1\) \{ --lab-bg:/);
+  });
+
+  it("keeps views as a storyline on Key charts and opens them as they were (covers UI-LAB-005)", () => {
+    const pax = { ...startOf("pax"), type: "line" as const, filters: { ...startOf("pax").filters, Airline: ["Airline A"] } };
+    const plain = labKeyChart(pax, labChart("pax"), pick, "none", true, "1");
+    expect([plain.title, plain.filters.Version, plain.baseline, plain.compare]).toEqual(["Passengers by market: High pax", ["High pax"], undefined, undefined]);
+    const forecast = labKeyChart(pax, labChart("pax"), pick, "forecast", true, "2");
+    expect([forecast.title, forecast.baseline]).toEqual(["Passengers by market: High pax and Base", "Base"]);
+    const diff = labKeyChart(pax, labChart("aircraft"), pick, "difference", true, "3");
+    expect([diff.title, diff.compare]).toEqual(["Movements by aircraft type: High pax less Base", { baseline: "Base", mode: "difference" }]);
+    // No compared-with version: kept without a comparison.
+    expect(labKeyChart(pax, labChart("pax"), { version: "Base", baseline: null }, "forecast", true, "4").id).toContain(":none:");
+    // The Key charts tab draws the difference as the page did.
+    const d = aggregate(traffic, diff, { yearEndMonth: ym });
+    expect(d.difference).toEqual({ version: "High pax", baseline: "Base" });
+
+    // Opening one puts back the chart, settings, versions and comparison.
+    const back = openLabKeyChart(forecast, { version: "Base", baseline: null });
+    expect([back.chartId, back.compare, back.pick]).toEqual(["pax", "forecast", { version: "High pax", baseline: "Base" }]);
+    expect([back.spec.type, back.spec.filters.Airline, back.spec.filters.Version, back.spec.baseline]).toEqual(["line", ["Airline A"], undefined, undefined]);
+    const backDiff = openLabKeyChart(diff, { version: "Base", baseline: null });
+    expect([backDiff.chartId, backDiff.compare, backDiff.pick]).toEqual(["aircraft", "difference", { version: "High pax", baseline: "Base" }]);
+    // A view kept without a comparison leaves the compared-with choice as it is, folded away.
+    expect(openLabKeyChart(plain, { version: "Base", baseline: "Last" }).pick).toEqual({ version: "High pax", baseline: "Last" });
+    expect(openLabKeyChart(plain, { version: "Base", baseline: "Last" }).compare).toBe("none");
+
+    // Only the page's own Key charts, in Key charts order; moving past a neighbour skips other entries.
+    const other = { ...startOf("pax"), id: "input:opex:1" };
+    const list: KeyChart[] = [plain, other, forecast, { kind: "section" as const, id: "s1", title: "Section", layout: "1x1" as const }, diff];
+    expect(labStory(list).map((c) => c.id)).toEqual([plain.id, forecast.id, diff.id]);
+    expect(storyMove(list, forecast.id, -1)).toBe(0);
+    expect(storyMove(list, forecast.id, 1)).toBe(4);
+    expect(storyMove(list, plain.id, -1)).toBeNull();
+    expect(storyMove(list, diff.id, 1)).toBeNull();
+
+    // Read-only readers see the list without the buttons that change it.
+    const page = readFileSync("src/app/components/TrafficLab.tsx", "utf8");
+    expect(page).toMatch(/props\.keyCharts\.editable && \(\s*<span className="lab-story-tools">/);
+    expect(page).toContain("{props.keyCharts.editable && <button className=\"lab-story-add\"");
+    expect(readFileSync("src/app/App.tsx", "utf8")).toContain("editable: !readOnly && !presenting");
   });
 });
