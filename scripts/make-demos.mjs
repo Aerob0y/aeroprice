@@ -240,6 +240,9 @@ function build(cfg) {
   write(dir, "published_charges.csv", ["Published charge", "Charge"], cfg.published);
   // Chart style (GRA-STYLE-001): the same ratios and house colours as Southlake, as a starting point to edit.
   writeFileSync(new URL("chart_style.csv", dir), readFileSync(new URL("southlake/chart_style.csv", ROOT), "utf8"));
+  // Reference WACC scenarios (UI-WACC-004): the same as Southlake's (an illustrative last pricing, and AKL, CHC and WLG's
+  // published WACC inputs, public figures; sources in data/southlake/README.md).
+  writeFileSync(new URL("wacc_scenarios.csv", dir), readFileSync(new URL("southlake/wacc_scenarios.csv", ROOT), "utf8"));
 
   // Pricings (CALC-PRICING-001): which opex, capex, traffic and parameters version each pricing uses. Only Ridgeway has
   // the file, so Port Calder shows a model priced by its versions as they are.

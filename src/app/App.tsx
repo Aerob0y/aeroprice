@@ -2,6 +2,7 @@
  * The app shell. Holds the model state (with undo), sends it to the engine in the
  * background, and shows one tab per part of the model.
  */
+import { WACC_SCENARIOS } from "./waccScenarios.js";
 import { ChartExportContext, chartStyleOf } from "./chartStyle.js";
 import { withDerivedInputs } from "./derived.js";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -15,11 +16,13 @@ import { BrandingPanel } from "./components/BrandingPanel.js";
 import { brandVars, chrome, presentedName } from "./presentation.js";
 import { ExcelDialog } from "./components/ExcelDialog.js";
 import { Sandbox } from "./components/Sandbox.js";
+import { ReferenceAirportsPage } from "./components/ReferenceAirports.js";
 import { emptyDraft, type SandboxDraft } from "./sandboxDraft.js";
 import { defaultSpec, Explorer } from "./components/Explorer.js";
 import { ParametersView } from "./components/ParametersView.js";
 import { useVersionBar } from "./components/Views.js";
 import { FlowGuide } from "./components/FlowGuide.js";
+import { HowItWorks } from "./components/HowItWorks.js";
 import { ChartPage } from "./components/ChartPage.js";
 import { hasPage, type OtherTab } from "./chartPage.js";
 import { settingFieldId } from "./checks.js";
@@ -46,11 +49,13 @@ import { MadeOf, VersionsPage } from "./components/Pricings.js";
 import { capexEditLabel } from "../contracts/run.js";
 import type { Table } from "../contracts/table.js";
 import { nodeTitle } from "./names.js";
+import { warningList } from "./warnings.js";
+import { WarningsFlag } from "./components/WarningsFlag.js";
 import { browserStore, canReload, pickWithHandles, recentLabel, recentRecord, reloadFiles, type RecentFiles } from "./recentFile.js";
 
 export const ENGINE_VERSION = "0.3.0";
 
-type Tab = "start" | "about" | "data" | "versions" | "overview" | "flow" | `st:${string}` | `ds:${string}` | "keycharts" | "whatif" | "settings" | "audit";
+type Tab = "start" | "about" | "data" | "versions" | "overview" | "flow" | "chain" | `st:${string}` | `ds:${string}` | "keycharts" | "whatif" | "airports" | "settings" | "audit";
 
 export function App() {
   // The page address holds the tab and the chart shown on it (GRA-OPT-003), so a link or a reload opens it as it was.
@@ -64,7 +69,7 @@ export function App() {
     // The trial Traffic page became the Traffic tab (UI-LAB-001).
     const t = address.tab ? upgradeTab(address.tab === "lab:traffic" ? storyTab("traffic", 1) : address.tab) : null;
     if (t && parseStoryTab(t)) { const p = parseStoryTab(t)!; return storyTab(p.topic, p.step); }
-    return t && /^(start|about|data|overview|flow|keycharts|whatif|settings|audit|ds:.+)$/.test(t) ? (t as Tab) : "start";
+    return t && /^(start|about|data|overview|flow|chain|keycharts|whatif|airports|settings|audit|ds:.+)$/.test(t) ? (t as Tab) : "start";
   });
   const [selected, setSelected] = useState<string | null>(null);
   const [specs, setSpecs] = useState<Record<string, ChartSpec>>(() => (address.spec && address.tab === `ds:${address.spec.node}` ? { [address.spec.node]: address.spec } : {}));
@@ -80,6 +85,8 @@ export function App() {
   }, [tab, loaded]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Warnings closed on the flag (UI-WARN-001), for this browser session only.
+  const [closedWarnings, setClosedWarnings] = useState<Set<string>>(() => new Set());
   const [dialog, setDialog] = useState<"save" | "open" | "templates" | "excel" | "openShare" | `share:${Audience}` | null>(null);
   const [openFile, setOpenFile] = useState<File | null>(null);
 
@@ -270,6 +277,8 @@ export function App() {
     go: (t) => open(t as Tab),
     pricing,
     reads,
+    // Reference WACC scenarios from the optional wacc_scenarios input file (UI-WACC-004).
+    waccScenarios: state.sources[WACC_SCENARIOS]?.raw,
   };
   const stepRow = (id: TopicId, mode: "guided" | "explore") => {
     const t = TOPICS.find((x) => x.id === id)!;
@@ -322,22 +331,27 @@ export function App() {
           })}
           <TabButton tab="keycharts" cur={tab} set={open}>Key charts ({state.charts.filter((c) => !isSection(c)).length})</TabButton>
           <TabButton tab="whatif" cur={tab} set={open}>What-if</TabButton>
+          {!presenting && <TabButton tab="airports" cur={tab} set={open}>Other airports</TabButton>}
         </nav>}
         {!loaded && <span className="spacer" />}
         {/* How it works sits at the right of the bar (UI-HEAD-001); Present is reached from Settings, and there is no Undo button. */}
         {loaded && <button className={tab === "flow" ? "tab flow-tab active" : "tab flow-tab"} onClick={() => open("flow")}>How it works</button>}
+        {/* The box-and-arrow chain keeps a tab of its own for now (UI-FLOW-003), beside How it works. */}
+        {loaded && <button className={tab === "chain" ? "tab flow-tab active" : "tab flow-tab"} onClick={() => open("chain")}>Old chain</button>}
         {presenting && <button className="undo" title="Exit presentation (Esc)" onClick={() => present(false)}>Exit</button>}
+        {/* Engine warnings sit in a "!" flag at the far right, each closable (UI-WARN-001), not in banners. */}
+        {loaded && show.warnings && result && <WarningsFlag list={warningList(result.report.warnings, nodeTitle)} closed={closedWarnings} setClosed={setClosedWarnings} />}
       </header>
-      {error && <div className="issue error banner" onClick={() => setError(null)}>{error}</div>}
-      {notice && <div className="issue warning banner" onClick={() => setNotice(null)}>{notice}</div>}
+      {error && <div className="issue error banner" onClick={() => setError(null)}><span>{error}</span><button className="banner-close" title="Close" aria-label="Close">×</button></div>}
+      {notice && <div className="issue warning banner" onClick={() => setNotice(null)}><span>{notice}</span><button className="banner-close" title="Close" aria-label="Close">×</button></div>}
       {loaded && result?.error && <div className="issue error banner">Engine: {result.error}</div>}
       {loaded && result && Object.entries(result.report.errors).map(([n, m]) => <div key={n} className="issue error banner">{nodeTitle(n)}: {m}</div>)}
-      {loaded && show.warnings && result && Object.entries(result.report.warnings ?? {}).flatMap(([n, ws]) => ws.map((w, i) => <div key={`${n}-${i}`} className="issue warning banner">{nodeTitle(n)}: {w}</div>))}
       <main className={story && hasPage(story.topic) ? "lab-main" : undefined}><ChartExportContext.Provider value={chartExport}><DemandContext.Provider value={demand}><ReasonsContext.Provider value={reasonsCtx}>
         {(tab === "start" || (!loaded && tab !== "about")) && <Landing onAction={fileAction} onOpen={(f) => { setOpenFile(f); setDialog("open"); }} onAbout={() => setTab("about")} />}
         {tab === "about" && <About onAction={fileAction} onHome={() => setTab("start")} />}
         {tab === "data" && !readOnly && <DataTab state={state} status={status} apply={apply} selected={selected} onSelect={setSelected} results={results} />}
-        {tab === "flow" && <FlowGuide go={(t) => open(t as Tab)} title={nodeTitle} has={(n) => n in results} />}
+        {tab === "flow" && <HowItWorks results={results} version={pick.version} setVersion={(v) => setPick({ version: v, baseline: pick.baseline })} go={(t) => open(t as Tab)} title={nodeTitle} />}
+        {tab === "chain" && <FlowGuide go={(t) => open(t as Tab)} title={nodeTitle} has={(n) => n in results} />}
         {tab === "overview" && <OverviewPage ctx={ctx} go={(t) => open(t as Tab)} bar={bar} />}
         {/* Tabs with a chart page open on it, at the step's chart (UI-LAB-001); the others keep the guided story. */}
         {story && hasPage(story.topic) && <ChartPage key={story.topic} topic={story.topic} step={story.step} ctx={ctx} bar={bar} madeOf={madeOfPanel} setPick={setPick} keyCharts={{ list: state.charts, apply, editable: !readOnly && !presenting }} datasets={show.explore ? datasets[story.topic] : []} go={(t) => open(t as Tab)} otherTab={otherTab} setOtherTab={setOtherTab} />}
@@ -366,6 +380,7 @@ export function App() {
             drawView={(v, controls) => <SavedViewPanel view={v} ctx={ctx} known={model.datasets.versions?.rows.map((r) => String(r.Version))} go={(t) => open(t as Tab)} controls={controls} />}
           />
         )}
+        {tab === "airports" && <ReferenceAirportsPage results={results} pick={pick} bar={bar} />}
         {tab === "whatif" && <Sandbox model={model} pick={pick} bar={bar} results={results} runMixes={runMixes} draft={sandbox} setDraft={setSandbox} />}
         {tab === "versions" && (
           <VersionsPage
@@ -756,6 +771,8 @@ function SettingsTab(props: { state: AppState; apply: (e: Edit) => void }) {
       {pick("priceEscalation", "Prices move each year by", [["CPI", "CPI"], ["Flat", "Flat (no change)"]])}
       {pick("firstYearDepreciation", "Capex starts depreciating", [["next-year", "The year after commissioning"], ["half-year", "Half a year in the commissioning year"], ["full-year", "A full year in the commissioning year"]])}
       {earlier("firstYearDepreciation", "full-year to FY2027")}
+      {pick("assetGrowthBasis", "Asset growth charges follow", [["opening", "Opening gross asset value"], ["closing", "Closing gross asset value"]])}
+      {earlier("assetGrowthBasis", "closing to FY2026")}
       {num("washupThreshold", "Wash-up: smallest project washed up ($000)", 0, 1e9)}
       {num("washupMinimumMove", "Wash-up: smallest move in commissioning (years)", 1, 50)}
       <label title="For replicating an earlier model's past figures. Forecast volumes should stay whole.">

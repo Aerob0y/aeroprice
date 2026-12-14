@@ -16,9 +16,9 @@ type Results = Readonly<Record<string, Table>>;
 const NODES = ["average_price"];
 const noPricing: PricingOf = () => ({});
 
-/** Where a decision is told in the story: its decision step, or the step about that dataset. */
+/** Where a decision is told in the story: the Pricing tab's page for it, or the step about that dataset. */
 function stepOf(id: string): { topic: TopicId; step: number } | null {
-  const views: Record<string, string> = { traffic: "trafficChange", capex: "capexMoved", allocators: "poolSplit" };
+  const views: Record<string, string> = { traffic: "trafficChange", capex: "capexMoved", allocators: "poolSplit", wacc: "waccCalculator", pricingPeriods: "pricingPeriods", priceEscalation: "pricingSettings", priceRise: "settingWhatIf", tilt: "settingWhatIf", wipReturn: "settingWhatIf", revaluation: "settingWhatIf" };
   for (const t of TOPICS) {
     const i = t.steps.findIndex((s) => (s.chart.kind === "decision" && s.chart.decision === id) || (s.chart.kind === "view" && s.chart.name === views[id]));
     if (i >= 0) return { topic: t.id, step: i + 1 };

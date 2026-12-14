@@ -61,7 +61,21 @@ details.panel > summary { font-weight: 600; cursor: pointer; margin-bottom: 6px;
 .issue.error { background: #F6E3E1; color: var(--bad); }
 .issue.warning { background: #F3DFC7; color: var(--warn); }
 .issue.ok { background: var(--accent-tint); color: var(--good); }
-.banner { margin: 8px 20px; cursor: pointer; }
+.banner { margin: 8px 20px; cursor: pointer; display: flex; align-items: flex-start; gap: 8px; }
+.banner > span { flex: 1; }
+.banner-close { flex: none; border: none; background: none; padding: 0 4px; color: inherit; font-size: 16px; line-height: 1; }
+/* Warnings flag at the far right of the top bar (UI-WARN-001). */
+.topbar .warn-flag { flex: none; margin-left: 4px; }
+.warn-flag-button { position: relative; width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 1px solid var(--warn); background: #F3DFC7; color: var(--warn); font-weight: 700; font-size: 16px; }
+.warn-flag-button.quiet { border-color: var(--line); background: var(--card); color: var(--quiet); }
+.warn-count { position: absolute; top: -5px; right: -7px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--warn); color: #fff; font-size: 10px; line-height: 16px; }
+.menu-list.warn-list { left: auto; right: 0; width: min(420px, calc(100vw - 24px)); padding: 8px; }
+.warn-head { font-weight: 600; margin: 0 2px 6px; }
+.warn-item { display: flex; align-items: flex-start; gap: 8px; }
+.warn-item > span { flex: 1; }
+.warn-item.closed { padding: 6px 10px; font-size: 13px; color: var(--quiet); }
+.menu-list button.warn-close { flex: none; width: auto; padding: 0 4px; color: inherit; font-size: 16px; line-height: 1.2; }
+.menu-list button.warn-toggle { width: auto; margin: 6px 2px 2px; color: var(--accent); }
 
 .data-tab { display: grid; grid-template-columns: 240px 1fr; gap: 16px; }
 .dataset-list ul { list-style: none; padding: 0; margin: 8px 0; }
@@ -169,6 +183,9 @@ table caption { text-align: left; color: var(--quiet); padding: 4px 8px; caption
   .chart-tools .tool, .chart-tools .pop-wrap { width: 100%; min-height: 40px; }
   .topbar { flex-wrap: wrap; padding: 0 12px; column-gap: 10px; }
   .topbar .undo { margin-left: auto; }
+  .topbar .warn-flag { order: 2; margin-left: auto; }
+  .menu-list.warn-list { position: fixed; top: 52px; left: 8px; right: 8px; width: auto; }
+  .warn-flag-button { width: 36px; height: 36px; }
   .tabs { order: 3; flex: 0 0 calc(100% + 24px); margin: 0 -12px; padding: 0 6px; border-top: 1px solid var(--soft); scrollbar-width: none; }
   .tabs .tab { min-height: 44px; }
   .tabs .tab-group > .menu-button { min-height: 44px; }
@@ -428,6 +445,17 @@ button.brand { border: none; background: none; padding: 0; font-size: 16px; }
 .wacc-controls { flex-wrap: wrap; gap: 12px; align-items: center; }
 .wacc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
 .wacc-grid input.num { width: 7em; text-align: right; }
+.wacc-table-wrap { max-height: none; overflow-x: auto; overflow-y: visible; }
+.wacc-scenarios input.num { width: 6.5em; text-align: right; }
+.wacc-scenarios th { vertical-align: bottom; }
+.wacc-scenarios .chart-pick { display: block; font-weight: normal; font-size: 12px; color: var(--ink-2); }
+.wacc-scenarios td.borrowed { color: var(--ink-2); opacity: 0.6; }
+.wacc-scenarios tr.wacc-results-head th { padding-top: 12px; border-top: 2px solid var(--edge); }
+.wacc-scenarios tr.wacc-headline td { font-weight: 600; }
+.settings-table tr.differs td { background: #fdf3d8; }
+.parameters-fold > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.what-if-settings { margin: 0 0 10px; }
+.what-if-question { margin: 6px 0 10px; font-size: 15px; }
 /* The Options decision summary (UI-OPT-SUM-001): changes right-aligned, the price row first and bold. */
 .summary-table .num { text-align: right; white-space: nowrap; }
 .summary-table .summary-total td { font-weight: 600; border-bottom: 1px solid var(--line, #ddd); }
@@ -524,3 +552,75 @@ button.reason-chip { cursor: pointer; }
 .versions-page .input-version-card h4 { margin: 0 0 6px; }
 .versions-page .input-version-card ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 13px; }
 .versions-page .used-by { color: var(--accent); }
+
+/* How it works (UI-FLOW-005 to 008): the airport drawing beside the model as spreadsheet rows. */
+.how { max-width: 1440px; margin: 0 auto; --map-grass: #E4EBDD; --map-grass-2: #D8E2CF; --map-tarmac: #6E7177; --map-apron: #B9BBBE; --map-roof: #F3F1EC; --map-roof-2: #E3DFD6; --map-glass: #9CC3E6;
+  --pool-airfield: #9CC3E6; --pool-terminal: #E8B86A; --pool-commercial: #C9A0DC; --pool-corporate: #A9B4C2;
+  --pre-1: #2F6FD6; --pre-2: #C2410C; --pre-3: #7C3AED; --pre-4: #0F8A4B; --pre-5: #B4236B; --pre-6: #0E7490; }
+.how-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.how-head .hint { margin: 4px 0 0; max-width: 70ch; }
+.how-step { display: flex; gap: 8px; align-items: center; }
+.how-step button { white-space: nowrap; flex: none; }
+.how-step button, .how-step select, .how-go { min-height: 44px; border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 0 14px; cursor: pointer; font: inherit; font-size: 14px; color: var(--ink); }
+.how-step select { max-width: 260px; }
+.how-pick { margin: 12px 0; }
+.how-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 14px; align-items: start; }
+.how-left { display: grid; gap: 14px; }
+.how .panel h3 { margin: 0 0 8px; font-size: 15px; }
+.how .panel h3 .muted { font-weight: 400; font-size: 12.5px; margin-left: 6px; }
+.how-note { font-size: 12.5px; margin: 6px 0 0; }
+.how-caption h3 { font-size: 19px !important; }
+.how-caption p { margin: 0 0 6px; font-size: 14px; }
+.how-go { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; margin-top: 4px; }
+.airport-map { width: 100%; height: auto; display: block; border-radius: 8px; font-family: Inter, Arial, sans-serif; }
+.airport-map .map-grass { fill: var(--map-grass); }
+.airport-map .map-grass-2 { fill: var(--map-grass-2); }
+.airport-map .map-road { stroke: var(--map-tarmac); stroke-width: 14; opacity: 0.6; }
+.airport-map .part { cursor: pointer; outline: none; transition: opacity 0.2s; }
+.airport-map .part:focus-visible .ring { opacity: 1; stroke: var(--ink); }
+.airport-map .s.f { stroke: var(--ink-2); stroke-width: 1; transition: fill 0.2s, stroke 0.2s; }
+.airport-map .s.f.planned { stroke-dasharray: 6 4; stroke-width: 1.4; }
+.airport-map .plane path { fill: #fff; stroke: var(--ink-2); stroke-width: 0.8; }
+.airport-map .pax circle { fill: var(--ink-2); }
+.airport-map .lab { font-size: 11px; font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: var(--map-grass); stroke-width: 3px; pointer-events: none; }
+.airport-map .lab.small { font-size: 10px; }
+.airport-map .ring { fill: none; stroke: var(--accent); stroke-width: 2; opacity: 0; }
+.airport-map.lit .part { opacity: 0.28; }
+.airport-map.lit .part.on { opacity: 1; }
+.airport-map .part.on .s.f, .airport-map .part.on .plane path { stroke: var(--accent); stroke-width: 3; }
+.airport-map .part.on .lab { fill: var(--accent); font-weight: 700; }
+.airport-map .part.on .ring { opacity: 0.9; animation: how-pulse 1.6s ease-out infinite; }
+@keyframes how-pulse { 0% { stroke-opacity: 0.9; } 100% { stroke-opacity: 0.15; } }
+@media (prefers-reduced-motion: reduce) { .airport-map .part.on .ring { animation: none; } .airport-map .part, .airport-map .s.f { transition: none; } }
+.airport-map.pools .kind-airfield .s.f { fill: var(--pool-airfield); }
+.airport-map.pools .kind-terminal .s.f { fill: var(--pool-terminal); }
+.airport-map.pools .kind-commercial .s.f { fill: var(--pool-commercial); }
+.airport-map.pools .kind-corporate .s.f { fill: var(--pool-corporate); }
+.how-fx { display: flex; align-items: stretch; border: 1px solid var(--line); border-radius: 6px; margin-bottom: 8px; font-size: 13.5px; background: var(--card); }
+.how-fx > i { padding: 6px 10px; border-right: 1px solid var(--line); color: var(--quiet); font-family: Georgia, serif; }
+.how-ref { padding: 6px 10px; border-right: 1px solid var(--line); color: var(--ink); font-weight: 600; white-space: nowrap; }
+.how-formula { padding: 6px 10px; color: var(--ink); }
+.how-formula b { font-weight: 600; border-bottom: 2px solid currentColor; }
+.how .pre-1 { --pre: var(--pre-1); } .how .pre-2 { --pre: var(--pre-2); } .how .pre-3 { --pre: var(--pre-3); }
+.how .pre-4 { --pre: var(--pre-4); } .how .pre-5 { --pre: var(--pre-5); } .how .pre-6 { --pre: var(--pre-6); }
+.how-formula b[class^="pre-"] { color: var(--pre); }
+.how-scroll { overflow-x: auto; }
+.how-table { border-collapse: collapse; min-width: 100%; font-variant-numeric: tabular-nums; font-size: 13px; }
+.how-table th, .how-table td { border: 1px solid var(--soft); padding: 4px 6px; white-space: nowrap; }
+.how-table thead th { background: var(--soft); color: var(--quiet); font-weight: 500; font-size: 12px; text-align: center; }
+.how-table thead th.lbl { text-align: left; }
+.how-table th.rn { width: 28px; color: var(--quiet); font-weight: 400; font-size: 11.5px; background: var(--soft); text-align: center; }
+.how-table td.lbl { color: var(--ink); text-align: left; position: sticky; left: 0; background: var(--card); z-index: 1; cursor: pointer; }
+.how-table td.u { color: var(--quiet); font-size: 11.5px; }
+.how-table td.n { text-align: right; cursor: pointer; }
+.how-table td.tot { font-style: italic; }
+.how-table tr.sec td { background: var(--bg); font-weight: 600; color: var(--quiet); font-size: 12px; padding-top: 8px; }
+.how-table tr.in td.n, .how-table tr.in td.lbl { background: var(--tan); }
+.how-table tr.key td { font-weight: 700; border-top: 2px solid var(--ink-2); }
+.how-table tr.sel td { background: var(--accent-tint); }
+.how-table tr.sel td.lbl { box-shadow: inset 3px 0 var(--accent); font-weight: 700; background: var(--accent-tint); }
+.how-table td.cur { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--card); font-weight: 700; }
+.how-table td.pre { box-shadow: inset 0 0 0 2px var(--pre); }
+.how-table td.ok { color: var(--accent); font-weight: 700; }
+@media (max-width: 980px) { .how-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) { .how-step { width: 100%; } .how-step select { flex: 1; min-width: 0; max-width: none; } .how-pick label { flex: 1 1 140px; } }

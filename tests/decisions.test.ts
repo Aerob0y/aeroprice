@@ -7,12 +7,12 @@ import { describe, expect, it } from "vitest";
 import type { Table } from "../src/contracts/table.js";
 import { modelNodes } from "../src/calc/registry.js";
 import { Engine } from "../src/engine/engine.js";
-import { alternativeRuns, decisionChartData, decisionOptions, DECISION_NODES, DECISIONS, pricedVersions, realAveragePrice, withRuns, type DecisionId } from "../src/graphing/decisions.js";
+import { alternativeRuns, decisionChartData, decisionOptions, DECISION_NODES, DECISIONS, parameterWords, pricedVersions, realAveragePrice, settingWords, WHAT_IF_SETTINGS, withRuns, type DecisionId } from "../src/graphing/decisions.js";
 import { mixState } from "../src/calc/versions.js";
 import { runMix } from "../src/engine/mix.js";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { DecisionStep } from "../src/app/components/Decision.js";
+import { DecisionStep, ownColours } from "../src/app/components/Decision.js";
 import { pricedEndPoints } from "../src/graphing/views.js";
 import { isDecision, TOPICS } from "../src/app/story.js";
 import { southlakeState } from "./southlake.js";
@@ -87,14 +87,42 @@ describe("decision steps", () => {
     expect(decisionChartData("averagePriceReal", results, versions)!.series).toHaveLength(2);
   });
 
-  it("badges decision steps, all on the Pricing tab (covers UI-STORY-009)", () => {
-    const found: Record<string, DecisionId[]> = {};
-    for (const t of TOPICS) {
-      const ds = t.steps.filter(isDecision).map((s) => (s.chart.kind === "decision" ? s.chart.decision : ("" as DecisionId)));
-      if (ds.length) found[t.id] = ds;
-    }
-    expect(found).toEqual({ pricing: ["wacc", "wipReturn", "revaluation", "priceRise", "tilt"] });
-    expect(TOPICS.find((t) => t.id === "pricing")!.steps.find((s) => s.short === "Price rises")!.question).toBe("How much should prices rise each year?");
+  it("shows every decision on the Pricing tab's What-if page, with its question (covers UI-STORY-009)", () => {
+    expect(TOPICS.flatMap((t) => t.steps.filter(isDecision))).toEqual([]);
+    const whatIf = TOPICS.flatMap((t) => t.steps.map((s) => ({ t: t.id, s }))).filter((x) => x.s.chart.kind === "view" && x.s.chart.name === "settingWhatIf");
+    expect(whatIf.map((x) => x.t)).toEqual(["pricing"]);
+    expect(WHAT_IF_SETTINGS.map((d) => DECISIONS[d].question)).toEqual([
+      "What if the allowed return (WACC) were different?",
+      "What if prices rose faster or slower each year, for the same revenue?",
+      "What if the asset charge were spread over the years differently?",
+      "What if work in progress earned a return before it is commissioned?",
+      "What if the asset base were not revalued each year?",
+    ]);
+    for (const d of ["wacc", "tilt", "wipReturn"] as const) expect(DECISIONS[d].charts).toEqual(["revenue", "averagePrice", "assetBase"]);
+    expect(DECISIONS.priceRise.charts).toEqual(["averagePrice", "averagePriceReal"]);
+  });
+
+  it("puts each setting in words and each option in its own colour (covers UI-NAV-006)", () => {
+    expect(parameterWords("WACC", "0.0735")).toBe("WACC 7.35%");
+    expect(parameterWords("Tilt", "0.02")).toBe("tilt +2.00% a year");
+    expect(parameterWords("Tilt: Landing", "-0.01")).toBe("tilt on Landing -1.00% a year");
+    expect(parameterWords("WIP return", "1")).toBe("WIP return on");
+    expect(parameterWords("Revalue", "0")).toBe("not revalued");
+    expect(parameterWords("Asset profile: Tilted", "1")).toBe("Tilted profile");
+    const params = results["input:parameters"];
+    expect(settingWords(params, "Base", "wipReturn")).toBe("WIP return off (default)");
+    expect(settingWords(params, "Base", "revaluation")).toBe("revalued by CPI (default)");
+    expect(settingWords(params, "Base", "priceRise")).toBe("no tilt (default)");
+    expect(settingWords(params, "Base", "tilt")).toBe("Straight profile (default)");
+    expect(settingWords(params, "Tilt -2%", "priceRise")).toBe("tilt -2.00% a year");
+    expect(settingWords(params, "Board", "wacc")).toBe("WACC 7.15%");
+    const only = [{ version: "Base", setting: "none set" }];
+    expect(alternativeRuns("wacc", params, only).map((a) => a.label)).toEqual(["WACC 6.42%", "WACC 8.42%"]);
+    const data = decisionChartData("averagePrice", results, ["Base", "Board"])!;
+    const own = ownColours(data);
+    expect(own.versions ?? null).toBeNull();
+    expect(own.series.every((s) => s.version === undefined && s.group === undefined)).toBe(true);
+    expect(own.series.map((s) => s.name).sort()).toEqual(data.series.map((s) => s.name).sort());
   });
 
   it("re-prices a version with only one switch changed (covers CALC-SWITCH-001)", () => {
@@ -125,7 +153,7 @@ describe("decision steps", () => {
     // Another version sets the switch: take that version's setting alone.
     const wacc = alternativeRuns("wacc", params, decisionOptions(params, priced, pick, DECISIONS.wacc.switches));
     expect(wacc.map((a) => a.mix.switch)).toEqual([{ names: ["WACC"], from: "Board" }]);
-    expect(wacc[0]!.label).toMatch(/^Base with WACC 0\.0715/);
+    expect(wacc[0]!.label).toBe("WACC 7.15%");
     // No other version sets it: the decision's own alternatives.
     const only = [{ version: "Base", setting: "none set" }];
     expect(alternativeRuns("wipReturn", params, only).map((a) => a.mix.switch!.values)).toEqual([{ "WIP return": "1" }]);
