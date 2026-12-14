@@ -819,6 +819,7 @@ function SettingsTab(props: { state: AppState; apply: (e: Edit) => void }) {
         <input type="text" defaultValue={String(s.washupExcludedGroups ?? "")} onBlur={(e) => props.apply({ kind: "setSetting", key: "washupExcludedGroups", value: e.target.value })} />
       </label>
       {/* Draft wash-up options (CALC-WASH-006, CALC-VWASH-001): see docs/plans/washup-options.md. */}
+      <p className="hint">Wash-ups below drive Index &gt; Wash-ups when the model has no washups input file. A washups file (one row per wash-up) runs several side by side, with a period-total test, a share, caps, a de minimis, one-way capex, envelopes and payment timing (UI-WASHUP-005).</p>
       {pick("washupCapexBasis", "Wash-up (draft): capex washed up on", [["Timing", "Timing only"], ["Amount", "Amount only"], ["Timing and amount", "Timing and amount"]])}
       {s.washupCapexBasis && s.washupCapexBasis !== "Timing" && text("washupAmountTrigger", "Wash-up (draft): capex amount trigger (e.g. 10%, 500 for $000, or Full)", "A project's cost change is washed up when it is more than this")}
       {text("volumeWashupTrigger", "Wash-up (draft): passengers and other volumes, trigger (blank: off; Full; 5%; or 50000 units)", "Each year and charge, the version's volumes against its compared-with version's")}
