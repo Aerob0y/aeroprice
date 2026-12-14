@@ -11,7 +11,7 @@ import { modelNodes } from "../src/calc/registry.js";
 import type { Table } from "../src/contracts/table.js";
 import { Engine } from "../src/engine/engine.js";
 import { FLOW_BOXES } from "../src/app/flow.js";
-import { AIRPORT_PARTS, precedents, rowParts, rowsFor, SECTIONS, SHEET_ROWS, sheetData, showValue } from "../src/app/modelSheet.js";
+import { AIRPORT_PARTS, chargeParts, precedents, rowParts, rowsFor, SECTIONS, SHEET_ROWS, sheetData, sheetRow, showValue, unitLabel, workedSum } from "../src/app/modelSheet.js";
 import { HowItWorks, MiniGraph } from "../src/app/components/HowItWorks.js";
 import { airportState } from "./airports.js";
 import { southlakeState } from "./southlake.js";
@@ -51,7 +51,7 @@ describe("the model's rows as data", () => {
         for (const n of r.nodes) expect(nodes.some((x) => x.id === n), `${r.id}: ${n}`).toBe(true);
         expect(FLOW_BOXES.some((b) => b.id === r.box), r.id).toBe(true);
         for (const p of rowParts(r, null)) expect(parts.has(p), `${r.id}: ${p}`).toBe(true);
-        for (const p of rowParts(r, "MCTOW")) expect(parts.has(p), `${r.id}: ${p}`).toBe(true);
+        for (const p of rowParts(r, "MCTOW", "Landing 30t and over")) expect(parts.has(p), `${r.id}: ${p}`).toBe(true);
         expect(!!r.input).toBe(["volume", "opexAll", "capexAll", "wacc", "cpi", "taxRate", "share"].includes(r.id));
         for (const p of precedents(r)) {
           const at = rows.findIndex((x) => x.id === p);
@@ -64,6 +64,26 @@ describe("the model's rows as data", () => {
         }
       });
     }
+  });
+});
+
+describe("the airport follows the charge", () => {
+  it("lights only the parts a charge pays for (covers UI-FLOW-005)", () => {
+    expect(chargeParts("MCTOW", "Landing 30t and over")).toEqual(["runway", "taxiway", "apron", "tower", "aircraft"]);
+    expect(chargeParts("Movements", "Helicopter landing")).toEqual(["helipad", "aircraft"]);
+    expect(chargeParts("Passengers", "International passenger")).toContain("international");
+    expect(chargeParts("Passengers", "International passenger")).not.toContain("domestic");
+    // A landing charge's revenue required lights the airfield, not the terminal gates or the check-in desks.
+    const req = rowParts(sheetRow("req"), "MCTOW", "Landing 30t and over");
+    expect(req).toContain("runway");
+    for (const p of ["domestic", "international", "leases"] as const) expect(req).not.toContain(p);
+    expect(rowParts(sheetRow("price"), "MCTOW", "Landing 30t and over")).toEqual(chargeParts("MCTOW", "Landing 30t and over"));
+    // Tax shares nothing with the airfield, so it keeps the airport office; whole-airport inputs and pools keep theirs.
+    expect(rowParts(sheetRow("tax"), "MCTOW", "Landing 30t and over")).toEqual(["office"]);
+    expect(rowParts(sheetRow("opexAll"), "MCTOW", "Landing 30t and over")).toEqual(sheetRow("opexAll").parts);
+    expect(rowParts(sheetRow("opexShare"), "MCTOW", "Landing 30t and over")).toEqual(sheetRow("opexShare").parts);
+    // Every charge together keeps each row's own parts.
+    expect(rowParts(sheetRow("req"), null, null)).toEqual(sheetRow("req").parts);
   });
 });
 
@@ -108,6 +128,16 @@ describe("the sheet's numbers", () => {
     expect(showValue("price", new Decimal("8.2"))).toBe("$8.20");
     expect(showValue("volume", new Decimal("2123087"))).toBe("2.12m");
     expect(sheetData({}, null, null, null)).toBeNull();
+    // The asset base's total column is where the period starts and ends.
+    expect(first.totals.open!.eq(first.values.open![0]!)).toBe(true);
+    expect(first.totals.close!.eq(first.values.close![first.years.length - 1]!)).toBe(true);
+    // Units name what a volume counts; a negative after + is written as its sign.
+    expect(unitLabel(sheetRow("volume"), null)).toBe("passengers");
+    expect(unitLabel(sheetRow("volume"), "MCTOW")).toBe("tonnes");
+    expect(unitLabel(sheetRow("volume"), "Movements")).toBe("movements");
+    const sums: Record<string, string> = { opex: "12.1", bbDepreciation: "7.5", bbRevaluation: "−1.0", ret: "9.8", tax: "2.2", other: "−2.2" };
+    expect(workedSum(sheetRow("req"), (id) => sums[id]!)).toBe("12.1 + 7.5 − 1.0 + 9.8 + 2.2 − 2.2");
+    expect(workedSum(sheetRow("bbRevaluation"), () => "−1.3")).toBe("+ 1.3");
   });
 });
 
@@ -139,6 +169,14 @@ describe("the How it works page", () => {
     expect(html.indexOf('class="how-step"')).toBeGreaterThan(html.indexOf('class="how-left"'));
     expect(html.indexOf('class="how-step"')).toBeLessThan(html.indexOf("airport-map"));
     expect(html.indexOf("how-sheet")).toBeGreaterThan(html.indexOf("how-caption"));
+    // The explanation comes before the airport; the total column says what it is; the glossary folds (open off phones).
+    expect(html.indexOf("how-caption")).toBeLessThan(html.indexOf("airport-map"));
+    expect(html).toMatch(/<th>PSE\d total<\/th>/);
+    expect(html).toContain('<details class="how-gloss" open=""><summary>Words used here</summary>');
+    const css = readFileSync("src/app/styles.css", "utf8");
+    expect(css).toContain("grid-template-columns: minmax(320px, 500px) minmax(0, max-content)");
+    expect(css).toMatch(/@media \(min-width: 1600px\) \{\n {2}\.how-grid \{ grid-template-columns: minmax\(320px, 500px\) minmax\(0, max-content\) minmax\(360px, 1fr\)/);
+    expect(css).toContain("@media (max-width: 600px) { .how-table .u { display: none; }");
     // The tab sits at the right of the top bar; the old chain keeps a tab of its own beside it for now.
     const app = readFileSync("src/app/App.tsx", "utf8");
     expect(app).toContain('tab === "flow" && <HowItWorks');
@@ -171,6 +209,11 @@ describe("the mini graph under the airport", () => {
     // The check has no yearly numbers, so it keeps the chain.
     const check = data.rows.find((r) => r.id === "check")!;
     expect(renderToStaticMarkup(createElement(MiniGraph, { view: "row", setView: () => {}, row: check, data, colour: () => 0, onBox: () => {} }))).toContain("mini-chain");
+    // On a phone the chain is too small to read: the row shows by year instead, and nothing for the check.
+    const phone = renderToStaticMarkup(createElement(MiniGraph, { view: "chain", setView: () => {}, row, data, colour: () => 0, onBox: () => {}, narrow: true }));
+    expect(phone).toContain("mini-bars");
+    expect(phone).not.toContain("mini-chain");
+    expect(renderToStaticMarkup(createElement(MiniGraph, { view: "chain", setView: () => {}, row: check, data, colour: () => 0, onBox: () => {}, narrow: true }))).toBe("");
     // Picking anything switches to the row; a section heading goes back to the chain.
     const src = readFileSync("src/app/components/HowItWorks.tsx", "utf8");
     expect(src.match(/setView\("row"\)/g)!.length).toBeGreaterThanOrEqual(5);

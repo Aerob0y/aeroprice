@@ -564,8 +564,6 @@ main.how-main { max-width: none; }
 .how-step button, .how-step select, .how-go { min-height: 44px; border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 0 14px; cursor: pointer; font: inherit; font-size: 14px; color: var(--ink); }
 .how-step select { max-width: 260px; }
 .how-pick { margin: 12px 0; }
-.how-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 14px; align-items: start; }
-.how-left { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .how .panel h3 { margin: 0 0 8px; font-size: 15px; }
 .how .panel h3 .muted { font-weight: 400; font-size: 12.5px; margin-left: 6px; }
 .how-note { font-size: 12.5px; margin: 6px 0 0; }
@@ -605,7 +603,7 @@ main.how-main { max-width: none; }
 .how .pre-4 { --pre: var(--pre-4); } .how .pre-5 { --pre: var(--pre-5); } .how .pre-6 { --pre: var(--pre-6); }
 .how-formula b[class^="pre-"] { color: var(--pre); }
 .how-scroll { overflow-x: auto; }
-.how-table { border-collapse: collapse; min-width: 100%; font-variant-numeric: tabular-nums; font-size: 13px; }
+.how-table { border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 13px; }
 .how-table th, .how-table td { border: 1px solid var(--soft); padding: 4px 6px; white-space: nowrap; }
 .how-table thead th { background: var(--soft); color: var(--quiet); font-weight: 500; font-size: 12px; text-align: center; }
 .how-table thead th.lbl { text-align: left; }
@@ -622,11 +620,33 @@ main.how-main { max-width: none; }
 .how-table td.cur { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--card); font-weight: 700; }
 .how-table td.pre { box-shadow: inset 0 0 0 2px var(--pre); }
 .how-table td.ok { color: var(--accent); font-weight: 700; }
-@media (max-width: 980px) { .how-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) { .how-step { width: 100%; } .how-step select { flex: 1; min-width: 0; max-width: none; } .how-pick label { flex: 1 1 140px; } }
 /* How it works: the model runs from the top on the right (UI-FLOW-007); one mini graph under the airport (UI-FLOW-008). */
-.how-left .how-step select { flex: 1; min-width: 0; max-width: none; }
-.how-left .how-pick { margin: 0; }
+.how-grid .how-step select { flex: 1; min-width: 0; max-width: none; }
+.how-grid .how-pick { margin: 0; }
+/* The left column keeps a fixed width so the airport stays a sensible size; the model is as wide as its numbers and
+   the mini graph takes a third column when the screen has room (UI-FLOW-007). */
+.how-grid { display: grid; gap: 14px; align-items: start; grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "step" "pick" "cap" "map" "mini" "sheet"; }
+.how-step { grid-area: step; } .how-pick { grid-area: pick; } .how-caption { grid-area: cap; } .how-map { grid-area: map; }
+.how-mini { grid-area: mini; } .how-sheet { grid-area: sheet; }
+@media (min-width: 981px) {
+  .how-grid { grid-template-columns: minmax(320px, 500px) minmax(0, max-content); grid-template-rows: auto auto auto auto 1fr;
+    grid-template-areas: "step sheet" "pick sheet" "cap sheet" "map sheet" "mini sheet"; }
+}
+@media (min-width: 1600px) {
+  .how-grid { grid-template-columns: minmax(320px, 500px) minmax(0, max-content) minmax(360px, 1fr); grid-template-rows: auto auto auto 1fr;
+    grid-template-areas: "step sheet mini" "pick sheet mini" "cap sheet mini" "map sheet mini"; }
+}
+.how-caption h3 { margin-bottom: 4px !important; }
+.how-mini h3 { margin: 0 0 6px; font-size: 14px; }
+.how-gloss { margin-top: 14px; }
+/* The formula bar wraps to the sheet's width rather than widening it. */
+.how-fx { width: 0; min-width: 100%; }
+.how-gloss > summary { cursor: pointer; font-family: var(--title-font); font-weight: 600; color: var(--ink); font-size: 16px; padding: 8px 0; min-height: 44px; }
+.how-gloss .glossary h2 { display: none; }
+/* Phones: the unit column goes (the row says its unit) so more years fit beside the row names. */
+@media (max-width: 600px) { .how-table .u { display: none; } .how-table td.lbl { white-space: normal; min-width: 130px; } .how-table { font-size: 12px; } }
 .how-mini-head { display: flex; gap: 0; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; width: fit-content; max-width: 100%; }
 .how-mini-head button { min-height: 36px; padding: 0 12px; border: 0; background: var(--card); color: var(--ink-2); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .how-mini-head button + button { border-left: 1px solid var(--line); }
