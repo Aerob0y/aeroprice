@@ -22,8 +22,10 @@
  *     start of the year, where value = opening + revaluation (+ additions in the
  *     commissioning year when it is depreciated); the last year takes what is left.
  *     Method "None" or no life: not depreciated.
- *   - An asset with a disposal date leaves at the end of that year at its
- *     remaining value (shown as Disposals).
+ *   - Disposals (CALC-DISP-001): an asset's own disposal date, and each row of the optional `disposals` file
+ *     (all or a share of a line, existing or capex, in a version and year, with any sale proceeds), take the
+ *     line out at the end of that year at its opening value plus additions less that year's depreciation; the
+ *     share leaving is not revalued that year. Proceeds and the gain or loss on sale are carried on the rows.
  *   - Opening gross: the gross value in service at the start of the year: an existing
  *     asset's Cost (its opening book value if Cost is blank), capex from the year after
  *     it is commissioned, plus revaluations to date; a disposed asset leaves after its
@@ -60,6 +62,7 @@ import { ESCALATORS_DATASET, escalatorLookup, REVALUATION_ESCALATOR } from "../e
 import { parameterLookup, type Parameters } from "../parameters.js";
 import { intSetting, parseEarlier, settingAt, stringSetting } from "../settings.js";
 import { financialYearOf, fyLabel } from "../time.js";
+import { DISPOSALS, disposalRules, lineDisposals } from "../disposals.js";
 import { lineRules, REVALUATIONS, revaluationRules, ruleAt, type RevaluationRule } from "../revaluations.js";
 import { ALLOCATION } from "./allocation.js";
 import { CHARGE_VOLUMES } from "./chargeVolumes.js";
@@ -224,6 +227,8 @@ export const assetRollNode: CalcNode = {
     for (const r of rules) {
       if (r.index !== null && ruleEsc!.usesTraffic(r.index)) throw new Error(`revaluations: Index ${r.index} grows with traffic, which the asset roll-forward does not read`);
     }
+    // Disposal rules (CALC-DISP-001).
+    const disposalList = disposalRules(datasets[DISPOSALS], yem);
     for (const p of nodes[inputNodeId("parameters")]!.rows) {
       if ((String(p.Parameter).startsWith("Asset profile") || String(p.Parameter).startsWith("Asset tilt")) && (p.FY ?? ALL_YEARS) !== ALL_YEARS) {
         throw new Error(`parameters: ${String(p.Parameter)} (${String(p.Version)}, ${String(p.FY)}) must be undated; asset profile options apply to every year`);
@@ -351,6 +356,8 @@ export const assetRollNode: CalcNode = {
     }
 
     const rows: Table["rows"] = [];
+    /** What each row disposes of, by the disposals row (null: the register's Disposal date) it came from (CALC-DISP-003). */
+    const parts = new Map<Table["rows"][number], { rule: number | null; value: Decimal }[]>();
     /** Existing assets' rows by the version terms they depend on (CALC-AST-021). */
     const shared = new Map<string, Table["rows"]>();
     const revaluedClasses = [...new Set(lines.filter((l) => l.revalued).map((l) => l.assetClass))].sort();
@@ -369,6 +376,8 @@ export const assetRollNode: CalcNode = {
           revaluedClasses.map((c) => years.map((fy) => (revaluationRate(params, version, fy, c) ?? defaultRate(version, fy)).toString())),
           revaluedPools.map((p) => years.map((fy) => revaluationApplies(params, version, fy, p))),
           // The version's revaluation rules and their indices' rates (CALC-REVAL-001).
+          // The version's disposals (CALC-DISP-001).
+          ...(disposalList.length ? [disposalList.filter((r) => r.version === null || r.version === version).map((r) => [r.dimension, r.value, r.fy, r.share.toString()])] : []),
           ...(rules.length ? [rules.filter((r) => r.version === null || r.version === version).map((r) => [r.dimension, r.value, r.method, r.from, r.to, r.index, r.index === null ? null : years.map((fy) => { try { return ruleEsc!.rate(r.index!, version, Number(fy.slice(2))).toString(); } catch { return null; } })])] : []),
         ]);
       } catch {
@@ -412,6 +421,27 @@ export const assetRollNode: CalcNode = {
         if (growthOf !== null) return opts.unitsCpi ? ONE.plus(cpiOf(fy)).times(ONE.plus(growthOf(pool, fy))).minus(ONE) : growthOf(pool, fy);
         return opts.indexCpi ? cpiOf(fy) : opts.growth;
       };
+      /**
+       * A line's disposals in this version (CALC-DISP-001): the register's Disposal date (all of it, no proceeds) and
+       * each disposals row covering it, by year. Several in one year combine, each taking its share of what is left.
+       */
+      const disposalsOf = (l: Line) => {
+        const events: { fy: number; share: Decimal; rule: number | null }[] = [];
+        if (l.disposedIn !== null) events.push({ fy: l.disposedIn, share: ONE, rule: null });
+        if (disposalList.length) {
+          for (const r of lineDisposals(disposalList, version, l)) events.push({ fy: r.fy, share: r.share, rule: disposalList.indexOf(r) });
+        }
+        const byYear = new Map<number, { share: Decimal; parts: { rule: number | null; portion: Decimal }[] }>();
+        for (const e of events) {
+          const y = byYear.get(e.fy) ?? { share: ZERO, parts: [] };
+          // This event takes its share of what the earlier ones that year leave.
+          const portion = ONE.minus(y.share).times(e.share);
+          y.parts.push({ rule: e.rule, portion });
+          y.share = y.share.plus(portion);
+          byYear.set(e.fy, y);
+        }
+        return byYear;
+      };
       const roll = (l: Line) => {
         let opening = l.opening;
         // The same line under straight line, for "Carried forward".
@@ -423,50 +453,72 @@ export const assetRollNode: CalcNode = {
         const inScope = opts.profile !== "Straight" && (l.source === "Capital plan" || opts.existing);
         let gross = l.gross;
         let taxOpening = l.taxFrom === null ? l.taxOpening : ZERO;
+        // Straight-line tax depreciation runs on cost, which a part disposal reduces (CALC-DISP-001).
+        let taxCost = l.taxCost;
+        const disposalsAt = disposalsOf(l);
+        let gone = false;
         for (let fy = first; fy <= last; fy++) {
-          if (l.disposedIn !== null && fy > l.disposedIn) break;
+          if (gone) break;
           const additions = fy === l.addedIn ? l.added : ZERO;
+          // A disposal before the line is commissioned has nothing to dispose.
+          const ev = l.addedIn !== null && fy < l.addedIn ? undefined : disposalsAt.get(fy);
+          const share = ev?.share ?? ZERO;
+          const keep = ONE.minus(share);
           const rv = how(l, fy);
-          const revalued = rv ? (rv.additions ? opening.plus(additions) : opening) : ZERO;
-          const slRevalued = rv ? (rv.additions ? slOpening.plus(additions) : slOpening) : ZERO;
+          // The share that leaves is not revalued in its disposal year (CALC-DISP-001).
+          const kept = (v: Decimal) => (share.isZero() ? v : v.times(keep));
+          const revalued = kept(rv ? (rv.additions ? opening.plus(additions) : opening) : ZERO);
+          const slRevalued = kept(rv ? (rv.additions ? slOpening.plus(additions) : slOpening) : ZERO);
           const rate = rv && !(revalued.isZero() && slRevalued.isZero()) ? rv.rate() : ZERO;
           const revaluation = revalued.isZero() ? ZERO : revalued.times(rate);
           const slRevaluation = slRevalued.isZero() ? ZERO : slRevalued.times(rate);
           let depreciation = ZERO;
           let slDepreciation = ZERO;
+          // Depreciation as if nothing were revalued, for the value a disposal takes (opening less depreciation).
+          let depNoRevaluation = ZERO;
+          let slDepNoRevaluation = ZERO;
           const remainingAtStart = remaining;
           let lifeEnds = false;
           if (remaining !== null && fy >= l.lifeFrom) {
+            const rem = remaining;
             const years = fy === l.lifeFrom ? l.firstFraction : ONE;
-            lifeEnds = remaining.gt(ZERO) && remaining.lte(years);
+            lifeEnds = rem.gt(ZERO) && rem.lte(years);
             const counted = fy === l.addedIn ? additions : ZERO;
-            const value = opening.plus(revaluation).plus(counted);
-            slDepreciation = straightLine(slOpening.plus(slRevaluation).plus(counted), years, remaining);
-            const profiled = inScope && remaining.gt(ZERO) && (opts.from === null || fy >= opts.from);
-            if (!profiled || years.gte(remaining)) {
-              depreciation = straightLine(value, years, remaining);
-            } else if (opts.profile === "Tilted") {
-              depreciation = tilted(value, years, remaining, opts.growth);
-            } else {
-              const r = params.need(version, fyLabel(fy), "WACC");
-              const base = opening.plus(counted);
-              let charge: Decimal;
+            const base = opening.plus(counted);
+            slDepreciation = straightLine(slOpening.plus(slRevaluation).plus(counted), years, rem);
+            const profiled = inScope && rem.gt(ZERO) && (opts.from === null || fy >= opts.from);
+            const straight = !profiled || years.gte(rem);
+            let charge: Decimal | null = null;
+            let r = ZERO;
+            if (!straight && opts.profile !== "Tilted") {
+              r = params.need(version, fyLabel(fy), "WACC");
               if (opts.recut || fixed === null) {
-                charge = base.dividedBy(annuityFactor(remaining, years, r, (k) => step(fy + k, l.pool)));
+                charge = base.dividedBy(annuityFactor(rem, years, r, (k) => step(fy + k, l.pool)));
                 if (!opts.recut) fixed = { charge, index: ONE };
               } else {
                 fixed.index = fixed.index.times(ONE.plus(step(fy, l.pool)));
                 charge = fixed.charge.times(fixed.index);
               }
-              depreciation = value.minus(annuityClosing(base, charge, years, r));
             }
-            remaining = remaining.minus(years);
+            /** The year's depreciation of a value (opening + counted additions, plus any revaluation). */
+            const dep = (value: Decimal) => {
+              if (straight) return straightLine(value, years, rem);
+              if (opts.profile === "Tilted") return tilted(value, years, rem, opts.growth);
+              return value.minus(annuityClosing(base, charge!, years, r));
+            };
+            depreciation = dep(base.plus(revaluation));
+            if (!share.isZero()) {
+              depNoRevaluation = dep(base);
+              slDepNoRevaluation = straightLine(slOpening.plus(counted), years, rem);
+            }
+            remaining = rem.minus(years);
           }
           let closing = opening.plus(additions).plus(revaluation).minus(depreciation);
-          const disposals = fy === l.disposedIn ? closing : ZERO;
+          // What leaves: its share of opening value plus additions less depreciation (CALC-DISP-001).
+          const disposals = share.isZero() ? ZERO : opening.plus(additions).minus(depNoRevaluation).times(share);
           closing = closing.minus(disposals);
           let slClosing = slOpening.plus(additions).plus(slRevaluation).minus(slDepreciation);
-          if (fy === l.disposedIn) slClosing = ZERO;
+          if (!share.isZero()) slClosing = slClosing.minus(slOpening.plus(additions).minus(slDepNoRevaluation).times(share));
           const carried = closing.minus(slClosing);
           // Tax depreciation (CALC-AST-016): as book when the class has no tax method.
           let taxDepreciation = depreciation;
@@ -482,13 +534,14 @@ export const assetRollNode: CalcNode = {
             if (taxed && l.taxMethod !== "None" && fy >= l.lifeFrom) {
               const years = fy === l.lifeFrom ? l.firstFraction : ONE;
               const counted = fy === l.addedIn ? taxAdditions : ZERO;
-              const due = l.taxMethod === "Diminishing value" ? taxOpening.plus(counted).times(l.taxRate).times(years) : l.taxCost.times(l.taxRate).times(years);
+              const due = l.taxMethod === "Diminishing value" ? taxOpening.plus(counted).times(l.taxRate).times(years) : taxCost.times(l.taxRate).times(years);
               taxDepreciation = Decimal.min(due, base);
             }
-            taxClosing = fy === l.disposedIn ? ZERO : base.minus(taxDepreciation);
+            // The tax value of the share disposed of leaves with it, not deducted.
+            taxClosing = kept(base.minus(taxDepreciation));
           }
           if (!(opening.isZero() && additions.isZero() && closing.isZero() && disposals.isZero() && carried.isZero() && gross.isZero() && taxOpening.isZero() && taxClosing.isZero())) {
-            rows.push({
+            const row = {
               Version: version,
               FY: fyLabel(fy),
               Asset: l.asset,
@@ -511,26 +564,63 @@ export const assetRollNode: CalcNode = {
               "Remaining life": remainingAtStart === null ? null : remainingAtStart.toString(),
               "Useful life": l.usefulLife,
               "Life ends": lifeEnds ? 1 : 0,
-            });
+              "Disposal proceeds": "0",
+              "Gain on disposal": "0",
+            };
+            rows.push(row);
+            if (ev && !disposals.isZero()) parts.set(row, ev.parts.map((p) => ({ rule: p.rule, value: disposals.times(p.portion).dividedBy(share) })));
           }
           opening = closing;
           slOpening = slClosing;
-          gross = gross.plus(additions).plus(revaluation);
+          gross = kept(gross.plus(additions)).plus(revaluation);
+          if (!share.isZero()) {
+            taxCost = kept(taxCost);
+            if (fixed !== null) fixed.charge = kept(fixed.charge);
+            gone = keep.isZero();
+          }
           taxOpening = taxClosing;
         }
       };
       // Existing assets roll the same in every version with the same revaluation rates and switches and no profile
       // of their own, so their rows are worked out once and copied for the other versions (CALC-AST-021).
+      const versionStart = rows.length;
       const sig = existingSignature(version);
       const done = sig === null ? undefined : shared.get(sig);
       if (done) {
-        for (const r of done) rows.push({ ...r, Version: version });
+        for (const r of done) {
+          const copy = { ...r, Version: version };
+          rows.push(copy);
+          const p = parts.get(r);
+          if (p) parts.set(copy, p);
+        }
       } else {
         const start = rows.length;
         for (const l of lines) roll(l);
         if (sig !== null) shared.set(sig, rows.slice(start));
       }
       for (const l of mine) if (l.source !== "Existing") roll(l);
+      // Sale proceeds (CALC-DISP-003): each row's proceeds split over the lines it disposes by the value each disposes;
+      // a gain or loss only on a sale to another party.
+      if (disposalList.length) {
+        const total = new Map<number, Decimal>();
+        for (let i = versionStart; i < rows.length; i++) {
+          for (const p of parts.get(rows[i]!) ?? []) if (p.rule !== null) total.set(p.rule, (total.get(p.rule) ?? ZERO).plus(p.value));
+        }
+        for (let i = versionStart; i < rows.length; i++) {
+          const row = rows[i]!;
+          let proceeds = ZERO;
+          let gain = ZERO;
+          for (const p of parts.get(row) ?? []) {
+            const rule = p.rule === null ? null : disposalList[p.rule]!;
+            if (rule === null || rule.proceeds === null || total.get(p.rule!)!.isZero()) continue;
+            const got = rule.proceeds.times(p.value).dividedBy(total.get(p.rule!)!);
+            proceeds = proceeds.plus(got);
+            if (rule.buyer === "Other") gain = gain.plus(got.minus(p.value));
+          }
+          row["Disposal proceeds"] = proceeds.toString();
+          row["Gain on disposal"] = gain.toString();
+        }
+      }
     }
     const money = (name: string) => ({ name, role: "fact" as const, type: "decimal" as const, unit: "$000" });
     return {
@@ -558,6 +648,8 @@ export const assetRollNode: CalcNode = {
         { name: "Remaining life", role: "fact", type: "decimal", unit: "years", aggregation: { kind: "none" as const } },
         { name: "Useful life", role: "fact", type: "decimal", unit: "years", aggregation: { kind: "none" as const } },
         { name: "Life ends", role: "fact", type: "integer", unit: "assets" },
+        money("Disposal proceeds"),
+        money("Gain on disposal"),
       ],
       rows,
       hierarchies: [{ name: "Asset classes", levels: ["Class group", "Asset class"] }],
@@ -567,10 +659,11 @@ export const assetRollNode: CalcNode = {
 
 /**
  * The asset roll-forward, also reading `input:interest_rates` when that dataset is loaded (CALC-AST-020), the
- * escalators file (CALC-ESC-004) and the `revaluations` file (CALC-REVAL-001).
+ * escalators file (CALC-ESC-004), the `revaluations` file (CALC-REVAL-001) and the `disposals` file (CALC-DISP-001).
  */
-export function makeAssetRollNode(interestRates: boolean, escalators = false, revaluations = false): CalcNode {
+export function makeAssetRollNode(interestRates: boolean, escalators = false, revaluations = false, disposals = false): CalcNode {
   const extra = [...(interestRates ? [inputNodeId(INTEREST_RATES)] : []), ...(escalators ? [inputNodeId(ESCALATORS_DATASET)] : [])];
-  if (!extra.length && !revaluations) return assetRollNode;
-  return { ...assetRollNode, reads: { ...assetRollNode.reads, datasets: revaluations ? [REVALUATIONS] : [], nodes: [...assetRollNode.reads.nodes, ...extra] } };
+  if (!extra.length && !revaluations && !disposals) return assetRollNode;
+  const datasets = [...(revaluations ? [REVALUATIONS] : []), ...(disposals ? [DISPOSALS] : [])];
+  return { ...assetRollNode, reads: { ...assetRollNode.reads, datasets, nodes: [...assetRollNode.reads.nodes, ...extra] } };
 }
