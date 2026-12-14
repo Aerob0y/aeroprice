@@ -140,6 +140,33 @@ describe("average_price node", () => {
   });
 });
 
+describe("average_price on shared traffic", () => {
+  it("counts the passengers of an airfield and a terminal charge on the same traffic once (covers CALC-AVG-002)", () => {
+    const charges: Table = {
+      name: "charges",
+      columns: [],
+      rows: [
+        { Charge: "Airfield intl", Recovers: "Airfield: International", Basis: "Passengers", Market: "International" },
+        { Charge: "Terminal intl", Recovers: "Terminal: International", Basis: "Passengers", Market: "International" },
+        { Charge: "Airfield dom", Recovers: "Airfield: Domestic", Basis: "Passengers", Market: "Domestic" },
+      ],
+    };
+    const prices: Table = {
+      name: "prices",
+      columns: [],
+      rows: [
+        { Version: "V", FY: "FY1", Period: "P", Charge: "Airfield intl", Basis: "Passengers", Revenue: "30", Volume: "1000" },
+        { Version: "V", FY: "FY1", Period: "P", Charge: "Terminal intl", Basis: "Passengers", Revenue: "20", Volume: "1000" },
+        { Version: "V", FY: "FY1", Period: "P", Charge: "Airfield dom", Basis: "Passengers", Revenue: "10", Volume: "1000" },
+      ],
+    };
+    const [row] = averagePriceNode.run({ datasets: { charges }, settings: {}, nodes: { prices } }).rows;
+    // 1,000 international and 1,000 domestic passengers pay $60,000 between them: $30 each on average.
+    expect(row!.Passengers).toBe("2000");
+    expect(row!["Average price"]).toBe("30");
+  });
+});
+
 describe("required revenue view", () => {
   const priced = pricedEndPoints(result("prices"));
 
