@@ -55,6 +55,7 @@ export type ViewName =
   | "parameters"
   | "pricePath"
   | "averagePrice"
+  | "categoryPrices"
   | "capexWhatIf"
   | "capexEffect"
   | "comcomChecks"
@@ -321,6 +322,7 @@ export const TOPICS: readonly Topic[] = [
       { short: "Smoothing", question: "How are prices smoothed between periods?", chart: preset("priceSmoothing") },
       { short: "Checks", question: "Do the prices pass ComCom's checks?", chart: view("comcomChecks") },
       { short: "Disclosure", question: "What would the ComCom disclosure schedules show?", chart: view("disclosure") },
+      { short: "By category", question: "What does a passenger of each category pay in each run?", chart: view("categoryPrices") },
     ],
   },
 ];

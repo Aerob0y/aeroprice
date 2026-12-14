@@ -8,6 +8,7 @@ import { useDemand } from "../demand.js";
 import { WaccCalculator, type UseWacc } from "./WaccCalculator.js";
 import { escalatorIndexData, assetLivesData, disposalSaleData, escalatorRateData, periodRevenueData, waccByYearData } from "../../graphing/indexViews.js";
 import { Glossed } from "./Glossary.js";
+import { categoryFirstYears, categoryPriceData, periodFirstYears } from "../../graphing/categoryPrices.js";
 import { washupPaymentData, washupPeriodData, washupPriceData, washupYearData } from "../../graphing/washupViews.js";
 import type * as echarts from "echarts";
 import DecimalBase from "decimal.js";
@@ -287,6 +288,58 @@ function AveragePrice({ results, pick }: { results: Results; pick: VersionPick }
       decorate={decorate}
       note="Revenue of all passenger charges over their passengers, by year. Boxes show how prices move as each pricing period starts: the average, and the charge that moves most."
     />
+  );
+}
+
+/**
+ * Price per passenger by category across runs (GRA-CAT-001 to 003): one small panel per passenger category, a line per
+ * version, the chosen version solid with its price labelled at the start of each pricing period, then a table of each
+ * category's price in the first year of each of the chosen version's periods.
+ */
+function CategoryPrices({ results, pick }: { results: Results; pick: VersionPick }) {
+  const [runs, setRuns] = useState<"compared" | "all">("compared");
+  const all = useMemo(() => (results.prices ? distinctValues(results.prices, "Version") : []), [results.prices]);
+  const versions = useMemo(() => (runs === "all" ? [pick.version, ...all.filter((v) => v !== pick.version)] : versionFilter(pick)), [runs, all, pick]);
+  const data = useMemo(() => categoryPriceData(results.prices, results.published_charges, versions), [results.prices, results.published_charges, versions]);
+  const table = useMemo(() => categoryFirstYears(results.prices, results.published_charges, versions), [results.prices, results.published_charges, versions]);
+  const starts = useMemo(() => periodFirstYears(results.prices, pick.version), [results.prices, pick.version]);
+  const decorate = useMemo(() => withPeriodLabels(starts, dollars), [starts]);
+  const controls = (
+    <Pick label="Runs" value={runs === "all" ? "Every version" : "Chosen and compared-with"} options={["Chosen and compared-with", "Every version"]} onChange={(v) => setRuns(v === "Every version" ? "all" : "compared")} />
+  );
+  if (!data) return <ViewCard title="Price per passenger by category" controls={controls} data={null} type="line" note="Needs a charge on a passenger basis." />;
+  const money = (v: string | null) => (v === null ? "–" : `$${Number(v).toFixed(2)}`);
+  return (
+    <section className="panel view">
+      <div className="controls">{controls}</div>
+      <div className="small-charts">
+        {data.panels.map((p) => (
+          <ViewCard key={p.category} title={p.category} data={p.data} type="line" unit="$ per passenger" decorate={decorate} height={280} />
+        ))}
+      </div>
+      <p className="hint">
+        <Glossed text={data.source === "published"
+          ? "Each published charge on a passenger basis: the charges it adds (for example airfield and terminal) summed, by year. Solid: the chosen version, labelled at the start of each pricing period; dashed: the other versions."
+          : "Each passenger charge by year (no published charges add charges together). Solid: the chosen version, labelled at the start of each pricing period; dashed: the other versions."} />
+      </p>
+      {table && table.periods.length > 0 && (
+        <div className="table-wrap">
+          <table className="numbers">
+            <caption>Price per passenger in the first year of each pricing period of {pick.version}</caption>
+            <thead><tr><th>Category</th><th>Version</th>{table.periods.map((p) => <th key={p.period}>{p.period} ({p.at})</th>)}</tr></thead>
+            <tbody>
+              {table.lines.map((l) => (
+                <tr key={`${l.category}|${l.version}`}>
+                  <th scope="row">{l.category}</th>
+                  <td>{l.version}</td>
+                  {l.values.map((v, i) => <td key={table.periods[i]!.period} className="num">{money(v)}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -1835,6 +1888,7 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     }
     case "pricePath": return <PricePath {...p} />;
     case "averagePrice": return <AveragePrice {...p} />;
+    case "categoryPrices": return <CategoryPrices {...p} />;
     case "capexEffect": return <CapexEffect {...p} runMixes={runMixes} versioned={versioned} />;
     case "capexWhatIf": return <CapexWhatIf {...p} runMixes={runMixes} versioned={versioned} onSaveWhatIf={onSaveWhatIf} />;
     case "comcomChecks": return <ComcomChecks {...p} go={go} />;

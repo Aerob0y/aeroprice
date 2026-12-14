@@ -19,11 +19,12 @@ const confirmation = engine.result(CONFIRMATION);
 describe("the Checks step", () => {
   it("comes just before Disclosure in the Prices story, and the How it works Checks box opens it (covers UI-CHECKS-001)", () => {
     const steps = topic("prices").steps;
-    expect(steps[steps.length - 2]!.chart).toEqual({ kind: "view", name: "comcomChecks" });
+    const at = steps.findIndex((s) => s.chart.kind === "view" && s.chart.name === "comcomChecks");
+    expect(steps[at + 1]!.chart).toEqual({ kind: "view", name: "disclosure" });
     expect(topic("prices").datasets).toContain(COMCOM_CHECKS);
     const box = FLOW_BOXES.find((b) => b.id === "checks")!;
     expect(box.nodes).toContain(COMCOM_CHECKS);
-    expect(box.opens).toEqual(parseStoryTab(storyTab("prices", steps.length - 1)));
+    expect(box.opens).toEqual(parseStoryTab(storyTab("prices", at + 1)));
   });
 
   it("lists the confirmation then CC-01 to CC-09 per period, with a light, a reason when not aligned and a link (covers UI-CHECKS-001)", () => {

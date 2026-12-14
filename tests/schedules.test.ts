@@ -191,9 +191,9 @@ describe("ComCom disclosure schedules", () => {
 });
 
 describe("the Disclosure step", () => {
-  it("ends the Prices story and lays each schedule out by period with years in order (covers UI-SCHED-001)", () => {
+  it("ends the Prices story's chain steps (only By category follows) and lays each schedule out by period with years in order (covers UI-SCHED-001)", () => {
     const steps = topic("prices").steps;
-    expect(steps[steps.length - 1]!.chart).toEqual({ kind: "view", name: "disclosure" });
+    expect(steps[steps.length - 2]!.chart).toEqual({ kind: "view", name: "disclosure" });
     for (const node of [COMCOM_S18, COMCOM_S19, COMCOM_S20]) expect(topic("prices").datasets).toContain(node);
     const periods = scheduleFor(days.result(COMCOM_S19), "Base");
     expect(periods.map((p) => p.period)).toEqual(["PSE4"]);
