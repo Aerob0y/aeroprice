@@ -51,6 +51,7 @@ import type { CalcNode } from "../../contracts/node.js";
 import type { Table } from "../../contracts/table.js";
 import { annuityClosing, annuityFactor, poolGrowth, powQuarter, profileOptions, straightLine, tilted } from "../assetProfiles.js";
 import { Decimal } from "../decimal.js";
+import { ESCALATORS_DATASET, escalatorLookup, REVALUATION_ESCALATOR } from "../escalators.js";
 import { parameterLookup, type Parameters } from "../parameters.js";
 import { intSetting, parseEarlier, settingAt, stringSetting } from "../settings.js";
 import { financialYearOf, fyLabel } from "../time.js";
@@ -183,11 +184,11 @@ export const INTEREST_RATES = "interest_rates";
 
 export const assetRollNode: CalcNode = {
   id: ASSET_ROLL,
-  version: 14,
+  version: 15,
   reads: {
     datasets: [],
     settings: ["firstFY", "lastFY", "yearEndMonth", "firstYearDepreciation"],
-    optionalSettings: ["firstYearDepreciationEarlier"],
+    optionalSettings: ["firstYearDepreciationEarlier", REVALUATION_ESCALATOR],
     nodes: [inputNodeId("assets"), inputNodeId("asset_classes"), inputNodeId("capex"), inputNodeId("parameters"), ALLOCATION, CHARGE_VOLUMES],
   },
   run({ settings, nodes }) {
@@ -203,6 +204,12 @@ export const assetRollNode: CalcNode = {
     conventionAt(Number.MAX_SAFE_INTEGER);
     for (const t of parseEarlier(settings, "firstYearDepreciation")) conventionAt(t.to);
     const params = parameterLookup(nodes[inputNodeId("parameters")]!);
+    // Where no revaluation rate is given: CPI, or the escalator the setting names (CALC-ESC-004).
+    const revalueBy = String(settings[REVALUATION_ESCALATOR] ?? "").trim();
+    const escalators = revalueBy === "" ? null : escalatorLookup(params, nodes[inputNodeId(ESCALATORS_DATASET)], undefined);
+    // Traffic is not read here, so an escalator that grows with traffic is not one (CALC-ESC-004).
+    if (escalators) escalators.usesTraffic(revalueBy);
+    const defaultRate = (version: string, fy: string) => (escalators ? escalators.rate(revalueBy, version, Number(fy.slice(2))) : params.need(version, fy, "CPI"));
     for (const p of nodes[inputNodeId("parameters")]!.rows) {
       if (String(p.Parameter).startsWith("Asset profile") && (p.FY ?? ALL_YEARS) !== ALL_YEARS) {
         throw new Error(`parameters: ${String(p.Parameter)} (${String(p.Version)}, ${String(p.FY)}) must be undated; asset profile options apply to every year`);
@@ -343,7 +350,7 @@ export const assetRollNode: CalcNode = {
         if (opts.profile !== "Straight" && opts.existing) return null;
         const years = Array.from({ length: last - first + 1 }, (_, i) => fyLabel(first + i));
         return JSON.stringify([
-          revaluedClasses.map((c) => years.map((fy) => (revaluationRate(params, version, fy, c) ?? params.need(version, fy, "CPI")).toString())),
+          revaluedClasses.map((c) => years.map((fy) => (revaluationRate(params, version, fy, c) ?? defaultRate(version, fy)).toString())),
           revaluedPools.map((p) => years.map((fy) => revaluationApplies(params, version, fy, p))),
         ]);
       } catch {
@@ -353,7 +360,7 @@ export const assetRollNode: CalcNode = {
     for (const version of params.versions) {
       const mine = [...lines, ...[...capex.values()].filter((l) => l.version === version)];
       // CPI is needed in every year a revalued line has no rate of its own (CALC-AST-008, CALC-AST-017).
-      const rateOf = (l: Line, fy: number) => revaluationRate(params, version, fyLabel(fy), l.assetClass) ?? params.need(version, fyLabel(fy), "CPI");
+      const rateOf = (l: Line, fy: number) => revaluationRate(params, version, fyLabel(fy), l.assetClass) ?? defaultRate(version, fyLabel(fy));
       for (const l of mine) if (l.revalued) for (let fy = first; fy <= last; fy++) rateOf(l, fy);
       const revalues = (pool: string | null, fy: number) => revaluationApplies(params, version, fyLabel(fy), pool);
       const opts = profileOptions(params, version, ALL_YEARS);
@@ -505,6 +512,7 @@ export const assetRollNode: CalcNode = {
 };
 
 /** The asset roll-forward, also reading `input:interest_rates` when that dataset is loaded (CALC-AST-020). */
-export function makeAssetRollNode(interestRates: boolean): CalcNode {
-  return interestRates ? { ...assetRollNode, reads: { ...assetRollNode.reads, nodes: [...assetRollNode.reads.nodes, inputNodeId(INTEREST_RATES)] } } : assetRollNode;
+export function makeAssetRollNode(interestRates: boolean, escalators = false): CalcNode {
+  const extra = [...(interestRates ? [inputNodeId(INTEREST_RATES)] : []), ...(escalators ? [inputNodeId(ESCALATORS_DATASET)] : [])];
+  return extra.length ? { ...assetRollNode, reads: { ...assetRollNode.reads, nodes: [...assetRollNode.reads.nodes, ...extra] } } : assetRollNode;
 }

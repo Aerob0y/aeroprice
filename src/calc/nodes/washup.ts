@@ -41,6 +41,7 @@ import { intSetting, stringSetting } from "../settings.js";
 import { choiceSetting, parseTrigger, triggered } from "../washupTerms.js";
 import { financialYearOf, fyLabel } from "../time.js";
 import { addAssetTotals, ALLOCATION, allocatedId, ASSET_TOTALS, assetTotalsNode } from "./allocation.js";
+import { ESCALATORS_DATASET, REVALUATION_ESCALATOR } from "../escalators.js";
 import { ASSET_ROLL, INTEREST_RATES, makeAssetRollNode } from "./assetRoll.js";
 import { BUILDING_BLOCKS, buildingBlocks } from "./buildingBlocks.js";
 import { CHARGE_VOLUMES } from "./chargeVolumes.js";
@@ -164,10 +165,12 @@ function rolledTotals(inputs: NodeInputs, params: Table, assets: Table, capex: T
   const { settings, nodes } = inputs;
   // The interest-rate file, when the model loads one, carries work in progress as in the base (CALC-AST-020).
   const interest = nodes[inputNodeId(INTEREST_RATES)];
-  const roll = makeAssetRollNode(interest !== undefined).run({
+  // The escalators file and revaluation escalator, as in the base roll-forward (CALC-ESC-004).
+  const escalators = nodes[inputNodeId(ESCALATORS_DATASET)];
+  const roll = makeAssetRollNode(interest !== undefined, escalators !== undefined).run({
     datasets: {},
-    settings: { firstFY: settings.firstFY!, lastFY: settings.lastFY!, yearEndMonth: settings.yearEndMonth!, firstYearDepreciation: settings.firstYearDepreciation ?? "next-year", ...(settings.firstYearDepreciationEarlier !== undefined ? { firstYearDepreciationEarlier: settings.firstYearDepreciationEarlier } : {}) },
-    nodes: { [inputNodeId("assets")]: assets, [inputNodeId("asset_classes")]: nodes[inputNodeId("asset_classes")]!, [CAPEX]: capex, [PARAMS]: params, ...(interest ? { [inputNodeId(INTEREST_RATES)]: interest } : {}) },
+    settings: { firstFY: settings.firstFY!, lastFY: settings.lastFY!, yearEndMonth: settings.yearEndMonth!, firstYearDepreciation: settings.firstYearDepreciation ?? "next-year", ...(settings.firstYearDepreciationEarlier !== undefined ? { firstYearDepreciationEarlier: settings.firstYearDepreciationEarlier } : {}), ...(settings[REVALUATION_ESCALATOR] !== undefined ? { [REVALUATION_ESCALATOR]: settings[REVALUATION_ESCALATOR] } : {}) },
+    nodes: { [inputNodeId("assets")]: assets, [inputNodeId("asset_classes")]: nodes[inputNodeId("asset_classes")]!, [CAPEX]: capex, [PARAMS]: params, ...(interest ? { [inputNodeId(INTEREST_RATES)]: interest } : {}), ...(escalators ? { [inputNodeId(ESCALATORS_DATASET)]: escalators } : {}) },
   });
   return assetTotalsNode(ASSET_ROLL).run({ datasets: {}, settings: {}, nodes: { [ASSET_ROLL]: roll, [ALLOCATION]: nodes[ALLOCATION]! } });
 }
@@ -337,14 +340,14 @@ export function washUp(inputs: NodeInputs, pairs: readonly (readonly [string, st
 }
 
 /** The wash-up node: every priced version against its comparison base. With `pastPrices` the re-runs keep the base's locked years. */
-export function makeWashupNode(pastPrices: boolean, otherRevenue = false, interestRates = false): CalcNode {
+export function makeWashupNode(pastPrices: boolean, otherRevenue = false, interestRates = false, escalators = false): CalcNode {
   return {
     id: WASHUP,
-    version: 7,
+    version: 8,
     reads: {
       datasets: ["charges", "versions"],
       settings: ["firstFY", "lastFY", "priceEscalation", "firstYearDepreciation", ...TIMING_SETTINGS, ...WASHUP_SETTINGS],
-      optionalSettings: [...TIMING_EARLIER, "firstYearDepreciationEarlier", ...WASHUP_AMOUNT_SETTINGS],
+      optionalSettings: [...TIMING_EARLIER, "firstYearDepreciationEarlier", ...WASHUP_AMOUNT_SETTINGS, REVALUATION_ESCALATOR],
       nodes: [
         inputNodeId("assets"),
         inputNodeId("asset_classes"),
@@ -359,6 +362,7 @@ export function makeWashupNode(pastPrices: boolean, otherRevenue = false, intere
         ...(pastPrices ? [inputNodeId(PAST_PRICES)] : []),
         ...(otherRevenue ? [allocatedId("other_revenue")] : []),
         ...(interestRates ? [inputNodeId(INTEREST_RATES)] : []),
+        ...(escalators ? [inputNodeId(ESCALATORS_DATASET)] : []),
       ],
     },
     run(inputs) {

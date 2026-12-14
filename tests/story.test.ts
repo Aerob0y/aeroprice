@@ -54,7 +54,7 @@ describe("Pricing tab", () => {
   it("gathers the levers in order, each on no other tab (covers UI-NAV-002)", () => {
     const pricing = topic("pricing");
     expect(pricing.steps.map((s) => s.short)).toEqual(["Settings", "Pricing periods", "WACC", "What-if a setting"]);
-    expect(pricing.datasets).toEqual(["periods", "input:parameters"]);
+    expect(pricing.datasets).toEqual(["periods", "input:parameters", "escalator_rates"]);
     const key = (s: StoryStep) => JSON.stringify(s.chart);
     const levers = new Set(pricing.steps.map(key));
     for (const t of TOPICS) if (t.id !== "pricing") for (const s of t.steps) expect(levers.has(key(s))).toBe(false);
