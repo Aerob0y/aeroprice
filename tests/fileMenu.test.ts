@@ -1,4 +1,5 @@
 /** The landing page and the File menu: what they offer and when the app opens on the landing page. */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { dataMenuItems, showsDataMenu, LANDING_DEMOS, LANDING_EXAMPLES, ABOUT_STEPS, ABOUT_PRINCIPLES, landingOffer, openingTab, opensOnLanding, statusLine } from "../src/app/fileMenu.js";
 import { BUNDLED_AIRPORTS } from "../src/app/southlake.js";
@@ -83,5 +84,12 @@ describe("one top bar and a status bar at the foot (covers UI-HEAD-001)", () => 
     expect(statusLine(false, undefined)).toBe("");
     expect(statusLine(false, 412.4)).toBe("Up to date · 412 ms");
     expect(statusLine(false, 80741)).toBe("Up to date · 80.7 s");
+  });
+  it("has How it works at the right and no Present or Undo button on the bar", () => {
+    const app = readFileSync("src/app/App.tsx", "utf8");
+    const bar = app.slice(app.indexOf('<header className="topbar">'), app.indexOf("</header>"));
+    expect(bar.indexOf(">How it works</button>")).toBeGreaterThan(bar.indexOf("</nav>}"));
+    expect(bar).not.toContain(">Present</button>");
+    expect(bar).not.toContain(">Undo</button>");
   });
 });
