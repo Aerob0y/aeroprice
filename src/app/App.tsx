@@ -759,6 +759,8 @@ function SettingsTab(props: { state: AppState; apply: (e: Edit) => void }) {
       {pick("priceEscalation", "Prices move each year by", [["CPI", "CPI"], ["Flat", "Flat (no change)"]])}
       {pick("firstYearDepreciation", "Capex starts depreciating", [["next-year", "The year after commissioning"], ["half-year", "Half a year in the commissioning year"], ["full-year", "A full year in the commissioning year"]])}
       {earlier("firstYearDepreciation", "full-year to FY2027")}
+      {pick("assetGrowthBasis", "Asset growth charges follow", [["opening", "Opening gross asset value"], ["closing", "Closing gross asset value"]])}
+      {earlier("assetGrowthBasis", "closing to FY2026")}
       {num("washupThreshold", "Wash-up: smallest project washed up ($000)", 0, 1e9)}
       {num("washupMinimumMove", "Wash-up: smallest move in commissioning (years)", 1, 50)}
       <label title="For replicating an earlier model's past figures. Forecast volumes should stay whole.">

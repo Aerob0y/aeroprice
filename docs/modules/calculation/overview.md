@@ -78,7 +78,8 @@ Where past practice differed from what is done now, a setting can carry an earli
 same name plus `Earlier`, e.g. `cashFlowTiming` "days" with `cashFlowTimingEarlier` "mid-year to FY2032". A
 pricing period is priced on the timing in force in its first year, and capex depreciates under the first-year
 convention in force in its commissioning year (CALC-SPLIT). Splittable now: `cashFlowTiming`,
-`revenueDaysBeforeYearEnd`, `expenditureDaysBeforeYearEnd`, `firstYearDepreciation`. Revaluation rates, revaluation
+`revenueDaysBeforeYearEnd`, `expenditureDaysBeforeYearEnd`, `firstYearDepreciation`, `assetGrowthBasis` (whether an
+Asset growth charge follows the opening or closing gross value, CALC-PRC-015). Revaluation rates, revaluation
 switches and the asset profile's start year already change by year through dated parameters. `comcom_checks` shows
 each period's treatment and the setting it came from, so the change is visible beside the ComCom default.
 
