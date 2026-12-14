@@ -86,6 +86,30 @@ export const TestProject = z
   .strict();
 export type TestProject = z.infer<typeof TestProject>;
 
+/**
+ * The parts of the model an isolate can narrow (CALC-ISO-001): four inputs whose rows are kept or dropped, and two
+ * building blocks that are kept or dropped per asset line.
+ */
+export const ISOLATE_PARTS = ["opex", "capex", "assets", "other_revenue", "depreciation", "revaluation"] as const;
+export type IsolatePart = (typeof ISOLATE_PARTS)[number];
+
+/**
+ * One part's rule: `include` keeps only what a pick matches, `exclude` drops what a pick matches. A pick names one or
+ * more columns and their values (e.g. `{ "Class group": "Land" }` or `{ "Class group": "Land", "Asset class": "Land",
+ * "Asset ID": "RA0001" }`); a row matches a pick when every column named holds that value.
+ */
+export const IsolateRule = z
+  .object({
+    mode: z.enum(["include", "exclude"]),
+    picks: z.array(z.record(z.string().min(1), z.string())),
+  })
+  .strict();
+export type IsolateRule = z.infer<typeof IsolateRule>;
+
+/** An isolate: a rule for each part narrowed; a part not named is left whole. */
+export const Isolate = z.object(Object.fromEntries(ISOLATE_PARTS.map((p) => [p, IsolateRule.optional()])) as Record<IsolatePart, z.ZodOptional<typeof IsolateRule>>).strict();
+export type Isolate = { [P in IsolatePart]?: IsolateRule | undefined };
+
 export const RunMix = z.object({
   /** The version every dataset comes from unless `from` names it. */
   base: z.string().min(1),
@@ -116,6 +140,8 @@ export const RunMix = z.object({
   growth: z.array(TrafficGrowth).optional(),
   /** Test projects added to the mixed state's capex (CALC-SANDBOX-002), after the capex edits. */
   testProjects: z.array(TestProject).optional(),
+  /** Opex, capex, assets and other revenue narrowed, and depreciation and revaluation kept per line (CALC-ISO-001, 002). */
+  isolate: Isolate.optional(),
 });
 export type RunMix = z.input<typeof RunMix>;
 
@@ -136,7 +162,8 @@ export function mixLabel(mix: RunMix): string {
   const capex = (m.capex ?? []).map(capexEditLabel);
   const growth = (m.growth ?? []).map((g) => `${g.measure} FY${g.fy} ${g.rate.startsWith("-") ? "" : "+"}${g.rate}`);
   const tests = (m.testProjects ?? []).map((t) => `test ${t.project}`);
-  return [m.base, ...swaps, ...pricing, ...shifts, ...capex, ...growth, ...tests, ...sw].join(" + ");
+  const isolate = ISOLATE_PARTS.filter((p) => m.isolate?.[p]).map((p) => `${p} ${m.isolate![p]!.mode} ${m.isolate![p]!.picks.length}`);
+  return [m.base, ...swaps, ...pricing, ...shifts, ...capex, ...growth, ...tests, ...isolate, ...sw].join(" + ");
 }
 
 /**
