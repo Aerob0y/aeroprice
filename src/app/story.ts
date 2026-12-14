@@ -178,7 +178,7 @@ export const TOPICS: readonly Topic[] = [
     // The levers (UI-NAV-002): the settings the airport chooses, gathered between the inputs and the results.
     id: "pricing",
     name: "Pricing",
-    datasets: ["periods", "input:parameters"],
+    datasets: ["periods", "input:parameters", "escalator_rates"],
     steps: [
       { short: "Settings", question: "What has this pricing set each lever to?", chart: view("pricingSettings") },
       { short: "Pricing periods", question: "What are the pricing periods?", chart: view("pricingPeriods") },

@@ -18,6 +18,7 @@
 import type { CalcNode } from "../../contracts/node.js";
 import type { Table } from "../../contracts/table.js";
 import { Decimal } from "../decimal.js";
+import { DEFAULT_OPEX_ESCALATOR, ESCALATORS_DATASET, escalatorLookup, OPEX_ESCALATOR } from "../escalators.js";
 import { parameterLookup } from "../parameters.js";
 import { fyLabel } from "../time.js";
 import { sumByKey } from "../versions.js";
@@ -25,13 +26,13 @@ import { ALL_YEARS, inputNodeId } from "./inputs.js";
 
 export const OPEX_FORECAST = "opex_forecast";
 export const OPEX_METHODS = ["pax_cpi", "cpi", "flat", "manual"] as const;
-export type OpexMethod = (typeof OPEX_METHODS)[number];
-const ONE = new Decimal(1);
+/** `manual`, or an escalator's name (the older methods pax_cpi, cpi and flat are escalators too). */
+export type OpexMethod = string;
 
 const text = (v: unknown) => (v === null || v === undefined ? "" : String(v).trim());
 const fyNum = (fy: unknown) => Number(String(fy).slice(2));
 
-/** Each pool's forecast start year (null: after the input years) and method, from the `opex_forecast` dataset. */
+/** Each pool's forecast start year (null: after the input years) and method ("" when blank), from the `opex_forecast` dataset. */
 export function opexMethods(table: Table | undefined): Map<string, { from: number | null; method: OpexMethod }> {
   const out = new Map<string, { from: number | null; method: OpexMethod }>();
   for (const r of table?.rows ?? []) {
@@ -41,43 +42,57 @@ export function opexMethods(table: Table | undefined): Map<string, { from: numbe
     const from = text(r.From);
     const m = /^(?:FY)?(\d{4})$/.exec(from);
     if (from !== "" && !m) throw new Error(`opex_forecast: pool ${pool} From "${from}" should look like FY2033`);
-    const method = (text(r.Method) || "pax_cpi") as OpexMethod;
-    if (!OPEX_METHODS.includes(method)) throw new Error(`opex_forecast: pool ${pool} Method must be one of ${OPEX_METHODS.join(", ")}, got "${method}"`);
-    out.set(pool, { from: m ? Number(m[1]) : null, method });
+    // A Method is checked as an escalator when the forecast runs (CALC-ESC-001); blank follows the opexEscalator setting.
+    out.set(pool, { from: m ? Number(m[1]) : null, method: text(r.Method) });
   }
   return out;
 }
 
-/** The opex forecast node; it reads the `opex_forecast` dataset only when that is loaded. */
-export function opexForecastNode(withMethods: boolean): CalcNode {
+/**
+ * The opex forecast node; it reads the `opex_forecast` dataset only when that is loaded, and the escalators file's
+ * node only when `withEscalators`.
+ */
+export function opexForecastNode(withMethods: boolean, withEscalators = false): CalcNode {
   return {
     id: OPEX_FORECAST,
-    version: 1,
+    version: 2,
     reads: {
       datasets: withMethods ? ["opex_forecast"] : [],
       settings: [],
-      nodes: [inputNodeId("opex"), inputNodeId("traffic"), inputNodeId("parameters"), "timegrid"],
+      optionalSettings: [OPEX_ESCALATOR],
+      nodes: [inputNodeId("opex"), inputNodeId("traffic"), inputNodeId("parameters"), "timegrid", ...(withEscalators ? [inputNodeId(ESCALATORS_DATASET)] : [])],
     },
-    run({ datasets, nodes }) {
+    run({ datasets, settings, nodes }) {
       const opex = nodes[inputNodeId("opex")]!;
       const params = parameterLookup(nodes[inputNodeId("parameters")]!);
+      const escalators = escalatorLookup(params, withEscalators ? nodes[inputNodeId(ESCALATORS_DATASET)] : undefined, nodes[inputNodeId("traffic")]!);
+      const fallback = text(settings[OPEX_ESCALATOR]) || DEFAULT_OPEX_ESCALATOR;
       const methods = opexMethods(datasets.opex_forecast);
+      const methodOf = (pool: string) => methods.get(pool)?.method || fallback;
+      // Every pool's method must be manual or a known escalator, even one with no line to forecast.
+      for (const pool of methods.keys()) {
+        const m = methodOf(pool);
+        if (m !== "manual") {
+          try {
+            escalators.usesTraffic(m);
+          } catch (e) {
+            throw new Error(`opex_forecast: pool ${pool} Method must be manual or an escalator: ${(e as Error).message}`);
+          }
+        }
+      }
+      if (fallback !== "manual") escalators.usesTraffic(fallback);
       const lastFY = Math.max(...nodes.timegrid!.rows.map((r) => fyNum(r.fy)));
       const facts = opex.columns.filter((c) => c.role === "fact").map((c) => c.name);
       const lineCols = opex.columns.filter((c) => c.role !== "fact" && c.name !== "FY" && c.name !== "Version").map((c) => c.name);
       const pools = new Set(opex.rows.map((r) => text(r.Pool)));
       for (const pool of methods.keys()) if (!pools.has(pool)) throw new Error(`opex_forecast: pool ${pool} has no opex`);
 
-      const passengers = new Map<string, Decimal>();
-      for (const r of nodes[inputNodeId("traffic")]!.rows) {
-        const k = JSON.stringify([r.Version ?? null, r.FY]);
-        passengers.set(k, (passengers.get(k) ?? new Decimal(0)).plus(String(r.Passengers ?? 0)));
-      }
-      const growth = (version: string, fy: number, pool: string) => {
-        const now = passengers.get(JSON.stringify([version, fyLabel(fy)]));
-        const before = passengers.get(JSON.stringify([version, fyLabel(fy - 1)]));
-        if (!now || !before || before.isZero()) throw new Error(`opex_forecast: pool ${pool} grows with passengers, but ${version} has no passengers in ${now ? fyLabel(fy - 1) : fyLabel(fy)}`);
-        return now.dividedBy(before);
+      const growth = (method: string, version: string, fy: number, pool: string) => {
+        try {
+          return escalators.factor(method, version, fy);
+        } catch (e) {
+          throw new Error(`opex_forecast: pool ${pool} grows with ${method}, but ${(e as Error).message}`);
+        }
       };
 
       const added: Table["rows"] = [];
@@ -93,13 +108,13 @@ export function opexForecastNode(withMethods: boolean): CalcNode {
         for (const k of [...lines.keys()].sort()) {
           const byYear = lines.get(k)!;
           const pool = text([...byYear.values()][0]!.Pool);
-          const { from, method } = methods.get(pool) ?? { from: null, method: "pax_cpi" as const };
+          const from = methods.get(pool)?.from ?? null;
+          const method = methodOf(pool);
           if (method === "manual") continue;
           for (let fy = from ?? lastInput + 1; fy <= lastFY; fy++) {
             const prev = byYear.get(fy - 1);
             if (byYear.has(fy) || !prev) continue;
-            const cpi = method === "flat" ? ONE : ONE.plus(params.need(version, fyLabel(fy), "CPI"));
-            const factor = method === "pax_cpi" ? cpi.times(growth(version, fy, pool)) : cpi;
+            const factor = growth(method, version, fy, pool);
             const row: Table["rows"][number] = { ...prev, FY: fyLabel(fy) };
             for (const f of facts) row[f] = prev[f] === null || prev[f] === undefined ? null : new Decimal(String(prev[f])).times(factor).toString();
             byYear.set(fy, row);

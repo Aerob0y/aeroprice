@@ -310,6 +310,37 @@ Choices made (for Michael to confirm):
   traffic forecast), rather than assuming zero growth.
 - "Stops" means no row at all at or after the last priced year; a row of zero still counts as present.
 
+## Escalators: growing and extending forecasts
+
+An escalator is a named index a forecast grows by (CALC-ESC-001, `src/calc/escalators.ts`). Built in: `Flat`, a
+rate such as `2%`, `CPI`, and every traffic fact (`Passengers`, `Movements`, `MCTOW`), optionally narrowed to the
+traffic rows with a value in any column (`Passengers: International`). Parts joined by " x " compound, so
+`Passengers x CPI` is the old `pax_cpi`. An optional `escalators` file (Escalator, Date, Rate, optionally Version) adds
+named rate series such as floorspace or a construction cost index; a dated rate wins, then the undated one, then the
+last dated rate is held, as for CPI (CALC-ESC-002).
+
+Where escalators are used, each off (as before) unless set:
+
+| Where | Setting or file | Blank means |
+| --- | --- | --- |
+| Opex pool growth after its input years | `opex_forecast` Method, or setting `opexEscalator` for pools not listed | `Passengers x CPI` |
+| Traffic past its last year, to `lastFY` | setting `extendTraffic` | not extended |
+| Other revenue past its last year, to `lastFY` | setting `extendOtherRevenue` | not extended |
+| Revaluation where no `Revaluation rate` is given | setting `revaluationEscalator` | CPI |
+
+Traffic is extended inside `input:traffic` itself (CALC-EXT-001), so charge volumes, the opex forecast, other revenue
+and every chart see the extended years; each line grows from its last year and is rounded to whole numbers each year.
+Traffic cannot be extended by a traffic escalator (CALC-EXT-002). `escalator_rates` (CALC-ESC-005) lists each
+escalator's rate by version and year for the Pricing tab's Settings page. The horizon warnings now cover traffic and
+name the setting that extends the input (CALC-HOR-003).
+
+Choices made (for Michael to confirm):
+
+- Settings are model-wide, not per version: every priced version is extended the same way.
+- Only priced versions (with a WACC) are extended, as for the opex forecast.
+- Revaluation cannot follow a traffic escalator (the roll-forward does not read traffic).
+- Capex and parameters are not extended: CPI already holds its last rate, and capex past the plan stays zero.
+
 ## Other revenue
 
 Some regulated revenue is not from a priced charge: airline leases and agency rental in the terminal, GA parking and

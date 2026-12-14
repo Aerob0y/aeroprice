@@ -1,6 +1,7 @@
 /** Every calculation node the engine knows about. */
 import type { CalcNode } from "../contracts/node.js";
 import type { Table } from "../contracts/table.js";
+import { ESCALATORS_DATASET } from "./escalators.js";
 import { AIRLINE, airlineChargesNode } from "./nodes/airlineCharges.js";
 import { allocatedId, allocatedNode, allocationNode, ASSET_TOTALS, assetTotalsNode } from "./nodes/allocation.js";
 import { ASSET_ROLL, INTEREST_RATES, makeAssetRollNode } from "./nodes/assetRoll.js";
@@ -13,6 +14,8 @@ import { comcomS19Node, comcomS20Node, makeComcomS18Node } from "./nodes/comcomS
 import { comparisonNode } from "./nodes/comparison.js";
 import { confirmationNode } from "./nodes/confirmation.js";
 import { cpiIndexNode } from "./nodes/cpiIndex.js";
+import { escalatorRatesNode } from "./nodes/escalatorRates.js";
+import { EXTEND_SETTINGS, extendedInputNode } from "./nodes/extend.js";
 import { horizonChecksNode } from "./nodes/horizonChecks.js";
 import { inputNodeId, inputNodes } from "./nodes/inputs.js";
 import { opexPerPassengerNode, opexShareNode } from "./nodes/opexMeasures.js";
@@ -53,11 +56,28 @@ export const ON_DEMAND_NODES: readonly string[] = [allocatedId(ASSET_ROLL)];
 export const SENT_ON_DEMAND: Readonly<Record<string, string>> = { [allocatedId(ASSET_ROLL)]: ASSET_TOTALS, [ASSET_ROLL]: ASSET_TOTALS };
 
 export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[] {
-  const nodes: CalcNode[] = [timegrid, ...inputNodes(datasets)];
+  const withParameters = has(datasets.parameters, "Parameter", "Value");
+  const inputs = inputNodes(datasets);
+  // The escalators file (CALC-ESC-002), read where an escalator may name one of its series.
+  const escalators = has(datasets[ESCALATORS_DATASET], "Escalator", "Rate") && inputs.some((n) => n.id === inputNodeId(ESCALATORS_DATASET));
+  const withTraffic = inputs.some((n) => n.id === inputNodeId("traffic"));
+  // Traffic and other revenue can be extended past their last year by an escalator (CALC-EXT-001).
+  const nodes: CalcNode[] = [
+    timegrid,
+    ...inputs.map((n) => {
+      const name = n.id.slice("input:".length);
+      return withParameters && name in EXTEND_SETTINGS && datasets[name]!.columns.some((c) => c.role === "date") ? extendedInputNode(name, "versions" in datasets, withTraffic, escalators) : n;
+    }),
+  ];
   // Opex is forecast after its input years when parameters (CPI, priced versions) and passenger traffic are loaded.
-  const forecast = has(datasets.opex, "Amount", "Pool") && datasets.opex!.columns.some((c) => c.role === "date") && has(datasets.parameters, "Parameter", "Value") && !!datasets.traffic?.columns.some((c) => c.name === "Passengers" && c.role === "fact");
-  if (forecast) nodes.push(opexForecastNode(has(datasets.opex_forecast, "Pool")));
+  const opexDated = has(datasets.opex, "Amount", "Pool") && datasets.opex!.columns.some((c) => c.role === "date");
+  const forecast = opexDated && withParameters && !!datasets.traffic?.columns.some((c) => c.name === "Passengers" && c.role === "fact");
+  if (forecast) nodes.push(opexForecastNode(has(datasets.opex_forecast, "Pool"), escalators));
   const opexSource = forecast ? OPEX_FORECAST : inputNodeId("opex");
+  // Every escalator's rate by year, for the Pricing tab's Settings page (CALC-ESC-005).
+  if (withParameters && inputs.some((n) => n.id === inputNodeId("parameters"))) nodes.push(escalatorRatesNode(withTraffic, escalators, has(datasets.opex_forecast, "Pool")));
+  // Why opex is not forecast, for the horizon warning (CALC-HOR-003).
+  const notForecast = forecast ? "" : !opexDated ? "opex has no date column, so it is not forecast" : "opex is not forecast after its input years because traffic has no Passengers column";
   if (has(datasets.allocators, "From", "To", "Share")) {
     nodes.push(allocationNode);
     for (const name of Object.keys(datasets).sort()) {
@@ -76,11 +96,11 @@ export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[
     const otherRevenue = nodes.some((n) => n.id === allocatedId("other_revenue"));
     // Capitalised interest: an interest_rates dataset with a Rate column replaces the WACC for work in progress (CALC-AST-020).
     const interest = has(datasets[INTEREST_RATES], "Rate") && nodes.some((n) => n.id === inputNodeId(INTEREST_RATES));
-    nodes.push(makeAssetRollNode(interest), { ...allocatedNode(ASSET_ROLL, ASSET_ROLL), onDemand: true }, assetTotalsNode(ASSET_ROLL), buildingBlocks(otherRevenue));
+    nodes.push(makeAssetRollNode(interest, escalators), { ...allocatedNode(ASSET_ROLL, ASSET_ROLL), onDemand: true }, assetTotalsNode(ASSET_ROLL), buildingBlocks(otherRevenue));
     // Locked years: when a past_prices dataset (with a Charge and its facts) is loaded, prices also read it.
     const past = has(datasets[PAST_PRICES], "Charge") && nodes.some((n) => n.id === inputNodeId(PAST_PRICES));
     if (charges) {
-      nodes.push(periodsNode, makePricesNode(past), horizonChecksNode(opexSource));
+      nodes.push(periodsNode, makePricesNode(past), horizonChecksNode(opexSource, notForecast, withTraffic));
       if (has(datasets.published_charges, "Published charge", "Charge")) nodes.push(publishedChargesNode);
       nodes.push(priceBuildUpNode, confirmationNode, comcomChecksNode);
       // ComCom disclosure schedules S18 to S20 (#4); S18(xi) names capex projects when capex is allocated.
@@ -98,7 +118,7 @@ export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[
       nodes.push(makePricePathNode({ paths: loaded(PRICE_PATHS, "Target"), agreed: loaded(AGREED_PRICES, "Charge") }));
       // Residual RAB: one long path over every pricing period and the asset base it leaves.
       nodes.push(residualRabNode);
-      if (has(datasets.versions, "Version", "Parent")) nodes.push(comparisonNode, makeWashupNode(past, otherRevenue, interest), makeVolumeWashupNode(past));
+      if (has(datasets.versions, "Version", "Parent")) nodes.push(comparisonNode, makeWashupNode(past, otherRevenue, interest, escalators), makeVolumeWashupNode(past));
     }
   }
   return nodes;

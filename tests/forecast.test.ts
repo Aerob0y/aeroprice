@@ -74,7 +74,7 @@ describe("opex forecast on Southlake", () => {
       t.datasets.opex_forecast = { ...t.datasets.opex_forecast!, rows };
       return String(run(t).report.errors[OPEX_FORECAST] ?? "");
     };
-    expect(bad([{ Pool: "Airfield", From: "", Method: "growth" }])).toMatch(/Method must be one of pax_cpi, cpi, flat, manual/);
+    expect(bad([{ Pool: "Airfield", From: "", Method: "growth" }])).toMatch(/Method must be manual or an escalator: "growth" is not an escalator/);
     expect(bad([{ Pool: "Airfield", From: "2031/32", Method: "cpi" }])).toMatch(/From "2031\/32" should look like FY2033/);
     expect(bad([{ Pool: "Runway", From: "", Method: "cpi" }])).toMatch(/pool Runway has no opex/);
     expect(bad([{ Pool: "Airfield", From: "", Method: "cpi" }, { Pool: "Airfield", From: "", Method: "flat" }])).toMatch(/listed twice/);
@@ -111,7 +111,7 @@ describe("horizon warnings", () => {
   it("warns when the asset roll-forward or opex of a priced version stops before the last priced year (covers CALC-HOR-001)", () => {
     // Opex: manual everywhere from FY2031 leaves Base with no opex after FY2030.
     const { report } = run(forecastState({ Airfield: "manual", "Terminal Services": "manual", Floorplate: "manual", Corporate: "manual", Commercial: "manual" }));
-    expect(report.warnings[HORIZON_CHECKS]).toContain("The opex for Base stops in FY2030, before the last priced year FY2032");
+    expect(report.warnings[HORIZON_CHECKS]).toContain("The opex for Base stops in FY2030, before the last priced year FY2032. Grow its pools with an escalator in the opex forecast file, or set Settings > Opex pools not listed grow with");
     // Assets: a roll-forward that ends in FY2028 (checked on the node directly).
     const t = (name: string, rows: Table["rows"]): Table => ({ name, columns: Object.keys(rows[0] ?? { Version: null }).map((n) => ({ name: n, role: "dimension" as const, type: "string" as const })), rows });
     const out = horizonChecksNode(OPEX_FORECAST).run({
