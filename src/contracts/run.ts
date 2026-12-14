@@ -124,16 +124,24 @@ export const RunMix = z.object({
   /**
    * Sensitivity shifts on the mixed state, as exact decimal strings: `wacc` and `cpi` are added to every WACC and CPI
    * parameter row (0.01 is one percentage point), `traffic` scales every traffic volume by (1 + traffic), so -0.1 is
-   * 10% less traffic. Absent means unchanged.
+   * 10% less traffic. `opex` and `capex` scale every opex and capex Amount by (1 + shift) the same way (CALC-VER-014).
+   * Absent means unchanged.
    */
   shift: z
     .object({
       wacc: z.string().regex(DECIMAL).optional(),
       cpi: z.string().regex(DECIMAL).optional(),
       traffic: z.string().regex(DECIMAL).optional(),
+      opex: z.string().regex(DECIMAL).optional(),
+      capex: z.string().regex(DECIMAL).optional(),
     })
     .strict()
     .optional(),
+  /**
+   * Input versions the model is not priced with (CALC-VER-013): each named dataset's rows replace the mixed state's,
+   * already resolved, e.g. a traffic version that no pricing uses. Applied before any shift.
+   */
+  tables: z.record(z.string().min(1), z.object({ version: z.string().min(1), rows: z.array(z.record(z.string(), z.union([z.string(), z.number(), z.null()]))) }).strict()).optional(),
   /** Capex what-if edits on the mixed state (CALC-WHATIF-001); absent or empty means the capex is unchanged. */
   capex: z.array(CapexEdit).optional(),
   /** What-if traffic growth rates on the mixed state (CALC-SANDBOX-001), after any shift. */
@@ -158,12 +166,13 @@ export function mixLabel(mix: RunMix): string {
     .map((d) => `${d} from ${m.from[d]}`);
   const pricing = Object.keys(m.pricing ?? {}).sort().map((key) => `${key}=${String(m.pricing![key as keyof typeof m.pricing])}`);
   const sw = m.switch ? [m.switch.from ? `${m.switch.names.join(", ")} from ${m.switch.from}` : "", ...Object.keys(m.switch.values).sort().map((k) => `${k} ${m.switch!.values[k]!}`)].filter(Boolean) : [];
-  const shifts = (["wacc", "cpi", "traffic"] as const).filter((k) => m.shift?.[k] !== undefined).map((k) => `${k} ${m.shift![k]!.startsWith("-") ? "" : "+"}${m.shift![k]!}`);
+  const tables = Object.keys(m.tables ?? {}).sort().map((d) => `${d} from ${m.tables![d]!.version}`);
+  const shifts = (["wacc", "cpi", "traffic", "opex", "capex"] as const).filter((k) => m.shift?.[k] !== undefined).map((k) => `${k} ${m.shift![k]!.startsWith("-") ? "" : "+"}${m.shift![k]!}`);
   const capex = (m.capex ?? []).map(capexEditLabel);
   const growth = (m.growth ?? []).map((g) => `${g.measure} FY${g.fy} ${g.rate.startsWith("-") ? "" : "+"}${g.rate}`);
   const tests = (m.testProjects ?? []).map((t) => `test ${t.project}`);
   const isolate = ISOLATE_PARTS.filter((p) => m.isolate?.[p]).map((p) => `${p} ${m.isolate![p]!.mode} ${m.isolate![p]!.picks.length}`);
-  return [m.base, ...swaps, ...pricing, ...shifts, ...capex, ...growth, ...tests, ...isolate, ...sw].join(" + ");
+  return [m.base, ...swaps, ...tables, ...pricing, ...shifts, ...capex, ...growth, ...tests, ...isolate, ...sw].join(" + ");
 }
 
 /**
