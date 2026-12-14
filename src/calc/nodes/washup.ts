@@ -43,6 +43,7 @@ import { financialYearOf, fyLabel } from "../time.js";
 import { addAssetTotals, ALLOCATION, allocatedId, ASSET_TOTALS, assetTotalsNode } from "./allocation.js";
 import { ESCALATORS_DATASET, REVALUATION_ESCALATOR } from "../escalators.js";
 import { REVALUATIONS } from "../revaluations.js";
+import { DISPOSALS } from "../disposals.js";
 import { ASSET_ROLL, INTEREST_RATES, makeAssetRollNode } from "./assetRoll.js";
 import { BUILDING_BLOCKS, buildingBlocks } from "./buildingBlocks.js";
 import { CHARGE_VOLUMES } from "./chargeVolumes.js";
@@ -170,8 +171,10 @@ function rolledTotals(inputs: NodeInputs, params: Table, assets: Table, capex: T
   const escalators = nodes[inputNodeId(ESCALATORS_DATASET)];
   // The revaluation rules, as in the base roll-forward (CALC-REVAL-001).
   const revaluations = inputs.datasets[REVALUATIONS];
-  const roll = makeAssetRollNode(interest !== undefined, escalators !== undefined, revaluations !== undefined).run({
-    datasets: revaluations ? { [REVALUATIONS]: revaluations } : {},
+  // And the disposals, as in the base roll-forward (CALC-DISP-001).
+  const disposals = inputs.datasets[DISPOSALS];
+  const roll = makeAssetRollNode(interest !== undefined, escalators !== undefined, revaluations !== undefined, disposals !== undefined).run({
+    datasets: { ...(revaluations ? { [REVALUATIONS]: revaluations } : {}), ...(disposals ? { [DISPOSALS]: disposals } : {}) },
     settings: { firstFY: settings.firstFY!, lastFY: settings.lastFY!, yearEndMonth: settings.yearEndMonth!, firstYearDepreciation: settings.firstYearDepreciation ?? "next-year", ...(settings.firstYearDepreciationEarlier !== undefined ? { firstYearDepreciationEarlier: settings.firstYearDepreciationEarlier } : {}), ...(settings[REVALUATION_ESCALATOR] !== undefined ? { [REVALUATION_ESCALATOR]: settings[REVALUATION_ESCALATOR] } : {}) },
     nodes: { [inputNodeId("assets")]: assets, [inputNodeId("asset_classes")]: nodes[inputNodeId("asset_classes")]!, [CAPEX]: capex, [PARAMS]: params, ...(interest ? { [inputNodeId(INTEREST_RATES)]: interest } : {}), ...(escalators ? { [inputNodeId(ESCALATORS_DATASET)]: escalators } : {}) },
   });
@@ -343,12 +346,12 @@ export function washUp(inputs: NodeInputs, pairs: readonly (readonly [string, st
 }
 
 /** The wash-up node: every priced version against its comparison base. With `pastPrices` the re-runs keep the base's locked years. */
-export function makeWashupNode(pastPrices: boolean, otherRevenue = false, interestRates = false, escalators = false, revaluations = false): CalcNode {
+export function makeWashupNode(pastPrices: boolean, otherRevenue = false, interestRates = false, escalators = false, revaluations = false, disposals = false): CalcNode {
   return {
     id: WASHUP,
-    version: 9,
+    version: 10,
     reads: {
-      datasets: ["charges", "versions", ...(revaluations ? [REVALUATIONS] : [])],
+      datasets: ["charges", "versions", ...(revaluations ? [REVALUATIONS] : []), ...(disposals ? [DISPOSALS] : [])],
       settings: ["firstFY", "lastFY", "priceEscalation", "firstYearDepreciation", ...TIMING_SETTINGS, ...WASHUP_SETTINGS],
       optionalSettings: [...TIMING_EARLIER, "firstYearDepreciationEarlier", ...WASHUP_AMOUNT_SETTINGS, REVALUATION_ESCALATOR],
       nodes: [

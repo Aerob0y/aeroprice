@@ -79,7 +79,7 @@ describe("revaluation rules (covers CALC-REVAL-001)", () => {
   it("is read by the asset roll-forward and the wash-up's re-runs when the file is loaded, and leaves Ridgeway's results as its class flags give them", () => {
     expect(makeWashupNode(false, false, false, false, true).reads.datasets).toContain(REVALUATIONS);
     const state = airportState("ridgeway");
-    expect(modelNodes(state.datasets).find((n) => n.id === ASSET_ROLL)!.reads.datasets).toEqual([REVALUATIONS]);
+    expect(modelNodes(state.datasets).find((n) => n.id === ASSET_ROLL)!.reads.datasets).toContain(REVALUATIONS);
     const run = (s: typeof state) => { const e = new Engine(modelNodes(s.datasets)); const r = e.run(s); expect(r.errors).toEqual({}); return e.result("building_blocks"); };
     const withFile = run(state);
     const { [REVALUATIONS]: _drop, ...rest } = state.datasets;
