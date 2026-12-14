@@ -3,6 +3,13 @@
 _2026-12-12, Claude for Michael. Status: draft. The settings below are built so the options can be tried on
 Southlake; none is switched on in any demo model, so existing numbers do not change._
 
+**Update 2026-12-14.** The options below can now be set side by side in an optional `washups` input file, one row
+per wash-up (CALC-WASHUPS-001 to 006, columns in `src/calc/washups.ts`), and charted on Index > Wash-ups. Questions 1
+(each year or period total), 2 (share, cap, de minimis), 3 (both ways, refunds only, recoveries only, for capex too),
+5 (by project, whole plan or an envelope by a capex column) and 6 (paid at the start of the next period, over it, or
+each year; at the WACC or a set rate) are all columns; question 4 (opex following volumes, a revenue cap) is not built.
+Ridgeway Alpine carries four examples. The settings below still run when there is no file.
+
 ## What a wash-up is
 
 A wash-up is a correction, usually paid or recovered in the next pricing period, for something that turned out
