@@ -8,6 +8,7 @@
  */
 import { z } from "zod";
 import { Scenario } from "../contracts/scenario.js";
+import { Isolate } from "../contracts/run.js";
 import { isFreeChart, isSection, KeyChart, PanelLayout } from "../contracts/chart.js";
 import { Question } from "../contracts/questions.js";
 import { DatasetMarking } from "../contracts/marking.js";
@@ -38,6 +39,10 @@ export const Branding = z.object({
 });
 export type Branding = z.infer<typeof Branding>;
 
+/** The Isolate choices on Revenue and Prices (UI-ISO-001): a rule per part and whether to compare with the version in full (STO-ISO-001). */
+export const IsolateChoice = z.object({ rules: Isolate, full: z.boolean() });
+export type IsolateChoice = z.infer<typeof IsolateChoice>;
+
 export const Edit = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("addSource"), dataset: z.string().min(1), source: Source }),
   z.object({ kind: z.literal("removeSource"), dataset: z.string() }),
@@ -54,6 +59,8 @@ export const Edit = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("removeChart"), id: z.string() }),
   z.object({ kind: z.literal("setReason"), key: z.string().min(1).max(300), text: z.string().max(2000) }),
   z.object({ kind: z.literal("setBranding"), branding: Branding.nullable() }),
+  // The Isolate choices (STO-ISO-001); null clears them.
+  z.object({ kind: z.literal("setIsolate"), isolate: IsolateChoice.nullable() }),
   // The question log (STO-QLOG-001).
   z.object({ kind: z.literal("askQuestion"), question: Question }),
   z.object({ kind: z.literal("answerQuestion"), id: z.string(), answer: z.string(), by: z.string(), on: z.string() }),
@@ -83,6 +90,8 @@ export const AppState = z.object({
   /** The airport's reasons on judgement settings (UI-REASON-001), by key (`src/app/reasons.ts`); older files have none. */
   reasons: z.record(z.string(), z.string()).optional(),
   branding: Branding.optional(),
+  /** The Isolate choices on Revenue and Prices (STO-ISO-001); older files have none. */
+  isolate: IsolateChoice.optional(),
   /**
    * The airport's private key for signing share files (STO-SIGNKEY-001): made on the first share, kept only in the encrypted
    * save file, outside the edit log so Undo never loses it.
@@ -179,6 +188,12 @@ export function applyEdit(state: AppState, edit: Edit, at: string): AppState {
       else delete next.reasons;
       break;
     }
+    case "setIsolate":
+      // Only rules that pick something or include are kept; nothing left and comparing in full is no choice at all.
+      if (e.isolate && (e.isolate.full === false || Object.values(e.isolate.rules).some((r) => r && (r.mode === "include" || r.picks.length)))) {
+        next.isolate = { full: e.isolate.full, rules: Object.fromEntries(Object.entries(e.isolate.rules).filter(([, r]) => r && (r.mode === "include" || r.picks.length))) };
+      } else delete next.isolate;
+      break;
     case "setBranding":
       if (e.branding) next.branding = e.branding;
       else delete next.branding;

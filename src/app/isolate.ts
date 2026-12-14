@@ -3,7 +3,7 @@
  * revenue, depreciation and revaluation, Include or Exclude and a tree of what to pick, from a whole type (a class
  * group, a division, a plan) down to one asset, project or cost centre. The choices become a mixed run of the chosen
  * version (CALC-ISO-001, 002); its results replace that version's rows on these pages, and the full version is kept
- * beside it under "<version> in full" to compare with. Kept in the page's memory only, never in the model.
+ * beside it under "<version> in full" to compare with. Kept in the save file (STO-ISO-001), outside the model.
  */
 import { ISOLATE_PARTS, type Isolate, type IsolatePart, type IsolateRule, type RunMix } from "../contracts/run.js";
 import type { ModelState } from "../contracts/state.js";
@@ -86,6 +86,27 @@ function rowsOf(model: ModelState, name: string, version: string): Table["rows"]
   return versions ? resolveVersion(t, versions, version).rows : t.rows.filter((r) => text(r[VERSION_COLUMN]) === version);
 }
 
+/**
+ * Asset names by Asset ID from the assets file as uploaded (UI-ISO-001), so the tree can name assets even where the
+ * Description column is not marked for use: the first column headed Description, Asset name or Name. Empty when the
+ * file has no such column.
+ */
+export function assetNamesOf(source: { raw: readonly (readonly string[])[]; marking: { columns: readonly { name: string }[] } } | undefined): Map<string, string> {
+  const out = new Map<string, string>();
+  const head = source?.raw[0];
+  if (!source || !head) return out;
+  const find = (names: readonly string[]) => head.findIndex((h) => names.some((n) => h.trim().toLowerCase() === n.toLowerCase()));
+  const id = find(["Asset ID"]);
+  const name = find(["Description", "Asset name", "Name"]);
+  if (id < 0 || name < 0) return out;
+  for (const r of source.raw.slice(1)) {
+    const k = (r[id] ?? "").trim();
+    const v = (r[name] ?? "").trim();
+    if (k && v && !out.has(k)) out.set(k, v);
+  }
+  return out;
+}
+
 /** The levels of a cost table: its first hierarchy, else its dimensions but Version and Pool. */
 function levelsOf(t: Table, wanted: readonly string[]): string[] {
   const own = wanted.filter((c) => has(t, c));
@@ -97,12 +118,16 @@ function levelsOf(t: Table, wanted: readonly string[]): string[] {
 
 /**
  * The sections a model offers, in order (UI-ISO-001): a part whose input is not loaded is left out; depreciation and
- * revaluation list the existing assets and the version's capital projects by Class group, Asset class and Asset.
+ * revaluation list the existing assets and the version's capital projects by Class group, Asset class and Asset. An
+ * asset is shown by its ID and name: the Description column, or `names` (by Asset ID) when that is not loaded.
  */
-export function isolateSections(model: ModelState, version: string): IsolateSection[] {
+export function isolateSections(model: ModelState, version: string, names: ReadonlyMap<string, string> = new Map()): IsolateSection[] {
   const out: IsolateSection[] = [];
   const d = model.datasets;
-  const assetLabel = (r: Record<string, unknown>) => [text(r["Asset ID"]), text(r.Description)].filter(Boolean).join(" ");
+  const assetLabel = (r: Record<string, unknown>) => {
+    const id = text(r["Asset ID"]);
+    return [id, text(r.Description) || names.get(id) || ""].filter(Boolean).join(" ");
+  };
   if (d.opex) out.push({ part: "opex", name: ISOLATE_NAMES.opex, noun: "lines", tree: isolateTree(rowsOf(model, "opex", version), levelsOf(d.opex, ["Division", "Department", "Cost centre"])) });
   if (d.capex) out.push({ part: "capex", name: ISOLATE_NAMES.capex, noun: "projects", tree: isolateTree(rowsOf(model, "capex", version), levelsOf(d.capex, ["Plan", "Group", "Stream", "Project"])) });
   if (d.assets) out.push({ part: "assets", name: ISOLATE_NAMES.assets, noun: "assets", tree: isolateTree(d.assets.rows, ["Class group", "Asset class", "Asset ID"], assetLabel) });

@@ -6,10 +6,13 @@ import { mixLabel, type RunMix } from "../src/contracts/run.js";
 import type { ModelState } from "../src/contracts/state.js";
 import type { Table } from "../src/contracts/table.js";
 import { createEngineHost, type MixesMessage, type WorkerMessage } from "../src/app/engineHost.js";
-import { activeRules, emptyIsolate, fullName, isIsolating, isolateMix, isolateNote, isolateSections, isolateTree, mergeIsolated, ruleWords, tickOf, toggle, type IsolateSection } from "../src/app/isolate.js";
+import { assetNamesOf, activeRules, emptyIsolate, fullName, isIsolating, isolateMix, isolateNote, isolateSections, isolateTree, mergeIsolated, ruleWords, tickOf, toggle, type IsolateSection } from "../src/app/isolate.js";
 import { applyPricings } from "../src/calc/pricings.js";
 import { airportState } from "./airports.js";
 import { southlakeState } from "./southlake.js";
+import { bundledAppState } from "../src/app/southlake.js";
+import { applyEdit, openAppState } from "../src/state/app.js";
+import { saveAero } from "../src/storage/aero.js";
 
 async function run(model: ModelState, mixes: RunMix[], nodes: string[]) {
   const messages: WorkerMessage[] = [];
@@ -123,6 +126,13 @@ describe("Isolate section", () => {
     const leaves = dep.tree.flatMap((g) => g.children.flatMap((c) => c.children));
     expect(leaves.some((n) => n.pick.Asset === "RA0001" && n.label === "RA0001")).toBe(true);
     expect(leaves.some((n) => n.pick.Asset === "1.1.01 Runway reseal")).toBe(true);
+    // Names come from the uploaded file's Description column, which the demo marking ignores.
+    const names = assetNamesOf(bundledAppState("ridgeway").sources.assets);
+    expect(names.get("RA0001")).toBe("Airfield land west block");
+    expect(assetNamesOf({ raw: [["Asset ID", "Cost"], ["A", "1"]], marking: { columns: [] } }).size).toBe(0);
+    const named = isolateSections(model, "Minimal capex", names);
+    expect(named[2]!.tree[0]!.children[0]!.children[0]!.label).toBe("RA0001 Airfield land west block");
+    expect(named[4]!.tree[0]!.children[0]!.children[0]!.label).toBe("RA0001 Airfield land west block");
   });
 
   it("runs the version isolated and keeps it in full beside it (covers UI-ISO-002)", () => {
@@ -145,5 +155,21 @@ describe("Isolate section", () => {
     expect(merged.prices!.rows).toEqual([{ Version: "Board", v: 2 }, { Version: "Base in full", v: 1 }, { Version: "Base", v: 9 }]);
     expect(merged.comparison!.rows).toEqual([{ Version: "Base in full", v: 5 }]);
     expect(merged.timegrid).toBe(results.timegrid);
+  });
+});
+
+describe("Isolate in the save file (covers STO-ISO-001)", () => {
+  it("keeps the rules that change something and the compare choice, and drops choices that change nothing", async () => {
+    const AT = "2026-12-14T00:00:00Z";
+    const base = bundledAppState("ridgeway");
+    expect(base.isolate).toBeUndefined();
+    const rules = { capex: { mode: "include" as const, picks: [{ Plan: "Aero Development Plan" }] }, opex: { mode: "exclude" as const, picks: [] } };
+    const state = applyEdit(base, { kind: "setIsolate", isolate: { rules, full: true } }, AT);
+    expect(state.isolate).toEqual({ full: true, rules: { capex: rules.capex } });
+    const reopened = (await openAppState(await saveAero(state, "password1", "test", 1000), "password1", AT)).state;
+    expect(reopened.isolate).toEqual(state.isolate);
+    expect(applyEdit(reopened, { kind: "setIsolate", isolate: { rules: { opex: rules.opex }, full: true } }, AT).isolate).toBeUndefined();
+    expect(applyEdit(reopened, { kind: "setIsolate", isolate: { rules: {}, full: false } }, AT).isolate).toEqual({ full: false, rules: {} });
+    expect(applyEdit(reopened, { kind: "setIsolate", isolate: null }, AT).isolate).toBeUndefined();
   });
 });

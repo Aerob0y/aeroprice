@@ -117,3 +117,5 @@ main.lab-main { max-width: none; margin: 0; padding: 0; }
 .isolate-search { width: 100%; box-sizing: border-box; margin-bottom: 4px; }
 .isolate > .lab-check { margin-top: 8px; }
 .lab-note { margin: 0 0 8px; padding: 6px 10px; border-radius: 6px; background: #FBEDEA; border: 1px solid #EBCFC8; font-size: 13px; }
+.isolate .tree-row input { flex: none; }
+.isolate .tick-name { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; padding: 3px 0; }
