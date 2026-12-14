@@ -1,9 +1,10 @@
 /**
- * Data tab: upload files, mark their columns, build hierarchies, see issues,
+ * Data tab: upload files, mark their columns (a Parent per dimension builds the hierarchies), see issues,
  * and edit cells. Every change goes through an Edit so it is logged and saved.
  */
 import { useEffect, useRef, useState } from "react";
-import type { ColumnMarking, DatasetMarking, Hierarchy } from "../../contracts/marking.js";
+import type { ColumnMarking, DatasetMarking } from "../../contracts/marking.js";
+import { dropNonDimensions, hierarchyDimensions, parentChoices, parentsFromHierarchies, setParent } from "../../inputs/hierarchy.js";
 import { parseCsv } from "../../inputs/csv.js";
 import type { Issue } from "../../inputs/marking.js";
 import { datasetName, suggestMarking } from "../../inputs/suggest.js";
@@ -114,7 +115,6 @@ export function DataTab(props: { state: AppState; status: Record<string, Dataset
             </header>
             <Issues issues={status[selected]?.issues ?? []} />
             <MarkingEditor raw={src.raw} marking={src.marking} onChange={(m) => apply({ kind: "setMarking", dataset: selected, marking: m })} />
-            <HierarchyEditor marking={src.marking} onChange={(m) => apply({ kind: "setMarking", dataset: selected, marking: m })} />
             <Grid raw={src.raw} dataset={selected} apply={apply} />
           </>
         )}
@@ -137,7 +137,7 @@ function Issues({ issues }: { issues: Issue[] }) {
   );
 }
 
-function MarkingEditor(props: { raw: string[][]; marking: DatasetMarking; onChange: (m: DatasetMarking) => void }) {
+export function MarkingEditor(props: { raw: string[][]; marking: DatasetMarking; onChange: (m: DatasetMarking) => void }) {
   const { raw, marking } = props;
   const header = raw[0] ?? [];
   const byName = new Map(marking.columns.map((c) => [c.name, c]));
@@ -145,14 +145,22 @@ function MarkingEditor(props: { raw: string[][]; marking: DatasetMarking; onChan
     const existing = byName.get(name) ?? { name, role: "ignore" as const, type: "string" as const };
     const next = { ...existing, ...patch };
     const columns = header.map((h) => (h === name ? next : byName.get(h))).filter((c): c is ColumnMarking => !!c);
-    props.onChange({ ...marking, columns });
+    props.onChange(dropNonDimensions({ ...marking, columns }));
   };
+  // Hierarchies show as a Parent per dimension (UI-DATA-001); the marking still saves the hierarchies list.
+  const dims = hierarchyDimensions(marking);
+  const { parent, conflicts } = parentsFromHierarchies(marking.hierarchies);
   return (
     <details open className="panel">
       <summary>Columns</summary>
-      <p className="hint">Mark one date column, the dimensions that identify a row, attributes that describe it, and the facts (numbers) to add up.</p>
+      <p className="hint">Mark one date column, the version column, the dimensions that identify a row, attributes that describe it, and the facts (numbers) to add up. Give a dimension a parent to build a hierarchy, e.g. Department under Division; leave it blank for a main dimension.</p>
+      {conflicts.length > 0 && (
+        <p className="issue warning">
+          {conflicts.join(", ")} {conflicts.length === 1 ? "sits" : "sit"} in more than one hierarchy ({marking.hierarchies.filter((h) => h.levels.some((l) => conflicts.includes(l))).map((h) => h.name).join(", ")}). Both are kept until you change a parent; then each column has one parent.
+        </p>
+      )}
       <table className="marking">
-        <thead><tr><th>Column</th><th>Role</th><th>Type</th><th>Unit</th><th>Sample</th></tr></thead>
+        <thead><tr><th>Column</th><th>Role</th><th>Parent</th><th>Type</th><th>Unit</th><th>Sample</th></tr></thead>
         <tbody>
           {header.map((h, i) => {
             const c = byName.get(h);
@@ -163,11 +171,20 @@ function MarkingEditor(props: { raw: string[][]; marking: DatasetMarking; onChan
                 <td>
                   <select value={c?.role ?? "ignore"} onChange={(e) => update(h, { role: e.target.value as ColumnMarking["role"] })}>
                     <option value="date">Date</option>
+                    <option value="version">Version</option>
                     <option value="dimension">Dimension</option>
                     <option value="attribute">Attribute</option>
                     <option value="fact">Fact</option>
                     <option value="ignore">Ignore</option>
                   </select>
+                </td>
+                <td>
+                  {dims.includes(h) && (
+                    <select aria-label={`Parent of ${h}`} value={parent[h] ?? ""} onChange={(e) => props.onChange(setParent(marking, h, e.target.value || null))}>
+                      <option value="">(main dimension)</option>
+                      {parentChoices(dims, parent, h).map((d) => <option key={d} value={d}>{d}</option>)}
+                    </select>
+                  )}
                 </td>
                 <td>
                   <select value={c?.type ?? "string"} onChange={(e) => update(h, { type: e.target.value as ColumnMarking["type"] })}>
@@ -184,44 +201,6 @@ function MarkingEditor(props: { raw: string[][]; marking: DatasetMarking; onChan
           })}
         </tbody>
       </table>
-    </details>
-  );
-}
-
-function HierarchyEditor(props: { marking: DatasetMarking; onChange: (m: DatasetMarking) => void }) {
-  const { marking } = props;
-  const dims = marking.columns.filter((c) => c.role === "dimension" && c.name !== "Version").map((c) => c.name);
-  const [name, setName] = useState("");
-  const [levels, setLevels] = useState<string[]>([]);
-  const setHierarchies = (hierarchies: Hierarchy[]) => props.onChange({ ...marking, hierarchies });
-  return (
-    <details open className="panel">
-      <summary>Hierarchies</summary>
-      <p className="hint">A hierarchy orders dimension columns from the top level down, e.g. Division › Department › Cost centre. Lower levels may be blank.</p>
-      <ul className="hier-list">
-        {marking.hierarchies.map((h, i) => (
-          <li key={h.name}>
-            <strong>{h.name}</strong>: {h.levels.join(" › ")}{" "}
-            <button className="link" onClick={() => setHierarchies(marking.hierarchies.filter((_, k) => k !== i))}>remove</button>
-          </li>
-        ))}
-        {!marking.hierarchies.length && <li className="hint">None yet.</li>}
-      </ul>
-      <div className="row">
-        <input placeholder="Hierarchy name" value={name} onChange={(e) => setName(e.target.value)} />
-        <span className="hint">Levels, top first:</span>
-        {dims.map((d) => (
-          <button key={d} className={levels.includes(d) ? "chip on" : "chip"} onClick={() => setLevels(levels.includes(d) ? levels.filter((x) => x !== d) : [...levels, d])}>
-            {levels.includes(d) ? `${levels.indexOf(d) + 1}. ` : ""}{d}
-          </button>
-        ))}
-        <button
-          disabled={!name.trim() || !levels.length || marking.hierarchies.some((h) => h.name === name.trim())}
-          onClick={() => { setHierarchies([...marking.hierarchies, { name: name.trim(), levels }]); setName(""); setLevels([]); }}
-        >
-          Add hierarchy
-        </button>
-      </div>
     </details>
   );
 }

@@ -5,6 +5,7 @@
  * header row. A version below this one that sets one of these parameters itself, undated, keeps its own value: it
  * gets a dated row of it, so the new dated rows do not reach it by inheritance. Pure, so the edits can be tested.
  */
+import { versionColumnName } from "../inputs/marking.js";
 import { financialYearOf } from "../calc/time.js";
 import type { WaccInputs, WaccResult } from "../calc/wacc.js";
 import type { AppState, Edit } from "../state/app.js";
@@ -60,7 +61,7 @@ function childrenOf(state: AppState): Map<string, string[]> {
   const src = state.sources.versions;
   if (!src) return out;
   const header = (src.raw[0] ?? []).map((h) => h.trim());
-  const [v, par] = [header.indexOf("Version"), header.indexOf("Parent")];
+  const [v, par] = [header.indexOf(versionColumnName(src.marking) ?? "Version"), header.indexOf("Parent")];
   if (v < 0 || par < 0) return out;
   for (const r of src.raw.slice(1)) {
     const parent = (r[par] ?? "").trim();
@@ -77,7 +78,7 @@ export function waccEdits(state: AppState, version: string, fys: readonly number
   const header = (src.raw[0] ?? []).map((h) => h.trim());
   const dateName = src.marking.columns.find((c) => c.role === "date")?.name;
   const col = (name: string | undefined) => (name === undefined ? -1 : header.indexOf(name));
-  const [v, d, p, val, u] = [col("Version"), col(dateName), col("Parameter"), col("Value"), col("Unit")];
+  const [v, d, p, val, u] = [col(versionColumnName(src.marking) ?? "Version"), col(dateName), col("Parameter"), col("Value"), col("Unit")];
   if (v < 0 || d < 0 || p < 0 || val < 0) throw new Error("The parameters dataset needs Version, a date, Parameter and Value columns");
   const fyOf = (cell: string) => (/^\d{4}-\d{2}-\d{2}/.test(cell.trim()) ? financialYearOf(cell.trim().slice(0, 10), yearEndMonth) : null);
   const { every, first } = waccRows(inputs, result, basis);

@@ -20,6 +20,9 @@ export interface MarkingResult {
   issues: Issue[];
 }
 
+/** The table column every engine node reads for the version. */
+const VERSION = "Version";
+
 const DECIMAL = /^-?\d+(\.\d+)?$/;
 const INTEGER = /^-?\d+$/;
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -62,6 +65,14 @@ export function applyMarking(raw: readonly (readonly string[])[], marking: Datas
   }
   const dates = used.filter((c) => c.role === "date");
   if (dates.length > 1) issues.push({ level: "error", row: 0, message: "Mark at most one date column" });
+  // The version column becomes the table's "Version" dimension, whatever the file calls it (INP-VER-001).
+  const versions = used.filter((c) => c.role === "version");
+  if (versions.length > 1) issues.push({ level: "error", row: 0, message: "Mark at most one version column" });
+  const versionCol = versions[0];
+  if (versionCol && versionCol.name !== VERSION && used.some((c) => c.name === VERSION)) {
+    issues.push({ level: "error", row: 0, column: versionCol.name, message: `"${versionCol.name}" is marked as the version, but another column is named "${VERSION}"` });
+  }
+  const outName = (c: { name: string; role: string }) => (c.role === "version" ? VERSION : c.name);
   if (issues.some((i) => i.level === "error")) return { table: null, issues };
 
   const rows: Record<string, Cell>[] = [];
@@ -76,10 +87,10 @@ export function applyMarking(raw: readonly (readonly string[])[], marking: Datas
     for (const c of used) {
       const text = (cells[index.get(c.name)!] ?? "").trim();
       if (text === "") {
-        out[c.name] = null;
+        out[outName(c)] = null;
         continue;
       }
-      if (c.type === "string") out[c.name] = text;
+      if (c.type === "string" || c.role === "version") out[outName(c)] = text;
       else if (c.type === "date") {
         if (!validDate(text)) issues.push({ level: "error", row: fileRow, column: c.name, message: `"${text}" is not a date (use YYYY-MM-DD)` });
         out[c.name] = text;
@@ -99,9 +110,9 @@ export function applyMarking(raw: readonly (readonly string[])[], marking: Datas
   });
 
   const columns: Column[] = used.map((c) => ({
-    name: c.name,
-    role: c.role as Column["role"],
-    type: c.type,
+    name: outName(c),
+    role: (c.role === "version" ? "dimension" : c.role) as Column["role"],
+    type: c.role === "version" ? "string" : c.type,
     ...(c.unit ? { unit: c.unit } : {}),
   }));
   for (const h of marking.hierarchies) {
@@ -121,4 +132,12 @@ export function applyMarking(raw: readonly (readonly string[])[], marking: Datas
   });
   for (const h of marking.hierarchies) issues.push(...checkHierarchy(table, h));
   return { table: issues.some((i) => i.level === "error") ? null : table, issues };
+}
+
+/**
+ * The file column that holds the version (INP-VER-001): the column marked with the version role, else (older
+ * markings) a column named "Version" that is not ignored; undefined when there is none.
+ */
+export function versionColumnName(marking: DatasetMarking): string | undefined {
+  return marking.columns.find((c) => c.role === "version")?.name ?? marking.columns.find((c) => c.name === VERSION && c.role !== "ignore")?.name;
 }
