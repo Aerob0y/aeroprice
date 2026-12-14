@@ -188,6 +188,29 @@ export const PRESETS: Preset[] = [
   preset("CPI +1 pt", { cpi: "1" }),
 ];
 
+/**
+ * The sensitivities (UI-SANDBOX-005): WACC and CPI a point down and up, traffic 10% down and up, capex 20% down and up
+ * and opex 10% down and up, each its own question.
+ */
+export const SENSITIVITIES: Preset[] = [
+  preset("WACC −1 pt", { wacc: "-1" }),
+  preset("WACC +1 pt", { wacc: "1" }),
+  preset("CPI −1 pt", { cpi: "-1" }),
+  preset("CPI +1 pt", { cpi: "1" }),
+  preset("Traffic −10%", { scale: { traffic: "-10" } }),
+  preset("Traffic +10%", { scale: { traffic: "10" } }),
+  preset("Capex −20%", { scale: { capex: "-20" } }),
+  preset("Capex +20%", { scale: { capex: "20" } }),
+  preset("Opex −10%", { scale: { opex: "-10" } }),
+  preset("Opex +10%", { scale: { opex: "10" } }),
+];
+
+/** UI-SANDBOX-005: the sensitivities as questions numbered from `id`, leaving out any the draft already asks (same changes). */
+export function sensitivityQuestions(draft: WhatIfDraft, id: number): Question[] {
+  const asked = new Set(draft.questions.map((q) => describeQuestion(q)));
+  return SENSITIVITIES.filter((p) => !asked.has(p.label)).map((p, i) => p.make(id + i));
+}
+
 /** UI-SANDBOX-003: one question per other version of an input ("every other traffic version"), numbered from `id`. */
 export function everyVersion(raw: ModelState, version: string, dataset: SwapInput, id: number): Question[] {
   const own = ownInputVersion(raw, version, dataset);

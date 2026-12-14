@@ -14,14 +14,14 @@ import type { Table } from "../../contracts/table.js";
 import { versionTrafficTotals } from "../../calc/sandbox.js";
 import { effectiveScenario } from "../../calc/versions.js";
 import { capexTargets } from "../../graphing/capexWhatIf.js";
-import { change, chargePrices, commissionedTable, periodSummary, WHAT_IF_NODES, whatIfLines, whatIfRuns, type PeriodFigures } from "../../graphing/whatIf.js";
+import { change, chargePrices, commissionedTable, impactData, periodSummary, WHAT_IF_NODES, whatIfLines, whatIfRuns, type PeriodFigures } from "../../graphing/whatIf.js";
 import type { VersionPick } from "../../graphing/views.js";
 import { OTHER_COLOUR, SERIES_COLOURS } from "./Chart.js";
-import { SERIES } from "../theme.js";
+import { BRICK, SERIES } from "../theme.js";
 import type { RunMixes } from "../useEngine.js";
 import { flagsFrom, flagsText, moveFlag, periodOf, setEnd, toggleFlag, type PeriodFlags } from "../periodFlags.js";
 import { blankTestRow, type Measure, type SandboxDraft, type TestRow } from "../sandboxDraft.js";
-import { askedQuestions, blankQuestion, describeQuestion, everyVersion, inputVersions, ownInputVersion, PRESETS, SCALE_INPUTS, SWAP_INPUTS, type Question, type SwapInput, type WhatIfDraft } from "../whatIf.js";
+import { askedQuestions, blankQuestion, describeQuestion, everyVersion, inputVersions, ownInputVersion, PRESETS, SCALE_INPUTS, sensitivityQuestions, SWAP_INPUTS, type Question, type SwapInput, type WhatIfDraft } from "../whatIf.js";
 import { Pick, useMixRuns, ViewCard } from "./Views.js";
 import type { Decorate } from "./Views.js";
 
@@ -362,6 +362,17 @@ export function WhatIf({ model, raw, pick, bar, results, runMixes, draft, setDra
     return { ...option, series, yAxis: { ...((option as { yAxis?: object }).yAxis ?? {}), scale: true } } as typeof option;
   }, [labels, version]);
   const [measure, setMeasure] = useState<MeasureKey>("perPassenger");
+  const [period, setPeriod] = useState("");
+  // Horizontal bars, largest move at the top, rises and falls in their own colours (UI-SANDBOX-005).
+  const tornado = useMemo<Decorate>(() => (option) => {
+    const o = option as { xAxis?: object; yAxis?: object; series?: { data?: unknown[] }[] };
+    const colour = (v: unknown) => {
+      const n = Number(typeof v === "object" && v !== null && "value" in v ? (v as { value: unknown }).value : v);
+      return n > 0 ? BRICK : SERIES.teal;
+    };
+    const series = (o.series ?? []).map((sr) => ({ ...sr, data: (sr.data ?? []).map((v) => ({ value: typeof v === "object" && v !== null && "value" in v ? (v as { value: unknown }).value : v, itemStyle: { color: colour(v) } })), label: { show: true, position: "right", formatter: (p: { value: number }) => `${p.value > 0 ? "+" : ""}${Math.abs(p.value) >= 100 ? p.value.toFixed(0) : p.value.toFixed(2)}` } }));
+    return { ...option, xAxis: { ...(o.yAxis ?? {}), type: "value" }, yAxis: { ...(o.xAxis ?? {}), type: "category", inverse: true }, series, legend: { show: false } } as typeof option;
+  }, []);
   const [builtFor, setBuiltFor] = useState("");
   const revenueUnit = results.prices?.columns.find((c) => c.name === "Revenue")?.unit ?? "$000";
   const capexUnit = model.datasets.capex?.columns.find((c) => c.name === "Amount")?.unit ?? "$000";
@@ -379,6 +390,7 @@ export function WhatIf({ model, raw, pick, bar, results, runMixes, draft, setDra
     : stale ? "You have changed the questions since they ran: press Run again."
     : "";
   const data = ran && runs ? out.data : null;
+  const impactPeriod = data ? (data.summary.periods.includes(period) ? period : data.summary.periods[0] ?? "") : "";
   const builtRun = labels.includes(builtFor) ? builtFor : version;
   const built = data ? commissionedTable(data.res[labels.indexOf(builtRun)], yem) : null;
 
@@ -390,6 +402,7 @@ export function WhatIf({ model, raw, pick, bar, results, runMixes, draft, setDra
         <p className="hint">Ask questions of {version || "the chosen version"}: each question is a set of changes, priced beside {version} and compared by pricing period. Nothing here is saved to the model or the save file; it goes when you close the page or press Clear all.</p>
         <div className="what-if-presets" role="group" aria-label="Add a question">
           <button onClick={() => add([blankQuestion(draft.nextId)])}>+ Blank question</button>
+          <button onClick={() => add(sensitivityQuestions(draft, draft.nextId))} title="WACC and CPI ±1 point, traffic ±10%, capex ±20%, opex ±10%, each its own question">+ Sensitivities</button>
           {PRESETS.map((p) => <button key={p.label} onClick={() => add([p.make(draft.nextId)])}>+ {p.label}</button>)}
           {SWAP_INPUTS.filter((s) => (choices[s.dataset]?.length ?? 0) > 1).map((s) => (
             <button key={s.dataset} onClick={() => add(everyVersion(raw, version, s.dataset, draft.nextId))}>+ Every other {s.name.toLowerCase()} version</button>
@@ -456,6 +469,19 @@ export function WhatIf({ model, raw, pick, bar, results, runMixes, draft, setDra
             ) : <p className="hint">{hint || "No results yet."}</p>}
             <p className="hint">Aero revenue is every charge's revenue; per passenger it is that revenue over the passengers, so landing charges count too. Assets commissioned is capex by the year it is commissioned (its spend date where none is given). Each period covers its own years in each question.</p>
           </section>
+
+          {data && impactPeriod && (
+            <ViewCard
+              title={`What moves ${MEASURES.find((m) => m.key === measure)!.label.toLowerCase()} most: ${impactPeriod}`}
+              controls={<Pick label="Period" value={impactPeriod} options={data.summary.periods} onChange={setPeriod} />}
+              data={impactData(data.summary, impactPeriod, measure, measure === "perPassenger" ? "$ per passenger" : measure === "passengers" ? "passengers" : measure === "revenue" ? revenueUnit : capexUnit)}
+              type="bar"
+              unit={`change on ${version}, ${measure === "perPassenger" ? "$ per passenger" : measure === "passengers" ? "passengers" : measure === "revenue" ? revenueUnit : capexUnit} · rises red, falls teal`}
+              decorate={tornado}
+              fold={false}
+              height={Math.max(220, 60 + 34 * (labels.length - 1))}
+            />
+          )}
 
           <ViewCard
             title="Average price per passenger"
