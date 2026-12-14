@@ -305,7 +305,6 @@ export function App() {
         {show.dataMenu && showsDataMenu(tab === "start" || tab === "about" || !loaded) && <DataMenu loaded={loaded} readOnly={!!readOnly} active={tab === "data" || tab === "versions" || tab === "settings" || tab === "audit"} onAction={fileAction} />}
         {loaded && <nav className="tabs" aria-label="Sections" ref={tabsRef}>
           {/* Overview is parked for now (UI-NAV-001): its page still opens from an address, but has no tab. */}
-          <TabButton tab="flow" cur={tab} set={open}>How it works</TabButton>
           {/* The story tabs in chain order (UI-NAV-001): the inputs under one drop-down, Pricing, the outputs under another, Options. */}
           {TOPICS.map((t) => {
             const g = groupOf(t.id);
@@ -325,8 +324,8 @@ export function App() {
           <TabButton tab="whatif" cur={tab} set={open}>What-if</TabButton>
         </nav>}
         {!loaded && <span className="spacer" />}
-        {loaded && !presenting && <button className="undo present" title="Show the model to others in the airport's look" onClick={() => present(true)}>Present</button>}
-        {loaded && show.undo && !readOnly && <button className="undo" disabled={history.length < 2} onClick={() => setHistory((h) => h.slice(0, -1))}>Undo</button>}
+        {/* How it works sits at the right of the bar (UI-HEAD-001); Present is reached from Settings, and there is no Undo button. */}
+        {loaded && <button className={tab === "flow" ? "tab flow-tab active" : "tab flow-tab"} onClick={() => open("flow")}>How it works</button>}
         {presenting && <button className="undo" title="Exit presentation (Esc)" onClick={() => present(false)}>Exit</button>}
       </header>
       {error && <div className="issue error banner" onClick={() => setError(null)}>{error}</div>}
