@@ -458,3 +458,39 @@ export function storyMove(charts: readonly KeyChart[], story: readonly StoryEntr
   if (i < 0 || !neighbour) return null;
   return charts.findIndex((c) => c.id === neighbour.id);
 }
+
+/**
+ * Another tab sent to the Compare panel from the header (UI-NAV-003): which tab, which of its charts (null for the
+ * one it opens on), and a version held when locked (null to follow the version bar).
+ */
+export interface OtherTab {
+  topic: TopicId;
+  chartId: string | null;
+  version: string | null;
+}
+
+/**
+ * Two charts over the same years (UI-NAV-003): when both run along financial years, each takes every year either has,
+ * in order, with no value where it has none, so the same year sits in the same place on both. Otherwise unchanged.
+ */
+export function alignYears(a: ChartData, b: ChartData): [ChartData, ChartData] {
+  const years = (d: ChartData) => d.categories.length > 0 && d.categories.every((c) => /^FY\d{4}$/.test(c));
+  if (!years(a) || !years(b)) return [a, b];
+  const all = [...new Set([...a.categories, ...b.categories])].sort();
+  const fit = (d: ChartData): ChartData => {
+    if (all.length === d.categories.length) return d;
+    const at = all.map((c) => d.categories.indexOf(c));
+    const pick = <T,>(xs: readonly T[]) => at.map((i) => (i < 0 ? null : xs[i] ?? null)) as (T | null)[];
+    return {
+      ...d,
+      categories: all,
+      series: d.series.map((s) => ({
+        ...s,
+        values: pick(s.values) as (string | null)[],
+        ...(s.ratioParts ? { ratioParts: { ...s.ratioParts, numerator: pick(s.ratioParts.numerator) as (string | null)[], denominator: pick(s.ratioParts.denominator) as (string | null)[] } } : {}),
+      })),
+      ...(d.allYears ? { allYears: d.allYears } : {}),
+    };
+  };
+  return [fit(a), fit(b)];
+}

@@ -21,7 +21,7 @@ import { ParametersView } from "./components/ParametersView.js";
 import { useVersionBar } from "./components/Views.js";
 import { FlowGuide } from "./components/FlowGuide.js";
 import { ChartPage } from "./components/ChartPage.js";
-import { hasPage } from "./chartPage.js";
+import { hasPage, type OtherTab } from "./chartPage.js";
 import { settingFieldId } from "./checks.js";
 import { OverviewPage, SavedViewPanel, StoryPage, type StoryContext } from "./components/Story.js";
 import { Menu } from "./components/Menu.js";
@@ -159,6 +159,9 @@ export function App() {
     if (wanted.length) demand(wanted);
   }, [demand, demandedHere.join("\n")]);
   const story = parseStoryTab(tab);
+  const onPage = !!story && hasPage(story.topic);
+  // Another tab shown in the chart page's Compare panel (UI-NAV-003); it stays while other tabs are opened.
+  const [otherTab, setOtherTab] = useState<OtherTab | null>(null);
   const currentTopic: TopicId | null = story ? story.topic : tab.startsWith("ds:") ? topicOf(tab.slice(3)) : null;
   const [lastTab, setLastTab] = useState<Partial<Record<TopicId, Tab>>>({});
   const open = (t: Tab) => {
@@ -254,7 +257,11 @@ export function App() {
             const here = g.topics.find((id) => id === currentTopic);
             return (
               <Menu key={g.id} className="tab-group" fixed active={!!here} title={g.name} label={here ? <>{g.name}: <b>{topic(here).name}</b></> : g.name}
-                choices={g.topics.map((id) => ({ key: id, label: topic(id).name, on: currentTopic === id, pick: () => openTopic(id) }))} />
+                choices={g.topics.map((id) => ({
+                  key: id, label: topic(id).name, on: currentTopic === id, pick: () => openTopic(id),
+                  // On a chart page, the right third sends the tab to its Compare panel (UI-NAV-003).
+                  side: onPage && hasPage(id) ? { label: "⇥", title: `Show ${topic(id).name} in the Compare panel`, pick: () => setOtherTab({ topic: id, chartId: null, version: null }) } : undefined,
+                }))} />
             );
           })}
           <TabButton tab="keycharts" cur={tab} set={open}>Key charts ({state.charts.filter((c) => !isSection(c)).length})</TabButton>
@@ -277,7 +284,7 @@ export function App() {
         {tab === "flow" && <FlowGuide go={(t) => open(t as Tab)} title={nodeTitle} has={(n) => n in results} />}
         {tab === "overview" && <OverviewPage ctx={ctx} go={(t) => open(t as Tab)} bar={bar} />}
         {/* Tabs with a chart page open on it, at the step's chart (UI-LAB-001); the others keep the guided story. */}
-        {story && hasPage(story.topic) && <ChartPage key={story.topic} topic={story.topic} step={story.step} ctx={ctx} bar={bar} setPick={setPick} keyCharts={{ list: state.charts, apply, editable: !readOnly && !presenting }} datasets={show.explore ? datasets[story.topic] : []} go={(t) => open(t as Tab)} />}
+        {story && hasPage(story.topic) && <ChartPage key={story.topic} topic={story.topic} step={story.step} ctx={ctx} bar={bar} setPick={setPick} keyCharts={{ list: state.charts, apply, editable: !readOnly && !presenting }} datasets={show.explore ? datasets[story.topic] : []} go={(t) => open(t as Tab)} otherTab={otherTab} setOtherTab={setOtherTab} />}
         {story && !hasPage(story.topic) && <StoryPage key={tab} topic={story.topic} step={story.step} ctx={ctx} go={(t) => open(t as Tab)} nav={stepRow(story.topic, "guided")} />}
         {tab.startsWith("ds:") && stepRow(topicOf(tab.slice(3)), "explore")}
         {tab.startsWith("ds:") && (() => {

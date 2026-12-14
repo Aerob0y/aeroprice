@@ -15,6 +15,11 @@ export interface MenuChoice {
   /** The choice now showing, marked in the list. */
   on?: boolean;
   pick: () => void;
+  /**
+   * A second action on the right third of the choice, in its own colour (UI-NAV-003): e.g. send a tab to the
+   * chart page's Compare panel rather than open it.
+   */
+  side?: { label: ReactNode; title: string; pick: () => void } | undefined;
 }
 
 export function Menu(props: { label: ReactNode; choices: MenuChoice[]; title?: string; className?: string; active?: boolean; fixed?: boolean }) {
@@ -38,9 +43,10 @@ export function Menu(props: { label: ReactNode; choices: MenuChoice[]; title?: s
       {shown && (
         <div className="menu-list" role="menu" style={props.fixed ? place : undefined}>
           {choices.map((c, i) => (
-            <div key={c.key}>
+            <div key={c.key} className={c.side ? "menu-split" : undefined}>
               {i > 0 && choices[i - 1]!.group !== c.group && <hr />}
               <button role="menuitem" className={c.on ? "on" : undefined} aria-current={c.on || undefined} disabled={c.disabled} onClick={() => { setShown(false); c.pick(); }}>{c.label}</button>
+              {c.side && <button role="menuitem" className="menu-side" title={c.side.title} aria-label={c.side.title} onClick={() => { setShown(false); c.side!.pick(); }}>{c.side.label}</button>}
             </div>
           ))}
         </div>

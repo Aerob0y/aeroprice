@@ -137,7 +137,7 @@ describe("trial Traffic page", () => {
     expect(css).toMatch(/@media \(max-width: 899px\)[\s\S]*grid-template-columns: minmax\(0, 1fr\)/);
     const page = readFileSync("src/app/components/ChartPage.tsx", "utf8");
     expect(page).toContain("useState(true)"); // left open at first
-    expect(page).toMatch(/\[rightOpen, setRightOpen\] = useState\(false\)/);
+    expect(page).toMatch(/\[rightOpen, setRightOpen\] = useState\(!!props\.otherTab\)/); // folded unless a tab was sent (UI-NAV-003)
     const order = ["<summary>Versions</summary>", "<summary>Charts</summary>", "<summary>Key charts</summary>", "<summary>Change this chart</summary>", "<summary>Options</summary>", "<summary>Numbers</summary>", "<summary>Downloads</summary>"].map((h) => page.indexOf(h));
     expect(order.every((i, k) => i > 0 && (k === 0 || i > order[k - 1]!))).toBe(true);
     // Every section folds; only Versions and Charts start open.

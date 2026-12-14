@@ -230,6 +230,12 @@ table caption { text-align: left; color: var(--quiet); padding: 4px 8px; caption
 .menu-list button { display: block; width: 100%; text-align: left; border: none; background: none; }
 .menu-list button:hover:not(:disabled) { background: var(--bg); }
 .menu-list button.on { background: var(--accent-tint); font-weight: 600; }
+/* A choice with a second action on its right third (UI-NAV-003), e.g. send a tab to the Compare panel. */
+.menu-split { display: grid; grid-template-columns: 2fr 1fr; gap: 2px; }
+.menu-split hr { grid-column: 1 / -1; }
+.menu-list button.menu-side { text-align: center; background: #F6E7CC; color: var(--warn); font-weight: 600; border-radius: 4px; }
+.menu-list button.menu-side:hover { filter: brightness(0.95); }
+@media (max-width: 699px) { .menu-split { grid-template-columns: 1fr; } .menu-list button.menu-side { display: none; } }
 .menu-list hr { border: none; border-top: 1px solid var(--line); margin: 4px 0; }
 /* Landing page (UI-LAND-001): a visual portal. One-line hero, three big cards, three tiles. */
 .landing { position: relative; z-index: 0; max-width: 1040px; margin: 0 auto; padding: 40px 4px 48px; }
