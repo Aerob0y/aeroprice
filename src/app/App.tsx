@@ -44,7 +44,7 @@ import { pricingOf } from "./engineHost.js";
 import { saveWhatIfEdits } from "./capexWhatIf.js";
 import { waccEdits } from "./wacc.js";
 import { inputVersionOf } from "../calc/pricings.js";
-import { madeOf, makeBaseEdits, pricingsOf, renameEdits, startPricingsSource, swapEdits } from "./pricings.js";
+import { madeOf, makeBaseEdits, PAGE_INPUT, pricingsOf, renameEdits, startPricingsSource, swapEdits } from "./pricings.js";
 import { MadeOf, VersionsPage } from "./components/Pricings.js";
 import { capexEditLabel } from "../contracts/run.js";
 import type { Table } from "../contracts/table.js";
@@ -198,10 +198,13 @@ export function App() {
     if (typeof window !== "undefined" && typeof window.scrollTo === "function" && p) window.scrollTo(0, 0);
   };
   const openTopic = (id: TopicId) => open(lastTab[id] ?? storyTab(id, 1));
-  const { pick, bar, setPick } = useVersionBar(results, model.datasets.versions, state.name);
+  // Traffic, Opex and Capex offer only their own input's versions; later pages every pricing (UI-PRICING-005).
+  const pageInput = currentTopic ? PAGE_INPUT[currentTopic] ?? null : null;
+  const inputScope = useMemo(() => (pageInput ? { raw, ...pageInput } : null), [raw, pageInput?.dataset]);
+  const { pick, bar, setPick, label: versionLabel, scoped } = useVersionBar(results, model.datasets.versions, state.name, inputScope);
   // What the chosen pricing is made of, under the picker on the chart pages (UI-PRICING-002).
   const shownPricing = pricingList?.find((p) => p.name === pick.version) ?? null;
-  const madeOfPanel = shownPricing ? (
+  const madeOfPanel = shownPricing && !scoped ? (
     <MadeOf
       pricing={shownPricing}
       lines={madeOf(raw, shownPricing.name)}
@@ -354,7 +357,7 @@ export function App() {
         {tab === "chain" && <FlowGuide go={(t) => open(t as Tab)} title={nodeTitle} has={(n) => n in results} />}
         {tab === "overview" && <OverviewPage ctx={ctx} go={(t) => open(t as Tab)} bar={bar} />}
         {/* Tabs with a chart page open on it, at the step's chart (UI-LAB-001); the others keep the guided story. */}
-        {story && hasPage(story.topic) && <ChartPage key={story.topic} topic={story.topic} step={story.step} ctx={ctx} bar={bar} madeOf={madeOfPanel} setPick={setPick} keyCharts={{ list: state.charts, apply, editable: !readOnly && !presenting }} datasets={show.explore ? datasets[story.topic] : []} go={(t) => open(t as Tab)} otherTab={otherTab} setOtherTab={setOtherTab} />}
+        {story && hasPage(story.topic) && <ChartPage key={story.topic} topic={story.topic} step={story.step} ctx={ctx} bar={bar} madeOf={madeOfPanel} versionLabel={versionLabel} setPick={setPick} keyCharts={{ list: state.charts, apply, editable: !readOnly && !presenting }} datasets={show.explore ? datasets[story.topic] : []} go={(t) => open(t as Tab)} otherTab={otherTab} setOtherTab={setOtherTab} />}
         {story && !hasPage(story.topic) && <StoryPage key={tab} topic={story.topic} step={story.step} ctx={ctx} go={(t) => open(t as Tab)} nav={stepRow(story.topic, "guided")} />}
         {tab.startsWith("ds:") && stepRow(topicOf(tab.slice(3)), "explore")}
         {tab.startsWith("ds:") && (() => {

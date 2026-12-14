@@ -3,6 +3,7 @@
  * controls, drawn as story steps (`../story.ts`). One version bar applies to every view. Each view keeps Export CSV and
  * Show numbers, so its sums can be checked.
  */
+import type { ModelState } from "../../contracts/state.js";
 import { useDemand } from "../demand.js";
 import { WaccCalculator, type UseWacc } from "./WaccCalculator.js";
 import { SettingWhatIf } from "./Decision.js";
@@ -33,7 +34,7 @@ import { capexEditLabel, type CapexEdit } from "../../contracts/run.js";
 import { checksFor, checksSummary, settingFieldId, type CheckLink } from "../checks.js";
 import { airlineChanges, airlinePaidSpec, airlineYears } from "../../graphing/airlines.js";
 import { SCHEDULES, scheduleCsv, scheduleFor, type ScheduleId } from "../schedules.js";
-import { pricingGroups, type PickGroup } from "../pricings.js";
+import { inputChoices, pricingGroups, type PickGroup } from "../pricings.js";
 import { comparedVersions, comparisonYears, requirementBridgeData, sideBySide, TOTAL_REVENUE } from "../../graphing/scenarios.js";
 
 type Results = Readonly<Record<string, Table>>;
@@ -1892,7 +1893,12 @@ function VersionBridge({ results, pick, kind }: { results: Results; pick: Versio
  * The version bar (UI-STORY-003): one version and one "compared with" version for every story step and Overview. It
  * opens on the base case against the previous plan (UI-BASE-001), and again whenever another model (`modelKey`) loads.
  */
-export function useVersionBar(results: Results, versionsTable?: Table, modelKey = ""): { pick: VersionPick; bar: ReactNode; setPick: (p: VersionPick) => void } {
+export function useVersionBar(
+  results: Results,
+  versionsTable?: Table,
+  modelKey = "",
+  input?: { raw: ModelState; dataset: string; name: string } | null,
+): { pick: VersionPick; bar: ReactNode; setPick: (p: VersionPick) => void; label: (v: string) => string; scoped: boolean } {
   const versions = useMemo(() => {
     const t = results.prices ?? results.building_blocks ?? results["input:opex"];
     return t ? distinctValues(t, "Version") : [];
@@ -1900,13 +1906,24 @@ export function useVersionBar(results: Results, versionsTable?: Table, modelKey 
   const start = useMemo(() => defaultVersionPick(versionsTable, versions), [versionsTable, versions]);
   // Pricings are grouped as the base case, options and past pricings (UI-PRICING-001).
   const groups = useMemo(() => pricingGroups(versionsTable, versions), [versionsTable, versions]);
+  // A page about one input offers that input's versions only (UI-PRICING-005).
+  const choices = useMemo(() => (input ? inputChoices(input.raw, versionsTable, versions, input.dataset) : null), [input?.raw, input?.dataset, versionsTable, versions]);
   // The reader's own choice, kept for the model it was made in; null for "None" as the compared-with version.
   const [choice, setChoice] = useState<{ key: string; version?: string; baseline?: string | null }>({ key: modelKey });
   const own = choice.key === modelKey ? choice : { key: modelKey };
   const v = own.version !== undefined && versions.includes(own.version) ? own.version : start.version;
   const b = own.baseline === undefined || (own.baseline !== null && !versions.includes(own.baseline)) ? start.baseline : own.baseline;
   const pick = useMemo<VersionPick>(() => ({ version: v, baseline: b && b !== v ? b : null }), [v, b]);
-  const bar = (
+  const groupOf = (x: string | null) => (x === null || !choices ? null : choices.find((c) => c.members.includes(x)) ?? null);
+  const label = (x: string) => groupOf(x)?.label ?? x;
+  const mine = groupOf(v);
+  const theirs = groupOf(pick.baseline);
+  const bar = choices && input && mine ? (
+    <div className="controls version-bar">
+      <Pick label={`${input.name} version`} value={mine.label} options={choices.map((c) => c.label)} onChange={(x) => setChoice({ ...own, key: modelKey, version: choices.find((c) => c.label === x)?.show ?? v })} />
+      <Pick label="Compared with" value={theirs && theirs !== mine ? theirs.label : ""} options={choices.filter((c) => c !== mine).map((c) => c.label)} onChange={(x) => setChoice({ ...own, key: modelKey, baseline: x ? choices.find((c) => c.label === x)?.show ?? null : null })} none="None" />
+    </div>
+  ) : (
     <div className="controls version-bar">
       <Pick label={groups ? "Pricing" : "Version"} value={v} options={versions} groups={groups} onChange={(x) => setChoice({ ...own, key: modelKey, version: x })} />
       <Pick label="Compared with" value={pick.baseline ?? ""} options={versions.filter((x) => x !== v)} groups={groups} onChange={(x) => setChoice({ ...own, key: modelKey, baseline: x || null })} none="None" />
@@ -1914,7 +1931,11 @@ export function useVersionBar(results: Results, versionsTable?: Table, modelKey 
   );
   // Set both at once, as when a saved view is opened (UI-LAB-005).
   const setPick = (p: VersionPick) => setChoice({ key: modelKey, version: p.version, baseline: p.baseline });
-  return { pick, bar, setPick };
+  const scoped = !!(choices && input && mine);
+  // On an input page a compared-with version using the same input version compares nothing, so none is shown.
+  const drop = scoped && theirs === mine && pick.baseline !== null;
+  const shownPick = useMemo<VersionPick>(() => (drop ? { version: pick.version, baseline: null } : pick), [drop, pick]);
+  return { pick: shownPick, bar, setPick, label, scoped };
 }
 
 /** One allocation view with its own year (the three shared one year on the old Key charts page). */

@@ -3,7 +3,7 @@
  * and the edits that swap an input version, rename a pricing, make one the base case or start a pricings file. The
  * pricings themselves are read and priced by the Calculation module (`src/calc/pricings.ts`).
  */
-import { datasetOfColumn, PRICINGS, PRICING_META, readPricings, type Pricing } from "../calc/pricings.js";
+import { datasetOfColumn, inputVersionOf, PRICINGS, PRICING_META, readPricings, type Pricing } from "../calc/pricings.js";
 import type { DatasetMarking } from "../contracts/marking.js";
 import type { ModelState } from "../contracts/state.js";
 import type { Table } from "../contracts/table.js";
@@ -191,4 +191,58 @@ export function startPricingsSource(raw: ModelState, priced: readonly string[]):
     hierarchies: [],
   };
   return { fileName: "pricings.csv", raw: [header, ...rows], marking };
+}
+
+/** The input a chart page is about, when it is about one input only (UI-PRICING-005); other pages show every pricing. */
+export const PAGE_INPUT: Partial<Record<string, { dataset: string; name: string }>> = {
+  traffic: { dataset: "traffic", name: "Traffic" },
+  opex: { dataset: "opex", name: "Opex" },
+  capex: { dataset: "capex", name: "Capex" },
+};
+
+/** One choice on an input page: an input version, the priced versions that use it, and the one shown for it. */
+export interface InputChoice {
+  label: string;
+  members: string[];
+  show: string;
+}
+
+/**
+ * The version choices of a page about one input (UI-PRICING-005): the priced versions grouped by the version of that
+ * input they use (with pricings, the version each names for it; without, its nearest version, itself or an ancestor,
+ * holding rows of that input), in the versions list's order. Each choice shows the base case where it uses that
+ * version, else a priced version of the same name, else the first that uses it. Null when the input has no versions.
+ */
+export function inputChoices(raw: ModelState, priced: Table | undefined, shown: readonly string[], dataset: string): InputChoice[] | null {
+  const t = raw.datasets[dataset];
+  const versions = raw.datasets.versions;
+  if (!t?.columns.some((c) => c.name === "Version") || !shown.length) return null;
+  const pricings = pricingsOf(raw);
+  const own = new Set(t.rows.map((r) => String(r.Version)));
+  const parent = new Map((versions?.rows ?? []).map((r) => [String(r.Version), r.Parent === null || r.Parent === undefined ? null : String(r.Parent)]));
+  const sourceOf = (v: string): string => {
+    const p = pricings?.find((x) => x.name === v);
+    if (p) return inputVersionOf(p, dataset) ?? v;
+    const seen = new Set<string>();
+    for (let at: string | null = v; at !== null && !seen.has(at); at = parent.get(at) ?? null) {
+      seen.add(at);
+      if (own.has(at)) return at;
+    }
+    return v;
+  };
+  const groups = new Map<string, string[]>();
+  for (const v of shown) {
+    const s = sourceOf(v);
+    groups.set(s, [...(groups.get(s) ?? []), v]);
+  }
+  const order = (versions?.rows ?? []).map((r) => String(r.Version));
+  const rank = (s: string) => (order.includes(s) ? order.indexOf(s) : order.length);
+  const base = priced?.rows.find((r) => String(r.Role ?? "").trim().toLowerCase() === "base case");
+  return [...groups.entries()]
+    .sort((a, b) => rank(a[0]) - rank(b[0]))
+    .map(([label, members]) => ({
+      label,
+      members,
+      show: members.find((m) => base && m === String(base.Version)) ?? members.find((m) => m === label) ?? members[0]!,
+    }));
 }

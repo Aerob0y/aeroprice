@@ -110,7 +110,7 @@ const isTotal = (s: Loose) => s.silent === true && /^Total( \(.*\))?$/.test(Stri
 /**
  * The house-rule chart option adjusted for a phone (GRA-PHONE-003, GRA-PHONE-004): larger title and labels, the
  * subtitle cut to its unit, no data labels on bars or points (totals over stacks dropped), at most five year labels,
- * four value gridlines, a short scrolling legend below in larger text, and no zoom toolbar.
+ * four value gridlines, a short wrapping legend below in larger text, and no zoom toolbar.
  */
 export function phoneOption<T extends object>(option: T, categories: number): T {
   const o = option as unknown as Loose;
@@ -136,7 +136,7 @@ export function phoneOption<T extends object>(option: T, categories: number): T 
       subtextStyle: { ...((title.subtextStyle as Loose | undefined) ?? {}), fontSize: PHONE_FONT.label },
     },
     legend: legendShown
-      ? { ...legend, type: "scroll", bottom: 0, left: 0, itemWidth: 14, itemHeight: 14, textStyle: { ...((legend.textStyle as Loose | undefined) ?? {}), fontSize: PHONE_FONT.label }, formatter: (n: string) => shortName(n) }
+      ? { ...legend, type: "plain", bottom: 0, left: 0, itemWidth: 14, itemHeight: 14, textStyle: { ...((legend.textStyle as Loose | undefined) ?? {}), fontSize: PHONE_FONT.label }, formatter: (n: string) => shortName(n) }
       : legend,
     toolbox: { show: false },
     grid: { ...grid, top: 64, bottom: legendShown ? 44 : 12 },
