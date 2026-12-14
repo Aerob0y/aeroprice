@@ -14,10 +14,13 @@ import { headline, headlineText, isPhone, phoneFold, phoneOption, PHONE_WIDTH, t
 import { DrillContext } from "../drill.js";
 import { ChartExportContext, inStyle } from "../chartStyle.js";
 import { exportFileName } from "../../graphing/context.js";
-import { DownloadImage, today } from "./DownloadImage.js";
+import { DownloadImage, saveFile, today } from "./DownloadImage.js";
+import { chartExcelFileName, chartSheet, chartWorkbookPlan, writeChartWorkbook } from "../../graphing/chartExcel.js";
 
 /** The toolbar's download arrow (a custom ECharts toolbox icon). */
 const DOWNLOAD_ICON = "path://M12 3v12M6 10l6 6 6-6M4 20h16";
+/** A small grid: the chart's numbers as a spreadsheet. */
+const SHEET_ICON = "path://M4 4h16v16H4zM4 10h16M4 15h16M10 4v16";
 
 /** Categorical colours in fixed order (house style, docs/style.md). A 9th series folds into "Other". */
 export const SERIES_COLOURS: string[] = Object.values(SERIES);
@@ -361,8 +364,13 @@ function totalLabels(data: ChartData, styles: ReturnType<typeof seriesStyles>, s
 }
 
 /** What the Download image form reads from the chart on the page: its option and the zoom range shown. */
+/** Each chart on the page by its element, so a page (Key charts) can read every chart's numbers (GRA-XLSX-006). */
+export const chartSources = new WeakMap<Element, { current: ChartImageSource | null }>();
+
 export interface ChartImageSource {
   option: () => ReturnType<typeof chartOption>;
+  /** The numbers drawn (before a phone folds series away), for Download data (Excel) (GRA-XLSX-005). */
+  data: () => ChartData;
   zoom: () => { start: number; end: number; from: string; to: string } | null;
 }
 
@@ -401,16 +409,22 @@ export function Chart(props: {
   const drill = useRef(drillTo);
   drill.current = drillTo;
   // The airport's chart colours and ratios from the input files (GRA-STYLE-003), and the source line for images.
-  const { style } = useContext(ChartExportContext);
+  const { style, sourceNote } = useContext(ChartExportContext);
   const ownSource = useRef<ChartImageSource | null>(null);
   const source = props.imageSource ?? ownSource;
   const [download, setDownload] = useState(false);
   const openDownload = useRef(() => setDownload(true));
+  const saveExcel = useRef(() => {});
+  saveExcel.current = () => {
+    const src = source.current;
+    if (src) void downloadChartData(src, exportFileName(props.title || "chart", props.context ?? [], today(), "x").replace(/\.x$/, ""), sourceNote);
+  };
 
   useEffect(() => {
     if (!el.current) return;
     const c = echarts.init(el.current, undefined, { renderer: "canvas" });
     chart.current = c;
+    chartSources.set(el.current, source);
     c.on("click", (p) => {
       const s = p.seriesIndex === undefined ? undefined : shown.current?.series[p.seriesIndex];
       if (s) pick.current?.(groupOf(s));
@@ -451,13 +465,14 @@ export function Chart(props: {
     const scale = chartScale(data, props.type, splitUnit(props.unit ?? data.unit).unit);
     setHead(h ? { h, text: (v) => headlineText(scaled(v, { ...scale, fixed: true }), scale.label) } : null);
     // A chart whose page has no download form of its own offers one from its toolbar (GRA-STYLE-004).
-    const shownOption = props.imageSource || phone ? option : withDownload(option, () => openDownload.current());
+    const shownOption = props.imageSource || phone ? option : withDownload(option, () => openDownload.current(), () => saveExcel.current());
     const fitted = fitLegend(shownOption, el.current?.clientWidth ?? 0);
     c.setOption(fitted, { notMerge: true });
     drawn.current = shownOption;
     drawnBottom.current = (fitted as { grid?: { bottom?: number } }).grid?.bottom;
     source.current = {
       option: () => option,
+      data: () => folded,
       zoom: () => {
         const z = (c.getOption() as { dataZoom?: { start?: number; end?: number; startValue?: number; endValue?: number }[] }).dataZoom?.[0];
         const start = z?.start ?? 0, end = z?.end ?? 100;
@@ -481,12 +496,27 @@ export function Chart(props: {
   );
 }
 
+/**
+ * Save a chart's numbers as an xlsx workbook of one sheet (GRA-XLSX-005, 006): its title and subtitle as drawn, the
+ * source line, then the categories as rows and the series as columns.
+ */
+export async function downloadChartData(src: ChartImageSource, fileBase: string, sourceNote: string): Promise<void> {
+  const o = src.option() as { title?: { text?: string; subtext?: string } };
+  const sheet = chartSheet(src.data(), { title: o.title?.text ?? fileBase, subtitle: o.title?.subtext ?? "", source: `Source: ${sourceNote}` });
+  const bytes = await writeChartWorkbook(chartWorkbookPlan([sheet]));
+  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+  saveFile(chartExcelFileName(fileBase), url);
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
 /** The option with a Download image button at the end of the chart's toolbar (GRA-STYLE-004). */
-export function withDownload<T>(option: T, onClick: () => void): T {
+export function withDownload<T>(option: T, onClick: () => void, onExcel?: () => void): T {
   const o = option as { toolbox?: { show?: boolean; feature?: Record<string, unknown> } };
   if (!o.toolbox || o.toolbox.show === false) return option;
+  // Beside it, Download data (Excel) (GRA-XLSX-005).
+  const excel = onExcel ? { myExcel: { show: true, title: "Download data (Excel)", icon: SHEET_ICON, onclick: onExcel } } : {};
   // Titles show as a tooltip, so "Download image" is not cut off at the chart's right edge.
-  return { ...o, toolbox: { ...o.toolbox, showTitle: false, tooltip: { show: true, formatter: (p: { title?: string }) => p.title ?? "" }, feature: { ...(o.toolbox.feature ?? {}), myDownload: { show: true, title: "Download image", icon: DOWNLOAD_ICON, onclick: onClick } } } } as T;
+  return { ...o, toolbox: { ...o.toolbox, showTitle: false, tooltip: { show: true, formatter: (p: { title?: string }) => p.title ?? "" }, feature: { ...(o.toolbox.feature ?? {}), myDownload: { show: true, title: "Download image", icon: DOWNLOAD_ICON, onclick: onClick }, ...excel } } } as T;
 }
 
 /** Whether the screen is phone-sized (narrower than PHONE_WIDTH), following rotation and resizing. */

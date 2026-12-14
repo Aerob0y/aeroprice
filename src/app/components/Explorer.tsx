@@ -11,7 +11,7 @@ import { totals } from "../../graphing/totals.js";
 import { isRate, measureIsRate, rowUnit, unitWords } from "../../graphing/units.js";
 import Decimal from "decimal.js";
 import { chartContext, exportFileName, subtitleWords } from "../../graphing/context.js";
-import type { ChartImageSource } from "./Chart.js";
+import { downloadChartData, type ChartImageSource } from "./Chart.js";
 import { applyView, besideSpec, isMoney, setBeside, setLinkYears, updateView, viewOf } from "../../graphing/options.js";
 import { ChartPane } from "./ChartOptions.js";
 import { DownloadImage, today } from "./DownloadImage.js";
@@ -300,6 +300,7 @@ export function Explorer(props: {
           <div className="pop-menu">
             <button disabled={!data} onClick={() => { setShowImage(true); close(); }}>Image (PNG or SVG)…</button>
             <button disabled={!data} onClick={() => { if (data) download(fileName("csv"), toCsv(shownData!, spec.x), "text/csv"); close(); }}>Data (CSV)</button>
+            <button disabled={!data} onClick={() => { if (imageSource.current) void downloadChartData(imageSource.current, fileName("x").replace(/\.x$/, ""), props.sourceNote ?? "aeroprice"); close(); }}>Data (Excel)</button>
           </div>
         )}
       </Popover>

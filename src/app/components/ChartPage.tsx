@@ -19,7 +19,7 @@ import { isSavedView } from "../../contracts/chart.js";
 import { savedViewOf, topic, TOPICS, type TopicId } from "../story.js";
 import { nodeTitle } from "../names.js";
 import { isOnDemand, useDemand } from "../demand.js";
-import { Chart, type ChartImageSource } from "./Chart.js";
+import { Chart, downloadChartData, type ChartImageSource } from "./Chart.js";
 import { viewDecorate } from "./ChartOptions.js";
 import { DownloadImage, today } from "./DownloadImage.js";
 import { airlinePeriods, type AirlinePeriodLine } from "../../graphing/airlines.js";
@@ -423,10 +423,11 @@ export function ChartPage(props: {
 
         <details className="lab-section" name="lab-sections">
           <summary>Download</summary>
-          {!chart && <p className="hint">{step ? "Use Export CSV under the chart, or the download button on its toolbar." : "Download a table with its CSV button."}</p>}
+          {!chart && <p className="hint">{step ? "Use Export CSV under the chart, or the image and Excel buttons on its toolbar." : "Download a table with its CSV button."}</p>}
           {chart && <div className="lab-buttons">
             <button disabled={!shown} onClick={() => setImage(true)}>Chart image…</button>
             <button disabled={!shown || !main} onClick={() => shown && main && download(fileName(main, context, "csv"), toCsv(shown.data, main.x))}>Chart data (CSV)</button>
+            <button disabled={!shown || !main} onClick={() => imageSource.current && main && void downloadChartData(imageSource.current, fileName(main, context, "x").replace(/\.x$/, ""), ctx.sourceNote)}>Chart data (Excel)</button>
             {rightOpen && other && <button disabled={!shownOther} onClick={() => shownOther && download(fileName(other, otherContext, "csv"), toCsv(shownOther.data, other.x))}>Comparison data (CSV)</button>}
           </div>}
         </details>
