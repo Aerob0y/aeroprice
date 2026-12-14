@@ -187,7 +187,7 @@ describe("suggested marking (covers INP-SUG-001)", () => {
   it("guesses date, dimension, fact and ignore from the cells", () => {
     const m = suggestMarking([["Version", "Date", "Cost centre", "Amount", "Count", "Description", "Opened"], ["Base", "2027-07-01", "A", "1.5", "3", "x", "2020-01-01"]], "opex");
     expect(m.columns.map((c) => `${c.role}/${c.type}`)).toEqual([
-      "dimension/string", "date/date", "dimension/string", "fact/decimal", "fact/integer", "ignore/string", "attribute/date",
+      "version/string", "date/date", "dimension/string", "fact/decimal", "fact/integer", "ignore/string", "attribute/date",
     ]);
     expect(datasetName("C:\\data\\Opex 2027 (draft).csv")).toBe("opex_2027_draft");
   });

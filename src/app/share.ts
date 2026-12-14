@@ -9,6 +9,7 @@ import type { Audience, SharePayload } from "../storage/share.js";
 import type { Question } from "../contracts/questions.js";
 import { ASSUMPTION_TABLES } from "../graphing/assumptions.js";
 import type { AppState } from "../state/app.js";
+import { versionColumnName } from "../inputs/marking.js";
 import { versionChain } from "../calc/versions.js";
 import { nodeTitle } from "./names.js";
 import { defaultVersionPick } from "./story.js";
@@ -116,7 +117,8 @@ export function reviewerModel(state: AppState, versionsTable: Table | undefined,
   const keep = new Set(versions.flatMap((v) => (versionsTable ? versionChain(versionsTable, v) : [v])));
   const sources: AppState["sources"] = {};
   for (const [dataset, src] of Object.entries(state.sources)) {
-    const col = src.marking.columns.findIndex((c) => c.name === "Version" && c.role !== "ignore");
+    const name = versionColumnName(src.marking);
+    const col = name === undefined ? -1 : (src.raw[0] ?? []).findIndex((h) => h.trim() === name);
     const rows = col < 0 ? src.raw.slice(1) : src.raw.slice(1).filter((r) => {
       const v = (r[col] ?? "").trim();
       return v === "" || keep.has(v);

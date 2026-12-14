@@ -9,13 +9,20 @@ import { ColumnRole, ColumnType } from "./table.js";
 
 export const ColumnMarking = z.object({
   name: z.string().min(1),
-  role: z.union([ColumnRole, z.literal("ignore")]),
+  /**
+   * "version" marks the column that names each row's version (forecast). It becomes the table's `Version`
+   * dimension, so the engine is unchanged. Older markings mark it as a dimension named `Version`.
+   */
+  role: z.union([ColumnRole, z.literal("version"), z.literal("ignore")]),
   type: ColumnType,
   unit: z.string().optional(),
 });
 export type ColumnMarking = z.infer<typeof ColumnMarking>;
 
-/** A hierarchy is an ordered list of dimension columns, top level first, e.g. Division > Department > Cost centre. */
+/**
+ * A hierarchy is an ordered list of dimension columns, top level first, e.g. Division > Department > Cost centre.
+ * The Data tab edits them as a Parent per dimension column (`src/inputs/hierarchy.ts`) and saves them as this list.
+ */
 export const Hierarchy = z.object({
   name: z.string().min(1),
   levels: z.array(z.string().min(1)).min(1),
