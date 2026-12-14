@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 /** Nodes built on demand in the app (UI-DEMAND-001) and the slowest steps on the Audit tab (UI-AUDIT-001). */
 import { describe, expect, it } from "vitest";
 import { demandable, isOnDemand, slowestSteps } from "../src/app/demand.js";
@@ -16,6 +17,10 @@ describe("nodes built on demand in the app", () => {
     expect(lists.allocation).toEqual(["allocation"]);
     expect(lists.capexAllocation).toEqual(["allocated:asset_roll", "asset_totals"]);
     expect(lists.assets).toEqual(["asset_roll"]);
+    // Asked for before the worker exists, the nodes are kept and sent once it starts.
+    const host = readFileSync("src/app/useEngine.ts", "utf8");
+    expect(host).toContain('if (asked.current.size) w.postMessage({ type: "demand", nodes: [...asked.current] }');
+    expect(host.indexOf("for (const n of fresh) asked.current.add(n);")).toBeLessThan(host.indexOf("if (!fresh.length || !worker.current) return;"));
   });
 });
 

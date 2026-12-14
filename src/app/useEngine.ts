@@ -17,6 +17,8 @@ export function useEngine(model: ModelState) {
   const mixId = useRef(0);
   const waiting = useRef(new Map<number, (m: MixesMessage) => void>());
   const [view, setView] = useState(emptyView);
+  /** The nodes asked for on demand so far (ENG-026). */
+  const asked = useRef(new Set<string>());
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -37,6 +39,9 @@ export function useEngine(model: ModelState) {
       if (batch.some((m) => m.type === "done")) setBusy(false);
     });
     worker.current = w;
+    // A view opened straight from its address asks for its nodes before the worker exists (a child's effects run
+    // first), so what was asked for by then is sent now.
+    if (asked.current.size) w.postMessage({ type: "demand", nodes: [...asked.current] } satisfies WorkerRequest);
     return () => {
       batcher.cancel();
       w.terminate();
@@ -71,11 +76,10 @@ export function useEngine(model: ModelState) {
   }, []);
 
   /** Ask for nodes built only on demand (ENG-026); each is asked for once, and kept up to date from then on. */
-  const asked = useRef(new Set<string>());
   const demand = useCallback((nodes: string[]) => {
     const fresh = nodes.filter((n) => !asked.current.has(n));
-    if (!fresh.length || !worker.current) return;
     for (const n of fresh) asked.current.add(n);
+    if (!fresh.length || !worker.current) return;
     const req: WorkerRequest = { type: "demand", nodes: fresh };
     worker.current.postMessage(req);
   }, []);
