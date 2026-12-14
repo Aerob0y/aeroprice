@@ -1,0 +1,107 @@
+/**
+ * The trial Traffic page (docs/modules/ui/spec.md UI-LAB-001 to 004), on Southlake Regional.
+ */
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import type { ChartData } from "../src/contracts/chart.js";
+import type { Table } from "../src/contracts/table.js";
+import { modelNodes } from "../src/calc/registry.js";
+import { Engine } from "../src/engine/engine.js";
+import { aggregate } from "../src/graphing/aggregate.js";
+import { defaultSpec } from "../src/app/components/Explorer.js";
+import { compareGap, compareSpec, extent, labChart, labStartSpec, LAB_CHARTS, mainSpec, roundUp, sameColours, sharedAxis } from "../src/app/trafficLab.js";
+import { southlakeState } from "./southlake.js";
+
+const state = southlakeState();
+const engine = new Engine(modelNodes(state.datasets));
+engine.run(state);
+const results: Record<string, Table> = {};
+for (const id of ["input:traffic", "charge_volumes"]) results[id] = engine.result(id);
+const traffic = results["input:traffic"]!;
+const ym = 6;
+
+const startOf = (id: string) => {
+  const c = labChart(id);
+  const t = results[c.node]!;
+  return labStartSpec(c, defaultSpec(t, c.node, c.name), t.columns.filter((x) => x.role === "fact").map((x) => x.name));
+};
+const pick = { version: "High pax", baseline: "Base" };
+
+describe("trial Traffic page", () => {
+  it("lists its charts in order, each starting on its own measure and split with no version (covers UI-LAB-001)", () => {
+    expect(LAB_CHARTS.map((c) => c.name)).toEqual(["Passengers by market", "Passengers by airline", "Movements by market", "Movements by aircraft type", "Landed weight", "Charge volumes", "All forecasts"]);
+    const pax = startOf("pax");
+    expect([pax.measure, pax.series, pax.type, pax.filters.Version, pax.baseline]).toEqual(["Passengers", "Market", "stacked", undefined, undefined]);
+    const aircraft = startOf("aircraft");
+    expect([aircraft.measure, aircraft.series]).toEqual(["Movements", "Aircraft"]);
+    const volumes = startOf("volumes");
+    expect(volumes.node).toBe("charge_volumes");
+    expect(volumes.filters.Basis).toEqual(["Passengers"]);
+    expect(volumes.filters.Version).toBeUndefined();
+    // The tab sits beside the Traffic story, which stays.
+    const app = readFileSync("src/app/App.tsx", "utf8");
+    expect(app).toContain('t.id === "traffic" && <TabButton tab="lab:traffic"');
+    expect(app).toContain("onClick={() => openTopic(t.id)}>{t.name}</button>");
+  });
+
+  it("draws the chosen version in the middle and the compared-with forecast or the difference on the right (covers UI-LAB-002)", () => {
+    const pax = startOf("pax");
+    const main = mainSpec(pax, labChart("pax"), pick.version, true);
+    expect(main.filters.Version).toEqual(["High pax"]);
+    const forecast = compareSpec(pax, labChart("pax"), pick, "forecast", true)!;
+    expect(forecast.filters.Version).toEqual(["Base"]);
+    expect(forecast.compare).toBeUndefined();
+    const diff = compareSpec(pax, labChart("pax"), pick, "difference", true)!;
+    expect(diff.compare).toEqual({ baseline: "Base", mode: "difference" });
+
+    // The difference is the middle chart less the forecast chart, cell by cell.
+    const a = aggregate(traffic, main, { yearEndMonth: ym });
+    const b = aggregate(traffic, forecast, { yearEndMonth: ym });
+    const d = aggregate(traffic, diff, { yearEndMonth: ym });
+    const at = (x: ChartData, s: string, c: string) => Number(x.series.find((y) => y.name === s)?.values[x.categories.indexOf(c)] ?? 0);
+    const fy = a.categories[a.categories.length - 1]!;
+    for (const s of d.series) expect(at(d, s.name, fy)).toBeCloseTo(at(a, s.name, fy) - at(b, s.name, fy), 6);
+    expect(d.series.some((s) => s.values.some((v) => v !== null && Number(v) !== 0))).toBe(true);
+
+    expect(diff.type).toBe("bar");
+    expect(compareSpec({ ...pax, type: "area" }, labChart("pax"), pick, "difference", true)!.type).toBe("bar");
+    expect(compareSpec({ ...pax, type: "line" }, labChart("pax"), pick, "difference", true)!.type).toBe("line");
+    // Each series keeps the middle chart's colour: the comparison takes the middle chart's series list.
+    const coloured = sameColours(d, a);
+    expect(coloured.domain!.groups.slice(0, a.series.length)).toEqual(a.domain?.groups ?? a.series.map((s) => s.name));
+    // All forecasts keeps every version and has nothing to compare.
+    const all = startOf("forecasts");
+    expect(mainSpec(all, labChart("forecasts"), "Base", true).filters.Version).toBeUndefined();
+    expect(compareSpec(all, labChart("forecasts"), pick, "forecast", true)).toBeNull();
+    expect(compareGap(labChart("forecasts"), pick, true)).toBe("This chart already shows every forecast.");
+    expect(compareGap(labChart("pax"), { version: "Base", baseline: null }, true)).toBe("Choose a version to compare with on the left.");
+    expect(compareGap(labChart("pax"), { version: "Base", baseline: "Base" }, true)).toBe("Choose a version to compare with on the left.");
+    expect(compareGap(labChart("pax"), pick, false)).toBe("This data has no versions to compare.");
+    expect(compareGap(labChart("pax"), pick, true)).toBeNull();
+  });
+
+  it("puts both forecasts on one round value axis (covers UI-LAB-003)", () => {
+    expect([roundUp(0), roundUp(7), roundUp(12), roundUp(21), roundUp(2400), roundUp(3_100_000), roundUp(-130), roundUp(1000), roundUp(2_840_000)]).toEqual([0, 8, 12, 25, 2500, 4_000_000, -150, 1000, 3_000_000]);
+    const data = (values: (string | null)[][]): ChartData => ({ categories: ["FY26", "FY27"], series: values.map((v, i) => ({ name: `s${i}`, values: v })), seriesColumn: "s" });
+    const a = data([["100", "120"], ["50", "-30"]]);
+    expect(extent(a, "stacked")).toEqual({ min: -30, max: 150 });
+    expect(extent(a, "line")).toEqual({ min: -30, max: 120 });
+    const b = data([["300", null], ["10", "10"]]);
+    expect(sharedAxis(a, b, "stacked")).toEqual({ min: -30, max: 400 });
+    expect(sharedAxis(a, null, "stacked")).toBeNull();
+  });
+
+  it("lays out settings, chart and comparison across the full width (covers UI-LAB-004)", () => {
+    const css = readFileSync("src/app/components/trafficLab.css", "utf8");
+    expect(css).toContain("main.lab-main { max-width: none;");
+    expect(css).toContain(".lab.left-open.right-closed { grid-template-columns: 280px minmax(0, 1fr) 40px; }");
+    expect(css).toContain(".lab.left-open.right-open { grid-template-columns: 280px minmax(0, 1fr) minmax(0, 1fr); }");
+    expect(css).toContain(".lab.left-closed.right-open { grid-template-columns: 40px minmax(0, 1fr) minmax(0, 1fr); }");
+    expect(css).toMatch(/@media \(max-width: 899px\)[\s\S]*grid-template-columns: minmax\(0, 1fr\)/);
+    const page = readFileSync("src/app/components/TrafficLab.tsx", "utf8");
+    expect(page).toContain("useState(true)"); // left open at first
+    expect(page).toMatch(/\[rightOpen, setRightOpen\] = useState\(false\)/);
+    const order = ["<h3>Versions</h3>", "<h3>Charts</h3>", "<h3>Change this chart</h3>", "<h3>Options</h3>", "<h3>Numbers</h3>", "<h3>Downloads</h3>"].map((h) => page.indexOf(h));
+    expect(order.every((i, k) => i > 0 && (k === 0 || i > order[k - 1]!))).toBe(true);
+  });
+});

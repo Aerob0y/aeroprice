@@ -1,0 +1,292 @@
+/**
+ * The trial Traffic page (UI-LAB-001 to 004): three panels side by side. The left panel holds the page's settings
+ * (versions, the chart list, the chart's own settings, then options, numbers and downloads) and hides with a button.
+ * The middle panel draws the chosen version's chart. The right panel starts folded and opens to compare: the
+ * compared-with version's own chart on the same scale, or the difference between the two.
+ */
+import type * as echarts from "echarts";
+import { useMemo, useRef, useState, type ReactNode } from "react";
+import type { ChartData, ChartSpec, ChartView } from "../../contracts/chart.js";
+import type { Table } from "../../contracts/table.js";
+import { aggregate, columnValues, toCsv } from "../../graphing/aggregate.js";
+import { chartContext, exportFileName } from "../../graphing/context.js";
+import { filterDefs } from "../../graphing/filters.js";
+import { applyView, updateView, viewOf, type Shown } from "../../graphing/options.js";
+import { isRate, unitWords } from "../../graphing/units.js";
+import { compareGap, compareSpec, labChart, labStartSpec, LAB_CHARTS, mainSpec, sameColours, sharedAxis, type CompareMode } from "../trafficLab.js";
+import { Chart, type ChartImageSource } from "./Chart.js";
+import { viewDecorate } from "./ChartOptions.js";
+import { DownloadImage, today } from "./DownloadImage.js";
+import { defaultSpec, fmtIn } from "./Explorer.js";
+import { FilterBar } from "./FilterBar.js";
+import type { StoryContext } from "./Story.js";
+import "./trafficLab.css";
+
+/** Taller than a story chart: the page gives the chart the screen. */
+const CHART_HEIGHT = 540;
+
+type Decorate = (option: echarts.EChartsOption, data: ChartData) => echarts.EChartsOption;
+
+function download(name: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/** Aggregate a spec, catching the errors a chart can meet (a missing column, the same version twice). */
+function build(table: Table | undefined, spec: ChartSpec | null, yearEndMonth: number | undefined): { data: ChartData | null; error: string | null } {
+  if (!table || !spec) return { data: null, error: null };
+  try {
+    return { data: aggregate(table, spec, { yearEndMonth }), error: null };
+  } catch (e) {
+    return { data: null, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** The view's legend and axis settings, then the shared value axis when there is one. */
+function decorateWith(view: ChartView, axis: { min: number; max: number } | null): Decorate | undefined {
+  const own = viewDecorate(view);
+  if (!axis) return own;
+  return (option, data) => {
+    const o = own ? own(option, data) : option;
+    const fix = (a: object) => ({ ...a, min: axis.min, max: axis.max, scale: false });
+    return { ...o, yAxis: (Array.isArray(o.yAxis) ? o.yAxis.map(fix) : fix(o.yAxis ?? {})) as NonNullable<echarts.EChartsOption["yAxis"]> };
+  };
+}
+
+export function TrafficLab(props: { ctx: StoryContext; bar: ReactNode }) {
+  const { ctx } = props;
+  const [chartId, setChartId] = useState(LAB_CHARTS[0]!.id);
+  const [edits, setEdits] = useState<Record<string, ChartSpec>>({});
+  const [leftOpen, setLeftOpen] = useState(true);
+  const [rightOpen, setRightOpen] = useState(false);
+  const [mode, setMode] = useState<CompareMode>("forecast");
+  const [sameScale, setSameScale] = useState(true);
+  const [numbers, setNumbers] = useState(false);
+  const [image, setImage] = useState(false);
+  const imageSource = useRef<ChartImageSource | null>(null);
+
+  const chart = labChart(chartId);
+  const table = ctx.results[chart.node];
+  const ym = ctx.yearEndMonth;
+  const hasVersions = !!table?.columns.some((c) => c.name === "Version");
+  const start = useMemo(() => {
+    if (!table) return null;
+    const measures = table.columns.filter((c) => c.role === "fact").map((c) => c.name);
+    return labStartSpec(chart, defaultSpec(table, chart.node, chart.name), measures);
+  }, [table, chart]);
+  const spec = edits[chart.id] ?? start;
+  const setSpec = (s: ChartSpec) => setEdits((e) => ({ ...e, [chart.id]: s }));
+
+  const main = spec ? mainSpec(spec, chart, ctx.pick.version, hasVersions) : null;
+  const other = spec ? compareSpec(spec, chart, ctx.pick, mode, hasVersions) : null;
+  const gap = compareGap(chart, ctx.pick, hasVersions);
+  const built = useMemo(() => build(table, main, ym), [table, JSON.stringify(main), ym]); // eslint-disable-line react-hooks/exhaustive-deps
+  const builtOther = useMemo(() => build(table, rightOpen ? other : null, ym), [table, rightOpen, JSON.stringify(other), ym]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const view = spec ? viewOf(spec, "main") : {};
+  const unit = built.data?.unit ?? table?.columns.find((c) => c.name === spec?.measure)?.unit;
+  const show = (d: ChartData | null, version: string): Shown | null => (d && spec ? applyView(d, view, { x: spec.x, unit, cpi: ctx.cpi, version }) : null);
+  const shown = show(built.data, ctx.pick.version);
+  const shownOtherRaw = show(builtOther.data, mode === "forecast" ? (ctx.pick.baseline ?? ctx.pick.version) : ctx.pick.version);
+  const shownOther = shownOtherRaw && { ...shownOtherRaw, data: sameColours(shownOtherRaw.data, shown?.data ?? null) };
+  const axis = rightOpen && mode === "forecast" && sameScale && view.axis !== "auto" && spec ? sharedAxis(shown?.data ?? null, shownOther?.data ?? null, spec.type) : null;
+  const decorate = useMemo(() => decorateWith(view, axis), [view.legend, view.axis, axis?.min, axis?.max]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const valuesOf = (col: string) => (table ? columnValues(table, col, { yearEndMonth: ym }) : []);
+  const defs = useMemo(
+    () => (table ? filterDefs(table, (col) => columnValues(table, col, { yearEndMonth: ym })).filter((d) => d.column !== "Version" || chart.allVersions) : []),
+    [table, ym, chart],
+  );
+  const set = (patch: Partial<ChartSpec>) => spec && setSpec({ ...spec, ...patch });
+  const onView = (patch: Partial<ChartView>) => spec && setSpec(updateView(spec, "main", patch));
+  const years = spec?.x === "FY" && built.data && built.data.categories.length > 1 ? built.data.categories : null;
+  const yearsCtl = years
+    ? {
+        all: years,
+        from: view.years?.from ?? years[0]!,
+        to: view.years?.to ?? years[years.length - 1]!,
+        onChange: (f: string, t: string) => onView({ years: f === years[0] && t === years[years.length - 1] ? null : { from: f, to: t } }),
+      }
+    : null;
+  const setFilter = (column: string, sel: string[] | null) => {
+    if (!spec) return;
+    const filters = { ...spec.filters };
+    if (sel === null) delete filters[column];
+    else filters[column] = sel;
+    set({ filters });
+  };
+
+  const context = main ? chartContext(main, built.data, valuesOf) : [];
+  const otherContext = other ? chartContext(other, builtOther.data, valuesOf) : [];
+  const fileName = (s: ChartSpec, ctxWords: string[], ext: string) => exportFileName(s.title, ctxWords, today(), ext);
+  const shownUnit = (sh: Shown) => (sh.unit && sh.unit.startsWith("index") ? sh.unit : undefined);
+
+  const facts = table?.columns.filter((c) => c.role === "fact") ?? [];
+  const dims = table?.columns.filter((c) => (c.role === "dimension" || c.role === "attribute") && c.name !== "FY") ?? [];
+  const types: [ChartSpec["type"], string][] = [["stacked", "Stacked"], ["bar", "Bars"], ["line", "Lines"], ["area", "Area"]];
+
+  const left = (
+    <aside className="lab-left" aria-label="Traffic settings">
+      <div className="lab-head">
+        <strong>Traffic</strong>
+        <span className="spacer" />
+        <button className="link" onClick={() => setLeftOpen(false)} title="Hide the settings panel">◀ Hide</button>
+      </div>
+
+      <section className="lab-section">
+        <h3>Versions</h3>
+        {props.bar}
+        <div className="lab-field">
+          <span>Compare as</span>
+          <div className="segmented" role="group" aria-label="Compare as">
+            <button className={mode === "forecast" ? "on" : undefined} aria-pressed={mode === "forecast"} onClick={() => { setMode("forecast"); setRightOpen(true); }}>Forecast</button>
+            <button className={mode === "difference" ? "on" : undefined} aria-pressed={mode === "difference"} onClick={() => { setMode("difference"); setRightOpen(true); }}>Difference</button>
+          </div>
+        </div>
+        <button className="link" onClick={() => setRightOpen(!rightOpen)}>{rightOpen ? "Hide the comparison" : "Show the comparison →"}</button>
+      </section>
+
+      <section className="lab-section">
+        <h3>Charts</h3>
+        <ul className="lab-charts">
+          {LAB_CHARTS.map((c) => (
+            <li key={c.id}>
+              <button className={c.id === chart.id ? "on" : undefined} aria-current={c.id === chart.id ? "true" : undefined} disabled={!ctx.results[c.node]} onClick={() => setChartId(c.id)}>{c.name}</button>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {spec && table && (
+        <section className="lab-section">
+          <h3>Change this chart</h3>
+          <label className="lab-field">
+            <span>Show</span>
+            <select value={spec.measure} onChange={(e) => set({ measure: e.target.value })}>
+              {facts.map((f) => <option key={f.name}>{f.name}</option>)}
+            </select>
+          </label>
+          {!chart.allVersions && (
+            <label className="lab-field">
+              <span>Split by</span>
+              <select value={spec.series ?? ""} onChange={(e) => set({ series: e.target.value || null, drill: null })}>
+                <option value="">Nothing (total)</option>
+                {dims.filter((d) => d.name !== "Version").map((d) => <option key={d.name}>{d.name}</option>)}
+              </select>
+            </label>
+          )}
+          <div className="lab-field">
+            <span>As</span>
+            <div className="segmented" role="group" aria-label="Chart type">
+              {types.map(([t, label]) => <button key={t} className={spec.type === t ? "on" : undefined} aria-pressed={spec.type === t} onClick={() => set({ type: t })}>{label}</button>)}
+            </div>
+          </div>
+          <FilterBar table={table} defs={defs} filters={spec.filters} onFilter={setFilter} years={yearsCtl} onReset={() => setSpec(start ?? spec)} stacked />
+        </section>
+      )}
+
+      {spec && (
+        <section className="lab-section">
+          <h3>Options</h3>
+          <label className="lab-check"><input type="checkbox" checked={!!spec.cumulative} onChange={(e) => { const { cumulative: _c, ...rest } = spec; setSpec(e.target.checked ? { ...rest, cumulative: true } : rest); }} /> Cumulative</label>
+          <label className="lab-check"><input type="checkbox" checked={view.legend !== false} onChange={(e) => onView({ legend: e.target.checked ? undefined : false })} /> Show legend</label>
+          <label className="lab-check"><input type="checkbox" checked={view.axis === "auto"} onChange={(e) => onView({ axis: e.target.checked ? "auto" : undefined })} /> Fit the axis to the data</label>
+          <label className="lab-check"><input type="checkbox" checked={sameScale} onChange={(e) => setSameScale(e.target.checked)} /> Same scale on both forecasts</label>
+        </section>
+      )}
+
+      <section className="lab-section">
+        <h3>Numbers</h3>
+        <label className="lab-check"><input type="checkbox" checked={numbers} onChange={(e) => setNumbers(e.target.checked)} /> Show the numbers under the charts</label>
+      </section>
+
+      <section className="lab-section">
+        <h3>Downloads</h3>
+        <div className="lab-buttons">
+          <button disabled={!shown} onClick={() => setImage(true)}>Chart image…</button>
+          <button disabled={!shown || !main} onClick={() => shown && main && download(fileName(main, context, "csv"), toCsv(shown.data, main.x))}>Chart data (CSV)</button>
+          {rightOpen && other && <button disabled={!shownOther} onClick={() => shownOther && download(fileName(other, otherContext, "csv"), toCsv(shownOther.data, other.x))}>Comparison data (CSV)</button>}
+          {main && <button onClick={() => ctx.onSave({ ...main, id: `${main.node}:lab:${chart.id}:${Date.now()}` })}>☆ Add to Key charts</button>}
+        </div>
+      </section>
+    </aside>
+  );
+
+  const classes = ["lab", leftOpen ? "left-open" : "left-closed", rightOpen ? "right-open" : "right-closed"].join(" ");
+  return (
+    <div className={classes}>
+      {leftOpen ? left : (
+        <button className="lab-strip" onClick={() => setLeftOpen(true)} title="Show the settings panel"><span>Settings</span></button>
+      )}
+
+      <div className="lab-panel lab-middle">
+        <h2 className="story-question">{chart.question}</h2>
+        {!table && <p className="hint">No results for this chart yet.</p>}
+        {built.error && <div className="issue error">{built.error}</div>}
+        {shown && main && (
+          <>
+            {shown.notes.map((n) => <div key={n} className="issue warning">{n}</div>)}
+            <Chart data={shown.data} type={main.type} title={chart.allVersions ? main.title : `${main.title}: ${ctx.pick.version}`} unit={shownUnit(shown)} context={context} imageSource={imageSource} decorate={decorate} height={CHART_HEIGHT} />
+            {numbers && <Numbers data={shown.data} />}
+          </>
+        )}
+      </div>
+
+      {rightOpen ? (
+        <section className="lab-panel lab-right" aria-label="Comparison">
+          <div className="lab-head">
+            <div className="segmented" role="group" aria-label="Compare as">
+              <button className={mode === "forecast" ? "on" : undefined} aria-pressed={mode === "forecast"} onClick={() => setMode("forecast")}>{ctx.pick.baseline ?? "Compared-with"} forecast</button>
+              <button className={mode === "difference" ? "on" : undefined} aria-pressed={mode === "difference"} onClick={() => setMode("difference")}>Difference</button>
+            </div>
+            <span className="spacer" />
+            <button className="link" onClick={() => setRightOpen(false)} title="Fold the comparison away">Hide ▶</button>
+          </div>
+          {gap && <p className="hint">{gap}</p>}
+          {builtOther.error && <div className="issue error">{builtOther.error}</div>}
+          {shownOther && other && (
+            <>
+              {shownOther.notes.map((n) => <div key={n} className="issue warning">{n}</div>)}
+              <Chart data={shownOther.data} type={other.type} title={other.compare ? `${spec!.title}: ${ctx.pick.version} less ${ctx.pick.baseline}` : other.title} unit={shownUnit(shownOther)} context={otherContext} decorate={other.compare ? viewDecorate(view) : decorate} height={CHART_HEIGHT} />
+              {numbers && <Numbers data={shownOther.data} />}
+            </>
+          )}
+        </section>
+      ) : (
+        <button className="lab-strip lab-strip-right" onClick={() => setRightOpen(true)} title="Open the comparison"><span>Compare</span></button>
+      )}
+
+      {image && main && <DownloadImage source={imageSource} fileName={fileName(main, context, "x").replace(/\.x$/, "")} sourceNote={ctx.sourceNote} onClose={() => setImage(false)} />}
+    </div>
+  );
+}
+
+/** The numbers a chart draws, one row per series, in the chart's unit. */
+function Numbers({ data }: { data: ChartData }) {
+  const cell = fmtIn(data.unit);
+  return (
+    <div className="table-wrap">
+      <table className="numbers">
+        {data.unit && <caption>Values in {isRate(data.unit) ? "%" : unitWords(data.unit)}</caption>}
+        <thead>
+          <tr>
+            <th>{data.seriesColumn ?? ""}</th>
+            {data.categories.map((c) => <th key={c}>{c}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {data.series.map((s) => (
+            <tr key={s.name}>
+              <td>{s.name}</td>
+              {s.values.map((v, i) => <td key={i} className="num">{cell(v)}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
