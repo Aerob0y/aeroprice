@@ -100,3 +100,10 @@ main.lab-main { max-width: none; margin: 0; padding: 0; }
 .lab-left .pop, .lab-left .pop.wide { position: static; width: auto; max-width: 100%; max-height: none; margin-top: 6px; box-shadow: none; box-sizing: border-box; }
 .lab-left .pop .tick-name, .lab-left .pop .chip { overflow-wrap: anywhere; }
 .lab-left .lab-field, .lab-left .lab-field > *, .lab-left select, .lab-left input { min-width: 0; max-width: 100%; box-sizing: border-box; }
+
+/* A star beside each chart adds it to Starred (UI-LAB-007). */
+.lab-charts li.lab-chart-row { display: flex; align-items: stretch; }
+.lab-charts li.lab-chart-row > button:first-child { flex: 1; min-width: 0; }
+.lab-charts button.lab-star { flex: 0 0 auto; width: 30px; padding: 0; text-align: center; border-left: none; color: var(--quiet); font-size: 16px; line-height: 1; }
+.lab-charts button.lab-star.on { color: #C08A12; background: none; border-left: none; font-weight: 400; }
+.lab-charts button.lab-star:hover:not(:disabled) { color: #C08A12; background: none; }

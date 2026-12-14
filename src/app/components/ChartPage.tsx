@@ -250,6 +250,26 @@ export function ChartPage(props: {
     const to = storyMove(props.keyCharts.list, story, id, by);
     if (to !== null) props.keyCharts.apply({ kind: "moveChart", id, to });
   };
+  // Stars (UI-LAB-007): a chart is starred while a Starred entry opens on it; the star adds it as it starts (or as
+  // edited on this page), with the chosen version and no comparison, or takes every such entry off.
+  const starredBy = (c: PageChart) => story.filter((e) => entryChart(e, props.topic, list)?.id === c.id);
+  const star = (c: PageChart) => {
+    const on = starredBy(c);
+    if (on.length) {
+      for (const e of on) props.keyCharts.apply({ kind: "removeChart", id: e.id });
+      if (on.some((e) => e.id === active)) setActive(null);
+      return;
+    }
+    let entry: KeyChart | null = null;
+    if (c.kind === "step") entry = savedViewOf(props.topic, c.step, c.ownCompare ? ctx.pick : { version: ctx.pick.version, baseline: null });
+    else if (c.kind === "spec") {
+      const t2 = ctx.results[c.node];
+      if (!t2) return;
+      const s2 = edits[`${c.node}|${c.id}`] ?? labStartSpec(c, defaultSpec(t2, c.node, c.name), t2.columns.filter((x) => x.role === "fact").map((x) => x.name));
+      entry = labKeyChart(s2, c, ctx.pick, "none", t2.columns.some((x) => x.name === "Version"), String(Date.now()));
+    }
+    if (entry) props.keyCharts.apply({ kind: "saveChart", chart: entry });
+  };
   const groups = [...new Set(list.map((c) => c.group))];
   const placeholder = step ? step.name : spec && chart ? (isOwnTitle(spec, chart) ? spec.title : keyTitle(chart, ctx.pick, rightOpen && !tabView && ctx.pick.baseline ? mode : "none", hasVersions)) : "";
   const pickTo = (version: string) => ({ ...ctx, pick: { version, baseline: null } });
@@ -278,8 +298,8 @@ export function ChartPage(props: {
       </details>
 
       <details className="lab-section" name="lab-sections">
-        <summary>Key charts</summary>
-        {!story.length && <p className="hint">The story you want to tell, one view at a time. Set up a view, then add it here.</p>}
+        <summary>Starred</summary>
+        {!story.length && <p className="hint">Star a chart in the list below to keep it here, or set up a view and add it. Starred charts are the story you tell, one view at a time, and also show on Key charts.</p>}
         <ol className="lab-story">
           {story.map((c) => (
             <li key={c.id} className={c.id === active ? "on" : undefined}>
@@ -319,8 +339,12 @@ export function ChartPage(props: {
             <h4 className="lab-group-name">{g}</h4>
             <ul className="lab-charts">
               {list.filter((c) => c.group === g).map((c) => (
-                <li key={c.id}>
+                <li key={c.id} className="lab-chart-row">
                   <button className={c.id === item?.id ? "on" : undefined} aria-current={c.id === item?.id ? "true" : undefined} disabled={c.kind === "spec" && !ctx.results[c.node] && !isOnDemand(c.node)} onClick={() => { setChartId(c.id); setMissing(null); }}>{c.name}</button>
+                  {c.kind !== "table" && props.keyCharts.editable && (() => {
+                    const on = starredBy(c).length > 0;
+                    return <button className={on ? "lab-star on" : "lab-star"} aria-pressed={on} aria-label={`${on ? "Unstar" : "Star"} ${c.name}`} title={on ? "Take off Starred" : "Add to Starred"} disabled={c.kind === "spec" && !ctx.results[c.node]} onClick={() => star(c)}>{on ? "★" : "☆"}</button>;
+                  })()}
                 </li>
               ))}
             </ul>
