@@ -8,6 +8,7 @@
 import { isFreeChart, isSavedView, type ChartData, type ChartSpec, type KeyChart, type SavedView } from "../contracts/chart.js";
 import type { Table } from "../contracts/table.js";
 import { generatedCharts, generatedKey } from "../graphing/generated.js";
+import { nodeTitle } from "./names.js";
 import { presetSpec, topic, type PresetName, type StepChart, type TopicId } from "./story.js";
 
 /** How the comparison panel shows the compared-with version (UI-LAB-002). */
@@ -31,7 +32,7 @@ export interface SpecChart extends ChartBase {
   /** Every version as its own line: the comparison panel has nothing to add (UI-LAB-002). */
   allVersions?: boolean;
   /** How it starts: a generated chart's spec, a story preset, or a measure and split of its own. */
-  start: { kind: "generated"; spec: ChartSpec; fact: string; levels: string[] } | { kind: "preset"; preset: PresetName } | { kind: "fixed"; measure: string; series: string | null; type: ChartSpec["type"]; filters?: Record<string, string[]> };
+  start: { kind: "generated"; spec: ChartSpec; fact: string; levels: string[] } | { kind: "preset"; preset: PresetName } | { kind: "fixed"; measure: string; series: string | null; type: ChartSpec["type"]; filters?: Record<string, string[]>; drill?: string };
 }
 
 /**
@@ -46,14 +47,22 @@ export interface StepItem extends ChartBase {
   ownCompare: boolean;
 }
 
-export type PageChart = SpecChart | StepItem;
+/** A result shown as a table (checks): the chosen version's rows, and the compared-with version's under Forecast. */
+export interface TableItem extends ChartBase {
+  kind: "table";
+  node: string;
+}
+
+export type PageChart = SpecChart | StepItem | TableItem;
 
 /** What a tab's page lists beyond its story steps (UI-LAB-001). */
 export interface PageConfig {
   /** Result nodes whose facts generate charts, optionally only some facts. */
   generate: { node: string; facts?: string[] }[];
   /** Hand-picked charts of the page's own, listed after the story steps. */
-  extra?: { id: string; name: string; question: string; node: string; measure: string; series: string | null; type: ChartSpec["type"]; filters?: Record<string, string[]> }[];
+  extra?: { id: string; name: string; question: string; node: string; measure: string; series: string | null; type: ChartSpec["type"]; filters?: Record<string, string[]>; /** A hierarchy to drill through, from its top. */ drill?: string }[];
+  /** Results listed as tables (checks), after the charts the page picks. */
+  tables?: { id: string; name: string; question: string; node: string }[];
   /** Story steps left off the page (their job is done by the comparison panel), by step key. */
   skip?: string[];
 }
@@ -61,6 +70,38 @@ export interface PageConfig {
 /** The tabs drawn as the chart page, and what each lists. */
 export const PAGES: Partial<Record<TopicId, PageConfig>> = {
   traffic: { generate: [{ node: "input:traffic" }], skip: ["view:trafficChange"] },
+  // Opex (UI-PAGE-001): the four pricing-chain steps, then the opex inputs and the opex forecast by their dimensions.
+  opex: { generate: [{ node: "input:opex" }, { node: "opex_forecast" }] },
+  // Asset base (UI-PAGE-002): its steps, the roll-forward by asset class from the asset roll-forward (built when
+  // opened), then the asset register by its dimensions.
+  assets: {
+    generate: [{ node: "input:assets" }],
+    extra: [
+      { id: "roll:Opening", name: "Opening value by class", question: "What is the asset base worth at the start of each year?", node: "asset_roll", measure: "Opening", series: "Class group", type: "stacked", drill: "Asset classes" },
+      { id: "roll:Depreciation", name: "Depreciation by class", question: "How much is depreciated each year?", node: "asset_roll", measure: "Depreciation", series: "Class group", type: "stacked", drill: "Asset classes" },
+      { id: "roll:Revaluation", name: "Revaluation by class", question: "How much is the asset base revalued each year?", node: "asset_roll", measure: "Revaluation", series: "Class group", type: "stacked", drill: "Asset classes" },
+      { id: "roll:Closing", name: "Closing value by class", question: "What is the asset base worth at each year end?", node: "asset_roll", measure: "Closing", series: "Class group", type: "stacked", drill: "Asset classes" },
+    ],
+  },
+  // Revenue (UI-PAGE-003): its steps, the revenue requirement by end point and the CPI index (calculation results
+  // with fixed shapes), then other revenue by its dimensions.
+  revenue: {
+    generate: [{ node: "input:other_revenue" }],
+    extra: [
+      { id: "bb:Revenue requirement", name: "Revenue requirement by end point", question: "Which end points need the revenue?", node: "building_blocks", measure: "Revenue requirement", series: "End point", type: "stacked" },
+      { id: "cpi:CPI index", name: "CPI index", question: "How are prices indexed to inflation?", node: "cpi_index", measure: "CPI index", series: null, type: "line" },
+    ],
+  },
+  // Prices (UI-PAGE-004): mostly calculation results, so mostly hand-picked: its steps (the price build-up and
+  // smoothing are the page's own charts, so Forecast and Difference work on them), the checks as tables, then
+  // revenue by charge generated from the prices table. Prices are rates and never stacked (GRA-017).
+  prices: {
+    generate: [{ node: "prices", facts: ["Revenue"] }],
+    tables: [
+      { id: "table:horizon_checks", name: "Horizon checks", question: "Does anything in the forecast horizon need a look?", node: "horizon_checks" },
+      { id: "table:confirmation", name: "Return confirmation", question: "Does each period's price give back exactly the return allowed?", node: "confirmation" },
+    ],
+  },
 };
 
 export function hasPage(id: TopicId): boolean {
@@ -84,6 +125,8 @@ export function stepKey(chart: StepChart): string {
 
 /** Heading for hand-picked charts in the list. */
 export const SELECTED = "Selected charts";
+/** Heading for tables and checks in the list. */
+export const TABLES = "Tables and checks";
 
 /**
  * The page's charts, in list order (UI-LAB-001): the tab's story steps (hand-picked, a preset that is a generated
@@ -104,28 +147,25 @@ export function pageCharts(id: TopicId, results: Readonly<Record<string, Table>>
     out.push({ kind: "step", id: key, name: s.short, question: s.question, group: SELECTED, step: i + 1, chart: s.chart, ownCompare: s.chart.kind !== "view" || OWN_COMPARE.has(key) });
   });
   for (const e of config.extra ?? []) {
-    out.push({ kind: "spec", id: e.id, name: e.name, question: e.question, group: SELECTED, node: e.node, start: { kind: "fixed", measure: e.measure, series: e.series, type: e.type, ...(e.filters ? { filters: e.filters } : {}) } });
+    out.push({ kind: "spec", id: e.id, name: e.name, question: e.question, group: SELECTED, node: e.node, start: { kind: "fixed", measure: e.measure, series: e.series, type: e.type, ...(e.filters ? { filters: e.filters } : {}), ...(e.drill ? { drill: e.drill } : {}) } });
   }
+  for (const t of config.tables ?? []) out.push({ kind: "table", id: t.id, name: t.name, question: t.question, group: TABLES, node: t.node });
   const several = config.generate.filter((g) => results[g.node]).length > 1;
   for (const g of config.generate) {
     const table = results[g.node];
     if (!table) continue;
     for (const c of generatedCharts(table, g.node)) {
       if (g.facts && !g.facts.includes(c.fact)) continue;
-      const group = several ? `${c.fact} (${nodeLabel(g.node)})` : c.fact;
+      // Several datasets on one page: each fact's group and chart names say which dataset they are from.
+      const group = several ? `${nodeTitle(g.node)}: ${c.fact}` : c.fact;
       out.push({
-        kind: "spec", id: several ? `${g.node}|${c.key}` : c.key, name: c.name, group, node: g.node, start: { kind: "generated", spec: c.spec, fact: c.fact, levels: c.levels },
-        question: c.dimension === "Version" ? `How do the forecasts of ${c.fact.toLowerCase()} compare?` : `What is ${c.fact.toLowerCase()} by ${c.dimension.toLowerCase()}?`,
+        kind: "spec", id: several ? `${g.node}|${c.key}` : c.key, name: several ? `${c.name} (${nodeTitle(g.node)})` : c.name, group, node: g.node, start: { kind: "generated", spec: c.spec, fact: c.fact, levels: c.levels },
+        question: c.dimension === "Version" ? `${c.fact} in each forecast` : `${c.fact} by ${c.dimension.toLowerCase()}`,
         ...(c.dimension === "Version" ? { allVersions: true } : {}),
       });
     }
   }
   return out;
-}
-
-/** A short label for a result node in group headings: "input:opex" -> "opex", "opex_forecast" -> "opex forecast". */
-function nodeLabel(node: string): string {
-  return node.replace(/^input:/, "").replace(/_/g, " ");
 }
 
 function presetNode(p: PresetName): string {
@@ -187,7 +227,7 @@ export function labStartSpec(chart: SpecChart, base: ChartSpec, measures: readon
     title: chart.name,
     measure: f.measure && measures.includes(f.measure) ? f.measure : base.measure,
     series: f.measure ? f.series : base.series,
-    drill: f.measure ? null : base.drill,
+    drill: f.drill ? { hierarchy: f.drill, path: [] } : f.measure ? null : base.drill,
     type: f.type,
     filters: { ...filters, ...(f.filters ?? {}) },
   };
