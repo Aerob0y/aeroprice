@@ -22,6 +22,8 @@ import { isOnDemand, useDemand } from "../demand.js";
 import { Chart, type ChartImageSource } from "./Chart.js";
 import { viewDecorate } from "./ChartOptions.js";
 import { DownloadImage, today } from "./DownloadImage.js";
+import { airlinePeriods, type AirlinePeriodLine } from "../../graphing/airlines.js";
+import DecimalBase from "decimal.js";
 import { defaultSpec, fmtIn } from "./Explorer.js";
 import { FilterBar } from "./FilterBar.js";
 import { StepChartView, type StoryContext } from "./Story.js";
@@ -135,7 +137,7 @@ export function ChartPage(props: {
 
   const main = spec && chart ? mainSpec(spec, chart, ctx.pick.version, hasVersions) : null;
   const other = spec && chart ? compareSpec(spec, chart, ctx.pick, mode, hasVersions) : null;
-  const gap = chart ? compareGap(chart, ctx.pick, hasVersions) : step ? stepGap(step, ctx.pick, mode) : tableItem ? tableGap(ctx.pick, mode) : null;
+  const gap = chart ? compareGap(chart, ctx.pick, hasVersions) : step ? stepGap(step, ctx.pick, mode) : tableItem ? tableGap(ctx.pick, mode, tableItem.view) : null;
   const built = useMemo(() => build(table, main, ym), [table, JSON.stringify(main), ym]); // eslint-disable-line react-hooks/exhaustive-deps
   const builtOther = useMemo(() => build(table, rightOpen && !tabView ? other : null, ym), [table, rightOpen, tabView, JSON.stringify(other), ym]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -445,7 +447,7 @@ export function ChartPage(props: {
         {missing && <div className="issue warning">{missing}</div>}
         {!item && <p className="hint">No charts for this tab yet.</p>}
         {step && <StepChartView key={`${step.id}|${step.ownCompare || !rightOpen ? "" : ctx.pick.baseline}`} chart={step.chart} ctx={step.ownCompare ? ctx : pickTo(ctx.pick.version)} title={step.name} />}
-        {tableItem && <ResultTable table={ctx.results[tableItem.node]} version={ctx.pick.version} />}
+        {tableItem && (tableItem.view === "airlinePeriods" ? <AirlinePeriodsTable table={ctx.results[tableItem.node]} version={ctx.pick.version} /> : <ResultTable table={ctx.results[tableItem.node]} version={ctx.pick.version} />)}
         {chart && !table && <p className="hint">{isOnDemand(chart.node) ? "Building this table…" : "No results for this chart yet."}</p>}
         {built.error && <div className="issue error">{built.error}</div>}
         {spec?.drill && drill && (
@@ -502,7 +504,8 @@ export function ChartPage(props: {
             <button className="link" onClick={() => setRightOpen(false)} title="Fold the comparison away">Hide ▶</button>
           </div>
           {gap && <p className="hint">{gap}</p>}
-          {tableItem && !gap && ctx.pick.baseline && <ResultTable table={ctx.results[tableItem.node]} version={ctx.pick.baseline} />}
+          {tableItem && !gap && ctx.pick.baseline && tableItem.view === "airlinePeriods" && <AirlinePeriodsTable table={ctx.results[tableItem.node]} version={mode === "difference" ? ctx.pick.version : ctx.pick.baseline} baseline={mode === "difference" ? ctx.pick.baseline : null} />}
+          {tableItem && !gap && ctx.pick.baseline && tableItem.view !== "airlinePeriods" && <ResultTable table={ctx.results[tableItem.node]} version={ctx.pick.baseline} />}
           {step && !gap && ctx.pick.baseline && <StepChartView key={`${step.id}|other|${ctx.pick.baseline}`} chart={step.chart} ctx={pickTo(ctx.pick.baseline)} title={`${step.name}: ${named(ctx.pick.baseline)}`} />}
           {builtOther.error && <div className="issue error">{builtOther.error}</div>}
           {shownOther && other && (
@@ -534,9 +537,9 @@ export function stepGap(step: StepItem, pick: { version: string; baseline: strin
 }
 
 /** Why a table's comparison panel is empty (UI-PAGE-004); null when it shows the compared-with version's rows. */
-export function tableGap(pick: { version: string; baseline: string | null }, mode: CompareMode): string | null {
+export function tableGap(pick: { version: string; baseline: string | null }, mode: CompareMode, view?: TableItem["view"]): string | null {
   if (!pick.baseline || pick.baseline === pick.version) return "Choose a version to compare with on the left.";
-  if (mode === "difference") return "A table of checks has no difference; Forecast shows the compared-with version's rows.";
+  if (mode === "difference" && !view) return "A table of checks has no difference; Forecast shows the compared-with version's rows.";
   return null;
 }
 
@@ -561,6 +564,36 @@ export function ResultTable({ table, version }: { table: Table | undefined; vers
         </tbody>
       </table>
       {rows.length > MAX_TABLE_ROWS && <p className="hint">Showing the first {MAX_TABLE_ROWS} of {rows.length.toLocaleString()} rows.</p>}
+    </div>
+  );
+}
+
+/**
+ * What each airline pays by pricing period (GRA-AIR-003, UI-AIR-001): $000 per period and over them, largest payer
+ * first, then the total; with `baseline`, the chosen version less that one, and the change over the periods as a share.
+ */
+export function AirlinePeriodsTable({ table, version, baseline = null }: { table: Table | undefined; version: string; baseline?: string | null }) {
+  if (!table) return <p className="hint">No results for this table yet.</p>;
+  const t = airlinePeriods(table, version, baseline);
+  if (!t.airlines.length) return <p className="hint">Nothing to show for {version}.</p>;
+  const money = fmtIn("$000");
+  const cell = (v: string | null) => (v === null ? "" : baseline && !v.startsWith("-") && v !== "0" ? `+${money(v)}` : money(v));
+  const pct = (v: string | null | undefined) => (v === null || v === undefined ? "" : `${new DecimalBase(v).times(100).toFixed(1).replace(/^(?!-)/, "+")}%`);
+  const row = (l: AirlinePeriodLine, total = false) => (
+    <tr key={l.airline} className={total ? "total" : undefined}>
+      <th scope="row">{l.airline}</th>
+      {l.values.map((v, i) => <td key={t.periods[i]} className="num">{cell(v)}</td>)}
+      <td className="num">{cell(l.total)}</td>
+      {baseline && <td className="num">{pct(l.changePct)}</td>}
+    </tr>
+  );
+  return (
+    <div className="table-wrap">
+      <table className="numbers">
+        <caption>{baseline ? `${version} less ${baseline}, $000` : `${version}, $000`}</caption>
+        <thead><tr><th>Airline</th>{t.periods.map((p) => <th key={p}>{p}</th>)}<th>All periods</th>{baseline && <th>Change</th>}</tr></thead>
+        <tbody>{t.airlines.map((l) => row(l))}{row(t.total, true)}</tbody>
+      </table>
     </div>
   );
 }
