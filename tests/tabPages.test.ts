@@ -7,6 +7,7 @@ import { aggregate } from "../src/graphing/aggregate.js";
 import { chartForStep, compareSpec, hasPage, labStartSpec, mainSpec, pageCharts, type SpecChart } from "../src/app/chartPage.js";
 import { defaultSpec } from "../src/app/components/Explorer.js";
 import { renderPage, southlakeResults } from "./pages.js";
+import { groupOf, topic } from "../src/app/story.js";
 
 const results = southlakeResults();
 const pick = { version: "Base", baseline: "High pax" };
@@ -133,7 +134,7 @@ describe("Prices on the chart page", () => {
 
 describe("tab pages", () => {
   it("every tab but Options opens on the chart page; Options keeps its story (covers UI-PAGE-001, UI-PAGE-004)", () => {
-    expect((["traffic", "opex", "capex", "assets", "allocation", "pricing", "revenue", "prices", "options"] as const).filter(hasPage)).toEqual(["traffic", "opex", "capex", "assets", "allocation", "pricing", "revenue", "prices"]);
+    expect((["traffic", "opex", "capex", "assets", "allocation", "capexAllocation", "pricing", "revenue", "prices", "options"] as const).filter(hasPage)).toEqual(["traffic", "opex", "capex", "assets", "allocation", "capexAllocation", "pricing", "revenue", "prices"]);
   });
 });
 
@@ -154,13 +155,21 @@ describe("Capex on the chart page", () => {
 });
 
 describe("Allocation on the chart page", () => {
-  it("lists its steps, opex and capex by end point, then charge costs and the asset base by end point (covers UI-PAGE-006)", () => {
-    expect(hasPage("allocation")).toBe(true);
+  it("splits into Opex allocation and Capex allocation, each with its own steps and charts (covers UI-PAGE-006)", () => {
+    expect(hasPage("allocation") && hasPage("capexAllocation")).toBe(true);
+    expect(topic("allocation").name).toBe("Opex allocation");
+    expect(topic("capexAllocation").name).toBe("Capex allocation");
+    expect(groupOf("capexAllocation")?.id).toBe("inputs");
     const list = names("allocation");
-    expect(list.slice(0, 7)).toEqual(["Aeronautical share", "Pool split", "Priced share", "Pool size", "By charge", "Opex by end point", "Capex by end point"].map((n) => `Selected charts: ${n}`));
-    expect(list).toContain("Charge costs: Asset base: Asset base by Charge (Charge costs)");
-    expect(list).toContain("Assets allocated, totals by end point: Closing: Closing by End point (Assets allocated, totals by end point)");
-    expect(list.some((n) => n.includes("Opening gross"))).toBe(false);
+    expect(list.slice(0, 6)).toEqual(["Aeronautical share", "Pool split", "Priced share", "Pool size", "By charge", "Opex by end point"].map((n) => `Selected charts: ${n}`));
+    expect(list.some((n) => n.includes("Asset base") || n.includes("Capex") || n.includes("Closing"))).toBe(false);
+    expect(list.some((n) => n.includes("Opex by Charge"))).toBe(true);
+    const capex = names("capexAllocation");
+    expect(capex.slice(0, 5)).toEqual(["Aeronautical share", "Pool split", "Pool size", "By charge", "Capex by end point"].map((n) => `Selected charts: ${n}`));
+    expect(capex).toContain("Charge costs: Asset base: Asset base by Charge (Charge costs)");
+    expect(capex.some((n) => n.includes("Closing: Closing by End point"))).toBe(true);
+    expect(capex.some((n) => n.includes("Opex"))).toBe(false);
+    expect(capex.some((n) => n.includes("Opening gross"))).toBe(false);
     const opex = pageCharts("allocation", results).find((c) => c.id === "alloc:opex") as SpecChart;
     const { main, diff } = compared(opex, { version: "Board", baseline: "Base" });
     expect(main.seriesColumn).toBe("End point");

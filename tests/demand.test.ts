@@ -13,7 +13,8 @@ describe("nodes built on demand in the app", () => {
     expect(demandable({ allocation: 1, asset_totals: 1 }).sort()).toEqual(["allocated:asset_roll", "asset_roll"]);
     expect(demandable({ asset_totals: 1, asset_roll: 1 })).toEqual(["allocated:asset_roll"]);
     const lists = exploreDatasets(["allocation", "asset_totals", ...demandable({ allocation: 1, asset_totals: 1 })]);
-    expect(lists.allocation).toEqual(["allocation", "allocated:asset_roll", "asset_totals"]);
+    expect(lists.allocation).toEqual(["allocation"]);
+    expect(lists.capexAllocation).toEqual(["allocated:asset_roll", "asset_totals"]);
     expect(lists.assets).toEqual(["asset_roll"]);
   });
 });

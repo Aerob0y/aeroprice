@@ -514,11 +514,11 @@ export const aeroSeriesName = (measure: string, part: string) => `${measure} · 
  * share priced (recovered by a charge) and not priced, so each bar adds to 100%. `amounts` holds the $000 behind
  * each value, keyed by `JSON.stringify([series, FY])`, for the tooltip.
  */
-export function aeroShareData(table: Table, version: string): ChartData & { amounts: Map<string, string> } {
+export function aeroShareData(table: Table, version: string, measures: readonly string[] = AERO_MEASURES): ChartData & { amounts: Map<string, string> } {
   const rows = table.rows.filter((r) => text(r.Version) === version);
   const categories = [...new Set(rows.map((r) => text(r.FY)))].sort(naturalSort);
   const amounts = new Map<string, string>();
-  const series = AERO_MEASURES.flatMap((measure) =>
+  const series = measures.flatMap((measure) =>
     ([[PRICED_PART, "Priced"], [NOT_PRICED_PART, "Not priced"]] as const).map(([part, column]) => {
       const name = aeroSeriesName(measure, part);
       const values = categories.map((fy) => {

@@ -26,7 +26,7 @@ export function defaultVersionPick(versions: Table | undefined, shown: string[])
   return { version, baseline: previous && previous !== version ? previous : null };
 }
 
-export type TopicId = "traffic" | "opex" | "capex" | "assets" | "allocation" | "pricing" | "revenue" | "prices" | "options";
+export type TopicId = "traffic" | "opex" | "capex" | "assets" | "allocation" | "capexAllocation" | "pricing" | "revenue" | "prices" | "options";
 
 /** A ready-made view from `components/Views.tsx`, drawn by name. */
 export type ViewName =
@@ -46,7 +46,9 @@ export type ViewName =
   | "poolPricedShare"
   | "poolCarries"
   | "aeroShare"
+  | "aeroShareAssets"
   | "chargeCosts"
+  | "assetsByCharge"
   | "requiredRevenue"
   | "revenueBilled"
   | "cashFigures"
@@ -105,7 +107,7 @@ export function isDecision(step: StoryStep): boolean {
  * and a tab in no group (Options) keeps its own button after them.
  */
 export const TAB_GROUPS: readonly { id: "inputs" | "outputs"; name: string; topics: readonly TopicId[] }[] = [
-  { id: "inputs", name: "Inputs", topics: ["traffic", "opex", "capex", "assets", "allocation"] },
+  { id: "inputs", name: "Inputs", topics: ["traffic", "opex", "capex", "assets", "allocation", "capexAllocation"] },
   { id: "outputs", name: "Outputs", topics: ["revenue", "prices"] },
 ];
 
@@ -163,15 +165,28 @@ export const TOPICS: readonly Topic[] = [
     ],
   },
   {
+    // Allocation is split in two (UI-PAGE-006): opex here, capex and the asset base next. The id stays "allocation" so
+    // saved addresses and the How it works boxes still open it.
     id: "allocation",
-    name: "Allocation",
-    datasets: ["input:allocators", "allocation", "aero_share", "charge_costs", "allocated:opex", "allocated:capex", "allocated:asset_roll", "asset_totals", "allocated:other_revenue"],
+    name: "Opex allocation",
+    datasets: ["input:allocators", "allocation", "aero_share", "charge_costs", "allocated:opex", "allocated:other_revenue"],
     steps: [
-      { short: "Aeronautical share", question: "How much of the asset base and opex is aeronautical?", chart: view("aeroShare") },
+      { short: "Aeronautical share", question: "How much of opex is aeronautical?", chart: view("aeroShare") },
       { short: "Pool split", question: "Where does each pool send its costs?", chart: view("poolSplit") },
       { short: "Priced share", question: "Is the aeronautical share changing?", chart: view("poolPricedShare") },
       { short: "Pool size", question: "How much does each pool carry?", chart: view("poolCarries") },
-      { short: "By charge", question: "Which charge carries what?", chart: view("chargeCosts") },
+      { short: "By charge", question: "How much opex does each charge carry?", chart: view("chargeCosts") },
+    ],
+  },
+  {
+    id: "capexAllocation",
+    name: "Capex allocation",
+    datasets: ["allocated:capex", "allocated:asset_roll", "asset_totals"],
+    steps: [
+      { short: "Aeronautical share", question: "How much of the asset base is aeronautical?", chart: view("aeroShareAssets") },
+      { short: "Pool split", question: "Where does each pool send its costs?", chart: view("poolSplit") },
+      { short: "Pool size", question: "How much does each pool carry?", chart: view("poolCarries") },
+      { short: "By charge", question: "How much of the asset base does each charge carry?", chart: view("assetsByCharge") },
     ],
   },
   {
@@ -268,7 +283,7 @@ export function storyTab(id: TopicId, step: number): `st:${string}` {
 
 /** Read a story tab back; a step outside the topic is clamped to its first or last step. Anything else is null. */
 export function parseStoryTab(tab: string): { topic: TopicId; step: number } | null {
-  const m = /^st:([a-z]+):(\d+)$/.exec(tab);
+  const m = /^st:([a-zA-Z]+):(\d+)$/.exec(tab);
   const t = m && TOPICS.find((x) => x.id === m[1]);
   if (!t) return null;
   return { topic: t.id, step: Math.min(Math.max(Number(m![2]), 1), t.steps.length) };
