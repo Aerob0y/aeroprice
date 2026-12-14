@@ -74,3 +74,8 @@ main.lab-main { max-width: none; margin: 0; padding: 0; }
 .lab-story-form { margin: 0; }
 .lab-story-form input { width: 100%; box-sizing: border-box; }
 .lab-field input { width: 100%; box-sizing: border-box; background: var(--card); }
+
+/* Chart list grouped: hand-picked charts first, then one group per fact (UI-LAB-001). */
+.lab-group + .lab-group { margin-top: 8px; }
+.lab-group-name { margin: 4px 0 2px; font-size: 12px; font-weight: 600; color: var(--muted, #667); text-transform: none; }
+.lab-drill { font-size: 13px; margin: 2px 0 6px; }
