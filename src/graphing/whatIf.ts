@@ -231,3 +231,30 @@ export function commissionedTable(results: Results | undefined, yearEndMonth: nu
   };
   return { columns, rows: [...groups.map((g) => ({ name: g, values: sums((x) => x === g) })), { name: "Total", values: sums(() => true) }] };
 }
+
+/** The period-summary figures an impact chart can rank. */
+export type ImpactMeasure = "perPassenger" | "revenue" | "passengers" | "commissioned";
+
+/**
+ * GRA-SANDBOX-005: what moves the result most, for one pricing period and measure: one bar per question, its figure
+ * less the version's (the first row) in that period, largest move first (ties in question order), exact; a question
+ * without the period, or a version without it, has no bar.
+ */
+export function impactData(summary: PeriodSummary, period: string, measure: ImpactMeasure, unit: string): ChartData {
+  const at = summary.periods.indexOf(period);
+  const base = at < 0 ? null : summary.rows[0]?.cells[at]?.[measure] ?? null;
+  const bars = summary.rows.slice(1).flatMap((r, order) => {
+    const v = at < 0 ? null : r.cells[at]?.[measure] ?? null;
+    if (base === null || v === null) return [];
+    const d = new Exact(v).minus(base);
+    return [{ name: r.name, d, order }];
+  });
+  bars.sort((a, b) => b.d.abs().comparedTo(a.d.abs()) || a.order - b.order);
+  return {
+    categories: bars.map((b) => b.name),
+    series: [{ name: "Change", values: bars.map((b) => b.d.toString()) }],
+    seriesColumn: "Move",
+    versions: null,
+    unit,
+  };
+}
