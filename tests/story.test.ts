@@ -8,7 +8,8 @@ import { Engine } from "../src/engine/engine.js";
 import { aggregate } from "../src/graphing/aggregate.js";
 import { distinctValues } from "../src/graphing/views.js";
 import { defaultSpec } from "../src/app/components/Explorer.js";
-import { defaultVersionPick, exploreDatasets, groupOf, nextStep, OVERVIEW, PRESET_NODE, presetSpec, previousStep, parseStoryTab, storyTab, TAB_GROUPS, topic, topicOf, TOPICS, upgradeTab, type PresetName, type StoryStep } from "../src/app/story.js";
+import { defaultVersionPick, exploreDatasets, groupOf, nextStep, OVERVIEW, PRESET_NODE, presetSpec, previousStep, parseStoryTab, storyTab, TAB_GROUPS, topic, topicOf, TOPICS, upgradeTab, type PresetName, type StoryStep, type TopicId } from "../src/app/story.js";
+import { hasPage } from "../src/app/chartPage.js";
 import { southlakeState } from "./southlake.js";
 
 const state = southlakeState();
@@ -16,7 +17,7 @@ const nodes = modelNodes(state.datasets).map((n) => n.id);
 
 describe("tab bar", () => {
   it("follows the logic chain, with every result under one tab's Explore (covers UI-001)", () => {
-    expect(TOPICS.map((t) => t.name)).toEqual(["Traffic", "Opex", "Capex", "Asset base", "Opex allocation", "Capex allocation", "Pricing", "Revenue", "Prices", "Options"]);
+    expect(TOPICS.map((t) => t.name)).toEqual(["Traffic", "Opex", "Capex", "Asset base", "Opex allocation", "Capex allocation", "WACC", "Pricing periods", "Escalators", "Pricing (old)", "Revenue", "Prices", "Options"]);
     const ds = exploreDatasets(nodes);
     const all = Object.values(ds).flat();
     // Every result node except the time grid sits under exactly one tab.
@@ -35,6 +36,7 @@ describe("Inputs and Outputs groups", () => {
   it("puts the input tabs under Inputs, Revenue and Prices under Outputs, and leaves Options its own tab (covers UI-NAV-001)", () => {
     expect(TAB_GROUPS.map((g) => [g.name, g.topics.map((id) => topic(id).name)])).toEqual([
       ["Inputs", ["Traffic", "Opex", "Capex", "Asset base", "Opex allocation", "Capex allocation"]],
+      ["Index", ["WACC", "Pricing periods", "Escalators"]],
       ["Outputs", ["Revenue", "Prices"]],
     ]);
     // The groups keep the logic chain's order, and Options is the only tab with its own button.
@@ -53,11 +55,22 @@ describe("Inputs and Outputs groups", () => {
 describe("Pricing tab", () => {
   it("gathers the levers in order, each on no other tab (covers UI-NAV-002)", () => {
     const pricing = topic("pricing");
-    expect(pricing.steps.map((s) => s.short)).toEqual(["Settings", "Pricing periods", "WACC", "What-if a setting"]);
-    expect(pricing.datasets).toEqual(["periods", "input:parameters", "escalator_rates"]);
+    expect(pricing.name).toBe("Pricing (old)");
+    expect(pricing.steps.map((s) => s.short)).toEqual(["Settings", "What-if a setting"]);
+    expect(pricing.datasets).toEqual([]);
     const key = (s: StoryStep) => JSON.stringify(s.chart);
     const levers = new Set(pricing.steps.map(key));
     for (const t of TOPICS) if (t.id !== "pricing") for (const s of t.steps) expect(levers.has(key(s))).toBe(false);
+  });
+});
+
+describe("Index tabs", () => {
+  it("open WACC, Pricing periods and Escalators on their own charts and Explore lists (covers UI-INDEX-001)", () => {
+    const shape = (id: TopicId) => [topic(id).name, topic(id).steps.map((s) => s.short), topic(id).datasets];
+    expect(shape("wacc")).toEqual(["WACC", ["WACC scenarios", "WACC by year"], ["input:parameters"]]);
+    expect(shape("pricingPeriods")).toEqual(["Pricing periods", ["Pricing periods", "Revenue by period"], ["periods"]]);
+    expect(shape("escalators")).toEqual(["Escalators", ["Escalator rates", "Escalator indices"], ["escalator_rates"]]);
+    for (const id of ["wacc", "pricingPeriods", "escalators"] as const) expect(hasPage(id)).toBe(true);
   });
 });
 

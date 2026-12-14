@@ -35,7 +35,8 @@ describe("reasons beside the charts they affect (covers UI-REASON-002)", () => {
     for (const s of TOPICS.find((t) => t.id === "allocation")!.steps) expect(stepReasonKinds("allocation", s.chart)).toEqual(["allocation"]);
     expect(kinds("opex", "Total Opex")).toEqual(["opex"]);
     expect(kinds("pricing", "Settings")).toEqual(["wacc", "tilt"]);
-    expect(kinds("pricing", "WACC")).toEqual(["wacc"]);
+    expect(kinds("wacc", "WACC scenarios")).toEqual(["wacc"]);
+    expect(kinds("wacc", "WACC by year")).toEqual(["wacc"]);
     expect(kinds("pricing", "What-if a setting")).toEqual(["wacc", "tilt"]);
     expect(kinds("capex", "Investment")).toEqual([]);
   });

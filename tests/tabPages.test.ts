@@ -93,11 +93,11 @@ describe("Revenue on the chart page", () => {
 });
 
 describe("Pricing on the chart page", () => {
-  it("lists only its four pages, each comparing versions itself (covers UI-NAV-002)", () => {
+  it("lists only its two pages, each comparing versions itself (covers UI-NAV-002)", () => {
     expect(hasPage("pricing")).toBe(true);
-    expect(names("pricing")).toEqual(["Settings", "Pricing periods", "WACC", "What-if a setting"].map((n) => `Selected charts: ${n}`));
+    expect(names("pricing")).toEqual(["Settings", "What-if a setting"].map((n) => `Selected charts: ${n}`));
     const own = pageCharts("pricing", results).filter((c) => c.kind === "step" && c.ownCompare).map((c) => c.name);
-    expect(own).toEqual(["Settings", "Pricing periods", "WACC", "What-if a setting"]);
+    expect(own).toEqual(["Settings", "What-if a setting"]);
   });
 });
 

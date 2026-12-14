@@ -8,6 +8,7 @@ import { useDemand } from "../demand.js";
 import { WaccCalculator, type UseWacc } from "./WaccCalculator.js";
 import { SettingWhatIf } from "./Decision.js";
 import { escalatorLines, settingRows, type PricingAssumptions } from "../../graphing/pricingSettings.js";
+import { escalatorIndexData, escalatorRateData, periodRevenueData, waccByYearData } from "../../graphing/indexViews.js";
 import { Glossed } from "./Glossary.js";
 import type * as echarts from "echarts";
 import DecimalBase from "decimal.js";
@@ -2173,6 +2174,10 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     case "waccCalculator": return <WaccCalculator {...p} onUseWacc={onUseWacc} yearEndMonth={yearEndMonth} scenarios={waccScenarios} />;
     case "pricingSettings": return <PricingSettings {...p} pricing={pricing} />;
     case "settingWhatIf": return <SettingWhatIf {...p} runMixes={runMixes} />;
+    case "waccByYear": return <ViewCard title={`WACC by year, ${pick.version}`} type="line" unit="rate" data={waccByYearData(results["input:parameters"], results.average_price, pick.version)} note="Each year's own WACC, else the version's WACC for all years. Work one out on WACC scenarios." />;
+    case "periodRevenue": return <ViewCard title={`Revenue requirement by pricing period, ${pick.version}`} type="bar" x="Period" data={periodRevenueData(results.building_blocks, results.average_price, pricedEndPoints(results.prices), pick.version)} note="The revenue requirement of the priced end points, summed over each period's years." />;
+    case "escalatorRates": return <ViewCard title={`Escalator rates, ${pick.version}`} type="line" unit="rate" fold={false} data={escalatorRateData(results.escalator_rates, pick.version)} note="Each escalator's growth each year: CPI, each traffic measure, and any from the escalators file or named in Settings. A gap is a year it cannot be worked out, e.g. past the traffic forecast." />;
+    case "escalatorIndex": return <ViewCard title={`Escalator indices, ${pick.version}`} type="line" unit="index" fold={false} data={escalatorIndexData(results.escalator_rates, pick.version)} note="Each escalator compounded from 1 in the year before its first rate, so 1.25 means a forecast grown by it is 25% higher by that year." />;
     case "assumptions": return <Assumptions {...p} go={go} />;
   }
 }
