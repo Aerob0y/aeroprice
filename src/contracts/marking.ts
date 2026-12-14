@@ -29,9 +29,25 @@ export const Hierarchy = z.object({
 });
 export type Hierarchy = z.infer<typeof Hierarchy>;
 
+/**
+ * A derived fact: a rate made from two facts, e.g. passengers per movement = Passengers / Movements. It is not a
+ * column in the file and never reaches the engine; charts add it to the table and total it pooled (sum of numerators
+ * over sum of denominators, times the scale), never by adding rates.
+ */
+export const DerivedFact = z.object({
+  name: z.string().min(1),
+  numerator: z.string().min(1),
+  denominator: z.string().min(1),
+  scale: z.number().positive(),
+  unit: z.string().optional(),
+});
+export type DerivedFact = z.infer<typeof DerivedFact>;
+
 export const DatasetMarking = z.object({
   dataset: z.string().min(1),
   columns: z.array(ColumnMarking).min(1),
   hierarchies: z.array(Hierarchy).default([]),
+  /** Derived facts (rates), saved with the marking; omitted in older files. */
+  derived: z.array(DerivedFact).optional(),
 });
 export type DatasetMarking = z.infer<typeof DatasetMarking>;

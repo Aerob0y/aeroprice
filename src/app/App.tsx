@@ -2,6 +2,7 @@
  * The app shell. Holds the model state (with undo), sends it to the engine in the
  * background, and shows one tab per part of the model.
  */
+import { withDerivedInputs } from "./derived.js";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { isFreeChart, isSection, type ChartSpec } from "../contracts/chart.js";
 import { KeyChartsPage } from "./components/KeyCharts.js";
@@ -141,7 +142,9 @@ export function App() {
 
   // The tab bar follows the model's logic chain (UI-001): Overview, How it works (UI-FLOW-003), eight story tabs, Key charts. Each story tab has
   // guided steps and an Explore switch over its datasets (UI-STORY-001, UI-STORY-003), and reopens where it was left.
-  const results = result?.results ?? {};
+  const engineResults = result?.results;
+  // Input tables as charts see them, with each dataset's derived facts (UI-DERIVED-002).
+  const results = useMemo(() => withDerivedInputs(engineResults ?? {}, state.sources), [engineResults, state.sources]);
   // Nodes built on demand (ENG-026) are listed once the results they are built from are in.
   const datasets = exploreDatasets([...Object.keys(results), ...demandable(results)]);
   // The Explore tab of an on-demand node, and Key charts drawn from one, ask for it (UI-DEMAND-001).
@@ -269,7 +272,7 @@ export function App() {
         {tab.startsWith("ds:") && stepRow(topicOf(tab.slice(3)), "explore")}
         {tab.startsWith("ds:") && (() => {
           const node = tab.slice(3);
-          const table = result?.results[node];
+          const table = results[node];
           if (!table) return <p className="hint">{result?.report.errors[node] ?? (isOnDemand(node) ? "Building this table…" : "No results for this yet.")}</p>;
           const spec = specs[node] ?? defaultSpec(table, node, nodeTitle(node));
           const explorer = <Explorer table={table} spec={spec} yearEndMonth={yearEndMonth} sourceNote={sourceNote} cpi={result?.results[CPI_NODE]} onChange={(s) => setSpecs({ ...specs, [node]: s })} onSave={(s) => apply({ kind: "saveChart", chart: { ...s, id: `${node}:${state.charts.length + 1}:${s.title}` } })} />;
@@ -283,7 +286,7 @@ export function App() {
             modelName={state.name}
             sourceNote={sourceNote}
             drawFree={(c) => {
-              const table = result?.results[c.node];
+              const table = results[c.node];
               return table ? <Explorer table={table} spec={c} yearEndMonth={yearEndMonth} sourceNote={sourceNote} cpi={result?.results[CPI_NODE]} onChange={(s) => apply({ kind: "saveChart", chart: s })} /> : <p className="hint">The data for this chart is not available.</p>;
             }}
             editable={show.chartEdits}
@@ -303,9 +306,9 @@ export function App() {
       {dialog === "save" && <SaveDialog state={state} onClose={() => setDialog(null)} />}
       {dialog === "open" && <OpenDialog initialFile={openFile} onClose={() => { setDialog(null); setOpenFile(null); }} onLoad={(s, note) => { setDialog(null); setOpenFile(null); load(s, openingTab("open"), note); }} />}
       {dialog === "templates" && <TemplatesDialog onClose={() => setDialog(null)} />}
-      {dialog === "excel" && <ExcelDialog results={results} pick={pick} model={state.name} engineVersion={ENGINE_VERSION} onClose={() => setDialog(null)} />}
+      {dialog === "excel" && <ExcelDialog results={engineResults ?? {}} pick={pick} model={state.name} engineVersion={ENGINE_VERSION} onClose={() => setDialog(null)} />}
       {dialog?.startsWith("share:") && (
-        <ShareDialog audience={dialog.slice(6) as Audience} airport={state.name} results={results} versionsTable={model.datasets.versions} charts={shareableCharts(state.charts)} questions={state.questions ?? []} engineVersion={ENGINE_VERSION}
+        <ShareDialog audience={dialog.slice(6) as Audience} airport={state.name} results={engineResults ?? {}} versionsTable={model.datasets.versions} charts={shareableCharts(state.charts)} questions={state.questions ?? []} engineVersion={ENGINE_VERSION}
           makeModel={(versions, charts, name) => reviewerModel(state, model.datasets.versions, versions, charts, name)}
           signingKey={state.signingKey} onKey={(k) => setHistory((h) => withSigningKey(h, k))} demand={demand} onClose={() => setDialog(null)} />
       )}
