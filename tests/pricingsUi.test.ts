@@ -29,7 +29,7 @@ describe("pricings in the app", () => {
     const shown = model.datasets.versions!.rows.map((r) => String(r.Version));
     expect(pricingGroups(model.datasets.versions, [...shown, "Elsewhere"])).toEqual([
       { label: "Base case", options: ["Minimal capex"] },
-      { label: "Options", options: ["Minimal high growth", "Minimal negative growth", "Major redevelopment", "Major high growth", "Major negative growth", "Major on last plan traffic"] },
+      { label: "Options", options: ["Minimal high growth", "Minimal negative growth", "Major redevelopment", "Major high growth", "Major negative growth", "Major on last plan traffic", "Major tilted overall", "Major tilted per asset"] },
       { label: "Past pricings", options: ["Last plan"] },
       { label: "Other", options: ["Elsewhere"] },
     ]);
@@ -76,7 +76,7 @@ describe("pricings in the app", () => {
   it("shows the pricings as a grid and each input's versions with the pricings that use them (covers UI-PRICING-003)", () => {
     const html = renderToStaticMarkup(createElement(VersionsPage, { raw, pricings: pricingsOf(raw), error: null, editable: true, onShow: () => {}, onStart: () => null }));
     const rows = [...html.matchAll(/<tr( class="base")?><th scope="row"><button[^>]*>([^<]+)<\/button>/g)].map((m) => m[2]);
-    expect(rows).toEqual(["Minimal capex", "Minimal high growth", "Minimal negative growth", "Major redevelopment", "Major high growth", "Major negative growth", "Major on last plan traffic", "Last plan"]);
+    expect(rows).toEqual(["Minimal capex", "Minimal high growth", "Minimal negative growth", "Major redevelopment", "Major high growth", "Major negative growth", "Major on last plan traffic", "Major tilted overall", "Major tilted per asset", "Last plan"]);
     expect(html).toContain("<td>Set 2022-12-01</td>");
     // Last plan's traffic differs from the base case; its opex does not.
     expect(html).toMatch(/Last plan<\/button><\/th><td>Set 2022-12-01<\/td><td>Minimal capex<\/td><td class="differs">Last plan<\/td>/);
@@ -94,7 +94,7 @@ describe("pricings in the app", () => {
     expect(traffic.map((c) => [c.label, c.show])).toEqual([
       ["Minimal capex", "Minimal capex"], ["Minimal high growth", "Minimal high growth"], ["Minimal negative growth", "Minimal negative growth"], ["Last plan", "Last plan"],
     ]);
-    expect(traffic[0]!.members).toEqual(["Minimal capex", "Major redevelopment"]);
+    expect(traffic[0]!.members).toEqual(["Minimal capex", "Major redevelopment", "Major tilted overall", "Major tilted per asset"]);
     expect(traffic[3]!.members).toEqual(["Major on last plan traffic", "Last plan"]);
     expect(inputChoices(raw, model.datasets.versions, shown, "capex")!.map((c) => c.label)).toEqual(["Minimal capex", "Major redevelopment", "Last plan"]);
     // Without pricings, each version is grouped under its nearest version holding rows of that input.
