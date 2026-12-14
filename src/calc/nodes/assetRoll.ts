@@ -195,7 +195,7 @@ export const INTEREST_RATES = "interest_rates";
 
 export const assetRollNode: CalcNode = {
   id: ASSET_ROLL,
-  version: 17,
+  version: 18,
   reads: {
     datasets: [],
     settings: ["firstFY", "lastFY", "yearEndMonth", "firstYearDepreciation"],
