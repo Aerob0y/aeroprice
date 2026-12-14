@@ -19,6 +19,7 @@ import type { ModelState } from "../contracts/state.js";
 import type { Table } from "../contracts/table.js";
 import { Decimal } from "./decimal.js";
 import { editCapex } from "./capexEdits.js";
+import { blocksSetting, isolateDatasets, ISOLATE_SETTING } from "./isolate.js";
 
 export const VERSION_COLUMN = "Version";
 
@@ -211,7 +212,11 @@ export function mixState(state: ModelState, mix: RunMix, label: string): ModelSt
     shifted.traffic = growTraffic(shifted.traffic, m.growth, yem);
   }
   const out = m.testProjects?.length ? addTestProjects(shifted, m.testProjects, yem, label) : shifted;
-  return { datasets: out, settings };
+  // Isolate (CALC-ISO-001, 002): inputs narrowed last, depreciation and revaluation rules handed to asset_totals.
+  if (!m.isolate) return { datasets: out, settings };
+  const blocks = blocksSetting(m.isolate);
+  if (blocks !== null) settings[ISOLATE_SETTING] = blocks;
+  return { datasets: isolateDatasets(out, m.isolate), settings };
 }
 
 /** Traffic volume columns a sensitivity scales. */
