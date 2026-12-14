@@ -76,7 +76,7 @@ export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[
   const forecast = opexDated && withParameters && !!datasets.traffic?.columns.some((c) => c.name === "Passengers" && c.role === "fact");
   if (forecast) nodes.push(opexForecastNode(has(datasets.opex_forecast, "Pool"), escalators));
   const opexSource = forecast ? OPEX_FORECAST : inputNodeId("opex");
-  // Every escalator's rate by year, for the Pricing tab's Settings page (CALC-ESC-005).
+  // Every escalator's rate by year, charted on the Escalators tab (CALC-ESC-005).
   if (withParameters && inputs.some((n) => n.id === inputNodeId("parameters"))) nodes.push(escalatorRatesNode(withTraffic, escalators, has(datasets.opex_forecast, "Pool")));
   // Why opex is not forecast, for the horizon warning (CALC-HOR-003).
   const notForecast = forecast ? "" : !opexDated ? "opex has no date column, so it is not forecast" : "opex is not forecast after its input years because traffic has no Passengers column";

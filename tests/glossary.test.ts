@@ -37,7 +37,7 @@ describe("plain language", () => {
       ...FLOW_BOXES.flatMap((b) => [b.label, b.sub, b.detail]),
     ];
     for (const t of reader) expect(codeLike(t), t).toEqual([]);
-    for (const f of ["src/app/components/Views.tsx", "src/app/components/Story.tsx", "src/app/components/FlowGuide.tsx", "src/app/App.tsx"]) {
+    for (const f of ["src/app/components/Views.tsx", "src/app/components/Story.tsx", "src/app/App.tsx"]) {
       for (const t of prose(f)) {
         expect(/calculation nodes?\b/i.test(t), `${f}: ${t}`).toBe(false);
         expect(codeLike(t), `${f}: ${t}`).toEqual([]);
@@ -87,12 +87,11 @@ describe("glossary", () => {
     expect(html).toContain(`data-def="${GLOSSARY.find((t) => t.term === "WACC")!.definition}"`);
     const css = readFileSync("src/app/styles.css", "utf8");
     expect(css).toMatch(/\.term:hover::after, \.term:focus::after \{[^}]*content: attr\(data-def\)/);
-    // Where it is used: story and Overview questions, view notes, the How it works introduction.
+    // Where it is used: story and Overview questions, view notes.
     const story = readFileSync("src/app/components/Story.tsx", "utf8");
     expect(story).toContain("<Glossed text={s.question} />");
     expect(story).toContain("<Glossed text={o.question} />");
     expect(readFileSync("src/app/components/Views.tsx", "utf8")).toContain("<Glossed text={props.note} />");
-    expect(readFileSync("src/app/components/FlowGuide.tsx", "utf8")).toMatch(/<p className="hint"><Glossed text="Read left to right/);
   });
 
   it("lists every term on How it works (covers UI-GLOSS-003)", () => {
@@ -100,6 +99,6 @@ describe("glossary", () => {
     for (const t of GLOSSARY) {
       expect(html).toContain(`<dt>${t.term}</dt>`);
     }
-    expect(readFileSync("src/app/components/FlowGuide.tsx", "utf8")).toContain("<GlossaryList />");
+    expect(readFileSync("src/app/components/HowItWorks.tsx", "utf8")).toContain("<GlossaryList />");
   });
 });

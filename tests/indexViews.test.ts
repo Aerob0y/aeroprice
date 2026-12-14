@@ -1,6 +1,7 @@
 /**
  * The Index tabs' charts (docs/modules/ui/spec.md UI-INDEX-002 to 004), on small tables.
  */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Table } from "../src/contracts/table.js";
 import { assetLivesData, escalatorIndexData, escalatorRateData, periodRevenueData, waccByYearData } from "../src/graphing/indexViews.js";
@@ -103,5 +104,12 @@ describe("Revaluation, Depreciation, Useful lives and Remaining lives (covers UI
     expect(life.series.map((s) => [s.name, s.values])).toEqual([["Airfield", ["4"]]]);
     expect(assetLivesData(lives, "C", "Depreciation", "Pool")).toBeNull();
     expect(assetLivesData(undefined, "A", "Depreciation", "Pool")).toBeNull();
+  });
+});
+
+describe("Escalator settings (covers UI-ESC-001)", () => {
+  it("offers each escalator setting as a text box in the Data menu's Settings, saying what blank means", () => {
+    const app = readFileSync(new URL("../src/app/App.tsx", import.meta.url), "utf8");
+    for (const key of ["opexEscalator", "extendTraffic", "extendOtherRevenue", "revaluationEscalator"]) expect(app).toMatch(new RegExp(`text\\("${key}", "[^"]*\\(blank: `));
   });
 });

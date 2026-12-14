@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { modelNodes } from "../src/calc/registry.js";
 import { Engine } from "../src/engine/engine.js";
 import { BOX_H, BOX_W, connected, FLOW_BOXES, FLOW_EDGES, FLOW_STAGES, flowLayout, flowMermaid, flowTab, neighbours } from "../src/app/flow.js";
-import { exploreDatasets, parseStoryTab, TOPICS } from "../src/app/story.js";
+import { exploreDatasets, parseStoryTab, TOPICS, upgradeTab } from "../src/app/story.js";
 import { southlakeState } from "./southlake.js";
 
 const state = southlakeState();
@@ -68,7 +68,7 @@ describe("the chain as data", () => {
       }
     }
     const reached = new Set(FLOW_BOXES.map((b) => parseStoryTab(flowTab(b.opens))?.topic).filter(Boolean));
-    expect([...reached].sort()).toEqual(TOPICS.map((t) => t.id).filter((id) => !["pricingPeriods", "escalators", "revaluation", "depreciation", "usefulLives", "remainingLives", "pricing"].includes(id)).sort());
+    expect([...reached].sort()).toEqual(TOPICS.map((t) => t.id).filter((id) => !["pricingPeriods", "escalators", "revaluation", "depreciation", "usefulLives", "remainingLives"].includes(id)).sort());
     expect(flowTab({ topic: "prices", step: 1 })).toBe("st:prices:1");
     expect(parseStoryTab("st:capexAllocation:2")).toEqual({ topic: "capexAllocation", step: 2 });
     expect(flowTab({ dataset: "confirmation" })).toBe("ds:confirmation");
@@ -76,7 +76,7 @@ describe("the chain as data", () => {
 });
 
 describe("the diagram", () => {
-  it("lays out one column per stage, boxes apart, arrows that skip stages clear of other boxes, and lights up a box's chain (covers UI-FLOW-003)", () => {
+  it("lays out one column per stage, boxes apart, arrows that skip stages clear of other boxes, and lights up a box's chain, with no Old chain tab (covers UI-FLOW-003)", () => {
     const l = flowLayout();
     expect(l.stages.map((s) => s.x)).toEqual([...l.stages.map((s) => s.x)].sort((a, b) => a - b));
     for (const b of l.boxes) {
@@ -116,7 +116,10 @@ describe("the diagram", () => {
     expect(app).not.toContain('tab="overview"');
     // How it works sits at the right of the bar, after the section tabs (UI-HEAD-001).
     expect(app.indexOf('onClick={() => open("flow")}>How it works</button>')).toBeGreaterThan(app.indexOf("</nav>}"));
-    expect(app).toContain("overview|flow|chain|keycharts");
+    expect(app).toContain("overview|flow|keycharts");
+    // The Old chain tab is gone; its address opens How it works.
+    expect(app).not.toContain("Old chain");
+    expect(upgradeTab("chain")).toBe("flow");
     expect(readFileSync("src/app/components/Story.tsx", "utf8")).toContain('props.go("flow")');
   });
 

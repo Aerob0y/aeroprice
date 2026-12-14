@@ -7,11 +7,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { Decimal } from "../../calc/decimal.js";
 import type { Table } from "../../contracts/table.js";
-import { BOX_H, BOX_W, connected, flowLayout, flowTab } from "../flow.js";
+import { BOX_H, BOX_W, connected, flowLayout, flowTab, opensLabel } from "../flow.js";
 import { formulaParts, KIND_NAMES, precedents, rowOpens, rowParts, SECTIONS, sheetData, showValue, type PartId, type SheetData, type SheetRow, unitLabel, workedSum } from "../modelSheet.js";
 import { AirportMap } from "./AirportMap.js";
 import { GlossaryList } from "./Glossary.js";
-import { opensLabel } from "./FlowGuide.js";
 
 /** The row a click on a part of the airport picks. */
 const PART_ROW: Record<PartId, string> = {
@@ -176,7 +175,7 @@ export function HowItWorks(props: {
 const STACKED: Record<string, string[]> = { req: ["opex", "bbDepreciation", "bbRevaluation", "ret", "tax", "other"] };
 
 /**
- * One small graph under the airport (UI-FLOW-008): the chain from the Old chain tab, small and without its second
+ * One small graph under the airport (UI-FLOW-008): the pricing chain from `flow.ts`, small and without its second
  * lines, lit for the picked row; or the picked row by year, the revenue required stacked from its blocks in the
  * formula bar's colours.
  */

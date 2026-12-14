@@ -5,7 +5,6 @@
  */
 import type { ChartSpec, SavedView } from "../contracts/chart.js";
 import type { Table } from "../contracts/table.js";
-import type { DecisionId } from "../graphing/decisions.js";
 
 /** The `Role` values of the versions dataset that set what a model opens on (UI-BASE-001). */
 export const BASE_CASE = "Base case";
@@ -26,7 +25,7 @@ export function defaultVersionPick(versions: Table | undefined, shown: string[])
   return { version, baseline: previous && previous !== version ? previous : null };
 }
 
-export type TopicId = "traffic" | "opex" | "capex" | "assets" | "allocation" | "capexAllocation" | "wacc" | "pricingPeriods" | "escalators" | "revaluation" | "depreciation" | "usefulLives" | "remainingLives" | "pricing" | "revenue" | "prices" | "options";
+export type TopicId = "traffic" | "opex" | "capex" | "assets" | "allocation" | "capexAllocation" | "wacc" | "pricingPeriods" | "escalators" | "revaluation" | "depreciation" | "usefulLives" | "remainingLives" | "revenue" | "prices";
 
 /** A ready-made view from `components/Views.tsx`, drawn by name. */
 export type ViewName =
@@ -56,21 +55,13 @@ export type ViewName =
   | "parameters"
   | "pricePath"
   | "averagePrice"
-  | "pricesInYear"
-  | "airlineCharges"
-  | "scenarioComparison"
-  | "priceBridge"
-  | "sensitivity"
   | "capexWhatIf"
   | "capexEffect"
-  | "withoutPlan"
   | "comcomChecks"
   | "disclosure"
   | "waccCalculator"
   | "assumptions"
   | "pricingPeriods"
-  | "pricingSettings"
-  | "settingWhatIf"
   | "waccByYear"
   | "periodRevenue"
   | "escalatorRates"
@@ -87,8 +78,8 @@ export type ViewName =
 /** A free chart builder (Explorer) chart, set up from a dataset's default chart. */
 export type PresetName = "passengersByMarket" | "forecastsCompared" | "movementsByAircraft" | "chargeVolumes" | "priceBuildUp" | "priceSmoothing";
 
-/** A decision step (GRA-DEC-001): the options for one pricing choice side by side, badged "Decision". */
-export type StepChart = { kind: "view"; name: ViewName } | { kind: "preset"; preset: PresetName } | { kind: "decision"; decision: DecisionId } | { kind: "summary" };
+/** A story step's chart: a ready-made view, or a free chart builder preset. */
+export type StepChart = { kind: "view"; name: ViewName } | { kind: "preset"; preset: PresetName };
 
 export interface StoryStep {
   /** The step's name in the tab's chart picker. */
@@ -110,10 +101,6 @@ export interface Topic {
 const view = (name: ViewName): StepChart => ({ kind: "view", name });
 const preset = (name: PresetName): StepChart => ({ kind: "preset", preset: name });
 
-/** Whether a step is a decision step, badged in the step buttons and heading (UI-STORY-009). */
-export function isDecision(step: StoryStep): boolean {
-  return step.chart.kind === "decision";
-}
 
 /**
  * How the top bar groups the story tabs (UI-NAV-001): the model's inputs and its outputs each sit under one drop-down,
@@ -271,16 +258,6 @@ export const TOPICS: readonly Topic[] = [
     ],
   },
   {
-    // What is left of the levers (UI-NAV-002), kept as "Pricing (old)" until it finds a home.
-    id: "pricing",
-    name: "Pricing (old)",
-    datasets: [],
-    steps: [
-      { short: "Settings", question: "What has this pricing set each lever to?", chart: view("pricingSettings") },
-      { short: "What-if a setting", question: "What if one setting were different?", chart: view("settingWhatIf") },
-    ],
-  },
-  {
     id: "revenue",
     name: "Revenue",
     datasets: ["building_blocks", "cash_figures", "input:other_revenue", "cpi_index"],
@@ -304,27 +281,12 @@ export const TOPICS: readonly Topic[] = [
       { short: "Disclosure", question: "What would the ComCom disclosure schedules show?", chart: view("disclosure") },
     ],
   },
-  {
-    id: "options",
-    name: "Options",
-    datasets: ["comparison", "airline_charges"],
-    steps: [
-      { short: "Decisions", question: "What did each decision change from the compared-with version?", chart: { kind: "summary" } },
-      { short: "Prices compared", question: "How do the options' prices compare in one year?", chart: view("pricesInYear") },
-      { short: "Side by side", question: "How do the options compare over the period?", chart: view("scenarioComparison") },
-      { short: "Each airline", question: "What does each option cost each airline?", chart: view("airlineCharges") },
-      { short: "What drives it", question: "What drives the difference in price?", chart: view("priceBridge") },
-      { short: "Without capex", question: "What would prices be without the capital plan?", chart: view("withoutPlan") },
-      { short: "Sensitivities", question: "How much would WACC, CPI or traffic move the price?", chart: view("sensitivity") },
-    ],
-  },
 ];
 
 /** Overview (UI-STORY-004): one chart per stage, answer first (the price), then the chain behind it. */
 export const OVERVIEW: readonly { question: string; topic: TopicId; step: number }[] = [
   { question: "What will airlines pay?", topic: "prices", step: 2 },
   { question: "What's in the price?", topic: "prices", step: 3 },
-  { question: "What drives the change from the compared-with version?", topic: "options", step: 5 },
   { question: "How is traffic changing?", topic: "traffic", step: 1 },
   { question: "What is being built?", topic: "capex", step: 1 },
   { question: "What is the asset base becoming?", topic: "assets", step: 2 },
@@ -386,7 +348,8 @@ export function previousStep(id: TopicId, step: number): { topic: TopicId; step:
 
 /** Page addresses from before the stories: "views" (Key charts) is now Overview, "charts" (Saved charts) Key charts. */
 export function upgradeTab(tab: string): string {
-  return tab === "views" ? "overview" : tab === "charts" ? "keycharts" : tab;
+  // The Old chain tab is gone (UI-FLOW-003): its address opens How it works.
+  return tab === "views" ? "overview" : tab === "charts" ? "keycharts" : tab === "chain" ? "flow" : tab;
 }
 
 /** The node a preset reads. */
@@ -436,14 +399,14 @@ export function stepOf(chart: StepChart): { topic: TopicId; step: number } | nul
 
 /** Where each part of the airline assumptions page links to (UI-ASSUME-001): the step charting it. */
 export const ASSUMPTION_LINKS = {
-  returnLines: view("pricingSettings"),
+  returnLines: view("waccByYear"),
   assetBase: view("assetClasses"),
   opex: view("opexByDivision"),
   traffic: preset("passengersByMarket"),
   depreciation: view("assetRoll"),
 } as const satisfies Record<string, StepChart>;
 
-/** Whether a step is drawn by a ready-made view, decision or summary, saved to Key charts as a SavedView (UI-KEY-001). */
+/** Whether a step is drawn by a ready-made view, saved to Key charts as a SavedView (UI-KEY-001). */
 export function isReadyMade(step: StoryStep): step is StoryStep & { chart: Exclude<StepChart, { kind: "preset" }> } {
   return step.chart.kind !== "preset";
 }
@@ -456,8 +419,8 @@ export function savedViewOf(id: TopicId, step: number, pick: { version: string; 
   const s = topic(id).steps[step - 1];
   if (!s || !isReadyMade(s)) throw new Error(`Step ${step} of ${id} is not a ready-made view`);
   const c = s.chart;
-  const ref: SavedView["step"] = c.kind === "view" ? { kind: "view", name: c.name } : c.kind === "decision" ? { kind: "decision", decision: c.decision } : { kind: "summary" };
-  const key = c.kind === "view" ? c.name : c.kind === "decision" ? c.decision : "summary";
+  const ref: SavedView["step"] = { kind: "view", name: c.name };
+  const key = c.name;
   const baseline = pick.baseline && pick.baseline !== pick.version ? pick.baseline : null;
   return { kind: "view", id: `view:${id}:${c.kind}:${key}:${pick.version}:${baseline ?? ""}`, title: s.short, topic: id, step: ref, version: pick.version, baseline };
 }
@@ -468,10 +431,8 @@ export function findSavedStep(v: SavedView): { topic: TopicId; step: number; sto
   if (!t) return null;
   const i = t.steps.findIndex((s) => {
     const c = s.chart;
-    if (c.kind !== v.step.kind) return false;
-    if (c.kind === "view" && v.step.kind === "view") return c.name === v.step.name;
-    if (c.kind === "decision" && v.step.kind === "decision") return c.decision === v.step.decision;
-    return c.kind === "summary";
+    // A saved decision or decision summary (gone with the Options and Pricing tabs) finds no step.
+    return c.kind === "view" && v.step.kind === "view" && c.name === v.step.name;
   });
   return i < 0 ? null : { topic: t.id, step: i + 1, storyStep: t.steps[i]! };
 }

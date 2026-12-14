@@ -10,7 +10,6 @@ import { isSavedView } from "../src/contracts/chart.js";
 import type { Table } from "../src/contracts/table.js";
 import { modelNodes } from "../src/calc/registry.js";
 import { Engine } from "../src/engine/engine.js";
-import { pricingOf } from "../src/app/engineHost.js";
 import { SavedViewPanel, savedViewHeading, StoryPage, type StoryContext } from "../src/app/components/Story.js";
 import { KeyChartsPage } from "../src/app/components/KeyCharts.js";
 import { keyGroups, LAYOUTS, SLIDE, slideBoxes, slideFileName } from "../src/app/keyCharts.js";
@@ -32,7 +31,6 @@ const ctx = (saved: SavedView[] = []): StoryContext => ({
   pick: { version: "Base", baseline: null },
   versioned: [],
   sourceNote: "",
-  pricing: pricingOf(state),
   onExplore: () => {},
   onSave: () => {},
   onSaveView: (v) => saved.push(v),
@@ -55,13 +53,13 @@ describe("ready-made views on Key charts", () => {
     const presetAt = TOPICS[0]!.steps.findIndex((s) => !isReadyMade(s));
     expect(() => savedViewOf("traffic", presetAt + 1, { version: "Base", baseline: null })).toThrow(/not a ready-made view/);
     // The same version as baseline counts as none.
-    expect(savedViewOf("options", 1, { version: "Base", baseline: "Base" }).baseline).toBeNull();
+    expect(savedViewOf("wacc", 2, { version: "Base", baseline: "Base" }).baseline).toBeNull();
 
-    const board = savedViewOf("options", 1, { version: "Board", baseline: "Base" });
+    const board = savedViewOf("wacc", 2, { version: "Board", baseline: "Base" });
     let s = applyEdit(emptyState(), { kind: "saveChart", chart }, T);
     s = applyEdit(s, { kind: "saveChart", chart: board }, T);
-    s = applyEdit(s, { kind: "saveChart", chart: savedViewOf("options", 1, { version: "Board", baseline: "Base" }) }, T);
-    s = applyEdit(s, { kind: "saveChart", chart: savedViewOf("options", 1, { version: "Base", baseline: null }) }, T);
+    s = applyEdit(s, { kind: "saveChart", chart: savedViewOf("wacc", 2, { version: "Board", baseline: "Base" }) }, T);
+    s = applyEdit(s, { kind: "saveChart", chart: savedViewOf("wacc", 2, { version: "Base", baseline: null }) }, T);
     expect(s.charts.map((c) => (isSavedView(c) ? `${c.version}/${c.baseline}` : c.id))).toEqual(["c1", "Board/Base", "Base/null"]);
     // Removing a dataset drops its free charts, never a saved view.
     const withOpex = { ...s, sources: { opex: {} as Source } };
@@ -70,7 +68,7 @@ describe("ready-made views on Key charts", () => {
 
   it("offers Add to Key charts on ready-made steps, (covers UI-KEY-001)", () => {
     const saved: SavedView[] = [];
-    const html = renderToStaticMarkup(createElement(StoryPage, { topic: "options", step: 1, ctx: ctx(saved), go: () => {}, nav: null }));
+    const html = renderToStaticMarkup(createElement(StoryPage, { topic: "wacc", step: 2, ctx: ctx(saved), go: () => {}, nav: null }));
     expect(html).toContain("Add to Key charts");
     expect(saved).toEqual([]);
     // A preset step keeps its own free-chart button only.
@@ -79,16 +77,16 @@ describe("ready-made views on Key charts", () => {
   });
 
   it("draws a saved view with its own versions, links back, and names a gone step or version (covers UI-KEY-001)", () => {
-    const view = savedViewOf("options", 1, { version: "Board", baseline: "Base" });
+    const view = savedViewOf("wacc", 2, { version: "Board", baseline: "Base" });
     const known = ["Base", "Board"];
     // The version bar shows Base alone; the saved view still draws Board against Base.
     const html = renderToStaticMarkup(createElement(SavedViewPanel, { view, ctx: ctx(), known, go: () => {} }));
-    expect(html).toContain("What did each decision change from the compared-with version?");
+    expect(html).toContain("What return does this pricing allow each year?");
     expect(html).toContain("Board compared with Base");
-    expect(html).toContain("<th>Board</th><th>Base</th>");
+    expect(html).toContain("Export CSV");
     expect(html).toContain("Open step");
     // Found by its chart even if the step moves.
-    expect(findSavedStep({ ...view, title: "Old name" })?.step).toBe(1);
+    expect(findSavedStep({ ...view, title: "Old name" })?.step).toBe(2);
 
     const gone = renderToStaticMarkup(createElement(SavedViewPanel, { view: { ...view, step: { kind: "view", name: "noSuchView" } }, ctx: ctx(), known, go: () => {} }));
     expect(gone).toContain("is no longer in the stories");
@@ -143,8 +141,8 @@ describe("Key charts order, notes, sections and slides", () => {
     s = applyEdit(s, { kind: "removeChart", id: "b" }, T);
     expect(s.charts.map((c) => c.id)).toEqual(["a", "c"]);
     // A renamed ready-made view shows its name, not the step's question.
-    const view = savedViewOf("options", 1, { version: "Board", baseline: "Base" });
-    expect(savedViewHeading(view)).toBe("What did each decision change from the compared-with version?");
+    const view = savedViewOf("wacc", 2, { version: "Board", baseline: "Base" });
+    expect(savedViewHeading(view)).toBe("What return does this pricing allow each year?");
     expect(savedViewHeading({ ...view, title: "What the board changed" })).toBe("What the board changed");
     // The page offers the controls and a note box under every entry.
     const html = renderToStaticMarkup(createElement(KeyChartsPage, { charts: [section("Prices", "2x1"), free("a"), view], apply: () => {}, drawFree: () => null, drawView: (_v, controls) => createElement("div", null, controls) }));

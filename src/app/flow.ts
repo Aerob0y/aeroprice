@@ -4,7 +4,7 @@
  * names the engine nodes (and, where one column is meant, the column) that hold its numbers, and the story step or
  * dataset a click opens. Pure, so the chain can be checked against the engine's own dependencies.
  */
-import { storyTab, type TopicId } from "./story.js";
+import { storyTab, topic, type TopicId } from "./story.js";
 
 export type StageId = "inputs" | "base" | "allocation" | "blocks" | "requirement" | "prices" | "results";
 
@@ -109,7 +109,7 @@ export const FLOW_BOXES: readonly FlowBox[] = [
   { id: "checks", stage: "results", row: 4, label: "Checks", sub: "Return and ComCom", nodes: ["confirmation", "comcom_checks", "horizon_checks", "residual_rab"], opens: { topic: "prices", step: 5 },
     detail: "Proof that the prices earn exactly the allowed return over each period, how the model's treatments line up with ComCom's disclosure checks, and warnings where the forecast horizon falls short." },
 
-  { id: "options", stage: "results", row: 5, label: "Options compared", sub: "Versions side by side", nodes: ["comparison"], opens: { topic: "options", step: 2 },
+  { id: "options", stage: "results", row: 5, label: "Options compared", sub: "Versions side by side", nodes: ["comparison"], opens: { dataset: "comparison" },
     detail: "Each version's prices and revenue against its base: what a different plan, forecast or rate does to what airlines pay." },
 ];
 
@@ -149,6 +149,13 @@ export function flowBox(id: string): FlowBox {
 /** The page address a box opens: a story step (`st:<tab>:<step>`) or a dataset under Explore (`ds:<node>`). */
 export function flowTab(link: FlowLink): string {
   return "dataset" in link ? `ds:${link.dataset}` : storyTab(link.topic, link.step);
+}
+
+/** What a click opens, in words ("Capex: Investment"). */
+export function opensLabel(link: FlowLink, title: (node: string) => string): string {
+  if ("dataset" in link) return `${title(link.dataset)} (Explore)`;
+  const t = topic(link.topic);
+  return `${t.name}: ${t.steps[link.step - 1]!.short}`;
 }
 
 /** Every box upstream and downstream of one box, itself included: what a hover lights up. */
