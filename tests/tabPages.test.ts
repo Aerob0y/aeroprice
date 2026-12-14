@@ -77,9 +77,9 @@ describe("Revenue on the chart page", () => {
   it("lists its steps, the revenue requirement by end point, the CPI index and other revenue, with Difference on building blocks (covers UI-PAGE-003)", () => {
     expect(hasPage("revenue")).toBe(true);
     const list = names("revenue");
-    expect(list.slice(0, 6)).toEqual([
+    expect(list.slice(0, 7)).toEqual([
       "Selected charts: Revenue needed", "Selected charts: Assumptions",
-      "Selected charts: Revenue billed", "Selected charts: Cash figures", "Selected charts: Revenue requirement by end point", "Selected charts: CPI index",
+      "Selected charts: Revenue billed", "Selected charts: Cash figures", "Selected charts: Opex, existing, new", "Selected charts: Revenue requirement by end point", "Selected charts: CPI index",
     ]);
     expect(list).toContain("Amount: Amount by Group");
     const rr = pageCharts("revenue", results).find((c) => c.id === "bb:Revenue requirement") as SpecChart;

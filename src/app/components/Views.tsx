@@ -8,6 +8,7 @@ import { useDemand } from "../demand.js";
 import { WaccCalculator, type UseWacc } from "./WaccCalculator.js";
 import { escalatorIndexData, assetLivesData, disposalSaleData, escalatorRateData, periodRevenueData, waccByYearData } from "../../graphing/indexViews.js";
 import { Glossed } from "./Glossary.js";
+import { revenueSplitData } from "../../graphing/revenueSplit.js";
 import { ALL_CAPEX, capexPeriodTotals, PRICED_CAPEX, scopedCapex, type CapexPeriodTotals, type CapexScope } from "../../graphing/capexScope.js";
 import { categoryFirstYears, categoryPriceData, periodFirstYears } from "../../graphing/categoryPrices.js";
 import { washupPaymentData, washupPeriodData, washupPriceData, washupYearData } from "../../graphing/washupViews.js";
@@ -772,6 +773,31 @@ function RequiredRevenue({ results, pick }: { results: Results; pick: VersionPic
 // ---------------------------------------------------------------- Revenue billed and cash figures (#62)
 
 /** Revenue billed by charge: price x volume for each charge, stacked, in the chosen version. */
+/**
+ * The revenue requirement split (GRA-RRS-001, 002): opex, existing assets and new capex stacked for the chosen version
+ * with the baseline's stack beside it, by year or by pricing period, over the priced end points.
+ */
+function RevenueSplit({ results, pick }: { results: Results; pick: VersionPick }) {
+  const [by, setBy] = useState("Pricing period");
+  const priced = useMemo(() => pricedEndPoints(results.prices), [results.prices]);
+  const periods = useMemo(() => pricingPeriodYears(results.average_price, pick.version), [results.average_price, pick.version]);
+  const byPeriod = by === "Pricing period" && periods.length > 0;
+  const { data, error } = useBuilt(() => revenueSplitData(results.revenue_split, versionFilter(pick), priced, byPeriod ? periods : null), [results.revenue_split, pick, priced, byPeriod, periods]);
+  return (
+    <ViewCard
+      title={`Revenue requirement: opex, existing assets and new capex${pick.baseline ? `, ${pick.version} and ${pick.baseline}` : `, ${pick.version}`}`}
+      controls={<Pick label="By" value={by} options={["Pricing period", "Year"]} onChange={setBy} />}
+      data={data}
+      error={error}
+      type="stacked"
+      x={byPeriod ? "Period" : "FY"}
+      unit={`$000 · priced end points${byPeriod ? ` · ${pick.version}'s pricing periods` : ""}${pick.baseline ? " · faded: baseline" : ""}`}
+      fold={false}
+      note="The parts add up to the revenue requirement. Existing assets are the asset register's depreciation, return and tax less their revaluation; new capex the same for the capital plan. Tax is shared between them in proportion to each one's taxable base. Other revenue is below zero."
+    />
+  );
+}
+
 function RevenueBilled({ results, pick }: { results: Results; pick: VersionPick }) {
   const spec = useMemo(() => revenueBilledSpec(pick), [pick]);
   const { data, error } = useAggregate(results.prices, spec);
@@ -1924,6 +1950,7 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     case "assetsByCharge": return <ChargeCosts {...p} measure="Asset base" />;
     case "requiredRevenue": return <RequiredRevenue {...p} />;
     case "revenueBilled": return <RevenueBilled {...p} />;
+    case "revenueSplit": return <RevenueSplit {...p} />;
     case "cashFigures": return <CashFigures {...p} />;
     case "pricingPeriods": return <PricingPeriods {...p} />;
     case "parameters": {

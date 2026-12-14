@@ -38,6 +38,7 @@ export const DRILL_NODE: Readonly<Record<string, string>> = {
   pricePath: "prices",
   revenueBilled: "prices",
   cashFigures: "cash_figures",
+  revenueSplit: "revenue_split",
   opexByDivision: "opex_forecast",
 };
 
