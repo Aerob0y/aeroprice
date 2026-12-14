@@ -38,6 +38,9 @@ h2 { font-size: 16px; margin: 0 0 8px; }
 .tabs .tab-group > .menu-button.active { color: var(--ink); border-bottom-color: var(--accent); background: var(--tab-on); }
 /* The open top-level section is filled light green (UI-NAV-001), not only underlined. */
 .tabs .tab.active { background: var(--tab-on); }
+/* How it works, at the right of the top bar (UI-HEAD-001). */
+.topbar .flow-tab { flex: none; align-self: stretch; min-height: 48px; padding: 0 10px; }
+.topbar .flow-tab.active { background: var(--tab-on); }
 .tabs .tab-group > .menu-button b { font-weight: 600; }
 /* The model's name and status, always in view at the foot of the screen (UI-HEAD-001). */
 .statusbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 8; display: flex; align-items: center; gap: 12px; padding: 3px 16px; background: var(--card); border-top: 1px solid var(--line); font-size: 12px; }

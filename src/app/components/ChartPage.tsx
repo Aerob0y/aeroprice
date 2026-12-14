@@ -357,19 +357,16 @@ export function ChartPage(props: {
         </details>
       )}
 
-      {spec && chart && (
-        <details className="lab-section">
-          <summary>Options</summary>
-          <label className="lab-check"><input type="checkbox" checked={!!spec.cumulative} onChange={(e) => { const { cumulative: _c, ...rest } = spec; setSpec(e.target.checked ? { ...rest, cumulative: true } : rest); }} /> Cumulative</label>
-          <label className="lab-check"><input type="checkbox" checked={view.legend !== false} onChange={(e) => onView({ legend: e.target.checked ? undefined : false })} /> Show legend</label>
-          <label className="lab-check"><input type="checkbox" checked={view.axis === "auto"} onChange={(e) => onView({ axis: e.target.checked ? "auto" : undefined })} /> Fit the axis to the data</label>
-          <label className="lab-check"><input type="checkbox" checked={sameScale} onChange={(e) => setSameScale(e.target.checked)} /> Same scale on both forecasts</label>
-        </details>
-      )}
-
       {chart && (
         <details className="lab-section">
-          <summary>Numbers</summary>
+          <summary>Options</summary>
+          {spec && <>
+            <label className="lab-check"><input type="checkbox" checked={!!spec.cumulative} onChange={(e) => { const { cumulative: _c, ...rest } = spec; setSpec(e.target.checked ? { ...rest, cumulative: true } : rest); }} /> Cumulative</label>
+            <label className="lab-check"><input type="checkbox" checked={view.legend !== false} onChange={(e) => onView({ legend: e.target.checked ? undefined : false })} /> Show legend</label>
+            <label className="lab-check"><input type="checkbox" checked={view.axis === "auto"} onChange={(e) => onView({ axis: e.target.checked ? "auto" : undefined })} /> Fit the axis to the data</label>
+            <label className="lab-check"><input type="checkbox" checked={sameScale} onChange={(e) => setSameScale(e.target.checked)} /> Same scale on both forecasts</label>
+          </>}
+          {/* The numbers sit under Options, not a section of their own (UI-LAB-004). */}
           <label className="lab-check"><input type="checkbox" checked={numbers} onChange={(e) => setNumbers(e.target.checked)} /> Show the numbers under the charts</label>
         </details>
       )}
@@ -385,14 +382,6 @@ export function ChartPage(props: {
         </details>
       )}
 
-      {!!props.datasets?.length && props.go && (
-        <details className="lab-section">
-          <summary>Explore the data</summary>
-          <ul className="lab-charts">
-            {props.datasets.map((d) => <li key={d}><button onClick={() => props.go!(`ds:${d}`)}>{nodeTitle(d)}</button></li>)}
-          </ul>
-        </details>
-      )}
     </aside>
   );
 
@@ -523,7 +512,7 @@ export function ResultTable({ table, version }: { table: Table | undefined; vers
           ))}
         </tbody>
       </table>
-      {rows.length > MAX_TABLE_ROWS && <p className="hint">Showing the first {MAX_TABLE_ROWS} of {rows.length.toLocaleString()} rows; Explore the data has them all.</p>}
+      {rows.length > MAX_TABLE_ROWS && <p className="hint">Showing the first {MAX_TABLE_ROWS} of {rows.length.toLocaleString()} rows.</p>}
     </div>
   );
 }

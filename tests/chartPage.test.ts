@@ -138,11 +138,15 @@ describe("trial Traffic page", () => {
     const page = readFileSync("src/app/components/ChartPage.tsx", "utf8");
     expect(page).toContain("useState(true)"); // left open at first
     expect(page).toMatch(/\[rightOpen, setRightOpen\] = useState\(!!props\.otherTab\)/); // folded unless a tab was sent (UI-NAV-003)
-    const order = ["<summary>Versions</summary>", "<summary>Charts</summary>", "<summary>Key charts</summary>", "<summary>Change this chart</summary>", "<summary>Options</summary>", "<summary>Numbers</summary>", "<summary>Downloads</summary>"].map((h) => page.indexOf(h));
+    const order = ["<summary>Versions</summary>", "<summary>Charts</summary>", "<summary>Key charts</summary>", "<summary>Change this chart</summary>", "<summary>Options</summary>", "<summary>Downloads</summary>"].map((h) => page.indexOf(h));
     expect(order.every((i, k) => i > 0 && (k === 0 || i > order[k - 1]!))).toBe(true);
     // Every section folds; only Versions and Charts start open.
     const sections = [...page.matchAll(/<details className="lab-section"( open)?>\s*<summary>([^<]+)<\/summary>/g)].map((m) => [m[2], !!m[1]]);
-    expect(sections).toEqual([["Versions", true], ["Charts", true], ["Key charts", true], ["Change this chart", false], ["Options", false], ["Numbers", false], ["Downloads", false], ["Explore the data", false]]);
+    expect(sections).toEqual([["Versions", true], ["Charts", true], ["Key charts", true], ["Change this chart", false], ["Options", false], ["Downloads", false]]);
+    // The numbers are an Options choice; the even-ruled switches; no Explore the data section.
+    expect(page.indexOf("Show the numbers under the charts")).toBeGreaterThan(page.indexOf("<summary>Options</summary>"));
+    expect(page.indexOf("Show the numbers under the charts")).toBeLessThan(page.indexOf("<summary>Downloads</summary>"));
+    expect(css).toContain(".lab-field .segmented { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 1px; background: var(--edge);");
     // The comparison is chosen with None, Forecast or Difference; no separate show or hide link.
     expect(page).toMatch(/>None<\/button>[\s\S]*>Forecast<\/button>[\s\S]*>Difference<\/button>/);
     expect(page).not.toContain("Hide the comparison");
@@ -309,7 +313,7 @@ describe("the Traffic page drawn", () => {
     expect(html).toContain('<h4 class="lab-group-name">Selected charts</h4>');
     expect(html).toContain('<h4 class="lab-group-name">MCTOW</h4>');
     expect(html).toContain("click a bar to drill down");
-    expect(html).toContain("<summary>Explore the data</summary>");
+    expect(html).not.toContain("Explore the data");
     const movements = renderPage("traffic", 4, results);
     expect(movements).toContain('aria-current="true">Movements</button>');
     expect(movements).not.toContain("<summary>Change this chart</summary>");
