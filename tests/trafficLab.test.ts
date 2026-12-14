@@ -138,7 +138,7 @@ describe("trial Traffic page", () => {
 
     // Only the page's own Key charts, in Key charts order; moving past a neighbour skips other entries.
     const other = { ...startOf("pax"), id: "input:opex:1" };
-    const list: KeyChart[] = [plain, other, forecast, { kind: "section" as const, id: "s1", title: "Section" }, diff];
+    const list: KeyChart[] = [plain, other, forecast, { kind: "section" as const, id: "s1", title: "Section", layout: "1x1" as const }, diff];
     expect(labStory(list).map((c) => c.id)).toEqual([plain.id, forecast.id, diff.id]);
     expect(storyMove(list, forecast.id, -1)).toBe(0);
     expect(storyMove(list, forecast.id, 1)).toBe(4);
