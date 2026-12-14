@@ -76,12 +76,19 @@ export const PAGES: Partial<Record<TopicId, PageConfig>> = {
   opex: { generate: [{ node: "input:opex" }, { node: "opex_forecast" }] },
   // Capex (UI-PAGE-005): its steps, then the capital plan by plan (drilling to project) and by asset class.
   capex: { generate: [{ node: "input:capex" }] },
-  // Allocation (UI-PAGE-006): its steps, opex and capex by end point, then what each charge carries and the asset
-  // base by end point.
+    // Allocation is two tabs (UI-PAGE-006). Opex allocation: its steps, opex by end point, then the opex each charge
+  // carries.
   allocation: {
-    generate: [{ node: "charge_costs" }, { node: "asset_totals", facts: ["Closing", "Depreciation"] }],
+    generate: [{ node: "charge_costs", facts: ["Opex"] }],
     extra: [
       { id: "alloc:opex", name: "Opex by end point", question: "Where does opex end up?", node: "allocated:opex", measure: "Amount", series: "End point", type: "stacked" },
+    ],
+  },
+  // Capex allocation: its steps, capex by end point, then the asset base each charge carries, and the closing asset
+  // base and depreciation by end point.
+  capexAllocation: {
+    generate: [{ node: "charge_costs", facts: ["Asset base"] }, { node: "asset_totals", facts: ["Closing", "Depreciation"] }],
+    extra: [
       { id: "alloc:capex", name: "Capex by end point", question: "Where does capex end up?", node: "allocated:capex", measure: "Amount", series: "End point", type: "stacked" },
     ],
   },

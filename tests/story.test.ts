@@ -16,7 +16,7 @@ const nodes = modelNodes(state.datasets).map((n) => n.id);
 
 describe("tab bar", () => {
   it("follows the logic chain, with every result under one tab's Explore (covers UI-001)", () => {
-    expect(TOPICS.map((t) => t.name)).toEqual(["Traffic", "Opex", "Capex", "Asset base", "Allocation", "Pricing", "Revenue", "Prices", "Options"]);
+    expect(TOPICS.map((t) => t.name)).toEqual(["Traffic", "Opex", "Capex", "Asset base", "Opex allocation", "Capex allocation", "Pricing", "Revenue", "Prices", "Options"]);
     const ds = exploreDatasets(nodes);
     const all = Object.values(ds).flat();
     // Every result node except the time grid sits under exactly one tab.
@@ -34,7 +34,7 @@ describe("tab bar", () => {
 describe("Inputs and Outputs groups", () => {
   it("puts the input tabs under Inputs, Revenue and Prices under Outputs, and leaves Options its own tab (covers UI-NAV-001)", () => {
     expect(TAB_GROUPS.map((g) => [g.name, g.topics.map((id) => topic(id).name)])).toEqual([
-      ["Inputs", ["Traffic", "Opex", "Capex", "Asset base", "Allocation"]],
+      ["Inputs", ["Traffic", "Opex", "Capex", "Asset base", "Opex allocation", "Capex allocation"]],
       ["Outputs", ["Revenue", "Prices"]],
     ]);
     // The groups keep the logic chain's order, and Options is the only tab with its own button.

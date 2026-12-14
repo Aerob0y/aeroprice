@@ -48,7 +48,7 @@ export function judgementItems(version: string, allocators: Table | undefined): 
 
 /** Which judgement settings a story step's chart shows the effect of (UI-REASON-002), so their reasons sit beside it. */
 export function stepReasonKinds(topic: string, chart: StepChart): ReasonKind[] {
-  if (topic === "allocation") return ["allocation"];
+  if (topic === "allocation" || topic === "capexAllocation") return ["allocation"];
   if (topic === "opex") return ["opex"];
   if (chart.kind === "decision" && chart.decision === "wacc") return ["wacc"];
   if (chart.kind === "view" && chart.name === "pricingSettings") return ["wacc", "tilt"];

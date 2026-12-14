@@ -86,7 +86,7 @@ export const FLOW_BOXES: readonly FlowBox[] = [
   // Building blocks: one column of the building_blocks node each.
   { id: "bb_opex", stage: "blocks", row: 1.5, label: "Opex", sub: "Priced share", nodes: ["building_blocks"], column: "Opex", opens: { topic: "opex", step: 2 },
     detail: "The priced share of operating costs, recovered year by year." },
-  { id: "bb_depreciation", stage: "blocks", row: 2.5, label: "Depreciation", sub: "Less revaluation", nodes: ["building_blocks"], column: "Depreciation", opens: { topic: "assets", step: 2 },
+  { id: "bb_depreciation", stage: "blocks", row: 2.5, label: "Depreciation", sub: "Less revaluation", nodes: ["building_blocks"], column: "Depreciation", opens: { topic: "capexAllocation", step: 4 },
     detail: "The return of capital: the asset base's depreciation for the year, less its revaluation gain so inflation is not paid for twice." },
   { id: "bb_return", stage: "blocks", row: 3.5, label: "Return on capital", sub: "WACC × asset base", nodes: ["building_blocks"], column: "Return on capital", opens: { topic: "pricing", step: 3 },
     detail: "The return on capital: the allowed return (WACC) times the opening value of the priced asset base." },

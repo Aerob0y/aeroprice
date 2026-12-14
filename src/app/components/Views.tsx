@@ -1506,32 +1506,30 @@ function aeroShareDecorate(amounts: Map<string, string>): Decorate {
 }
 
 /** Aeronautical share (#37): how much of the asset base and opex a charge recovers, by year. */
-function AeroShare({ results, pick }: { results: Results; pick: VersionPick }) {
+function AeroShare({ results, pick, only }: { results: Results; pick: VersionPick; only?: (typeof AERO_MEASURES)[number] }) {
   const table = results.aero_share;
-  const built = useMemo(() => (table ? aeroShareData(table, pick.version) : null), [table, pick.version]);
+  const built = useMemo(() => (table ? aeroShareData(table, pick.version, only ? [only] : AERO_MEASURES) : null), [table, pick.version, only]);
   const decorate = useMemo(() => aeroShareDecorate(built?.amounts ?? new Map()), [built]);
   return (
     <ViewCard
       title="How much is aeronautical"
       data={built && built.categories.length ? built : null}
       type="stacked"
-      unit={`% of the closing asset base and of opex · ${pick.version} · grey: not recovered by any charge`}
+      unit={`% of ${only === "Opex" ? "opex" : only ? "the closing asset base" : "the closing asset base and of opex"} · ${pick.version} · grey: not recovered by any charge`}
       decorate={decorate}
       fold={false}
-      note="Left bar each year: the closing asset base. Right bar: opex. The coloured part reaches end points a charge recovers. Hover a part for its value in $m."
+      note={`${only ? "" : "Left bar each year: the closing asset base. Right bar: opex. "}The coloured part reaches end points a charge recovers. Hover a part for its value in $m.`}
     />
   );
 }
 
 /** Which charge carries what (#37): the asset base or opex each charge recovers, by year. */
-function ChargeCosts({ results, pick }: { results: Results; pick: VersionPick }) {
-  const [measure, setMeasure] = useState<string>(AERO_MEASURES[0]);
+function ChargeCosts({ results, pick, measure }: { results: Results; pick: VersionPick; measure: (typeof AERO_MEASURES)[number] }) {
   const spec = useMemo(() => chargeCostsSpec(pick, measure), [pick, measure]);
   const { data, error } = useAggregate(results.charge_costs, spec);
   return (
     <ViewCard
       title={spec.title}
-      controls={<Pick label="Show" value={measure} options={[...AERO_MEASURES]} onChange={setMeasure} />}
       data={data}
       error={error}
       type="stacked"
@@ -2147,8 +2145,10 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     case "poolSplit": return <AllocationStep {...p} which="split" />;
     case "poolPricedShare": return <AllocationStep {...p} which="share" />;
     case "poolCarries": return <AllocationStep {...p} which="carries" />;
-    case "aeroShare": return <AeroShare {...p} />;
-    case "chargeCosts": return <ChargeCosts {...p} />;
+    case "aeroShare": return <AeroShare {...p} only="Opex" />;
+    case "aeroShareAssets": return <AeroShare {...p} only="Asset base" />;
+    case "chargeCosts": return <ChargeCosts {...p} measure="Opex" />;
+    case "assetsByCharge": return <ChargeCosts {...p} measure="Asset base" />;
     case "requiredRevenue": return <RequiredRevenue {...p} />;
     case "revenueBilled": return <RevenueBilled {...p} />;
     case "cashFigures": return <CashFigures {...p} />;
