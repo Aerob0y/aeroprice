@@ -18,6 +18,7 @@ import { chartForStep, compareGap, compareSpec, entryChart, labKeyChart, labStar
 import { isSavedView } from "../../contracts/chart.js";
 import { savedViewOf, topic, type TopicId } from "../story.js";
 import { nodeTitle } from "../names.js";
+import { isOnDemand, useDemand } from "../demand.js";
 import { Chart, type ChartImageSource } from "./Chart.js";
 import { viewDecorate } from "./ChartOptions.js";
 import { DownloadImage, today } from "./DownloadImage.js";
@@ -98,6 +99,8 @@ export function ChartPage(props: {
   const chart: SpecChart | null = item?.kind === "spec" ? item : null;
   const step: StepItem | null = item?.kind === "step" ? item : null;
   const table = chart ? ctx.results[chart.node] : undefined;
+  // A chart on a result built only when shown (the asset roll-forward) asks for it (UI-DEMAND-001).
+  useDemand(chart?.node);
   const ym = ctx.yearEndMonth;
   const hasVersions = !!table?.columns.some((c) => c.name === "Version");
   const start = useMemo(() => {
@@ -242,7 +245,7 @@ export function ChartPage(props: {
             <ul className="lab-charts">
               {list.filter((c) => c.group === g).map((c) => (
                 <li key={c.id}>
-                  <button className={c.id === item?.id ? "on" : undefined} aria-current={c.id === item?.id ? "true" : undefined} disabled={c.kind === "spec" && !ctx.results[c.node]} onClick={() => { setChartId(c.id); setMissing(null); }}>{c.name}</button>
+                  <button className={c.id === item?.id ? "on" : undefined} aria-current={c.id === item?.id ? "true" : undefined} disabled={c.kind === "spec" && !ctx.results[c.node] && !isOnDemand(c.node)} onClick={() => { setChartId(c.id); setMissing(null); }}>{c.name}</button>
                 </li>
               ))}
             </ul>
@@ -374,7 +377,7 @@ export function ChartPage(props: {
         {missing && <div className="issue warning">{missing}</div>}
         {!item && <p className="hint">No charts for this tab yet.</p>}
         {step && <StepChartView key={`${step.id}|${step.ownCompare || !rightOpen ? "" : ctx.pick.baseline}`} chart={step.chart} ctx={step.ownCompare ? ctx : pickTo(ctx.pick.version)} title={step.name} />}
-        {chart && !table && <p className="hint">No results for this chart yet.</p>}
+        {chart && !table && <p className="hint">{isOnDemand(chart.node) ? "Building this table…" : "No results for this chart yet."}</p>}
         {built.error && <div className="issue error">{built.error}</div>}
         {spec?.drill && drill && (
           <div className="lab-drill">

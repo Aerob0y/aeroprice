@@ -32,7 +32,7 @@ export interface SpecChart extends ChartBase {
   /** Every version as its own line: the comparison panel has nothing to add (UI-LAB-002). */
   allVersions?: boolean;
   /** How it starts: a generated chart's spec, a story preset, or a measure and split of its own. */
-  start: { kind: "generated"; spec: ChartSpec; fact: string; levels: string[] } | { kind: "preset"; preset: PresetName } | { kind: "fixed"; measure: string; series: string | null; type: ChartSpec["type"]; filters?: Record<string, string[]> };
+  start: { kind: "generated"; spec: ChartSpec; fact: string; levels: string[] } | { kind: "preset"; preset: PresetName } | { kind: "fixed"; measure: string; series: string | null; type: ChartSpec["type"]; filters?: Record<string, string[]>; drill?: string };
 }
 
 /**
@@ -54,7 +54,7 @@ export interface PageConfig {
   /** Result nodes whose facts generate charts, optionally only some facts. */
   generate: { node: string; facts?: string[] }[];
   /** Hand-picked charts of the page's own, listed after the story steps. */
-  extra?: { id: string; name: string; question: string; node: string; measure: string; series: string | null; type: ChartSpec["type"]; filters?: Record<string, string[]> }[];
+  extra?: { id: string; name: string; question: string; node: string; measure: string; series: string | null; type: ChartSpec["type"]; filters?: Record<string, string[]>; /** A hierarchy to drill through, from its top. */ drill?: string }[];
   /** Story steps left off the page (their job is done by the comparison panel), by step key. */
   skip?: string[];
 }
@@ -64,6 +64,17 @@ export const PAGES: Partial<Record<TopicId, PageConfig>> = {
   traffic: { generate: [{ node: "input:traffic" }], skip: ["view:trafficChange"] },
   // Opex (UI-PAGE-001): the four pricing-chain steps, then the opex inputs and the opex forecast by their dimensions.
   opex: { generate: [{ node: "input:opex" }, { node: "opex_forecast" }] },
+  // Asset base (UI-PAGE-002): its steps, the roll-forward by asset class from the asset roll-forward (built when
+  // opened), then the asset register by its dimensions.
+  assets: {
+    generate: [{ node: "input:assets" }],
+    extra: [
+      { id: "roll:Opening", name: "Opening value by class", question: "What is the asset base worth at the start of each year?", node: "asset_roll", measure: "Opening", series: "Class group", type: "stacked", drill: "Asset classes" },
+      { id: "roll:Depreciation", name: "Depreciation by class", question: "How much is depreciated each year?", node: "asset_roll", measure: "Depreciation", series: "Class group", type: "stacked", drill: "Asset classes" },
+      { id: "roll:Revaluation", name: "Revaluation by class", question: "How much is the asset base revalued each year?", node: "asset_roll", measure: "Revaluation", series: "Class group", type: "stacked", drill: "Asset classes" },
+      { id: "roll:Closing", name: "Closing value by class", question: "What is the asset base worth at each year end?", node: "asset_roll", measure: "Closing", series: "Class group", type: "stacked", drill: "Asset classes" },
+    ],
+  },
 };
 
 export function hasPage(id: TopicId): boolean {
@@ -107,7 +118,7 @@ export function pageCharts(id: TopicId, results: Readonly<Record<string, Table>>
     out.push({ kind: "step", id: key, name: s.short, question: s.question, group: SELECTED, step: i + 1, chart: s.chart, ownCompare: s.chart.kind !== "view" || OWN_COMPARE.has(key) });
   });
   for (const e of config.extra ?? []) {
-    out.push({ kind: "spec", id: e.id, name: e.name, question: e.question, group: SELECTED, node: e.node, start: { kind: "fixed", measure: e.measure, series: e.series, type: e.type, ...(e.filters ? { filters: e.filters } : {}) } });
+    out.push({ kind: "spec", id: e.id, name: e.name, question: e.question, group: SELECTED, node: e.node, start: { kind: "fixed", measure: e.measure, series: e.series, type: e.type, ...(e.filters ? { filters: e.filters } : {}), ...(e.drill ? { drill: e.drill } : {}) } });
   }
   const several = config.generate.filter((g) => results[g.node]).length > 1;
   for (const g of config.generate) {
@@ -186,7 +197,7 @@ export function labStartSpec(chart: SpecChart, base: ChartSpec, measures: readon
     title: chart.name,
     measure: f.measure && measures.includes(f.measure) ? f.measure : base.measure,
     series: f.measure ? f.series : base.series,
-    drill: f.measure ? null : base.drill,
+    drill: f.drill ? { hierarchy: f.drill, path: [] } : f.measure ? null : base.drill,
     type: f.type,
     filters: { ...filters, ...(f.filters ?? {}) },
   };

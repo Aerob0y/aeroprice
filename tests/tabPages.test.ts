@@ -45,3 +45,30 @@ describe("Opex on the chart page", () => {
     expect(readFileSync("src/app/chartPage.ts", "utf8")).toMatch(/opex: \{ generate: \[\{ node: "input:opex" \}, \{ node: "opex_forecast" \}\] \}/);
   });
 });
+
+describe("Asset base on the chart page", () => {
+  it("lists its steps, the roll-forward by asset class and the register by class, with compare (covers UI-PAGE-002)", () => {
+    expect(hasPage("assets")).toBe(true);
+    const list = names("assets");
+    expect(list.slice(0, 7)).toEqual([
+      "Selected charts: By class", "Selected charts: Roll-forward", "Selected charts: Revaluation",
+      "Selected charts: Opening value by class", "Selected charts: Depreciation by class", "Selected charts: Revaluation by class", "Selected charts: Closing value by class",
+    ]);
+    // The register: Cost and opening book value by class group (Southlake's register is small enough to split by
+    // asset too); remaining lives are never added up.
+    expect(list.slice(7)).toEqual(expect.arrayContaining(["Cost: Cost by Class group", "Opening book value: Opening book value by Class group"]));
+    expect(list.some((n) => n.startsWith("Remaining life"))).toBe(false);
+    const closing = pageCharts("assets", results).find((c) => c.id === "roll:Closing") as SpecChart;
+    const { main, diff } = compared(closing);
+    expect(main.seriesColumn).toBe("Class group");
+    expect(diff.difference).toEqual({ version: "Base", baseline: "High pax" });
+    // Drill inside the chart: a class group opens its asset classes.
+    const t = results.asset_roll!;
+    const top = main.series[0]!.name;
+    const down = aggregate(t, { ...mainSpec(labStartSpec(closing, defaultSpec(t, "asset_roll", closing.name), ["Closing"]), closing, "Base", true), drill: { hierarchy: "Asset classes", path: [top] } }, { yearEndMonth: 6 });
+    expect(down.seriesColumn).toBe("Asset class");
+    expect(renderPage("assets", 2, results)).toContain('aria-current="true">Roll-forward</button>');
+    // The roll-forward is built only when shown: the page asks for it.
+    expect(readFileSync("src/app/components/ChartPage.tsx", "utf8")).toContain("useDemand(chart?.node)");
+  });
+});
