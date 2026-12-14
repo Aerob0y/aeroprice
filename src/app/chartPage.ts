@@ -8,6 +8,7 @@
 import { isFreeChart, isSavedView, type ChartData, type ChartSpec, type KeyChart, type SavedView } from "../contracts/chart.js";
 import type { Table } from "../contracts/table.js";
 import { generatedCharts, generatedKey } from "../graphing/generated.js";
+import { nodeTitle } from "./names.js";
 import { presetSpec, topic, type PresetName, type StepChart, type TopicId } from "./story.js";
 
 /** How the comparison panel shows the compared-with version (UI-LAB-002). */
@@ -61,6 +62,8 @@ export interface PageConfig {
 /** The tabs drawn as the chart page, and what each lists. */
 export const PAGES: Partial<Record<TopicId, PageConfig>> = {
   traffic: { generate: [{ node: "input:traffic" }], skip: ["view:trafficChange"] },
+  // Opex (UI-PAGE-001): the four pricing-chain steps, then the opex inputs and the opex forecast by their dimensions.
+  opex: { generate: [{ node: "input:opex" }, { node: "opex_forecast" }] },
 };
 
 export function hasPage(id: TopicId): boolean {
@@ -112,20 +115,16 @@ export function pageCharts(id: TopicId, results: Readonly<Record<string, Table>>
     if (!table) continue;
     for (const c of generatedCharts(table, g.node)) {
       if (g.facts && !g.facts.includes(c.fact)) continue;
-      const group = several ? `${c.fact} (${nodeLabel(g.node)})` : c.fact;
+      // Several datasets on one page: each fact's group and chart names say which dataset they are from.
+      const group = several ? `${nodeTitle(g.node)}: ${c.fact}` : c.fact;
       out.push({
-        kind: "spec", id: several ? `${g.node}|${c.key}` : c.key, name: c.name, group, node: g.node, start: { kind: "generated", spec: c.spec, fact: c.fact, levels: c.levels },
+        kind: "spec", id: several ? `${g.node}|${c.key}` : c.key, name: several ? `${c.name} (${nodeTitle(g.node)})` : c.name, group, node: g.node, start: { kind: "generated", spec: c.spec, fact: c.fact, levels: c.levels },
         question: c.dimension === "Version" ? `How do the forecasts of ${c.fact.toLowerCase()} compare?` : `What is ${c.fact.toLowerCase()} by ${c.dimension.toLowerCase()}?`,
         ...(c.dimension === "Version" ? { allVersions: true } : {}),
       });
     }
   }
   return out;
-}
-
-/** A short label for a result node in group headings: "input:opex" -> "opex", "opex_forecast" -> "opex forecast". */
-function nodeLabel(node: string): string {
-  return node.replace(/^input:/, "").replace(/_/g, " ");
 }
 
 function presetNode(p: PresetName): string {
