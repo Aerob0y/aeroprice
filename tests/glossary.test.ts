@@ -100,7 +100,7 @@ describe("glossary", () => {
     // Where it is used.
     const uses: [string, string][] = [
       ["src/app/components/Story.tsx", "<Glossed text={s.question} />"],
-      ["src/app/components/Story.tsx", "<Glossed text={o.question} />"],
+      ["src/app/components/Overview.tsx", "<Glossed text={o.question} />"],
       ["src/app/components/Views.tsx", "<Glossed text={props.note} />"],
       ["src/app/components/ChartPage.tsx", "<Glossed text={item?.question ?? t.name} />"],
       ["src/app/components/ChartPage.tsx", "<Glossed text={otherItem?.question ?? \"\"} />"],
