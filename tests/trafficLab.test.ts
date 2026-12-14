@@ -101,7 +101,14 @@ describe("trial Traffic page", () => {
     const page = readFileSync("src/app/components/TrafficLab.tsx", "utf8");
     expect(page).toContain("useState(true)"); // left open at first
     expect(page).toMatch(/\[rightOpen, setRightOpen\] = useState\(false\)/);
-    const order = ["<h3>Versions</h3>", "<h3>Charts</h3>", "<h3>Change this chart</h3>", "<h3>Options</h3>", "<h3>Numbers</h3>", "<h3>Downloads</h3>"].map((h) => page.indexOf(h));
+    const order = ["<summary>Versions</summary>", "<summary>Charts</summary>", "<summary>Change this chart</summary>", "<summary>Options</summary>", "<summary>Numbers</summary>", "<summary>Downloads</summary>"].map((h) => page.indexOf(h));
     expect(order.every((i, k) => i > 0 && (k === 0 || i > order[k - 1]!))).toBe(true);
+    // Every section folds; only Versions and Charts start open.
+    const sections = [...page.matchAll(/<details className="lab-section"( open)?>\s*<summary>([^<]+)<\/summary>/g)].map((m) => [m[2], !!m[1]]);
+    expect(sections).toEqual([["Versions", true], ["Charts", true], ["Change this chart", false], ["Options", false], ["Numbers", false], ["Downloads", false]]);
+    // The comparison is chosen with None, Forecast or Difference; no separate show or hide link.
+    expect(page).toMatch(/>None<\/button>[\s\S]*>Forecast<\/button>[\s\S]*>Difference<\/button>/);
+    expect(page).not.toContain("Hide the comparison");
+    expect(css).toMatch(/\.lab-section:nth-of-type\(1\) \{ --lab-bg:/);
   });
 });

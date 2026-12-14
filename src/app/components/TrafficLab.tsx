@@ -137,21 +137,21 @@ export function TrafficLab(props: { ctx: StoryContext; bar: ReactNode }) {
         <button className="link" onClick={() => setLeftOpen(false)} title="Hide the settings panel">◀ Hide</button>
       </div>
 
-      <section className="lab-section">
-        <h3>Versions</h3>
+      <details className="lab-section" open>
+        <summary>Versions</summary>
         {props.bar}
         <div className="lab-field">
-          <span>Compare as</span>
-          <div className="segmented" role="group" aria-label="Compare as">
-            <button className={mode === "forecast" ? "on" : undefined} aria-pressed={mode === "forecast"} onClick={() => { setMode("forecast"); setRightOpen(true); }}>Forecast</button>
-            <button className={mode === "difference" ? "on" : undefined} aria-pressed={mode === "difference"} onClick={() => { setMode("difference"); setRightOpen(true); }}>Difference</button>
+          <span>Compare</span>
+          <div className="segmented" role="group" aria-label="Compare">
+            <button className={!rightOpen ? "on" : undefined} aria-pressed={!rightOpen} onClick={() => setRightOpen(false)}>None</button>
+            <button className={rightOpen && mode === "forecast" ? "on" : undefined} aria-pressed={rightOpen && mode === "forecast"} onClick={() => { setMode("forecast"); setRightOpen(true); }}>Forecast</button>
+            <button className={rightOpen && mode === "difference" ? "on" : undefined} aria-pressed={rightOpen && mode === "difference"} onClick={() => { setMode("difference"); setRightOpen(true); }}>Difference</button>
           </div>
         </div>
-        <button className="link" onClick={() => setRightOpen(!rightOpen)}>{rightOpen ? "Hide the comparison" : "Show the comparison →"}</button>
-      </section>
+      </details>
 
-      <section className="lab-section">
-        <h3>Charts</h3>
+      <details className="lab-section" open>
+        <summary>Charts</summary>
         <ul className="lab-charts">
           {LAB_CHARTS.map((c) => (
             <li key={c.id}>
@@ -159,11 +159,11 @@ export function TrafficLab(props: { ctx: StoryContext; bar: ReactNode }) {
             </li>
           ))}
         </ul>
-      </section>
+      </details>
 
       {spec && table && (
-        <section className="lab-section">
-          <h3>Change this chart</h3>
+        <details className="lab-section">
+          <summary>Change this chart</summary>
           <label className="lab-field">
             <span>Show</span>
             <select value={spec.measure} onChange={(e) => set({ measure: e.target.value })}>
@@ -186,33 +186,33 @@ export function TrafficLab(props: { ctx: StoryContext; bar: ReactNode }) {
             </div>
           </div>
           <FilterBar table={table} defs={defs} filters={spec.filters} onFilter={setFilter} years={yearsCtl} onReset={() => setSpec(start ?? spec)} stacked />
-        </section>
+        </details>
       )}
 
       {spec && (
-        <section className="lab-section">
-          <h3>Options</h3>
+        <details className="lab-section">
+          <summary>Options</summary>
           <label className="lab-check"><input type="checkbox" checked={!!spec.cumulative} onChange={(e) => { const { cumulative: _c, ...rest } = spec; setSpec(e.target.checked ? { ...rest, cumulative: true } : rest); }} /> Cumulative</label>
           <label className="lab-check"><input type="checkbox" checked={view.legend !== false} onChange={(e) => onView({ legend: e.target.checked ? undefined : false })} /> Show legend</label>
           <label className="lab-check"><input type="checkbox" checked={view.axis === "auto"} onChange={(e) => onView({ axis: e.target.checked ? "auto" : undefined })} /> Fit the axis to the data</label>
           <label className="lab-check"><input type="checkbox" checked={sameScale} onChange={(e) => setSameScale(e.target.checked)} /> Same scale on both forecasts</label>
-        </section>
+        </details>
       )}
 
-      <section className="lab-section">
-        <h3>Numbers</h3>
+      <details className="lab-section">
+        <summary>Numbers</summary>
         <label className="lab-check"><input type="checkbox" checked={numbers} onChange={(e) => setNumbers(e.target.checked)} /> Show the numbers under the charts</label>
-      </section>
+      </details>
 
-      <section className="lab-section">
-        <h3>Downloads</h3>
+      <details className="lab-section">
+        <summary>Downloads</summary>
         <div className="lab-buttons">
           <button disabled={!shown} onClick={() => setImage(true)}>Chart image…</button>
           <button disabled={!shown || !main} onClick={() => shown && main && download(fileName(main, context, "csv"), toCsv(shown.data, main.x))}>Chart data (CSV)</button>
           {rightOpen && other && <button disabled={!shownOther} onClick={() => shownOther && download(fileName(other, otherContext, "csv"), toCsv(shownOther.data, other.x))}>Comparison data (CSV)</button>}
           {main && <button onClick={() => ctx.onSave({ ...main, id: `${main.node}:lab:${chart.id}:${Date.now()}` })}>☆ Add to Key charts</button>}
         </div>
-      </section>
+      </details>
     </aside>
   );
 
