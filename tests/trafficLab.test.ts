@@ -3,7 +3,7 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { ChartData } from "../src/contracts/chart.js";
+import type { ChartData, KeyChart } from "../src/contracts/chart.js";
 import type { Table } from "../src/contracts/table.js";
 import { modelNodes } from "../src/calc/registry.js";
 import { Engine } from "../src/engine/engine.js";
@@ -138,7 +138,7 @@ describe("trial Traffic page", () => {
 
     // Only the page's own Key charts, in Key charts order; moving past a neighbour skips other entries.
     const other = { ...startOf("pax"), id: "input:opex:1" };
-    const list = [plain, other, forecast, { kind: "section" as const, id: "s1", title: "Section" }, diff];
+    const list: KeyChart[] = [plain, other, forecast, { kind: "section" as const, id: "s1", title: "Section" }, diff];
     expect(labStory(list).map((c) => c.id)).toEqual([plain.id, forecast.id, diff.id]);
     expect(storyMove(list, forecast.id, -1)).toBe(0);
     expect(storyMove(list, forecast.id, 1)).toBe(4);
