@@ -1,5 +1,5 @@
 /**
- * The trial Traffic page (UI-LAB-001 to 004): three panels side by side. The left panel holds the page's settings
+ * The chart page a story tab opens on (UI-LAB-001 to 006): three panels side by side. The left panel holds the page's settings
  * (versions, the chart list, the chart's own settings, then options, numbers and downloads) and hides with a button.
  * The middle panel draws the chosen version's chart. The right panel starts folded and opens to compare: the
  * compared-with version's own chart on the same scale, or the difference between the two.
@@ -9,19 +9,22 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 import type { ChartData, ChartSpec, ChartView, KeyChart } from "../../contracts/chart.js";
 import type { Edit } from "../../state/app.js";
 import type { Table } from "../../contracts/table.js";
-import { aggregate, columnValues, toCsv } from "../../graphing/aggregate.js";
+import { aggregate, columnValues, drillState, toCsv } from "../../graphing/aggregate.js";
 import { chartContext, exportFileName, subtitleWords } from "../../graphing/context.js";
 import { filterDefs } from "../../graphing/filters.js";
 import { applyView, updateView, viewOf, type Shown } from "../../graphing/options.js";
 import { isRate, unitWords } from "../../graphing/units.js";
-import { compareGap, compareSpec, labChart, labKeyChart, labStartSpec, labStory, LAB_CHARTS, mainSpec, keyTitle, isOwnTitle, panelTitles, openLabKeyChart, storyMove, sameColours, sharedAxis, type CompareMode } from "../trafficLab.js";
+import { chartForStep, compareGap, compareSpec, entryChart, labKeyChart, labStartSpec, labStory, mainSpec, keyTitle, isOwnTitle, pageChart, pageCharts, panelTitles, openLabKeyChart, storyMove, sameColours, sharedAxis, type CompareMode, type PageChart, type SpecChart, type StepItem, type StoryEntry } from "../chartPage.js";
+import { isSavedView } from "../../contracts/chart.js";
+import { savedViewOf, topic, type TopicId } from "../story.js";
+import { nodeTitle } from "../names.js";
 import { Chart, type ChartImageSource } from "./Chart.js";
 import { viewDecorate } from "./ChartOptions.js";
 import { DownloadImage, today } from "./DownloadImage.js";
 import { defaultSpec, fmtIn } from "./Explorer.js";
 import { FilterBar } from "./FilterBar.js";
-import type { StoryContext } from "./Story.js";
-import "./trafficLab.css";
+import { StepChartView, type StoryContext } from "./Story.js";
+import "./chartPage.css";
 
 /** Taller than a story chart: the page gives the chart the screen. */
 const CHART_HEIGHT = 540;
@@ -58,42 +61,56 @@ function decorateWith(view: ChartView, axis: { min: number; max: number } | null
   };
 }
 
-export function TrafficLab(props: {
+export function ChartPage(props: {
+  topic: TopicId;
+  /** The story step the page was opened on (from 1): the page shows that step's chart. */
+  step: number;
   ctx: StoryContext;
   bar: ReactNode;
   /** Set the version and compared-with version, as when a kept view opens. */
   setPick: (p: { version: string; baseline: string | null }) => void;
   /** Key charts, how to change them, and whether this reader may (UI-LAB-005). */
   keyCharts: { list: readonly KeyChart[]; apply: (e: Edit) => void; editable: boolean };
+  /** The tab's datasets, opened in Explore. */
+  datasets?: readonly string[];
+  go?: (tab: string) => void;
 }) {
   const { ctx } = props;
-  const [chartId, setChartId] = useState(LAB_CHARTS[0]!.id);
+  const t = topic(props.topic);
+  const list = useMemo(() => pageCharts(props.topic, ctx.results), [props.topic, ctx.results]);
+  const [chosen, setChosen] = useState<{ step: number; id: string } | null>(null);
+  // A new step (from Overview or a story link) shows that step's chart; a pick from the list wins until then.
+  const chartId = chosen && chosen.step === props.step ? chosen.id : chartForStep(props.topic, props.step, list);
+  const setChartId = (id: string) => setChosen({ step: props.step, id });
   const [edits, setEdits] = useState<Record<string, ChartSpec>>({});
   const [leftOpen, setLeftOpen] = useState(true);
   const [rightOpen, setRightOpen] = useState(false);
   const [mode, setMode] = useState<CompareMode>("forecast");
   const [sameScale, setSameScale] = useState(true);
   const [active, setActive] = useState<string | null>(null);
+  const [missing, setMissing] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [numbers, setNumbers] = useState(false);
   const [image, setImage] = useState(false);
   const imageSource = useRef<ChartImageSource | null>(null);
 
-  const chart = labChart(chartId);
-  const table = ctx.results[chart.node];
+  const item = pageChart(list, chartId);
+  const chart: SpecChart | null = item?.kind === "spec" ? item : null;
+  const step: StepItem | null = item?.kind === "step" ? item : null;
+  const table = chart ? ctx.results[chart.node] : undefined;
   const ym = ctx.yearEndMonth;
   const hasVersions = !!table?.columns.some((c) => c.name === "Version");
   const start = useMemo(() => {
-    if (!table) return null;
+    if (!table || !chart) return null;
     const measures = table.columns.filter((c) => c.role === "fact").map((c) => c.name);
     return labStartSpec(chart, defaultSpec(table, chart.node, chart.name), measures);
   }, [table, chart]);
-  const spec = edits[chart.id] ?? start;
-  const setSpec = (s: ChartSpec) => setEdits((e) => ({ ...e, [chart.id]: s }));
+  const spec = (chart && edits[`${chart.node}|${chart.id}`]) ?? start;
+  const setSpec = (s: ChartSpec) => chart && setEdits((e) => ({ ...e, [`${chart.node}|${chart.id}`]: s }));
 
-  const main = spec ? mainSpec(spec, chart, ctx.pick.version, hasVersions) : null;
-  const other = spec ? compareSpec(spec, chart, ctx.pick, mode, hasVersions) : null;
-  const gap = compareGap(chart, ctx.pick, hasVersions);
+  const main = spec && chart ? mainSpec(spec, chart, ctx.pick.version, hasVersions) : null;
+  const other = spec && chart ? compareSpec(spec, chart, ctx.pick, mode, hasVersions) : null;
+  const gap = chart ? compareGap(chart, ctx.pick, hasVersions) : step ? stepGap(step, ctx.pick, mode) : null;
   const built = useMemo(() => build(table, main, ym), [table, JSON.stringify(main), ym]); // eslint-disable-line react-hooks/exhaustive-deps
   const builtOther = useMemo(() => build(table, rightOpen ? other : null, ym), [table, rightOpen, JSON.stringify(other), ym]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -108,7 +125,7 @@ export function TrafficLab(props: {
 
   const valuesOf = (col: string) => (table ? columnValues(table, col, { yearEndMonth: ym }) : []);
   const defs = useMemo(
-    () => (table ? filterDefs(table, (col) => columnValues(table, col, { yearEndMonth: ym })).filter((d) => d.column !== "Version" || chart.allVersions) : []),
+    () => (table && chart ? filterDefs(table, (col) => columnValues(table, col, { yearEndMonth: ym })).filter((d) => d.column !== "Version" || chart.allVersions) : []),
     [table, ym, chart],
   );
   const set = (patch: Partial<ChartSpec>) => spec && setSpec({ ...spec, ...patch });
@@ -119,7 +136,7 @@ export function TrafficLab(props: {
         all: years,
         from: view.years?.from ?? years[0]!,
         to: view.years?.to ?? years[years.length - 1]!,
-        onChange: (f: string, t: string) => onView({ years: f === years[0] && t === years[years.length - 1] ? null : { from: f, to: t } }),
+        onChange: (f: string, to: string) => onView({ years: f === years[0] && to === years[years.length - 1] ? null : { from: f, to } }),
       }
     : null;
   const setFilter = (column: string, sel: string[] | null) => {
@@ -129,45 +146,77 @@ export function TrafficLab(props: {
     else filters[column] = sel;
     set({ filters });
   };
+  // Drill-down inside a generated chart (GRA-GEN-001): a click on a member goes one level down its hierarchy.
+  const drill = useMemo(() => {
+    try { return table && main ? drillState(table, main) : null; } catch { return null; }
+  }, [table, JSON.stringify(main)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const onDrill = spec?.drill && drill && !drill.atBottom
+    ? (member: string) => { set({ drill: { ...spec.drill!, path: [...spec.drill!.path.slice(0, drill.levels!.indexOf(drill.seriesColumn!)), member] } }); }
+    : undefined;
 
   const context = main ? subtitleWords(main, chartContext(main, built.data, valuesOf)) : [];
-  const titles = spec ? panelTitles(spec, chart, ctx.pick, mode, hasVersions) : { main: "", other: "" };
+  const titles = spec && chart ? panelTitles(spec, chart, ctx.pick, mode, hasVersions) : { main: "", other: "" };
   const otherContext = other ? chartContext(other, builtOther.data, valuesOf) : [];
   const fileName = (s: ChartSpec, ctxWords: string[], ext: string) => exportFileName(s.title, ctxWords, today(), ext);
   const shownUnit = (sh: Shown) => (sh.unit && sh.unit.startsWith("index") ? sh.unit : undefined);
 
   const facts = table?.columns.filter((c) => c.role === "fact") ?? [];
   const dims = table?.columns.filter((c) => (c.role === "dimension" || c.role === "attribute") && c.name !== "FY") ?? [];
+  const hierarchies = table?.hierarchies ?? [];
   const types: [ChartSpec["type"], string][] = [["stacked", "Stacked"], ["bar", "Bars"], ["line", "Lines"], ["area", "Area"]];
 
   // The storyline (UI-LAB-005): this page's own Key charts, in order, each opening the page as it was kept.
-  const story = labStory(props.keyCharts.list);
+  const story = labStory(props.keyCharts.list, props.topic, list);
   const at = story.findIndex((c) => c.id === active);
-  const openEntry = (entry: ChartSpec) => {
-    const o = openLabKeyChart(entry, ctx.pick);
+  const openEntry = (entry: StoryEntry) => {
+    setMissing(null);
+    if (isSavedView(entry)) {
+      const c = entryChart(entry, props.topic, list);
+      if (c) setChartId(c.id);
+      props.setPick({ version: entry.version, baseline: entry.baseline });
+      setRightOpen(false);
+      setActive(entry.id);
+      return;
+    }
+    const o = openLabKeyChart(entry, ctx.pick, list);
     setChartId(o.chartId);
-    setEdits((e) => ({ ...e, [o.chartId]: o.spec }));
+    if (o.missing) {
+      setMissing(`"${entry.title}" draws a column this data no longer has, so the first chart is shown.`);
+      setActive(entry.id);
+      return;
+    }
+    const c = list.find((x) => x.id === o.chartId) as SpecChart;
+    setEdits((e) => ({ ...e, [`${c.node}|${c.id}`]: o.spec! }));
     props.setPick(o.pick);
     setRightOpen(o.compare !== "none");
     if (o.compare !== "none") setMode(o.compare);
     setActive(entry.id);
   };
   const addView = () => {
-    if (!spec) return;
-    const entry = labKeyChart(spec, chart, ctx.pick, rightOpen ? mode : "none", hasVersions, String(Date.now()), name);
+    let entry: KeyChart | null = null;
+    if (step) {
+      const v = savedViewOf(props.topic, step.step, step.ownCompare ? ctx.pick : { version: ctx.pick.version, baseline: rightOpen ? ctx.pick.baseline : null });
+      entry = name.trim() ? { ...v, title: name.trim() } : v;
+    } else if (spec && chart) {
+      entry = labKeyChart(spec, chart, ctx.pick, rightOpen ? mode : "none", hasVersions, String(Date.now()), name);
+    }
+    if (!entry) return;
     props.keyCharts.apply({ kind: "saveChart", chart: entry });
     setActive(entry.id);
     setName("");
   };
-  const move = (id: string, step: -1 | 1) => {
-    const to = storyMove(props.keyCharts.list, id, step);
+  const move = (id: string, by: -1 | 1) => {
+    const to = storyMove(props.keyCharts.list, story, id, by);
     if (to !== null) props.keyCharts.apply({ kind: "moveChart", id, to });
   };
+  const groups = [...new Set(list.map((c) => c.group))];
+  const placeholder = step ? step.name : spec && chart ? (isOwnTitle(spec, chart) ? spec.title : keyTitle(chart, ctx.pick, rightOpen ? mode : "none", hasVersions)) : "";
+  const pickTo = (version: string) => ({ ...ctx, pick: { version, baseline: null } });
 
   const left = (
-    <aside className="lab-left" aria-label="Traffic settings">
+    <aside className="lab-left" aria-label={`${t.name} settings`}>
       <div className="lab-head">
-        <strong>Traffic</strong>
+        <strong>{t.name}</strong>
         <span className="spacer" />
         <button className="link" onClick={() => setLeftOpen(false)} title="Hide the settings panel">◀ Hide</button>
       </div>
@@ -187,13 +236,19 @@ export function TrafficLab(props: {
 
       <details className="lab-section" open>
         <summary>Charts</summary>
-        <ul className="lab-charts">
-          {LAB_CHARTS.map((c) => (
-            <li key={c.id}>
-              <button className={c.id === chart.id ? "on" : undefined} aria-current={c.id === chart.id ? "true" : undefined} disabled={!ctx.results[c.node]} onClick={() => setChartId(c.id)}>{c.name}</button>
-            </li>
-          ))}
-        </ul>
+        {groups.map((g) => (
+          <div key={g} className="lab-group">
+            <h4 className="lab-group-name">{g}</h4>
+            <ul className="lab-charts">
+              {list.filter((c) => c.group === g).map((c) => (
+                <li key={c.id}>
+                  <button className={c.id === item?.id ? "on" : undefined} aria-current={c.id === item?.id ? "true" : undefined} disabled={c.kind === "spec" && !ctx.results[c.node]} onClick={() => { setChartId(c.id); setMissing(null); }}>{c.name}</button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+        {!list.length && <p className="hint">No charts yet: load the data for this tab.</p>}
       </details>
 
       <details className="lab-section" open>
@@ -205,8 +260,8 @@ export function TrafficLab(props: {
               <button className="lab-story-open" aria-current={c.id === active ? "true" : undefined} onClick={() => openEntry(c)} title="Open this view">{c.title}</button>
               {props.keyCharts.editable && (
                 <span className="lab-story-tools">
-                  <button className="link" title="Move up" aria-label={`Move ${c.title} up`} disabled={storyMove(props.keyCharts.list, c.id, -1) === null} onClick={() => move(c.id, -1)}>↑</button>
-                  <button className="link" title="Move down" aria-label={`Move ${c.title} down`} disabled={storyMove(props.keyCharts.list, c.id, 1) === null} onClick={() => move(c.id, 1)}>↓</button>
+                  <button className="link" title="Move up" aria-label={`Move ${c.title} up`} disabled={storyMove(props.keyCharts.list, story, c.id, -1) === null} onClick={() => move(c.id, -1)}>↑</button>
+                  <button className="link" title="Move down" aria-label={`Move ${c.title} down`} disabled={storyMove(props.keyCharts.list, story, c.id, 1) === null} onClick={() => move(c.id, 1)}>↓</button>
                   <button className="link" title="Remove" aria-label={`Remove ${c.title}`} onClick={() => { props.keyCharts.apply({ kind: "removeChart", id: c.id }); if (active === c.id) setActive(null); }}>×</button>
                 </span>
               )}
@@ -224,14 +279,14 @@ export function TrafficLab(props: {
           <form className="lab-story-form" onSubmit={(e) => { e.preventDefault(); addView(); }}>
             <label className="lab-field">
               <span>Name</span>
-              <input value={name} onChange={(e) => setName(e.target.value)} placeholder={spec ? (isOwnTitle(spec, chart) ? spec.title : keyTitle(chart, ctx.pick, rightOpen ? mode : "none", hasVersions)) : ""} />
+              <input value={name} onChange={(e) => setName(e.target.value)} placeholder={placeholder} />
             </label>
-            <button type="submit" className="lab-story-add" disabled={!spec || !table}>+ Add this view</button>
+            <button type="submit" className="lab-story-add" disabled={!item || (!!chart && (!spec || !table))}>+ Add this view</button>
           </form>
         )}
       </details>
 
-      {spec && table && (
+      {spec && table && chart && (
         <details className="lab-section">
           <summary>Change this chart</summary>
           <label className="lab-field">
@@ -251,23 +306,24 @@ export function TrafficLab(props: {
           {!chart.allVersions && (
             <label className="lab-field">
               <span>Split by</span>
-              <select value={spec.series ?? ""} onChange={(e) => set({ series: e.target.value || null, drill: null })}>
+              <select value={spec.drill ? `h:${spec.drill.hierarchy}` : spec.series ? `d:${spec.series}` : ""} onChange={(e) => { const v = e.target.value; if (v.startsWith("h:")) set({ drill: { hierarchy: v.slice(2), path: [] }, series: null }); else set({ series: v ? v.slice(2) : null, drill: null }); }}>
                 <option value="">Nothing (total)</option>
-                {dims.filter((d) => d.name !== "Version").map((d) => <option key={d.name}>{d.name}</option>)}
+                {hierarchies.map((h) => <option key={h.name} value={`h:${h.name}`}>{h.levels[0]} (drill down)</option>)}
+                {dims.filter((d) => d.name !== "Version").map((d) => <option key={d.name} value={`d:${d.name}`}>{d.name}</option>)}
               </select>
             </label>
           )}
           <div className="lab-field">
             <span>As</span>
             <div className="segmented" role="group" aria-label="Chart type">
-              {types.map(([t, label]) => <button key={t} className={spec.type === t ? "on" : undefined} aria-pressed={spec.type === t} onClick={() => set({ type: t })}>{label}</button>)}
+              {types.map(([ty, label]) => <button key={ty} className={spec.type === ty ? "on" : undefined} aria-pressed={spec.type === ty} onClick={() => set({ type: ty })}>{label}</button>)}
             </div>
           </div>
           <FilterBar table={table} defs={defs} filters={spec.filters} onFilter={setFilter} years={yearsCtl} onReset={() => setSpec(start ?? spec)} stacked />
         </details>
       )}
 
-      {spec && (
+      {spec && chart && (
         <details className="lab-section">
           <summary>Options</summary>
           <label className="lab-check"><input type="checkbox" checked={!!spec.cumulative} onChange={(e) => { const { cumulative: _c, ...rest } = spec; setSpec(e.target.checked ? { ...rest, cumulative: true } : rest); }} /> Cumulative</label>
@@ -277,19 +333,32 @@ export function TrafficLab(props: {
         </details>
       )}
 
-      <details className="lab-section">
-        <summary>Numbers</summary>
-        <label className="lab-check"><input type="checkbox" checked={numbers} onChange={(e) => setNumbers(e.target.checked)} /> Show the numbers under the charts</label>
-      </details>
+      {chart && (
+        <details className="lab-section">
+          <summary>Numbers</summary>
+          <label className="lab-check"><input type="checkbox" checked={numbers} onChange={(e) => setNumbers(e.target.checked)} /> Show the numbers under the charts</label>
+        </details>
+      )}
 
-      <details className="lab-section">
-        <summary>Downloads</summary>
-        <div className="lab-buttons">
-          <button disabled={!shown} onClick={() => setImage(true)}>Chart image…</button>
-          <button disabled={!shown || !main} onClick={() => shown && main && download(fileName(main, context, "csv"), toCsv(shown.data, main.x))}>Chart data (CSV)</button>
-          {rightOpen && other && <button disabled={!shownOther} onClick={() => shownOther && download(fileName(other, otherContext, "csv"), toCsv(shownOther.data, other.x))}>Comparison data (CSV)</button>}
-        </div>
-      </details>
+      {chart && (
+        <details className="lab-section">
+          <summary>Downloads</summary>
+          <div className="lab-buttons">
+            <button disabled={!shown} onClick={() => setImage(true)}>Chart image…</button>
+            <button disabled={!shown || !main} onClick={() => shown && main && download(fileName(main, context, "csv"), toCsv(shown.data, main.x))}>Chart data (CSV)</button>
+            {rightOpen && other && <button disabled={!shownOther} onClick={() => shownOther && download(fileName(other, otherContext, "csv"), toCsv(shownOther.data, other.x))}>Comparison data (CSV)</button>}
+          </div>
+        </details>
+      )}
+
+      {!!props.datasets?.length && props.go && (
+        <details className="lab-section">
+          <summary>Explore the data</summary>
+          <ul className="lab-charts">
+            {props.datasets.map((d) => <li key={d}><button onClick={() => props.go!(`ds:${d}`)}>{nodeTitle(d)}</button></li>)}
+          </ul>
+        </details>
+      )}
     </aside>
   );
 
@@ -301,13 +370,23 @@ export function TrafficLab(props: {
       )}
 
       <div className="lab-panel lab-middle">
-        <h2 className="story-question">{chart.question}</h2>
-        {!table && <p className="hint">No results for this chart yet.</p>}
+        <h2 className="story-question">{item?.question ?? t.name}{step && step.chart.kind === "decision" && <span className="badge-decision">Decision</span>}</h2>
+        {missing && <div className="issue warning">{missing}</div>}
+        {!item && <p className="hint">No charts for this tab yet.</p>}
+        {step && <StepChartView key={`${step.id}|${step.ownCompare || !rightOpen ? "" : ctx.pick.baseline}`} chart={step.chart} ctx={step.ownCompare ? ctx : pickTo(ctx.pick.version)} title={step.name} />}
+        {chart && !table && <p className="hint">No results for this chart yet.</p>}
         {built.error && <div className="issue error">{built.error}</div>}
+        {spec?.drill && drill && (
+          <div className="lab-drill">
+            <button className="link" onClick={() => set({ drill: { ...spec.drill!, path: [] } })}>All {drill.levels?.[0] ?? spec.drill.hierarchy}</button>
+            {spec.drill.path.map((m, i) => <span key={i}> › <button className="link" onClick={() => set({ drill: { ...spec.drill!, path: spec.drill!.path.slice(0, i + 1) } })}>{m}</button></span>)}
+            <span className="hint">{drill.atBottom ? " · lowest level" : " · click a bar to drill down"}</span>
+          </div>
+        )}
         {shown && main && (
           <>
             {shown.notes.map((n) => <div key={n} className="issue warning">{n}</div>)}
-            <Chart data={shown.data} type={main.type} title={titles.main} unit={shownUnit(shown)} context={context} imageSource={imageSource} decorate={decorate} height={CHART_HEIGHT} />
+            <Chart data={shown.data} type={main.type} title={titles.main} unit={shownUnit(shown)} context={context} imageSource={imageSource} decorate={decorate} height={CHART_HEIGHT} onPick={onDrill} />
             {numbers && <Numbers data={shown.data} />}
           </>
         )}
@@ -324,6 +403,7 @@ export function TrafficLab(props: {
             <button className="link" onClick={() => setRightOpen(false)} title="Fold the comparison away">Hide ▶</button>
           </div>
           {gap && <p className="hint">{gap}</p>}
+          {step && !gap && ctx.pick.baseline && <StepChartView key={`${step.id}|other|${ctx.pick.baseline}`} chart={step.chart} ctx={pickTo(ctx.pick.baseline)} title={`${step.name}: ${ctx.pick.baseline}`} />}
           {builtOther.error && <div className="issue error">{builtOther.error}</div>}
           {shownOther && other && (
             <>
@@ -340,6 +420,17 @@ export function TrafficLab(props: {
       {image && main && <DownloadImage source={imageSource} fileName={fileName(main, context, "x").replace(/\.x$/, "")} sourceNote={ctx.sourceNote} onClose={() => setImage(false)} />}
     </div>
   );
+}
+
+/**
+ * Why a ready-made step's comparison panel is empty (UI-LAB-002); null when it draws the compared-with version's view.
+ * A view that compares the versions itself has none, and Difference is for the page's own charts.
+ */
+export function stepGap(step: StepItem, pick: { version: string; baseline: string | null }, mode: CompareMode): string | null {
+  if (step.ownCompare) return "This chart compares the versions itself.";
+  if (!pick.baseline || pick.baseline === pick.version) return "Choose a version to compare with on the left.";
+  if (mode === "difference") return "Difference is drawn for the charts this page builds; this chart shows the compared-with version as Forecast.";
+  return null;
 }
 
 /** The numbers a chart draws, one row per series, in the chart's unit. */
