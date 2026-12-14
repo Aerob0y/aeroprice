@@ -32,6 +32,11 @@ h2 { font-size: 16px; margin: 0 0 8px; }
 .topbar .menu-button.active { border-color: var(--accent); background: var(--accent-tint); }
 .tabs { flex: 1; min-width: 0; display: flex; align-items: stretch; align-self: stretch; overflow-x: auto; scrollbar-width: thin; }
 .tabs .tab { padding: 0 7px; min-height: 48px; }
+/* Inputs and Outputs: a drop-down each among the tabs (UI-NAV-001), looking like a tab and marked while one of its pages shows. */
+.tabs .tab-group { flex: none; display: flex; align-items: stretch; }
+.tabs .tab-group > .menu-button { color: var(--ink-2); padding: 0 9px; min-height: 48px; border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; white-space: nowrap; }
+.tabs .tab-group > .menu-button.active { color: var(--ink); border-bottom-color: var(--accent); }
+.tabs .tab-group > .menu-button b { font-weight: 600; }
 /* The model's name and status, always in view at the foot of the screen (UI-HEAD-001). */
 .statusbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 8; display: flex; align-items: center; gap: 12px; padding: 3px 16px; background: var(--card); border-top: 1px solid var(--line); font-size: 12px; }
 .app { padding-bottom: 28px; }
@@ -161,6 +166,7 @@ table caption { text-align: left; color: var(--quiet); padding: 4px 8px; caption
   .topbar .undo { margin-left: auto; }
   .tabs { order: 3; flex: 0 0 calc(100% + 24px); margin: 0 -12px; padding: 0 6px; border-top: 1px solid var(--soft); scrollbar-width: none; }
   .tabs .tab { min-height: 44px; }
+  .tabs .tab-group > .menu-button { min-height: 44px; }
   .statusbar { padding: 3px 12px; }
   .tab-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .tab-row.sub { flex-wrap: nowrap; }

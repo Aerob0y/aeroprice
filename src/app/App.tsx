@@ -4,7 +4,7 @@
  */
 import { ChartExportContext, chartStyleOf } from "./chartStyle.js";
 import { withDerivedInputs } from "./derived.js";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { isFreeChart, isSection, type ChartSpec } from "../contracts/chart.js";
 import { KeyChartsPage } from "./components/KeyCharts.js";
 import { AppState, applyEdit, emptyState, openAppState, toModelState, type Edit } from "../state/app.js";
@@ -27,7 +27,7 @@ import { OverviewPage, SavedViewPanel, StoryPage, type StoryContext } from "./co
 import { Menu } from "./components/Menu.js";
 import { versionedDatasets } from "../graphing/bridge.js";
 import { BUNDLED_AIRPORTS, bundledAppState, bundledResults, southlakeAppState, southlakeCsvUrls, templateXlsxUrl } from "./southlake.js";
-import { exploreDatasets, isDecision, parseStoryTab, storyTab, topicOf, TOPICS, upgradeTab, type StoryStep, type TopicId } from "./story.js";
+import { exploreDatasets, groupOf, isDecision, parseStoryTab, storyTab, TAB_GROUPS, topic, topicOf, TOPICS, upgradeTab, type StoryStep, type TopicId } from "./story.js";
 import { dataMenuItems, showsDataMenu, LANDING_EXAMPLES, ABOUT_STEPS, ABOUT_PRINCIPLES, landingOffer, openingTab, opensOnLanding, statusLine, type FileAction } from "./fileMenu.js";
 import type { BundledAirport } from "./southlake.js";
 import { useEngine } from "./useEngine.js";
@@ -246,10 +246,16 @@ export function App() {
         {loaded && <nav className="tabs" aria-label="Sections" ref={tabsRef}>
           <TabButton tab="overview" cur={tab} set={open}>Overview</TabButton>
           <TabButton tab="flow" cur={tab} set={open}>How it works</TabButton>
-          {TOPICS.map((t) => (
-            <Fragment key={t.id}>
-              <button className={currentTopic === t.id ? "tab active" : "tab"} onClick={() => openTopic(t.id)}>{t.name}</button>
-            </Fragment>
+          {/* The story tabs sit under Inputs and Outputs drop-downs (UI-NAV-001); Options keeps its own tab. */}
+          {TAB_GROUPS.map((g) => {
+            const here = g.topics.find((id) => id === currentTopic);
+            return (
+              <Menu key={g.id} className="tab-group" fixed active={!!here} title={g.name} label={here ? <>{g.name}: <b>{topic(here).name}</b></> : g.name}
+                choices={g.topics.map((id) => ({ key: id, label: topic(id).name, on: currentTopic === id, pick: () => openTopic(id) }))} />
+            );
+          })}
+          {TOPICS.filter((t) => !groupOf(t.id)).map((t) => (
+            <button key={t.id} className={currentTopic === t.id ? "tab active" : "tab"} onClick={() => openTopic(t.id)}>{t.name}</button>
           ))}
           <TabButton tab="keycharts" cur={tab} set={open}>Key charts ({state.charts.filter((c) => !isSection(c)).length})</TabButton>
           <TabButton tab="whatif" cur={tab} set={open}>What-if</TabButton>

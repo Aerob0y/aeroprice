@@ -113,7 +113,7 @@ describe("the diagram", () => {
     // The tab sits after Overview, and Overview links to it.
     const app = readFileSync("src/app/App.tsx", "utf8");
     expect(app.indexOf('tab="flow"')).toBeGreaterThan(app.indexOf('tab="overview"'));
-    expect(app.indexOf('tab="flow"')).toBeLessThan(app.indexOf("TOPICS.map((t) =>"));
+    expect(app.indexOf('tab="flow"')).toBeLessThan(app.indexOf("TAB_GROUPS.map((g) =>"));
     expect(app).toContain("overview|flow|keycharts");
     expect(readFileSync("src/app/components/Story.tsx", "utf8")).toContain('props.go("flow")');
   });
