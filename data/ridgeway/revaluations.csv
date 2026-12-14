@@ -1,0 +1,3 @@
+Dimension,Value,Index,Method,From,To,Note
+All,,,None,,,Nothing is revalued unless a later row says so
+Asset class,Land,CPI,Opening,,,Land (not land improvements) is revalued by CPI on its opening value every year

@@ -4,6 +4,7 @@
  */
 const TITLES: Record<string, string> = {
   asset_roll: "Asset roll-forward",
+  asset_lives: "Revaluation, depreciation and lives",
   "allocated:asset_roll": "Assets allocated",
   asset_totals: "Assets allocated, totals by end point",
   periods: "Pricing periods",

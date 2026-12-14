@@ -1,6 +1,6 @@
 /**
  * Escalator rates (spec CALC-ESC-005). Node "escalator_rates": for each priced version (one with a WACC) and each model
- * year after the first, the growth rate of every escalator the model can use or uses: CPI, each traffic fact, each
+ * year after the first, the growth rate of every escalator the model can use or uses: Flat (a constant index of 1), CPI, each traffic fact, each
  * escalator in the `escalators` file, and each one named by the opex forecast or a setting. A rate that cannot be
  * worked out for a year (no traffic that year or the year before, no CPI) is blank, never an error: this table is
  * for reading, and the nodes that use an escalator report their own errors.
@@ -21,7 +21,7 @@ export function escalatorRatesNode(withTraffic: boolean, withEscalators: boolean
   const named = [OPEX_ESCALATOR, REVALUATION_ESCALATOR, ...Object.values(EXTEND_SETTINGS)];
   return {
     id: ESCALATOR_RATES,
-    version: 1,
+    version: 2,
     reads: {
       datasets: withMethods ? ["opex_forecast"] : [],
       settings: ["firstFY", "lastFY"],
@@ -36,10 +36,10 @@ export function escalatorRatesNode(withTraffic: boolean, withEscalators: boolean
       // Built-ins first, then the file's, then any other name in use, each once (an older method by its escalator).
       const names: string[] = [];
       const add = (n: string) => {
-        const name = METHOD_ALIASES[n] ?? n;
+        const name = /^(flat|constant)$/i.test(n) ? "Flat" : (METHOD_ALIASES[n] ?? n);
         if (name !== "" && name !== "manual" && !names.some((x) => x.toLowerCase() === name.toLowerCase())) names.push(name);
       };
-      ["CPI", ...esc.trafficFacts, ...(esc.trafficFacts.includes("Passengers") ? [DEFAULT_OPEX_ESCALATOR] : []), ...esc.defined].forEach(add);
+      ["Flat", "CPI", ...esc.trafficFacts, ...(esc.trafficFacts.includes("Passengers") ? [DEFAULT_OPEX_ESCALATOR] : []), ...esc.defined].forEach(add);
       for (const r of datasets.opex_forecast?.rows ?? []) add(text(r.Method));
       for (const k of named) add(text(settings[k]));
       const rows: Table["rows"] = [];

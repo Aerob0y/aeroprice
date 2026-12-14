@@ -25,7 +25,7 @@ export function defaultVersionPick(versions: Table | undefined, shown: string[])
   return { version, baseline: previous && previous !== version ? previous : null };
 }
 
-export type TopicId = "traffic" | "opex" | "capex" | "assets" | "allocation" | "capexAllocation" | "wacc" | "pricingPeriods" | "escalators" | "revenue" | "prices";
+export type TopicId = "traffic" | "opex" | "capex" | "assets" | "allocation" | "capexAllocation" | "wacc" | "pricingPeriods" | "escalators" | "revaluation" | "depreciation" | "usefulLives" | "remainingLives" | "revenue" | "prices";
 
 /** A ready-made view from `components/Views.tsx`, drawn by name. */
 export type ViewName =
@@ -65,7 +65,15 @@ export type ViewName =
   | "waccByYear"
   | "periodRevenue"
   | "escalatorRates"
-  | "escalatorIndex";
+  | "escalatorIndex"
+  | "revaluationByClass"
+  | "revaluationRate"
+  | "depreciationByClass"
+  | "livesEnding"
+  | "usefulLifeByClass"
+  | "usefulLifeByPool"
+  | "remainingLifeByClass"
+  | "remainingLifeByPool";
 
 /** A free chart builder (Explorer) chart, set up from a dataset's default chart. */
 export type PresetName = "passengersByMarket" | "forecastsCompared" | "movementsByAircraft" | "chargeVolumes" | "priceBuildUp" | "priceSmoothing";
@@ -100,8 +108,9 @@ const preset = (name: PresetName): StepChart => ({ kind: "preset", preset: name 
  */
 export const TAB_GROUPS: readonly { id: "inputs" | "index" | "outputs"; name: string; topics: readonly TopicId[] }[] = [
   { id: "inputs", name: "Inputs", topics: ["traffic", "opex", "capex", "assets", "allocation", "capexAllocation"] },
-  // The indices pricing runs on (UI-INDEX-001): the return, the periods and the escalators, each a tab of its own.
-  { id: "index", name: "Index", topics: ["wacc", "pricingPeriods", "escalators"] },
+  // The indices pricing runs on (UI-INDEX-001): the return, the periods and the escalators, each a tab of its own,
+  // then how the asset base is revalued and used up (UI-INDEX-005).
+  { id: "index", name: "Index", topics: ["wacc", "pricingPeriods", "escalators", "revaluation", "depreciation", "usefulLives", "remainingLives"] },
   { id: "outputs", name: "Outputs", topics: ["revenue", "prices"] },
 ];
 
@@ -209,6 +218,43 @@ export const TOPICS: readonly Topic[] = [
     steps: [
       { short: "Escalator rates", question: "How fast does each escalator grow each year?", chart: view("escalatorRates") },
       { short: "Escalator indices", question: "Where does each escalator take a forecast over the years?", chart: view("escalatorIndex") },
+    ],
+  },
+  {
+    // How the asset base is revalued and used up (UI-INDEX-005), from `asset_lives`.
+    id: "revaluation",
+    name: "Revaluation",
+    datasets: ["asset_lives"],
+    steps: [
+      { short: "Revaluation by class", question: "How much is the asset base revalued each year?", chart: view("revaluationByClass") },
+      { short: "Revaluation rate", question: "At what rate is each class revalued?", chart: view("revaluationRate") },
+    ],
+  },
+  {
+    id: "depreciation",
+    name: "Depreciation",
+    datasets: [],
+    steps: [
+      { short: "Depreciation by class", question: "How much is depreciated each year?", chart: view("depreciationByClass") },
+      { short: "Reaching end of life", question: "Which assets reach the end of their useful life each year?", chart: view("livesEnding") },
+    ],
+  },
+  {
+    id: "usefulLives",
+    name: "Useful lives",
+    datasets: [],
+    steps: [
+      { short: "Useful life by class", question: "How long are the assets in service meant to last?", chart: view("usefulLifeByClass") },
+      { short: "Useful life by pool", question: "How long do each pool's assets last?", chart: view("usefulLifeByPool") },
+    ],
+  },
+  {
+    id: "remainingLives",
+    name: "Remaining lives",
+    datasets: [],
+    steps: [
+      { short: "Remaining life by class", question: "How much life is left in the assets in service?", chart: view("remainingLifeByClass") },
+      { short: "Remaining life by pool", question: "How much life is left in each pool's assets?", chart: view("remainingLifeByPool") },
     ],
   },
   {

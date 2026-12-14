@@ -8,14 +8,15 @@
     "input:parameters": "109f1292e902f69a137d15eb0ed32067c2c0b08a13d4486fb9de23afe5e8520a",
     "input:traffic": "4a21ceba9f0bdb207fe9e600d3e588d6c56ea47497ced7a3488b5af4d5418764",
     "charge_volumes": "befca5885a9de6a16407c5fa48a08fdd0197967513bfe6830792b85a6b5b08b3",
-    "escalator_rates": "c853345d5d66e1923e0786cc01735615edb61d522d8f73ab28d47b0d5b989da7",
+    "escalator_rates": "21e5234c7256a907e1e4234f80507f488aaf9a137139ed167a3a6d2a68ffd8fa",
     "input:other_revenue": "c7b7c4523067a4b8a091fcca9fbe032c9eb71b6b3c856bb256c66865a060a9b1",
     "periods": "9fd9dc5c45dcf955cc15c8fe42a76c4f9ba8f0733e83b3a6ff9c7ec64bcd8c58",
     "timegrid": "3bb7cfe0a258ace4e44f9ee196d8e254dbeef1d80f170a107aa7cc920e4f3243",
     "allocation": "5bcdf310e06c008e00b674b570f4ed6a9bcf6cdf6d475b612466bf36ed277033",
     "allocated:capex": "7c0f2ee5b8c0b223cd52453409644af8ff52c986bdd0a11e574b43b0fd6f4238",
     "allocated:other_revenue": "ec6fb1eb7eac036121bd97c166dc96020d8e90f4b36a604546940a593a03ade9",
-    "asset_roll": "905974ed99b7603142d9f0cc35ad712e193b05b000da878795b8ac5bf0a41d63",
+    "asset_roll": "149080e5fd42e241d7d3bf565bede312878d874ee89b830a6562e52d706239b0",
+    "asset_lives": "477a01f6883e55c4e2a333644962efc7fdfb332e30442772a9223efdd7cbe637",
     "asset_totals": "cc5d723922540fdd5c98865066ef2d5d62ca0585e57fcc62a7635017fab66793",
     "cpi_index": "52f48f48c32d7834f96d2c7b0c7cb787331e6e5b9bb4cd812ac094ae92098b8c",
     "opex_forecast": "ddfdc8e44db1a46ea88ee2465342f515752a2aceee5fdedc319bdbfec3073db2",
@@ -43,7 +44,7 @@
     "residual_rab": "3af9ddb1284b9844111b8c4bf220128423d7f2bb9a9b2bfd720a5103812d97e1",
     "volume_washup": "28c4a6bf318ab481e97601f189d349ab5c71535a05907f9df3aa3f9459dd0bee",
     "washup": "1331afde40395cc52b6864a7325e622ebc3ec4374159edae92f8d67a26531017",
-    "allocated:asset_roll": "66c37d95d61b40ce8d6b601d61f4d0eb2ec284c5388475d93f489abdbfa934bd"
+    "allocated:asset_roll": "3425c32420a2590ec55240d8b0f9bfde00c1e1567520df2cf3a7bddb17ff2ef4"
   },
   "sample": {
     "version": "Base",

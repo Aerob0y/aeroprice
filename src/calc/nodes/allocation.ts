@@ -155,14 +155,15 @@ function routeFinder(alloc: Table, steps: Column[]) {
 export function allocatedNode(dataset: string, source: string = inputNodeId(dataset)): CalcNode {
   return {
     id: allocatedId(dataset),
-    version: 1,
+    version: 2,
     reads: { datasets: [], settings: [], nodes: [source, ALLOCATION] },
     run({ nodes }) {
       const costs = nodes[source]!;
       const alloc = nodes[ALLOCATION]!;
       const steps = alloc.columns.filter((c) => c.name.startsWith("Step "));
       const { routesFor, shareOf } = routeFinder(alloc, steps);
-      const facts = costs.columns.filter((c) => c.role === "fact" && (c.type === "decimal" || c.type === "integer"));
+      // A fact that may not be added up (a line's remaining life, CALC-LIFE-001) is not an amount to spread: left out.
+      const facts = costs.columns.filter((c) => c.role === "fact" && (c.type === "decimal" || c.type === "integer") && c.aggregation?.kind !== "none");
       const keep = costs.columns.filter((c) => c.role !== "fact");
       const rows: Table["rows"] = [];
       for (const r of costs.rows) {

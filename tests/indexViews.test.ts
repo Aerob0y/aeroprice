@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Table } from "../src/contracts/table.js";
-import { escalatorIndexData, escalatorRateData, periodRevenueData, waccByYearData } from "../src/graphing/indexViews.js";
+import { assetLivesData, escalatorIndexData, escalatorRateData, periodRevenueData, waccByYearData } from "../src/graphing/indexViews.js";
 
 const t = (name: string, rows: Table["rows"]): Table => ({ name, columns: [{ name: "Revenue requirement", role: "fact", type: "decimal", unit: "NZD000" }], rows });
 const average = t("average_price", [
@@ -62,6 +62,48 @@ describe("Escalator rates and indices (covers UI-INDEX-004)", () => {
     expect(idx.series[0]!.values).toEqual(["1.02", "1.0506", "1.071612"]);
     expect(idx.series[1]!.values).toEqual(["1.1", null, null]);
     expect(escalatorRateData(rates, "B")).toBeNull();
+  });
+});
+
+describe("Revaluation, Depreciation, Useful lives and Remaining lives (covers UI-INDEX-005)", () => {
+  it("adds four Index tabs on the chart page, each with two steps and charts by asset class, pool and source", async () => {
+    const { TAB_GROUPS, topic } = await import("../src/app/story.js");
+    const { PAGES } = await import("../src/app/chartPage.js");
+    expect(TAB_GROUPS.find((g) => g.id === "index")!.topics.slice(3)).toEqual(["revaluation", "depreciation", "usefulLives", "remainingLives"]);
+    expect(topic("revaluation").datasets).toEqual(["asset_lives"]);
+    for (const id of ["revaluation", "depreciation", "usefulLives", "remainingLives"] as const) {
+      expect(topic(id).steps.length).toBe(2);
+      const extra = PAGES[id]!.extra!;
+      expect(extra.every((e) => e.node === "asset_lives")).toBe(true);
+      expect(extra.some((e) => e.drill === "Asset classes")).toBe(true);
+    }
+    expect(PAGES.depreciation!.extra!.map((e) => e.measure)).toEqual(expect.arrayContaining(["Depreciation", "Lives ending", "Gross value ending", "Average remaining life"]));
+  });
+
+  it("draws one asset_lives measure for the version by year and split, money summed and lives pooled by value", () => {
+    const lives: Table = {
+      name: "asset_lives",
+      columns: [
+        ...["Version", "FY", "Class group", "Pool"].map((name) => ({ name, role: "dimension" as const, type: "string" as const })),
+        { name: "Depreciation", role: "fact", type: "decimal", unit: "$000" },
+        { name: "Remaining life x value", role: "fact", type: "decimal" },
+        { name: "Life value", role: "fact", type: "decimal", unit: "$000" },
+        { name: "Average remaining life", role: "fact", type: "decimal", unit: "years", aggregation: { kind: "ratio", numerator: "Remaining life x value", denominator: "Life value", scale: 1 } },
+      ],
+      rows: [
+        { Version: "A", FY: "FY2028", "Class group": "Airfield", Pool: "P1", Depreciation: "10", "Remaining life x value": "100", "Life value": "10", "Average remaining life": "10" },
+        { Version: "A", FY: "FY2028", "Class group": "Airfield", Pool: "P2", Depreciation: "5", "Remaining life x value": "60", "Life value": "30", "Average remaining life": "2" },
+        { Version: "A", FY: "FY2028", "Class group": "Land", Pool: "P1", Depreciation: "0", "Remaining life x value": "0", "Life value": "0", "Average remaining life": null },
+        { Version: "B", FY: "FY2028", "Class group": "Airfield", Pool: "P1", Depreciation: "99", "Remaining life x value": "0", "Life value": "0", "Average remaining life": null },
+      ],
+    };
+    const dep = assetLivesData(lives, "A", "Depreciation", "Class group")!;
+    expect(dep.series.map((s) => [s.name, s.values])).toEqual([["Airfield", ["15"]], ["Land", ["0"]]]);
+    const life = assetLivesData(lives, "A", "Average remaining life", "Class group")!;
+    // (100 + 60) / (10 + 30) years for Airfield; Land has nothing being depreciated, so no line.
+    expect(life.series.map((s) => [s.name, s.values])).toEqual([["Airfield", ["4"]]]);
+    expect(assetLivesData(lives, "C", "Depreciation", "Pool")).toBeNull();
+    expect(assetLivesData(undefined, "A", "Depreciation", "Pool")).toBeNull();
   });
 });
 
