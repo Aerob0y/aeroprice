@@ -9,8 +9,8 @@ import type { Table } from "../src/contracts/table.js";
 import { createEngineHost, type MixesMessage, type WorkerMessage } from "../src/app/engineHost.js";
 import { bundledAppState } from "../src/app/southlake.js";
 import { toModelState } from "../src/state/app.js";
-import { askedQuestions, blankQuestion, describeQuestion, emptyWhatIf, everyVersion, inputVersions, ownInputVersion, PRESETS, type WhatIfDraft } from "../src/app/whatIf.js";
-import { change, chargePrices, commissionedTable, periodSummary, runPeriods, WHAT_IF_NODES, whatIfLines, whatIfRuns } from "../src/graphing/whatIf.js";
+import { askedQuestions, blankQuestion, describeQuestion, emptyWhatIf, everyVersion, inputVersions, ownInputVersion, PRESETS, SENSITIVITIES, sensitivityQuestions, type WhatIfDraft } from "../src/app/whatIf.js";
+import { change, chargePrices, commissionedTable, impactData, periodSummary, runPeriods, WHAT_IF_NODES, whatIfLines, whatIfRuns } from "../src/graphing/whatIf.js";
 import { WhatIf } from "../src/app/components/Sandbox.js";
 
 async function runMixes(model: ModelState, mixes: RunMix[]) {
@@ -139,6 +139,17 @@ describe("what-if results", () => {
     ]);
   });
 
+  it("ranks each question's move on the version for a period and measure (covers GRA-SANDBOX-005)", () => {
+    const s = periodSummary(["Base", "Q", "R"], [base, q, { prices: prices([["P1", "FY2028", "Pax", "9", "90"]]), average_price: avg([["FY2028", "9", "10000"]]) }], 6);
+    const d = impactData(s, "P1", "perPassenger", "$ per passenger");
+    expect(d.categories).toEqual(["R", "Q"]);
+    expect(d.series[0]!.values).toEqual(["-1.5", "0.5"]);
+    const e = impactData(s, "P2", "revenue", "$000");
+    expect(e.categories).toEqual(["Q"]);
+    expect(e.series[0]!.values).toEqual(["155"]);
+    expect(impactData(s, "P9", "revenue", "$000").categories).toEqual([]);
+  });
+
   it("prices Ridgeway questions: less traffic, a bigger capital plan and a higher WACC raise revenue per passenger", async () => {
     const draft: WhatIfDraft = {
       questions: [
@@ -160,6 +171,20 @@ describe("what-if results", () => {
     const built = (row: number) => Number(commissionedTable(res[row], 6).rows.at(-1)!.values.reduce((a, v) => a + Number(v), 0));
     expect(built(2)).toBeGreaterThan(built(0));
   }, 60000);
+});
+
+describe("sensitivities", () => {
+  it("adds WACC, CPI, traffic, capex and opex down and up as questions, skipping ones already asked (covers UI-SANDBOX-005)", () => {
+    const all = sensitivityQuestions(emptyWhatIf(), 1);
+    expect(all.map((q) => describeQuestion(q))).toEqual(SENSITIVITIES.map((p) => p.label));
+    expect(all.map((q) => q.id)).toEqual(all.map((_, i) => i + 1));
+    const some = sensitivityQuestions({ questions: [{ ...blankQuestion(1), wacc: "1" }], nextId: 2 }, 2);
+    expect(some.map((q) => describeQuestion(q))).not.toContain("WACC +1 pt");
+    expect(some).toHaveLength(SENSITIVITIES.length - 1);
+    const { asked, problems } = askedQuestions(raw, "Minimal capex", "", { questions: all, nextId: 11 });
+    expect(problems).toEqual([]);
+    expect(asked.find((a) => a.name === "Opex −10%")!.mix.shift).toEqual({ opex: "-0.1" });
+  });
 });
 
 describe("what-if page", () => {
