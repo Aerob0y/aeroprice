@@ -83,6 +83,25 @@ Each asset line rolls forward one year at a time: opening + additions + revaluat
 closing, and next year's opening is this year's closing. Nothing is computed in closed form from the base year, so
 revaluation and depreciation cannot drift apart (CALC-AST-006 checks this on every Southlake version).
 
+**Disposals (CALC-DISP-001 to 003).** An asset register's `Disposal date`, and the rows of an optional `disposals`
+file, take all or a share of a line out at the end of a year. The file's rows name a line by Asset (an asset ID or a
+capex project, the default) or a whole Class group, Asset class, Pool or Source, with a Date, a Share (1 when blank),
+optional sale Proceeds and a Buyer (Other, Related party or Regulated supplier). Following the ComCom definition, the
+share leaving goes at its opening value plus that year's additions less that year's depreciation: it is depreciated
+in its last year but not revalued. With share s of a straight-line line of opening value O, revaluation r, remaining
+life R and additions A depreciated in their year:
+
+| | Value |
+| --- | --- |
+| Revaluation | (1 - s) x r |
+| Depreciation | (O + A + (1 - s) x r) / R |
+| Disposals | s x (O + A - (O + A) / R) |
+| Closing | (1 - s) x (O + A + r - (O + A + r) / R), the full line's closing times what is kept |
+
+What is left keeps its remaining life. A row's Proceeds are split over its lines by the value each disposes of; the
+gain on disposal is proceeds less that value for a sale to another party, and 0 to a related party or another
+regulated supplier. Proceeds do not change prices: the building blocks see only the asset base falling.
+
 **First-year depreciation.** The `firstYearDepreciation` setting picks when capex starts depreciating:
 
 | Value | Commissioning year | Later years | Last year |
@@ -443,7 +462,8 @@ Choices made (for Michael to confirm):
 - **Transfers.** When allocation shares change between years (Southlake's Floorplate split changes in FY2030), an
   end point's opening value differs from its closing value the year before. The difference is treated as capital
   moved in at the start of the year; it nets to zero across end points.
-- **Disposals** leave at book value and count as cash received at the end of the year.
+- **Disposals** leave at book value (opening value less that year's depreciation) and count as cash received at the
+  end of the year, whatever they sold for: the sale proceeds and gain or loss (CALC-DISP-003) are not part of the check.
 - **Simplifications the check relies on:** additions are the cash outflow, in the commissioning year (with `WIP
   return` on they include the capitalised holding cost, which at the WACC is worth the same as the earlier spend); tax is the building-block tax (tax depreciation equals book
   depreciation, no losses carried forward); one WACC per period (a WACC that changes within a period makes the check
