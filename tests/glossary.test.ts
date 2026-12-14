@@ -8,10 +8,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { modelNodes } from "../src/calc/registry.js";
 import { FLOW_BOXES, FLOW_STAGES } from "../src/app/flow.js";
-import { GLOSSARY, glossSplit, type GlossPart } from "../src/app/glossary.js";
+import { findTerm, GLOSSARY, glossSplit, tipPosition, type GlossPart } from "../src/app/glossary.js";
 import { nodeTitle } from "../src/app/names.js";
 import { OVERVIEW, TOPICS } from "../src/app/story.js";
-import { Glossed, GlossaryList } from "../src/app/components/Glossary.js";
+import { Glossed, GlossaryList, GlossaryTip, Term } from "../src/app/components/Glossary.js";
 import { southlakeState } from "./southlake.js";
 
 const state = southlakeState();
@@ -59,10 +59,17 @@ const terms = (parts: GlossPart[]) => parts.flatMap((p) => (typeof p === "string
 
 describe("glossary", () => {
   it("defines every term the app uses (covers UI-GLOSS-001)", () => {
-    const need = ["Asset base", "Building block", "Capex", "Commissioning", "CPI", "End point", "MCTOW", "Opex", "Pool", "Priced share", "PSE", "Revaluation", "Revenue requirement", "Tilt", "Till", "WACC", "Wash-up", "WIP return"];
+    const need = ["Aeronautical", "Allocation", "Asset base", "Asset beta", "Asset class", "Base case", "Building block", "Capex", "Charge volume", "Commerce Commission", "Commissioning",
+      "Compared-with version", "Cost of debt", "Cost of equity", "CPI", "Debt premium", "Depreciation", "End point", "Escalator", "Input methodologies", "IRR", "Leverage", "MCTOW", "Movement",
+      "Opex", "Other revenue", "Percentile", "Pool", "Post-tax WACC", "Price path", "Priced share", "Pricing period", "PSE", "Remaining life", "Return on capital", "Revaluation",
+      "Revenue requirement", "Risk-free rate", "Roll-forward", "TAMRP", "Tilt", "Till", "Useful life", "Vanilla WACC", "Version", "WACC", "Wash-up", "WIP return"];
     const have = GLOSSARY.map((t) => t.term);
     for (const n of need) expect(have).toContain(n);
     expect(new Set(have).size).toBe(have.length);
+    // No spelling is shared by two terms, and the list stays alphabetical.
+    const spellings = GLOSSARY.flatMap((t) => [t.term, ...(t.also ?? [])].map((x) => x.toLowerCase()));
+    expect(new Set(spellings).size).toBe(spellings.length);
+    expect(have).toEqual([...have].sort((x, y) => x.localeCompare(y, "en", { sensitivity: "base" })));
     for (const t of GLOSSARY) {
       expect(t.definition.length, t.term).toBeGreaterThan(30);
       expect(codeLike(t.definition), t.term).toEqual([]);
@@ -81,17 +88,57 @@ describe("glossary", () => {
     // Every story and Overview question keeps its words.
     for (const q of [...TOPICS.flatMap((t) => t.steps.map((x) => x.question)), ...OVERVIEW.map((o) => o.question)]) expect(text(glossSplit(q))).toBe(q);
 
+    expect(terms(glossSplit("The vanilla WACC and the post-tax WACC; the WACC, the WACC"))).toEqual(["Vanilla WACC", "Post-tax WACC", "WACC"]);
+    expect(terms(glossSplit("What changed from the compared-with version?"))).toEqual(["Compared-with version"]);
+    expect(terms(glossSplit("How much is depreciated each year by asset class?"))).toEqual(["Depreciation", "Asset class"]);
+
     const html = renderToStaticMarkup(createElement(Glossed, { text: "The WACC and the WACC" }));
     expect(html.match(/class="term"/g)).toHaveLength(1);
     expect(html).toContain('tabindex="0"');
-    expect(html).toContain(`data-def="${GLOSSARY.find((t) => t.term === "WACC")!.definition}"`);
+    expect(html).toContain('data-term="WACC"');
+    expect(html).toContain(`aria-label="WACC: ${GLOSSARY.find((t) => t.term === "WACC")!.definition}"`);
+    // Where it is used.
+    const uses: [string, string][] = [
+      ["src/app/components/Story.tsx", "<Glossed text={s.question} />"],
+      ["src/app/components/Overview.tsx", "<Glossed text={o.question} />"],
+      ["src/app/components/Views.tsx", "<Glossed text={props.note} />"],
+      ["src/app/components/ChartPage.tsx", "<Glossed text={item?.question ?? t.name} />"],
+      ["src/app/components/ChartPage.tsx", "<Glossed text={otherItem?.question ?? \"\"} />"],
+      ["src/app/components/ChartPage.tsx", "<Glossed text={g} />"],
+      ["src/app/components/HowItWorks.tsx", "<Glossed text={row.detail} />"],
+      ["src/app/components/HowItWorks.tsx", "<Glossed text={strip(row.label)} />"],
+      ["src/app/components/HowItWorks.tsx", "<Glossed text={r.label} />"],
+      ["src/app/components/WaccCalculator.tsx", "<Glossed text={r.name} />"],
+      ["src/app/components/WaccCalculator.tsx", "<Glossed text={r.key === \"percentile\""],
+      ["src/app/components/Assumptions.tsx", "<Glossed text={title} />"],
+      ["src/app/components/Pricings.tsx", "<Glossed text=\"Each pricing names"],
+      ["src/app/components/Isolate.tsx", "<Glossed text={`${rule.mode"],
+    ];
+    for (const [f, use] of uses) expect(readFileSync(f, "utf8"), f).toContain(use);
+  });
+
+  it("pops up the definition on hover, focus or tap, unclipped and inside the window (covers UI-GLOSS-004)", () => {
+    // Below the term when there is room, nudged in from the right edge.
+    expect(tipPosition({ left: 900, top: 100, bottom: 120 }, { width: 300, height: 80 }, { width: 1000, height: 800 })).toEqual({ left: 692, top: 126, above: false });
+    // Above it near the foot of the window.
+    expect(tipPosition({ left: 20, top: 700, bottom: 720 }, { width: 300, height: 80 }, { width: 1000, height: 800 })).toEqual({ left: 20, top: 614, above: true });
+    // Never off the left edge, even on a narrow phone.
+    expect(tipPosition({ left: 2, top: 10, bottom: 30 }, { width: 340, height: 120 }, { width: 360, height: 640 }).left).toBe(8);
+    expect(findTerm("ComCom")?.term).toBe("Commerce Commission");
+    expect(findTerm("nothing")).toBeUndefined();
+    // A hand-written term (a table label) is marked the same way; an unknown one is left plain.
+    expect(renderToStaticMarkup(createElement(Term, { name: "TAMRP" }))).toContain('data-term="TAMRP"');
+    expect(renderToStaticMarkup(createElement(Term, { name: "Nothing here" }))).toBe("Nothing here");
+    // Nothing shows until a term is pointed at.
+    expect(renderToStaticMarkup(createElement(GlossaryTip))).toBe("");
+    const tip = readFileSync("src/app/components/Glossary.tsx", "utf8");
+    for (const e of ["pointerover", "pointerout", "focusin", "focusout", "click", "keydown"]) expect(tip).toContain(`addEventListener("${e}"`);
+    expect(tip).toContain('e.key === "Escape"');
+    expect(tip).toContain('window.addEventListener("scroll", close, true)');
+    expect(readFileSync("src/app/main.tsx", "utf8")).toContain("<GlossaryTip />");
     const css = readFileSync("src/app/styles.css", "utf8");
-    expect(css).toMatch(/\.term:hover::after, \.term:focus::after \{[^}]*content: attr\(data-def\)/);
-    // Where it is used: story and Overview questions, view notes.
-    const story = readFileSync("src/app/components/Story.tsx", "utf8");
-    expect(story).toContain("<Glossed text={s.question} />");
-    expect(readFileSync("src/app/components/Overview.tsx", "utf8")).toContain("<Glossed text={o.question} />");
-    expect(readFileSync("src/app/components/Views.tsx", "utf8")).toContain("<Glossed text={props.note} />");
+    expect(css).toMatch(/\.glossary-tip \{[^}]*position: fixed;[^}]*z-index: 1000/);
+    expect(css).not.toContain("content: attr(data-def)");
   });
 
   it("lists every term on How it works (covers UI-GLOSS-003)", () => {

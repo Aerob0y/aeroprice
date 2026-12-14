@@ -40,6 +40,29 @@ export function periodStarts(table: Table, x = "FY"): { period: string; at: stri
   return [...first].map(([period, at]) => ({ period, at })).sort((a, b) => naturalSort(a.at, b.at));
 }
 
+/**
+ * The period lines to draw on a chart with these categories (GRA-PRICE-008): one line per year, however many periods
+ * start in it, labelled with their names ("A, B" or "A, B +2" past two), and a label row (0 or 1) that moves a label up
+ * a row when the line before it on its row is within `gap` categories, so close labels never sit on each other.
+ */
+export function periodMarks(starts: { period: string; at: string }[], categories: readonly string[], gap = 3): { at: string; label: string; periods: string[]; row: number }[] {
+  const byYear = new Map<string, string[]>();
+  for (const s of starts) {
+    if (!categories.includes(s.at)) continue;
+    const names = byYear.get(s.at) ?? [];
+    if (!names.includes(s.period)) names.push(s.period);
+    byYear.set(s.at, names);
+  }
+  const lastOnRow: number[] = [-Infinity, -Infinity];
+  return [...byYear].sort((a, b) => categories.indexOf(a[0]) - categories.indexOf(b[0])).map(([at, periods]) => {
+    const i = categories.indexOf(at);
+    const row = i - lastOnRow[0]! >= gap ? 0 : i - lastOnRow[1]! >= gap ? 1 : lastOnRow[0]! <= lastOnRow[1]! ? 0 : 1;
+    lastOnRow[row] = i;
+    const label = periods.length > 2 ? `${periods.slice(0, 2).join(", ")} +${periods.length - 2}` : periods.join(", ");
+    return { at, label, periods, row };
+  });
+}
+
 /** The Item of `period_steps` rows for the average price per passenger (CALC-STEP-001). */
 export const STEP_AVERAGE = "Average per passenger";
 

@@ -26,6 +26,7 @@ import { defaultSpec, fmtIn } from "./Explorer.js";
 import { FilterBar } from "./FilterBar.js";
 import { StepChartView, type StoryContext } from "./Story.js";
 import "./chartPage.css";
+import { Glossed } from "./Glossary.js";
 
 /** Taller than a story chart: the page gives the chart the screen. */
 const CHART_HEIGHT = 540;
@@ -347,7 +348,7 @@ export function ChartPage(props: {
         <summary>Charts</summary>
         {groups.map((g) => (
           <div key={g} className="lab-group">
-            <h4 className="lab-group-name">{g}</h4>
+            <h4 className="lab-group-name"><Glossed text={g} /></h4>
             <ul className="lab-charts">
               {list.filter((c) => c.group === g).map((c) => (
                 <li key={c.id} className="lab-chart-row">
@@ -439,7 +440,7 @@ export function ChartPage(props: {
       )}
 
       <div className="lab-panel lab-middle">
-        <h2 className="story-question">{item?.question ?? t.name}</h2>
+        <h2 className="story-question"><Glossed text={item?.question ?? t.name} /></h2>
         {props.note && <p className="lab-note">{props.note}</p>}
         {missing && <div className="issue warning">{missing}</div>}
         {!item && <p className="hint">No charts for this tab yet.</p>}
@@ -481,7 +482,7 @@ export function ChartPage(props: {
             <button className="link" onClick={() => props.setOtherTab?.(null)} title="Take this tab off the Compare panel">Unpin</button>
             <button className="link" onClick={() => setRightOpen(false)} title="Fold the comparison away">Hide ▶</button>
           </div>
-          <h3 className="lab-other-question">{otherItem?.question ?? ""}</h3>
+          <h3 className="lab-other-question"><Glossed text={otherItem?.question ?? ""} /></h3>
           {otherItem?.kind === "step" && <StepChartView key={`${otherItem.id}|${otherVersion}`} chart={otherItem.chart} ctx={otherItem.ownCompare ? { ...ctx, pick: { ...ctx.pick, version: otherVersion } } : pickTo(otherVersion)} title={otherItem.name} />}
           {otherItem?.kind === "table" && <ResultTable table={ctx.results[otherItem.node]} version={otherVersion} />}
           {otherItem?.kind === "spec" && !ctx.results[otherItem.node] && <p className="hint">{isOnDemand(otherItem.node) ? "Building this table…" : "No results for this chart yet."}</p>}
