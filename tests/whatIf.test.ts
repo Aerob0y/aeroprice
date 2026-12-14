@@ -9,7 +9,7 @@ import type { Table } from "../src/contracts/table.js";
 import { createEngineHost, type MixesMessage, type WorkerMessage } from "../src/app/engineHost.js";
 import { bundledAppState } from "../src/app/southlake.js";
 import { toModelState } from "../src/state/app.js";
-import { askedQuestions, blankQuestion, describeQuestion, emptyWhatIf, everyVersion, inputVersions, ownInputVersion, PRESETS, SENSITIVITIES, sensitivityQuestions, type WhatIfDraft } from "../src/app/whatIf.js";
+import { askedQuestions, blankQuestion, describeQuestion, emptyWhatIf, everyVersion, inputVersions, ownInputVersion, newQuestions, PRESETS, SENSITIVITIES, sensitivityQuestions, type WhatIfDraft } from "../src/app/whatIf.js";
 import { change, chargePrices, commissionedTable, impactData, periodSummary, runPeriods, WHAT_IF_NODES, whatIfLines, whatIfRuns } from "../src/graphing/whatIf.js";
 import { WhatIf } from "../src/app/components/Sandbox.js";
 
@@ -67,7 +67,7 @@ describe("what-if questions as typed", () => {
       nextId: 6,
     };
     const { asked, problems } = askedQuestions(raw, "Minimal capex", "", draft);
-    expect(asked.map((a) => a.name)).toEqual(["Traffic −10%", "Big build"]);
+    expect(asked.map((a) => a.name)).toEqual(["Traffic −10%", "Big build", "Traffic −10% (2)"]);
     expect(asked[0]!.mix).toEqual({ base: "Minimal capex", shift: { traffic: "-0.1" } });
     expect(asked[1]!.mix.shift).toEqual({ wacc: "0.01" });
     expect(asked[1]!.mix.tables!.capex!.version).toBe("Major redevelopment");
@@ -75,8 +75,13 @@ describe("what-if questions as typed", () => {
     expect(problems).toEqual([
       "Question 3: change something, or remove the question",
       `Question 4: CPI "lots" is not a number of percentage points`,
-      `Questions need different names: "Traffic −10%" is used twice`,
     ]);
+    // An automatic name already taken is numbered ("Traffic −10% (2)" above); a typed name used twice is a problem.
+    const twice = { questions: [{ ...blankQuestion(1), name: "Same", wacc: "1" }, { ...blankQuestion(2), name: "Same", cpi: "1" }], nextId: 3 };
+    expect(askedQuestions(raw, "Minimal capex", "", twice).problems).toEqual([`Questions need different names: "Same" is used twice`]);
+    // A ready-made question clicked twice is added once.
+    const once = { questions: [PRESETS[0]!.make(1)], nextId: 2 };
+    expect(newQuestions(once, [PRESETS[0]!.make(2), PRESETS[1]!.make(3)]).map((q) => describeQuestion(q))).toEqual([PRESETS[1]!.label]);
     expect(describeQuestion({ ...blankQuestion(1), wacc: "-0.5", scale: { capex: "20" } })).toBe("Capex +20% · WACC −0.5 pt");
     expect(PRESETS.map((p) => describeQuestion(p.make(1)))).toEqual(PRESETS.map((p) => p.label));
     expect(askedQuestions(raw, "Minimal capex", "", emptyWhatIf()).asked).toEqual([]);

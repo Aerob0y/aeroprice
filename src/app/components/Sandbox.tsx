@@ -21,7 +21,7 @@ import { BRICK, SERIES } from "../theme.js";
 import type { RunMixes } from "../useEngine.js";
 import { flagsFrom, flagsText, moveFlag, periodOf, setEnd, toggleFlag, type PeriodFlags } from "../periodFlags.js";
 import { blankTestRow, type Measure, type SandboxDraft, type TestRow } from "../sandboxDraft.js";
-import { askedQuestions, blankQuestion, describeQuestion, everyVersion, inputVersions, ownInputVersion, PRESETS, SCALE_INPUTS, sensitivityQuestions, SWAP_INPUTS, type Question, type SwapInput, type WhatIfDraft } from "../whatIf.js";
+import { askedQuestions, blankQuestion, describeQuestion, everyVersion, inputVersions, newQuestions, ownInputVersion, PRESETS, SCALE_INPUTS, sensitivityQuestions, SWAP_INPUTS, type Question, type SwapInput, type WhatIfDraft } from "../whatIf.js";
 import { Pick, useMixRuns, ViewCard } from "./Views.js";
 import type { Decorate } from "./Views.js";
 
@@ -332,7 +332,10 @@ export function WhatIf({ model, raw, pick, bar, results, runMixes, draft, setDra
   const own = useMemo(() => Object.fromEntries(SWAP_INPUTS.map((s) => [s.dataset, ownInputVersion(raw, version, s.dataset)])) as Partial<Record<SwapInput, string | null>>, [raw, version]);
   const choices = useMemo(() => Object.fromEntries(SWAP_INPUTS.map((s) => [s.dataset, inputVersions(raw, s.dataset)])) as Partial<Record<SwapInput, string[]>>, [raw]);
 
-  const add = (qs: Question[]) => setDraft({ questions: [...draft.questions, ...qs], nextId: draft.nextId + qs.length });
+  const add = (qs: Question[]) => {
+    const fresh = newQuestions(draft, qs).map((q, i) => ({ ...q, id: draft.nextId + i }));
+    if (fresh.length) setDraft({ questions: [...draft.questions, ...fresh], nextId: draft.nextId + fresh.length });
+  };
   const setQ = (i: number, q: Question) => setDraft({ ...draft, questions: draft.questions.map((x, j) => (j === i ? q : x)) });
 
   // The runs: only when asked, so typing does not start the model each key press.
@@ -401,7 +404,7 @@ export function WhatIf({ model, raw, pick, bar, results, runMixes, draft, setDra
         <h2>What-if</h2>
         <p className="hint">Ask questions of {version || "the chosen version"}: each question is a set of changes, priced beside {version} and compared by pricing period. Nothing here is saved to the model or the save file; it goes when you close the page or press Clear all.</p>
         <div className="what-if-presets" role="group" aria-label="Add a question">
-          <button onClick={() => add([blankQuestion(draft.nextId)])}>+ Blank question</button>
+          <button onClick={() => setDraft({ questions: [...draft.questions, blankQuestion(draft.nextId)], nextId: draft.nextId + 1 })}>+ Blank question</button>
           <button onClick={() => add(sensitivityQuestions(draft, draft.nextId))} title="WACC and CPI ±1 point, traffic ±10%, capex ±20%, opex ±10%, each its own question">+ Sensitivities</button>
           {PRESETS.map((p) => <button key={p.label} onClick={() => add([p.make(draft.nextId)])}>+ {p.label}</button>)}
           {SWAP_INPUTS.filter((s) => (choices[s.dataset]?.length ?? 0) > 1).map((s) => (
@@ -427,7 +430,7 @@ export function WhatIf({ model, raw, pick, bar, results, runMixes, draft, setDra
             choices={choices}
             onChange={(n) => setQ(i, n)}
             onRemove={() => setDraft({ ...draft, questions: draft.questions.filter((_, j) => j !== i) })}
-            onCopy={() => add([{ ...q, id: draft.nextId, name: q.name ? `${q.name} (copy)` : "" }])}
+            onCopy={() => setDraft({ questions: [...draft.questions, { ...q, id: draft.nextId, name: q.name ? `${q.name} (copy)` : "" }], nextId: draft.nextId + 1 })}
             more={<MoreChanges model={model} version={version} results={results} years={years} own={ownPeriods} draft={q.more} setDraft={(m) => setQ(i, { ...q, more: m })} />}
           />
         ))}
