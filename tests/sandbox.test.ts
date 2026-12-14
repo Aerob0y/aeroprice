@@ -8,7 +8,6 @@ import type { Table } from "../src/contracts/table.js";
 import { createEngineHost, type MixesMessage, type WorkerMessage } from "../src/app/engineHost.js";
 import { flagsFrom, flagsText, moveFlag, periodOf, setEnd, toggleFlag } from "../src/app/periodFlags.js";
 import { blankTestRow, draftChanges, emptyDraft } from "../src/app/sandboxDraft.js";
-import { emptySandbox, SANDBOX, SANDBOX_NO_TESTS, sandboxData, sandboxRuns } from "../src/graphing/sandbox.js";
 import { southlakeState } from "./southlake.js";
 
 const traffic = (rows: Record<string, unknown>[]): Table =>
@@ -78,41 +77,6 @@ describe("test projects", () => {
     expect(() => addTestProjects(plain.datasets, [{ ...test, commissioningFY: 2029 }], 6, "x")).toThrow(/after it is commissioned/);
     expect(() => addTestProjects(plain.datasets, [{ ...test, spend: [{ fy: 2029, amount: "-1" }] }], 6, "x")).toThrow(/below zero/);
   });
-});
-
-describe("sandbox runs", () => {
-  it("asks for the version, the what-if and, with tests and other changes, the what-if without tests (covers GRA-SANDBOX-001)", () => {
-    expect(sandboxRuns("Base", emptySandbox())).toBeNull();
-    const test = { project: "T", classGroup: "Buildings", assetClass: "Buildings", commissioningFY: 2030, spend: [{ fy: 2030, amount: "10" }] };
-    expect(sandboxRuns("Base", { ...emptySandbox(), testProjects: [test] })).toEqual([{ base: "Base", label: "Base" }, { base: "Base", label: SANDBOX, testProjects: [test] }]);
-    const growth = [{ measure: "Passengers" as const, fy: 2029, rate: "0.1" }];
-    const runs = sandboxRuns("Base", { pricingPeriods: "PSE4: FY2029-FY2032", growth, capex: [], testProjects: [test] })!;
-    expect(runs).toHaveLength(3);
-    expect(runs[1]).toEqual({ base: "Base", label: SANDBOX, pricing: { pricingPeriods: "PSE4: FY2029-FY2032" }, growth, testProjects: [test] });
-    expect(runs[2]).toEqual({ base: "Base", label: SANDBOX_NO_TESTS, pricing: { pricingPeriods: "PSE4: FY2029-FY2032" }, growth });
-  });
-
-  it("charts both prices and gives the change and what the test projects add, on Southlake (covers GRA-SANDBOX-002)", async () => {
-    const avg = (rows: [string, string | null][]) => ({ average_price: { name: "average_price", columns: [], rows: rows.map(([FY, v]) => ({ FY, "Average price": v })) } as unknown as Table });
-    const c = { ...emptySandbox(), pricingPeriods: "P", testProjects: [{ project: "T", classGroup: "a", assetClass: "b", commissioningFY: 1, spend: [{ fy: 1, amount: "1" }] }] };
-    const d = sandboxData("Base", c, [avg([["FY2028", "10"], ["FY2029", "11"]]), avg([["FY2029", "12.5"], ["FY2030", "13"]]), avg([["FY2029", "12"], ["FY2030", "12.25"]])]);
-    expect(d.years).toEqual(["FY2028", "FY2029", "FY2030"]);
-    expect(d.lines.series.map((s) => s.values)).toEqual([["10", "11", null], [null, "12.5", "13"]]);
-    expect(d.rows).toEqual([{ name: "What-if less Base", values: [null, "1.5", null] }, { name: "Test projects add", values: [null, "0.5", "0.75"] }]);
-
-    // Southlake: a test building raises the price per passenger; more passengers lower it.
-    const state = southlakeState();
-    const test = { project: "Test hall", classGroup: "Buildings", assetClass: "Buildings", lifeYears: 25, pool: "Floorplate", commissioningFY: 2028, spend: [{ fy: 2028, amount: "20000" }] };
-    const runs = sandboxRuns("Base", { ...emptySandbox(), testProjects: [test] })!;
-    const res = await runMixes(state, runs);
-    const out = sandboxData("Base", { ...emptySandbox(), testProjects: [test] }, res);
-    const added = out.rows[1]!.values.filter((v): v is string => v !== null);
-    expect(added.length).toBeGreaterThan(0);
-    expect(added.every((v) => Number(v) > 0)).toBe(true);
-    const grow = { ...emptySandbox(), growth: [{ measure: "Passengers" as const, fy: 2028, rate: "0.5" }] };
-    const g = sandboxData("Base", grow, await runMixes(state, sandboxRuns("Base", grow)!));
-    expect(g.rows[0]!.values.filter((v): v is string => v !== null).some((v) => Number(v) < 0)).toBe(true);
-  }, 30000);
 });
 
 describe("sandbox boxes", () => {

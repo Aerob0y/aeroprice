@@ -4,8 +4,16 @@
  */
 import DecimalBase from "decimal.js";
 import { GROWTH_MEASURES, type CapexEdit, type TestProject, type TrafficGrowth } from "../contracts/run.js";
-import type { SandboxChanges } from "../graphing/sandbox.js";
 import { flagsText, type PeriodFlags } from "./periodFlags.js";
+
+/** The finer changes of one what-if question, as a mixed run carries them. */
+export interface SandboxChanges {
+  /** The pricingPeriods text to use, or undefined to keep the version's own. */
+  pricingPeriods?: string | undefined;
+  growth: TrafficGrowth[];
+  capex: CapexEdit[];
+  testProjects: TestProject[];
+}
 
 export type Measure = (typeof GROWTH_MEASURES)[number];
 
