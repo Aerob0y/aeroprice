@@ -23,6 +23,7 @@ The same data is in `templates/southlake-templates.xlsx`, one sheet per file.
 | `charges.csv` | | Nine charges: passenger by market, landing by weight band on MCTOW, a peak movement surcharge, GA and helicopter landings, and a baggage development levy with its own period, first charge year and asset-growth profile; each names the end point it recovers (a Weight column, blank here, prices charges on one weighted unit) |
 | `published_charges.csv` | | Published passenger charges assembled from priced charges: each market's passenger charge plus the baggage development levy |
 | `chart_style.csv` | | Optional chart style: the ratios Download image offers and the chart colours (Series 1 to 8, Other, or a series by name); these rows are the house defaults |
+| `wacc_scenarios.csv` | | Optional reference WACC scenarios for the Pricing tab's WACC page (Scenario, Parameter, Value; rates as decimals). "Last pricing" is illustrative. The AKL, CHC and WLG columns are the airports' own published WACC inputs, public regulatory figures added at Michael's request (2026-12-14), not client data: AKL PSE4 from the Commission's final report on AKL's 2022-27 PSE (31 March 2025, Table 2.1); CHC PSE4 from its 2022-27 PSE review final paper (25 January 2024, Table 2.1; its target return was 6.26%, below this 6.65% WACC, which rounds its cost of equity up, so the build-up gives 6.64%); WLG PSE5 from WIAL's PSE5 Final Pricing Document (7 March 2024, Part D), which gives no standard error, so the model's is used |
 
 ## Edge cases built in
 

@@ -577,5 +577,26 @@
         "type": "string"
       }
     ]
+  },
+  "wacc_scenarios": {
+    "dataset": "wacc_scenarios",
+    "file": "wacc_scenarios.csv",
+    "columns": [
+      {
+        "name": "Scenario",
+        "role": "dimension",
+        "type": "string"
+      },
+      {
+        "name": "Parameter",
+        "role": "dimension",
+        "type": "string"
+      },
+      {
+        "name": "Value",
+        "role": "attribute",
+        "type": "string"
+      }
+    ]
   }
 }

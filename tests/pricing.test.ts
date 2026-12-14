@@ -474,6 +474,36 @@ describe("building blocks and prices on Southlake", () => {
     expect(levy(fare)[4]!["Price index"]).toBe("1");
   });
 
+  it("follows the closing gross value under assetGrowthBasis \"closing\", only up to the earlier year when set, with no double step at the switch (covers CALC-PRC-015)", () => {
+    const levy = (e: Engine) => e.result(PRICES).rows.filter((r) => r.Version === "Base" && r.Charge === "Baggage development levy");
+    const cpi = parameterLookup(engine.result(inputNodeId("parameters")));
+    const gross = new Map(engine.result(BUILDING_BLOCKS).rows.filter((r) => r.Version === "Base" && r["End point"] === "Baggage levy").map((r) => [String(r.FY), d(r["Opening gross asset value"])]));
+    const ratio = (rows: Table["rows"], i: number) => d(rows[i]!["Price index"]).dividedBy(d(rows[i - 1]!["Price index"]));
+    const growth = (fy: string) => d(1).plus(cpi.need("Base", fy, "CPI"));
+    const run = (settings: Record<string, string>) => {
+      const s = structuredClone(state);
+      Object.assign(s.settings, settings);
+      const e = new Engine(modelNodes(s.datasets));
+      return { e, report: e.run(s) };
+    };
+    // "opening" set explicitly prices exactly as unset.
+    expect(levy(run({ assetGrowthBasis: "opening" }).e).map((r) => r.Price)).toEqual(levy(engine).map((r) => r.Price));
+    // Closing up to FY2030, opening after: FY2030 takes FY2030's closing (FY2031's opening) growth, FY2031 none, FY2032 opening growth.
+    const { e, report } = run({ assetGrowthBasisEarlier: "closing to FY2030" });
+    expect(report.errors).toEqual({});
+    const rows = levy(e);
+    expect(rows.map((r) => r.FY)).toEqual(["FY2027", "FY2028", "FY2029", "FY2030", "FY2031", "FY2032"]);
+    expect(rows[2]!["Price index"]).toBe("1");
+    expect(ratio(rows, 3).minus(gross.get("FY2031")!.dividedBy(gross.get("FY2030")!).times(growth("FY2030"))).abs().lt("1e-25")).toBe(true);
+    expect(ratio(rows, 4).minus(growth("FY2031")).abs().lt("1e-25")).toBe(true);
+    expect(ratio(rows, 5).minus(gross.get("FY2032")!.dividedBy(gross.get("FY2031")!).times(growth("FY2032"))).abs().lt("1e-25")).toBe(true);
+    expect(gross.get("FY2031")!.gt(gross.get("FY2030")!)).toBe(true);
+    // Closing in the last model year is unknown; other values are errors.
+    expect(String(run({ assetGrowthBasis: "closing" }).report.errors[PRICES])).toMatch(/closing gross asset value, which is not known in FY2032/);
+    expect(String(run({ assetGrowthBasis: "average" }).report.errors[PRICES])).toMatch(/assetGrowthBasis must be "opening" or "closing"/);
+    expect(String(run({ assetGrowthBasisEarlier: "close to FY2030" }).report.errors[PRICES])).toMatch(/assetGrowthBasisEarlier must be "opening" or "closing"/);
+  });
+
   it("charges nothing in a year with no volume (covers CALC-PRC-004)", () => {
     const tp = engine.result(PRICES).rows.find((r) => r.Version === "Base" && r.FY === "FY2031" && r.Charge === "Domestic turboprop passenger")!;
     expect(tp.Volume).toBe("0");

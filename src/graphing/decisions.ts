@@ -17,6 +17,12 @@ export interface Decision {
   switches: string[];
   /** What the switch is, in words, for the legend table and the empty note. */
   what: string;
+  /** Its name on the Pricing tab's Settings and What-if pages (UI-NAV-002). */
+  label: string;
+  /** The question its What-if answers. */
+  question: string;
+  /** How the setting reads when the version sets none (the engine's default). */
+  unset: string;
   /** The charts drawn, one line per option. */
   charts: DecisionChart[];
 }
@@ -24,16 +30,72 @@ export interface Decision {
 export type DecisionChart = "averagePrice" | "averagePriceReal" | "revenue" | "assetBase";
 
 export const DECISIONS: Record<DecisionId, Decision> = {
-  priceRise: { switches: ["Tilt"], what: "the price tilt (Tilt, Tilt: <charge>)", charts: ["averagePrice", "averagePriceReal"] },
-  tilt: { switches: ["Asset profile"], what: "the asset charge profile (Asset profile: Straight, Tilted, Level or Indexed)", charts: ["averagePrice", "revenue", "assetBase"] },
-  wipReturn: { switches: ["WIP return"], what: "the return on work in progress (WIP return)", charts: ["averagePrice", "revenue", "assetBase"] },
-  revaluation: { switches: ["Revalue", "Revaluation rate"], what: "revaluation (Revalue, Revaluation rate)", charts: ["averagePrice", "revenue", "assetBase"] },
-  wacc: { switches: ["WACC"], what: "the allowed return (WACC)", charts: ["averagePrice", "revenue", "assetBase"] },
+  wacc: { switches: ["WACC"], what: "the allowed return (WACC)", label: "WACC", question: "What if the allowed return (WACC) were different?", unset: "WACC not set", charts: ["revenue", "averagePrice", "assetBase"] },
+  priceRise: { switches: ["Tilt"], what: "the price tilt (Tilt, Tilt: <charge>)", label: "Price tilt", question: "What if prices rose faster or slower each year, for the same revenue?", unset: "no tilt (default)", charts: ["averagePrice", "averagePriceReal"] },
+  tilt: { switches: ["Asset profile"], what: "the asset charge profile (Asset profile: Straight, Tilted, Level or Indexed)", label: "Asset charge profile", question: "What if the asset charge were spread over the years differently?", unset: "Straight profile (default)", charts: ["revenue", "averagePrice", "assetBase"] },
+  wipReturn: { switches: ["WIP return"], what: "the return on work in progress (WIP return)", label: "WIP return", question: "What if work in progress earned a return before it is commissioned?", unset: "WIP return off (default)", charts: ["revenue", "averagePrice", "assetBase"] },
+  revaluation: { switches: ["Revalue", "Revaluation rate"], what: "revaluation (Revalue, Revaluation rate)", label: "Revaluation", question: "What if the asset base were not revalued each year?", unset: "revalued by CPI (default)", charts: ["assetBase", "revenue", "averagePrice"] },
 };
+
+/** The settings offered on the What-if page, in order (UI-NAV-005). */
+export const WHAT_IF_SETTINGS: readonly DecisionId[] = ["wacc", "priceRise", "tilt", "wipReturn", "revaluation"];
+
+/** Parameters whose values are rates, shown as percentages. */
+const RATE_NAMES = ["WACC", "Tilt", "Revaluation rate", "Asset profile growth", "Cost of debt", "Leverage", "Tax rate", "CPI"];
+
+/** A rate as a percentage to 2 places ("7.35%"); a value that is not a number as it is. */
+export function percent(v: unknown): string {
+  try {
+    return `${new Decimal(text(v)).times(100).toFixed(2)}%`;
+  } catch {
+    return text(v);
+  }
+}
+
+/**
+ * One parameter row in words (UI-NAV-006): rates as percentages ("WACC 7.35%"), on/off switches as words ("WIP return
+ * on", "not revalued"), an asset profile by its name, and a charge's tilt with its charge ("tilt on Landing +2.00%").
+ */
+export function parameterWords(parameter: string, value: unknown): string {
+  const v = new Decimal(text(value));
+  const on = !v.isZero();
+  if (parameter === "WIP return") return on ? "WIP return on" : "WIP return off";
+  if (parameter === "Revalue") return on ? "revalued" : "not revalued";
+  if (parameter.startsWith("Revalue: ")) return `${parameter.slice(9)} ${on ? "revalued" : "not revalued"}`;
+  if (parameter === "Revaluation rate") return `revalued at ${percent(value)}`;
+  if (parameter.startsWith("Asset profile: ")) return on ? `${parameter.slice(15)} profile` : `not ${parameter.slice(15)}`;
+  if (parameter.startsWith("Asset profile index: ")) return on ? `indexed to ${parameter.slice(21)}` : "";
+  if (parameter === "Asset profile growth") return `growing ${percent(value)} a year`;
+  if (parameter === "Tilt" || parameter.startsWith("Tilt: ")) {
+    const signed = `${v.isNegative() ? "" : "+"}${percent(value)}`;
+    return parameter === "Tilt" ? `tilt ${signed} a year` : `tilt on ${parameter.slice(6)} ${signed} a year`;
+  }
+  if (RATE_NAMES.includes(parameter)) return `${parameter} ${percent(value)}`;
+  return `${parameter} ${v.toString()}`;
+}
+
+/**
+ * A version's setting of a decision in words (UI-NAV-006): each matching row through parameterWords, a dated row with
+ * its year, more than three dated values cut to the first and last; the decision's default words when none is set.
+ */
+export function settingWords(parameters: Table | undefined, version: string, id: DecisionId): string {
+  const rows = (parameters?.rows ?? []).filter((r) => text(r.Version) === version && r.Value !== null && r.Value !== undefined && matches(text(r.Parameter), DECISIONS[id].switches));
+  return rowsInWords(rows.map((r) => ({ parameter: text(r.Parameter), value: r.Value, fy: text(r.FY) })), DECISIONS[id].unset);
+}
+
+/** Rows of one or more parameters in words, undated first then by year; `unset` when there are none. */
+export function rowsInWords(rows: { parameter: string; value: unknown; fy: string }[], unset: string): string {
+  if (!rows.length) return unset;
+  const undated = rows.filter((r) => !r.fy || r.fy === "All years");
+  const dated = rows.filter((r) => r.fy && r.fy !== "All years").sort((a, b) => naturalSort(a.fy, b.fy) || naturalSort(a.parameter, b.parameter));
+  const shown = dated.length > 3 ? [dated[0]!, dated.at(-1)!] : dated;
+  const parts = [...undated.map((r) => parameterWords(r.parameter, r.value)), ...shown.map((r) => `${parameterWords(r.parameter, r.value)} in ${r.fy}`)].filter((x) => x);
+  return [...new Set(parts)].join(dated.length > 3 ? " … " : ", ") || unset;
+}
 
 export const CHART_TITLES: Record<DecisionChart, { title: string; unit: string }> = {
   averagePrice: { title: "Average price per passenger", unit: "$ per passenger" },
-  averagePriceReal: { title: "Average price per passenger in first-year dollars", unit: "$ per passenger, first-year $" },
+  averagePriceReal: { title: "Average price per passenger in first-year dollars", unit: "first-year $ per passenger" },
   revenue: { title: "Revenue requirement of the priced end points", unit: "$000" },
   assetBase: { title: "Closing asset base of the priced end points", unit: "$000" },
 };
@@ -131,6 +193,8 @@ export interface Alternative {
   label: string;
   /** The setting it tries, in words. */
   setting: string;
+  /** The same, as the What-if page shows it (UI-NAV-006). */
+  words: string;
   mix: RunMix;
 }
 
@@ -188,14 +252,16 @@ export function alternativeRuns(id: DecisionId, parameters: Table | undefined, o
   const chosen = options[0];
   if (!chosen) return [];
   const names = DECISIONS[id].switches;
-  const label = (setting: string) => `${chosen.version} with ${setting}`;
+  const label = (setting: string) => setting;
   if (options.length > 1) {
     return options.slice(1).map((o) => {
       const setting = o.setting === "none set" ? `no ${names.join(" or ")} set` : o.setting;
-      return { label: label(setting), setting: `${setting}, as ${o.version}`, mix: { base: chosen.version, label: label(setting), switch: { names, from: o.version } } };
+      const w = settingWords(parameters, o.version, id);
+      return { label: label(w), setting: `${setting}, as ${o.version}`, words: `${w}, as ${o.version}`, mix: { base: chosen.version, label: label(w), switch: { names, from: o.version } } };
     });
   }
-  return defaultAlternatives(id, parameters, chosen.version).map((a) => ({ label: label(a.setting), setting: a.setting, mix: { base: chosen.version, label: label(a.setting), switch: { names, values: a.values } } }));
+  const words = (values: Record<string, string>) => rowsInWords(Object.entries(values).map(([parameter, value]) => ({ parameter, value, fy: "" })), DECISIONS[id].unset);
+  return defaultAlternatives(id, parameters, chosen.version).map((a) => ({ label: label(words(a.values)), setting: a.setting, words: words(a.values), mix: { base: chosen.version, label: label(words(a.values)), switch: { names, values: a.values } } }));
 }
 
 /** The result nodes a decision chart reads, asked of the alternative runs. */

@@ -55,5 +55,5 @@ export function settingAt(settings: Readonly<Record<string, SettingValue>>, key:
 }
 
 /** The settings that may carry an earlier treatment (spec CALC-SPLIT-001). */
-export const SPLIT_SETTINGS = ["cashFlowTiming", "revenueDaysBeforeYearEnd", "expenditureDaysBeforeYearEnd", "firstYearDepreciation"] as const;
+export const SPLIT_SETTINGS = ["cashFlowTiming", "revenueDaysBeforeYearEnd", "expenditureDaysBeforeYearEnd", "firstYearDepreciation", "assetGrowthBasis"] as const;
 export const EARLIER_SETTINGS = SPLIT_SETTINGS.map(earlierKey);

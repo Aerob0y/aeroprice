@@ -129,7 +129,7 @@ export const PRESET_FACT: Partial<Record<PresetName, { node: string; fact: strin
 };
 
 /** Ready-made views that compare the versions themselves, so the comparison panel has nothing to add. */
-const OWN_COMPARE = new Set(["view:pricingPeriods", "view:trafficChange", "view:opexBridge", "view:capexMoved", "view:priceBridge", "view:scenarioComparison", "view:waccCalculator", "view:withoutPlan", "view:sensitivity", "view:pricesInYear", "view:capexWhatIf"]);
+const OWN_COMPARE = new Set(["view:pricingPeriods", "view:trafficChange", "view:opexBridge", "view:capexMoved", "view:priceBridge", "view:scenarioComparison", "view:waccCalculator", "view:pricingSettings", "view:settingWhatIf", "view:withoutPlan", "view:sensitivity", "view:pricesInYear", "view:capexWhatIf"]);
 
 /** A story step's key: "view:<name>", "preset:<name>", "decision:<id>" or "summary". */
 export function stepKey(chart: StepChart): string {

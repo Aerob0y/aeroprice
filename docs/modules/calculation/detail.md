@@ -216,6 +216,11 @@ year's) x (1 + CPI) x (1 + tilt), and it never resets at a new period, so the le
 in its pool is commissioned and carries that level into later periods. Each period's level is still solved so that
 PV revenue = PV requirement over that period, discounted from the period's own start with the WACC of its first year.
 
+**Asset growth basis.** Setting `assetGrowthBasis` picks which gross value the index follows: `opening` (default)
+or `closing` (this year's closing value, so the price moves in the year capex lands, as some older models did).
+To keep an older model's past years but price forward on opening values, set `assetGrowthBasisEarlier` to
+`closing to FY2026`: the year after the switch has a ratio of 1, so growth is never counted twice (CALC-PRC-015).
+
 **Gross asset value** is new in the asset roll (`Opening gross`): the cost in service at the start of the year (an
 existing asset's Cost, or its opening book value if Cost is blank; capex from the year after commissioning), plus
 revaluations to date, until disposal. A fully depreciated asset still counts.

@@ -1,0 +1,916 @@
+Airport,FY,Period end,Measure,Part,Value,Unit
+AKL,FY2011,2011-06-30,Passengers,Domestic,0,passengers
+AKL,FY2011,2011-06-30,Passengers,International,7392045,passengers
+AKL,FY2011,2011-06-30,Landings,Domestic 30t and over,19436,landings
+AKL,FY2011,2011-06-30,Landings,Domestic 3t to 30t,31210,landings
+AKL,FY2011,2011-06-30,Landings,International,21459,landings
+AKL,FY2011,2011-06-30,Revenue from charges,Airfield,73543.519,$000
+AKL,FY2011,2011-06-30,Revenue from charges,Terminal,121339.082,$000
+AKL,FY2011,2011-06-30,Regulatory income,Aircraft and freight,10032.395,$000
+AKL,FY2011,2011-06-30,Regulatory income,Airfield,74435.278,$000
+AKL,FY2011,2011-06-30,Regulatory income,Terminal,125020.989,$000
+AKL,FY2011,2011-06-30,Opex,Aircraft and freight,2627.114,$000
+AKL,FY2011,2011-06-30,Opex,Airfield,20467.88,$000
+AKL,FY2011,2011-06-30,Opex,Terminal,50999.833,$000
+AKL,FY2011,2011-06-30,Opex by cost type,Asset maintenance,27455.425,$000
+AKL,FY2011,2011-06-30,Opex by cost type,Asset management and airport operations,20048.481,$000
+AKL,FY2011,2011-06-30,Opex by cost type,Corporate overheads,26590.92,$000
+AKL,FY2011,2011-06-30,Depreciation,Aircraft and freight,1289.92,$000
+AKL,FY2011,2011-06-30,Depreciation,Airfield,15514.206,$000
+AKL,FY2011,2011-06-30,Depreciation,Terminal,26951.505,$000
+AKL,FY2012,2012-06-30,Passengers,Domestic,0,passengers
+AKL,FY2012,2012-06-30,Passengers,International,7769207,passengers
+AKL,FY2012,2012-06-30,Landings,Domestic 30t and over,19369,landings
+AKL,FY2012,2012-06-30,Landings,Domestic 3t to 30t,31641,landings
+AKL,FY2012,2012-06-30,Landings,International,22204,landings
+AKL,FY2012,2012-06-30,Revenue from charges,Airfield,78673.215,$000
+AKL,FY2012,2012-06-30,Revenue from charges,Terminal,125802.006,$000
+AKL,FY2012,2012-06-30,Regulatory income,Aircraft and freight,11114.327,$000
+AKL,FY2012,2012-06-30,Regulatory income,Airfield,79599.277,$000
+AKL,FY2012,2012-06-30,Regulatory income,Terminal,130353.139,$000
+AKL,FY2012,2012-06-30,Opex,Aircraft and freight,2826.568,$000
+AKL,FY2012,2012-06-30,Opex,Airfield,21102.422,$000
+AKL,FY2012,2012-06-30,Opex,Terminal,55738.72,$000
+AKL,FY2012,2012-06-30,Opex by cost type,Asset maintenance,31657.812,$000
+AKL,FY2012,2012-06-30,Opex by cost type,Asset management and airport operations,20916.383,$000
+AKL,FY2012,2012-06-30,Opex by cost type,Corporate overheads,27093.515,$000
+AKL,FY2012,2012-06-30,Depreciation,Aircraft and freight,1328.768,$000
+AKL,FY2012,2012-06-30,Depreciation,Airfield,16078.745,$000
+AKL,FY2012,2012-06-30,Depreciation,Terminal,28779.904,$000
+AKL,FY2013,2013-06-30,Passengers,Domestic,6760537,passengers
+AKL,FY2013,2013-06-30,Passengers,International,7755678,passengers
+AKL,FY2013,2013-06-30,Landings,Domestic 30t and over,20305,landings
+AKL,FY2013,2013-06-30,Landings,Domestic 3t to 30t,31404,landings
+AKL,FY2013,2013-06-30,Landings,International,21837,landings
+AKL,FY2013,2013-06-30,Revenue from charges,Airfield,82330.594,$000
+AKL,FY2013,2013-06-30,Revenue from charges,Terminal,130416.431,$000
+AKL,FY2013,2013-06-30,Regulatory income,Aircraft and freight,11731.002,$000
+AKL,FY2013,2013-06-30,Regulatory income,Airfield,83243.216,$000
+AKL,FY2013,2013-06-30,Regulatory income,Terminal,135455.019,$000
+AKL,FY2013,2013-06-30,Opex,Aircraft and freight,3263.072,$000
+AKL,FY2013,2013-06-30,Opex,Airfield,23286.798,$000
+AKL,FY2013,2013-06-30,Opex,Terminal,58814.648,$000
+AKL,FY2013,2013-06-30,Opex by cost type,Asset maintenance,32249.928,$000
+AKL,FY2013,2013-06-30,Opex by cost type,Asset management and airport operations,20549.882,$000
+AKL,FY2013,2013-06-30,Opex by cost type,Corporate overheads,32564.708,$000
+AKL,FY2013,2013-06-30,Depreciation,Aircraft and freight,1424.807,$000
+AKL,FY2013,2013-06-30,Depreciation,Airfield,15242.139,$000
+AKL,FY2013,2013-06-30,Depreciation,Terminal,29474.619,$000
+AKL,FY2014,2014-06-30,Passengers,Domestic,6911689,passengers
+AKL,FY2014,2014-06-30,Passengers,International,8150396,passengers
+AKL,FY2014,2014-06-30,Landings,Domestic 30t and over,20205,landings
+AKL,FY2014,2014-06-30,Landings,Domestic 3t to 30t,29928,landings
+AKL,FY2014,2014-06-30,Landings,International,22357,landings
+AKL,FY2014,2014-06-30,Revenue from charges,Airfield,88639.344,$000
+AKL,FY2014,2014-06-30,Revenue from charges,Terminal,142389.465,$000
+AKL,FY2014,2014-06-30,Regulatory income,Aircraft and freight,11702.274,$000
+AKL,FY2014,2014-06-30,Regulatory income,Airfield,89544.102,$000
+AKL,FY2014,2014-06-30,Regulatory income,Terminal,146756.739,$000
+AKL,FY2014,2014-06-30,Opex,Aircraft and freight,3145.89,$000
+AKL,FY2014,2014-06-30,Opex,Airfield,23327.488,$000
+AKL,FY2014,2014-06-30,Opex,Terminal,59591.377,$000
+AKL,FY2014,2014-06-30,Opex by cost type,Asset maintenance,32685.067,$000
+AKL,FY2014,2014-06-30,Opex by cost type,Asset management and airport operations,22492.996,$000
+AKL,FY2014,2014-06-30,Opex by cost type,Corporate overheads,30886.692,$000
+AKL,FY2014,2014-06-30,Depreciation,Aircraft and freight,1360.271,$000
+AKL,FY2014,2014-06-30,Depreciation,Airfield,14999.58,$000
+AKL,FY2014,2014-06-30,Depreciation,Terminal,27634.018,$000
+AKL,FY2015,2015-06-30,Passengers,Domestic,7187258,passengers
+AKL,FY2015,2015-06-30,Passengers,International,8618191,passengers
+AKL,FY2015,2015-06-30,Landings,Domestic 30t and over,20082,landings
+AKL,FY2015,2015-06-30,Landings,Domestic 3t to 30t,27265,landings
+AKL,FY2015,2015-06-30,Landings,International,22259,landings
+AKL,FY2015,2015-06-30,Revenue from charges,Airfield,94376.016,$000
+AKL,FY2015,2015-06-30,Revenue from charges,Terminal,152459.618,$000
+AKL,FY2015,2015-06-30,Regulatory income,Aircraft and freight,12361.601,$000
+AKL,FY2015,2015-06-30,Regulatory income,Airfield,95500.589,$000
+AKL,FY2015,2015-06-30,Regulatory income,Terminal,158230.498,$000
+AKL,FY2015,2015-06-30,Opex,Aircraft and freight,3198.08,$000
+AKL,FY2015,2015-06-30,Opex,Airfield,24603.723,$000
+AKL,FY2015,2015-06-30,Opex,Terminal,62819.55,$000
+AKL,FY2015,2015-06-30,Opex by cost type,Asset maintenance,34322.337,$000
+AKL,FY2015,2015-06-30,Opex by cost type,Asset management and airport operations,22512.333,$000
+AKL,FY2015,2015-06-30,Opex by cost type,Corporate overheads,33786.684,$000
+AKL,FY2015,2015-06-30,Depreciation,Aircraft and freight,1554.519,$000
+AKL,FY2015,2015-06-30,Depreciation,Airfield,15432.371,$000
+AKL,FY2015,2015-06-30,Depreciation,Terminal,28723.934,$000
+AKL,FY2016,2016-06-30,Passengers,Domestic,7890957,passengers
+AKL,FY2016,2016-06-30,Passengers,International,9358290,passengers
+AKL,FY2016,2016-06-30,Landings,Domestic 30t and over,21359,landings
+AKL,FY2016,2016-06-30,Landings,Domestic 3t to 30t,29279,landings
+AKL,FY2016,2016-06-30,Landings,International,23915,landings
+AKL,FY2016,2016-06-30,Revenue from charges,Airfield,105091.796,$000
+AKL,FY2016,2016-06-30,Revenue from charges,Terminal,169245.449,$000
+AKL,FY2016,2016-06-30,Regulatory income,Aircraft and freight,12819.734,$000
+AKL,FY2016,2016-06-30,Regulatory income,Airfield,105980.081,$000
+AKL,FY2016,2016-06-30,Regulatory income,Terminal,167191.276,$000
+AKL,FY2016,2016-06-30,Opex,Aircraft and freight,3404.467,$000
+AKL,FY2016,2016-06-30,Opex,Airfield,27430.786,$000
+AKL,FY2016,2016-06-30,Opex,Terminal,67146.195,$000
+AKL,FY2016,2016-06-30,Opex by cost type,Asset maintenance,37255.453,$000
+AKL,FY2016,2016-06-30,Opex by cost type,Asset management and airport operations,25360.767,$000
+AKL,FY2016,2016-06-30,Opex by cost type,Corporate overheads,35365.228,$000
+AKL,FY2016,2016-06-30,Depreciation,Aircraft and freight,1623.96,$000
+AKL,FY2016,2016-06-30,Depreciation,Airfield,18599.875,$000
+AKL,FY2016,2016-06-30,Depreciation,Terminal,31775.705,$000
+AKL,FY2017,2017-06-30,Passengers,Domestic,8587272,passengers
+AKL,FY2017,2017-06-30,Passengers,International,10418732,passengers
+AKL,FY2017,2017-06-30,Landings,Domestic 30t and over,22820,landings
+AKL,FY2017,2017-06-30,Landings,Domestic 3t to 30t,31623,landings
+AKL,FY2017,2017-06-30,Landings,International,26427,landings
+AKL,FY2017,2017-06-30,Revenue from charges,Airfield,119847.545,$000
+AKL,FY2017,2017-06-30,Revenue from charges,Terminal,189463.121,$000
+AKL,FY2017,2017-06-30,Regulatory income,Aircraft and freight,13299.983,$000
+AKL,FY2017,2017-06-30,Regulatory income,Airfield,119768.311,$000
+AKL,FY2017,2017-06-30,Regulatory income,Terminal,190762.169,$000
+AKL,FY2017,2017-06-30,Opex,Aircraft and freight,3596.481,$000
+AKL,FY2017,2017-06-30,Opex,Airfield,28848.499,$000
+AKL,FY2017,2017-06-30,Opex,Terminal,73716.455,$000
+AKL,FY2017,2017-06-30,Opex by cost type,Asset maintenance,42193.497,$000
+AKL,FY2017,2017-06-30,Opex by cost type,Asset management and airport operations,27133.823,$000
+AKL,FY2017,2017-06-30,Opex by cost type,Corporate overheads,36834.115,$000
+AKL,FY2017,2017-06-30,Depreciation,Aircraft and freight,1399.055,$000
+AKL,FY2017,2017-06-30,Depreciation,Airfield,15663.786,$000
+AKL,FY2017,2017-06-30,Depreciation,Terminal,27337.717,$000
+AKL,FY2018,2018-06-30,Passengers,Domestic,9245012,passengers
+AKL,FY2018,2018-06-30,Passengers,International,11266382,passengers
+AKL,FY2018,2018-06-30,Landings,Domestic 30t and over,23579,landings
+AKL,FY2018,2018-06-30,Landings,Domestic 3t to 30t,32871,landings
+AKL,FY2018,2018-06-30,Landings,International,26865,landings
+AKL,FY2018,2018-06-30,Revenue from charges,Airfield,123279.278,$000
+AKL,FY2018,2018-06-30,Revenue from charges,Terminal,191417.17,$000
+AKL,FY2018,2018-06-30,Regulatory income,Aircraft and freight,17021.946,$000
+AKL,FY2018,2018-06-30,Regulatory income,Airfield,122496.661,$000
+AKL,FY2018,2018-06-30,Regulatory income,Terminal,187095.208,$000
+AKL,FY2018,2018-06-30,Opex,Aircraft and freight,4565.543,$000
+AKL,FY2018,2018-06-30,Opex,Airfield,29908.451,$000
+AKL,FY2018,2018-06-30,Opex,Terminal,82227.104,$000
+AKL,FY2018,2018-06-30,Opex by cost type,Asset maintenance,15334.035,$000
+AKL,FY2018,2018-06-30,Opex by cost type,Asset management and airport operations,77851.53,$000
+AKL,FY2018,2018-06-30,Opex by cost type,Corporate overheads,23515.532,$000
+AKL,FY2018,2018-06-30,Depreciation,Aircraft and freight,1625.225,$000
+AKL,FY2018,2018-06-30,Depreciation,Airfield,17612.868,$000
+AKL,FY2018,2018-06-30,Depreciation,Terminal,27885.662,$000
+AKL,FY2019,2019-06-30,Passengers,Domestic,9537957,passengers
+AKL,FY2019,2019-06-30,Passengers,International,11517988,passengers
+AKL,FY2019,2019-06-30,Landings,Domestic 30t and over,23975,landings
+AKL,FY2019,2019-06-30,Landings,Domestic 3t to 30t,34647,landings
+AKL,FY2019,2019-06-30,Landings,International,27556,landings
+AKL,FY2019,2019-06-30,Revenue from charges,Airfield,128916.093,$000
+AKL,FY2019,2019-06-30,Revenue from charges,Terminal,194663.173,$000
+AKL,FY2019,2019-06-30,Regulatory income,Aircraft and freight,18341,$000
+AKL,FY2019,2019-06-30,Regulatory income,Airfield,128775,$000
+AKL,FY2019,2019-06-30,Regulatory income,Terminal,209935,$000
+AKL,FY2019,2019-06-30,Opex,Aircraft and freight,4488,$000
+AKL,FY2019,2019-06-30,Opex,Airfield,32587,$000
+AKL,FY2019,2019-06-30,Opex,Terminal,88610,$000
+AKL,FY2019,2019-06-30,Opex by cost type,Asset maintenance,16210,$000
+AKL,FY2019,2019-06-30,Opex by cost type,Asset management and airport operations,88645,$000
+AKL,FY2019,2019-06-30,Opex by cost type,Corporate overheads,20830,$000
+AKL,FY2019,2019-06-30,Depreciation,Aircraft and freight,2051,$000
+AKL,FY2019,2019-06-30,Depreciation,Airfield,19265,$000
+AKL,FY2019,2019-06-30,Depreciation,Terminal,37444,$000
+AKL,FY2019,2019-06-30,Asset base,Aircraft and freight,81460,$000
+AKL,FY2019,2019-06-30,Asset base,Airfield,653564,$000
+AKL,FY2019,2019-06-30,Asset base,Terminal,767462,$000
+AKL,FY2020,2020-06-30,Passengers,Domestic,6994477,passengers
+AKL,FY2020,2020-06-30,Passengers,International,8473946,passengers
+AKL,FY2020,2020-06-30,Landings,Domestic 30t and over,18278,landings
+AKL,FY2020,2020-06-30,Landings,Domestic 3t to 30t,26485,landings
+AKL,FY2020,2020-06-30,Landings,International,21595,landings
+AKL,FY2020,2020-06-30,Revenue from charges,Airfield,101684.444,$000
+AKL,FY2020,2020-06-30,Revenue from charges,Terminal,144774.406,$000
+AKL,FY2020,2020-06-30,Regulatory income,Aircraft and freight,18849,$000
+AKL,FY2020,2020-06-30,Regulatory income,Airfield,100987,$000
+AKL,FY2020,2020-06-30,Regulatory income,Terminal,155959,$000
+AKL,FY2020,2020-06-30,Opex,Aircraft and freight,6378,$000
+AKL,FY2020,2020-06-30,Opex,Airfield,83425,$000
+AKL,FY2020,2020-06-30,Opex,Terminal,109326,$000
+AKL,FY2020,2020-06-30,Opex by cost type,Asset maintenance,16710,$000
+AKL,FY2020,2020-06-30,Opex by cost type,Asset management and airport operations,150346,$000
+AKL,FY2020,2020-06-30,Opex by cost type,Corporate overheads,32073,$000
+AKL,FY2020,2020-06-30,Depreciation,Aircraft and freight,2153,$000
+AKL,FY2020,2020-06-30,Depreciation,Airfield,19538,$000
+AKL,FY2020,2020-06-30,Depreciation,Terminal,37836,$000
+AKL,FY2020,2020-06-30,Asset base,Aircraft and freight,81265,$000
+AKL,FY2020,2020-06-30,Asset base,Airfield,651431,$000
+AKL,FY2020,2020-06-30,Asset base,Terminal,753087,$000
+AKL,FY2021,2021-06-30,Passengers,Domestic,5844734,passengers
+AKL,FY2021,2021-06-30,Passengers,International,602125,passengers
+AKL,FY2021,2021-06-30,Landings,Domestic 30t and over,16498,landings
+AKL,FY2021,2021-06-30,Landings,Domestic 3t to 30t,22322,landings
+AKL,FY2021,2021-06-30,Landings,International,6857,landings
+AKL,FY2021,2021-06-30,Revenue from charges,Airfield,65075.75,$000
+AKL,FY2021,2021-06-30,Revenue from charges,Terminal,33852.077,$000
+AKL,FY2021,2021-06-30,Regulatory income,Aircraft and freight,17777,$000
+AKL,FY2021,2021-06-30,Regulatory income,Airfield,64845,$000
+AKL,FY2021,2021-06-30,Regulatory income,Terminal,36318,$000
+AKL,FY2021,2021-06-30,Opex,Aircraft and freight,6289,$000
+AKL,FY2021,2021-06-30,Opex,Airfield,15134,$000
+AKL,FY2021,2021-06-30,Opex,Terminal,44696,$000
+AKL,FY2021,2021-06-30,Opex by cost type,Asset maintenance,12381.698,$000
+AKL,FY2021,2021-06-30,Opex by cost type,Asset management and airport operations,45398.449,$000
+AKL,FY2021,2021-06-30,Opex by cost type,Corporate overheads,8338.376,$000
+AKL,FY2021,2021-06-30,Depreciation,Aircraft and freight,2785,$000
+AKL,FY2021,2021-06-30,Depreciation,Airfield,21249,$000
+AKL,FY2021,2021-06-30,Depreciation,Terminal,37224,$000
+AKL,FY2021,2021-06-30,Asset base,Aircraft and freight,92280,$000
+AKL,FY2021,2021-06-30,Asset base,Airfield,669475,$000
+AKL,FY2021,2021-06-30,Asset base,Terminal,702007,$000
+AKL,FY2022,2022-06-30,Passengers,Domestic,4240360,passengers
+AKL,FY2022,2022-06-30,Passengers,International,1340791,passengers
+AKL,FY2022,2022-06-30,Landings,Domestic 30t and over,13494,landings
+AKL,FY2022,2022-06-30,Landings,Domestic 3t to 30t,19320,landings
+AKL,FY2022,2022-06-30,Landings,International,8053,landings
+AKL,FY2022,2022-06-30,Revenue from charges,Airfield,62146.609,$000
+AKL,FY2022,2022-06-30,Revenue from charges,Terminal,43877.115,$000
+AKL,FY2022,2022-06-30,Regulatory income,Aircraft and freight,19179,$000
+AKL,FY2022,2022-06-30,Regulatory income,Airfield,61933,$000
+AKL,FY2022,2022-06-30,Regulatory income,Terminal,47169,$000
+AKL,FY2022,2022-06-30,Opex,Aircraft and freight,7893,$000
+AKL,FY2022,2022-06-30,Opex,Airfield,36254,$000
+AKL,FY2022,2022-06-30,Opex,Terminal,57781,$000
+AKL,FY2022,2022-06-30,Opex by cost type,Asset maintenance,21894.25,$000
+AKL,FY2022,2022-06-30,Opex by cost type,Asset management and airport operations,61337.152,$000
+AKL,FY2022,2022-06-30,Opex by cost type,Corporate overheads,18696.257,$000
+AKL,FY2022,2022-06-30,Depreciation,Aircraft and freight,2743,$000
+AKL,FY2022,2022-06-30,Depreciation,Airfield,20885,$000
+AKL,FY2022,2022-06-30,Depreciation,Terminal,37130,$000
+AKL,FY2022,2022-06-30,Asset base,Aircraft and freight,144769,$000
+AKL,FY2022,2022-06-30,Asset base,Airfield,681188,$000
+AKL,FY2022,2022-06-30,Asset base,Terminal,812384,$000
+AKL,FY2023,2023-06-30,Passengers,Domestic,8087709,passengers
+AKL,FY2023,2023-06-30,Passengers,International,7773555,passengers
+AKL,FY2023,2023-06-30,Landings,Domestic 30t and over,18426,landings
+AKL,FY2023,2023-06-30,Landings,Domestic 3t to 30t,28758,landings
+AKL,FY2023,2023-06-30,Landings,International,18898,landings
+AKL,FY2023,2023-06-30,Revenue from charges,Airfield,87798.037,$000
+AKL,FY2023,2023-06-30,Revenue from charges,Terminal,142896.474,$000
+AKL,FY2023,2023-06-30,Regulatory income,Aircraft and freight,28635,$000
+AKL,FY2023,2023-06-30,Regulatory income,Airfield,86878,$000
+AKL,FY2023,2023-06-30,Regulatory income,Terminal,159158,$000
+AKL,FY2023,2023-06-30,Opex,Aircraft and freight,8621,$000
+AKL,FY2023,2023-06-30,Opex,Airfield,37136,$000
+AKL,FY2023,2023-06-30,Opex,Terminal,104029,$000
+AKL,FY2023,2023-06-30,Opex by cost type,Asset maintenance,22356.225,$000
+AKL,FY2023,2023-06-30,Opex by cost type,Asset management and airport operations,91392.978,$000
+AKL,FY2023,2023-06-30,Opex by cost type,Corporate overheads,36036.697,$000
+AKL,FY2023,2023-06-30,Depreciation,Aircraft and freight,3486,$000
+AKL,FY2023,2023-06-30,Depreciation,Airfield,19785,$000
+AKL,FY2023,2023-06-30,Depreciation,Terminal,50673,$000
+AKL,FY2023,2023-06-30,Asset base,Aircraft and freight,166415,$000
+AKL,FY2023,2023-06-30,Asset base,Airfield,758697,$000
+AKL,FY2023,2023-06-30,Asset base,Terminal,952985,$000
+AKL,FY2024,2024-06-30,Passengers,Domestic,8469457,passengers
+AKL,FY2024,2024-06-30,Passengers,International,10059268,passengers
+AKL,FY2024,2024-06-30,Landings,Domestic 30t and over,19710,landings
+AKL,FY2024,2024-06-30,Landings,Domestic 3t to 30t,29034,landings
+AKL,FY2024,2024-06-30,Landings,International,24633,landings
+AKL,FY2024,2024-06-30,Revenue from charges,Airfield,152110.673,$000
+AKL,FY2024,2024-06-30,Revenue from charges,Terminal,252751.228,$000
+AKL,FY2024,2024-06-30,Regulatory income,Aircraft and freight,31706.5,$000
+AKL,FY2024,2024-06-30,Regulatory income,Airfield,152029.8,$000
+AKL,FY2024,2024-06-30,Regulatory income,Terminal,292326.4,$000
+AKL,FY2024,2024-06-30,Opex,Aircraft and freight,7868,$000
+AKL,FY2024,2024-06-30,Opex,Airfield,45463,$000
+AKL,FY2024,2024-06-30,Opex,Terminal,138220,$000
+AKL,FY2024,2024-06-30,Opex by cost type,Asset maintenance,31701.552,$000
+AKL,FY2024,2024-06-30,Opex by cost type,Asset management and airport operations,121140.876,$000
+AKL,FY2024,2024-06-30,Opex by cost type,Corporate overheads,38708.11,$000
+AKL,FY2024,2024-06-30,Depreciation,Aircraft and freight,3591,$000
+AKL,FY2024,2024-06-30,Depreciation,Airfield,24492,$000
+AKL,FY2024,2024-06-30,Depreciation,Terminal,59996,$000
+AKL,FY2024,2024-06-30,Asset base,Aircraft and freight,185138,$000
+AKL,FY2024,2024-06-30,Asset base,Airfield,754591,$000
+AKL,FY2024,2024-06-30,Asset base,Terminal,1113740,$000
+AKL,FY2025,2025-06-30,Passengers,Domestic,8407323,passengers
+AKL,FY2025,2025-06-30,Passengers,International,10306188,passengers
+AKL,FY2025,2025-06-30,Landings,Domestic 30t and over,20137,landings
+AKL,FY2025,2025-06-30,Landings,Domestic 3t to 30t,28728,landings
+AKL,FY2025,2025-06-30,Landings,International,24159,landings
+AKL,FY2025,2025-06-30,Revenue from charges,Airfield,172065.653,$000
+AKL,FY2025,2025-06-30,Revenue from charges,Terminal,289553.235,$000
+AKL,FY2025,2025-06-30,Regulatory income,Aircraft and freight,34713,$000
+AKL,FY2025,2025-06-30,Regulatory income,Airfield,172065,$000
+AKL,FY2025,2025-06-30,Regulatory income,Terminal,316410,$000
+AKL,FY2025,2025-06-30,Opex,Aircraft and freight,9086,$000
+AKL,FY2025,2025-06-30,Opex,Airfield,49513,$000
+AKL,FY2025,2025-06-30,Opex,Terminal,136846,$000
+AKL,FY2025,2025-06-30,Opex by cost type,Asset maintenance,29788,$000
+AKL,FY2025,2025-06-30,Opex by cost type,Asset management and airport operations,128033,$000
+AKL,FY2025,2025-06-30,Opex by cost type,Corporate overheads,37624,$000
+AKL,FY2025,2025-06-30,Depreciation,Aircraft and freight,4167,$000
+AKL,FY2025,2025-06-30,Depreciation,Airfield,36331,$000
+AKL,FY2025,2025-06-30,Depreciation,Terminal,53137,$000
+AKL,FY2025,2025-06-30,Asset base,Aircraft and freight,220025,$000
+AKL,FY2025,2025-06-30,Asset base,Airfield,899010,$000
+AKL,FY2025,2025-06-30,Asset base,Terminal,1263591,$000
+CHC,FY2011,2011-06-30,Passengers,Domestic,4287369,passengers
+CHC,FY2011,2011-06-30,Passengers,International,1488362,passengers
+CHC,FY2011,2011-06-30,Landings,Domestic 30t and over,12075,landings
+CHC,FY2011,2011-06-30,Landings,Domestic 3t to 30t,17632,landings
+CHC,FY2011,2011-06-30,Landings,International,4991,landings
+CHC,FY2011,2011-06-30,Revenue from charges,Airfield,19025.382,$000
+CHC,FY2011,2011-06-30,Revenue from charges,Terminal,22377.297,$000
+CHC,FY2011,2011-06-30,Regulatory income,Aircraft and freight,3631.435,$000
+CHC,FY2011,2011-06-30,Regulatory income,Airfield,19695.844,$000
+CHC,FY2011,2011-06-30,Regulatory income,Terminal,26075.476,$000
+CHC,FY2011,2011-06-30,Opex,Aircraft and freight,1924.542,$000
+CHC,FY2011,2011-06-30,Opex,Airfield,9330.322,$000
+CHC,FY2011,2011-06-30,Opex,Terminal,13044.379,$000
+CHC,FY2011,2011-06-30,Opex by cost type,Asset maintenance,2313,$000
+CHC,FY2011,2011-06-30,Opex by cost type,Asset management and airport operations,15434,$000
+CHC,FY2011,2011-06-30,Opex by cost type,Corporate overheads,6552,$000
+CHC,FY2011,2011-06-30,Depreciation,Aircraft and freight,513,$000
+CHC,FY2011,2011-06-30,Depreciation,Airfield,5512,$000
+CHC,FY2011,2011-06-30,Depreciation,Terminal,6419,$000
+CHC,FY2012,2012-06-30,Passengers,Domestic,4131741,passengers
+CHC,FY2012,2012-06-30,Passengers,International,1419859,passengers
+CHC,FY2012,2012-06-30,Landings,Domestic 30t and over,11307,landings
+CHC,FY2012,2012-06-30,Landings,Domestic 3t to 30t,17488,landings
+CHC,FY2012,2012-06-30,Landings,International,4506,landings
+CHC,FY2012,2012-06-30,Revenue from charges,Airfield,18726.349,$000
+CHC,FY2012,2012-06-30,Revenue from charges,Terminal,21675.702,$000
+CHC,FY2012,2012-06-30,Regulatory income,Aircraft and freight,3832.508,$000
+CHC,FY2012,2012-06-30,Regulatory income,Airfield,19299.759,$000
+CHC,FY2012,2012-06-30,Regulatory income,Terminal,29593.244,$000
+CHC,FY2012,2012-06-30,Opex,Aircraft and freight,1844.112,$000
+CHC,FY2012,2012-06-30,Opex,Airfield,10458.493,$000
+CHC,FY2012,2012-06-30,Opex,Terminal,16012.484,$000
+CHC,FY2012,2012-06-30,Opex by cost type,Asset maintenance,2166,$000
+CHC,FY2012,2012-06-30,Opex by cost type,Asset management and airport operations,17576,$000
+CHC,FY2012,2012-06-30,Opex by cost type,Corporate overheads,8573,$000
+CHC,FY2012,2012-06-30,Depreciation,Aircraft and freight,2040.581,$000
+CHC,FY2012,2012-06-30,Depreciation,Airfield,5711.572,$000
+CHC,FY2012,2012-06-30,Depreciation,Terminal,11215.111,$000
+CHC,FY2013,2013-06-30,Passengers,Domestic,4195441,passengers
+CHC,FY2013,2013-06-30,Passengers,International,1304934,passengers
+CHC,FY2013,2013-06-30,Landings,Domestic 30t and over,10726,landings
+CHC,FY2013,2013-06-30,Landings,Domestic 3t to 30t,17688,landings
+CHC,FY2013,2013-06-30,Landings,International,4106,landings
+CHC,FY2013,2013-06-30,Revenue from charges,Airfield,20800.891,$000
+CHC,FY2013,2013-06-30,Revenue from charges,Terminal,22708.13,$000
+CHC,FY2013,2013-06-30,Regulatory income,Aircraft and freight,3584.358,$000
+CHC,FY2013,2013-06-30,Regulatory income,Airfield,21551.928,$000
+CHC,FY2013,2013-06-30,Regulatory income,Terminal,27138.702,$000
+CHC,FY2013,2013-06-30,Opex,Aircraft and freight,789.922,$000
+CHC,FY2013,2013-06-30,Opex,Airfield,10869.847,$000
+CHC,FY2013,2013-06-30,Opex,Terminal,18801.631,$000
+CHC,FY2013,2013-06-30,Opex by cost type,Asset maintenance,2579,$000
+CHC,FY2013,2013-06-30,Opex by cost type,Asset management and airport operations,18289,$000
+CHC,FY2013,2013-06-30,Opex by cost type,Corporate overheads,9593,$000
+CHC,FY2013,2013-06-30,Depreciation,Aircraft and freight,424.135,$000
+CHC,FY2013,2013-06-30,Depreciation,Airfield,11871.473,$000
+CHC,FY2013,2013-06-30,Depreciation,Terminal,8842.019,$000
+CHC,FY2014,2014-06-30,Passengers,Domestic,4337917,passengers
+CHC,FY2014,2014-06-30,Passengers,International,1352240,passengers
+CHC,FY2014,2014-06-30,Landings,Domestic 30t and over,10512,landings
+CHC,FY2014,2014-06-30,Landings,Domestic 3t to 30t,18983,landings
+CHC,FY2014,2014-06-30,Landings,International,4131,landings
+CHC,FY2014,2014-06-30,Revenue from charges,Airfield,22837,$000
+CHC,FY2014,2014-06-30,Revenue from charges,Terminal,24623,$000
+CHC,FY2014,2014-06-30,Regulatory income,Aircraft and freight,3852.904,$000
+CHC,FY2014,2014-06-30,Regulatory income,Airfield,23640.56,$000
+CHC,FY2014,2014-06-30,Regulatory income,Terminal,29739.694,$000
+CHC,FY2014,2014-06-30,Opex,Aircraft and freight,792.347,$000
+CHC,FY2014,2014-06-30,Opex,Airfield,11963.504,$000
+CHC,FY2014,2014-06-30,Opex,Terminal,19997.638,$000
+CHC,FY2014,2014-06-30,Opex by cost type,Asset maintenance,2913,$000
+CHC,FY2014,2014-06-30,Opex by cost type,Asset management and airport operations,19807,$000
+CHC,FY2014,2014-06-30,Opex by cost type,Corporate overheads,10033,$000
+CHC,FY2014,2014-06-30,Depreciation,Aircraft and freight,443,$000
+CHC,FY2014,2014-06-30,Depreciation,Airfield,10287,$000
+CHC,FY2014,2014-06-30,Depreciation,Terminal,6857,$000
+CHC,FY2015,2015-06-30,Passengers,Domestic,4482026,passengers
+CHC,FY2015,2015-06-30,Passengers,International,1446898,passengers
+CHC,FY2015,2015-06-30,Landings,Domestic 30t and over,11124,landings
+CHC,FY2015,2015-06-30,Landings,Domestic 3t to 30t,17956,landings
+CHC,FY2015,2015-06-30,Landings,International,4300,landings
+CHC,FY2015,2015-06-30,Revenue from charges,Airfield,30266,$000
+CHC,FY2015,2015-06-30,Revenue from charges,Terminal,38014,$000
+CHC,FY2015,2015-06-30,Regulatory income,Aircraft and freight,5003,$000
+CHC,FY2015,2015-06-30,Regulatory income,Airfield,32203,$000
+CHC,FY2015,2015-06-30,Regulatory income,Terminal,43509,$000
+CHC,FY2015,2015-06-30,Opex,Aircraft and freight,911,$000
+CHC,FY2015,2015-06-30,Opex,Airfield,15996,$000
+CHC,FY2015,2015-06-30,Opex,Terminal,20934,$000
+CHC,FY2015,2015-06-30,Opex by cost type,Asset maintenance,2331,$000
+CHC,FY2015,2015-06-30,Opex by cost type,Asset management and airport operations,26861,$000
+CHC,FY2015,2015-06-30,Opex by cost type,Corporate overheads,8649,$000
+CHC,FY2015,2015-06-30,Depreciation,Aircraft and freight,467,$000
+CHC,FY2015,2015-06-30,Depreciation,Airfield,10475,$000
+CHC,FY2015,2015-06-30,Depreciation,Terminal,8522,$000
+CHC,FY2016,2016-06-30,Passengers,Domestic,4756731,passengers
+CHC,FY2016,2016-06-30,Passengers,International,1548986,passengers
+CHC,FY2016,2016-06-30,Landings,Domestic 30t and over,11093,landings
+CHC,FY2016,2016-06-30,Landings,Domestic 3t to 30t,18992,landings
+CHC,FY2016,2016-06-30,Landings,International,4669,landings
+CHC,FY2016,2016-06-30,Revenue from charges,Airfield,33977,$000
+CHC,FY2016,2016-06-30,Revenue from charges,Terminal,40656,$000
+CHC,FY2016,2016-06-30,Regulatory income,Aircraft and freight,4711,$000
+CHC,FY2016,2016-06-30,Regulatory income,Airfield,39732,$000
+CHC,FY2016,2016-06-30,Regulatory income,Terminal,47200,$000
+CHC,FY2016,2016-06-30,Opex,Aircraft and freight,967,$000
+CHC,FY2016,2016-06-30,Opex,Airfield,15819,$000
+CHC,FY2016,2016-06-30,Opex,Terminal,22804,$000
+CHC,FY2016,2016-06-30,Opex by cost type,Asset maintenance,1913,$000
+CHC,FY2016,2016-06-30,Opex by cost type,Asset management and airport operations,28801,$000
+CHC,FY2016,2016-06-30,Opex by cost type,Corporate overheads,8876,$000
+CHC,FY2016,2016-06-30,Depreciation,Aircraft and freight,460,$000
+CHC,FY2016,2016-06-30,Depreciation,Airfield,11617,$000
+CHC,FY2016,2016-06-30,Depreciation,Terminal,10113,$000
+CHC,FY2017,2017-06-30,Passengers,Domestic,4911095,passengers
+CHC,FY2017,2017-06-30,Passengers,International,1655503,passengers
+CHC,FY2017,2017-06-30,Landings,Domestic 30t and over,10631,landings
+CHC,FY2017,2017-06-30,Landings,Domestic 3t to 30t,19886,landings
+CHC,FY2017,2017-06-30,Landings,International,5282,landings
+CHC,FY2017,2017-06-30,Revenue from charges,Airfield,37962.409,$000
+CHC,FY2017,2017-06-30,Revenue from charges,Terminal,41692.992,$000
+CHC,FY2017,2017-06-30,Regulatory income,Aircraft and freight,4880.107,$000
+CHC,FY2017,2017-06-30,Regulatory income,Airfield,42907.432,$000
+CHC,FY2017,2017-06-30,Regulatory income,Terminal,49494.175,$000
+CHC,FY2017,2017-06-30,Opex,Aircraft and freight,1288.409,$000
+CHC,FY2017,2017-06-30,Opex,Airfield,14581.103,$000
+CHC,FY2017,2017-06-30,Opex,Terminal,22556.059,$000
+CHC,FY2017,2017-06-30,Opex by cost type,Asset maintenance,1864.224,$000
+CHC,FY2017,2017-06-30,Opex by cost type,Asset management and airport operations,29823.502,$000
+CHC,FY2017,2017-06-30,Opex by cost type,Corporate overheads,6737.846,$000
+CHC,FY2017,2017-06-30,Depreciation,Aircraft and freight,882.473,$000
+CHC,FY2017,2017-06-30,Depreciation,Airfield,11902.56,$000
+CHC,FY2017,2017-06-30,Depreciation,Terminal,10876.076,$000
+CHC,FY2018,2018-06-30,Passengers,Domestic,5111454,passengers
+CHC,FY2018,2018-06-30,Passengers,International,1754509,passengers
+CHC,FY2018,2018-06-30,Landings,Domestic 30t and over,10818,landings
+CHC,FY2018,2018-06-30,Landings,Domestic 3t to 30t,19649,landings
+CHC,FY2018,2018-06-30,Landings,International,5398,landings
+CHC,FY2018,2018-06-30,Revenue from charges,Airfield,33373.505,$000
+CHC,FY2018,2018-06-30,Revenue from charges,Terminal,42757.819,$000
+CHC,FY2018,2018-06-30,Regulatory income,Aircraft and freight,7714.896,$000
+CHC,FY2018,2018-06-30,Regulatory income,Airfield,36689.921,$000
+CHC,FY2018,2018-06-30,Regulatory income,Terminal,50194.223,$000
+CHC,FY2018,2018-06-30,Opex,Aircraft and freight,1760.268,$000
+CHC,FY2018,2018-06-30,Opex,Airfield,16791.736,$000
+CHC,FY2018,2018-06-30,Opex,Terminal,21970.931,$000
+CHC,FY2018,2018-06-30,Opex by cost type,Asset maintenance,2201,$000
+CHC,FY2018,2018-06-30,Opex by cost type,Asset management and airport operations,30392,$000
+CHC,FY2018,2018-06-30,Opex by cost type,Corporate overheads,7930,$000
+CHC,FY2018,2018-06-30,Depreciation,Aircraft and freight,240.124,$000
+CHC,FY2018,2018-06-30,Depreciation,Airfield,5044.578,$000
+CHC,FY2018,2018-06-30,Depreciation,Terminal,14574.784,$000
+CHC,FY2019,2019-06-30,Passengers,Domestic,5164900,passengers
+CHC,FY2019,2019-06-30,Passengers,International,1766936,passengers
+CHC,FY2019,2019-06-30,Landings,Domestic 30t and over,10141,landings
+CHC,FY2019,2019-06-30,Landings,Domestic 3t to 30t,21015,landings
+CHC,FY2019,2019-06-30,Landings,International,5408,landings
+CHC,FY2019,2019-06-30,Revenue from charges,Airfield,34953.156,$000
+CHC,FY2019,2019-06-30,Revenue from charges,Terminal,44336.819,$000
+CHC,FY2019,2019-06-30,Regulatory income,Aircraft and freight,8620.405,$000
+CHC,FY2019,2019-06-30,Regulatory income,Airfield,37421.54,$000
+CHC,FY2019,2019-06-30,Regulatory income,Terminal,52425.59,$000
+CHC,FY2019,2019-06-30,Opex,Aircraft and freight,1831.02,$000
+CHC,FY2019,2019-06-30,Opex,Airfield,16204.929,$000
+CHC,FY2019,2019-06-30,Opex,Terminal,23201.95,$000
+CHC,FY2019,2019-06-30,Opex by cost type,Asset maintenance,2312,$000
+CHC,FY2019,2019-06-30,Opex by cost type,Asset management and airport operations,30940,$000
+CHC,FY2019,2019-06-30,Opex by cost type,Corporate overheads,7986,$000
+CHC,FY2019,2019-06-30,Depreciation,Aircraft and freight,263.5,$000
+CHC,FY2019,2019-06-30,Depreciation,Airfield,5588,$000
+CHC,FY2019,2019-06-30,Depreciation,Terminal,12172,$000
+CHC,FY2019,2019-06-30,Asset base,Aircraft and freight,55676,$000
+CHC,FY2019,2019-06-30,Asset base,Airfield,241387,$000
+CHC,FY2019,2019-06-30,Asset base,Terminal,236968.5,$000
+CHC,FY2020,2020-06-30,Passengers,Domestic,3886462,passengers
+CHC,FY2020,2020-06-30,Passengers,International,1308520,passengers
+CHC,FY2020,2020-06-30,Landings,Domestic 30t and over,7737,landings
+CHC,FY2020,2020-06-30,Landings,Domestic 3t to 30t,16733,landings
+CHC,FY2020,2020-06-30,Landings,International,3856,landings
+CHC,FY2020,2020-06-30,Revenue from charges,Airfield,28245.554,$000
+CHC,FY2020,2020-06-30,Revenue from charges,Terminal,34769.275,$000
+CHC,FY2020,2020-06-30,Regulatory income,Aircraft and freight,8988.348,$000
+CHC,FY2020,2020-06-30,Regulatory income,Airfield,29741.175,$000
+CHC,FY2020,2020-06-30,Regulatory income,Terminal,41214.462,$000
+CHC,FY2020,2020-06-30,Opex,Aircraft and freight,2120.211,$000
+CHC,FY2020,2020-06-30,Opex,Airfield,15131.522,$000
+CHC,FY2020,2020-06-30,Opex,Terminal,20076.077,$000
+CHC,FY2020,2020-06-30,Opex by cost type,Asset maintenance,2546,$000
+CHC,FY2020,2020-06-30,Opex by cost type,Asset management and airport operations,27560,$000
+CHC,FY2020,2020-06-30,Opex by cost type,Corporate overheads,7222,$000
+CHC,FY2020,2020-06-30,Depreciation,Aircraft and freight,290,$000
+CHC,FY2020,2020-06-30,Depreciation,Airfield,6090.4,$000
+CHC,FY2020,2020-06-30,Depreciation,Terminal,13074,$000
+CHC,FY2020,2020-06-30,Asset base,Aircraft and freight,56854,$000
+CHC,FY2020,2020-06-30,Asset base,Airfield,247964,$000
+CHC,FY2020,2020-06-30,Asset base,Terminal,236047,$000
+CHC,FY2021,2021-06-30,Passengers,Domestic,3644632,passengers
+CHC,FY2021,2021-06-30,Passengers,International,60741,passengers
+CHC,FY2021,2021-06-30,Landings,Domestic 30t and over,7093,landings
+CHC,FY2021,2021-06-30,Landings,Domestic 3t to 30t,18274,landings
+CHC,FY2021,2021-06-30,Landings,International,450,landings
+CHC,FY2021,2021-06-30,Revenue from charges,Airfield,23691.229,$000
+CHC,FY2021,2021-06-30,Revenue from charges,Terminal,23250.787,$000
+CHC,FY2021,2021-06-30,Regulatory income,Aircraft and freight,9127.734,$000
+CHC,FY2021,2021-06-30,Regulatory income,Airfield,25142.861,$000
+CHC,FY2021,2021-06-30,Regulatory income,Terminal,28286.104,$000
+CHC,FY2021,2021-06-30,Opex,Aircraft and freight,2507,$000
+CHC,FY2021,2021-06-30,Opex,Airfield,13075,$000
+CHC,FY2021,2021-06-30,Opex,Terminal,17927,$000
+CHC,FY2021,2021-06-30,Opex by cost type,Asset maintenance,2819,$000
+CHC,FY2021,2021-06-30,Opex by cost type,Asset management and airport operations,23946,$000
+CHC,FY2021,2021-06-30,Opex by cost type,Corporate overheads,6744,$000
+CHC,FY2021,2021-06-30,Depreciation,Aircraft and freight,699,$000
+CHC,FY2021,2021-06-30,Depreciation,Airfield,6695,$000
+CHC,FY2021,2021-06-30,Depreciation,Terminal,15187,$000
+CHC,FY2021,2021-06-30,Asset base,Aircraft and freight,59780,$000
+CHC,FY2021,2021-06-30,Asset base,Airfield,255123,$000
+CHC,FY2021,2021-06-30,Asset base,Terminal,238628,$000
+CHC,FY2022,2022-06-30,Passengers,Domestic,3104343,passengers
+CHC,FY2022,2022-06-30,Passengers,International,153071,passengers
+CHC,FY2022,2022-06-30,Landings,Domestic 30t and over,6582,landings
+CHC,FY2022,2022-06-30,Landings,Domestic 3t to 30t,17869,landings
+CHC,FY2022,2022-06-30,Landings,International,629,landings
+CHC,FY2022,2022-06-30,Revenue from charges,Airfield,22589.961,$000
+CHC,FY2022,2022-06-30,Revenue from charges,Terminal,19333.613,$000
+CHC,FY2022,2022-06-30,Regulatory income,Aircraft and freight,8802.807,$000
+CHC,FY2022,2022-06-30,Regulatory income,Airfield,23403.859,$000
+CHC,FY2022,2022-06-30,Regulatory income,Terminal,26059.687,$000
+CHC,FY2022,2022-06-30,Opex,Aircraft and freight,2807.11,$000
+CHC,FY2022,2022-06-30,Opex,Airfield,14676.281,$000
+CHC,FY2022,2022-06-30,Opex,Terminal,19478.107,$000
+CHC,FY2022,2022-06-30,Opex by cost type,Asset maintenance,2736,$000
+CHC,FY2022,2022-06-30,Opex by cost type,Asset management and airport operations,26741,$000
+CHC,FY2022,2022-06-30,Opex by cost type,Corporate overheads,7484,$000
+CHC,FY2022,2022-06-30,Depreciation,Aircraft and freight,219,$000
+CHC,FY2022,2022-06-30,Depreciation,Airfield,6432,$000
+CHC,FY2022,2022-06-30,Depreciation,Terminal,15960,$000
+CHC,FY2022,2022-06-30,Asset base,Aircraft and freight,68502,$000
+CHC,FY2022,2022-06-30,Asset base,Airfield,271995,$000
+CHC,FY2022,2022-06-30,Asset base,Terminal,240815,$000
+CHC,FY2023,2023-06-30,Passengers,Domestic,4630845,passengers
+CHC,FY2023,2023-06-30,Passengers,International,1058565,passengers
+CHC,FY2023,2023-06-30,Landings,Domestic 30t and over,9408,landings
+CHC,FY2023,2023-06-30,Landings,Domestic 3t to 30t,18419,landings
+CHC,FY2023,2023-06-30,Landings,International,3453,landings
+CHC,FY2023,2023-06-30,Revenue from charges,Airfield,33513.747,$000
+CHC,FY2023,2023-06-30,Revenue from charges,Terminal,41368.162,$000
+CHC,FY2023,2023-06-30,Regulatory income,Aircraft and freight,9804.225,$000
+CHC,FY2023,2023-06-30,Regulatory income,Airfield,34798.313,$000
+CHC,FY2023,2023-06-30,Regulatory income,Terminal,46734.055,$000
+CHC,FY2023,2023-06-30,Opex,Aircraft and freight,2648,$000
+CHC,FY2023,2023-06-30,Opex,Airfield,18247,$000
+CHC,FY2023,2023-06-30,Opex,Terminal,22162,$000
+CHC,FY2023,2023-06-30,Opex by cost type,Asset maintenance,3179,$000
+CHC,FY2023,2023-06-30,Opex by cost type,Asset management and airport operations,30812,$000
+CHC,FY2023,2023-06-30,Opex by cost type,Corporate overheads,9066,$000
+CHC,FY2023,2023-06-30,Depreciation,Aircraft and freight,601,$000
+CHC,FY2023,2023-06-30,Depreciation,Airfield,6711,$000
+CHC,FY2023,2023-06-30,Depreciation,Terminal,18278,$000
+CHC,FY2023,2023-06-30,Asset base,Aircraft and freight,72113,$000
+CHC,FY2023,2023-06-30,Asset base,Airfield,290988,$000
+CHC,FY2023,2023-06-30,Asset base,Terminal,239690,$000
+CHC,FY2024,2024-06-30,Passengers,Domestic,4848814,passengers
+CHC,FY2024,2024-06-30,Passengers,International,1403945,passengers
+CHC,FY2024,2024-06-30,Landings,Domestic 30t and over,10011,landings
+CHC,FY2024,2024-06-30,Landings,Domestic 3t to 30t,18811,landings
+CHC,FY2024,2024-06-30,Landings,International,4213,landings
+CHC,FY2024,2024-06-30,Revenue from charges,Airfield,35574.538,$000
+CHC,FY2024,2024-06-30,Revenue from charges,Terminal,47797.925,$000
+CHC,FY2024,2024-06-30,Regulatory income,Aircraft and freight,9592,$000
+CHC,FY2024,2024-06-30,Regulatory income,Airfield,38255,$000
+CHC,FY2024,2024-06-30,Regulatory income,Terminal,54058,$000
+CHC,FY2024,2024-06-30,Opex,Aircraft and freight,3273,$000
+CHC,FY2024,2024-06-30,Opex,Airfield,20953,$000
+CHC,FY2024,2024-06-30,Opex,Terminal,24080,$000
+CHC,FY2024,2024-06-30,Opex by cost type,Asset maintenance,3207,$000
+CHC,FY2024,2024-06-30,Opex by cost type,Asset management and airport operations,35264,$000
+CHC,FY2024,2024-06-30,Opex by cost type,Corporate overheads,9835,$000
+CHC,FY2024,2024-06-30,Depreciation,Aircraft and freight,708,$000
+CHC,FY2024,2024-06-30,Depreciation,Airfield,7110,$000
+CHC,FY2024,2024-06-30,Depreciation,Terminal,18308,$000
+CHC,FY2024,2024-06-30,Asset base,Aircraft and freight,74315,$000
+CHC,FY2024,2024-06-30,Asset base,Airfield,299543,$000
+CHC,FY2024,2024-06-30,Asset base,Terminal,235125,$000
+CHC,FY2025,2025-06-30,Passengers,Domestic,4834465,passengers
+CHC,FY2025,2025-06-30,Passengers,International,1560693,passengers
+CHC,FY2025,2025-06-30,Landings,Domestic 30t and over,9743,landings
+CHC,FY2025,2025-06-30,Landings,Domestic 3t to 30t,19972,landings
+CHC,FY2025,2025-06-30,Landings,International,4509,landings
+CHC,FY2025,2025-06-30,Revenue from charges,Airfield,34155.84,$000
+CHC,FY2025,2025-06-30,Revenue from charges,Terminal,49163.902,$000
+CHC,FY2025,2025-06-30,Regulatory income,Aircraft and freight,10033,$000
+CHC,FY2025,2025-06-30,Regulatory income,Airfield,39742,$000
+CHC,FY2025,2025-06-30,Regulatory income,Terminal,57093,$000
+CHC,FY2025,2025-06-30,Opex,Aircraft and freight,3128,$000
+CHC,FY2025,2025-06-30,Opex,Airfield,20253,$000
+CHC,FY2025,2025-06-30,Opex,Terminal,27606,$000
+CHC,FY2025,2025-06-30,Opex by cost type,Asset maintenance,3691,$000
+CHC,FY2025,2025-06-30,Opex by cost type,Asset management and airport operations,38274,$000
+CHC,FY2025,2025-06-30,Opex by cost type,Corporate overheads,9022,$000
+CHC,FY2025,2025-06-30,Depreciation,Aircraft and freight,761,$000
+CHC,FY2025,2025-06-30,Depreciation,Airfield,7363,$000
+CHC,FY2025,2025-06-30,Depreciation,Terminal,18409,$000
+CHC,FY2025,2025-06-30,Asset base,Aircraft and freight,75627.374,$000
+CHC,FY2025,2025-06-30,Asset base,Airfield,308189.216,$000
+CHC,FY2025,2025-06-30,Asset base,Terminal,226878.265,$000
+WLG,FY2011,2011-03-31,Passengers,Domestic,4477716,passengers
+WLG,FY2011,2011-03-31,Passengers,International,654826,passengers
+WLG,FY2011,2011-03-31,Landings,Domestic 30t and over,12649,landings
+WLG,FY2011,2011-03-31,Landings,Domestic 3t to 30t,28487,landings
+WLG,FY2011,2011-03-31,Landings,International,2756,landings
+WLG,FY2011,2011-03-31,Revenue from charges,Airfield,25637,$000
+WLG,FY2011,2011-03-31,Revenue from charges,Terminal,26879,$000
+WLG,FY2011,2011-03-31,Regulatory income,Aircraft and freight,1336.466,$000
+WLG,FY2011,2011-03-31,Regulatory income,Airfield,26750.973,$000
+WLG,FY2011,2011-03-31,Regulatory income,Terminal,28969.128,$000
+WLG,FY2011,2011-03-31,Opex,Aircraft and freight,430.765,$000
+WLG,FY2011,2011-03-31,Opex,Airfield,8209.177,$000
+WLG,FY2011,2011-03-31,Opex,Terminal,6008.419,$000
+WLG,FY2011,2011-03-31,Opex by cost type,Asset maintenance,1985.519,$000
+WLG,FY2011,2011-03-31,Opex by cost type,Asset management and airport operations,8390.692,$000
+WLG,FY2011,2011-03-31,Opex by cost type,Corporate overheads,4272.149,$000
+WLG,FY2011,2011-03-31,Depreciation,Aircraft and freight,65.34,$000
+WLG,FY2011,2011-03-31,Depreciation,Airfield,6231.674,$000
+WLG,FY2011,2011-03-31,Depreciation,Terminal,5807.669,$000
+WLG,FY2012,2012-03-31,Passengers,Domestic,4462999,passengers
+WLG,FY2012,2012-03-31,Passengers,International,718044,passengers
+WLG,FY2012,2012-03-31,Landings,Domestic 30t and over,12066,landings
+WLG,FY2012,2012-03-31,Landings,Domestic 3t to 30t,28401,landings
+WLG,FY2012,2012-03-31,Landings,International,2854,landings
+WLG,FY2012,2012-03-31,Revenue from charges,Airfield,27037.299,$000
+WLG,FY2012,2012-03-31,Revenue from charges,Terminal,28488.998,$000
+WLG,FY2012,2012-03-31,Regulatory income,Aircraft and freight,1764.593,$000
+WLG,FY2012,2012-03-31,Regulatory income,Airfield,28723.452,$000
+WLG,FY2012,2012-03-31,Regulatory income,Terminal,30732.202,$000
+WLG,FY2012,2012-03-31,Opex,Aircraft and freight,569.182,$000
+WLG,FY2012,2012-03-31,Opex,Airfield,8311.297,$000
+WLG,FY2012,2012-03-31,Opex,Terminal,6706.647,$000
+WLG,FY2012,2012-03-31,Opex by cost type,Asset maintenance,1856.77,$000
+WLG,FY2012,2012-03-31,Opex by cost type,Asset management and airport operations,8432.295,$000
+WLG,FY2012,2012-03-31,Opex by cost type,Corporate overheads,5298.06,$000
+WLG,FY2012,2012-03-31,Depreciation,Aircraft and freight,89.955,$000
+WLG,FY2012,2012-03-31,Depreciation,Airfield,6769.616,$000
+WLG,FY2012,2012-03-31,Depreciation,Terminal,6918.99,$000
+WLG,FY2013,2013-03-31,Passengers,Domestic,4642430,passengers
+WLG,FY2013,2013-03-31,Passengers,International,726742,passengers
+WLG,FY2013,2013-03-31,Landings,Domestic 30t and over,12769,landings
+WLG,FY2013,2013-03-31,Landings,Domestic 3t to 30t,27385,landings
+WLG,FY2013,2013-03-31,Landings,International,2879,landings
+WLG,FY2013,2013-03-31,Revenue from charges,Airfield,34467.76,$000
+WLG,FY2013,2013-03-31,Revenue from charges,Terminal,27761.451,$000
+WLG,FY2013,2013-03-31,Regulatory income,Aircraft and freight,1973.905,$000
+WLG,FY2013,2013-03-31,Regulatory income,Airfield,35612.727,$000
+WLG,FY2013,2013-03-31,Regulatory income,Terminal,29630.442,$000
+WLG,FY2013,2013-03-31,Opex,Aircraft and freight,326.731,$000
+WLG,FY2013,2013-03-31,Opex,Airfield,12215.692,$000
+WLG,FY2013,2013-03-31,Opex,Terminal,7062.11,$000
+WLG,FY2013,2013-03-31,Opex by cost type,Asset maintenance,1169.42,$000
+WLG,FY2013,2013-03-31,Opex by cost type,Asset management and airport operations,14544.208,$000
+WLG,FY2013,2013-03-31,Opex by cost type,Corporate overheads,3890.904,$000
+WLG,FY2013,2013-03-31,Depreciation,Aircraft and freight,336.4,$000
+WLG,FY2013,2013-03-31,Depreciation,Airfield,6345.4,$000
+WLG,FY2013,2013-03-31,Depreciation,Terminal,7522,$000
+WLG,FY2014,2014-03-31,Passengers,Domestic,4679761,passengers
+WLG,FY2014,2014-03-31,Passengers,International,753355,passengers
+WLG,FY2014,2014-03-31,Landings,Domestic 30t and over,12025,landings
+WLG,FY2014,2014-03-31,Landings,Domestic 3t to 30t,28284,landings
+WLG,FY2014,2014-03-31,Landings,International,2874,landings
+WLG,FY2014,2014-03-31,Revenue from charges,Airfield,37507.449,$000
+WLG,FY2014,2014-03-31,Revenue from charges,Terminal,27829.326,$000
+WLG,FY2014,2014-03-31,Regulatory income,Aircraft and freight,2139.927,$000
+WLG,FY2014,2014-03-31,Regulatory income,Airfield,38420.676,$000
+WLG,FY2014,2014-03-31,Regulatory income,Terminal,29690.531,$000
+WLG,FY2014,2014-03-31,Opex,Aircraft and freight,533.091,$000
+WLG,FY2014,2014-03-31,Opex,Airfield,9134.569,$000
+WLG,FY2014,2014-03-31,Opex,Terminal,6897.491,$000
+WLG,FY2014,2014-03-31,Opex by cost type,Asset maintenance,2133.109,$000
+WLG,FY2014,2014-03-31,Opex by cost type,Asset management and airport operations,11289.601,$000
+WLG,FY2014,2014-03-31,Opex by cost type,Corporate overheads,3142.441,$000
+WLG,FY2014,2014-03-31,Depreciation,Aircraft and freight,339.611,$000
+WLG,FY2014,2014-03-31,Depreciation,Airfield,5215.662,$000
+WLG,FY2014,2014-03-31,Depreciation,Terminal,7237.349,$000
+WLG,FY2015,2015-03-31,Passengers,Domestic,4678617,passengers
+WLG,FY2015,2015-03-31,Passengers,International,775193,passengers
+WLG,FY2015,2015-03-31,Landings,Domestic 30t and over,12381,landings
+WLG,FY2015,2015-03-31,Landings,Domestic 3t to 30t,26354,landings
+WLG,FY2015,2015-03-31,Landings,International,2755,landings
+WLG,FY2015,2015-03-31,Revenue from charges,Airfield,36085,$000
+WLG,FY2015,2015-03-31,Revenue from charges,Terminal,24431,$000
+WLG,FY2015,2015-03-31,Regulatory income,Aircraft and freight,2062,$000
+WLG,FY2015,2015-03-31,Regulatory income,Airfield,38449,$000
+WLG,FY2015,2015-03-31,Regulatory income,Terminal,26192,$000
+WLG,FY2015,2015-03-31,Opex,Aircraft and freight,546,$000
+WLG,FY2015,2015-03-31,Opex,Airfield,9028,$000
+WLG,FY2015,2015-03-31,Opex,Terminal,7578,$000
+WLG,FY2015,2015-03-31,Opex by cost type,Asset maintenance,2223,$000
+WLG,FY2015,2015-03-31,Opex by cost type,Asset management and airport operations,11662,$000
+WLG,FY2015,2015-03-31,Opex by cost type,Corporate overheads,3267,$000
+WLG,FY2015,2015-03-31,Depreciation,Aircraft and freight,365.273,$000
+WLG,FY2015,2015-03-31,Depreciation,Airfield,5873.635,$000
+WLG,FY2015,2015-03-31,Depreciation,Terminal,7570.967,$000
+WLG,FY2016,2016-03-31,Passengers,Domestic,4894950,passengers
+WLG,FY2016,2016-03-31,Passengers,International,897316,passengers
+WLG,FY2016,2016-03-31,Landings,Domestic 30t and over,11912,landings
+WLG,FY2016,2016-03-31,Landings,Domestic 3t to 30t,27264,landings
+WLG,FY2016,2016-03-31,Landings,International,3257,landings
+WLG,FY2016,2016-03-31,Revenue from charges,Airfield,40352.311,$000
+WLG,FY2016,2016-03-31,Revenue from charges,Terminal,25519.721,$000
+WLG,FY2016,2016-03-31,Regulatory income,Aircraft and freight,1956.846,$000
+WLG,FY2016,2016-03-31,Regulatory income,Airfield,40622.331,$000
+WLG,FY2016,2016-03-31,Regulatory income,Terminal,27398.765,$000
+WLG,FY2016,2016-03-31,Opex,Aircraft and freight,581.174,$000
+WLG,FY2016,2016-03-31,Opex,Airfield,8672.152,$000
+WLG,FY2016,2016-03-31,Opex,Terminal,8330.216,$000
+WLG,FY2016,2016-03-31,Opex by cost type,Asset maintenance,2291.169,$000
+WLG,FY2016,2016-03-31,Opex by cost type,Asset management and airport operations,11619.665,$000
+WLG,FY2016,2016-03-31,Opex by cost type,Corporate overheads,3672.707,$000
+WLG,FY2016,2016-03-31,Depreciation,Aircraft and freight,371.279,$000
+WLG,FY2016,2016-03-31,Depreciation,Airfield,5640.444,$000
+WLG,FY2016,2016-03-31,Depreciation,Terminal,7600.278,$000
+WLG,FY2017,2017-03-31,Passengers,Domestic,5073524,passengers
+WLG,FY2017,2017-03-31,Passengers,International,888427,passengers
+WLG,FY2017,2017-03-31,Landings,Domestic 30t and over,11553,landings
+WLG,FY2017,2017-03-31,Landings,Domestic 3t to 30t,27008,landings
+WLG,FY2017,2017-03-31,Landings,International,3248,landings
+WLG,FY2017,2017-03-31,Revenue from charges,Airfield,41368.658,$000
+WLG,FY2017,2017-03-31,Revenue from charges,Terminal,28830.345,$000
+WLG,FY2017,2017-03-31,Regulatory income,Aircraft and freight,1940.066,$000
+WLG,FY2017,2017-03-31,Regulatory income,Airfield,41775.106,$000
+WLG,FY2017,2017-03-31,Regulatory income,Terminal,30761.128,$000
+WLG,FY2017,2017-03-31,Opex,Aircraft and freight,340.004,$000
+WLG,FY2017,2017-03-31,Opex,Airfield,10093.433,$000
+WLG,FY2017,2017-03-31,Opex,Terminal,8766.781,$000
+WLG,FY2017,2017-03-31,Opex by cost type,Asset maintenance,2480.235,$000
+WLG,FY2017,2017-03-31,Opex by cost type,Asset management and airport operations,12905.706,$000
+WLG,FY2017,2017-03-31,Opex by cost type,Corporate overheads,3814.278,$000
+WLG,FY2017,2017-03-31,Depreciation,Aircraft and freight,379.944,$000
+WLG,FY2017,2017-03-31,Depreciation,Airfield,5703.196,$000
+WLG,FY2017,2017-03-31,Depreciation,Terminal,8180.272,$000
+WLG,FY2018,2018-03-31,Passengers,Domestic,5246700,passengers
+WLG,FY2018,2018-03-31,Passengers,International,895605,passengers
+WLG,FY2018,2018-03-31,Landings,Domestic 30t and over,11776,landings
+WLG,FY2018,2018-03-31,Landings,Domestic 3t to 30t,26753,landings
+WLG,FY2018,2018-03-31,Landings,International,3144,landings
+WLG,FY2018,2018-03-31,Revenue from charges,Airfield,44105.773,$000
+WLG,FY2018,2018-03-31,Revenue from charges,Terminal,32024.505,$000
+WLG,FY2018,2018-03-31,Regulatory income,Aircraft and freight,1751.893,$000
+WLG,FY2018,2018-03-31,Regulatory income,Airfield,44137.314,$000
+WLG,FY2018,2018-03-31,Regulatory income,Terminal,34190.714,$000
+WLG,FY2018,2018-03-31,Opex,Aircraft and freight,408.64,$000
+WLG,FY2018,2018-03-31,Opex,Airfield,12460.265,$000
+WLG,FY2018,2018-03-31,Opex,Terminal,9665.788,$000
+WLG,FY2018,2018-03-31,Opex by cost type,Asset maintenance,2092.03,$000
+WLG,FY2018,2018-03-31,Opex by cost type,Asset management and airport operations,15354.787,$000
+WLG,FY2018,2018-03-31,Opex by cost type,Corporate overheads,5087.877,$000
+WLG,FY2018,2018-03-31,Depreciation,Aircraft and freight,383.283,$000
+WLG,FY2018,2018-03-31,Depreciation,Airfield,6649.266,$000
+WLG,FY2018,2018-03-31,Depreciation,Terminal,9533.038,$000
+WLG,FY2019,2019-03-31,Passengers,Domestic,5481223,passengers
+WLG,FY2019,2019-03-31,Passengers,International,929457,passengers
+WLG,FY2019,2019-03-31,Landings,Domestic 30t and over,12545,landings
+WLG,FY2019,2019-03-31,Landings,Domestic 3t to 30t,25794,landings
+WLG,FY2019,2019-03-31,Landings,International,3205,landings
+WLG,FY2019,2019-03-31,Revenue from charges,Airfield,47963.269,$000
+WLG,FY2019,2019-03-31,Revenue from charges,Terminal,33505.492,$000
+WLG,FY2019,2019-03-31,Regulatory income,Aircraft and freight,1735.611,$000
+WLG,FY2019,2019-03-31,Regulatory income,Airfield,47993.342,$000
+WLG,FY2019,2019-03-31,Regulatory income,Terminal,36151.029,$000
+WLG,FY2019,2019-03-31,Opex,Aircraft and freight,207.933,$000
+WLG,FY2019,2019-03-31,Opex,Airfield,14049.909,$000
+WLG,FY2019,2019-03-31,Opex,Terminal,9860.581,$000
+WLG,FY2019,2019-03-31,Opex by cost type,Asset maintenance,1905.766,$000
+WLG,FY2019,2019-03-31,Opex by cost type,Asset management and airport operations,17105.808,$000
+WLG,FY2019,2019-03-31,Opex by cost type,Corporate overheads,5106.848,$000
+WLG,FY2019,2019-03-31,Depreciation,Aircraft and freight,374.827,$000
+WLG,FY2019,2019-03-31,Depreciation,Airfield,7491.15,$000
+WLG,FY2019,2019-03-31,Depreciation,Terminal,9332.573,$000
+WLG,FY2020,2020-03-31,Passengers,Domestic,5223445,passengers
+WLG,FY2020,2020-03-31,Passengers,International,919622,passengers
+WLG,FY2020,2020-03-31,Landings,Domestic 30t and over,11372,landings
+WLG,FY2020,2020-03-31,Landings,Domestic 3t to 30t,26232,landings
+WLG,FY2020,2020-03-31,Landings,International,3319,landings
+WLG,FY2020,2020-03-31,Revenue from charges,Airfield,46297.705,$000
+WLG,FY2020,2020-03-31,Revenue from charges,Terminal,32736.947,$000
+WLG,FY2020,2020-03-31,Regulatory income,Aircraft and freight,1702.169,$000
+WLG,FY2020,2020-03-31,Regulatory income,Airfield,48867.715,$000
+WLG,FY2020,2020-03-31,Regulatory income,Terminal,34821.596,$000
+WLG,FY2020,2020-03-31,Opex,Aircraft and freight,423.377,$000
+WLG,FY2020,2020-03-31,Opex,Airfield,14511.994,$000
+WLG,FY2020,2020-03-31,Opex,Terminal,10128.337,$000
+WLG,FY2020,2020-03-31,Opex by cost type,Asset maintenance,1767.769,$000
+WLG,FY2020,2020-03-31,Opex by cost type,Asset management and airport operations,18115.053,$000
+WLG,FY2020,2020-03-31,Opex by cost type,Corporate overheads,5180.885,$000
+WLG,FY2020,2020-03-31,Depreciation,Aircraft and freight,746.297,$000
+WLG,FY2020,2020-03-31,Depreciation,Airfield,8225.359,$000
+WLG,FY2020,2020-03-31,Depreciation,Terminal,9125.043,$000
+WLG,FY2020,2020-03-31,Asset base,Aircraft and freight,19286.975,$000
+WLG,FY2020,2020-03-31,Asset base,Airfield,355945.353,$000
+WLG,FY2020,2020-03-31,Asset base,Terminal,162802.328,$000
+WLG,FY2021,2021-03-31,Passengers,Domestic,2966218,passengers
+WLG,FY2021,2021-03-31,Passengers,International,162,passengers
+WLG,FY2021,2021-03-31,Landings,Domestic 30t and over,6050,landings
+WLG,FY2021,2021-03-31,Landings,Domestic 3t to 30t,18756,landings
+WLG,FY2021,2021-03-31,Landings,International,2,landings
+WLG,FY2021,2021-03-31,Revenue from charges,Airfield,20655.798,$000
+WLG,FY2021,2021-03-31,Revenue from charges,Terminal,16664.182,$000
+WLG,FY2021,2021-03-31,Regulatory income,Aircraft and freight,1797.14,$000
+WLG,FY2021,2021-03-31,Regulatory income,Airfield,21436.866,$000
+WLG,FY2021,2021-03-31,Regulatory income,Terminal,18335.74,$000
+WLG,FY2021,2021-03-31,Opex,Aircraft and freight,132.224,$000
+WLG,FY2021,2021-03-31,Opex,Airfield,10850.662,$000
+WLG,FY2021,2021-03-31,Opex,Terminal,9260.17,$000
+WLG,FY2021,2021-03-31,Opex by cost type,Asset maintenance,1283.727,$000
+WLG,FY2021,2021-03-31,Opex by cost type,Asset management and airport operations,14199.598,$000
+WLG,FY2021,2021-03-31,Opex by cost type,Corporate overheads,4759.731,$000
+WLG,FY2021,2021-03-31,Depreciation,Aircraft and freight,708.836,$000
+WLG,FY2021,2021-03-31,Depreciation,Airfield,9399.046,$000
+WLG,FY2021,2021-03-31,Depreciation,Terminal,10615.258,$000
+WLG,FY2021,2021-03-31,Asset base,Aircraft and freight,19173.067,$000
+WLG,FY2021,2021-03-31,Asset base,Airfield,379069.867,$000
+WLG,FY2021,2021-03-31,Asset base,Terminal,163065.04,$000
+WLG,FY2022,2022-03-31,Passengers,Domestic,3478273,passengers
+WLG,FY2022,2022-03-31,Passengers,International,48667,passengers
+WLG,FY2022,2022-03-31,Landings,Domestic 30t and over,8006,landings
+WLG,FY2022,2022-03-31,Landings,Domestic 3t to 30t,22104,landings
+WLG,FY2022,2022-03-31,Landings,International,289,landings
+WLG,FY2022,2022-03-31,Revenue from charges,Airfield,32821.261,$000
+WLG,FY2022,2022-03-31,Revenue from charges,Terminal,15010.926,$000
+WLG,FY2022,2022-03-31,Regulatory income,Aircraft and freight,1655.896,$000
+WLG,FY2022,2022-03-31,Regulatory income,Airfield,32531.205,$000
+WLG,FY2022,2022-03-31,Regulatory income,Terminal,17308.396,$000
+WLG,FY2022,2022-03-31,Opex,Aircraft and freight,225.183,$000
+WLG,FY2022,2022-03-31,Opex,Airfield,12541.283,$000
+WLG,FY2022,2022-03-31,Opex,Terminal,9842.886,$000
+WLG,FY2022,2022-03-31,Opex by cost type,Asset maintenance,1510.445,$000
+WLG,FY2022,2022-03-31,Opex by cost type,Asset management and airport operations,16433.748,$000
+WLG,FY2022,2022-03-31,Opex by cost type,Corporate overheads,4665.16,$000
+WLG,FY2022,2022-03-31,Depreciation,Aircraft and freight,716.578,$000
+WLG,FY2022,2022-03-31,Depreciation,Airfield,11213.793,$000
+WLG,FY2022,2022-03-31,Depreciation,Terminal,11047.853,$000
+WLG,FY2022,2022-03-31,Asset base,Aircraft and freight,20188.093,$000
+WLG,FY2022,2022-03-31,Asset base,Airfield,400763.032,$000
+WLG,FY2022,2022-03-31,Asset base,Terminal,183290.457,$000
+WLG,FY2023,2023-03-31,Passengers,Domestic,4689792,passengers
+WLG,FY2023,2023-03-31,Passengers,International,563511,passengers
+WLG,FY2023,2023-03-31,Landings,Domestic 30t and over,10786,landings
+WLG,FY2023,2023-03-31,Landings,Domestic 3t to 30t,22437,landings
+WLG,FY2023,2023-03-31,Landings,International,1920,landings
+WLG,FY2023,2023-03-31,Revenue from charges,Airfield,51729.421,$000
+WLG,FY2023,2023-03-31,Revenue from charges,Terminal,24654,$000
+WLG,FY2023,2023-03-31,Regulatory income,Aircraft and freight,1827.588,$000
+WLG,FY2023,2023-03-31,Regulatory income,Airfield,52029.67,$000
+WLG,FY2023,2023-03-31,Regulatory income,Terminal,27220.976,$000
+WLG,FY2023,2023-03-31,Opex,Aircraft and freight,554.841,$000
+WLG,FY2023,2023-03-31,Opex,Airfield,16032.048,$000
+WLG,FY2023,2023-03-31,Opex,Terminal,12385.428,$000
+WLG,FY2023,2023-03-31,Opex by cost type,Asset maintenance,1695.479,$000
+WLG,FY2023,2023-03-31,Opex by cost type,Asset management and airport operations,21112.406,$000
+WLG,FY2023,2023-03-31,Opex by cost type,Corporate overheads,6164.432,$000
+WLG,FY2023,2023-03-31,Depreciation,Aircraft and freight,860.369,$000
+WLG,FY2023,2023-03-31,Depreciation,Airfield,12021.566,$000
+WLG,FY2023,2023-03-31,Depreciation,Terminal,12827.303,$000
+WLG,FY2023,2023-03-31,Asset base,Aircraft and freight,19652.086,$000
+WLG,FY2023,2023-03-31,Asset base,Airfield,420028.887,$000
+WLG,FY2023,2023-03-31,Asset base,Terminal,200178.967,$000
+WLG,FY2024,2024-03-31,Passengers,Domestic,4708087,passengers
+WLG,FY2024,2024-03-31,Passengers,International,736640,passengers
+WLG,FY2024,2024-03-31,Landings,Domestic 30t and over,11395,landings
+WLG,FY2024,2024-03-31,Landings,Domestic 3t to 30t,20805,landings
+WLG,FY2024,2024-03-31,Landings,International,2616,landings
+WLG,FY2024,2024-03-31,Revenue from charges,Airfield,57466.068,$000
+WLG,FY2024,2024-03-31,Revenue from charges,Terminal,26132.218,$000
+WLG,FY2024,2024-03-31,Regulatory income,Aircraft and freight,4022.588,$000
+WLG,FY2024,2024-03-31,Regulatory income,Airfield,58111.443,$000
+WLG,FY2024,2024-03-31,Regulatory income,Terminal,27601.361,$000
+WLG,FY2024,2024-03-31,Opex,Aircraft and freight,548.095,$000
+WLG,FY2024,2024-03-31,Opex,Airfield,17642.569,$000
+WLG,FY2024,2024-03-31,Opex,Terminal,11875.061,$000
+WLG,FY2024,2024-03-31,Opex by cost type,Asset maintenance,1611.941,$000
+WLG,FY2024,2024-03-31,Opex by cost type,Asset management and airport operations,21807.613,$000
+WLG,FY2024,2024-03-31,Opex by cost type,Corporate overheads,6646.172,$000
+WLG,FY2024,2024-03-31,Depreciation,Aircraft and freight,843.561,$000
+WLG,FY2024,2024-03-31,Depreciation,Airfield,11951.538,$000
+WLG,FY2024,2024-03-31,Depreciation,Terminal,12745.409,$000
+WLG,FY2024,2024-03-31,Asset base,Aircraft and freight,19638.811,$000
+WLG,FY2024,2024-03-31,Asset base,Airfield,445450.897,$000
+WLG,FY2024,2024-03-31,Asset base,Terminal,202565.107,$000
+WLG,FY2025,2025-03-31,Passengers,Domestic,4523026,passengers
+WLG,FY2025,2025-03-31,Passengers,International,790869,passengers
+WLG,FY2025,2025-03-31,Landings,Domestic 30t and over,10184,landings
+WLG,FY2025,2025-03-31,Landings,Domestic 3t to 30t,22717,landings
+WLG,FY2025,2025-03-31,Landings,International,2745,landings
+WLG,FY2025,2025-03-31,Revenue from charges,Airfield,79908.211,$000
+WLG,FY2025,2025-03-31,Revenue from charges,Terminal,37213.764,$000
+WLG,FY2025,2025-03-31,Regulatory income,Aircraft and freight,2582.161,$000
+WLG,FY2025,2025-03-31,Regulatory income,Airfield,83547.559,$000
+WLG,FY2025,2025-03-31,Regulatory income,Terminal,37416.795,$000
+WLG,FY2025,2025-03-31,Opex,Aircraft and freight,264.356,$000
+WLG,FY2025,2025-03-31,Opex,Airfield,19764.23,$000
+WLG,FY2025,2025-03-31,Opex,Terminal,13179.467,$000
+WLG,FY2025,2025-03-31,Opex by cost type,Asset maintenance,1432.593,$000
+WLG,FY2025,2025-03-31,Opex by cost type,Asset management and airport operations,25068.234,$000
+WLG,FY2025,2025-03-31,Opex by cost type,Corporate overheads,6707.225,$000
+WLG,FY2025,2025-03-31,Depreciation,Aircraft and freight,869.64,$000
+WLG,FY2025,2025-03-31,Depreciation,Airfield,10309.281,$000
+WLG,FY2025,2025-03-31,Depreciation,Terminal,11556.975,$000
+WLG,FY2025,2025-03-31,Asset base,Aircraft and freight,20764.972,$000
+WLG,FY2025,2025-03-31,Asset base,Airfield,499057.969,$000
+WLG,FY2025,2025-03-31,Asset base,Terminal,211212.535,$000

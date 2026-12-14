@@ -6,7 +6,8 @@
  */
 import { useMemo, useState } from "react";
 import type { Table } from "../../contracts/table.js";
-import { alternativeRuns, CHART_TITLES, DECISION_NODES, decisionChartData, decisionOptions, DECISIONS, pricedVersions, withRuns, type DecisionId } from "../../graphing/decisions.js";
+import { alternativeRuns, CHART_TITLES, DECISION_NODES, decisionChartData, decisionOptions, DECISIONS, pricedVersions, settingWords, WHAT_IF_SETTINGS, withRuns, type DecisionId } from "../../graphing/decisions.js";
+import type { ChartData } from "../../contracts/chart.js";
 import type { VersionPick } from "../../graphing/views.js";
 import type { RunMixes } from "../useEngine.js";
 import { Chart } from "./Chart.js";
@@ -48,10 +49,10 @@ export function DecisionStep({ id, results, pick, runMixes }: { id: DecisionId; 
         </thead>
         <tbody>
           {options.map((o, i) => (
-            <tr key={o.version}><td>{o.version}{i === 0 ? " (chosen)" : ""}</td><td>{o.setting}</td></tr>
+            <tr key={o.version}><td>{o.version}{i === 0 ? " (chosen)" : ""}</td><td>{settingWords(results["input:parameters"], o.version, id)}</td></tr>
           ))}
           {run.runs && alternatives.map((a) => (
-            <tr key={a.label}><td>{a.label} (only this changed, not saved)</td><td>{a.setting}</td></tr>
+            <tr key={a.label}><td>{options[0]!.version} with only this changed (not saved)</td><td>{a.words}</td></tr>
           ))}
         </tbody>
       </table>
@@ -73,10 +74,35 @@ export function DecisionStep({ id, results, pick, runMixes }: { id: DecisionId; 
         {charts.map(({ c, data, error }) => (
           <div key={c}>
             {error && <div className="issue error">{error}</div>}
-            {data && <Chart data={data} type="line" title={CHART_TITLES[c].title} unit={CHART_TITLES[c].unit} height={300} />}
+            {data && <Chart data={ownColours(data)} type="line" title={CHART_TITLES[c].title} unit={CHART_TITLES[c].unit} height={300} />}
           </div>
         ))}
       </div>
     </section>
+  );
+}
+
+/** Each option in its own colour (UI-NAV-006): the lines are drawn as series, not as one series' versions. */
+export function ownColours(data: ChartData): ChartData {
+  const { versions: _v, domain: _d, ...rest } = data;
+  return { ...rest, series: data.series.map(({ group: _g, version: _x, ...s }) => s) };
+}
+
+/**
+ * The Pricing tab's What-if page (UI-NAV-005): one setting at a time, picked from WACC, price tilt, asset charge
+ * profile, WIP return and revaluation, each drawn as its decision step.
+ */
+export function SettingWhatIf({ results, pick, runMixes }: { results: Readonly<Record<string, Table>>; pick: VersionPick; runMixes?: RunMixes | undefined }) {
+  const [id, setId] = useState<DecisionId>(WHAT_IF_SETTINGS[0]!);
+  return (
+    <>
+      <div className="segmented what-if-settings" role="group" aria-label="Setting">
+        {WHAT_IF_SETTINGS.map((d) => (
+          <button key={d} className={d === id ? "on" : ""} aria-pressed={d === id} onClick={() => setId(d)}>{DECISIONS[d].label}</button>
+        ))}
+      </div>
+      <h3 className="what-if-question">{DECISIONS[id].question}</h3>
+      <DecisionStep key={id} id={id} results={results} pick={pick} runMixes={runMixes} />
+    </>
   );
 }

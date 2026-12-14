@@ -65,7 +65,9 @@ export type ViewName =
   | "disclosure"
   | "waccCalculator"
   | "assumptions"
-  | "pricingPeriods";
+  | "pricingPeriods"
+  | "pricingSettings"
+  | "settingWhatIf";
 
 /** A free chart builder (Explorer) chart, set up from a dataset's default chart. */
 export type PresetName = "passengersByMarket" | "forecastsCompared" | "movementsByAircraft" | "chargeVolumes" | "priceBuildUp" | "priceSmoothing";
@@ -92,7 +94,6 @@ export interface Topic {
 
 const view = (name: ViewName): StepChart => ({ kind: "view", name });
 const preset = (name: PresetName): StepChart => ({ kind: "preset", preset: name });
-const decision = (id: DecisionId): StepChart => ({ kind: "decision", decision: id });
 
 /** Whether a step is a decision step, badged in the step buttons and heading (UI-STORY-009). */
 export function isDecision(step: StoryStep): boolean {
@@ -179,14 +180,10 @@ export const TOPICS: readonly Topic[] = [
     name: "Pricing",
     datasets: ["periods", "input:parameters"],
     steps: [
+      { short: "Settings", question: "What has this pricing set each lever to?", chart: view("pricingSettings") },
       { short: "Pricing periods", question: "What are the pricing periods?", chart: view("pricingPeriods") },
-      { short: "Return allowed", question: "What return is allowed, and what are the other rates?", chart: view("parameters") },
-      { short: "WACC calculator", question: "What WACC do today's interest rates give?", chart: view("waccCalculator") },
-      { short: "WACC", question: "What return should be allowed?", chart: decision("wacc") },
-      { short: "WIP return", question: "Should work in progress earn a return before it is commissioned?", chart: decision("wipReturn") },
-      { short: "Revaluation", question: "Should the asset base be revalued each year?", chart: decision("revaluation") },
-      { short: "Price rises", question: "How much should prices rise each year?", chart: decision("priceRise") },
-      { short: "Tilt", question: "Should prices be tilted, and how?", chart: decision("tilt") },
+      { short: "WACC", question: "What WACC do the scenarios and today's interest rates give?", chart: view("waccCalculator") },
+      { short: "What-if a setting", question: "What if one setting were different?", chart: view("settingWhatIf") },
     ],
   },
   {
@@ -345,7 +342,7 @@ export function stepOf(chart: StepChart): { topic: TopicId; step: number } | nul
 
 /** Where each part of the airline assumptions page links to (UI-ASSUME-001): the step charting it. */
 export const ASSUMPTION_LINKS = {
-  returnLines: view("parameters"),
+  returnLines: view("pricingSettings"),
   assetBase: view("assetClasses"),
   opex: view("opexByDivision"),
   traffic: preset("passengersByMarket"),

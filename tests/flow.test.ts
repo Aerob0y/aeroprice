@@ -115,7 +115,7 @@ describe("the diagram", () => {
     expect(app).not.toContain('tab="overview"');
     // How it works sits at the right of the bar, after the section tabs (UI-HEAD-001).
     expect(app.indexOf('onClick={() => open("flow")}>How it works</button>')).toBeGreaterThan(app.indexOf("</nav>}"));
-    expect(app).toContain("overview|flow|keycharts");
+    expect(app).toContain("overview|flow|chain|keycharts");
     expect(readFileSync("src/app/components/Story.tsx", "utf8")).toContain('props.go("flow")');
   });
 

@@ -53,7 +53,7 @@ describe("Inputs and Outputs groups", () => {
 describe("Pricing tab", () => {
   it("gathers the levers in order, each on no other tab (covers UI-NAV-002)", () => {
     const pricing = topic("pricing");
-    expect(pricing.steps.map((s) => s.short)).toEqual(["Pricing periods", "Return allowed", "WACC calculator", "WACC", "WIP return", "Revaluation", "Price rises", "Tilt"]);
+    expect(pricing.steps.map((s) => s.short)).toEqual(["Settings", "Pricing periods", "WACC", "What-if a setting"]);
     expect(pricing.datasets).toEqual(["periods", "input:parameters"]);
     const key = (s: StoryStep) => JSON.stringify(s.chart);
     const levers = new Set(pricing.steps.map(key));
