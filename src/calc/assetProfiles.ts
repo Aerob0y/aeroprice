@@ -5,7 +5,10 @@
  *   Straight  straight-line depreciation (the default)
  *   Tilted    depreciation grows by g a year: dep = V x t / S, S = ((1+g)^m - 1) / g
  *   Level     level annuity: the capital charge is the same every year
- *   Indexed   indexed annuity: the charge grows by g, or by CPI year by year
+ *   Indexed   indexed annuity: the charge grows by g, or by CPI, units or CPI x units year by year
+ *
+ * `Asset tilt: Revenue | Price | Real price` names the same profiles by what they keep steady per asset
+ * (Level, Indexed by units, Indexed by CPI x units), for existing assets too by default (CALC-TILT-004).
  *
  * For the annuities, with V the value to recover, m the remaining life, r the WACC,
  * the remaining life split into periods of p_k years (this year's p_0, then whole
@@ -31,8 +34,10 @@ export interface ProfileOptions {
   growth: Decimal;
   /** Indexed only: grow the charge by each year's CPI instead of `growth`. */
   indexCpi: boolean;
-  /** Indexed only: grow the charge by CPI and the growth in the volume that pays for the line's pool (CALC-AST-013). */
+  /** Indexed only: grow the charge by the growth in the volume that pays for the line's pool (CALC-AST-014). */
   indexUnits: boolean;
+  /** With indexUnits: grow by CPI too (a steady real price), or by the volume alone (a steady price, CALC-TILT-004). */
+  unitsCpi: boolean;
   /** Apply to existing assets too, over their remaining life (otherwise new capex only). */
   existing: boolean;
   /** Annuities: work the charge out again every year from the value left (true), or fix it in its first year. */
@@ -56,21 +61,32 @@ export function profileOptions(params: Parameters, version: string, allYears: st
   };
   const chosen = PROFILES.filter((p) => flag(`Asset profile: ${p}`, false));
   if (chosen.length > 1) throw new Error(`parameters: ${version} chooses more than one asset profile (${chosen.join(", ")}); set all but one to 0`);
+  // Asset tilt (CALC-TILT-004): a profile named by what it keeps steady, for every asset unless existing assets are set to 0.
+  const tilts = ASSET_TILTS.filter((t) => flag(`Asset tilt: ${t}`, false));
+  if (tilts.length > 1) throw new Error(`parameters: ${version} sets more than one asset tilt (${tilts.join(", ")}); set all but one to 0`);
+  if (tilts.length && chosen.length) throw new Error(`parameters: ${version} sets both Asset tilt: ${tilts[0]} and Asset profile: ${chosen[0]}; use one`);
   const indexCpi = flag("Asset profile index: CPI", false);
-  const indexUnits = flag("Asset profile index: CPI x units", false);
-  if (indexCpi && indexUnits) throw new Error(`parameters: ${version} sets both Asset profile index: CPI and Asset profile index: CPI x units; set one to 0`);
+  const indexUnitsCpi = flag("Asset profile index: CPI x units", false);
+  const indexUnitsOnly = flag("Asset profile index: units", false);
+  const indexes = [indexCpi && "CPI", indexUnitsCpi && "CPI x units", indexUnitsOnly && "units"].filter(Boolean);
+  if (indexes.length > 1) throw new Error(`parameters: ${version} sets more than one of Asset profile index: ${indexes.join(", ")}; set one to 0`);
   const from = get("Asset profile from");
   if (from !== undefined && !from.isInteger()) throw new Error(`parameters: Asset profile from for ${version} must be a financial year such as 2029, got ${from.toString()}`);
+  const tilt = tilts[0];
   return {
-    profile: chosen[0] ?? "Straight",
+    profile: tilt === "Revenue" ? "Level" : tilt ? "Indexed" : chosen[0] ?? "Straight",
     growth: get("Asset profile growth") ?? ZERO,
-    indexCpi,
-    indexUnits,
-    existing: flag("Asset profile existing assets", false),
+    indexCpi: tilt ? false : indexCpi,
+    indexUnits: tilt ? tilt !== "Revenue" : indexUnitsCpi || indexUnitsOnly,
+    unitsCpi: tilt ? tilt === "Real price" : indexUnitsCpi,
+    existing: flag("Asset profile existing assets", tilt !== undefined),
     recut: flag("Asset profile recut", true),
     from: from === undefined ? null : from.toNumber(),
   };
 }
+
+/** What an asset tilt keeps steady for each asset (CALC-TILT-004). */
+export const ASSET_TILTS = ["Revenue", "Price", "Real price"] as const;
 
 /** x^e for e a multiple of 0.25 (whole part by multiplication, the rest by square roots). */
 export function powQuarter(x: Decimal, e: Decimal): Decimal {

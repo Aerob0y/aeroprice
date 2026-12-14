@@ -7,3 +7,5 @@ Major redevelopment,Minimal capex,"Major redevelopment (new terminal in two stag
 Major high growth,Major redevelopment,Major redevelopment with high passenger growth,
 Major negative growth,Major redevelopment,"Major redevelopment with passengers falling for six years, then flat",
 Last plan,Minimal capex,"Previous plan: the forecast behind the last price setting, with faster passenger growth and development projects costed 15% lower",Previous plan
+Tilted overall to real price,Minimal capex,"Parameters that hold the real price steady across every pricing period, with the difference kept in a tilt balance",
+Tilted per asset to real price,Minimal capex,"Parameters that recover each asset by a charge rising with CPI and passengers, so its price per passenger is steady in real terms",
