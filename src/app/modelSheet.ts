@@ -212,12 +212,24 @@ export function rowOpens(row: SheetRow): FlowLink {
   return flowBox(row.box).opens;
 }
 
-/** The parts a row lights, with a charge's own parts for the charge rows (runway and aircraft for a landing charge). */
-export function rowParts(row: SheetRow, basis: string | null): PartId[] {
-  const landing = basis !== null && basis !== "Passengers";
-  if (landing && ["volume", "share", "chargeReq", "price"].includes(row.id)) return ["runway", "aircraft", "helipad"];
-  if (landing && row.id === "revenue") return ["aircraft"];
-  return row.parts;
+/** The parts of the airport one charge pays for: the airfield for a landing charge, the terminal for a passenger charge. */
+export function chargeParts(basis: string, charge: string): PartId[] {
+  if (basis !== "Passengers") return /heli/i.test(charge) ? ["helipad", "aircraft"] : ["runway", "taxiway", "apron", "tower", "aircraft"];
+  const gates: PartId[] = /international/i.test(charge) ? ["international"] : /domestic/i.test(charge) ? ["domestic"] : ["domestic", "international"];
+  return [...gates, "leases", "newTerminal", "passengers"];
+}
+
+/**
+ * The parts a row lights. For one charge, the rows worked out for it (allocation on) light only the parts of the
+ * airport that charge pays for, keeping a row's own parts where it shares none with them (tax on the airport office).
+ */
+export function rowParts(row: SheetRow, basis: string | null, charge: string | null = null): PartId[] {
+  if (basis === null || charge === null || row.pools) return row.parts;
+  const own = chargeParts(basis, charge);
+  if (["volume", "share", "chargeReq", "price", "revenue"].includes(row.id)) return own;
+  if (row.section === "inputs") return row.parts;
+  const both = row.parts.filter((p) => own.includes(p));
+  return both.length ? both : row.parts;
 }
 
 export interface SheetData {
@@ -311,7 +323,10 @@ export function sheetData(results: Results, version: string | null, charge: stri
   const totals: Record<string, Decimal | null> = {};
   for (const r of rows) {
     values[r.id] = years.map((fy) => per[r.id]!(fy));
-    totals[r.id] = r.unit === "money" && r.id !== "open" && r.id !== "close" ? values[r.id]!.reduce<Decimal>((s, x) => s.plus(x ?? 0), new Decimal(0)) : null;
+    // The asset base's "total" is where the period starts and ends: its first opening and its last closing value.
+    totals[r.id] = r.id === "open" ? (values[r.id]![0] ?? null)
+      : r.id === "close" ? (values[r.id]![years.length - 1] ?? null)
+      : r.unit === "money" ? values[r.id]!.reduce<Decimal>((s, x) => s.plus(x ?? 0), new Decimal(0)) : null;
   }
   const conf = results.confirmation?.rows.filter((r) => r.Version === v && r.Period === p && endPoints.has(String(r["End point"])));
   totals.check = conf?.length ? conf.reduce((s, r) => s.plus(dec(r["Revenue recovery residual"])), new Decimal(0)) : null;
@@ -326,4 +341,25 @@ export function showValue(unit: Unit, v: Decimal | null): string {
   if (unit === "rate") return minus(`${v.times(100).toFixed(2)}%`);
   if (unit === "price") return minus(`$${v.toFixed(2)}`);
   return v.abs().gte(1_000_000) ? `${v.div(1_000_000).toFixed(2)}m` : Number(v.toFixed(0)).toLocaleString("en-NZ");
+}
+
+/** A row's unit as the sheet's Unit column shows it: a volume names what it counts. */
+export function unitLabel(row: SheetRow, basis: string | null): string {
+  if (row.unit === "money") return "$m";
+  if (row.unit === "rate") return "%";
+  if (row.unit === "price") return "$";
+  return basis === "MCTOW" ? "tonnes" : basis === "Movements" ? "movements" : "passengers";
+}
+
+/** A year's sum with its numbers, a negative after + or − written as its sign ("12.1 − 1.0", not "12.1 + −1.0"). */
+export function workedSum(row: SheetRow, value: (id: string) => string): string {
+  let out = "";
+  for (const p of formulaParts(row)) {
+    if ("text" in p) { out += p.text; continue; }
+    const v = value(p.ref);
+    if (v.startsWith("−") && /[+−] $/.test(out)) out = out.slice(0, -2) + (out.endsWith("+ ") ? "− " : "+ ") + v.slice(1);
+    else if (v.startsWith("−") && out === "") out = v;
+    else out += v;
+  }
+  return out;
 }

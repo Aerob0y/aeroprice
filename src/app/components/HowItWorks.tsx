@@ -4,11 +4,11 @@
  * airport the row covers, outlines the cells its formula uses in matching colours (as Excel does while a formula is
  * edited) and explains it below the drawing, with a link to its chart.
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Decimal } from "../../calc/decimal.js";
 import type { Table } from "../../contracts/table.js";
 import { BOX_H, BOX_W, connected, flowLayout, flowTab } from "../flow.js";
-import { formulaParts, KIND_NAMES, precedents, rowOpens, rowParts, SECTIONS, sheetData, showValue, type PartId, type SheetData, type SheetRow } from "../modelSheet.js";
+import { formulaParts, KIND_NAMES, precedents, rowOpens, rowParts, SECTIONS, sheetData, showValue, type PartId, type SheetData, type SheetRow, unitLabel, workedSum } from "../modelSheet.js";
 import { AirportMap } from "./AirportMap.js";
 import { GlossaryList } from "./Glossary.js";
 import { opensLabel } from "./FlowGuide.js";
@@ -35,6 +35,7 @@ export function HowItWorks(props: {
   const [col, setCol] = useState(1);
   // The mini graph under the airport: the small chain at the top level, or the picked row's numbers (UI-FLOW-008).
   const [view, setView] = useState<"chain" | "row">("chain");
+  const narrow = useNarrow();
   const data = useMemo(() => sheetData(props.results, props.version, charge, period), [props.results, props.version, charge, period]);
   if (!data) return <div className="how"><h2 className="story-question">How prices are set</h2><p className="hint">This model has no prices yet: load its data to see how they are set.</p></div>;
 
@@ -65,9 +66,9 @@ export function HowItWorks(props: {
   };
   // With a year chosen, a formula of plain arithmetic is shown again with that year's numbers.
   const worked = row.calc && c < totalCol && data.values[row.id]?.[c]
-    ? `${years[c]}: ${formulaParts(row).map((p) => ("ref" in p ? showValue(unitOf(p.ref), value(p.ref, c)) : p.text)).join("")} = ${showValue(row.unit, value(row.id, c))}`
+    ? `${years[c]}: ${workedSum(row, (id) => showValue(unitOf(id), value(id, c)))} = ${showValue(row.unit, value(row.id, c))}`
     : null;
-  const parts = rowParts(row, data.basis);
+  const parts = rowParts(row, data.basis, data.charge);
   const opens = rowOpens(row);
   const pick = (id: string, i?: number) => { setSel(id); setView("row"); if (i !== undefined) setCol(i); };
   // A box of the small chain picks the first row it explains, keeping the chain in view.
@@ -76,9 +77,9 @@ export function HowItWorks(props: {
 
   return (
     <div className="how">
-      {/* The model runs from the top on the right; the steps, pickers, airport, mini graph and caption stack on the left. */}
+      {/* Grid areas (UI-FLOW-007): steps, pickers, explanation and airport in a fixed-width left column; the model from the
+          top beside them, as wide as its numbers; the mini graph under the airport, or in a third column on wide screens. */}
       <div className="how-grid">
-        <div className="how-left">
           <div className="how-step">
             <button onClick={() => step(-1)} aria-label="Previous row">‹ Back</button>
             <select aria-label="Model row" value={row.id} onChange={(e) => { setSel(e.target.value); setView("row"); }}>
@@ -94,6 +95,13 @@ export function HowItWorks(props: {
             </select></label>
             {data.periods.length > 1 && <label>Pricing period<select value={data.period} onChange={(e) => setPeriod(e.target.value)}>{data.periods.map((p) => <option key={p}>{p}</option>)}</select></label>}
           </div>
+          <section className="panel how-caption" aria-live="polite">
+            <h3>{strip(row.label)}</h3>
+            <p>{row.detail}</p>
+            {pre.length > 0 && <p className="muted">Built from {pre.map((id) => strip(rows.find((r) => r.id === id)?.label ?? id)).join(", ")}.</p>}
+            {row.input && <p className="muted">Typed in, from the model's input data.</p>}
+            <button className="how-go" onClick={() => props.go(flowTab(opens))}>Open {opensLabel(opens, props.title)} ›</button>
+          </section>
           <section className="panel how-map">
             <h3>The airport{row.pools && <span className="muted"> coloured by pool</span>}</h3>
             <AirportMap lit={parts} pools={!!row.pools} onPick={(p) => { setSel(PART_ROW[p]); setView("row"); }} />
@@ -103,15 +111,7 @@ export function HowItWorks(props: {
                 : parts.length ? "Outlined parts are the ones this row covers. The drawing is the same for every airport." : "This row covers the whole model, not one place."}
             </p>
           </section>
-          <MiniGraph view={view} setView={setView} row={row} data={data} colour={colour} onBox={pickBox} />
-          <section className="panel how-caption" aria-live="polite">
-            <h3>{strip(row.label)}</h3>
-            <p>{row.detail}</p>
-            {pre.length > 0 && <p className="muted">Built from {pre.map((id) => strip(rows.find((r) => r.id === id)?.label ?? id)).join(", ")}.</p>}
-            {row.input && <p className="muted">Typed in, from the model's input data.</p>}
-            <button className="how-go" onClick={() => props.go(flowTab(opens))}>Open {opensLabel(opens, props.title)} ›</button>
-          </section>
-        </div>
+          <MiniGraph view={view} setView={setView} row={row} data={data} colour={colour} onBox={pickBox} narrow={narrow} />
         <section className="panel how-sheet">
           <h3>The model <span className="muted">{scopeNote}</span></h3>
           <div className="how-fx">
@@ -128,15 +128,15 @@ export function HowItWorks(props: {
           <div className="how-scroll">
             <table className="how-table">
               <thead>
-                <tr><th className="rn" /><th>A</th><th>B</th>{years.map((y, i) => <th key={y}>{column(i)}</th>)}<th>{column(totalCol)}</th></tr>
-                <tr><th className="rn">1</th><th className="lbl">Line</th><th>Unit</th>{years.map((y) => <th key={y}>{y}</th>)}<th>{data.period}</th></tr>
+                <tr><th className="rn" /><th>A</th><th className="u">B</th>{years.map((y, i) => <th key={y}>{column(i)}</th>)}<th>{column(totalCol)}</th></tr>
+                <tr><th className="rn">1</th><th className="lbl">Line</th><th className="u">Unit</th>{years.map((y) => <th key={y}>{y}</th>)}<th>{data.period} total</th></tr>
               </thead>
               <tbody>
                 {sections.map((x, i) => {
                   if (typeof x === "string") return <tr key={`s${i}`} className="sec"><th className="rn">{i + 2}</th><td className="lbl" colSpan={years.length + 3} title="Show the whole chain" onClick={() => setView("chain")}>{x}</td></tr>;
                   const r = x;
                   const cls = [r.input ? "in" : "", r.key ? "key" : "", r.id === row.id ? "sel" : ""].filter(Boolean).join(" ");
-                  const unit = r.unit === "money" ? "$m" : r.unit === "rate" ? "%" : r.unit === "price" ? "$" : "count";
+                  const unit = unitLabel(r, data.basis);
                   return (
                     <tr key={r.id} className={cls}>
                       <th className="rn">{i + 2}</th>
@@ -160,10 +160,14 @@ export function HowItWorks(props: {
               </tbody>
             </table>
           </div>
-          <p className="muted how-note">Tan rows are typed in; the rest are worked out by the model. The last column is the period's total. Pick a number to see its sum.</p>
+          <p className="muted how-note">Tan rows are typed in; the rest are worked out by the model. The last column is the period's total; for the asset base, its value at the start and end of the period. Pick a number to see its sum.</p>
         </section>
       </div>
-      <GlossaryList />
+      {/* Folded on phones, where the list runs a screen long. */}
+      <details className="how-gloss" open={!narrow}>
+        <summary>Words used here</summary>
+        <GlossaryList />
+      </details>
     </div>
   );
 }
@@ -176,9 +180,11 @@ const STACKED: Record<string, string[]> = { req: ["opex", "bbDepreciation", "bbR
  * lines, lit for the picked row; or the picked row by year, the revenue required stacked from its blocks in the
  * formula bar's colours.
  */
-export function MiniGraph(props: { view: "chain" | "row"; setView: (v: "chain" | "row") => void; row: SheetRow; data: SheetData; colour: (id: string) => number; onBox: (box: string) => void }) {
+export function MiniGraph(props: { view: "chain" | "row"; setView: (v: "chain" | "row") => void; row: SheetRow; data: SheetData; colour: (id: string) => number; onBox: (box: string) => void; narrow?: boolean }) {
   const { row, data } = props;
   const hasNumbers = (data.values[row.id] ?? []).some((v) => v !== null);
+  // On a phone the small chain is too small to read, so the row's numbers show instead, and nothing for the check.
+  if (props.narrow) return hasNumbers ? <section className="panel how-mini"><h3>{strip(row.label)} by year</h3><MiniBars row={row} data={data} colour={props.colour} /></section> : null;
   const view = props.view === "row" && hasNumbers ? "row" : "chain";
   return (
     <section className="panel how-mini">
@@ -252,4 +258,19 @@ function twoLines(label: string): string[] {
   const mid = label.length / 2;
   const at = [...label].map((ch, i) => (ch === " " ? i : -1)).filter((i) => i > 0).sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0];
   return at === undefined ? [label] : [label.slice(0, at), label.slice(at + 1)];
+}
+
+/** Whether the screen is phone-sized (600px or less), following changes. */
+function useNarrow(): boolean {
+  const query = "(max-width: 600px)";
+  const get = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(query).matches;
+  const [narrow, setNarrow] = useState(get);
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const m = window.matchMedia(query);
+    const on = () => setNarrow(m.matches);
+    m.addEventListener?.("change", on);
+    return () => m.removeEventListener?.("change", on);
+  }, []);
+  return narrow;
 }
