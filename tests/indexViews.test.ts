@@ -69,7 +69,7 @@ describe("Revaluation, Depreciation, Useful lives and Remaining lives (covers UI
   it("adds four Index tabs on the chart page, each with two steps and charts by asset class, pool and source", async () => {
     const { TAB_GROUPS, topic } = await import("../src/app/story.js");
     const { PAGES } = await import("../src/app/chartPage.js");
-    expect(TAB_GROUPS.find((g) => g.id === "index")!.topics.slice(3)).toEqual(["revaluation", "depreciation", "usefulLives", "remainingLives"]);
+    expect(TAB_GROUPS.find((g) => g.id === "index")!.topics.slice(3, 7)).toEqual(["revaluation", "depreciation", "usefulLives", "remainingLives"]);
     expect(topic("revaluation").datasets).toEqual(["asset_lives"]);
     for (const id of ["revaluation", "depreciation", "usefulLives", "remainingLives"] as const) {
       expect(topic(id).steps.length).toBe(2);

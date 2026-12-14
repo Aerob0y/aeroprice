@@ -281,6 +281,24 @@ function build(cfg) {
     };
   }
 
+  // Wash-ups (CALC-WASHUPS-001): only Ridgeway has the file. Four wash-ups side by side, each version against the
+  // pricing it is compared with: passengers on the period total with a 5% band, airfield volumes shared 50/50 and
+  // capped, capex delivery refunded only, and capex amount by group envelope with a de minimis.
+  if (cfg.pricings) {
+    const W = ["Wash-up", "Applies to", "Input", "Charges", "Capex groups", "Leave out", "Compare by", "Test", "Trigger", "Minimum move", "Smallest", "Washed up", "Share", "Direction", "De minimis", "Cap", "Paid", "Rate", "Note"];
+    write(dir, "washups.csv", W, [
+      ["Passengers beyond 5%", "", "Passengers", "", "", "", "", "Period total", "5%", "", "", "Beyond trigger", "", "Both", "", "", "Over next period", "", "Each passenger charge's period total; only the part beyond a 5% band, both ways, spread over the next period"],
+      ["Airfield volumes shared", "", "Volumes", "Scheduled airfield", "", "", "", "Each year", "Full", "", "", "Whole difference", "50%", "Both", "", "5000", "Each year", "", "Half of every year's difference in landing volumes, settled the year after, at most $5m a period"],
+      ["Capex delivery refund", "", "Capex timing and amount", "", "", "Renewals & Sustaining", "Project", "", "10%", "1", "1000", "", "", "Refunds only", "", "", "Start of next period", "", "Projects late, cheaper or dropped are refunded; overspends are not recovered"],
+      ["Capex envelope by group", "Minimal capex", "Capex amount", "", "", "Renewals & Sustaining", "Group", "", "10%", "", "1000", "", "", "Both", "500", "", "Start of next period", "4%", "Each capex group's total against its priced total, so swaps inside a group net out; nothing under $0.5m a period; carried at 4%"],
+    ]);
+    marking.washups = {
+      dataset: "washups",
+      file: "washups.csv",
+      columns: W.map((name) => ({ name, role: name === "Note" ? "ignore" : name === "Wash-up" ? "dimension" : "attribute", type: "string" })),
+    };
+  }
+
   // marking (same columns as Southlake, plus pricings where made) and settings
   writeFileSync(new URL("marking.json", dir), JSON.stringify(marking, null, 2) + "\n");
   const settings = {

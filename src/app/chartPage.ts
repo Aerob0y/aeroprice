@@ -112,6 +112,16 @@ export const PAGES: Partial<Record<TopicId, PageConfig>> = {
       { id: "lives:remaining:ending", name: "Gross value reaching end of life", question: "How much of the asset base reaches the end of its life each year?", node: "asset_lives", measure: "Gross value ending", series: "Class group", type: "stacked", drill: "Asset classes" },
     ],
   },
+  // Wash-ups (UI-WASHUP-004): its steps, then the washups file's results by charge, project and direction.
+  washups: {
+    generate: [],
+    extra: [
+      { id: "washups:charge", name: "Washed up by charge", question: "Which charges does each year's wash-up fall on?", node: "washups", measure: "Washed up", series: "Charge", type: "stacked" },
+      { id: "washups:project", name: "Capex washed up by project", question: "Which capex projects are washed up?", node: "washups", measure: "Washed up", series: "Project", type: "stacked" },
+      { id: "washups:direction", name: "Refunds and recoveries", question: "How much is refunded to airlines and how much recovered from them?", node: "washups", measure: "Carried to next period", series: "Direction", type: "stacked" },
+      { id: "washups:paid:charge", name: "Payments by charge", question: "Which charges are the payments made on?", node: "washup_payments", measure: "Payment", series: "Charge", type: "stacked" },
+    ],
+  },
   // Opex (UI-PAGE-001): the four pricing-chain steps, then the opex inputs and the opex forecast by their dimensions.
   opex: { generate: [{ node: "input:opex" }, { node: "opex_forecast" }] },
   // Capex (UI-PAGE-005): its steps, then the capital plan by plan (drilling to project) and by asset class.

@@ -7,6 +7,8 @@ import { allocatedId, allocatedNode, allocationNode, ASSET_TOTALS, assetTotalsNo
 import { ASSET_ROLL, INTEREST_RATES, makeAssetRollNode } from "./nodes/assetRoll.js";
 import { assetLivesNode } from "./nodes/assetLives.js";
 import { REVALUATIONS } from "./revaluations.js";
+import { WASHUPS } from "./washups.js";
+import { makeWashupsNode, washupPaymentsNode } from "./nodes/washups.js";
 import { averagePriceNode } from "./nodes/averagePrice.js";
 import { buildingBlocks } from "./nodes/buildingBlocks.js";
 import { cashFiguresNode } from "./nodes/cashFigures.js";
@@ -125,6 +127,8 @@ export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[
       // Residual RAB: one long path over every pricing period and the asset base it leaves.
       nodes.push(residualRabNode);
       if (has(datasets.versions, "Version", "Parent")) nodes.push(comparisonNode, makeWashupNode(past, otherRevenue, interest, escalators, revaluations), makeVolumeWashupNode(past));
+      // Wash-ups from the washups file, side by side, and their payments (CALC-WASHUPS-001).
+      if (has(datasets.versions, "Version", "Parent") && has(datasets[WASHUPS], "Wash-up", "Input")) nodes.push(makeWashupsNode(past, otherRevenue, interest, escalators, revaluations), washupPaymentsNode);
     }
   }
   return nodes;

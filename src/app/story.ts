@@ -25,7 +25,7 @@ export function defaultVersionPick(versions: Table | undefined, shown: string[])
   return { version, baseline: previous && previous !== version ? previous : null };
 }
 
-export type TopicId = "traffic" | "opex" | "capex" | "assets" | "allocation" | "capexAllocation" | "wacc" | "pricingPeriods" | "escalators" | "revaluation" | "depreciation" | "usefulLives" | "remainingLives" | "revenue" | "prices";
+export type TopicId = "traffic" | "opex" | "capex" | "assets" | "allocation" | "capexAllocation" | "wacc" | "pricingPeriods" | "escalators" | "revaluation" | "depreciation" | "usefulLives" | "remainingLives" | "washups" | "revenue" | "prices";
 
 /** A ready-made view from `components/Views.tsx`, drawn by name. */
 export type ViewName =
@@ -73,7 +73,11 @@ export type ViewName =
   | "usefulLifeByClass"
   | "usefulLifeByPool"
   | "remainingLifeByClass"
-  | "remainingLifeByPool";
+  | "remainingLifeByPool"
+  | "washupsByPeriod"
+  | "washupsByYear"
+  | "washupPayments"
+  | "washupPrices";
 
 /** A free chart builder (Explorer) chart, set up from a dataset's default chart. */
 export type PresetName = "passengersByMarket" | "forecastsCompared" | "movementsByAircraft" | "chargeVolumes" | "priceBuildUp" | "priceSmoothing";
@@ -110,7 +114,7 @@ export const TAB_GROUPS: readonly { id: "inputs" | "index" | "outputs"; name: st
   { id: "inputs", name: "Inputs", topics: ["traffic", "opex", "capex", "assets", "allocation", "capexAllocation"] },
   // The indices pricing runs on (UI-INDEX-001): the return, the periods and the escalators, each a tab of its own,
   // then how the asset base is revalued and used up (UI-INDEX-005).
-  { id: "index", name: "Index", topics: ["wacc", "pricingPeriods", "escalators", "revaluation", "depreciation", "usefulLives", "remainingLives"] },
+  { id: "index", name: "Index", topics: ["wacc", "pricingPeriods", "escalators", "revaluation", "depreciation", "usefulLives", "remainingLives", "washups"] },
   { id: "outputs", name: "Outputs", topics: ["revenue", "prices"] },
 ];
 
@@ -255,6 +259,18 @@ export const TOPICS: readonly Topic[] = [
     steps: [
       { short: "Remaining life by class", question: "How much life is left in the assets in service?", chart: view("remainingLifeByClass") },
       { short: "Remaining life by pool", question: "How much life is left in each pool's assets?", chart: view("remainingLifeByPool") },
+    ],
+  },
+  {
+    // Wash-ups (UI-WASHUP-001 to 003): what each wash-up carries to the next period, by year, when paid and its price effect.
+    id: "washups",
+    name: "Wash-ups",
+    datasets: ["washups", "washup_payments", "washup", "volume_washup"],
+    steps: [
+      { short: "Wash-ups by period", question: "What does each wash-up carry to the next pricing period?", chart: view("washupsByPeriod") },
+      { short: "Wash-ups by year", question: "In which years is each wash-up earned?", chart: view("washupsByYear") },
+      { short: "Payments", question: "When is each wash-up paid back or recovered?", chart: view("washupPayments") },
+      { short: "Price change", question: "How much do the wash-ups move each charge's price when they are paid?", chart: view("washupPrices") },
     ],
   },
   {
