@@ -24,6 +24,8 @@ const TITLES: Record<string, string> = {
   timegrid: "Financial years",
   washup: "Capex wash-up",
   volume_washup: "Passenger wash-up",
+  washups: "Wash-ups",
+  washup_payments: "Wash-up payments",
 };
 
 const title = (d: string) => d.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
