@@ -7,6 +7,7 @@
  */
 import { modelNodes, SENT_ON_DEMAND } from "../calc/registry.js";
 import { effectiveScenario, mixState } from "../calc/versions.js";
+import { ESCALATOR_ROWS } from "../graphing/pricingSettings.js";
 import type { MixedRun, RunMix } from "../contracts/run.js";
 import type { ModelState } from "../contracts/state.js";
 import type { Table } from "../contracts/table.js";
@@ -21,7 +22,13 @@ import { decodeSnapshot, type SnapshotEntry } from "../engine/snapshot.js";
 export function pricingOf(model: ModelState): (version: string) => Record<string, string | number> {
   return (version) => {
     try {
-      return Object.fromEntries(Object.entries(effectiveScenario(model, { base: version }).pricing).map(([k, c]) => [k, c.value]));
+      const out: Record<string, string | number> = Object.fromEntries(Object.entries(effectiveScenario(model, { base: version }).pricing).map(([k, c]) => [k, c.value]));
+      // The escalator settings are model-wide (UI-NAV-004).
+      for (const { key } of ESCALATOR_ROWS) {
+        const v = model.settings[key];
+        if (typeof v === "string" || typeof v === "number") out[key] = v;
+      }
+      return out;
     } catch {
       return {};
     }

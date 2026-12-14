@@ -7,7 +7,7 @@ import type { ModelState } from "../../contracts/state.js";
 import { useDemand } from "../demand.js";
 import { WaccCalculator, type UseWacc } from "./WaccCalculator.js";
 import { SettingWhatIf } from "./Decision.js";
-import { settingRows, type PricingAssumptions } from "../../graphing/pricingSettings.js";
+import { escalatorLines, settingRows, type PricingAssumptions } from "../../graphing/pricingSettings.js";
 import { Glossed } from "./Glossary.js";
 import type * as echarts from "echarts";
 import DecimalBase from "decimal.js";
@@ -2095,8 +2095,36 @@ function PricingSettings({ results, pick, pricing }: { results: Results; pick: V
         <p className="hint">{b ? (rows.some((r) => r.differs) ? "Highlighted rows differ between the two versions. " : "The two versions set every lever the same. ") : ""}Try a different setting on the What-if page; work out the WACC on the WACC page.</p>
         <div className="row"><span className="spacer" /><button onClick={csv}>Export CSV</button></div>
       </section>
+      <EscalatorRates table={results.escalator_rates} version={pick.version} />
       {table && <details className="card parameters-fold"><summary>Every parameter, year by year</summary><ParametersView table={table} node="input:parameters" /></details>}
     </>
+  );
+}
+
+/**
+ * UI-ESC-001: every escalator's rate by year for the chosen version, folded under the Settings table, with what each
+ * escalator setting does; blank where a rate cannot be worked out (e.g. past the traffic forecast).
+ */
+function EscalatorRates({ table, version }: { table: Table | undefined; version: string }) {
+  const { years, lines } = useMemo(() => escalatorLines(table, version), [table, version]);
+  if (lines.length === 0) return null;
+  return (
+    <details className="card parameters-fold">
+      <summary>Escalators, year by year</summary>
+      <p className="hint">
+        An escalator grows a forecast each year: Flat, a rate such as 2%, CPI, a traffic measure (narrow it with a value, e.g. "Passengers: International"), or a series from an escalators file; join parts with " x " to compound them. Opex pools take one as their Method in the opex forecast file; Settings can extend traffic and other revenue past their last year to the last financial year, and revalue assets by one where no rate is given.
+      </p>
+      <div className="table-wrap">
+        <table className="numbers">
+          <thead><tr><th>Escalator</th>{years.map((fy) => <th key={fy}>{fy}</th>)}</tr></thead>
+          <tbody>
+            {lines.map((l) => (
+              <tr key={l.escalator}><td>{l.escalator}</td>{l.rates.map((r, i) => <td key={years[i]}>{r}</td>)}</tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
   );
 }
 
