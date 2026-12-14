@@ -12,7 +12,7 @@ import type { Table } from "../src/contracts/table.js";
 import { Engine } from "../src/engine/engine.js";
 import { FLOW_BOXES } from "../src/app/flow.js";
 import { AIRPORT_PARTS, precedents, rowParts, rowsFor, SECTIONS, SHEET_ROWS, sheetData, showValue } from "../src/app/modelSheet.js";
-import { HowItWorks } from "../src/app/components/HowItWorks.js";
+import { HowItWorks, MiniGraph } from "../src/app/components/HowItWorks.js";
 import { airportState } from "./airports.js";
 import { southlakeState } from "./southlake.js";
 
@@ -134,10 +134,43 @@ describe("the How it works page", () => {
     // Every row of the sheet is there, under its section.
     const s = sheetData(results, null, null, null)!;
     for (const r of s.rows) expect(html).toContain(`>${r.label.replace("&", "&amp;")}</td>`);
+    // No heading or introduction; Back and Next sit on the left above the airport, the model starts at the top on the right.
+    expect(html).not.toContain("How prices are set");
+    expect(html.indexOf('class="how-step"')).toBeGreaterThan(html.indexOf('class="how-left"'));
+    expect(html.indexOf('class="how-step"')).toBeLessThan(html.indexOf("airport-map"));
+    expect(html.indexOf("how-sheet")).toBeGreaterThan(html.indexOf("how-caption"));
     // The tab sits at the right of the top bar; the old chain keeps a tab of its own beside it for now.
     const app = readFileSync("src/app/App.tsx", "utf8");
     expect(app).toContain('tab === "flow" && <HowItWorks');
     expect(app).toContain('tab === "chain" && <FlowGuide');
     expect(app.indexOf('open("chain")}>Old chain</button>')).toBeGreaterThan(app.indexOf('open("flow")}>How it works</button>'));
+  });
+});
+
+describe("the mini graph under the airport", () => {
+  it("opens on the chain drawn small, and shows a row by year, the revenue required stacked (covers UI-FLOW-008)", () => {
+    const { results } = models.ridgeway;
+    const html = renderToStaticMarkup(createElement(HowItWorks, { results, version: "", setVersion: () => {}, go: () => {}, title: (n: string) => n }));
+    // It opens on the chain, lit for Return on capital: its box marked, Traffic forecast not lit.
+    expect(html.indexOf("mini-chain")).toBeGreaterThan(html.indexOf("airport-map"));
+    expect(html).toContain('aria-pressed="true">The chain</button>');
+    expect(html).toMatch(/class="box on here" transform/);
+    expect(html).toMatch(/class="box input" transform="translate\(0,34\)"/);
+    expect(html).toContain("<tspan");
+    const data = sheetData(results, null, null, null)!;
+    const row = data.rows.find((r) => r.id === "req")!;
+    const pre = precedents(row);
+    const bars = renderToStaticMarkup(createElement(MiniGraph, { view: "row", setView: () => {}, row, data, colour: (id: string) => pre.indexOf(id) + 1, onBox: () => {} }));
+    expect(bars).toContain("mini-bars");
+    for (let n = 1; n <= 6; n++) expect(bars).toContain(`class="bar pre-${n}"`);
+    for (const v of data.values.req!) expect(bars).toContain(`>${showValue("money", v)}</text>`);
+    for (const fy of data.years) expect(bars).toContain(`>${fy}</text>`);
+    // The check has no yearly numbers, so it keeps the chain.
+    const check = data.rows.find((r) => r.id === "check")!;
+    expect(renderToStaticMarkup(createElement(MiniGraph, { view: "row", setView: () => {}, row: check, data, colour: () => 0, onBox: () => {} }))).toContain("mini-chain");
+    // Picking anything switches to the row; a section heading goes back to the chain.
+    const src = readFileSync("src/app/components/HowItWorks.tsx", "utf8");
+    expect(src.match(/setView\("row"\)/g)!.length).toBeGreaterThanOrEqual(5);
+    expect(src).toContain('title="Show the whole chain" onClick={() => setView("chain")}');
   });
 });
