@@ -71,6 +71,9 @@ export interface PageConfig {
 export const PAGES: Partial<Record<TopicId, PageConfig>> = {
   traffic: { generate: [{ node: "input:traffic" }], skip: ["view:trafficChange"] },
   // Pricing (UI-NAV-002): the levers alone, as its steps; nothing generated.
+  wacc: { generate: [] },
+  pricingPeriods: { generate: [] },
+  escalators: { generate: [] },
   pricing: { generate: [] },
   // Opex (UI-PAGE-001): the four pricing-chain steps, then the opex inputs and the opex forecast by their dimensions.
   opex: { generate: [{ node: "input:opex" }, { node: "opex_forecast" }] },

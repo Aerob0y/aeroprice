@@ -52,7 +52,7 @@ export function stepReasonKinds(topic: string, chart: StepChart): ReasonKind[] {
   if (topic === "opex") return ["opex"];
   if (chart.kind === "decision" && chart.decision === "wacc") return ["wacc"];
   if (chart.kind === "view" && chart.name === "pricingSettings") return ["wacc", "tilt"];
-  if (chart.kind === "view" && (chart.name === "parameters" || chart.name === "waccCalculator")) return ["wacc"];
+  if (chart.kind === "view" && (chart.name === "parameters" || chart.name === "waccCalculator" || chart.name === "waccByYear")) return ["wacc"];
   if (chart.kind === "view" && chart.name === "settingWhatIf") return ["wacc", "tilt"];
   if (chart.kind === "decision" && (chart.decision === "tilt" || chart.decision === "priceRise")) return ["tilt"];
   return [];

@@ -70,7 +70,7 @@ export const FLOW_BOXES: readonly FlowBox[] = [
     detail: "Regulated revenue that is not one of the priced charges. It is netted off, so the charges need to recover less." },
   { id: "allocators", stage: "inputs", row: 5, label: "Allocation rules", sub: "Who uses what", input: true, nodes: ["input:allocators"], opens: { topic: "allocation", step: 2 },
     detail: "How each cost pool's costs and assets are shared between end points: the priced charges, and the airport's own unpriced activities." },
-  { id: "rates", stage: "inputs", row: 6, label: "Rates", sub: "WACC, CPI, tax", input: true, nodes: ["input:parameters", "cpi_index"], opens: { topic: "pricing", step: 1 },
+  { id: "rates", stage: "inputs", row: 6, label: "Rates", sub: "WACC, CPI, tax", input: true, nodes: ["input:parameters", "cpi_index"], opens: { topic: "wacc", step: 2 },
     detail: "The allowed return (WACC), inflation, the tax rate and the other rates the chain uses, by version and year." },
 
   // Volumes and the asset base.
@@ -88,7 +88,7 @@ export const FLOW_BOXES: readonly FlowBox[] = [
     detail: "The priced share of operating costs, recovered year by year." },
   { id: "bb_depreciation", stage: "blocks", row: 2.5, label: "Depreciation", sub: "Less revaluation", nodes: ["building_blocks"], column: "Depreciation", opens: { topic: "capexAllocation", step: 4 },
     detail: "The return of capital: the asset base's depreciation for the year, less its revaluation gain so inflation is not paid for twice." },
-  { id: "bb_return", stage: "blocks", row: 3.5, label: "Return on capital", sub: "WACC × asset base", nodes: ["building_blocks"], column: "Return on capital", opens: { topic: "pricing", step: 3 },
+  { id: "bb_return", stage: "blocks", row: 3.5, label: "Return on capital", sub: "WACC × asset base", nodes: ["building_blocks"], column: "Return on capital", opens: { topic: "wacc", step: 1 },
     detail: "The return on capital: the allowed return (WACC) times the opening value of the priced asset base." },
   { id: "bb_tax", stage: "blocks", row: 4.5, label: "Tax", sub: "On the return earned", nodes: ["building_blocks"], column: "Tax", opens: { topic: "revenue", step: 1 },
     detail: "The tax the airport pays on the return, after tax depreciation and any tax losses carried forward." },

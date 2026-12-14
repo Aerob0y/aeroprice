@@ -58,7 +58,8 @@ describe("one-line answers", () => {
   it("gives no answer for decision steps, calculators, what-ifs or missing results (covers UI-STORY-012)", () => {
     for (const t of TOPICS) for (const s of t.steps) if (s.chart.kind === "decision" || s.chart.kind === "summary") expect(stepAnswer(s.chart, results, base)).toBeNull();
     expect(stepAnswer(step("capex", "What if"), results, base)).toBeNull();
-    for (const name of ["Settings", "WACC", "What-if a setting"]) expect(stepAnswer(step("pricing", name), results, base)).toBeNull();
+    for (const name of ["Settings", "What-if a setting"]) expect(stepAnswer(step("pricing", name), results, base)).toBeNull();
+    expect(stepAnswer(step("wacc", "WACC scenarios"), results, base)).toBeNull();
     expect(stepAnswer(step("traffic", "Passenger forecast"), {}, base)).toBeNull();
     expect(stepAnswer(step("traffic", "Passenger forecast"), results, { version: "Nope", baseline: null })).toBeNull();
   });

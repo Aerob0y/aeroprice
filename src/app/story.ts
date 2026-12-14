@@ -26,7 +26,7 @@ export function defaultVersionPick(versions: Table | undefined, shown: string[])
   return { version, baseline: previous && previous !== version ? previous : null };
 }
 
-export type TopicId = "traffic" | "opex" | "capex" | "assets" | "allocation" | "capexAllocation" | "pricing" | "revenue" | "prices" | "options";
+export type TopicId = "traffic" | "opex" | "capex" | "assets" | "allocation" | "capexAllocation" | "wacc" | "pricingPeriods" | "escalators" | "pricing" | "revenue" | "prices" | "options";
 
 /** A ready-made view from `components/Views.tsx`, drawn by name. */
 export type ViewName =
@@ -69,7 +69,11 @@ export type ViewName =
   | "assumptions"
   | "pricingPeriods"
   | "pricingSettings"
-  | "settingWhatIf";
+  | "settingWhatIf"
+  | "waccByYear"
+  | "periodRevenue"
+  | "escalatorRates"
+  | "escalatorIndex";
 
 /** A free chart builder (Explorer) chart, set up from a dataset's default chart. */
 export type PresetName = "passengersByMarket" | "forecastsCompared" | "movementsByAircraft" | "chargeVolumes" | "priceBuildUp" | "priceSmoothing";
@@ -106,8 +110,10 @@ export function isDecision(step: StoryStep): boolean {
  * How the top bar groups the story tabs (UI-NAV-001): the model's inputs and its outputs each sit under one drop-down,
  * and a tab in no group (Options) keeps its own button after them.
  */
-export const TAB_GROUPS: readonly { id: "inputs" | "outputs"; name: string; topics: readonly TopicId[] }[] = [
+export const TAB_GROUPS: readonly { id: "inputs" | "index" | "outputs"; name: string; topics: readonly TopicId[] }[] = [
   { id: "inputs", name: "Inputs", topics: ["traffic", "opex", "capex", "assets", "allocation", "capexAllocation"] },
+  // The indices pricing runs on (UI-INDEX-001): the return, the periods and the escalators, each a tab of its own.
+  { id: "index", name: "Index", topics: ["wacc", "pricingPeriods", "escalators"] },
   { id: "outputs", name: "Outputs", topics: ["revenue", "prices"] },
 ];
 
@@ -190,14 +196,40 @@ export const TOPICS: readonly Topic[] = [
     ],
   },
   {
-    // The levers (UI-NAV-002): the settings the airport chooses, gathered between the inputs and the results.
+    // The Index drop-down (UI-INDEX-001 to 004): the WACC, the pricing periods and the escalators, each with its charts.
+    id: "wacc",
+    name: "WACC",
+    datasets: ["input:parameters"],
+    steps: [
+      { short: "WACC scenarios", question: "What WACC do the scenarios and today's interest rates give?", chart: view("waccCalculator") },
+      { short: "WACC by year", question: "What return does this pricing allow each year?", chart: view("waccByYear") },
+    ],
+  },
+  {
+    id: "pricingPeriods",
+    name: "Pricing periods",
+    datasets: ["periods"],
+    steps: [
+      { short: "Pricing periods", question: "What are the pricing periods?", chart: view("pricingPeriods") },
+      { short: "Revenue by period", question: "How much revenue does each pricing period recover?", chart: view("periodRevenue") },
+    ],
+  },
+  {
+    id: "escalators",
+    name: "Escalators",
+    datasets: ["escalator_rates"],
+    steps: [
+      { short: "Escalator rates", question: "How fast does each escalator grow each year?", chart: view("escalatorRates") },
+      { short: "Escalator indices", question: "Where does each escalator take a forecast over the years?", chart: view("escalatorIndex") },
+    ],
+  },
+  {
+    // What is left of the levers (UI-NAV-002), kept as "Pricing (old)" until it finds a home.
     id: "pricing",
-    name: "Pricing",
-    datasets: ["periods", "input:parameters", "escalator_rates"],
+    name: "Pricing (old)",
+    datasets: [],
     steps: [
       { short: "Settings", question: "What has this pricing set each lever to?", chart: view("pricingSettings") },
-      { short: "Pricing periods", question: "What are the pricing periods?", chart: view("pricingPeriods") },
-      { short: "WACC", question: "What WACC do the scenarios and today's interest rates give?", chart: view("waccCalculator") },
       { short: "What-if a setting", question: "What if one setting were different?", chart: view("settingWhatIf") },
     ],
   },
