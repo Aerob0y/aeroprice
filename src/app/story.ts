@@ -45,6 +45,7 @@ export type ViewName =
   | "poolSplit"
   | "poolPricedShare"
   | "poolCarries"
+  | "poolCarriesAssets"
   | "aeroShare"
   | "aeroShareAssets"
   | "chargeCosts"
@@ -174,7 +175,7 @@ export const TOPICS: readonly Topic[] = [
       { short: "Aeronautical share", question: "How much of opex is aeronautical?", chart: view("aeroShare") },
       { short: "Pool split", question: "Where does each pool send its costs?", chart: view("poolSplit") },
       { short: "Priced share", question: "Is the aeronautical share changing?", chart: view("poolPricedShare") },
-      { short: "Pool size", question: "How much does each pool carry?", chart: view("poolCarries") },
+      { short: "Pool size", question: "How much opex does each pool carry?", chart: view("poolCarries") },
       { short: "By charge", question: "How much opex does each charge carry?", chart: view("chargeCosts") },
     ],
   },
@@ -185,7 +186,7 @@ export const TOPICS: readonly Topic[] = [
     steps: [
       { short: "Aeronautical share", question: "How much of the asset base is aeronautical?", chart: view("aeroShareAssets") },
       { short: "Pool split", question: "Where does each pool send its costs?", chart: view("poolSplit") },
-      { short: "Pool size", question: "How much does each pool carry?", chart: view("poolCarries") },
+      { short: "Pool size", question: "How much of the asset base does each pool carry?", chart: view("poolCarriesAssets") },
       { short: "By charge", question: "How much of the asset base does each charge carry?", chart: view("assetsByCharge") },
     ],
   },

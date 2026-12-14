@@ -1452,12 +1452,12 @@ function PoolPricedShare({ results, pick }: AllocationProps) {
 }
 
 /** C19: for one year, the opex and closing asset value that flow through each pool. */
-function PoolCarries({ results, pick, fy, years, setFy }: AllocationProps) {
-  const opex = results["allocated:opex"];
+function PoolCarries({ results, pick, fy, years, setFy, only }: AllocationProps & { only?: typeof POOL_OPEX | typeof POOL_ASSETS | undefined }) {
+  const opex = only === POOL_ASSETS ? undefined : results["allocated:opex"];
   // A pool's assets are the same whether summed before or after they are spread to end points (allocation keeps every total).
-  useDemand("asset_roll");
-  const assets = results.asset_roll;
-  const { data, error } = useBuilt(() => (opex || assets ? poolCarriesData(opex, assets, pick.version, fy) : null), [opex, assets, pick.version, fy]);
+  useDemand(only === POOL_OPEX ? null : "asset_roll");
+  const assets = only === POOL_OPEX ? undefined : results.asset_roll;
+  const { data, error } = useBuilt(() => (opex || assets ? poolCarriesData(opex, assets, pick.version, fy, only) : null), [opex, assets, pick.version, fy, only]);
   return (
     <ViewCard
       title="How much each pool carries"
@@ -1465,12 +1465,12 @@ function PoolCarries({ results, pick, fy, years, setFy }: AllocationProps) {
       data={data}
       error={error}
       type="bar"
-      unit={`$000 · ${pick.version} · ${fy} · ${POOL_OPEX.toLowerCase()} and ${POOL_ASSETS.toLowerCase()} booked to each pool`}
+      unit={`$000 · ${pick.version} · ${fy} · ${only ? only.toLowerCase() : `${POOL_OPEX.toLowerCase()} and ${POOL_ASSETS.toLowerCase()}`} booked to each pool`}
       decorate={horizontal}
       fold={false}
       x="Pool"
       height={Math.max(300, 120 + 48 * (data?.categories.length ?? 0))}
-      note="Sorted by opex plus asset value. A pool with no allocator rows keeps its own cost (Southlake: Commercial)."
+      note={`Sorted ${only ? "largest first" : "by opex plus asset value"}. A pool with no allocator rows keeps its own cost (Southlake: Commercial).`}
     />
   );
 }
@@ -1937,12 +1937,12 @@ export function useVersionBar(
 }
 
 /** One allocation view with its own year (the three shared one year on the old Key charts page). */
-function AllocationStep({ results, pick, which }: { results: Results; pick: VersionPick; which: "split" | "share" | "carries" }) {
+function AllocationStep({ results, pick, which, only }: { results: Results; pick: VersionPick; which: "split" | "share" | "carries"; only?: typeof POOL_OPEX | typeof POOL_ASSETS | undefined }) {
   const years = useMemo(() => (results.allocation ? distinctValues(results.allocation, "FY") : []), [results.allocation]);
   const [year, setYear] = useState("");
   const fy = years.includes(year) ? year : (years[0] ?? "");
   const props = { results, pick, fy, years, setFy: setYear };
-  return which === "split" ? <PoolSplit {...props} /> : which === "share" ? <PoolPricedShare {...props} /> : <PoolCarries {...props} />;
+  return which === "split" ? <PoolSplit {...props} /> : which === "share" ? <PoolPricedShare {...props} /> : <PoolCarries {...props} only={only} />;
 }
 
 const LIGHT_WORD: Record<string, string> = { green: "Aligned", amber: "Explain", red: "Differs", grey: "Info" };
@@ -2144,7 +2144,8 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     case "assetRoll": return <AssetRoll {...p} />;
     case "poolSplit": return <AllocationStep {...p} which="split" />;
     case "poolPricedShare": return <AllocationStep {...p} which="share" />;
-    case "poolCarries": return <AllocationStep {...p} which="carries" />;
+    case "poolCarries": return <AllocationStep {...p} which="carries" only={POOL_OPEX} />;
+    case "poolCarriesAssets": return <AllocationStep {...p} which="carries" only={POOL_ASSETS} />;
     case "aeroShare": return <AeroShare {...p} only="Opex" />;
     case "aeroShareAssets": return <AeroShare {...p} only="Asset base" />;
     case "chargeCosts": return <ChargeCosts {...p} measure="Opex" />;

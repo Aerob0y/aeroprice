@@ -76,20 +76,21 @@ export const PAGES: Partial<Record<TopicId, PageConfig>> = {
   opex: { generate: [{ node: "input:opex" }, { node: "opex_forecast" }] },
   // Capex (UI-PAGE-005): its steps, then the capital plan by plan (drilling to project) and by asset class.
   capex: { generate: [{ node: "input:capex" }] },
-    // Allocation is two tabs (UI-PAGE-006). Opex allocation: its steps, opex by end point, then the opex each charge
-  // carries.
+    // Allocation is two tabs (UI-PAGE-006), hand-picked only: generated charts repeated the steps ("by Charge") or the
+  // Compare panel ("by Version"). Opex allocation: its steps, then opex by end point.
   allocation: {
-    generate: [{ node: "charge_costs", facts: ["Opex"] }],
+    generate: [],
     extra: [
       { id: "alloc:opex", name: "Opex by end point", question: "Where does opex end up?", node: "allocated:opex", measure: "Amount", series: "End point", type: "stacked" },
     ],
   },
-  // Capex allocation: its steps, capex by end point, then the asset base each charge carries, and the closing asset
-  // base and depreciation by end point.
+  // Capex allocation: its steps, then capex, the asset base and depreciation by end point.
   capexAllocation: {
-    generate: [{ node: "charge_costs", facts: ["Asset base"] }, { node: "asset_totals", facts: ["Closing", "Depreciation"] }],
+    generate: [],
     extra: [
       { id: "alloc:capex", name: "Capex by end point", question: "Where does capex end up?", node: "allocated:capex", measure: "Amount", series: "End point", type: "stacked" },
+      { id: "alloc:closing", name: "Asset base by end point", question: "Where does the asset base end up at each year end?", node: "asset_totals", measure: "Closing", series: "End point", type: "stacked" },
+      { id: "alloc:depreciation", name: "Depreciation by end point", question: "Where does depreciation end up?", node: "asset_totals", measure: "Depreciation", series: "End point", type: "stacked" },
     ],
   },
   // Asset base (UI-PAGE-002): its steps, the roll-forward by asset class from the asset roll-forward (built when

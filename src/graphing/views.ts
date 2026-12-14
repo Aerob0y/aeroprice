@@ -487,10 +487,11 @@ export const POOL_ASSETS = "Closing asset value";
  * C19: for one version and year, the opex and the closing asset value booked to each pool (opex from the allocated
  * results summed over end points, assets from the asset roll-forward, whose pool totals allocation keeps), pools sorted by the two added together, largest first.
  */
-export function poolCarriesData(opex: Table | undefined, assets: Table | undefined, version: string, fy: string): ChartData {
+export function poolCarriesData(opex: Table | undefined, assets: Table | undefined, version: string, fy: string, only?: typeof POOL_OPEX | typeof POOL_ASSETS | undefined): ChartData {
   const one = (t: Table | undefined, measure: string) =>
     t ? aggregate(t, spec({ title: "How much each pool carries", node: t.name, measure, x: "Pool", series: null, type: "bar", filters: { Version: [version], FY: [fy] } })) : null;
-  const parts = [{ name: POOL_OPEX, data: one(opex, "Amount") }, { name: POOL_ASSETS, data: one(assets, CLOSING) }];
+  // `only` keeps one of the two (Opex allocation shows opex, Capex allocation the asset value).
+  const parts = [{ name: POOL_OPEX, data: only === POOL_ASSETS ? null : one(opex, "Amount") }, { name: POOL_ASSETS, data: only === POOL_OPEX ? null : one(assets, CLOSING) }].filter((p) => !only || p.name === only);
   const at = (d: ChartData | null, c: string) => {
     const i = d ? d.categories.indexOf(c) : -1;
     return i < 0 ? null : (d!.series[0]?.values[i] ?? null);

@@ -20,6 +20,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - [ ] 10. First full run of the four protocols; independent check against the existing engines
 
 ## Done recently
+- 2026-12-14: allocation charts tidied (UI-PAGE-006, GRA-ALLOC-003): Pool size shows opex only on Opex allocation and the closing asset value only on Capex allocation; both tabs list hand-picked charts only (no repeated "by Charge" or "by Version" charts); Capex allocation ends with capex, asset base and depreciation by end point. On-demand views opened straight from their address now load (UI-DEMAND-001).
 - 2026-12-14: stars (Michael's ask): the left panel's Key charts section is now Starred, and each chart in the Charts list has a star that adds it to Starred (and Key charts) as it stands, or takes it off (UI-LAB-007)
 - 2026-12-14: left panel order and names (Michael's ask): Versions, Key charts, Charts, Edit (was Change this chart), Options, Download (was Downloads); only one section open at a time, Charts open at first (UI-LAB-004)
 - 2026-12-14: Allocation split in two (UI-PAGE-006, UI-STORY-010): Inputs now holds Opex allocation (opex share, pool rules, opex by charge and by end point) and Capex allocation (asset base share, pool split and size, asset base by charge, capex by end point, closing asset base and depreciation by end point). The old Allocation address opens Opex allocation; the Depreciation box in How it works opens Capex allocation.
