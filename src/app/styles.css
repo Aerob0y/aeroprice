@@ -61,7 +61,21 @@ details.panel > summary { font-weight: 600; cursor: pointer; margin-bottom: 6px;
 .issue.error { background: #F6E3E1; color: var(--bad); }
 .issue.warning { background: #F3DFC7; color: var(--warn); }
 .issue.ok { background: var(--accent-tint); color: var(--good); }
-.banner { margin: 8px 20px; cursor: pointer; }
+.banner { margin: 8px 20px; cursor: pointer; display: flex; align-items: flex-start; gap: 8px; }
+.banner > span { flex: 1; }
+.banner-close { flex: none; border: none; background: none; padding: 0 4px; color: inherit; font-size: 16px; line-height: 1; }
+/* Warnings flag at the far right of the top bar (UI-WARN-001). */
+.topbar .warn-flag { flex: none; margin-left: 4px; }
+.warn-flag-button { position: relative; width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 1px solid var(--warn); background: #F3DFC7; color: var(--warn); font-weight: 700; font-size: 16px; }
+.warn-flag-button.quiet { border-color: var(--line); background: var(--card); color: var(--quiet); }
+.warn-count { position: absolute; top: -5px; right: -7px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--warn); color: #fff; font-size: 10px; line-height: 16px; }
+.menu-list.warn-list { left: auto; right: 0; width: min(420px, calc(100vw - 24px)); padding: 8px; }
+.warn-head { font-weight: 600; margin: 0 2px 6px; }
+.warn-item { display: flex; align-items: flex-start; gap: 8px; }
+.warn-item > span { flex: 1; }
+.warn-item.closed { padding: 6px 10px; font-size: 13px; color: var(--quiet); }
+.menu-list button.warn-close { flex: none; width: auto; padding: 0 4px; color: inherit; font-size: 16px; line-height: 1.2; }
+.menu-list button.warn-toggle { width: auto; margin: 6px 2px 2px; color: var(--accent); }
 
 .data-tab { display: grid; grid-template-columns: 240px 1fr; gap: 16px; }
 .dataset-list ul { list-style: none; padding: 0; margin: 8px 0; }
@@ -169,6 +183,9 @@ table caption { text-align: left; color: var(--quiet); padding: 4px 8px; caption
   .chart-tools .tool, .chart-tools .pop-wrap { width: 100%; min-height: 40px; }
   .topbar { flex-wrap: wrap; padding: 0 12px; column-gap: 10px; }
   .topbar .undo { margin-left: auto; }
+  .topbar .warn-flag { order: 2; margin-left: auto; }
+  .menu-list.warn-list { position: fixed; top: 52px; left: 8px; right: 8px; width: auto; }
+  .warn-flag-button { width: 36px; height: 36px; }
   .tabs { order: 3; flex: 0 0 calc(100% + 24px); margin: 0 -12px; padding: 0 6px; border-top: 1px solid var(--soft); scrollbar-width: none; }
   .tabs .tab { min-height: 44px; }
   .tabs .tab-group > .menu-button { min-height: 44px; }
