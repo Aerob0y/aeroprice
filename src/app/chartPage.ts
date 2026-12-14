@@ -47,7 +47,13 @@ export interface StepItem extends ChartBase {
   ownCompare: boolean;
 }
 
-export type PageChart = SpecChart | StepItem;
+/** A result shown as a table (checks): the chosen version's rows, and the compared-with version's under Forecast. */
+export interface TableItem extends ChartBase {
+  kind: "table";
+  node: string;
+}
+
+export type PageChart = SpecChart | StepItem | TableItem;
 
 /** What a tab's page lists beyond its story steps (UI-LAB-001). */
 export interface PageConfig {
@@ -55,6 +61,8 @@ export interface PageConfig {
   generate: { node: string; facts?: string[] }[];
   /** Hand-picked charts of the page's own, listed after the story steps. */
   extra?: { id: string; name: string; question: string; node: string; measure: string; series: string | null; type: ChartSpec["type"]; filters?: Record<string, string[]>; /** A hierarchy to drill through, from its top. */ drill?: string }[];
+  /** Results listed as tables (checks), after the charts the page picks. */
+  tables?: { id: string; name: string; question: string; node: string }[];
   /** Story steps left off the page (their job is done by the comparison panel), by step key. */
   skip?: string[];
 }
@@ -84,6 +92,16 @@ export const PAGES: Partial<Record<TopicId, PageConfig>> = {
       { id: "cpi:CPI index", name: "CPI index", question: "How are prices indexed to inflation?", node: "cpi_index", measure: "CPI index", series: null, type: "line" },
     ],
   },
+  // Prices (UI-PAGE-004): mostly calculation results, so mostly hand-picked: its steps (the price build-up and
+  // smoothing are the page's own charts, so Forecast and Difference work on them), the checks as tables, then
+  // revenue by charge generated from the prices table. Prices are rates and never stacked (GRA-017).
+  prices: {
+    generate: [{ node: "prices", facts: ["Revenue"] }],
+    tables: [
+      { id: "table:horizon_checks", name: "Horizon checks", question: "Does anything in the forecast horizon need a look?", node: "horizon_checks" },
+      { id: "table:confirmation", name: "Return confirmation", question: "Does each period's price give back exactly the return allowed?", node: "confirmation" },
+    ],
+  },
 };
 
 export function hasPage(id: TopicId): boolean {
@@ -107,6 +125,8 @@ export function stepKey(chart: StepChart): string {
 
 /** Heading for hand-picked charts in the list. */
 export const SELECTED = "Selected charts";
+/** Heading for tables and checks in the list. */
+export const TABLES = "Tables and checks";
 
 /**
  * The page's charts, in list order (UI-LAB-001): the tab's story steps (hand-picked, a preset that is a generated
@@ -129,6 +149,7 @@ export function pageCharts(id: TopicId, results: Readonly<Record<string, Table>>
   for (const e of config.extra ?? []) {
     out.push({ kind: "spec", id: e.id, name: e.name, question: e.question, group: SELECTED, node: e.node, start: { kind: "fixed", measure: e.measure, series: e.series, type: e.type, ...(e.filters ? { filters: e.filters } : {}), ...(e.drill ? { drill: e.drill } : {}) } });
   }
+  for (const t of config.tables ?? []) out.push({ kind: "table", id: t.id, name: t.name, question: t.question, group: TABLES, node: t.node });
   const several = config.generate.filter((g) => results[g.node]).length > 1;
   for (const g of config.generate) {
     const table = results[g.node];

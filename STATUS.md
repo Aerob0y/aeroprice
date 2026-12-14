@@ -20,6 +20,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - [ ] 10. First full run of the four protocols; independent check against the existing engines
 
 ## Done recently
+- 2026-12-14: Prices on the chart page (#123): its steps (the price build-up and smoothing as the page's own charts, so Forecast and Difference work on them), the horizon checks and return confirmation as tables (compared-with version's rows under Forecast), then revenue by charge; Traffic, Opex, Asset base, Revenue and Prices now all open on the three-panel page (UI-PAGE-004)
 - 2026-12-14: Revenue on the chart page (#122): its steps, then the revenue requirement by end point and the CPI index, then other revenue by group (drilling to line); Forecast and Difference work on the building blocks chart (UI-PAGE-003)
 - 2026-12-14: Asset base on the chart page (#121): its steps, then opening value, depreciation, revaluation and closing value by asset class from the roll-forward (asked for when shown, drilling class group to asset class), then the register's cost and opening book value by class; Forecast and Difference work on the roll-forward charts (UI-PAGE-002)
 - 2026-12-14: Opex on the chart page (#120): the Opex tab opens on the three-panel page with its four steps as hand-picked charts, then Amount by Division (drilling through the cost structure) and by Version for the opex inputs and the opex forecast; Forecast and Difference work on those (UI-PAGE-001)

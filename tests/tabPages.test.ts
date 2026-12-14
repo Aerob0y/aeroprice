@@ -93,3 +93,40 @@ describe("Revenue on the chart page", () => {
     expect(renderPage("revenue", 1, results)).toContain('aria-current="true">Revenue needed</button>');
   });
 });
+
+describe("Prices on the chart page", () => {
+  it("lists its steps, the checks as tables and revenue by charge, with compare on the price path and build-up (covers UI-PAGE-004)", () => {
+    expect(hasPage("prices")).toBe(true);
+    const page = pageCharts("prices", results);
+    const list = names("prices");
+    expect(list.slice(0, 10)).toEqual([
+      "Selected charts: Each charge", "Selected charts: Per passenger", "Selected charts: What's in it", "Selected charts: Smoothing",
+      "Selected charts: Price rises", "Selected charts: Tilt", "Selected charts: Checks", "Selected charts: Disclosure",
+      "Tables and checks: Horizon checks", "Tables and checks: Return confirmation",
+    ]);
+    expect(list.slice(10)).toEqual(["Revenue: Revenue by Charge", "Revenue: Revenue by Version"]);
+    // The price build-up and the price path are the page's own charts, so Forecast and Difference work.
+    for (const id of ["preset:priceBuildUp", "preset:priceSmoothing"]) {
+      const c = page.find((x) => x.id === id) as SpecChart;
+      expect(c.kind).toBe("spec");
+      const { main, fore, diff } = compared(c, { version: "Board", baseline: "Base" });
+      expect(main.series.length).toBeGreaterThan(0);
+      expect(fore.series.length).toBeGreaterThan(0);
+      expect(diff.difference).toEqual({ version: "Board", baseline: "Base" });
+    }
+    // Tables show the chosen version's rows in the middle and the compared-with version's under Forecast.
+    const html = renderPage("prices", 1, results, { version: "Board", baseline: "Base" });
+    expect(html).toContain('aria-current="true">Each charge</button>');
+    expect(html).toContain('<h4 class="lab-group-name">Tables and checks</h4>');
+    expect(chartForStep("prices", 3, page)).toBe("preset:priceBuildUp");
+    const src = readFileSync("src/app/components/ChartPage.tsx", "utf8");
+    expect(src).toContain("<ResultTable table={ctx.results[tableItem.node]} version={ctx.pick.baseline} />");
+    expect(src).toContain("A table of checks has no difference");
+  });
+});
+
+describe("tab pages", () => {
+  it("Traffic, Opex, Asset base, Revenue and Prices open on the chart page; the other tabs keep their story (covers UI-PAGE-001, UI-PAGE-004)", () => {
+    expect((["traffic", "opex", "capex", "assets", "allocation", "revenue", "prices", "options"] as const).filter(hasPage)).toEqual(["traffic", "opex", "assets", "revenue", "prices"]);
+  });
+});
