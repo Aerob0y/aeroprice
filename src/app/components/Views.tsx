@@ -6,7 +6,7 @@
 import type { ModelState } from "../../contracts/state.js";
 import { useDemand } from "../demand.js";
 import { WaccCalculator, type UseWacc } from "./WaccCalculator.js";
-import { escalatorIndexData, assetLivesData, escalatorRateData, periodRevenueData, waccByYearData } from "../../graphing/indexViews.js";
+import { escalatorIndexData, assetLivesData, disposalSaleData, escalatorRateData, periodRevenueData, waccByYearData } from "../../graphing/indexViews.js";
 import { Glossed } from "./Glossary.js";
 import type * as echarts from "echarts";
 import DecimalBase from "decimal.js";
@@ -1781,6 +1781,8 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     case "usefulLifeByPool": { const d = assetLivesData(results.asset_lives, pick.version, "Average useful life", "Pool"); return <ViewCard title={`Average useful life by pool, ${pick.version}`} type="line" unit={d?.unit ?? undefined} data={d} note="Useful lives averaged over each pool's assets still being depreciated, weighted by their gross value in service." />; }
     case "remainingLifeByClass": { const d = assetLivesData(results.asset_lives, pick.version, "Average remaining life", "Class group"); return <ViewCard title={`Average remaining life by class group, ${pick.version}`} type="line" unit={d?.unit ?? undefined} data={d} note="Years of depreciation left at the start of each year, averaged over the assets still being depreciated and weighted by their gross value in service." />; }
     case "remainingLifeByPool": { const d = assetLivesData(results.asset_lives, pick.version, "Average remaining life", "Pool"); return <ViewCard title={`Average remaining life by pool, ${pick.version}`} type="line" unit={d?.unit ?? undefined} data={d} note="Years of depreciation left at the start of each year in each pool, weighted by gross value in service." />; }
+    case "disposalsByClass": { const d = assetLivesData(results.asset_lives, pick.version, "Disposals", "Class group"); return <ViewCard title={`Disposals by class group, ${pick.version}`} type="stacked" unit={d?.unit ?? undefined} data={d} note="The value assets leave the asset base at when sold, scrapped or demolished: their opening value less that year's depreciation, not revalued that year. A disposals input file names what leaves, when, how much of it and for what; the asset register's Disposal date takes all of an asset." />; }
+    case "disposalGain": { const d = disposalSaleData(results.asset_lives, pick.version); return <ViewCard title={`Disposals, sale proceeds and gain or loss, ${pick.version}`} type="bar" unit={d?.unit ?? undefined} data={d} note="Each year with a disposal: the value it left the asset base at, what it sold for, and the difference. A gain or loss is only counted on a sale to another party, not to a related party or another regulated supplier, and not where the disposals file gives no proceeds. Proceeds do not change prices: the asset base falls by the value disposed of." />; }
     case "assumptions": return <Assumptions {...p} go={go} />;
   }
 }
