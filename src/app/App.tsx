@@ -48,6 +48,8 @@ import { MadeOf, VersionsPage } from "./components/Pricings.js";
 import { capexEditLabel } from "../contracts/run.js";
 import type { Table } from "../contracts/table.js";
 import { nodeTitle } from "./names.js";
+import { warningList } from "./warnings.js";
+import { WarningsFlag } from "./components/WarningsFlag.js";
 import { browserStore, canReload, pickWithHandles, recentLabel, recentRecord, reloadFiles, type RecentFiles } from "./recentFile.js";
 
 export const ENGINE_VERSION = "0.3.0";
@@ -82,6 +84,8 @@ export function App() {
   }, [tab, loaded]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Warnings closed on the flag (UI-WARN-001), for this browser session only.
+  const [closedWarnings, setClosedWarnings] = useState<Set<string>>(() => new Set());
   const [dialog, setDialog] = useState<"save" | "open" | "templates" | "excel" | "openShare" | `share:${Audience}` | null>(null);
   const [openFile, setOpenFile] = useState<File | null>(null);
 
@@ -333,12 +337,13 @@ export function App() {
         {/* The box-and-arrow chain keeps a tab of its own for now (UI-FLOW-003), beside How it works. */}
         {loaded && <button className={tab === "chain" ? "tab flow-tab active" : "tab flow-tab"} onClick={() => open("chain")}>Old chain</button>}
         {presenting && <button className="undo" title="Exit presentation (Esc)" onClick={() => present(false)}>Exit</button>}
+        {/* Engine warnings sit in a "!" flag at the far right, each closable (UI-WARN-001), not in banners. */}
+        {loaded && show.warnings && result && <WarningsFlag list={warningList(result.report.warnings, nodeTitle)} closed={closedWarnings} setClosed={setClosedWarnings} />}
       </header>
-      {error && <div className="issue error banner" onClick={() => setError(null)}>{error}</div>}
-      {notice && <div className="issue warning banner" onClick={() => setNotice(null)}>{notice}</div>}
+      {error && <div className="issue error banner" onClick={() => setError(null)}><span>{error}</span><button className="banner-close" title="Close" aria-label="Close">×</button></div>}
+      {notice && <div className="issue warning banner" onClick={() => setNotice(null)}><span>{notice}</span><button className="banner-close" title="Close" aria-label="Close">×</button></div>}
       {loaded && result?.error && <div className="issue error banner">Engine: {result.error}</div>}
       {loaded && result && Object.entries(result.report.errors).map(([n, m]) => <div key={n} className="issue error banner">{nodeTitle(n)}: {m}</div>)}
-      {loaded && show.warnings && result && Object.entries(result.report.warnings ?? {}).flatMap(([n, ws]) => ws.map((w, i) => <div key={`${n}-${i}`} className="issue warning banner">{nodeTitle(n)}: {w}</div>))}
       <main className={story && hasPage(story.topic) ? "lab-main" : undefined}><ChartExportContext.Provider value={chartExport}><DemandContext.Provider value={demand}><ReasonsContext.Provider value={reasonsCtx}>
         {(tab === "start" || (!loaded && tab !== "about")) && <Landing onAction={fileAction} onOpen={(f) => { setOpenFile(f); setDialog("open"); }} onAbout={() => setTab("about")} />}
         {tab === "about" && <About onAction={fileAction} onHome={() => setTab("start")} />}
