@@ -131,6 +131,7 @@ export function applyMarking(raw: readonly (readonly string[])[], marking: Datas
     ...(marking.hierarchies.length ? { hierarchies: marking.hierarchies } : {}),
   });
   for (const h of marking.hierarchies) issues.push(...checkHierarchy(table, h));
+  issues.push(...checkDerived(marking));
   return { table: issues.some((i) => i.level === "error") ? null : table, issues };
 }
 
@@ -140,4 +141,23 @@ export function applyMarking(raw: readonly (readonly string[])[], marking: Datas
  */
 export function versionColumnName(marking: DatasetMarking): string | undefined {
   return marking.columns.find((c) => c.role === "version")?.name ?? marking.columns.find((c) => c.name === VERSION && c.role !== "ignore")?.name;
+}
+
+/**
+ * Problems with a marking's derived facts (INP-DERIVED-001), as warnings: a derived fact that is wrong is left off the
+ * charts but never stops the dataset being used.
+ */
+export function checkDerived(marking: DatasetMarking): Issue[] {
+  const issues: Issue[] = [];
+  const facts = new Set(marking.columns.filter((c) => c.role === "fact").map((c) => c.name));
+  const taken = new Set(marking.columns.map((c) => c.name));
+  for (const d of marking.derived ?? []) {
+    const name = `Derived fact "${d.name}"`;
+    if (taken.has(d.name)) issues.push({ level: "warning", row: 0, column: d.name, message: `${name}: the name is already used` });
+    for (const part of [d.numerator, d.denominator]) {
+      if (!facts.has(part)) issues.push({ level: "warning", row: 0, column: part, message: `${name}: "${part}" is not a fact column` });
+    }
+    taken.add(d.name);
+  }
+  return issues;
 }
