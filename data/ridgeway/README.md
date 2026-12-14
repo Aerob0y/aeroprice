@@ -31,6 +31,14 @@ traffic from `Minimal high growth`) give the same answer as the matching version
 FY2027 and forecast from FY2028 (`opex_forecast.csv`), so it follows each version's passengers; the redevelopment
 adds new cost centres when its buildings open. Two pricing periods: PSE4 FY2028-FY2032 and PSE5 FY2033-FY2037.
 
+## Pricings
+
+`pricings.csv` (CALC-PRICING-001) says which opex, capex, traffic and parameters version each pricing uses, so the
+model is priced by its pricings rather than by every version. The six versions above are pricings of the same name
+(with the same results), plus `Major on last plan traffic` (an option mixing the redevelopment with the last plan's
+passenger forecast) and `Last plan`, set on 2022-12-01 as a past pricing. `Minimal capex` is the base case, compared
+with `Last plan`. Data menu > Pricings and versions shows the grid; the chart pages' left panel lets you swap any input.
+
 ## How the files are made
 
 `node scripts/make-demos.mjs` writes both airports from a seeded random stream, so the files are the same on every

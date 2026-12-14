@@ -16,7 +16,7 @@ export type FileAction =
   | { kind: "excel" }
   | { kind: "share"; audience: Audience }
   | { kind: "openShare" }
-  | { kind: "go"; tab: "data" | "settings" | "audit" };
+  | { kind: "go"; tab: "data" | "versions" | "settings" | "audit" };
 
 export interface FileMenuItem {
   label: string;
@@ -28,7 +28,7 @@ export interface FileMenuItem {
 
 /**
  * The Data menu on the top bar (UI-004), in the order shown: the file choices (with the Excel export, UI-XLSX-001), the share files (UI-SHARE-001), the
- * demonstration models, templates, then the Input data, Settings and Audit pages. Save, making a share file and the
+ * demonstration models, templates, then the Input data, Pricings and versions, Settings and Audit pages. Save, making a share file and the
  * pages need a model; opening a share file does not.
  */
 export function dataMenuItems(modelLoaded: boolean, readOnly = false): FileMenuItem[] {
@@ -46,6 +46,8 @@ export function dataMenuItems(modelLoaded: boolean, readOnly = false): FileMenuI
     ...BUNDLED_AIRPORTS.map((a): FileMenuItem => ({ label: `Demo: ${a.name.replace(/ \(.*\)$/, "")}`, action: { kind: "demo", id: a.id }, group: "demo" })),
     { label: "Download templates…", action: { kind: "templates" }, group: "help" },
     { label: "Input data", action: { kind: "go", tab: "data" }, group: "go", disabled: !editable },
+    // Pricings and the input versions they use (UI-PRICING-003); a reviewer may look at it too.
+    { label: "Pricings and versions", action: { kind: "go", tab: "versions" }, group: "go", disabled: !modelLoaded },
     { label: "Settings", action: { kind: "go", tab: "settings" }, group: "go", disabled: !editable },
     { label: "Audit", action: { kind: "go", tab: "audit" }, group: "go", disabled: !editable },
   ];

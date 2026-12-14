@@ -53,6 +53,7 @@ const V = {
   majHigh: "Major high growth",
   majNeg: "Major negative growth",
   last: "Last plan",
+  mixed: "Major on last plan traffic",
 };
 const GROWTH = {
   slow: [0.025, 0.022, 0.02, 0.02, 0.018, 0.018, 0.016, 0.016, 0.015, 0.015, 0.015],
@@ -240,8 +241,30 @@ function build(cfg) {
   // Chart style (GRA-STYLE-001): the same ratios and house colours as Southlake, as a starting point to edit.
   writeFileSync(new URL("chart_style.csv", dir), readFileSync(new URL("southlake/chart_style.csv", ROOT), "utf8"));
 
-  // marking (same columns as Southlake) and settings
-  writeFileSync(new URL("marking.json", dir), readFileSync(new URL("southlake/marking.json", ROOT), "utf8"));
+  // Pricings (CALC-PRICING-001): which opex, capex, traffic and parameters version each pricing uses. Only Ridgeway has
+  // the file, so Port Calder shows a model priced by its versions as they are.
+  const marking = JSON.parse(readFileSync(new URL("southlake/marking.json", ROOT), "utf8"));
+  if (cfg.pricings) {
+    const P = ["Pricing", "Status", "Set on", "Compare with", "Description", "Other inputs", "Opex", "Capex", "Traffic", "Parameters"];
+    write(dir, "pricings.csv", P, [
+      [V.minimal, "Base case", "", V.last, "Current base: minimal capital plan, slow passenger growth", V.minimal, V.minimal, V.minimal, V.minimal, V.minimal],
+      [V.minHigh, "Option", "", V.minimal, "Minimal capital plan, high passenger growth", V.minimal, V.minimal, V.minimal, V.minHigh, V.minimal],
+      [V.minNeg, "Option", "", V.minimal, "Minimal capital plan, passengers falling then flat", V.minimal, V.minimal, V.minimal, V.minNeg, V.minimal],
+      [V.major, "Option", "", V.minimal, "Major redevelopment, slow passenger growth", V.major, V.major, V.major, V.minimal, V.minimal],
+      [V.majHigh, "Option", "", V.major, "Major redevelopment, high passenger growth", V.major, V.major, V.major, V.minHigh, V.minimal],
+      [V.majNeg, "Option", "", V.major, "Major redevelopment, passengers falling then flat", V.major, V.major, V.major, V.minNeg, V.minimal],
+      [V.mixed, "Option", "", V.major, "Major redevelopment priced on the last plan's passenger forecast", V.major, V.major, V.major, V.last, V.minimal],
+      [V.last, "Set", "2022-12-01", "", "Prices set for PSE3, on the last plan's capex and traffic", V.minimal, V.minimal, V.last, V.last, V.minimal],
+    ]);
+    marking.pricings = {
+      dataset: "pricings",
+      file: "pricings.csv",
+      columns: P.map((name) => ({ name, role: name === "Pricing" ? "dimension" : name === "Description" ? "ignore" : "attribute", type: "string" })),
+    };
+  }
+
+  // marking (same columns as Southlake, plus pricings where made) and settings
+  writeFileSync(new URL("marking.json", dir), JSON.stringify(marking, null, 2) + "\n");
   const settings = {
     firstFY: FIRST, lastFY: LAST, yearEndMonth: 6,
     trafficVersion: V.minimal, opexVersion: V.minimal, capexVersion: V.minimal, allocatorVersion: V.minimal, parameterVersion: V.minimal,
@@ -283,7 +306,7 @@ const classes = (big) => [
 // ---------------------------------------------------------------------------------------------------------------
 // Ridgeway Alpine: a tourist airport in a mountain basin.
 const ridgeway = {
-  id: "ridgeway", prefix: "RA", seed: 20261211, disposals: 8, wacc: "0.0735",
+  id: "ridgeway", prefix: "RA", seed: 20261211, disposals: 8, wacc: "0.0735", pricings: true,
   majorSummary: "new terminal in two stages, apron and taxiway, evening lighting",
   plans: { renewals: "Renewals & Sustaining", dev: "Aero Development Plan", commercial: "Non-Aeronautical", major: "Redevelopment Programme" },
   groupNo: { Airfield: 1, Terminal: 2, Landside: 3, Corporate: 4, Commercial: 5 },

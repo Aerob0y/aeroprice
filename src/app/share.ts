@@ -8,7 +8,9 @@ import type { Cell, Table } from "../contracts/table.js";
 import type { Audience, SharePayload } from "../storage/share.js";
 import type { Question } from "../contracts/questions.js";
 import { ASSUMPTION_TABLES } from "../graphing/assumptions.js";
-import type { AppState } from "../state/app.js";
+import { toModelState, type AppState } from "../state/app.js";
+import { PRICINGS } from "../calc/pricings.js";
+import { pricingsOf } from "./pricings.js";
 import { versionColumnName } from "../inputs/marking.js";
 import { versionChain } from "../calc/versions.js";
 import { nodeTitle } from "./names.js";
@@ -111,12 +113,26 @@ export function sharePreview(payload: SharePayload): SharePreview {
 /**
  * The model a reviewer file carries (STO-REV-001): the chosen versions and the versions they inherit from, every
  * other version's rows taken out of every versioned dataset (rows with no version, shared by all, stay); their saved
- * scenarios; the chosen Key charts; settings as they are. No edit log and no signing key.
+ * scenarios; the chosen Key charts; settings as they are. No edit log and no signing key. With pricings, the chosen
+ * pricings and the input versions they use.
  */
 export function reviewerModel(state: AppState, versionsTable: Table | undefined, versions: string[], charts: ChartSpec[], name = state.name): AppState {
-  const keep = new Set(versions.flatMap((v) => (versionsTable ? versionChain(versionsTable, v) : [v])));
+  // With pricings (CALC-PRICING-002) the chosen versions are pricings: the file keeps those pricings and every input
+  // version they use, with the versions those inherit from.
+  const raw = state.sources[PRICINGS] ? toModelState(state).raw : null;
+  const pricings = raw ? pricingsOf(raw)?.filter((p) => versions.includes(p.name)) ?? null : null;
+  const used = pricings ? [...new Set(pricings.flatMap((p) => [p.other, ...Object.values(p.from)].filter((v): v is string => v !== null)))] : versions;
+  const table = pricings ? raw!.datasets.versions : versionsTable;
+  const keep = new Set(used.flatMap((v) => (table ? versionChain(table, v) : [v])));
   const sources: AppState["sources"] = {};
   for (const [dataset, src] of Object.entries(state.sources)) {
+    if (dataset === PRICINGS && pricings) {
+      const header = (src.raw[0] ?? []).map((h) => h.trim());
+      const [at, cw] = [header.indexOf("Pricing"), header.indexOf("Compare with")];
+      const rows = src.raw.slice(1).filter((r) => versions.includes((r[at] ?? "").trim())).map((r) => (cw >= 0 && !versions.includes((r[cw] ?? "").trim()) ? r.map((c, i) => (i === cw ? "" : c)) : r));
+      sources[dataset] = { ...src, raw: [src.raw[0] ?? [], ...rows] };
+      continue;
+    }
     const name = versionColumnName(src.marking);
     const col = name === undefined ? -1 : (src.raw[0] ?? []).findIndex((h) => h.trim() === name);
     const rows = col < 0 ? src.raw.slice(1) : src.raw.slice(1).filter((r) => {

@@ -31,6 +31,7 @@ import { capexEditLabel, type CapexEdit } from "../../contracts/run.js";
 import { checksFor, checksSummary, settingFieldId, type CheckLink } from "../checks.js";
 import { airlineChanges, airlinePaidSpec, airlineYears } from "../../graphing/airlines.js";
 import { SCHEDULES, scheduleCsv, scheduleFor, type ScheduleId } from "../schedules.js";
+import { pricingGroups, type PickGroup } from "../pricings.js";
 import { comparedVersions, comparisonYears, requirementBridgeData, sideBySide, TOTAL_REVENUE } from "../../graphing/scenarios.js";
 
 type Results = Readonly<Record<string, Table>>;
@@ -204,13 +205,16 @@ function Numbers({ data }: { data: ChartData }) {
   );
 }
 
-export function Pick(props: { label: string; value: string; options: string[]; onChange: (v: string) => void; none?: string }) {
+export function Pick(props: { label: string; value: string; options: string[]; onChange: (v: string) => void; none?: string; groups?: PickGroup[] | null }) {
+  const groups = props.groups?.map((g) => ({ ...g, options: g.options.filter((o) => props.options.includes(o)) })).filter((g) => g.options.length);
   return (
     <label>
       {props.label}
       <select value={props.value} onChange={(e) => props.onChange(e.target.value)}>
         {props.none !== undefined && <option value="">{props.none}</option>}
-        {props.options.map((o) => <option key={o} value={o}>{o}</option>)}
+        {groups
+          ? groups.map((g) => <optgroup key={g.label} label={g.label}>{g.options.map((o) => <option key={o} value={o}>{o}</option>)}</optgroup>)
+          : props.options.map((o) => <option key={o} value={o}>{o}</option>)}
       </select>
     </label>
   );
@@ -1892,6 +1896,8 @@ export function useVersionBar(results: Results, versionsTable?: Table, modelKey 
     return t ? distinctValues(t, "Version") : [];
   }, [results]);
   const start = useMemo(() => defaultVersionPick(versionsTable, versions), [versionsTable, versions]);
+  // Pricings are grouped as the base case, options and past pricings (UI-PRICING-001).
+  const groups = useMemo(() => pricingGroups(versionsTable, versions), [versionsTable, versions]);
   // The reader's own choice, kept for the model it was made in; null for "None" as the compared-with version.
   const [choice, setChoice] = useState<{ key: string; version?: string; baseline?: string | null }>({ key: modelKey });
   const own = choice.key === modelKey ? choice : { key: modelKey };
@@ -1900,8 +1906,8 @@ export function useVersionBar(results: Results, versionsTable?: Table, modelKey 
   const pick = useMemo<VersionPick>(() => ({ version: v, baseline: b && b !== v ? b : null }), [v, b]);
   const bar = (
     <div className="controls version-bar">
-      <Pick label="Version" value={v} options={versions} onChange={(x) => setChoice({ ...own, key: modelKey, version: x })} />
-      <Pick label="Compared with" value={pick.baseline ?? ""} options={versions.filter((x) => x !== v)} onChange={(x) => setChoice({ ...own, key: modelKey, baseline: x || null })} none="None" />
+      <Pick label={groups ? "Pricing" : "Version"} value={v} options={versions} groups={groups} onChange={(x) => setChoice({ ...own, key: modelKey, version: x })} />
+      <Pick label="Compared with" value={pick.baseline ?? ""} options={versions.filter((x) => x !== v)} groups={groups} onChange={(x) => setChoice({ ...own, key: modelKey, baseline: x || null })} none="None" />
     </div>
   );
   // Set both at once, as when a saved view is opened (UI-LAB-005).

@@ -40,13 +40,17 @@ import { DemandContext, demandable, isOnDemand, slowestSteps } from "./demand.js
 import { pricingOf } from "./engineHost.js";
 import { saveWhatIfEdits } from "./capexWhatIf.js";
 import { waccEdits } from "./wacc.js";
+import { inputVersionOf } from "../calc/pricings.js";
+import { madeOf, makeBaseEdits, pricingsOf, renameEdits, startPricingsSource, swapEdits } from "./pricings.js";
+import { MadeOf, VersionsPage } from "./components/Pricings.js";
 import { capexEditLabel } from "../contracts/run.js";
+import type { Table } from "../contracts/table.js";
 import { nodeTitle } from "./names.js";
 import { browserStore, canReload, pickWithHandles, recentLabel, recentRecord, reloadFiles, type RecentFiles } from "./recentFile.js";
 
 export const ENGINE_VERSION = "0.3.0";
 
-type Tab = "start" | "about" | "data" | "overview" | "flow" | `st:${string}` | `ds:${string}` | "keycharts" | "whatif" | "settings" | "audit";
+type Tab = "start" | "about" | "data" | "versions" | "overview" | "flow" | `st:${string}` | `ds:${string}` | "keycharts" | "whatif" | "settings" | "audit";
 
 export function App() {
   // The page address holds the tab and the chart shown on it (GRA-OPT-003), so a link or a reload opens it as it was.
@@ -80,7 +84,10 @@ export function App() {
   const [openFile, setOpenFile] = useState<File | null>(null);
 
   // Keyed on what the model is built from, so keeping a signing key (STO-SIGNKEY-001) does not recalculate.
-  const { model, status } = useMemo(() => toModelState(state), [state.sources, state.settings, state.scenarios]);
+  const { model, raw, status } = useMemo(() => toModelState(state), [state.sources, state.settings, state.scenarios]);
+  // Pricings (CALC-PRICING-001): what each pricing is made of, and the pricings file's error, if any.
+  const pricingList = useMemo(() => pricingsOf(raw), [raw]);
+  const pricingsError = status.pricings?.issues.find((i) => i.level === "error")?.message ?? null;
   const yearEndMonth = Number(state.settings.yearEndMonth) || undefined;
   const sourceNote = `aeroprice, ${state.name}, engine ${ENGINE_VERSION}`;
   // Ratios and colours for every chart from the optional chart_style input file (GRA-STYLE-001 to 004).
@@ -98,6 +105,18 @@ export function App() {
       setHistory((h) => [...h.slice(-49), applyEdit(h[h.length - 1]!, e, new Date().toISOString())]);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+  // Several edits as one undo step.
+  const applyAll = (edits: readonly Edit[]): string | null => {
+    if (readOnly) return READ_ONLY;
+    try {
+      const at = new Date().toISOString();
+      const next = edits.reduce((s, e) => applyEdit(s, e, at), state);
+      setHistory((h) => [...h.slice(-49), next]);
+      return null;
+    } catch (err) {
+      return err instanceof Error ? err.message : String(err);
     }
   };
   // The what-if sandbox (UI-SANDBOX-001): kept in memory across tabs, never in the model; a new model starts it afresh.
@@ -173,6 +192,42 @@ export function App() {
   };
   const openTopic = (id: TopicId) => open(lastTab[id] ?? storyTab(id, 1));
   const { pick, bar, setPick } = useVersionBar(results, model.datasets.versions, state.name);
+  // What the chosen pricing is made of, under the picker on the chart pages (UI-PRICING-002).
+  const shownPricing = pricingList?.find((p) => p.name === pick.version) ?? null;
+  const madeOfPanel = shownPricing ? (
+    <MadeOf
+      pricing={shownPricing}
+      lines={madeOf(raw, shownPricing.name)}
+      editable={!readOnly && !presenting}
+      onSwap={(column, version) => {
+        try {
+          const { edits, show: next } = swapEdits(state, shownPricing.name, column, version);
+          const err = applyAll(edits);
+          if (err) setError(err);
+          else {
+            setPick({ version: next, baseline: next === shownPricing.name ? pick.baseline : shownPricing.name });
+            if (next !== shownPricing.name) setNotice(`Made a new option, "${next}", from ${shownPricing.name}. Rename it under the picker.`);
+          }
+        } catch (err) {
+          setError(err instanceof Error ? err.message : String(err));
+        }
+      }}
+      onRename={(name) => {
+        try {
+          const err = applyAll(renameEdits(state, shownPricing.name, name));
+          if (!err) setPick({ version: name.trim(), baseline: pick.baseline });
+          return err;
+        } catch (err) {
+          return err instanceof Error ? err.message : String(err);
+        }
+      }}
+      onMakeBase={() => {
+        const err = applyAll(makeBaseEdits(state, shownPricing.name, new Date().toISOString().slice(0, 10)));
+        if (err) setError(err);
+      }}
+      openVersions={() => open("versions")}
+    />
+  ) : null;
   const pricing = useMemo(() => pricingOf(model), [model]);
   // Reasons on judgement settings (UI-REASON-001), kept in the save file, shown by story steps and the Checks step.
   const reasonsCtx = useMemo(() => ({ reasons: state.reasons ?? {}, set: (key: string, text: string) => apply({ kind: "setReason", key, text }), allocators: model.datasets.allocators, editable: !presenting && !readOnly }), [presenting, readOnly, state.reasons, model.datasets.allocators]);
@@ -187,7 +242,7 @@ export function App() {
       if (readOnly) return READ_ONLY;
       try {
         const description = `Capex what-if on ${base}: ${edits.map((e) => capexEditLabel(e)).join("; ")}`;
-        const steps = saveWhatIfEdits(state, model, base, edits, name, description);
+        const steps = saveWhatIfEdits(state, pricingList ? raw : model, base, edits, name, description, pricingList);
         const at = new Date().toISOString();
         const next = steps.reduce((s, e) => applyEdit(s, e, at), state);
         setHistory((h) => [...h.slice(-49), next]);
@@ -201,7 +256,9 @@ export function App() {
     onUseWacc: (version, fys, inputs, wacc, basis) => {
       if (readOnly) return READ_ONLY;
       try {
-        const steps = waccEdits(state, version, fys, inputs, wacc, basis, yearEndMonth ?? 6);
+        // With pricings, the WACC goes into the parameters version the pricing uses (CALC-PRICING-002).
+        const p = pricingList?.find((x) => x.name === version);
+        const steps = waccEdits(state, p ? (inputVersionOf(p, "parameters") ?? version) : version, fys, inputs, wacc, basis, yearEndMonth ?? 6);
         const at = new Date().toISOString();
         const next = steps.reduce((s, e) => applyEdit(s, e, at), state);
         setHistory((h) => [...h.slice(-49), next]);
@@ -245,7 +302,7 @@ export function App() {
         {presenting
           ? <button className="brand brand-airport" title="How it works" onClick={() => open(openingTab("open"))}>{state.branding?.logo && <img src={state.branding.logo} alt="" />}{presentedName(state.branding, state.name)}</button>
           : <button className="brand" title="Home" onClick={() => setTab("start")}>aeroprice</button>}
-        {show.dataMenu && showsDataMenu(tab === "start" || tab === "about" || !loaded) && <DataMenu loaded={loaded} readOnly={!!readOnly} active={tab === "data" || tab === "settings" || tab === "audit"} onAction={fileAction} />}
+        {show.dataMenu && showsDataMenu(tab === "start" || tab === "about" || !loaded) && <DataMenu loaded={loaded} readOnly={!!readOnly} active={tab === "data" || tab === "versions" || tab === "settings" || tab === "audit"} onAction={fileAction} />}
         {loaded && <nav className="tabs" aria-label="Sections" ref={tabsRef}>
           {/* Overview is parked for now (UI-NAV-001): its page still opens from an address, but has no tab. */}
           <TabButton tab="flow" cur={tab} set={open}>How it works</TabButton>
@@ -284,7 +341,7 @@ export function App() {
         {tab === "flow" && <FlowGuide go={(t) => open(t as Tab)} title={nodeTitle} has={(n) => n in results} />}
         {tab === "overview" && <OverviewPage ctx={ctx} go={(t) => open(t as Tab)} bar={bar} />}
         {/* Tabs with a chart page open on it, at the step's chart (UI-LAB-001); the others keep the guided story. */}
-        {story && hasPage(story.topic) && <ChartPage key={story.topic} topic={story.topic} step={story.step} ctx={ctx} bar={bar} setPick={setPick} keyCharts={{ list: state.charts, apply, editable: !readOnly && !presenting }} datasets={show.explore ? datasets[story.topic] : []} go={(t) => open(t as Tab)} otherTab={otherTab} setOtherTab={setOtherTab} />}
+        {story && hasPage(story.topic) && <ChartPage key={story.topic} topic={story.topic} step={story.step} ctx={ctx} bar={bar} madeOf={madeOfPanel} setPick={setPick} keyCharts={{ list: state.charts, apply, editable: !readOnly && !presenting }} datasets={show.explore ? datasets[story.topic] : []} go={(t) => open(t as Tab)} otherTab={otherTab} setOtherTab={setOtherTab} />}
         {story && !hasPage(story.topic) && <StoryPage key={tab} topic={story.topic} step={story.step} ctx={ctx} go={(t) => open(t as Tab)} nav={stepRow(story.topic, "guided")} />}
         {tab.startsWith("ds:") && stepRow(topicOf(tab.slice(3)), "explore")}
         {tab.startsWith("ds:") && (() => {
@@ -311,6 +368,23 @@ export function App() {
           />
         )}
         {tab === "whatif" && <Sandbox model={model} pick={pick} bar={bar} results={results} runMixes={runMixes} draft={sandbox} setDraft={setSandbox} />}
+        {tab === "versions" && (
+          <VersionsPage
+            raw={raw}
+            pricings={pricingList}
+            error={pricingsError}
+            editable={!readOnly && !presenting}
+            onShow={(p) => { setPick({ version: p, baseline: pick.baseline === p ? null : pick.baseline }); setNotice(`Showing ${p}.`); }}
+            onStart={() => {
+              try {
+                const priced = model.datasets.versions ? distinctPriced(results) : [];
+                return applyAll([{ kind: "addSource", dataset: "pricings", source: startPricingsSource(raw, priced) }]);
+              } catch (err) {
+                return err instanceof Error ? err.message : String(err);
+              }
+            }}
+          />
+        )}
         {tab === "settings" && !readOnly && <BrandingPanel key={state.name} branding={state.branding} modelName={state.name} apply={apply} onPresent={() => present(true)} />}
         {tab === "settings" && !readOnly && <SettingsTab state={state} apply={apply} />}
         {tab === "audit" && !readOnly && <AuditTab state={state} result={result} />}
@@ -809,4 +883,10 @@ function SaveDialog(props: { state: AppState; onClose: () => void }) {
       </div>
     </div>
   );
+}
+
+/** The versions priced in a run (those with prices), for starting a pricings file (UI-PRICING-004). */
+function distinctPriced(results: Record<string, Table>): string[] {
+  const t = results.prices;
+  return t ? [...new Set(t.rows.map((r) => String(r.Version)))] : [];
 }

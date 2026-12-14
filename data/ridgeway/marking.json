@@ -577,5 +577,61 @@
         "type": "string"
       }
     ]
+  },
+  "pricings": {
+    "dataset": "pricings",
+    "file": "pricings.csv",
+    "columns": [
+      {
+        "name": "Pricing",
+        "role": "dimension",
+        "type": "string"
+      },
+      {
+        "name": "Status",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Set on",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Compare with",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Description",
+        "role": "ignore",
+        "type": "string"
+      },
+      {
+        "name": "Other inputs",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Opex",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Capex",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Traffic",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Parameters",
+        "role": "attribute",
+        "type": "string"
+      }
+    ]
   }
 }

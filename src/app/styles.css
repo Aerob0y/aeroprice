@@ -498,3 +498,26 @@ button.reason-chip { cursor: pointer; }
 .period-band { padding: 8px 10px; border-radius: 6px; font-size: 13px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; overflow: hidden; }
 .period-band span { color: var(--ink-2); }
 .period-band.band-0 { background: #dcefe6; } .period-band.band-1 { background: #dfe7f5; } .period-band.band-2 { background: #f4ead8; } .period-band.band-3 { background: #ece0f0; }
+
+/* Pricings (UI-PRICING-002, UI-PRICING-003) */
+.made-of { border-left: 3px solid var(--accent-tint); padding: 4px 0 6px 8px; margin: 2px 0 10px; font-size: 13px; }
+.made-of-head { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.made-of ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.made-of li { display: grid; grid-template-columns: 84px 1fr; align-items: center; gap: 6px; }
+.made-of li select { width: 100%; min-width: 0; }
+.made-of-input { color: var(--quiet); }
+.made-of-name { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 6px 0; }
+.made-of-name input { flex: 1 1 120px; min-width: 0; }
+.made-of .hint { margin: 4px 0; }
+.badge[class*="status-"] { padding: 1px 7px; border-radius: 10px; }
+.badge.status-base { background: var(--tab-on); color: var(--ink); }
+.badge.status-option { background: var(--soft); color: var(--ink-2); }
+.badge.status-set { background: var(--tan); color: var(--warn); }
+.versions-page .pricings-grid td, .versions-page .pricings-grid th { text-align: left; white-space: nowrap; }
+.versions-page .pricings-grid tr.base th, .versions-page .pricings-grid tr.base td { font-weight: 600; }
+.versions-page .pricings-grid td.differs { background: #FFF3D6; }
+.versions-page .input-versions { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.versions-page .input-version-card { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; background: var(--card); }
+.versions-page .input-version-card h4 { margin: 0 0 6px; }
+.versions-page .input-version-card ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 13px; }
+.versions-page .used-by { color: var(--accent); }

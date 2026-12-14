@@ -1,0 +1,181 @@
+/**
+ * Pricings (CALC-PRICING-*): a pricing is a recipe that names, for each input, the input version it uses, so opex,
+ * capex, traffic and parameter versions can be mixed and matched. The optional `pricings` dataset holds one row per
+ * pricing: its name, status, the date it was set, the pricing it is compared with, a description, the version every
+ * input not named comes from ("Other inputs"), then one column per input (Opex, Capex, Traffic, Parameters, ...).
+ *
+ * `applyPricings` turns a model with pricings into an ordinary model whose versions are the pricings: each versioned
+ * dataset holds, for each pricing, the rows of the input version the pricing names, resolved with inheritance and
+ * tagged with the pricing's name. A model without a `pricings` dataset is returned unchanged. A pricing is only a
+ * recipe: it is not locked, so editing an input version changes every pricing that uses it.
+ */
+import { Scenario } from "../contracts/scenario.js";
+import type { ModelState } from "../contracts/state.js";
+import type { Table } from "../contracts/table.js";
+import { resolveVersion, VERSION_COLUMN, versionChain } from "./versions.js";
+
+export const PRICINGS = "pricings";
+export const PRICING_STATUSES = ["Base case", "Option", "Set"] as const;
+export type PricingStatus = (typeof PRICING_STATUSES)[number];
+
+/** Columns of the pricings dataset that are not inputs. */
+export const PRICING_META = ["Pricing", "Status", "Set on", "Compare with", "Description", "Notes", "Other inputs"] as const;
+
+export interface Pricing {
+  name: string;
+  status: PricingStatus;
+  /** When the pricing was set, as written (e.g. 2024-07-01); null when not given. */
+  setOn: string | null;
+  compareWith: string | null;
+  description: string | null;
+  /** The version every input not named in `from` comes from; null when not given. */
+  other: string | null;
+  /** Dataset name to the input version named for it. */
+  from: Record<string, string>;
+}
+
+/** The dataset a pricings column names: lower case, spaces as underscores ("Other revenue" is other_revenue). */
+export const datasetOfColumn = (column: string) => column.trim().toLowerCase().replace(/\s+/g, "_");
+
+const text = (v: unknown) => (v === null || v === undefined || String(v).trim() === "" ? null : String(v).trim());
+
+/** The versioned datasets of a model (every dataset with a Version column, but the versions list). */
+export function versionedDatasets(datasets: Readonly<Record<string, Table>>): string[] {
+  return Object.keys(datasets)
+    .filter((d) => d !== "versions" && d !== PRICINGS && datasets[d]!.columns.some((c) => c.name === VERSION_COLUMN))
+    .sort();
+}
+
+/**
+ * The pricings of a model, in file order, checked (CALC-PRICING-001): every pricing named once, a known status, at
+ * most one base case, a known Compare with, and every column either a known one or a versioned dataset. Null without
+ * a pricings dataset.
+ */
+export function readPricings(state: ModelState): Pricing[] | null {
+  const t = state.datasets[PRICINGS];
+  if (!t) return null;
+  if (!t.columns.some((c) => c.name === "Pricing")) throw new Error("pricings: there is no Pricing column");
+  const versioned = new Set(versionedDatasets(state.datasets));
+  const inputs: string[] = [];
+  for (const c of t.columns) {
+    if ((PRICING_META as readonly string[]).includes(c.name)) continue;
+    const d = datasetOfColumn(c.name);
+    if (!versioned.has(d)) throw new Error(`pricings: column "${c.name}" is not an input with versions`);
+    inputs.push(c.name);
+  }
+  const out: Pricing[] = [];
+  for (const r of t.rows) {
+    const name = text(r.Pricing);
+    if (name === null) throw new Error("pricings: a row has no Pricing name");
+    if (out.some((p) => p.name === name)) throw new Error(`pricings: "${name}" is listed twice`);
+    const status = text(r.Status) ?? "Option";
+    if (!(PRICING_STATUSES as readonly string[]).includes(status)) throw new Error(`pricings: "${name}" has status "${status}"; use Base case, Option or Set`);
+    const from: Record<string, string> = {};
+    for (const c of inputs) {
+      const v = text(r[c]);
+      if (v !== null) from[datasetOfColumn(c)] = v;
+    }
+    out.push({ name, status: status as PricingStatus, setOn: text(r["Set on"]), compareWith: text(r["Compare with"]), description: text(r.Description), other: text(r["Other inputs"]), from });
+  }
+  if (out.filter((p) => p.status === "Base case").length > 1) throw new Error("pricings: more than one pricing is the Base case");
+  for (const p of out) {
+    if (p.compareWith !== null && !out.some((q) => q.name === p.compareWith)) throw new Error(`pricings: "${p.name}" is compared with "${p.compareWith}", which is not a pricing`);
+    if (p.compareWith === p.name) throw new Error(`pricings: "${p.name}" is compared with itself`);
+  }
+  return out;
+}
+
+/** The input version a pricing uses for a dataset: its own column, else Other inputs; null when it names none. */
+export function inputVersionOf(p: Pricing, dataset: string): string | null {
+  return p.from[dataset] ?? p.other;
+}
+
+/** The most recently set pricing (by Set on, then the last listed), or null when none is set. */
+export function latestSet(pricings: readonly Pricing[]): Pricing | null {
+  let best: Pricing | null = null;
+  for (const p of pricings) {
+    if (p.status !== "Set") continue;
+    if (!best || (p.setOn ?? "") >= (best.setOn ?? "")) best = p;
+  }
+  return best;
+}
+
+const PRICING_KEYS = ["cashFlowTiming", "priceEscalation", "pricingPeriods", "revenueDaysBeforeYearEnd", "expenditureDaysBeforeYearEnd"] as const;
+
+/**
+ * The model priced by its pricings (CALC-PRICING-002 to 004). Each versioned dataset holds, per pricing, the rows of
+ * the version the pricing names for it, resolved with inheritance and tagged with the pricing's name. The versions
+ * list holds the pricings with no parent, their Compare with, Status, Set on, Description and a Role ("Base case" for
+ * the base case, "Previous plan" for the latest set pricing). Saved pricing settings follow the parameters version
+ * (through its parents); the legacy traffic selector names the base case when it names no pricing.
+ */
+export function applyPricings(state: ModelState): ModelState {
+  const pricings = readPricings(state);
+  if (!pricings) return state;
+  if (!pricings.length) throw new Error("pricings: the file lists no pricing");
+  const versions = state.datasets.versions;
+  if (!versions) throw new Error("pricings: a versions list is needed for the input versions");
+  for (const p of pricings) {
+    for (const v of [p.other, ...Object.values(p.from)]) if (v !== null) versionChain(versions, v);
+  }
+  const datasets: Record<string, Table> = {};
+  for (const name of Object.keys(state.datasets).sort()) {
+    const t = state.datasets[name]!;
+    if (name === "versions" || name === PRICINGS || !t.columns.some((c) => c.name === VERSION_COLUMN)) {
+      datasets[name] = t;
+      continue;
+    }
+    const rows: Table["rows"] = [];
+    for (const p of pricings) {
+      const v = inputVersionOf(p, name);
+      if (v === null) throw new Error(`pricings: "${p.name}" names no version for ${name} and has no Other inputs`);
+      for (const r of resolveVersion(t, versions, v).rows) rows.push({ ...Object.fromEntries(t.columns.map((c) => [c.name, r[c.name] ?? null])), [VERSION_COLUMN]: p.name });
+    }
+    datasets[name] = { ...t, rows };
+  }
+  const previous = latestSet(pricings);
+  const s = { name: "", role: "attribute" as const, type: "string" as const };
+  datasets.versions = {
+    name: "versions",
+    columns: [
+      { name: VERSION_COLUMN, role: "dimension", type: "string" },
+      { name: "Parent", role: "dimension", type: "string" },
+      { ...s, name: "Compare with" },
+      { ...s, name: "Role" },
+      { ...s, name: "Status" },
+      { ...s, name: "Set on" },
+      { ...s, name: "Description" },
+    ],
+    rows: pricings.map((p) => ({
+      [VERSION_COLUMN]: p.name,
+      Parent: null,
+      "Compare with": p.compareWith,
+      Role: p.status === "Base case" ? "Base case" : p === previous ? "Previous plan" : null,
+      Status: p.status,
+      "Set on": p.setOn,
+      Description: p.description,
+    })),
+  };
+  // Saved pricing settings (CALC-VER-008) follow each pricing's parameters version, through its parents.
+  const scenarios: Record<string, Scenario> = {};
+  for (const [v, sc] of Object.entries(state.scenarios ?? {})) {
+    versionChain(versions, v);
+    Scenario.parse(sc);
+  }
+  for (const p of pricings) {
+    const from = inputVersionOf(p, "parameters");
+    if (from === null) continue;
+    const pricing: Scenario["pricing"] = {};
+    for (const v of versionChain(versions, from)) {
+      for (const key of PRICING_KEYS) {
+        const value = state.scenarios?.[v]?.pricing[key];
+        if (value !== undefined) (pricing as Record<string, unknown>)[key] = value;
+      }
+    }
+    if (Object.keys(pricing).length) scenarios[p.name] = { pricing };
+  }
+  const settings = { ...state.settings };
+  const base = pricings.find((p) => p.status === "Base case") ?? pricings[0]!;
+  if (settings.trafficVersion !== undefined && !pricings.some((p) => p.name === settings.trafficVersion)) settings.trafficVersion = base.name;
+  return { datasets, settings, ...(Object.keys(scenarios).length ? { scenarios } : {}) };
+}

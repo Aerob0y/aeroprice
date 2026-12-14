@@ -44,10 +44,21 @@ export const COMPARISON_MEASURES = [
   { measure: "Revenue requirement", from: BUILDING_BLOCKS, item: "End point", unit: "$000" },
 ] as const;
 
-/** For each priced version, its base: the nearest priced ancestor in `versions`. */
+/**
+ * For each priced version, its base: the nearest priced ancestor in `versions`; or, when the versions list has a
+ * "Compare with" column (a model priced by pricings, CALC-PRICING-005), the pricing named there when it is priced.
+ */
 export function comparisonBases(versions: Table, priced: readonly string[]): [string, string][] {
   const set = new Set(priced);
   const pairs: [string, string][] = [];
+  if (versions.columns.some((c) => c.name === "Compare with")) {
+    const to = new Map(versions.rows.map((r) => [String(r.Version), r["Compare with"] === null || r["Compare with"] === undefined ? null : String(r["Compare with"])]));
+    for (const v of [...priced].sort()) {
+      const base = to.get(v) ?? null;
+      if (base !== null && base !== v && set.has(base)) pairs.push([v, base]);
+    }
+    return pairs;
+  }
   for (const v of [...priced].sort()) {
     const ancestors = versionChain(versions, v).slice(0, -1).reverse();
     const base = ancestors.find((a) => set.has(a));
@@ -134,7 +145,7 @@ export function compareVersions(prices: Table, blocks: Table, pairs: readonly (r
 
 export const comparisonNode: CalcNode = {
   id: COMPARISON,
-  version: 3,
+  version: 4,
   reads: { datasets: ["versions"], settings: [], nodes: [PRICES, BUILDING_BLOCKS] },
   run({ datasets, nodes }) {
     const prices = nodes[PRICES]!;
