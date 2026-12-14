@@ -43,7 +43,7 @@ h2 { font-size: 16px; margin: 0 0 8px; }
 .tab-row.sub .tab { padding: 7px 10px; font-size: 13px; }
 .tab { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 10px 12px; color: var(--ink-2); white-space: nowrap; }
 .tab.active { border-bottom-color: var(--accent); color: var(--ink); font-weight: 600; }
-main { padding: 16px 20px; max-width: 1400px; }
+main { padding: 16px 20px; max-width: 1400px; margin: 0 auto; }
 .panel { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin-bottom: 12px; }
 details.panel > summary { font-weight: 600; cursor: pointer; margin-bottom: 6px; }
 
@@ -297,12 +297,6 @@ button.brand { border: none; background: none; padding: 0; font-size: 16px; }
 .chart-picker .caret { margin-left: auto; color: var(--quiet); }
 .story-question { font-size: 17px; margin: 8px 0 10px; }
 .story-answer { margin: -4px 0 10px; font-size: 15px; color: var(--ink); }
-.chain-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; padding: 4px 16px; background: var(--accent-tint); border-bottom: 1px solid var(--line); font-size: 13px; }
-.chain-strip .chain-head { color: var(--quiet); }
-.chain-strip .chain-item { display: inline-flex; align-items: center; gap: 14px; }
-.chain-strip .chain-arrow { color: var(--quiet); }
-.chain-strip .chain-label { color: var(--quiet); }
-.chain-strip button.link { color: var(--ink); text-decoration: none; }
 .story-actions { display: flex; gap: 12px; margin-bottom: 6px; }
 .story-next { display: flex; align-items: center; margin: 16px 0 8px; }
 .overview-card { margin: 18px 0 28px; }
@@ -316,7 +310,7 @@ button.brand { border: none; background: none; padding: 0; font-size: 16px; }
 }
 
 /* How prices are set (UI-FLOW-003): the chain as a diagram on wide screens, as a list on phones. */
-.flow-guide { max-width: 1280px; }
+.flow-guide { max-width: 1280px; margin: 0 auto; }
 .flow-diagram { padding: 14px 14px 10px; }
 .flow-diagram svg { width: 100%; height: auto; display: block; font-family: Inter, Arial, sans-serif; }
 .flow-stage { font-family: var(--title-font); font-weight: 600; font-size: 12px; fill: var(--ink); }
@@ -369,16 +363,11 @@ button.brand { border: none; background: none; padding: 0; font-size: 16px; }
 .ctrl-input { width: 130px; text-align: right; font-variant-numeric: tabular-nums; }
 .ctrl-ok { color: var(--good); font-weight: 600; }
 .ctrl-bad { color: var(--bad); font-weight: 600; }
-/* Questions on a chart (UI-QLOG-001) */
-.questions { margin: 12px 0; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; background: var(--card); }
-.questions summary { cursor: pointer; font-weight: 600; }
+/* The question log in the share viewer (UI-SHARE-005) */
 .q-list { padding-left: 20px; }
 .q-list li { margin: 8px 0; }
 .q-list p { margin: 2px 0; white-space: pre-wrap; }
 .q-answer { margin-left: 12px; padding-left: 8px; border-left: 2px solid var(--line); }
-.q-form textarea { width: 100%; box-sizing: border-box; font: inherit; }
-.q-form .row { gap: 8px; align-items: center; }
-.q-answer button.link { margin-right: 12px; }
 /* Airline assumptions page (UI-ASSUME-001) */
 .assume-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-top: 8px; }
 .assume-card h3 { margin: 0; font-size: 15px; }

@@ -1,7 +1,6 @@
 /**
- * One-line answers and the chain strip (UI-STORY-012, UI-CHAIN-001): a plain sentence under each story question, drawn
- * from the results (growth a year, the largest project), and the asset base, revenue required and price per passenger
- * for the chosen version's first pricing period, shown under the tab row as the pricing explainer repeats on each slide.
+ * One-line answers (UI-STORY-012): a plain sentence under each story question, drawn from the results (growth a year,
+ * the largest project).
  * Pure: sums and ratios of result tables in Decimal, formatted without the browser's locale.
  */
 import type { Table } from "../contracts/table.js";
@@ -121,62 +120,6 @@ function versusSentence(t: Table | undefined, pick: VersionPick, measure: string
   const more = diff.isPos() ? "more" : "less";
   const size = fmt ? fmt(diff.abs()) : y.isZero() ? null : percent(diff.abs().div(y));
   return size ? `${pick.version} has ${size} ${more} ${noun} than ${pick.baseline} ${span}.` : null;
-}
-
-/** The first pricing period of a version in `average_price`, with its years in order. */
-function firstPeriod(results: Results, version: string): { period: string; fys: string[] } | null {
-  const rows = rowsOf(results.average_price, version).filter((r) => r.Period !== null && r.Period !== undefined);
-  if (!rows.length) return null;
-  const sorted = [...rows].sort((a, b) => naturalSort(String(a.FY), String(b.FY)));
-  const period = String(sorted[0]!.Period);
-  return { period, fys: [...new Set(sorted.filter((r) => String(r.Period) === period).map((r) => String(r.FY)))] };
-}
-
-/** The chain strip's figures (UI-CHAIN-001) for a version's first pricing period; null without prices. */
-export interface ChainFigures {
-  version: string;
-  period: string;
-  from: string;
-  to: string;
-  /** Priced asset base at the period start, $000. */
-  assetBase: Decimal;
-  /** Revenue required over the period from the priced end points, $000. */
-  revenue: Decimal;
-  /** Revenue over passengers across the period, $ per passenger. */
-  perPassenger: Decimal;
-}
-
-export function chainFigures(results: Results, version: string): ChainFigures | null {
-  const p = firstPeriod(results, version);
-  if (!p) return null;
-  const priced = new Set(pricedEndPoints(results.prices));
-  const inPeriod = (r: Row) => p.fys.includes(String(r.FY)) && priced.has(String(r["End point"] ?? ""));
-  const blocks = rowsOf(results.building_blocks, version, inPeriod);
-  const assetBase = total(blocks.filter((r) => String(r.FY) === p.fys[0]), "Opening asset value");
-  const revenue = total(blocks, "Revenue requirement");
-  const avg = rowsOf(results.average_price, version, (r) => String(r.Period) === p.period);
-  const pax = total(avg, "Passengers");
-  const perPassenger = pax.isZero() ? new Decimal(0) : total(avg, "Revenue").times(1000).div(pax);
-  return { version, period: p.period, from: p.fys[0]!, to: p.fys.at(-1)!, assetBase, revenue, perPassenger };
-}
-
-/** The strip's three figures as text, in chain order, with the story step each opens. */
-export function chainStrip(f: ChainFigures): { label: string; value: string; tab: string }[] {
-  return [
-    { label: "Asset base", value: money000(f.assetBase), tab: "st:assets:2" },
-    { label: "Revenue required", value: money000(f.revenue), tab: "st:revenue:1" },
-    { label: "Per passenger", value: dollars(f.perPassenger), tab: "st:prices:2" },
-  ];
-}
-
-/** The strip shows on the model's chart pages (Overview, How it works, story steps, Explore, Key charts, What-if), not on the landing, About, Data, Settings or Audit pages. */
-export function showsChainStrip(tab: string): boolean {
-  return ["overview", "flow", "keycharts", "whatif"].includes(tab) || tab.startsWith("st:") || tab.startsWith("ds:");
-}
-
-/** The strip's heading: "Base · PSE4, FY2028 to FY2032". */
-export function chainHeading(f: ChainFigures): string {
-  return f.from === f.to ? `${f.version} · ${f.period}, ${f.from}` : `${f.version} · ${f.period}, ${f.from} to ${f.to}`;
 }
 
 /** The priced asset base from the start of its first year to the end of its last. */
