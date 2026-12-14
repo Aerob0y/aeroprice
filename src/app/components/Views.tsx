@@ -8,6 +8,7 @@ import { useDemand } from "../demand.js";
 import { WaccCalculator, type UseWacc } from "./WaccCalculator.js";
 import { SettingWhatIf } from "./Decision.js";
 import { escalatorLines, settingRows, type PricingAssumptions } from "../../graphing/pricingSettings.js";
+import { escalatorIndexData, escalatorRateData, periodRevenueData, waccByYearData } from "../../graphing/indexViews.js";
 import { Glossed } from "./Glossary.js";
 import type * as echarts from "echarts";
 import DecimalBase from "decimal.js";
@@ -1452,12 +1453,12 @@ function PoolPricedShare({ results, pick }: AllocationProps) {
 }
 
 /** C19: for one year, the opex and closing asset value that flow through each pool. */
-function PoolCarries({ results, pick, fy, years, setFy }: AllocationProps) {
-  const opex = results["allocated:opex"];
+function PoolCarries({ results, pick, fy, years, setFy, only }: AllocationProps & { only?: typeof POOL_OPEX | typeof POOL_ASSETS | undefined }) {
+  const opex = only === POOL_ASSETS ? undefined : results["allocated:opex"];
   // A pool's assets are the same whether summed before or after they are spread to end points (allocation keeps every total).
-  useDemand("asset_roll");
-  const assets = results.asset_roll;
-  const { data, error } = useBuilt(() => (opex || assets ? poolCarriesData(opex, assets, pick.version, fy) : null), [opex, assets, pick.version, fy]);
+  useDemand(only === POOL_OPEX ? null : "asset_roll");
+  const assets = only === POOL_OPEX ? undefined : results.asset_roll;
+  const { data, error } = useBuilt(() => (opex || assets ? poolCarriesData(opex, assets, pick.version, fy, only) : null), [opex, assets, pick.version, fy, only]);
   return (
     <ViewCard
       title="How much each pool carries"
@@ -1465,12 +1466,12 @@ function PoolCarries({ results, pick, fy, years, setFy }: AllocationProps) {
       data={data}
       error={error}
       type="bar"
-      unit={`$000 · ${pick.version} · ${fy} · ${POOL_OPEX.toLowerCase()} and ${POOL_ASSETS.toLowerCase()} booked to each pool`}
+      unit={`$000 · ${pick.version} · ${fy} · ${only ? only.toLowerCase() : `${POOL_OPEX.toLowerCase()} and ${POOL_ASSETS.toLowerCase()}`} booked to each pool`}
       decorate={horizontal}
       fold={false}
       x="Pool"
       height={Math.max(300, 120 + 48 * (data?.categories.length ?? 0))}
-      note="Sorted by opex plus asset value. A pool with no allocator rows keeps its own cost (Southlake: Commercial)."
+      note={`Sorted ${only ? "largest first" : "by opex plus asset value"}. A pool with no allocator rows keeps its own cost (Southlake: Commercial).`}
     />
   );
 }
@@ -1937,12 +1938,12 @@ export function useVersionBar(
 }
 
 /** One allocation view with its own year (the three shared one year on the old Key charts page). */
-function AllocationStep({ results, pick, which }: { results: Results; pick: VersionPick; which: "split" | "share" | "carries" }) {
+function AllocationStep({ results, pick, which, only }: { results: Results; pick: VersionPick; which: "split" | "share" | "carries"; only?: typeof POOL_OPEX | typeof POOL_ASSETS | undefined }) {
   const years = useMemo(() => (results.allocation ? distinctValues(results.allocation, "FY") : []), [results.allocation]);
   const [year, setYear] = useState("");
   const fy = years.includes(year) ? year : (years[0] ?? "");
   const props = { results, pick, fy, years, setFy: setYear };
-  return which === "split" ? <PoolSplit {...props} /> : which === "share" ? <PoolPricedShare {...props} /> : <PoolCarries {...props} />;
+  return which === "split" ? <PoolSplit {...props} /> : which === "share" ? <PoolPricedShare {...props} /> : <PoolCarries {...props} only={only} />;
 }
 
 const LIGHT_WORD: Record<string, string> = { green: "Aligned", amber: "Explain", red: "Differs", grey: "Info" };
@@ -2144,7 +2145,8 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     case "assetRoll": return <AssetRoll {...p} />;
     case "poolSplit": return <AllocationStep {...p} which="split" />;
     case "poolPricedShare": return <AllocationStep {...p} which="share" />;
-    case "poolCarries": return <AllocationStep {...p} which="carries" />;
+    case "poolCarries": return <AllocationStep {...p} which="carries" only={POOL_OPEX} />;
+    case "poolCarriesAssets": return <AllocationStep {...p} which="carries" only={POOL_ASSETS} />;
     case "aeroShare": return <AeroShare {...p} only="Opex" />;
     case "aeroShareAssets": return <AeroShare {...p} only="Asset base" />;
     case "chargeCosts": return <ChargeCosts {...p} measure="Opex" />;
@@ -2172,6 +2174,10 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     case "waccCalculator": return <WaccCalculator {...p} onUseWacc={onUseWacc} yearEndMonth={yearEndMonth} scenarios={waccScenarios} />;
     case "pricingSettings": return <PricingSettings {...p} pricing={pricing} />;
     case "settingWhatIf": return <SettingWhatIf {...p} runMixes={runMixes} />;
+    case "waccByYear": return <ViewCard title={`WACC by year, ${pick.version}`} type="line" unit="rate" data={waccByYearData(results["input:parameters"], results.average_price, pick.version)} note="Each year's own WACC, else the version's WACC for all years. Work one out on WACC scenarios." />;
+    case "periodRevenue": return <ViewCard title={`Revenue requirement by pricing period, ${pick.version}`} type="bar" x="Period" data={periodRevenueData(results.building_blocks, results.average_price, pricedEndPoints(results.prices), pick.version)} note="The revenue requirement of the priced end points, summed over each period's years." />;
+    case "escalatorRates": return <ViewCard title={`Escalator rates, ${pick.version}`} type="line" unit="rate" fold={false} data={escalatorRateData(results.escalator_rates, pick.version)} note="Each escalator's growth each year: CPI, each traffic measure, and any from the escalators file or named in Settings. A gap is a year it cannot be worked out, e.g. past the traffic forecast." />;
+    case "escalatorIndex": return <ViewCard title={`Escalator indices, ${pick.version}`} type="line" unit="index" fold={false} data={escalatorIndexData(results.escalator_rates, pick.version)} note="Each escalator compounded from 1 in the year before its first rate, so 1.25 means a forecast grown by it is 25% higher by that year." />;
     case "assumptions": return <Assumptions {...p} go={go} />;
   }
 }

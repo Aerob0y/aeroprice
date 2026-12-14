@@ -470,6 +470,13 @@ describe("allocation views", () => {
     const totals = data.categories.map((_, i) => sum(data.series.map((s) => s.values[i])).toNumber());
     expect([...totals].sort((a, b) => b - a)).toEqual(totals);
     expect(new Set(data.categories)).toEqual(new Set(["Airfield", "Baggage levy", "Commercial", "Corporate", "Floorplate", "Terminal Services"]));
+    // Opex allocation shows opex alone, Capex allocation the asset value alone, each largest first.
+    for (const only of [POOL_OPEX, POOL_ASSETS] as const) {
+      const one = poolCarriesData(result("allocated:opex"), result("asset_roll"), "Base", "FY2030", only);
+      expect(one.series.map((s) => s.name)).toEqual([only]);
+      const v = one.series[0]!.values.map((x) => Number(x ?? 0));
+      expect([...v].sort((a, b) => b - a)).toEqual(v);
+    }
   });
 });
 

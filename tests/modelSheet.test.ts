@@ -157,7 +157,7 @@ describe("the How it works page", () => {
     expect(html).toMatch(/class="n pre pre-2"/);
     expect(html).toMatch(/class="n cur"/);
     expect(html).toMatch(/FY20\d\d: [\d.]+% × [\d.]+ = [\d.]+/);
-    expect(html).toContain("Open Pricing: ");
+    expect(html).toContain("Open WACC: ");
     expect(html).toContain("Back");
     expect(html).toContain("All charges (average per passenger)");
     expect(html).toContain("Words used here");
