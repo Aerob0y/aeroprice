@@ -20,8 +20,6 @@ import { useVersionBar } from "./components/Views.js";
 import { FlowGuide } from "./components/FlowGuide.js";
 import { settingFieldId } from "./checks.js";
 import { OverviewPage, SavedViewPanel, StoryPage, type StoryContext } from "./components/Story.js";
-import { ChainStrip } from "./components/ChainStrip.js";
-import { showsChainStrip } from "./answers.js";
 import { Menu } from "./components/Menu.js";
 import { versionedDatasets } from "../graphing/bridge.js";
 import { BUNDLED_AIRPORTS, bundledAppState, bundledResults, southlakeAppState, southlakeCsvUrls, templateXlsxUrl } from "./southlake.js";
@@ -203,7 +201,6 @@ export function App() {
     go: (t) => open(t as Tab),
     pricing,
     reads,
-    questions: { list: state.questions ?? [], apply, model: state.name },
   };
   const stepRow = (id: TopicId, mode: "guided" | "explore") => {
     const t = TOPICS.find((x) => x.id === id)!;
@@ -251,7 +248,6 @@ export function App() {
         {loaded && show.undo && !readOnly && <button className="undo" disabled={history.length < 2} onClick={() => setHistory((h) => h.slice(0, -1))}>Undo</button>}
         {presenting && <button className="undo" title="Exit presentation (Esc)" onClick={() => present(false)}>Exit</button>}
       </header>
-      {loaded && showsChainStrip(tab) && <ChainStrip results={results} version={pick.version} go={(t) => open(t as Tab)} />}
       {error && <div className="issue error banner" onClick={() => setError(null)}>{error}</div>}
       {notice && <div className="issue warning banner" onClick={() => setNotice(null)}>{notice}</div>}
       {loaded && result?.error && <div className="issue error banner">Engine: {result.error}</div>}

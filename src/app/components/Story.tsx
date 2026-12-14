@@ -19,9 +19,6 @@ import { stepReasonKinds } from "../reasons.js";
 import { Drillable } from "./Drill.js";
 import { DRILL_NODE } from "../drill.js";
 import type { UseWacc } from "./WaccCalculator.js";
-import type { Question } from "../../contracts/questions.js";
-import type { Edit } from "../../state/app.js";
-import { QuestionsPanel } from "./Questions.js";
 import { stepAnswer } from "../answers.js";
 
 type Results = Readonly<Record<string, Table>>;
@@ -50,8 +47,6 @@ export interface StoryContext {
   pricing?: PricingOf | undefined;
   /** What each result is built from, as the engine reads it (drill-through, UI-DRILL-002). */
   reads?: Readonly<Record<string, readonly string[]>> | undefined;
-  /** The question log and how to change it (UI-QLOG-001); no panel when missing. */
-  questions?: { list: readonly Question[]; apply: (e: Edit) => void; model: string } | undefined;
 }
 
 /** A preset step: the free chart builder, set up for the question; changes stay until the version changes. */
@@ -118,7 +113,6 @@ export function StoryPage(props: { topic: TopicId; step: number; ctx: StoryConte
         </div>
       )}
       <StepChartView chart={s.chart} ctx={props.ctx} title={s.short} />
-      {props.ctx.questions && <QuestionsPanel key={storyTab(props.topic, props.step)} chart={storyTab(props.topic, props.step)} chartTitle={`${t.name}: ${s.short}`} version={props.ctx.pick.version} questions={props.ctx.questions.list} apply={props.ctx.questions.apply} model={props.ctx.questions.model} />}
       <div className="row story-next">
         {back ? <button className="link" onClick={() => props.go(storyTab(back.topic, back.step))}>← {label(back)}</button> : <span />}
         <span className="spacer" />
