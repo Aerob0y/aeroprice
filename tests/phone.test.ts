@@ -80,7 +80,7 @@ describe("phone charts use larger text and no data labels (covers GRA-PHONE-003)
 });
 
 describe("phone charts show few year labels and a short legend below (covers GRA-PHONE-004)", () => {
-  it("shows at most five year labels, four gridlines and a short scrolling legend at the foot", () => {
+  it("shows at most five year labels, four gridlines and a short wrapping legend at the foot", () => {
     expect(tickInterval(5)).toBe(0);
     expect(tickInterval(10)).toBe(1);
     expect(tickInterval(25)).toBe(4);
@@ -89,7 +89,7 @@ describe("phone charts show few year labels and a short legend below (covers GRA
     expect(o.xAxis.axisLabel.interval).toBe(1);
     expect(o.yAxis.splitNumber).toBe(4);
     expect(o.legend.bottom).toBe(0);
-    expect(o.legend.type).toBe("scroll");
+    expect(o.legend.type).toBe("plain");
     expect(o.legend.formatter("Specified terminal services and charges")).toBe("Specified termi…");
     expect(shortName("Airfield")).toBe("Airfield");
     // A horizontal bar chart keeps its value axis as a value axis.

@@ -5,7 +5,7 @@ import type { Table } from "../src/contracts/table.js";
 import { Engine } from "../src/engine/engine.js";
 import { applyEdit, toModelState, type AppState, type Edit } from "../src/state/app.js";
 import { bundledAppState } from "../src/app/southlake.js";
-import { freshName, madeOf, makeBaseEdits, pricingGroups, pricingsOf, renameEdits, startPricingsSource, swapEdits } from "../src/app/pricings.js";
+import { freshName, inputChoices, madeOf, makeBaseEdits, pricingGroups, pricingsOf, renameEdits, startPricingsSource, swapEdits } from "../src/app/pricings.js";
 import { saveWhatIfEdits } from "../src/app/capexWhatIf.js";
 import { reviewerModel } from "../src/app/share.js";
 import { createElement } from "react";
@@ -86,6 +86,23 @@ describe("pricings in the app", () => {
     const bad = renderToStaticMarkup(createElement(VersionsPage, { raw, pricings: null, error: "pricings: oops", editable: true, onShow: () => {}, onStart: () => null }));
     expect(bad).toContain("The pricings file has an error");
     expect(bad).toContain("Start pricings from these versions");
+  });
+
+  it("offers only an input's own versions on the Traffic, Opex and Capex pages (covers UI-PRICING-005)", () => {
+    const shown = model.datasets.versions!.rows.map((r) => String(r.Version));
+    const traffic = inputChoices(raw, model.datasets.versions, shown, "traffic")!;
+    expect(traffic.map((c) => [c.label, c.show])).toEqual([
+      ["Minimal capex", "Minimal capex"], ["Minimal high growth", "Minimal high growth"], ["Minimal negative growth", "Minimal negative growth"], ["Last plan", "Last plan"],
+    ]);
+    expect(traffic[0]!.members).toEqual(["Minimal capex", "Major redevelopment"]);
+    expect(traffic[3]!.members).toEqual(["Major on last plan traffic", "Last plan"]);
+    expect(inputChoices(raw, model.datasets.versions, shown, "capex")!.map((c) => c.label)).toEqual(["Minimal capex", "Major redevelopment", "Last plan"]);
+    // Without pricings, each version is grouped under its nearest version holding rows of that input.
+    const pc = toModelState(bundledAppState("portcalder"));
+    const priced = ["Minimal capex", "Minimal high growth", "Major redevelopment", "Major high growth"];
+    const opex = inputChoices(pc.raw, pc.model.datasets.versions, priced, "opex")!;
+    expect(opex.map((c) => [c.label, c.members])).toEqual([["Minimal capex", ["Minimal capex", "Minimal high growth"]], ["Major redevelopment", ["Major redevelopment", "Major high growth"]]]);
+    expect(inputChoices(raw, model.datasets.versions, shown, "charges")).toBeNull();
   });
 
   it("starts a pricings file from the versions with every result the same (covers UI-PRICING-004)", () => {

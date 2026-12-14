@@ -162,6 +162,41 @@ export function withUnit(v: number, scale: AxisScale): string {
   return scale.label === "%" ? scaled(v, scale) : `${scaled(v, scale)} ${scale.label}`.trim();
 }
 
+/** Legend item sizes (px): icon, gap after the icon, gap between items, row height, and text width per character. */
+const LEGEND = { icon: 12, gap: 5, between: 10, row: 22, char: 6.6 };
+
+/**
+ * How many rows a wrapping legend needs at a width (GRA-LEGEND-001): items packed left to right, each the icon, a gap,
+ * its text (an estimate of `char` px per character at `fontSize` 12, scaled for other sizes) and the gap to the next.
+ */
+export function legendRows(names: readonly string[], width: number, fontSize = 12): number {
+  if (!names.length) return 0;
+  const room = Math.max(1, width);
+  let rows = 1;
+  let used = 0;
+  for (const n of names) {
+    const w = LEGEND.icon + LEGEND.gap + n.length * LEGEND.char * (fontSize / 12) + LEGEND.between;
+    if (used > 0 && used + w > room) { rows++; used = 0; }
+    used += w;
+  }
+  return rows;
+}
+
+/**
+ * The option with its wrapping legend given room (GRA-LEGEND-001): a plain legend, and the plot's bottom margin raised
+ * to hold every row at the chart's width, so the legend never pages ("1/2") and never covers the plot.
+ */
+export function fitLegend<T>(option: T, width: number): T {
+  const o = option as { legend?: { show?: boolean; type?: string; data?: unknown[]; textStyle?: { fontSize?: number }; formatter?: unknown }; grid?: Record<string, unknown>; series?: { name?: string }[] };
+  const legend = o.legend;
+  if (!legend || legend.show === false || !width) return option;
+  const raw = (legend.data ?? (o.series ?? []).map((s) => s.name)).map((d) => (typeof d === "string" ? d : String((d as { name?: string })?.name ?? "")));
+  const names = typeof legend.formatter === "function" ? raw.map((n) => String((legend.formatter as (x: string) => string)(n))) : raw;
+  const rows = legendRows(names, width - 16, legend.textStyle?.fontSize ?? 12);
+  const bottom = Math.max(Number(o.grid?.bottom ?? 0), 12 + rows * LEGEND.row);
+  return { ...option, legend: { ...legend, type: "plain" }, grid: { ...(o.grid ?? {}), bottom } } as T;
+}
+
 /** The ECharts option for chart data (already folded). Pure, so the house rules can be tested without a browser. */
 export function chartOption(data: ChartData, type: ChartType, title: string, unit: string | undefined, pickable: boolean, context: string[] = []) {
   const styles = seriesStyles(data, type);
@@ -191,9 +226,11 @@ export function chartOption(data: ChartData, type: ChartType, title: string, uni
     legend: single
       ? { show: false }
       : {
-          type: "scroll",
+          // Wraps onto as many rows as it needs, never paged (GRA-LEGEND-001); `fitLegend` makes room for the rows.
+          type: "plain",
           bottom: 0,
           left: 0,
+          right: 0,
           icon: "roundRect",
           itemWidth: 12,
           itemHeight: 12,
@@ -351,6 +388,9 @@ export function Chart(props: {
   const chart = useRef<echarts.ECharts | null>(null);
   const pick = useRef(props.onPick);
   const shown = useRef<ChartData | null>(null);
+  // The option last drawn, before its legend was fitted to the width.
+  const drawn = useRef<unknown>(null);
+  const drawnBottom = useRef<number | undefined>(undefined);
   pick.current = props.onPick;
   // Under 700 px wide the phone rules apply (GRA-PHONE-001 to 004): fewer series, a headline number, larger text.
   const phone = usePhone();
@@ -377,7 +417,15 @@ export function Chart(props: {
       const category = typeof p.name === "string" && cats.includes(p.name) ? p.name : p.dataIndex !== undefined ? cats[p.dataIndex] : undefined;
       if (s) drill.current?.({ category, series: groupOf(s), version: s.version });
     });
-    const resize = new ResizeObserver(() => c.resize());
+    // A new width can need more or fewer legend rows (GRA-LEGEND-001).
+    const resize = new ResizeObserver(() => {
+      if (drawn.current && el.current) {
+        const fitted = fitLegend(drawn.current, el.current.clientWidth) as { grid?: { bottom?: number } };
+        // Only the plot's bottom margin changes, merged in, so a zoom is kept.
+        if (fitted.grid?.bottom !== drawnBottom.current) { drawnBottom.current = fitted.grid?.bottom; c.setOption({ grid: fitted.grid ?? {} } as echarts.EChartsOption); }
+      }
+      c.resize();
+    });
     resize.observe(el.current);
     return () => {
       resize.disconnect();
@@ -403,7 +451,10 @@ export function Chart(props: {
     setHead(h ? { h, text: (v) => headlineText(scaled(v, { ...scale, fixed: true }), scale.label) } : null);
     // A chart whose page has no download form of its own offers one from its toolbar (GRA-STYLE-004).
     const shownOption = props.imageSource || phone ? option : withDownload(option, () => openDownload.current());
-    c.setOption(shownOption, { notMerge: true });
+    const fitted = fitLegend(shownOption, el.current?.clientWidth ?? 0);
+    c.setOption(fitted, { notMerge: true });
+    drawn.current = shownOption;
+    drawnBottom.current = (fitted as { grid?: { bottom?: number } }).grid?.bottom;
     source.current = {
       option: () => option,
       zoom: () => {

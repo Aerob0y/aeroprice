@@ -70,6 +70,8 @@ export function ChartPage(props: {
   bar: ReactNode;
   /** What the chosen pricing is made of, under the picker (UI-PRICING-002); absent without pricings. */
   madeOf?: ReactNode;
+  /** The name to show for a version in titles: on an input page, the input version it uses (UI-PRICING-005). */
+  versionLabel?: (version: string) => string;
   /** Set the version and compared-with version, as when a kept view opens. */
   setPick: (p: { version: string; baseline: string | null }) => void;
   /** Key charts, how to change them, and whether this reader may (UI-LAB-005). */
@@ -190,7 +192,11 @@ export function ChartPage(props: {
     : undefined;
 
   const context = main ? subtitleWords(main, chartContext(main, built.data, valuesOf)) : [];
-  const titles = spec && chart ? panelTitles(spec, chart, ctx.pick, mode, hasVersions) : { main: "", other: "" };
+  // What a ready-made chart or a table offers in place of Change this chart (UI-LAB-004).
+  const fixedHint = step ? "This is a ready-made chart: its own choices sit above it. Charts lower in the list can be changed here." : tableItem ? "A table can't be changed here." : chart ? "This chart's data isn't ready yet." : "Choose a chart from the list.";
+  const named = (v: string) => props.versionLabel?.(v) ?? v;
+  const titlePick = { version: named(ctx.pick.version), baseline: ctx.pick.baseline === null ? null : named(ctx.pick.baseline) };
+  const titles = spec && chart ? panelTitles(spec, chart, titlePick, mode, hasVersions) : { main: "", other: "" };
   const otherContext = other ? chartContext(other, builtOther.data, valuesOf) : [];
   const fileName = (s: ChartSpec, ctxWords: string[], ext: string) => exportFileName(s.title, ctxWords, today(), ext);
   const shownUnit = (sh: Shown) => (sh.unit && sh.unit.startsWith("index") ? sh.unit : undefined);
@@ -323,9 +329,11 @@ export function ChartPage(props: {
         )}
       </details>
 
-      {spec && table && chart && (
-        <details className="lab-section">
+      {/* Every page shows the same sections; a ready-made chart or table says where its own controls are (UI-LAB-004). */}
+      <details className="lab-section">
           <summary>Change this chart</summary>
+          {!(spec && table && chart) && <p className="hint">{fixedHint}</p>}
+          {spec && table && chart && <>
           <label className="lab-field">
             <span>Title</span>
             <input value={isOwnTitle(spec, chart) ? spec.title : ""} placeholder={titles.main} onChange={(e) => set({ title: e.target.value.trim() ? e.target.value : chart.name })} />
@@ -357,12 +365,13 @@ export function ChartPage(props: {
             </div>
           </div>
           <FilterBar table={table} defs={defs} filters={spec.filters} onFilter={setFilter} years={yearsCtl} onReset={() => setSpec(start ?? spec)} stacked />
+          </>}
         </details>
-      )}
 
-      {chart && (
         <details className="lab-section">
           <summary>Options</summary>
+          {!chart && <p className="hint">{step ? "This chart's own choices sit above and below it." : "A table has no options."}</p>}
+          {chart && <>
           {spec && <>
             <label className="lab-check"><input type="checkbox" checked={!!spec.cumulative} onChange={(e) => { const { cumulative: _c, ...rest } = spec; setSpec(e.target.checked ? { ...rest, cumulative: true } : rest); }} /> Cumulative</label>
             <label className="lab-check"><input type="checkbox" checked={view.legend !== false} onChange={(e) => onView({ legend: e.target.checked ? undefined : false })} /> Show legend</label>
@@ -371,19 +380,18 @@ export function ChartPage(props: {
           </>}
           {/* The numbers sit under Options, not a section of their own (UI-LAB-004). */}
           <label className="lab-check"><input type="checkbox" checked={numbers} onChange={(e) => setNumbers(e.target.checked)} /> Show the numbers under the charts</label>
+          </>}
         </details>
-      )}
 
-      {chart && (
         <details className="lab-section">
           <summary>Downloads</summary>
-          <div className="lab-buttons">
+          {!chart && <p className="hint">{step ? "Use Export CSV under the chart, or the download button on its toolbar." : "Download a table with its CSV button."}</p>}
+          {chart && <div className="lab-buttons">
             <button disabled={!shown} onClick={() => setImage(true)}>Chart image…</button>
             <button disabled={!shown || !main} onClick={() => shown && main && download(fileName(main, context, "csv"), toCsv(shown.data, main.x))}>Chart data (CSV)</button>
             {rightOpen && other && <button disabled={!shownOther} onClick={() => shownOther && download(fileName(other, otherContext, "csv"), toCsv(shownOther.data, other.x))}>Comparison data (CSV)</button>}
-          </div>
+          </div>}
         </details>
-      )}
 
     </aside>
   );
@@ -458,7 +466,7 @@ export function ChartPage(props: {
           </div>
           {gap && <p className="hint">{gap}</p>}
           {tableItem && !gap && ctx.pick.baseline && <ResultTable table={ctx.results[tableItem.node]} version={ctx.pick.baseline} />}
-          {step && !gap && ctx.pick.baseline && <StepChartView key={`${step.id}|other|${ctx.pick.baseline}`} chart={step.chart} ctx={pickTo(ctx.pick.baseline)} title={`${step.name}: ${ctx.pick.baseline}`} />}
+          {step && !gap && ctx.pick.baseline && <StepChartView key={`${step.id}|other|${ctx.pick.baseline}`} chart={step.chart} ctx={pickTo(ctx.pick.baseline)} title={`${step.name}: ${named(ctx.pick.baseline)}`} />}
           {builtOther.error && <div className="issue error">{builtOther.error}</div>}
           {shownOther && other && (
             <>
