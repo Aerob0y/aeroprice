@@ -34,7 +34,7 @@ export function fractionAllowed(setting: SettingValue | undefined, fy: string): 
 
 export const CHARGE_VOLUMES = "charge_volumes";
 /** Columns that describe how a charge is priced, not which traffic it is levied on. */
-const NOT_FILTERS = new Set(["Charge", "Recovers", "Basis", "Share", "Periods", "First charge year", "Profile", "Hold on zero", "Weight"]);
+export const NOT_FILTERS: ReadonlySet<string> = new Set(["Charge", "Recovers", "Basis", "Share", "Periods", "First charge year", "Profile", "Hold on zero", "Weight"]);
 
 /**
  * The traffic attributes a charge is levied on: every filled column of the charge row that is not a pricing term, as
@@ -44,6 +44,11 @@ export function chargeFilters(ch: Table["rows"][number], trafficCols: ReadonlySe
   const filters = Object.entries(ch).filter(([k, v]) => !NOT_FILTERS.has(k) && v !== null && v !== undefined);
   for (const [k] of filters) if (!trafficCols.has(k)) throw new Error(`charges: "${String(ch.Charge)}" filters on ${k}, which traffic does not have`);
   return filters;
+}
+
+/** The traffic a charge is levied on, as a key: two charges with the same key have the same volume (CALC-CHG-001). */
+export function trafficKey(ch: Table["rows"][number]): string {
+  return JSON.stringify(Object.entries(ch).filter(([k, v]) => !NOT_FILTERS.has(k) && v !== null && v !== undefined && String(v).trim() !== "").sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 }
 
 export const chargeVolumesNode: CalcNode = {

@@ -120,7 +120,10 @@ export function askedQuestions(raw: ModelState, version: string, ownPeriods: str
   const own = Object.fromEntries(SWAP_INPUTS.map((s) => [s.dataset, ownInputVersion(raw, version, s.dataset)])) as Partial<Record<SwapInput, string | null>>;
   draft.questions.forEach((q, i) => {
     const words = describeQuestion(q, own);
-    const name = q.name.trim() || words || `Question ${i + 1}`;
+    const typed = q.name.trim();
+    let name = typed || words || `Question ${i + 1}`;
+    // An automatic name already taken is numbered, "WACC −1 pt (2)"; only a typed name used twice is a problem.
+    if (!typed) for (let n = 2; name === version || asked.some((a) => a.name === name); n++) name = `${words || `Question ${i + 1}`} (${n})`;
     const before = problems.length;
     const mix: RunMix = { base: version };
     const tables: NonNullable<RunMix["tables"]> = {};
@@ -204,6 +207,15 @@ export const SENSITIVITIES: Preset[] = [
   preset("Opex −10%", { scale: { opex: "-10" } }),
   preset("Opex +10%", { scale: { opex: "10" } }),
 ];
+
+/**
+ * UI-SANDBOX-003: the questions a button would add, less any the draft already asks with the same changes, so a
+ * ready-made question clicked twice is added once.
+ */
+export function newQuestions(draft: WhatIfDraft, qs: readonly Question[]): Question[] {
+  const asked = new Set(draft.questions.map((q) => describeQuestion({ ...q, name: "" })));
+  return qs.filter((q) => !asked.has(describeQuestion(q)));
+}
 
 /** UI-SANDBOX-005: the sensitivities as questions numbered from `id`, leaving out any the draft already asks (same changes). */
 export function sensitivityQuestions(draft: WhatIfDraft, id: number): Question[] {
