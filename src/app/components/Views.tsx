@@ -15,7 +15,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ChartData, ChartSpec } from "../../contracts/chart.js";
 import type { Table } from "../../contracts/table.js";
 import { aggregate, drillState, naturalSort, toCsv } from "../../graphing/aggregate.js";
-import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, yearEndMonthOf, type CapexTiming, capexMovedData, FALL, MOVED_THRESHOLD, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, assetClassSpec, assetClassTable, assetRollData, averagePriceSpec, buildingBlocksData, CASH_NET, cashFiguresCsv, cashFiguresData, revenueBilledSpec, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, capexProjectsData, capexTotalData, labelFits, largestProjectsData, MAJOR_PROJECT, distinctValues, movementsData, PAX_PER_MOVEMENT, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX_REAL, periodCallouts, periodStarts, pricedEndPoints, pricePathSpec, REQUIREMENT, type VersionPick, AERO_MEASURES, aeroShareData, chargeCostsSpec, PRICED_PART, assetWaterfallData, pricingPeriodYears } from "../../graphing/views.js";
+import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, yearEndMonthOf, type CapexTiming, capexMovedData, FALL, MOVED_THRESHOLD, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, assetClassSpec, assetClassTable, assetRollData, averagePriceSpec, buildingBlocksData, CASH_NET, cashFiguresCsv, cashFiguresData, revenueBilledSpec, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, capexProjectsData, capexTotalData, labelFits, largestProjectsData, MAJOR_PROJECT, distinctValues, movementsData, PAX_PER_MOVEMENT, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX_REAL, periodCallouts, periodMarks, periodStarts, versionFilter, pricedEndPoints, pricePathSpec, REQUIREMENT, type VersionPick, AERO_MEASURES, aeroShareData, chargeCostsSpec, PRICED_PART, assetWaterfallData, pricingPeriodYears } from "../../graphing/views.js";
 import { Chart, OTHER_COLOUR, SERIES_COLOURS } from "./Chart.js";
 import { JudgementReasons, ReasonNote } from "./Reasons.js";
 import { reasonKey } from "../reasons.js";
@@ -46,8 +46,10 @@ const seriesList = (o: Option) => (Array.isArray(o.series) ? o.series : o.series
  */
 export function withPeriodMarks(starts: { period: string; at: string }[]): Decorate {
   return (option, data) => {
-    const marks = starts.filter((s) => data.categories.includes(s.at));
+    // One line per year, close labels on a second row (GRA-PRICE-008).
+    const marks = periodMarks(starts, data.categories);
     if (!marks.length) return option;
+    const rows = marks.some((m) => m.row === 1) ? 2 : 1;
     const series = seriesList(option).map((s, i) =>
       i === 0
         ? {
@@ -57,16 +59,19 @@ export function withPeriodMarks(starts: { period: string; at: string }[]): Decor
               symbol: "none",
               lineStyle: { type: "dotted", color: INK.muted, width: 1 },
               label: { position: "end", color: INK.muted, formatter: (p: { name?: string }) => p.name ?? "" },
-              data: marks.map((m) => ({ xAxis: m.at, name: m.period })),
+              data: marks.map((m) => ({ xAxis: m.at, name: m.label, ...(m.row ? { label: { distance: 5 + ROW_HEIGHT * m.row } } : {}) })),
             },
           }
         : s,
     );
     // Room above the plot for the period names, so they never sit on the subtitle (GRA-PRICE-002).
     const grid = option.grid as { top?: number } | undefined;
-    return { ...option, series, grid: { ...grid, top: Math.max(grid?.top ?? 0, 80) } } as Option;
+    return { ...option, series, grid: { ...grid, top: Math.max(grid?.top ?? 0, 80 + ROW_HEIGHT * (rows - 1)) } } as Option;
   };
 }
+
+/** Height of a second row of period names. */
+const ROW_HEIGHT = 16;
 
 /**
  * Data labels on the first year of each period, for the chosen (solid) series only. Where `callouts` has lines for that
@@ -243,7 +248,12 @@ function PricePath({ results, pick }: { results: Results; pick: VersionPick }) {
   const chosen = bases.includes(basis) ? basis : (bases[0] ?? basis);
   const spec = useMemo(() => pricePathSpec(pick, chosen), [pick, chosen]);
   const { data, error } = useAggregate(table, spec);
-  const decorate = useMemo(() => (table ? withPeriodMarks(periodStarts(table)) : undefined), [table]);
+  // Only the periods of the charges drawn: the chosen versions on this basis (GRA-PRICE-008).
+  const decorate = useMemo(() => {
+    if (!table) return undefined;
+    const versions = versionFilter(pick);
+    return withPeriodMarks(periodStarts({ ...table, rows: table.rows.filter((r) => versions.includes(String(r.Version)) && r.Basis === chosen) }));
+  }, [table, pick, chosen]);
   return (
     <ViewCard
       title="Price per unit"

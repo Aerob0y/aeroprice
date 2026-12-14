@@ -163,7 +163,9 @@ describe("the How it works page", () => {
     expect(html).toContain("Words used here");
     // Every row of the sheet is there, under its section.
     const s = sheetData(results, null, null, null)!;
-    for (const r of s.rows) expect(html).toContain(`>${r.label.replace("&", "&amp;")}</td>`);
+    // Row labels mark glossary terms (UI-GLOSS-002); without the marks each label reads as it is.
+    const plain = html.replace(/<span class="term"[^>]*>([^<]*)<\/span>/g, "$1");
+    for (const r of s.rows) expect(plain).toContain(`>${r.label.replace("&", "&amp;")}</td>`);
     // No heading or introduction; Back and Next sit on the left above the airport, the model starts at the top on the right.
     expect(html).not.toContain("How prices are set");
     expect(html.indexOf('class="how-step"')).toBeGreaterThan(html.indexOf('class="how-left"'));
