@@ -15,6 +15,7 @@ import { fyStart, RECORD, type WaccBasis } from "../wacc.js";
 import { INPUT_ROWS, monthlyWacc, readScenarios, RESULT_ROWS, scenarioColumns, scenarioTable, showInput, showResult, STATED, type InputKey, type Scenario } from "../waccScenarios.js";
 import type { ChartData } from "../../contracts/chart.js";
 import { Chart } from "./Chart.js";
+import { Glossed } from "./Glossary.js";
 
 type Results = Readonly<Record<string, Table>>;
 
@@ -287,7 +288,7 @@ export function WaccCalculator({ results, pick, onUseWacc, yearEndMonth, scenari
           <tbody>
             {INPUT_ROWS.map((r) => (
               <tr key={r.key}>
-                <td>{r.key === "percentile" ? "Percentile" : LABELS[r.key as keyof typeof LABELS]}</td>
+                <td><Glossed text={r.key === "percentile" ? "Percentile" : LABELS[r.key as keyof typeof LABELS]} /></td>
                 {columns.map((c) => (
                   <td key={c.scenario.name} className={c.borrowed.includes(r.key) ? "num borrowed" : "num"} title={c.borrowed.includes(r.key) ? "Not in this scenario: this model's value" : undefined}>
                     {c.scenario.source === "model"
@@ -304,7 +305,7 @@ export function WaccCalculator({ results, pick, onUseWacc, yearEndMonth, scenari
             <tr className="wacc-results-head"><th>Result</th>{columns.map((c) => <th key={c.scenario.name}>{c.scenario.name}</th>)}</tr>
             {RESULT_ROWS.filter((r) => r.key !== "stated" || columns.some((c) => c.scenario.stated)).map((r) => (
               <tr key={r.key} className={r.key === (basis === "post-tax" ? "postTaxAt" : "vanillaAt") ? "wacc-headline" : ""}>
-                <td>{r.name}</td>
+                <td><Glossed text={r.name} /></td>
                 {columns.map((c) => <td key={c.scenario.name} className="num">{showResult(r.key, c)}</td>)}
               </tr>
             ))}
@@ -319,12 +320,12 @@ export function WaccCalculator({ results, pick, onUseWacc, yearEndMonth, scenari
         ? <Chart data={monthly} type="line" title={`Risk-free rate and WACC, ${chartCol.scenario.name}`} unit="rate" height={320} context={[`Monthly average of the ${term}-year government bond yield, and the WACC it gives with ${chartCol.scenario.name}'s other inputs`]} fold={false} />
         : <p className="hint">Load the Reserve Bank's B2 file above to chart the risk-free rate by month and the WACC it gives with the charted scenario's other inputs.</p>}
       {calc.error && <p className="hint">{calc.error}</p>}
-      <p className="hint">Defaults are the Commission's airport parameters ([2026] NZCC 30, as at 1 July 2026). Its draft 2026 amendment proposes asset beta 0.62, leverage 29% and standard error 0.0202; the final decision is expected in early 2027.</p>
+      <p className="hint"><Glossed text="Defaults are the Commerce Commission's airport parameters ([2026] NZCC 30, as at 1 July 2026). Its draft 2026 amendment proposes asset beta 0.62, leverage 29% and standard error 0.0202; the final decision is expected in early 2027." /></p>
       <div className="row">
         <label><input type="radio" checked={basis === "post-tax"} onChange={() => setBasis("post-tax")} /> Post-tax WACC, tax without interest (ComCom's IRR test)</label>
         <label><input type="radio" checked={basis === "vanilla"} onChange={() => setBasis("vanilla")} /> Vanilla WACC, tax with notional interest</label>
       </div>
-      <p className="hint">Both give the same revenue requirement; they differ in the rate prices are discounted and checked at. Post-tax is what the Commission compares an airport's IRR with.</p>
+      <p className="hint"><Glossed text="Vanilla and post-tax WACC give the same revenue requirement; they differ in the rate prices are discounted and checked at. Post-tax is what the Commission compares an airport's IRR with." /></p>
       {onUseWacc && (
         <div className="row">
           <button className="primary" disabled={!calc.result} onClick={apply}>Use {show(wacc)} in {pick.version} for {period?.name}</button>
