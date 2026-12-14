@@ -5,6 +5,8 @@
  */
 import { useDemand } from "../demand.js";
 import { WaccCalculator, type UseWacc } from "./WaccCalculator.js";
+import { SettingWhatIf } from "./Decision.js";
+import { settingRows, type PricingAssumptions } from "../../graphing/pricingSettings.js";
 import { Glossed } from "./Glossary.js";
 import type * as echarts from "echarts";
 import DecimalBase from "decimal.js";
@@ -2011,44 +2013,74 @@ function Disclosure({ results, pick }: { results: Results; pick: VersionPick }) 
   );
 }
 
-/** The pricing periods of the chosen version, and of the compared-with one when it differs, as bands along the years (UI-NAV-002). */
+/**
+ * The pricing periods of the chosen version as bands along the years (UI-NAV-002), and the compared-with version's
+ * only when they differ; the same periods say so in a line rather than drawing them twice.
+ */
 function PricingPeriods({ results, pick }: { results: Results; pick: VersionPick }) {
   const table = results.average_price;
-  const versions = [pick.version, ...(pick.baseline && pick.baseline !== pick.version ? [pick.baseline] : [])];
   const fys = table ? distinctValues(table, "FY") : [];
+  const mine = pricingPeriodYears(table, pick.version);
+  const other = pick.baseline && pick.baseline !== pick.version ? pricingPeriodYears(table, pick.baseline) : null;
+  const same = other !== null && JSON.stringify(other) === JSON.stringify(mine);
+  const strip = (v: string, periods: typeof mine) => (
+    <div key={v} className="period-bands">
+      <h3>{v}</h3>
+      {!periods.length ? <p className="hint">No pricing periods for {v}.</p> : (
+        <div className="period-strip" style={{ gridTemplateColumns: `repeat(${fys.length}, minmax(0, 1fr))` }}>
+          {periods.map((p, i) => (
+            <div key={p.period} className={`period-band band-${i % 4}`} style={{ gridColumn: `${fys.indexOf(p.fys[0]!) + 1} / span ${p.fys.length}` }} title={`${p.period}: ${p.fys[0]} to ${p.fys.at(-1)}`}>
+              <b>{p.period}</b> <span>{p.fys[0]}–{p.fys.at(-1)} · {p.fys.length} {p.fys.length === 1 ? "year" : "years"}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
   return (
     <section className="card">
-      <h2>Pricing periods</h2>
       <p className="hint">Each pricing period sets one path of prices. Change them in a version's pricing settings, or try others on the What-if tab.</p>
-      {versions.map((v) => {
-        const periods = pricingPeriodYears(table, v);
-        return (
-          <div key={v} className="period-bands">
-            <h3>{v}</h3>
-            {!periods.length ? <p className="hint">No pricing periods for {v}.</p> : (
-              <>
-                <div className="period-strip" style={{ gridTemplateColumns: `repeat(${fys.length}, minmax(0, 1fr))` }}>
-                  {periods.map((p, i) => (
-                    <div key={p.period} className={`period-band band-${i % 4}`} style={{ gridColumn: `${fys.indexOf(p.fys[0]!) + 1} / span ${p.fys.length}` }} title={`${p.period}: ${p.fys[0]} to ${p.fys.at(-1)}`}>
-                      <b>{p.period}</b> <span>{p.fys[0]}–{p.fys.at(-1)}</span>
-                    </div>
-                  ))}
-                </div>
-                <table className="numbers">
-                  <thead><tr><th>Period</th><th>From</th><th>To</th><th>Years</th></tr></thead>
-                  <tbody>{periods.map((p) => <tr key={p.period}><td>{p.period}</td><td>{p.fys[0]}</td><td>{p.fys.at(-1)}</td><td>{p.fys.length}</td></tr>)}</tbody>
-                </table>
-              </>
-            )}
-          </div>
-        );
-      })}
+      {strip(pick.version, mine)}
+      {other && !same && strip(pick.baseline!, other)}
+      {same && <p className="hint">{pick.baseline} has the same pricing periods.</p>}
     </section>
   );
 }
 
+/**
+ * The Pricing tab's Settings page (UI-NAV-004): every lever in words, the chosen version beside the compared-with
+ * one, rows that differ marked; WACC, CPI and the other rates by year sit under the table.
+ */
+function PricingSettings({ results, pick, pricing }: { results: Results; pick: VersionPick; pricing?: PricingAssumptions | undefined }) {
+  const b = pick.baseline && pick.baseline !== pick.version ? pick.baseline : null;
+  const rows = useMemo(() => settingRows(results["input:parameters"], pricing ?? (() => ({})), pick.version, b), [results, pricing, pick.version, b]);
+  const table = results["input:parameters"];
+  const csv = () => download(`Pricing settings - ${pick.version}.csv`, [["Setting", pick.version, ...(b ? [b] : [])], ...rows.map((r) => [r.label, r.chosen, ...(b ? [r.compared] : [])])].map((r) => r.map((c) => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(",")).join("\n"));
+  return (
+    <>
+      <section className="card">
+        <div className="table-wrap">
+          <table className="numbers settings-table">
+            <thead><tr><th>Setting</th><th>{pick.version}</th>{b && <th>{b}</th>}</tr></thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.label} className={r.differs ? "differs" : ""}>
+                  <td>{r.label}</td><td>{r.chosen}</td>{b && <td>{r.compared}</td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="hint">{b ? (rows.some((r) => r.differs) ? "Highlighted rows differ between the two versions. " : "The two versions set every lever the same. ") : ""}Try a different setting on the What-if page; work out the WACC on the WACC page.</p>
+        <div className="row"><span className="spacer" /><button onClick={csv}>Export CSV</button></div>
+      </section>
+      {table && <details className="card parameters-fold"><summary>Every parameter, year by year</summary><ParametersView table={table} node="input:parameters" /></details>}
+    </>
+  );
+}
+
 /** A story step's ready-made view, by name (UI-STORY-001). */
-export function StoryView({ name, results, pick, runMixes, versioned = [], onSaveWhatIf, onUseWacc, yearEndMonth, go }: { name: ViewName; results: Results; pick: VersionPick; runMixes?: RunMixes | undefined; versioned?: string[]; onSaveWhatIf?: SaveWhatIf | undefined; onUseWacc?: UseWacc | undefined; yearEndMonth?: number | undefined; go?: ((tab: string) => void) | undefined }) {
+export function StoryView({ name, results, pick, runMixes, versioned = [], onSaveWhatIf, onUseWacc, yearEndMonth, go, pricing, waccScenarios }: { name: ViewName; results: Results; pick: VersionPick; runMixes?: RunMixes | undefined; versioned?: string[]; onSaveWhatIf?: SaveWhatIf | undefined; onUseWacc?: UseWacc | undefined; yearEndMonth?: number | undefined; go?: ((tab: string) => void) | undefined; pricing?: PricingAssumptions | undefined; waccScenarios?: readonly (readonly string[])[] | undefined }) {
   const p = { results, pick };
   switch (name) {
     case "trafficChange": return <TrafficChange {...p} />;
@@ -2088,7 +2120,9 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     case "capexWhatIf": return <CapexWhatIf {...p} runMixes={runMixes} versioned={versioned} onSaveWhatIf={onSaveWhatIf} />;
     case "comcomChecks": return <ComcomChecks {...p} go={go} />;
     case "disclosure": return <Disclosure {...p} />;
-    case "waccCalculator": return <WaccCalculator {...p} onUseWacc={onUseWacc} yearEndMonth={yearEndMonth} />;
+    case "waccCalculator": return <WaccCalculator {...p} onUseWacc={onUseWacc} yearEndMonth={yearEndMonth} scenarios={waccScenarios} />;
+    case "pricingSettings": return <PricingSettings {...p} pricing={pricing} />;
+    case "settingWhatIf": return <SettingWhatIf {...p} runMixes={runMixes} />;
     case "assumptions": return <Assumptions {...p} go={go} />;
   }
 }

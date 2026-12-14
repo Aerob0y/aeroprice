@@ -47,6 +47,8 @@ export interface StoryContext {
   pricing?: PricingOf | undefined;
   /** What each result is built from, as the engine reads it (drill-through, UI-DRILL-002). */
   reads?: Readonly<Record<string, readonly string[]>> | undefined;
+  /** The optional wacc_scenarios input file's cells (UI-WACC-004). */
+  waccScenarios?: readonly (readonly string[])[] | undefined;
 }
 
 /** A preset step: the free chart builder, set up for the question; changes stay until the version changes. */
@@ -85,7 +87,7 @@ function StepChartInner({ chart, ctx, title }: { chart: StepChart; ctx: StoryCon
   if (chart.kind === "preset") return <PresetChart key={chart.preset} preset={chart.preset} ctx={ctx} title={title} />;
   if (chart.kind === "summary") return <DecisionSummary results={ctx.results} pick={ctx.pick} runMixes={ctx.runMixes} pricing={ctx.pricing} go={ctx.go} />;
   if (chart.kind === "decision") return <DecisionStep key={chart.decision} id={chart.decision} results={ctx.results} pick={ctx.pick} runMixes={ctx.runMixes} />;
-  return <StoryView key={chart.name} name={chart.name} results={ctx.results} pick={ctx.pick} runMixes={ctx.runMixes} versioned={ctx.versioned} onSaveWhatIf={ctx.onSaveWhatIf} onUseWacc={ctx.onUseWacc} yearEndMonth={ctx.yearEndMonth} go={ctx.go} />;
+  return <StoryView key={chart.name} name={chart.name} results={ctx.results} pick={ctx.pick} runMixes={ctx.runMixes} versioned={ctx.versioned} onSaveWhatIf={ctx.onSaveWhatIf} onUseWacc={ctx.onUseWacc} yearEndMonth={ctx.yearEndMonth} go={ctx.go} pricing={ctx.pricing} waccScenarios={ctx.waccScenarios} />;
 }
 
 /** The one-line answer under a step's question (UI-STORY-012), when the results give one. */

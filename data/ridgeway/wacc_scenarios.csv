@@ -1,0 +1,44 @@
+Scenario,Parameter,Value
+Last pricing (illustrative),Risk-free rate,0.0412
+Last pricing (illustrative),Debt premium,0.0095
+Last pricing (illustrative),Debt issuance costs,0.002
+Last pricing (illustrative),Leverage,0.19
+Last pricing (illustrative),Asset beta,0.65
+Last pricing (illustrative),TAMRP,0.07
+Last pricing (illustrative),Corporate tax rate,0.28
+Last pricing (illustrative),Investor tax rate,0.28
+Last pricing (illustrative),Standard error,0.0145
+Last pricing (illustrative),Percentile,50
+Last pricing (illustrative),Published WACC,0.0768
+AKL PSE4 (2022),Risk-free rate,0.036
+AKL PSE4 (2022),Debt premium,0.0117
+AKL PSE4 (2022),Debt issuance costs,0.002
+AKL PSE4 (2022),Leverage,0.14
+AKL PSE4 (2022),Asset beta,0.80
+AKL PSE4 (2022),TAMRP,0.075
+AKL PSE4 (2022),Corporate tax rate,0.28
+AKL PSE4 (2022),Investor tax rate,0.28
+AKL PSE4 (2022),Standard error,0.0146
+AKL PSE4 (2022),Percentile,50
+AKL PSE4 (2022),Published WACC,0.0873
+CHC PSE4 (2022),Risk-free rate,0.0267
+CHC PSE4 (2022),Debt premium,0.0143
+CHC PSE4 (2022),Debt issuance costs,0.002
+CHC PSE4 (2022),Leverage,0.19
+CHC PSE4 (2022),Asset beta,0.60
+CHC PSE4 (2022),TAMRP,0.075
+CHC PSE4 (2022),Corporate tax rate,0.28
+CHC PSE4 (2022),Investor tax rate,0.28
+CHC PSE4 (2022),Standard error,0.0146
+CHC PSE4 (2022),Percentile,50
+CHC PSE4 (2022),Published WACC,0.0665
+WLG PSE5 (2024),Risk-free rate,0.0503
+WLG PSE5 (2024),Debt premium,0.016
+WLG PSE5 (2024),Debt issuance costs,0.002
+WLG PSE5 (2024),Leverage,0.23
+WLG PSE5 (2024),Asset beta,0.67
+WLG PSE5 (2024),TAMRP,0.07
+WLG PSE5 (2024),Corporate tax rate,0.28
+WLG PSE5 (2024),Investor tax rate,0.28
+WLG PSE5 (2024),Percentile,50
+WLG PSE5 (2024),Published WACC,0.0861

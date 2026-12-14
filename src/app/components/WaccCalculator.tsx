@@ -12,6 +12,9 @@ import { readRbnzB2, type Rbnz } from "../../inputs/rbnz.js";
 import { readXlsx } from "../../inputs/xlsx.js";
 import type { VersionPick } from "../../graphing/views.js";
 import { fyStart, RECORD, type WaccBasis } from "../wacc.js";
+import { INPUT_ROWS, monthlyWacc, readScenarios, RESULT_ROWS, scenarioColumns, scenarioTable, showInput, showResult, STATED, type InputKey, type Scenario } from "../waccScenarios.js";
+import type { ChartData } from "../../contracts/chart.js";
+import { Chart } from "./Chart.js";
 
 type Results = Readonly<Record<string, Table>>;
 
@@ -41,6 +44,27 @@ const pct = (s: string) => {
   }
 };
 const dec = (s: string) => new Decimal(s.trim() === "" ? "x" : s.trim()).dividedBy(100).toString();
+/** This model's inputs as decimal text for the scenario table; a box that cannot be read is left blank. */
+function modelDecimals(v: Record<keyof WaccInputs, string>): Record<InputKey, string> {
+  const out = {} as Record<InputKey, string>;
+  for (const r of INPUT_ROWS) {
+    try {
+      out[r.key] = r.key === "percentile" ? v.percentile : r.rate ? dec(v[r.key]) : new Decimal(v[r.key].trim()).toString();
+    } catch {
+      out[r.key] = "";
+    }
+  }
+  return out;
+}
+const csvCell = (c: string) => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c);
+function saveFile(name: string, blob: Blob) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 const show = (d: Decimal | undefined | null) => (d ? `${d.times(100).toFixed(2)}%` : "–");
 
 /** The pricing periods and their years, from the `periods` result. */
@@ -90,7 +114,7 @@ async function readRates(file: File): Promise<Rbnz> {
   throw new Error(errors[0] ?? "The file has no sheets");
 }
 
-export function WaccCalculator({ results, pick, onUseWacc, yearEndMonth }: { results: Results; pick: VersionPick; onUseWacc?: UseWacc | undefined; yearEndMonth?: number | undefined }) {
+export function WaccCalculator({ results, pick, onUseWacc, yearEndMonth, scenarios }: { results: Results; pick: VersionPick; onUseWacc?: UseWacc | undefined; yearEndMonth?: number | undefined; scenarios?: readonly (readonly string[])[] | undefined }) {
   const periods = useMemo(() => pricingPeriods(results.periods), [results.periods]);
   const [periodName, setPeriodName] = useState<string | null>(null);
   const period = periods.find((p) => p.name === periodName) ?? periods[0];
@@ -141,6 +165,46 @@ export function WaccCalculator({ results, pick, onUseWacc, yearEndMonth }: { res
     const vals = [...new Set(period.fys.map((fy) => at(fy)?.Value).filter((v) => v !== null && v !== undefined).map(String))];
     return vals.length ? vals.map((v) => show(new Decimal(v))).join(", ") : null;
   }, [results, pick.version, period]);
+
+  // The scenario table (UI-WACC-003 to 005): this model's inputs, the Commission's, then the scenarios file's.
+  const file = useMemo((): { list: Scenario[]; error: string | null } => {
+    try {
+      return { list: readScenarios(scenarios), error: null };
+    } catch (e) {
+      return { list: [], error: e instanceof Error ? e.message : String(e) };
+    }
+  }, [scenarios]);
+  const columns = useMemo(() => scenarioColumns(modelDecimals(values), file.list), [values, file.list]);
+  const [charted, setCharted] = useState("This model");
+  const chartCol = columns.find((c) => c.scenario.name === charted) ?? columns[0]!;
+  const monthly = useMemo((): ChartData | null => {
+    if (!rates) return null;
+    const points = monthlyWacc(rates.data.days, term, chartCol.inputs);
+    if (!points.length) return null;
+    const name = chartCol.scenario.name;
+    return {
+      categories: points.map((p) => p.month),
+      series: [
+        { name: `${term}-year risk-free rate`, values: points.map((p) => p.riskFree.toDecimalPlaces(6).toString()) },
+        { name: `Post-tax WACC, ${name}`, values: points.map((p) => p.postTax?.toString() ?? null) },
+        { name: `Vanilla WACC, ${name}`, values: points.map((p) => p.vanilla?.toString() ?? null) },
+      ],
+      seriesColumn: "Rate",
+      unit: "rate",
+    };
+  }, [rates, term, chartCol]);
+  const table = scenarioTable(columns);
+  const exportCsv = () => saveFile(`WACC scenarios - ${pick.version}.csv`, new Blob([table.map((r) => r.map(csvCell).join(",")).join("\n")], { type: "text/csv" }));
+  const exportXlsx = async () => {
+    const ExcelJS = (await import("exceljs")).default;
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("WACC scenarios");
+    for (const r of table) ws.addRow(r);
+    ws.getRow(1).font = { bold: true };
+    ws.getColumn(1).width = 34;
+    for (let i = 2; i <= table[0]!.length; i++) ws.getColumn(i).width = 22;
+    saveFile(`WACC scenarios - ${pick.version}.xlsx`, new Blob([await wb.xlsx.writeBuffer()], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+  };
 
   if (!periods.length) return <p className="hint">This model has no pricing periods, so there is no WACC date. Set the pricing periods in Settings.</p>;
 
@@ -207,33 +271,53 @@ export function WaccCalculator({ results, pick, onUseWacc, yearEndMonth }: { res
           </details>
         </div>
       )}
-      <div className="wacc-grid">
-        <table className="decision-options">
-          <thead><tr><th>Input</th><th>Value</th></tr></thead>
+      <div className="table-wrap wacc-table-wrap">
+        <table className="numbers wacc-scenarios">
+          <thead>
+            <tr>
+              <th>Input</th>
+              {columns.map((c) => (
+                <th key={c.scenario.name}>
+                  {c.scenario.name}
+                  <label className="chart-pick" title="Draw this scenario on the chart"><input type="radio" name="wacc-chart" checked={c === chartCol} onChange={() => setCharted(c.scenario.name)} /> chart</label>
+                </th>
+              ))}
+            </tr>
+          </thead>
           <tbody>
-            {(Object.keys(LABELS) as (keyof typeof LABELS)[]).map((k) => (
-              <tr key={k}><td>{LABELS[k]}</td><td><input className="num" inputMode="decimal" value={values[k]} onChange={(e) => set(k, e.target.value)} /></td></tr>
+            {INPUT_ROWS.map((r) => (
+              <tr key={r.key}>
+                <td>{r.key === "percentile" ? "Percentile" : LABELS[r.key as keyof typeof LABELS]}</td>
+                {columns.map((c) => (
+                  <td key={c.scenario.name} className={c.borrowed.includes(r.key) ? "num borrowed" : "num"} title={c.borrowed.includes(r.key) ? "Not in this scenario: this model's value" : undefined}>
+                    {c.scenario.source === "model"
+                      ? r.key === "percentile"
+                        ? <select value={values.percentile} onChange={(e) => set("percentile", e.target.value)}>
+                            {Object.keys(PERCENTILE_Z).map((p) => <option key={p} value={p}>{p === "50" ? "50th (mid-point)" : `${p}th`}</option>)}
+                          </select>
+                        : <input className="num" inputMode="decimal" value={values[r.key]} onChange={(e) => set(r.key, e.target.value)} />
+                      : showInput(r.key, c.inputs[r.key])}
+                  </td>
+                ))}
+              </tr>
             ))}
-            <tr><td>Percentile</td><td>
-              <select value={values.percentile} onChange={(e) => set("percentile", e.target.value)}>
-                {Object.keys(PERCENTILE_Z).map((p) => <option key={p} value={p}>{p === "50" ? "50th (mid-point)" : `${p}th`}</option>)}
-              </select>
-            </td></tr>
-          </tbody>
-        </table>
-        <table className="decision-options">
-          <thead><tr><th>Result</th><th>Value</th></tr></thead>
-          <tbody>
-            <tr><td>Equity beta</td><td className="num">{calc.result?.equityBeta.toFixed(2) ?? "–"}</td></tr>
-            <tr><td>Cost of debt</td><td className="num">{show(calc.result?.costOfDebt)}</td></tr>
-            <tr><td>Cost of equity</td><td className="num">{show(calc.result?.costOfEquity)}</td></tr>
-            <tr><td>Vanilla WACC (mid-point)</td><td className="num">{show(calc.result?.vanilla)}</td></tr>
-            <tr><td>Post-tax WACC (mid-point)</td><td className="num">{show(calc.result?.postTax)}</td></tr>
-            {values.percentile !== "50" && <tr><td>{basis === "post-tax" ? "Post-tax" : "Vanilla"} WACC, {values.percentile}th percentile</td><td className="num">{show(wacc)}</td></tr>}
-            <tr><td>{pick.version}'s WACC now, {period?.name}</td><td className="num">{current ?? "–"}</td></tr>
+            <tr className="wacc-results-head"><th>Result</th>{columns.map((c) => <th key={c.scenario.name}>{c.scenario.name}</th>)}</tr>
+            {RESULT_ROWS.filter((r) => r.key !== "stated" || columns.some((c) => c.scenario.stated)).map((r) => (
+              <tr key={r.key} className={r.key === (basis === "post-tax" ? "postTaxAt" : "vanillaAt") ? "wacc-headline" : ""}>
+                <td>{r.name}</td>
+                {columns.map((c) => <td key={c.scenario.name} className="num">{showResult(r.key, c)}</td>)}
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
+      <p className="hint">This model's column takes your inputs (rates in %). A grey value is one the scenario leaves out, so this model's is used. {pick.version}'s WACC now, {period?.name}: <strong>{current ?? "–"}</strong>.</p>
+      <p className="hint">Add reference scenarios (other airports, your last pricing) as an optional <code>wacc_scenarios</code> input file with the columns Scenario, Parameter and Value: a parameter named as in this table ({INPUT_ROWS.map((r) => r.name).join(", ")}, or {STATED}), rates as decimals (0.0435). It stays in your browser.</p>
+      {file.error && <div className="issue error">{file.error}</div>}
+      <div className="row"><span className="spacer" /><button onClick={exportCsv}>Export CSV</button><button onClick={() => void exportXlsx()}>Export Excel</button></div>
+      {monthly
+        ? <Chart data={monthly} type="line" title={`Risk-free rate and WACC, ${chartCol.scenario.name}`} unit="rate" height={320} context={[`Monthly average of the ${term}-year government bond yield, and the WACC it gives with ${chartCol.scenario.name}'s other inputs`]} fold={false} />
+        : <p className="hint">Load the Reserve Bank's B2 file above to chart the risk-free rate by month and the WACC it gives with the charted scenario's other inputs.</p>}
       {calc.error && <p className="hint">{calc.error}</p>}
       <p className="hint">Defaults are the Commission's airport parameters ([2026] NZCC 30, as at 1 July 2026). Its draft 2026 amendment proposes asset beta 0.62, leverage 29% and standard error 0.0202; the final decision is expected in early 2027.</p>
       <div className="row">

@@ -2,6 +2,7 @@
  * The app shell. Holds the model state (with undo), sends it to the engine in the
  * background, and shows one tab per part of the model.
  */
+import { WACC_SCENARIOS } from "./waccScenarios.js";
 import { ChartExportContext, chartStyleOf } from "./chartStyle.js";
 import { withDerivedInputs } from "./derived.js";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -270,6 +271,8 @@ export function App() {
     go: (t) => open(t as Tab),
     pricing,
     reads,
+    // Reference WACC scenarios from the optional wacc_scenarios input file (UI-WACC-004).
+    waccScenarios: state.sources[WACC_SCENARIOS]?.raw,
   };
   const stepRow = (id: TopicId, mode: "guided" | "explore") => {
     const t = TOPICS.find((x) => x.id === id)!;
