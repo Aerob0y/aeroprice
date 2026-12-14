@@ -72,6 +72,17 @@ export const PAGES: Partial<Record<TopicId, PageConfig>> = {
   traffic: { generate: [{ node: "input:traffic" }], skip: ["view:trafficChange"] },
   // Opex (UI-PAGE-001): the four pricing-chain steps, then the opex inputs and the opex forecast by their dimensions.
   opex: { generate: [{ node: "input:opex" }, { node: "opex_forecast" }] },
+  // Capex (UI-PAGE-005): its steps, then the capital plan by plan (drilling to project) and by asset class.
+  capex: { generate: [{ node: "input:capex" }] },
+  // Allocation (UI-PAGE-006): its steps, opex and capex by end point, then what each charge carries and the asset
+  // base by end point.
+  allocation: {
+    generate: [{ node: "charge_costs" }, { node: "asset_totals", facts: ["Closing", "Depreciation"] }],
+    extra: [
+      { id: "alloc:opex", name: "Opex by end point", question: "Where does opex end up?", node: "allocated:opex", measure: "Amount", series: "End point", type: "stacked" },
+      { id: "alloc:capex", name: "Capex by end point", question: "Where does capex end up?", node: "allocated:capex", measure: "Amount", series: "End point", type: "stacked" },
+    ],
+  },
   // Asset base (UI-PAGE-002): its steps, the roll-forward by asset class from the asset roll-forward (built when
   // opened), then the asset register by its dimensions.
   assets: {

@@ -126,7 +126,39 @@ describe("Prices on the chart page", () => {
 });
 
 describe("tab pages", () => {
-  it("Traffic, Opex, Asset base, Revenue and Prices open on the chart page; the other tabs keep their story (covers UI-PAGE-001, UI-PAGE-004)", () => {
-    expect((["traffic", "opex", "capex", "assets", "allocation", "revenue", "prices", "options"] as const).filter(hasPage)).toEqual(["traffic", "opex", "assets", "revenue", "prices"]);
+  it("every tab but Options opens on the chart page; Options keeps its story (covers UI-PAGE-001, UI-PAGE-004)", () => {
+    expect((["traffic", "opex", "capex", "assets", "allocation", "revenue", "prices", "options"] as const).filter(hasPage)).toEqual(["traffic", "opex", "capex", "assets", "allocation", "revenue", "prices"]);
+  });
+});
+
+describe("Capex on the chart page", () => {
+  it("lists its steps, then the capital plan by plan and by asset class with drill-down and compare (covers UI-PAGE-005)", () => {
+    expect(hasPage("capex")).toBe(true);
+    const list = names("capex");
+    expect(list.slice(0, 7)).toEqual(["Investment", "Big projects", "Against traffic", "Since last plan", "WIP return", "Price effect", "What if"].map((n) => `Selected charts: ${n}`));
+    expect(list.slice(7)).toEqual(["Amount: Amount by Plan", "Amount: Amount by Class group", "Amount: Amount by Version"]);
+    const plan = pageCharts("capex", results).find((c) => c.id === "Amount|Plan") as SpecChart;
+    expect(plan.start.kind === "generated" && plan.start.spec.drill).toEqual({ hierarchy: "Capital plan", path: [] });
+    const { diff } = compared(plan, { version: "Board", baseline: "Base" });
+    expect(diff.difference).toEqual({ version: "Board", baseline: "Base" });
+    const own = pageCharts("capex", results).filter((c) => c.kind === "step" && c.ownCompare).map((c) => c.name);
+    expect(own).toEqual(["Since last plan", "WIP return", "What if"]);
+    expect(renderPage("capex", 1, results)).toContain('aria-current="true">Investment</button>');
+  });
+});
+
+describe("Allocation on the chart page", () => {
+  it("lists its steps, opex and capex by end point, then charge costs and the asset base by end point (covers UI-PAGE-006)", () => {
+    expect(hasPage("allocation")).toBe(true);
+    const list = names("allocation");
+    expect(list.slice(0, 7)).toEqual(["Aeronautical share", "Pool split", "Priced share", "Pool size", "By charge", "Opex by end point", "Capex by end point"].map((n) => `Selected charts: ${n}`));
+    expect(list).toContain("Charge costs: Asset base: Asset base by Charge (Charge costs)");
+    expect(list).toContain("Assets allocated, totals by end point: Closing: Closing by End point (Assets allocated, totals by end point)");
+    expect(list.some((n) => n.includes("Opening gross"))).toBe(false);
+    const opex = pageCharts("allocation", results).find((c) => c.id === "alloc:opex") as SpecChart;
+    const { main, diff } = compared(opex, { version: "Board", baseline: "Base" });
+    expect(main.seriesColumn).toBe("End point");
+    expect(diff.difference).toEqual({ version: "Board", baseline: "Base" });
+    expect(renderPage("allocation", 2, results)).toContain('aria-current="true">Pool split</button>');
   });
 });
