@@ -14,6 +14,7 @@ import { DatasetMarking } from "../contracts/marking.js";
 import { SettingValue, type ModelState } from "../contracts/state.js";
 import type { Table } from "../contracts/table.js";
 import { applyMarking, type Issue } from "../inputs/marking.js";
+import { applyPricings, PRICINGS } from "../calc/pricings.js";
 import { FORMAT_VERSION, openAero } from "../storage/aero.js";
 
 export const Source = z.object({
@@ -286,8 +287,11 @@ export interface DatasetStatus {
   issues: Issue[];
 }
 
-/** Run the Inputs module over every source. Datasets with errors are left out of the model state. */
-export function toModelState(state: AppState): { model: ModelState; status: Record<string, DatasetStatus> } {
+/**
+ * Run the Inputs module over every source, then price the model by its pricings when it has a pricings file.
+ * `raw` is the model before pricings, with the input versions as they are.
+ */
+export function toModelState(state: AppState): { model: ModelState; raw: ModelState; status: Record<string, DatasetStatus> } {
   const datasets: Record<string, Table> = {};
   const status: Record<string, DatasetStatus> = {};
   for (const name of Object.keys(state.sources).sort()) {
@@ -296,5 +300,16 @@ export function toModelState(state: AppState): { model: ModelState; status: Reco
     status[name] = result;
     if (result.table) datasets[name] = result.table;
   }
-  return { model: { datasets, settings: state.settings, scenarios: state.scenarios }, status };
+  const raw: ModelState = { datasets, settings: state.settings, scenarios: state.scenarios };
+  // A model with a pricings file is priced by its pricings (CALC-PRICING-002); a pricings file with an error is left
+  // out, with the error on it, and the input versions are priced as they are.
+  try {
+    return { model: applyPricings(raw), raw, status };
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    const pricings = status[PRICINGS];
+    if (pricings) status[PRICINGS] = { ...pricings, issues: [...pricings.issues, { level: "error", row: 0, message }] };
+    const { [PRICINGS]: _left, ...rest } = datasets;
+    return { model: { ...raw, datasets: rest }, raw: { ...raw, datasets: rest }, status };
+  }
 }

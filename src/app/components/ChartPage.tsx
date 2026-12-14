@@ -68,6 +68,8 @@ export function ChartPage(props: {
   step: number;
   ctx: StoryContext;
   bar: ReactNode;
+  /** What the chosen pricing is made of, under the picker (UI-PRICING-002); absent without pricings. */
+  madeOf?: ReactNode;
   /** Set the version and compared-with version, as when a kept view opens. */
   setPick: (p: { version: string; baseline: string | null }) => void;
   /** Key charts, how to change them, and whether this reader may (UI-LAB-005). */
@@ -257,6 +259,7 @@ export function ChartPage(props: {
       <details className="lab-section" open>
         <summary>Versions</summary>
         {props.bar}
+        {props.madeOf}
         <div className="lab-field">
           <span>Compare</span>
           <div className="segmented" role="group" aria-label="Compare">

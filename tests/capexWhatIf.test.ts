@@ -10,6 +10,7 @@ import { saveWhatIfEdits } from "../src/app/capexWhatIf.js";
 import { bundledAppState } from "../src/app/southlake.js";
 import { capexTargets, noEdits, WHAT_IF, whatIfData, whatIfRuns } from "../src/graphing/capexWhatIf.js";
 import { applyEdit, toModelState } from "../src/state/app.js";
+import { pricingsOf } from "../src/app/pricings.js";
 import { topic } from "../src/app/story.js";
 import { southlakeState } from "./southlake.js";
 
@@ -99,7 +100,7 @@ describe("capex what-if view", () => {
     it(`shift, scale and remove change ${id}'s price per passenger, and a saved version prices the same (covers GRA-WHATIF-002, UI-CAPEX-WHATIF-002, STATE-004)`, async () => {
       const app = bundledAppState(id);
       const before = app.sources.capex!.raw.length;
-      const { model } = toModelState(app);
+      const { model, raw } = toModelState(app);
       const version = id === "southlake" ? "Board" : "Major redevelopment";
       const targets = capexTargets(mixState(model, { base: version }, version).datasets.capex, version);
       // Terminal capex is recovered by passenger charges, so it moves the price per passenger (CALC-AVG-001).
@@ -123,10 +124,12 @@ describe("capex what-if view", () => {
 
       // Nothing is saved by running; saving writes a version line and capex rows, and the new version prices as the what-if.
       expect(toModelState(app).model.datasets.versions!.rows.length).toBe(model.datasets.versions!.rows.length);
-      const steps = saveWhatIfEdits(app, model, version, scale, "Kept what-if", "test");
-      expect(steps.map((s) => s.kind)).toEqual(["addRows", "addRows"]);
+      // Ridgeway is priced by pricings, so the what-if is kept as a capex version and a new pricing (CALC-PRICING-002).
+      const pricings = pricingsOf(raw);
+      const steps = saveWhatIfEdits(app, pricings ? raw : model, version, scale, "Kept what-if", "test", pricings);
+      expect(steps.map((s) => s.kind)).toEqual(pricings ? ["addRows", "addRows", "addRow"] : ["addRows", "addRows"]);
       const saved = steps.reduce((s, e) => applyEdit(s, e, "2026-12-11T00:00:00Z"), app);
-      expect(saved.log.length).toBe(app.log.length + 2);
+      expect(saved.log.length).toBe(app.log.length + steps.length);
       expect(app.sources.capex!.raw.length).toBe(before);
       expect(saved.sources.capex!.raw.length).toBeGreaterThan(before);
       const next = toModelState(saved);

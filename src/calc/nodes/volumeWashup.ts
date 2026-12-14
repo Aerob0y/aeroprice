@@ -45,7 +45,7 @@ const key = (fy: unknown, charge: unknown) => JSON.stringify([String(fy), String
 export function makeVolumeWashupNode(pastPrices: boolean): CalcNode {
   return {
     id: VOLUME_WASHUP,
-    version: 1,
+    version: 2,
     reads: {
       datasets: ["charges", "versions"],
       settings: ["firstFY", "lastFY", "priceEscalation", ...TIMING_SETTINGS],

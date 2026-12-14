@@ -1,0 +1,120 @@
+/** Pricings: mixing input versions into named pricings (CALC-PRICING-*). */
+import { describe, expect, it } from "vitest";
+import { applyPricings, readPricings } from "../src/calc/pricings.js";
+import { comparisonBases } from "../src/calc/nodes/comparison.js";
+import { modelNodes } from "../src/calc/registry.js";
+import { mixState } from "../src/calc/versions.js";
+import type { ModelState } from "../src/contracts/state.js";
+import type { Table } from "../src/contracts/table.js";
+import { Engine } from "../src/engine/engine.js";
+import { runMix } from "../src/engine/mix.js";
+import { emptyState, toModelState } from "../src/state/app.js";
+import { bundledAppState } from "../src/app/southlake.js";
+import { southlakeState } from "./southlake.js";
+
+const COLS = ["Pricing", "Status", "Set on", "Compare with", "Other inputs", "Traffic", "Parameters"];
+const pricingsTable = (rows: (string | null)[][], cols = COLS): Table => ({
+  name: "pricings",
+  columns: cols.map((name) => ({ name, role: name === "Pricing" ? "dimension" : "attribute", type: "string" })),
+  rows: rows.map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i] ?? null]))),
+});
+const ROWS = [
+  ["Current", "Base case", null, "Old", "Base", null, null],
+  ["Board on high pax", "Option", null, "Current", "Board", "High pax", null],
+  ["Old", "Set", "2024-01-01", null, "Washup", null, "Base"],
+];
+const withPricings = (rows = ROWS, cols = COLS): ModelState => {
+  const s = southlakeState();
+  return { ...s, datasets: { ...s.datasets, pricings: pricingsTable(rows, cols) } };
+};
+
+describe("pricings", () => {
+  it("reads and checks the pricings file (covers CALC-PRICING-001)", () => {
+    expect(readPricings(southlakeState())).toBeNull();
+    const p = readPricings(withPricings())!;
+    expect(p.map((x) => [x.name, x.status, x.other, x.from])).toEqual([
+      ["Current", "Base case", "Base", {}],
+      ["Board on high pax", "Option", "Board", { traffic: "High pax" }],
+      ["Old", "Set", "Washup", { parameters: "Base" }],
+    ]);
+    expect(() => readPricings(withPricings([...ROWS, ["Current"]]))).toThrow(/listed twice/);
+    expect(() => readPricings(withPricings([["A", "Final"]]))).toThrow(/status "Final"/);
+    expect(() => readPricings(withPricings([["A", "Base case"], ["B", "Base case"]]))).toThrow(/more than one/);
+    expect(() => readPricings(withPricings([["A", null, null, "Nope"]]))).toThrow(/not a pricing/);
+    expect(() => readPricings(withPricings([["A"]], ["Pricing", "Trafic"]))).toThrow(/"Trafic" is not an input/);
+    // A blank status is an option.
+    expect(readPricings(withPricings([["A", null, null, null, "Base"]]))![0]!.status).toBe("Option");
+  });
+
+  it("an invalid pricings file is left out with its error (covers CALC-PRICING-001)", () => {
+    const app = bundledAppState("ridgeway");
+    const header = app.sources.pricings!.raw[0]!;
+    app.sources.pricings!.raw[1]![header.indexOf("Traffic")] = "No such version";
+    const { model, status } = toModelState(app);
+    expect(status.pricings!.issues.some((i) => i.level === "error" && /No such version/.test(i.message))).toBe(true);
+    expect(model.datasets.pricings).toBeUndefined();
+    expect(model.datasets.versions!.rows.map((r) => r.Version)).toContain("Actuals");
+    expect(toModelState(emptyState()).model.datasets).toEqual({});
+  });
+
+  it("makes the pricings the model's versions, each input from the version it names (covers CALC-PRICING-002)", () => {
+    const s = southlakeState();
+    expect(applyPricings(s)).toBe(s);
+    const m = applyPricings(withPricings());
+    expect(m.datasets.versions!.rows.map((r) => [r.Version, r.Parent, r["Compare with"], r.Role, r.Status, r["Set on"]])).toEqual([
+      ["Current", null, "Old", "Base case", "Base case", null],
+      ["Board on high pax", null, "Current", null, "Option", null],
+      ["Old", null, null, "Previous plan", "Set", "2024-01-01"],
+    ]);
+    const traffic = m.datasets.traffic!;
+    expect([...new Set(traffic.rows.map((r) => r.Version))].sort()).toEqual(["Board on high pax", "Current", "Old"]);
+    // Each pricing's traffic is the named version's, resolved with inheritance.
+    const mix = mixState(s, { base: "Base", from: { traffic: "High pax" } }, "Board on high pax").datasets.traffic!;
+    const key = (r: Table["rows"][number]) => JSON.stringify(r);
+    expect(traffic.rows.filter((r) => r.Version === "Board on high pax").map(key).sort()).toEqual(mix.rows.map(key).sort());
+    // A version the pricing names that is not listed is an error.
+    expect(() => applyPricings(withPricings([["A", null, null, null, "Nope"]]))).toThrow(/Unknown version "Nope"/);
+    expect(() => applyPricings(withPricings([["A", null, null, null, null, "High pax"]]))).toThrow(/names no version for allocators/);
+  });
+
+  it("prices a pricing exactly as the mix of the versions it names (covers CALC-PRICING-003)", () => {
+    const priced = applyPricings(withPricings());
+    const engine = new Engine(modelNodes(priced.datasets));
+    expect(engine.run(priced).errors).toEqual({});
+    const s = southlakeState();
+    const mixed = runMix(new Engine(modelNodes(s.datasets)), s, { base: "Board", from: { traffic: "High pax" }, label: "Board on high pax" }, mixState);
+    const rows = (t: Table) => t.rows.map((r) => JSON.stringify(r)).sort();
+    const prices = engine.result("prices");
+    expect(rows({ ...prices, rows: prices.rows.filter((r) => r.Version === "Board on high pax") })).toEqual(rows(mixed.results.prices!));
+    expect(prices.rows.length).toBeGreaterThan(0);
+  }, 60_000);
+
+  it("takes saved pricing settings from the parameters version and points the traffic selector at a pricing (covers CALC-PRICING-004)", () => {
+    const s = { ...withPricings(), scenarios: { Base: { pricing: { priceEscalation: "Flat" as const } }, Board: { pricing: { cashFlowTiming: "end-year" as const } } } };
+    const m = applyPricings({ ...s, settings: { ...s.settings, trafficVersion: "Base" } });
+    // "Current" and "Old" take parameters from Base; "Board on high pax" from Board, through its parent Base.
+    expect(m.scenarios).toEqual({
+      Current: { pricing: { priceEscalation: "Flat" } },
+      "Board on high pax": { pricing: { priceEscalation: "Flat", cashFlowTiming: "end-year" } },
+      Old: { pricing: { priceEscalation: "Flat" } },
+    });
+    expect(m.settings.trafficVersion).toBe("Current");
+  });
+
+  it("compares each pricing with the pricing named in Compare with (covers CALC-PRICING-005)", () => {
+    const m = applyPricings(withPricings());
+    expect(comparisonBases(m.datasets.versions!, ["Current", "Board on high pax", "Old"])).toEqual([
+      ["Board on high pax", "Current"],
+      ["Current", "Old"],
+    ]);
+    // Not compared when the pricing named is not priced.
+    expect(comparisonBases(m.datasets.versions!, ["Current", "Board on high pax"])).toEqual([["Board on high pax", "Current"]]);
+  });
+
+  it("prices Ridgeway's pricings under their own names", () => {
+    const { model, status } = toModelState(bundledAppState("ridgeway"));
+    expect(status.pricings!.issues.filter((i) => i.level === "error")).toEqual([]);
+    expect(model.datasets.versions!.rows.find((r) => r.Role === "Base case")!.Version).toBe("Minimal capex");
+    expect(model.datasets.versions!.rows.find((r) => r.Role === "Previous plan")!.Version).toBe("Last plan");
+  });
+});

@@ -340,7 +340,7 @@ export function washUp(inputs: NodeInputs, pairs: readonly (readonly [string, st
 export function makeWashupNode(pastPrices: boolean, otherRevenue = false, interestRates = false): CalcNode {
   return {
     id: WASHUP,
-    version: 6,
+    version: 7,
     reads: {
       datasets: ["charges", "versions"],
       settings: ["firstFY", "lastFY", "priceEscalation", "firstYearDepreciation", ...TIMING_SETTINGS, ...WASHUP_SETTINGS],
