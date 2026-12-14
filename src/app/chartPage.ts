@@ -1,0 +1,407 @@
+/**
+ * The three-panel chart page (UI-LAB-001 to 006) that a story tab opens on: settings on the left, the chosen version's
+ * chart in the middle, and a comparison on the right that shows the compared-with version's own chart or the
+ * difference between the two. Its chart list is the tab's hand-picked charts (its story steps, at the top) and then
+ * the charts generated from its datasets' column roles, each fact by each primary dimension (GRA-GEN-001).
+ * This file holds the page's rules; `components/ChartPage.tsx` draws it.
+ */
+import { isFreeChart, isSavedView, type ChartData, type ChartSpec, type KeyChart, type SavedView } from "../contracts/chart.js";
+import type { Table } from "../contracts/table.js";
+import { generatedCharts, generatedKey } from "../graphing/generated.js";
+import { presetSpec, topic, type PresetName, type StepChart, type TopicId } from "./story.js";
+
+/** How the comparison panel shows the compared-with version (UI-LAB-002). */
+export type CompareMode = "forecast" | "difference";
+
+interface ChartBase {
+  /** Stable within the page: a generated chart's "<fact>|<dimension>", or a hand-picked chart's own key. */
+  id: string;
+  /** The name in the chart list. */
+  name: string;
+  /** The question it answers, shown over the chart. */
+  question: string;
+  /** The heading it is listed under: "Selected" for hand-picked charts, else its fact. */
+  group: string;
+}
+
+/** A chart the page draws itself from a result table, with Change this chart, Forecast and Difference. */
+export interface SpecChart extends ChartBase {
+  kind: "spec";
+  node: string;
+  /** Every version as its own line: the comparison panel has nothing to add (UI-LAB-002). */
+  allVersions?: boolean;
+  /** How it starts: a generated chart's spec, a story preset, or a measure and split of its own. */
+  start: { kind: "generated"; spec: ChartSpec; fact: string; levels: string[] } | { kind: "preset"; preset: PresetName } | { kind: "fixed"; measure: string; series: string | null; type: ChartSpec["type"]; filters?: Record<string, string[]> };
+}
+
+/**
+ * A story step's ready-made chart, decision or table (a pricing-chain view): drawn as the story draws it. The
+ * comparison panel draws the same view for the compared-with version; a view that compares versions itself has none.
+ */
+export interface StepItem extends ChartBase {
+  kind: "step";
+  /** The step's place in its tab, from 1. */
+  step: number;
+  chart: StepChart;
+  ownCompare: boolean;
+}
+
+export type PageChart = SpecChart | StepItem;
+
+/** What a tab's page lists beyond its story steps (UI-LAB-001). */
+export interface PageConfig {
+  /** Result nodes whose facts generate charts, optionally only some facts. */
+  generate: { node: string; facts?: string[] }[];
+  /** Hand-picked charts of the page's own, listed after the story steps. */
+  extra?: { id: string; name: string; question: string; node: string; measure: string; series: string | null; type: ChartSpec["type"]; filters?: Record<string, string[]> }[];
+  /** Story steps left off the page (their job is done by the comparison panel), by step key. */
+  skip?: string[];
+}
+
+/** The tabs drawn as the chart page, and what each lists. */
+export const PAGES: Partial<Record<TopicId, PageConfig>> = {
+  traffic: { generate: [{ node: "input:traffic" }], skip: ["view:trafficChange"] },
+};
+
+export function hasPage(id: TopicId): boolean {
+  return id in PAGES;
+}
+
+/** Story presets that are a generated chart: the step looks it up by fact and dimension name (UI-LAB-001). */
+export const PRESET_FACT: Partial<Record<PresetName, { node: string; fact: string; dimension: string }>> = {
+  passengersByMarket: { node: "input:traffic", fact: "Passengers", dimension: "Market" },
+  movementsByAircraft: { node: "input:traffic", fact: "Movements", dimension: "Aircraft" },
+  forecastsCompared: { node: "input:traffic", fact: "Passengers", dimension: "Version" },
+};
+
+/** Ready-made views that compare the versions themselves, so the comparison panel has nothing to add. */
+const OWN_COMPARE = new Set(["view:trafficChange", "view:opexBridge", "view:capexMoved", "view:priceBridge", "view:scenarioComparison", "view:waccCalculator", "view:withoutPlan", "view:sensitivity", "view:pricesInYear", "view:capexWhatIf"]);
+
+/** A story step's key: "view:<name>", "preset:<name>", "decision:<id>" or "summary". */
+export function stepKey(chart: StepChart): string {
+  return chart.kind === "view" ? `view:${chart.name}` : chart.kind === "preset" ? `preset:${chart.preset}` : chart.kind === "decision" ? `decision:${chart.decision}` : "summary";
+}
+
+/** Heading for hand-picked charts in the list. */
+export const SELECTED = "Selected charts";
+
+/**
+ * The page's charts, in list order (UI-LAB-001): the tab's story steps (hand-picked, a preset that is a generated
+ * chart left to its fact), the page's own extra charts, then the generated charts grouped by fact (GRA-GEN-001). Nodes
+ * with no results yet list nothing.
+ */
+export function pageCharts(id: TopicId, results: Readonly<Record<string, Table>>): PageChart[] {
+  const config = PAGES[id] ?? { generate: [] };
+  const out: PageChart[] = [];
+  topic(id).steps.forEach((s, i) => {
+    const key = stepKey(s.chart);
+    if (config.skip?.includes(key)) return;
+    if (s.chart.kind === "preset") {
+      if (PRESET_FACT[s.chart.preset]) return;
+      out.push({ kind: "spec", id: key, name: s.short, question: s.question, group: SELECTED, node: presetNode(s.chart.preset), start: { kind: "preset", preset: s.chart.preset } });
+      return;
+    }
+    out.push({ kind: "step", id: key, name: s.short, question: s.question, group: SELECTED, step: i + 1, chart: s.chart, ownCompare: s.chart.kind !== "view" || OWN_COMPARE.has(key) });
+  });
+  for (const e of config.extra ?? []) {
+    out.push({ kind: "spec", id: e.id, name: e.name, question: e.question, group: SELECTED, node: e.node, start: { kind: "fixed", measure: e.measure, series: e.series, type: e.type, ...(e.filters ? { filters: e.filters } : {}) } });
+  }
+  const several = config.generate.filter((g) => results[g.node]).length > 1;
+  for (const g of config.generate) {
+    const table = results[g.node];
+    if (!table) continue;
+    for (const c of generatedCharts(table, g.node)) {
+      if (g.facts && !g.facts.includes(c.fact)) continue;
+      const group = several ? `${c.fact} (${nodeLabel(g.node)})` : c.fact;
+      out.push({
+        kind: "spec", id: several ? `${g.node}|${c.key}` : c.key, name: c.name, group, node: g.node, start: { kind: "generated", spec: c.spec, fact: c.fact, levels: c.levels },
+        question: c.dimension === "Version" ? `How do the forecasts of ${c.fact.toLowerCase()} compare?` : `What is ${c.fact.toLowerCase()} by ${c.dimension.toLowerCase()}?`,
+        ...(c.dimension === "Version" ? { allVersions: true } : {}),
+      });
+    }
+  }
+  return out;
+}
+
+/** A short label for a result node in group headings: "input:opex" -> "opex", "opex_forecast" -> "opex forecast". */
+function nodeLabel(node: string): string {
+  return node.replace(/^input:/, "").replace(/_/g, " ");
+}
+
+function presetNode(p: PresetName): string {
+  return ({ passengersByMarket: "input:traffic", forecastsCompared: "input:traffic", movementsByAircraft: "input:traffic", chargeVolumes: "charge_volumes", priceBuildUp: "price_build_up", priceSmoothing: "price_path" } as const)[p];
+}
+
+/**
+ * A generated chart's id in the page list, found by its fact and dimension names: the fact by that dimension, else by
+ * the dimension it sits under (where it is a drill-down); null when the column has gone.
+ */
+export function generatedId(charts: readonly PageChart[], node: string, fact: string, dimension: string): string | null {
+  const key = generatedKey(fact, dimension);
+  const gen = charts.filter((c): c is SpecChart => c.kind === "spec" && c.node === node && c.start.kind === "generated" && c.start.fact === fact);
+  const exact = gen.find((c) => c.id === key || c.id === `${node}|${key}`);
+  const above = gen.find((c) => c.start.kind === "generated" && c.start.levels.includes(dimension));
+  return (exact ?? above)?.id ?? null;
+}
+
+/**
+ * The chart a story step opens on the page (UI-LAB-001): the step's own chart, or for a preset that is a generated chart
+ * the chart with its fact and dimension; the first chart when it is missing.
+ */
+export function chartForStep(id: TopicId, step: number, charts: readonly PageChart[]): string {
+  const s = topic(id).steps[step - 1];
+  const first = charts[0]?.id ?? "";
+  if (!s) return first;
+  if (s.chart.kind === "preset") {
+    const f = PRESET_FACT[s.chart.preset];
+    if (f) return generatedId(charts, f.node, f.fact, f.dimension) ?? first;
+  }
+  const key = stepKey(s.chart);
+  return charts.some((c) => c.id === key) ? key : first;
+}
+
+/** The chart in the list with this id, else the first; null on an empty list. */
+export function pageChart(charts: readonly PageChart[], id: string): PageChart | null {
+  return charts.find((c) => c.id === id) ?? charts[0] ?? null;
+}
+
+/**
+ * A spec chart's starting spec, on the dataset's own default (`base`): the chart's measure, split and type, with no
+ * version filter (the page sets it) and no dashed baseline (the comparison panel takes its place).
+ */
+export function labStartSpec(chart: SpecChart, base: ChartSpec, measures: readonly string[]): ChartSpec {
+  const { baseline: _b, compare: _c, ...rest } = base;
+  const { Version: _v, ...filters } = base.filters;
+  const id = `${chart.node}:lab:${chart.id}`;
+  if (chart.start.kind === "generated") return { ...chart.start.spec, id, title: chart.name };
+  if (chart.start.kind === "preset") {
+    const p = presetSpec(chart.start.preset, base, { version: "", baseline: null }, []);
+    const { baseline: _pb, compare: _pc, ...prest } = p;
+    const { Version: _pv, ...pfilters } = p.filters;
+    return { ...prest, id, title: chart.name, filters: pfilters };
+  }
+  const f = chart.start;
+  return {
+    ...rest,
+    id,
+    title: chart.name,
+    measure: f.measure && measures.includes(f.measure) ? f.measure : base.measure,
+    series: f.measure ? f.series : base.series,
+    drill: f.measure ? null : base.drill,
+    type: f.type,
+    filters: { ...filters, ...(f.filters ?? {}) },
+  };
+}
+
+/** The middle panel's spec: the chart for the chosen version alone (an all-versions chart keeps every version). */
+export function mainSpec(spec: ChartSpec, chart: SpecChart, version: string, hasVersions: boolean): ChartSpec {
+  const { baseline: _b, compare: _c, ...rest } = spec;
+  if (chart.allVersions || !hasVersions) return rest;
+  return { ...rest, filters: { ...spec.filters, Version: [version] } };
+}
+
+/**
+ * The right panel's spec (UI-LAB-002): the same chart, with the same settings, for the compared-with version
+ * ("forecast"), or the chosen version less the compared-with one ("difference"). Null when there is nothing to compare:
+ * no compared-with version, the same version twice, no versions in the data, or a chart that already shows every version.
+ */
+export function compareSpec(spec: ChartSpec, chart: SpecChart, pick: { version: string; baseline: string | null }, mode: CompareMode, hasVersions: boolean): ChartSpec | null {
+  if (chart.allVersions || !hasVersions || !pick.baseline || pick.baseline === pick.version) return null;
+  const { baseline: _b, compare: _c, ...rest } = spec;
+  if (mode === "forecast") return { ...rest, title: `${spec.title}: ${pick.baseline}`, filters: { ...spec.filters, Version: [pick.baseline] } };
+  return {
+    ...rest,
+    title: `${spec.title}: change`,
+    filters: { ...spec.filters, Version: [pick.version] },
+    compare: { baseline: pick.baseline, mode: "difference" },
+    // A change reads as side-by-side bars either side of zero; stacks and areas of gains and losses do not.
+    type: spec.type === "line" ? "line" : "bar",
+  };
+}
+
+/**
+ * The comparison chart's data coloured like the middle chart's (UI-LAB-002): each series keeps its colour on both
+ * sides, whichever series the comparison has.
+ */
+export function sameColours(data: ChartData, like: ChartData | null): ChartData {
+  if (!like) return data;
+  const groups = like.domain?.groups ?? like.series.map((s) => s.group ?? s.name);
+  const extra = data.series.map((s) => s.group ?? s.name).filter((g) => !groups.includes(g));
+  return { ...data, domain: { groups: [...groups, ...extra], versions: data.domain?.versions ?? like.domain?.versions ?? [] } };
+}
+
+/** Why the comparison panel is empty, in words; null when it has a chart. */
+export function compareGap(chart: SpecChart, pick: { version: string; baseline: string | null }, hasVersions: boolean): string | null {
+  if (!hasVersions) return "This data has no versions to compare.";
+  if (chart.allVersions) return "This chart already shows every forecast.";
+  if (!pick.baseline || pick.baseline === pick.version) return "Choose a version to compare with on the left.";
+  return null;
+}
+
+/** The highest and lowest point a chart reaches as drawn: stacks add their positive and negative parts by category. */
+export function extent(data: ChartData, type: ChartSpec["type"]): { min: number; max: number } {
+  let min = 0;
+  let max = 0;
+  const stacked = type === "stacked" || type === "area";
+  data.categories.forEach((_, i) => {
+    let up = 0;
+    let down = 0;
+    for (const s of data.series) {
+      const raw = s.values[i];
+      if (raw === null || raw === undefined) continue;
+      const v = Number(raw);
+      if (stacked) {
+        if (v >= 0) up += v;
+        else down += v;
+      } else {
+        up = Math.max(up, v);
+        down = Math.min(down, v);
+      }
+    }
+    max = Math.max(max, up);
+    min = Math.min(min, down);
+  });
+  return { min, max };
+}
+
+/** A round number at or beyond `v`, away from zero: 1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6 or 8 times a power of ten. */
+export function roundUp(v: number): number {
+  if (v === 0 || !Number.isFinite(v)) return 0;
+  const sign = v < 0 ? -1 : 1;
+  const a = Math.abs(v);
+  let power = 1;
+  while (power * 10 <= a) power *= 10;
+  while (power > a) power /= 10;
+  const step = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((m) => m * power >= a * (1 - 1e-12))!;
+  return sign * step * power;
+}
+
+/**
+ * One value axis for the middle and right charts when the right shows the compared-with forecast (UI-LAB-003), so the
+ * same height means the same number on both; null when either chart is missing.
+ */
+export function sharedAxis(a: ChartData | null, b: ChartData | null, type: ChartSpec["type"]): { min: number; max: number } | null {
+  if (!a || !b) return null;
+  const x = extent(a, type);
+  const y = extent(b, type);
+  return { min: roundUp(Math.min(x.min, y.min)), max: roundUp(Math.max(x.max, y.max)) };
+}
+
+/** What the right panel shows: nothing, the compared-with forecast, or the difference (UI-LAB-002). */
+export type CompareChoice = "none" | CompareMode;
+
+/** Trial-page chart ids (before the page was generated) and the generated chart each became. */
+const TRIAL: Record<string, string> = {
+  pax: generatedKey("Passengers", "Market"),
+  airline: generatedKey("Passengers", "Airline"),
+  movements: generatedKey("Movements", "Market"),
+  aircraft: generatedKey("Movements", "Aircraft"),
+  weight: generatedKey("MCTOW", "Weight band"),
+  volumes: "preset:chargeVolumes",
+  forecasts: generatedKey("Passengers", "Version"),
+};
+
+/** A kept view's id: "<node>:lab:<chart>:<none|forecast|difference>:<stamp>". */
+const KEY = /^(.+?):lab:(.+):(none|forecast|difference):([^:]+)$/;
+
+/** The node, page chart and comparison a Key charts entry kept from a chart page names; null for any other entry. */
+export function parseKeyId(id: string): { node: string; chartId: string; compare: CompareChoice } | null {
+  const m = KEY.exec(id);
+  if (!m) return null;
+  const node = m[1]!;
+  const chartId = (node === "input:traffic" || node === "charge_volumes") && TRIAL[m[2]!] ? TRIAL[m[2]!]! : m[2]!;
+  return { node, chartId, compare: m[3] as CompareChoice };
+}
+
+/**
+ * The page as it stands, kept as a Key chart (UI-LAB-005): the chart with its settings and the chosen version, and the
+ * comparison as Key charts draws it, the compared-with version dashed ("forecast") or the difference. Its id names the
+ * chart and the comparison so the page can open it again as it was.
+ */
+export function labKeyChart(spec: ChartSpec, chart: SpecChart, pick: { version: string; baseline: string | null }, compare: CompareChoice, hasVersions: boolean, stamp: string, name = ""): ChartSpec {
+  const main = mainSpec(spec, chart, pick.version, hasVersions);
+  const other = compare === "none" ? null : compareSpec(spec, chart, pick, compare, hasVersions);
+  const shown: CompareChoice = other ? compare : "none";
+  const title = name.trim() || (isOwnTitle(spec, chart) ? spec.title : keyTitle(chart, pick, shown, hasVersions));
+  const out: ChartSpec = { ...main, id: `${chart.node}:lab:${chart.id}:${shown}:${stamp}`, title };
+  if (shown === "forecast" && pick.baseline) out.baseline = pick.baseline;
+  if (shown === "difference" && other?.compare) return { ...out, compare: other.compare, type: other.type };
+  return out;
+}
+
+/** The name a kept view gets when none is typed (UI-LAB-005): the chart and its versions. */
+export function keyTitle(chart: SpecChart, pick: { version: string; baseline: string | null }, shown: CompareChoice, hasVersions: boolean): string {
+  if (chart.allVersions || !hasVersions) return chart.name;
+  if (shown === "forecast") return `${chart.name}: ${pick.version} and ${pick.baseline}`;
+  if (shown === "difference") return `${chart.name}: ${pick.version} less ${pick.baseline}`;
+  return `${chart.name}: ${pick.version}`;
+}
+
+/** Whether the reader has given the chart a title of their own (UI-LAB-006). */
+export function isOwnTitle(spec: ChartSpec, chart: SpecChart): boolean {
+  return spec.title.trim() !== "" && spec.title !== chart.name;
+}
+
+/**
+ * The middle and right charts' titles (UI-LAB-006): the reader's own title as typed in the middle, and with the
+ * compared-with version or "change" on the right; otherwise the chart's name with its versions.
+ */
+export function panelTitles(spec: ChartSpec, chart: SpecChart, pick: { version: string; baseline: string | null }, mode: CompareMode, hasVersions: boolean): { main: string; other: string } {
+  const own = isOwnTitle(spec, chart);
+  const base = own ? spec.title : chart.name;
+  const main = own ? spec.title : keyTitle(chart, pick, "none", hasVersions);
+  const other = mode === "forecast" ? `${base}: ${pick.baseline ?? ""}` : own ? `${base}: change from ${pick.baseline ?? ""}` : `${base}: ${pick.version} less ${pick.baseline ?? ""}`;
+  return { main, other };
+}
+
+/** A storyline entry: a chart kept from the page, or a ready-made step kept with its versions (UI-KEY-001). */
+export type StoryEntry = ChartSpec | SavedView;
+
+/** The page chart a Key charts entry opens on this page; null when it is not this page's or its chart has gone. */
+export function entryChart(entry: KeyChart, id: TopicId, list: readonly PageChart[]): PageChart | null {
+  if (isSavedView(entry)) {
+    if (entry.topic !== id) return null;
+    const key = entry.step.kind === "view" ? `view:${entry.step.name}` : entry.step.kind === "decision" ? `decision:${entry.step.decision}` : "summary";
+    return list.find((c) => c.kind === "step" && c.id === key) ?? null;
+  }
+  if (!isFreeChart(entry)) return null;
+  const k = parseKeyId(entry.id);
+  if (!k) return null;
+  return list.find((c) => c.kind === "spec" && c.node === k.node && c.id === k.chartId) ?? null;
+}
+
+/** The page's own Key charts, in Key charts order: its storyline (UI-LAB-005). */
+export function labStory(charts: readonly KeyChart[], id: TopicId, list: readonly PageChart[]): StoryEntry[] {
+  return charts.filter((c): c is StoryEntry => (isFreeChart(c) || isSavedView(c)) && entryChart(c, id, list) !== null);
+}
+
+/**
+ * How to put the page back as a kept chart showed it: its chart, settings, versions and comparison. A chart whose
+ * column has gone opens the first chart, with a note saying so (UI-LAB-005).
+ */
+export function openLabKeyChart(entry: ChartSpec, start: { version: string; baseline: string | null }, list: readonly PageChart[]): { chartId: string; compare: CompareChoice; pick: { version: string; baseline: string | null }; spec: ChartSpec | null; missing: boolean } {
+  const k = parseKeyId(entry.id);
+  const compare = k?.compare ?? "none";
+  const found = k ? list.find((c): c is SpecChart => c.kind === "spec" && c.node === k.node && c.id === k.chartId) : undefined;
+  if (!found) return { chartId: list[0]?.id ?? "", compare: "none", pick: start, spec: null, missing: true };
+  const chart = found;
+  const version = chart.allVersions ? start.version : (entry.compare ? (entry.filters.Version ?? []).find((v) => v !== entry.compare!.baseline) : entry.filters.Version?.[0]) ?? start.version;
+  const baseline = entry.compare?.baseline ?? entry.baseline ?? (compare === "none" ? start.baseline : null);
+  const { baseline: _b, compare: _c, ...rest } = entry;
+  const { Version: _v, ...filters } = entry.filters;
+  // A typed name stays as the chart's own title; the name made from the versions goes back to the chart's name.
+  const made = keyTitle(chart, { version, baseline: baseline ?? null }, compare, true);
+  const title = entry.title === made || entry.title === chart.name ? chart.name : entry.title;
+  // A difference is drawn as bars; the page starts the chart again as stacked bars (or lines, kept as lines).
+  const type = compare === "difference" ? (entry.type === "line" ? "line" : "stacked") : entry.type;
+  const spec: ChartSpec = { ...rest, id: `${chart.node}:lab:${chart.id}`, title, filters: chart.allVersions ? entry.filters : filters, type };
+  return { chartId: chart.id, compare, pick: { version, baseline: baseline && baseline !== version ? baseline : null }, spec, missing: false };
+}
+
+/** Where a storyline entry goes in the whole Key charts list when it moves up or down past its neighbour; null at an end. */
+export function storyMove(charts: readonly KeyChart[], story: readonly StoryEntry[], id: string, step: -1 | 1): number | null {
+  const i = story.findIndex((c) => c.id === id);
+  const neighbour = story[i + step];
+  if (i < 0 || !neighbour) return null;
+  return charts.findIndex((c) => c.id === neighbour.id);
+}
