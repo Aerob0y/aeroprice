@@ -96,12 +96,13 @@ describe("Prices on the chart page", () => {
     expect(hasPage("prices")).toBe(true);
     const page = pageCharts("prices", results);
     const list = names("prices");
-    expect(list.slice(0, 8)).toEqual([
+    expect(list.slice(0, 12)).toEqual([
       "Selected charts: Each charge", "Selected charts: Per passenger", "Selected charts: What's in it", "Selected charts: Smoothing",
       "Selected charts: Checks", "Selected charts: Disclosure",
-      "Tables and checks: Horizon checks", "Tables and checks: Return confirmation",
+      "Selected charts: What each airline pays", "Selected charts: Each airline by pricing period", "Selected charts: Each airline by charge",
+      "Tables and checks: Airlines by pricing period", "Tables and checks: Horizon checks", "Tables and checks: Return confirmation",
     ]);
-    expect(list.slice(8)).toEqual(["Revenue: Revenue by Charge", "Revenue: Revenue by Version"]);
+    expect(list.slice(12)).toEqual(["Revenue: Revenue by Charge", "Revenue: Revenue by Version"]);
     // The price build-up and the price path are the page's own charts, so Forecast and Difference work.
     for (const id of ["preset:priceBuildUp", "preset:priceSmoothing"]) {
       const c = page.find((x) => x.id === id) as SpecChart;
@@ -119,6 +120,29 @@ describe("Prices on the chart page", () => {
     const src = readFileSync("src/app/components/ChartPage.tsx", "utf8");
     expect(src).toContain("<ResultTable table={ctx.results[tableItem.node]} version={ctx.pick.baseline} />");
     expect(src).toContain("A table of checks has no difference");
+  });
+});
+
+describe("Airlines on the Prices page", () => {
+  it("charts what each airline pays by year, period and charge, and tables it by period with Forecast and Difference (covers UI-AIR-001)", () => {
+    const page = pageCharts("prices", results);
+    const pick = { version: "Board", baseline: "Base" };
+    const byYear = compared(page.find((c) => c.id === "air:paid") as SpecChart, pick);
+    expect(byYear.main.categories.every((c) => /^FY\d{4}$/.test(c))).toBe(true);
+    expect(byYear.main.series.length).toBeGreaterThan(1);
+    expect(byYear.diff.difference).toEqual(pick);
+    const byPeriod = compared(page.find((c) => c.id === "air:period") as SpecChart, pick);
+    expect(byPeriod.main.categories.length).toBeGreaterThan(0);
+    expect(byPeriod.main.categories.every((c) => /^PSE/.test(c) || !/^FY/.test(c))).toBe(true);
+    const byCharge = compared(page.find((c) => c.id === "air:charge") as SpecChart, pick);
+    expect(new Set(byCharge.main.categories)).toEqual(new Set(results.airline_charges!.rows.filter((r) => r.Version === "Board").map((r) => String(r.Airline))));
+    expect(new Set(byCharge.main.series.map((s) => s.name))).toEqual(new Set(results.airline_charges!.rows.filter((r) => r.Version === "Board").map((r) => String(r.Charge))));
+    const t = page.find((c) => c.id === "table:airlinePeriods");
+    expect(t).toMatchObject({ kind: "table", node: "airline_charges", view: "airlinePeriods" });
+    const html = renderPage("prices", 1, results, pick);
+    expect(html).toContain("Airlines by pricing period");
+    const src = readFileSync("src/app/components/ChartPage.tsx", "utf8");
+    expect(src).toContain('version={mode === "difference" ? ctx.pick.version : ctx.pick.baseline} baseline={mode === "difference" ? ctx.pick.baseline : null}');
   });
 });
 

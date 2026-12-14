@@ -9,7 +9,7 @@ import type { ModelState } from "../src/contracts/state.js";
 import type { Table } from "../src/contracts/table.js";
 import { Engine } from "../src/engine/engine.js";
 import { aggregate } from "../src/graphing/aggregate.js";
-import { airlineChanges, airlinePaidSpec, airlineYears } from "../src/graphing/airlines.js";
+import { airlineChanges, airlinePaidSpec, airlinePeriods, airlineYears } from "../src/graphing/airlines.js";
 import { airportState } from "./airports.js";
 import { southlakeState } from "./southlake.js";
 
@@ -118,5 +118,43 @@ describe("what each airline pays view", () => {
     expect(w(total.before).eq(sumOf(baseline))).toBe(true);
     const alone = airlineChanges(table, { version, baseline: null }, years);
     expect(alone.airlines.every((a) => a.before === null && a.change === null && a.changePct === null)).toBe(true);
+  });
+});
+
+describe("what each airline pays by pricing period", () => {
+  it("adds each airline's payments by period, largest payer first, with an exact total and the change from another version (covers GRA-AIR-003)", () => {
+    const table = models.ridgeway(AIRLINE_CHARGES);
+    const versions = [...new Set(table.rows.map((r) => String(r.Version)))];
+    const [v, b] = [versions[0]!, versions[1]!];
+    const t = airlinePeriods(table, v);
+    expect(t.periods).toEqual([...new Set(table.rows.filter((r) => r.Version === v && r.Period).map((r) => String(r.Period)))].sort());
+    for (const line of t.airlines) {
+      t.periods.forEach((p, i) => {
+        const want = table.rows.filter((r) => r.Version === v && r.Period === p && r.Airline === line.airline).reduce((s, r) => s.plus(w(r.Paid)), new W(0));
+        expect(line.values[i] === null ? new W(0) : new W(line.values[i]!)).toEqual(want);
+      });
+      expect(new W(line.total).eq(line.values.reduce((s, x) => s.plus(w(x)), new W(0)))).toBe(true);
+    }
+    const totals = t.airlines.map((l) => new W(l.total));
+    for (let i = 1; i < totals.length; i++) expect(totals[i - 1]!.gte(totals[i]!)).toBe(true);
+    expect(new W(t.total.total).eq(totals.reduce((s, x) => s.plus(x), new W(0)))).toBe(true);
+    expect(t.airlines.some((l) => l.changePct !== undefined)).toBe(false);
+    // With a compared-with version: the chosen less the compared-with, and the change as a share of what was paid.
+    const was = airlinePeriods(table, b);
+    const diff = airlinePeriods(table, v, b);
+    for (const line of diff.airlines) {
+      const now = t.airlines.find((l) => l.airline === line.airline);
+      const before = was.airlines.find((l) => l.airline === line.airline);
+      diff.periods.forEach((p, i) => {
+        const a = w(now?.values[t.periods.indexOf(p)]);
+        const c = w(before?.values[was.periods.indexOf(p)]);
+        expect(w(line.values[i]).eq(a.minus(c))).toBe(true);
+      });
+      if (before && !new W(before.total).isZero()) expect(new W(line.changePct!).eq(new W(line.total).dividedBy(before.total))).toBe(true);
+    }
+    expect(new W(diff.total.total).eq(new W(t.total.total).minus(was.total.total))).toBe(true);
+    // Years outside a pricing period are left out.
+    const outside = { ...table, rows: [...table.rows, { ...table.rows[0]!, Period: null, Paid: "999" }] };
+    expect(airlinePeriods(outside, String(table.rows[0]!.Version)).total.total).toBe(airlinePeriods(table, String(table.rows[0]!.Version)).total.total);
   });
 });
