@@ -1,4 +1,4 @@
-/** What each airline pays (#38): the node on Southlake and both demonstration airports, a locked year, the view and the Options step. */
+/** What each airline pays (#38): the node on Southlake and both demonstration airports, a locked year, and the view's data. */
 import { describe, expect, it } from "vitest";
 import DecimalBase from "decimal.js";
 import { Decimal } from "../src/calc/decimal.js";
@@ -10,7 +10,6 @@ import type { Table } from "../src/contracts/table.js";
 import { Engine } from "../src/engine/engine.js";
 import { aggregate } from "../src/graphing/aggregate.js";
 import { airlineChanges, airlinePaidSpec, airlineYears } from "../src/graphing/airlines.js";
-import { topic } from "../src/app/story.js";
 import { airportState } from "./airports.js";
 import { southlakeState } from "./southlake.js";
 
@@ -119,14 +118,5 @@ describe("what each airline pays view", () => {
     expect(w(total.before).eq(sumOf(baseline))).toBe(true);
     const alone = airlineChanges(table, { version, baseline: null }, years);
     expect(alone.airlines.every((a) => a.before === null && a.change === null && a.changePct === null)).toBe(true);
-  });
-
-  it("is the Options step after Side by side, with airline_charges under Explore (covers UI-STORY-011)", () => {
-    const options = topic("options");
-    const i = options.steps.findIndex((s) => s.short === "Each airline");
-    expect(options.steps[i - 1]!.short).toBe("Side by side");
-    expect(options.steps[i]!.question).toBe("What does each option cost each airline?");
-    expect(options.steps[i]!.chart).toEqual({ kind: "view", name: "airlineCharges" });
-    expect(options.datasets).toContain(AIRLINE_CHARGES);
   });
 });

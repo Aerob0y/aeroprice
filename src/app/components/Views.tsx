@@ -6,8 +6,6 @@
 import type { ModelState } from "../../contracts/state.js";
 import { useDemand } from "../demand.js";
 import { WaccCalculator, type UseWacc } from "./WaccCalculator.js";
-import { SettingWhatIf } from "./Decision.js";
-import { escalatorLines, settingRows, type PricingAssumptions } from "../../graphing/pricingSettings.js";
 import { escalatorIndexData, escalatorRateData, periodRevenueData, waccByYearData } from "../../graphing/indexViews.js";
 import { Glossed } from "./Glossary.js";
 import type * as echarts from "echarts";
@@ -16,27 +14,23 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ChartData, ChartSpec } from "../../contracts/chart.js";
 import type { Table } from "../../contracts/table.js";
 import { aggregate, drillState, naturalSort, toCsv } from "../../graphing/aggregate.js";
-import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, pricesInYearSpec, yearEndMonthOf, type CapexTiming, capexMovedData, FALL, MOVED_THRESHOLD, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, assetClassSpec, assetClassTable, assetRollData, averagePriceSpec, buildingBlocksData, CASH_NET, cashFiguresCsv, cashFiguresData, revenueBilledSpec, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, capexProjectsData, capexTotalData, labelFits, largestProjectsData, MAJOR_PROJECT, distinctValues, movementsData, PAX_PER_MOVEMENT, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX_REAL, periodCallouts, periodStarts, pricedEndPoints, pricePathSpec, REQUIREMENT, type VersionPick, AERO_MEASURES, aeroShareData, chargeCostsSpec, PRICED_PART, assetWaterfallData, pricingPeriodYears } from "../../graphing/views.js";
+import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, yearEndMonthOf, type CapexTiming, capexMovedData, FALL, MOVED_THRESHOLD, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, assetClassSpec, assetClassTable, assetRollData, averagePriceSpec, buildingBlocksData, CASH_NET, cashFiguresCsv, cashFiguresData, revenueBilledSpec, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, capexProjectsData, capexTotalData, labelFits, largestProjectsData, MAJOR_PROJECT, distinctValues, movementsData, PAX_PER_MOVEMENT, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX_REAL, periodCallouts, periodStarts, pricedEndPoints, pricePathSpec, REQUIREMENT, type VersionPick, AERO_MEASURES, aeroShareData, chargeCostsSpec, PRICED_PART, assetWaterfallData, pricingPeriodYears } from "../../graphing/views.js";
 import { Chart, OTHER_COLOUR, SERIES_COLOURS } from "./Chart.js";
 import { JudgementReasons, ReasonNote } from "./Reasons.js";
 import { reasonKey } from "../reasons.js";
 import { BACKGROUND_GREYS, INK, SERIES } from "../theme.js";
 import type { RunMix, MixedRun } from "../../contracts/run.js";
-import { averagePriceMeasure, BRIDGE_FALL, BRIDGE_RISE, BRIDGE_TOTAL, bridgeData, bridgeRuns, CAPEX_EFFECT, capexPaxData, capexPaxRuns, chargePriceMeasure, PASSENGER_EFFECT } from "../../graphing/bridge.js";
+import { BRIDGE_FALL, BRIDGE_RISE, BRIDGE_TOTAL, CAPEX_EFFECT, capexPaxData, capexPaxRuns, PASSENGER_EFFECT } from "../../graphing/bridge.js";
 import type { RunMixes } from "../useEngine.js";
 import { defaultVersionPick, type ViewName } from "../story.js";
 import { ParametersView } from "./ParametersView.js";
 import { Assumptions } from "./Assumptions.js";
-import { DEFAULT_SIZES, SENS_DOWN, SENS_UP, sensitivityRuns, tornadoData } from "../../graphing/sensitivity.js";
 import { capexTargets, noEdits, WHAT_IF, whatIfData, whatIfRuns } from "../../graphing/capexWhatIf.js";
-import { wholePlanEdits, withoutPlanData, withoutPlanRuns, WITHOUT_PLAN } from "../../graphing/withoutPlan.js";
 import { capexEffects, effectRuns, INTERACTION, rankedEffects, type EffectLevel } from "../../graphing/capexEffect.js";
 import { capexEditLabel, type CapexEdit } from "../../contracts/run.js";
 import { checksFor, checksSummary, settingFieldId, type CheckLink } from "../checks.js";
-import { airlineChanges, airlinePaidSpec, airlineYears } from "../../graphing/airlines.js";
 import { SCHEDULES, scheduleCsv, scheduleFor, type ScheduleId } from "../schedules.js";
 import { inputChoices, pricingGroups, type PickGroup } from "../pricings.js";
-import { comparedVersions, comparisonYears, requirementBridgeData, sideBySide, TOTAL_REVENUE } from "../../graphing/scenarios.js";
 
 type Results = Readonly<Record<string, Table>>;
 type Option = echarts.EChartsOption;
@@ -380,8 +374,6 @@ export const waterfallDecorate = (total: (v: number) => string, step: (v: number
   } as Option;
 };
 
-const AVERAGE = "Average price per passenger";
-
 interface MixViewProps {
   results: Results;
   pick: VersionPick;
@@ -389,46 +381,7 @@ interface MixViewProps {
   versioned: string[];
 }
 
-/** C05: why the price moved from the baseline to the chosen version, one cause at a time, on mixed runs. */
-function PriceBridge({ results, pick, runMixes, versioned }: MixViewProps) {
-  const charges = results.prices ? distinctValues(results.prices, "Charge") : [];
-  const years = results.average_price ? distinctValues(results.average_price, "FY") : results.prices ? distinctValues(results.prices, "FY") : [];
-  const [what, setWhat] = useState(AVERAGE);
-  const [year, setYear] = useState("");
-  const chosen = what === AVERAGE || charges.includes(what) ? what : AVERAGE;
-  const fy = years.includes(year) ? year : (years[0] ?? "");
-  const a = pick.baseline;
-  const runs = useMemo(() => (a ? bridgeRuns(a, pick.version, versioned) : null), [a, pick.version, versioned]);
-  const mixes = useMemo(() => (runs ? runs.map((r) => r.mix) : null), [runs]);
-  const asked = useMixRuns(runMixes, "bridge", mixes, ["average_price", "prices"]);
-  const { data, error } = useBuilt(() => {
-    if (!runs || !asked.runs || !fy) return null;
-    return bridgeData(runs, asked.runs.map((r) => r.results), chosen === AVERAGE ? averagePriceMeasure(fy) : chargePriceMeasure(chosen, fy), pick.version);
-  }, [runs, asked.runs, chosen, fy, pick.version]);
-  const hint = !runMixes ? "Mixed runs are not available here." : !a ? "Choose a baseline at the top: the bridge goes from the baseline's price to the chosen version's." : asked.busy ? "Running the model once per step…" : "";
-  return (
-    <ViewCard
-      title="Price bridge"
-      controls={
-        <>
-          <Pick label="Price" value={chosen} options={[AVERAGE, ...charges]} onChange={setWhat} />
-          <Pick label="Year" value={fy} options={years} onChange={setYear} />
-        </>
-      }
-      data={data}
-      error={error ?? asked.error}
-      type="stacked"
-      unit={a ? `${chosen === AVERAGE ? "$ per passenger" : `$ per unit · ${chosen}`} · ${fy} · from ${a} to ${pick.version}, one cause at a time` : undefined}
-      decorate={bridgeDecorate}
-      fold={false}
-      x="Step"
-      note={data ? "Each step takes that input (and every one before it) from the chosen version and re-prices the model, so the size of a step depends on the order. The steps add up exactly to the change." : hint}
-    />
-  );
-}
-
 const effectText = (v: string | null) => (v === null ? "–" : signedDollars(Number(v)));
-const dollarText = (v: string | null | undefined) => (v === null || v === undefined ? "–" : `$${Number(v).toFixed(2)}`);
 
 /** C06: the average price per passenger with capex and traffic each from the chosen version or the baseline. */
 function CapexPax({ results, pick, runMixes }: MixViewProps) {
@@ -486,83 +439,6 @@ function CapexPax({ results, pick, runMixes }: MixViewProps) {
     />
   );
 }
-
-// ---------------------------------------------------------------- Sensitivities (C30)
-
-/**
- * C30 drawing: a tornado. Drivers down the side, largest swing on top, the change in price from the version's own as
- * horizontal bars either side of zero, driver down in ochre and up in teal, signed $ labels.
- */
-export const tornadoDecorate: Decorate = (option, data) => {
-  const colours: Record<string, string> = { [SENS_DOWN]: SERIES.ochre, [SENS_UP]: SERIES.teal };
-  const series = data.series.map((s) => ({
-    name: s.name,
-    type: "bar",
-    stack: "tornado",
-    barMaxWidth: 36,
-    data: [...s.values].reverse().map((v) => (v === null ? null : Number(v))),
-    itemStyle: { color: colours[s.name], borderRadius: 0 },
-    label: { show: true, position: "outside", color: DARK, formatter: (p: { value: number | null }) => (p.value === null ? "" : signedDollars(p.value)) },
-  }));
-  return {
-    ...option,
-    series,
-    legend: { show: true, data: [SENS_DOWN, SENS_UP], bottom: 0 },
-    tooltip: { trigger: "item", formatter: (p: { seriesName?: string; name?: string; value?: number }) => `${escapeHtml(p.name ?? "")}, ${escapeHtml(String(p.seriesName))}: ${signedDollars(Number(p.value ?? 0))}` },
-    xAxis: { type: "value", axisLabel: { formatter: (v: number) => signedDollars(v) }, splitLine: { lineStyle: { color: BACKGROUND_GREYS[1] } } },
-    yAxis: { type: "category", data: [...data.categories].reverse(), axisLabel: { interval: 0 } },
-    dataZoom: [],
-  } as Option;
-};
-
-const SENS_NODES = ["average_price"];
-
-/** C30: average price per passenger with WACC, CPI and traffic each moved down and up, run in the background. */
-function Sensitivity({ results, pick, runMixes }: MixViewProps) {
-  const table = results.average_price;
-  const years = table ? distinctValues({ ...table, rows: table.rows.filter((r) => r.Version === pick.version) }, "FY") : [];
-  const starts = table ? periodStarts({ ...table, rows: table.rows.filter((r) => r.Version === pick.version) }).map((p) => p.at) : [];
-  const [year, setYear] = useState("");
-  const fy = years.includes(year) ? year : (starts.find((s) => years.includes(s)) ?? years[0] ?? "");
-  const [stopped, setStopped] = useState<string | null>(null);
-  const runs = useMemo(() => sensitivityRuns(pick.version, DEFAULT_SIZES), [pick.version]);
-  const off = stopped === pick.version;
-  const mixes = useMemo(() => (off ? null : runs.map((r) => r.mix)), [runs, off]);
-  const asked = useMixRuns(runMixes, "sensitivity", mixes, SENS_NODES);
-  const built = useMemo(() => {
-    try {
-      return { t: asked.runs && fy ? tornadoData(runs, asked.runs.map((r) => r.results), fy, DEFAULT_SIZES) : null, error: null };
-    } catch (e) {
-      return { t: null, error: e instanceof Error ? e.message : String(e) };
-    }
-  }, [runs, asked.runs, fy]);
-  const stop = () => {
-    setStopped(pick.version);
-    // An empty request on the same channel stops the running one between runs (ENG-019).
-    if (runMixes) void runMixes("sensitivity", [], []);
-  };
-  const hint = !runMixes ? "Mixed runs are not available here." : off ? "Stopped. Press Run to calculate the sensitivities." : asked.busy ? "Running the model seven times in the background…" : "";
-  return (
-    <ViewCard
-      title="Sensitivities"
-      controls={
-        <>
-          <Pick label="Year" value={fy} options={years} onChange={setYear} />
-          {runMixes && (off ? <button onClick={() => setStopped(null)}>Run</button> : asked.busy ? <button onClick={stop}>Stop</button> : null)}
-        </>
-      }
-      data={built.t?.data ?? null}
-      error={built.error ?? asked.error}
-      type="bar"
-      unit={built.t ? `change in $ per passenger from ${pick.version}'s ${dollars(Number(built.t.base))} · ${fy}` : undefined}
-      decorate={tornadoDecorate}
-      fold={false}
-      x="Driver"
-      note={built.t ? `Each bar re-prices ${pick.version} with one input moved and everything else its own: WACC and CPI by ${Number(DEFAULT_SIZES.wacc) * 100} percentage point in every year, traffic by ${Number(DEFAULT_SIZES.traffic) * 100}% in every year. Nothing is saved. Entered revaluation rates are not moved by CPI.` : hint}
-    />
-  );
-}
-
 
 // ---------------------------------------------------------------- Capex what-if (C31)
 
@@ -783,54 +659,6 @@ function CapexEffect({ results, pick, runMixes }: MixViewProps) {
 }
 
 // ---------------------------------------------------------------- Prices with and without the capital plan (C33)
-
-/** C33: the chosen version's average price per passenger with its capital plan and with the whole plan removed. */
-function WithoutPlan({ results, pick, runMixes }: MixViewProps) {
-  const edits = useMemo(() => wholePlanEdits(results["input:capex"], pick.version), [results, pick.version]);
-  const runs = useMemo(() => (edits.length ? withoutPlanRuns(pick.version, edits) : null), [edits, pick.version]);
-  const asked = useMixRuns(runMixes, "without-plan", runs, WHATIF_NODES);
-  const { data, error } = useMemo(() => {
-    try {
-      return { data: asked.runs ? withoutPlanData(pick.version, asked.runs.map((r) => r.results)) : null, error: null };
-    } catch (e) {
-      return { data: null, error: e instanceof Error ? e.message : String(e) };
-    }
-  }, [asked.runs, pick.version]);
-  const starts = results.average_price ? periodStarts({ ...results.average_price, rows: results.average_price.rows.filter((r) => r.Version === pick.version) }).map((p) => p.at) : [];
-  const at = (fy: string) => data?.lines.categories.indexOf(fy) ?? -1;
-  const cols = data ? (data.added.some((c) => starts.includes(c.fy)) ? starts.filter((s) => at(s) >= 0) : data.lines.categories) : [];
-  const decorate = useMemo<Decorate>(() => (option) => {
-    const series = seriesList(option).map((s) => (s.name === WITHOUT_PLAN ? { ...s, itemStyle: { color: OTHER_COLOUR }, lineStyle: { color: OTHER_COLOUR, width: 2, type: [8, 4] } } : { ...s, itemStyle: { color: SERIES.teal }, lineStyle: { color: SERIES.teal, width: 2 } }));
-    return { ...option, series, yAxis: { ...(option.yAxis as object), scale: true } } as Option;
-  }, []);
-  const cell = (row: number, fy: string) => data?.lines.series[row]?.values[at(fy)] ?? null;
-  const extra = data && (
-    <div className="table-wrap">
-      <table className="numbers">
-        <thead><tr><th>$ per passenger, from</th>{cols.map((c) => <th key={c}>{c}</th>)}</tr></thead>
-        <tbody>
-          <tr><td>With the plan ({pick.version})</td>{cols.map((c) => <td key={c} className="num">{dollarText(cell(0, c))}</td>)}</tr>
-          <tr><td>{WITHOUT_PLAN}</td>{cols.map((c) => <td key={c} className="num">{dollarText(cell(1, c))}</td>)}</tr>
-          <tr><th>The plan adds</th>{cols.map((c) => <th key={c} className="num">{effectText(data.added.find((a) => a.fy === c)?.value ?? null)}</th>)}</tr>
-        </tbody>
-      </table>
-    </div>
-  );
-  const hint = !runMixes ? "Mixed runs are not available here." : !edits.length ? `${pick.version} has no capex projects.` : asked.busy ? "Running the model twice in the background…" : "";
-  return (
-    <ViewCard
-      title="Prices with and without the capital plan"
-      data={data?.lines ?? null}
-      error={error ?? asked.error}
-      type="line"
-      unit={data ? `$ per passenger · ${pick.version} in teal, without its capital plan dashed grey` : undefined}
-      decorate={decorate}
-      fold={false}
-      extra={extra}
-      note={data ? `The dashed line re-prices ${pick.version} with every capex project removed and everything else unchanged, so the gap is what the capital plan adds. Assets already in the base stay. Nothing is saved. Capex paid for by landing charges moves landing prices, not the price per passenger.` : hint}
-    />
-  );
-}
 
 // ---------------------------------------------------------------- Required revenue
 
@@ -1616,82 +1444,6 @@ function TrafficChange({ results, pick }: { results: Results; pick: VersionPick 
 // ---------------------------------------------------------------- Scenario comparison
 
 const millions = (v: number) => `$${(v / 1000).toLocaleString("en-NZ", { maximumFractionDigits: 1 })}m`;
-const ALL_YEARS = "";
-const signedPercent = (v: string | null) => (v === null ? "–" : `${Number(v) > 0 ? "+" : ""}${(Number(v) * 100).toFixed(1)}%`);
-const signedFmt = (v: string) => `${Number(v) > 0 ? "+" : ""}${fmt(v)}`;
-const csvCell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-
-/** Step 5 (issue #3): a version beside its base, from the `comparison` node; prices and revenue, then what moved the requirement. */
-function ScenarioComparison({ results, pick }: { results: Results; pick: VersionPick }) {
-  const table = results.comparison;
-  const pairs = useMemo(() => (table ? comparedVersions(table) : []), [table]);
-  const [chosenVersion, setVersion] = useState("");
-  const version = pairs.some((p) => p.version === chosenVersion) ? chosenVersion : ((pairs.find((p) => p.version === pick.version) ?? pairs[0])?.version ?? "");
-  const base = pairs.find((p) => p.version === version)?.base ?? "";
-  const years = useMemo(() => (table && version ? comparisonYears(table, version) : []), [table, version]);
-  const [chosenFy, setFy] = useState("");
-  const fy = years.includes(chosenFy) ? chosenFy : (years[0] ?? "");
-  const rows = useMemo(() => (table && version && fy ? sideBySide(table, version, fy) : []), [table, version, fy]);
-  const priced = useMemo(() => pricedEndPoints(results.prices), [results.prices]);
-  const [bridgeYear, setBridgeYear] = useState(ALL_YEARS);
-  const by = years.includes(bridgeYear) ? bridgeYear : ALL_YEARS;
-  const bridge = useBuilt(
-    () => (table && version ? requirementBridgeData(table, version, priced.length ? priced : null, by === ALL_YEARS ? null : [by]) : null),
-    [table, version, priced, by],
-  );
-  const decorate = useMemo(() => waterfallDecorate(millions, signedMillions), []);
-  if (!table) return null;
-  if (!pairs.length) return <section className="panel view"><p className="hint">No version has a priced base to compare with yet.</p></section>;
-  const exportCsv = () => {
-    const head = ["Measure", "Charge", "Unit", base, version, "Difference", "% difference"];
-    const body = rows.map((r) => [r.measure, r.item, r.unit, r.base, r.value, r.difference, r.percent ?? ""].map(csvCell).join(","));
-    download(`scenario comparison ${version} vs ${base} ${fy}.csv`, [head.map(csvCell).join(","), ...body].join("\n"));
-  };
-  return (
-    <>
-      <section className="panel view">
-        <div className="controls">
-          <Pick label="Version" value={version} options={pairs.map((p) => p.version)} onChange={setVersion} />
-          <Pick label="Year" value={fy} options={years} onChange={setFy} />
-        </div>
-        <p className="hint">{version} is compared with its base, {base}: its parent in versions, or the nearest priced ancestor.</p>
-        <div className="table-wrap">
-          <table className="numbers">
-            <thead>
-              <tr><th>Measure</th><th>Charge</th><th>Unit</th><th>{base}</th><th>{version}</th><th>Difference</th><th>% difference</th></tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={`${r.measure}:${r.item}`} style={r.item === TOTAL_REVENUE ? { fontWeight: 600 } : undefined}>
-                  <td>{r.measure}</td>
-                  <td>{r.item}</td>
-                  <td>{r.unit}</td>
-                  <td className="num">{fmt(r.base)}</td>
-                  <td className="num">{fmt(r.value)}</td>
-                  <td className="num">{signedFmt(r.difference)}</td>
-                  <td className="num">{signedPercent(r.percent)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div className="actions"><button onClick={exportCsv}>Export CSV</button></div>
-      </section>
-      <ViewCard
-        title="What moved the revenue requirement"
-        controls={<Pick label="Years" value={by} options={years} onChange={setBridgeYear} none="All years (sum)" />}
-        data={bridge.data}
-        error={bridge.error}
-        type="stacked"
-        x="Step"
-        unit={`$000 · ${base} to ${version} · ${priced.length ? "priced end points" : "all end points"} · ${by === ALL_YEARS ? "all years" : by}`}
-        decorate={decorate}
-        fold={false}
-        note="Each step is the change in one building block; the steps add exactly from the base's requirement to the version's. Revaluation and other revenue reduce the requirement."
-      />
-    </>
-  );
-}
 
 
 // ---------------------------------------------------------------- Pack views: prices in a year, capex by group, version bridges (C27-C29)
@@ -1699,95 +1451,6 @@ function ScenarioComparison({ results, pick }: { results: Results; pick: Version
 /** The dimension columns a table can be split by: not Version, FY, End point or allocation steps. */
 const splitColumns = (t: Table | undefined) =>
   t ? t.columns.filter((c) => c.role === "dimension" && !["Version", "FY", "Pool", "End point"].includes(c.name) && !c.name.startsWith("Step ")).map((c) => c.name) : [];
-
-/** C29: each charge's price in one year, the versions side by side (GRA-PRICE-007). */
-function PricesInYear({ results, pick }: { results: Results; pick: VersionPick }) {
-  const table = results.prices;
-  const hasPublished = !!results.published_charges;
-  const [published, setPublished] = useState(false);
-  const usePub = published && hasPublished;
-  const source = usePub ? results.published_charges : table;
-  const bases = source ? distinctValues(source, "Basis") : [];
-  const [basis, setBasis] = useState("Passengers");
-  const b = bases.includes(basis) ? basis : (bases[0] ?? basis);
-  const years = source ? distinctValues(source, "FY") : [];
-  const [fy, setFy] = useState("");
-  const y = years.includes(fy) ? fy : (years[Math.min(years.length - 1, Math.floor(years.length / 2))] ?? "");
-  const versions = source ? distinctValues(source, "Version") : [];
-  const shown = useMemo(() => [pick.version, ...versions.filter((v) => v !== pick.version && (pick.baseline ? v === pick.baseline : true))].filter((v) => versions.includes(v)), [pick, versions.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
-  const spec = useMemo(() => pricesInYearSpec(shown, y, b, usePub), [shown, y, b, usePub]);
-  const { data, error } = useAggregate(source, spec);
-  return (
-    <ViewCard
-      title="Prices in one year"
-      controls={
-        <>
-          <Pick label="Year" value={y} options={years} onChange={setFy} />
-          <Pick label="Charged per" value={b} options={bases} onChange={setBasis} />
-          {hasPublished && (
-            <label className="check">
-              <input type="checkbox" checked={published} onChange={(e) => setPublished(e.target.checked)} />
-              Published charges
-            </label>
-          )}
-        </>
-      }
-      data={data}
-      error={error}
-      type="bar"
-      x={usePub ? "Published charge" : "Charge"}
-      unit={`$ per ${b === "Passengers" ? "passenger" : b === "MCTOW" ? "tonne MCTOW" : b === "Movements" ? "movement" : b} · ${y}`}
-      note={pick.baseline ? `${pick.version} beside ${pick.baseline}.` : "Every version beside the chosen one; choose a baseline at the top to show just the two."}
-    />
-  );
-}
-
-/** What each airline pays (GRA-AIR-001, 002): $000 by airline in a year or a whole pricing period, with each airline's change. */
-function AirlineCharges({ results, pick }: { results: Results; pick: VersionPick }) {
-  const table = results.airline_charges;
-  const years = table ? distinctValues(table, "FY") : [];
-  const periods = table ? [...new Set(table.rows.filter((r) => r.Version === pick.version && r.Period !== null).map((r) => String(r.Period)))].sort(naturalSort) : [];
-  const [choice, setChoice] = useState("");
-  const c = [...periods, ...years].includes(choice) ? choice : (periods[0] ?? years[0] ?? "");
-  const inYears = useMemo(() => (table ? airlineYears(table, pick.version, c) : []), [table, pick.version, c]);
-  const spec = useMemo(() => airlinePaidSpec(pick, inYears), [pick, inYears]);
-  const { data, error } = useAggregate(table, spec);
-  const changes = useMemo(() => (table ? airlineChanges(table, pick, inYears) : null), [table, pick, inYears]);
-  const span = inYears.length > 1 ? `${c} (${inYears[0]} to ${inYears[inYears.length - 1]})` : c;
-  const base = pick.baseline && pick.baseline !== pick.version ? pick.baseline : null;
-  if (!table) return <p className="hint">This model's traffic has no Airline column, so what each airline pays can't be shown.</p>;
-  const extra = changes ? (
-    <div className="table-wrap">
-      <table className="numbers">
-        <thead>
-          <tr><th>$000 · {span}</th><th>{pick.version}</th>{base && <><th>{base}</th><th>Change</th><th>Change %</th></>}</tr>
-        </thead>
-        <tbody>
-          {[...changes.airlines, changes.total].map((r) => (
-            <tr key={r.airline} className={r.airline === "Total" ? "total" : undefined}>
-              <td>{r.airline}</td>
-              <td className="num">{fmt(r.paid)}</td>
-              {base && <><td className="num">{fmt(r.before)}</td><td className="num">{r.change === null ? "–" : signedFmt(r.change)}</td><td className="num">{signedPercent(r.changePct)}</td></>}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  ) : null;
-  return (
-    <ViewCard
-      title="What each airline pays"
-      controls={<Pick label="Years" value={c} options={[...periods, ...years]} onChange={setChoice} />}
-      data={data}
-      error={error}
-      type="bar"
-      x="Airline"
-      unit={`$000 · ${span} · all charges`}
-      extra={extra}
-      note={base ? `Each airline's charges under ${pick.version} beside ${base}: price times the airline's own passengers, movements or tonnes.` : "Each airline's charges: price times the airline's own passengers, movements or tonnes. Choose a version to compare with at the top to see each airline's change."}
-    />
-  );
-}
 
 /** C27: capex by group, counted when spent or when commissioned, all or the part allocated to priced end points, with the change from the baseline. */
 function CapexByGroup({ results, pick }: { results: Results; pick: VersionPick }) {
@@ -2034,7 +1697,7 @@ function Disclosure({ results, pick }: { results: Results; pick: VersionPick }) 
 }
 
 /**
- * The pricing periods of the chosen version as bands along the years (UI-NAV-002), and the compared-with version's
+ * The pricing periods of the chosen version as bands along the years (UI-INDEX-001), and the compared-with version's
  * only when they differ; the same periods say so in a line rather than drawing them twice.
  */
 function PricingPeriods({ results, pick }: { results: Results; pick: VersionPick }) {
@@ -2059,7 +1722,7 @@ function PricingPeriods({ results, pick }: { results: Results; pick: VersionPick
   );
   return (
     <section className="card">
-      <p className="hint">Each pricing period sets one path of prices. Change them in a version's pricing settings, or try others on the What-if tab.</p>
+      <p className="hint">Each pricing period sets one path of prices. Change them in a version's parameters, or try others on the What-if tab.</p>
       {strip(pick.version, mine)}
       {other && !same && strip(pick.baseline!, other)}
       {same && <p className="hint">{pick.baseline} has the same pricing periods.</p>}
@@ -2067,68 +1730,8 @@ function PricingPeriods({ results, pick }: { results: Results; pick: VersionPick
   );
 }
 
-/**
- * The Pricing tab's Settings page (UI-NAV-004): every lever in words, the chosen version beside the compared-with
- * one, rows that differ marked; WACC, CPI and the other rates by year sit under the table.
- */
-function PricingSettings({ results, pick, pricing }: { results: Results; pick: VersionPick; pricing?: PricingAssumptions | undefined }) {
-  const b = pick.baseline && pick.baseline !== pick.version ? pick.baseline : null;
-  const rows = useMemo(() => settingRows(results["input:parameters"], pricing ?? (() => ({})), pick.version, b), [results, pricing, pick.version, b]);
-  const table = results["input:parameters"];
-  const csv = () => download(`Pricing settings - ${pick.version}.csv`, [["Setting", pick.version, ...(b ? [b] : [])], ...rows.map((r) => [r.label, r.chosen, ...(b ? [r.compared] : [])])].map((r) => r.map((c) => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(",")).join("\n"));
-  return (
-    <>
-      <section className="card">
-        <div className="table-wrap">
-          <table className="numbers settings-table">
-            <thead><tr><th>Setting</th><th>{pick.version}</th>{b && <th>{b}</th>}</tr></thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.label} className={r.differs ? "differs" : ""}>
-                  <td>{r.label}</td><td>{r.chosen}</td>{b && <td>{r.compared}</td>}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="hint">{b ? (rows.some((r) => r.differs) ? "Highlighted rows differ between the two versions. " : "The two versions set every lever the same. ") : ""}Try a different setting on the What-if page; work out the WACC on the WACC page.</p>
-        <div className="row"><span className="spacer" /><button onClick={csv}>Export CSV</button></div>
-      </section>
-      <EscalatorRates table={results.escalator_rates} version={pick.version} />
-      {table && <details className="card parameters-fold"><summary>Every parameter, year by year</summary><ParametersView table={table} node="input:parameters" /></details>}
-    </>
-  );
-}
-
-/**
- * UI-ESC-001: every escalator's rate by year for the chosen version, folded under the Settings table, with what each
- * escalator setting does; blank where a rate cannot be worked out (e.g. past the traffic forecast).
- */
-function EscalatorRates({ table, version }: { table: Table | undefined; version: string }) {
-  const { years, lines } = useMemo(() => escalatorLines(table, version), [table, version]);
-  if (lines.length === 0) return null;
-  return (
-    <details className="card parameters-fold">
-      <summary>Escalators, year by year</summary>
-      <p className="hint">
-        An escalator grows a forecast each year: Flat, a rate such as 2%, CPI, a traffic measure (narrow it with a value, e.g. "Passengers: International"), or a series from an escalators file; join parts with " x " to compound them. Opex pools take one as their Method in the opex forecast file; Settings can extend traffic and other revenue past their last year to the last financial year, and revalue assets by one where no rate is given.
-      </p>
-      <div className="table-wrap">
-        <table className="numbers">
-          <thead><tr><th>Escalator</th>{years.map((fy) => <th key={fy}>{fy}</th>)}</tr></thead>
-          <tbody>
-            {lines.map((l) => (
-              <tr key={l.escalator}><td>{l.escalator}</td>{l.rates.map((r, i) => <td key={years[i]}>{r}</td>)}</tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </details>
-  );
-}
-
 /** A story step's ready-made view, by name (UI-STORY-001). */
-export function StoryView({ name, results, pick, runMixes, versioned = [], onSaveWhatIf, onUseWacc, yearEndMonth, go, pricing, waccScenarios }: { name: ViewName; results: Results; pick: VersionPick; runMixes?: RunMixes | undefined; versioned?: string[]; onSaveWhatIf?: SaveWhatIf | undefined; onUseWacc?: UseWacc | undefined; yearEndMonth?: number | undefined; go?: ((tab: string) => void) | undefined; pricing?: PricingAssumptions | undefined; waccScenarios?: readonly (readonly string[])[] | undefined }) {
+export function StoryView({ name, results, pick, runMixes, versioned = [], onSaveWhatIf, onUseWacc, yearEndMonth, go, waccScenarios }: { name: ViewName; results: Results; pick: VersionPick; runMixes?: RunMixes | undefined; versioned?: string[]; onSaveWhatIf?: SaveWhatIf | undefined; onUseWacc?: UseWacc | undefined; yearEndMonth?: number | undefined; go?: ((tab: string) => void) | undefined; waccScenarios?: readonly (readonly string[])[] | undefined }) {
   const p = { results, pick };
   switch (name) {
     case "trafficChange": return <TrafficChange {...p} />;
@@ -2161,19 +1764,11 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     }
     case "pricePath": return <PricePath {...p} />;
     case "averagePrice": return <AveragePrice {...p} />;
-    case "pricesInYear": return <PricesInYear {...p} />;
-    case "airlineCharges": return <AirlineCharges {...p} />;
-    case "scenarioComparison": return <ScenarioComparison {...p} />;
-    case "priceBridge": return <PriceBridge {...p} runMixes={runMixes} versioned={versioned} />;
-    case "sensitivity": return <Sensitivity {...p} runMixes={runMixes} versioned={versioned} />;
-    case "withoutPlan": return <WithoutPlan {...p} runMixes={runMixes} versioned={versioned} />;
     case "capexEffect": return <CapexEffect {...p} runMixes={runMixes} versioned={versioned} />;
     case "capexWhatIf": return <CapexWhatIf {...p} runMixes={runMixes} versioned={versioned} onSaveWhatIf={onSaveWhatIf} />;
     case "comcomChecks": return <ComcomChecks {...p} go={go} />;
     case "disclosure": return <Disclosure {...p} />;
     case "waccCalculator": return <WaccCalculator {...p} onUseWacc={onUseWacc} yearEndMonth={yearEndMonth} scenarios={waccScenarios} />;
-    case "pricingSettings": return <PricingSettings {...p} pricing={pricing} />;
-    case "settingWhatIf": return <SettingWhatIf {...p} runMixes={runMixes} />;
     case "waccByYear": return <ViewCard title={`WACC by year, ${pick.version}`} type="line" unit="rate" data={waccByYearData(results["input:parameters"], results.average_price, pick.version)} note="Each year's own WACC, else the version's WACC for all years. Work one out on WACC scenarios." />;
     case "periodRevenue": return <ViewCard title={`Revenue requirement by pricing period, ${pick.version}`} type="bar" x="Period" data={periodRevenueData(results.building_blocks, results.average_price, pricedEndPoints(results.prices), pick.version)} note="The revenue requirement of the priced end points, summed over each period's years." />;
     case "escalatorRates": return <ViewCard title={`Escalator rates, ${pick.version}`} type="line" unit="rate" fold={false} data={escalatorRateData(results.escalator_rates, pick.version)} note="Each escalator's growth each year: CPI, each traffic measure, and any from the escalators file or named in Settings. A gap is a year it cannot be worked out, e.g. past the traffic forecast." />;

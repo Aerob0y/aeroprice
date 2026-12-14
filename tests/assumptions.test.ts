@@ -75,6 +75,6 @@ describe("assumptions step", () => {
       const at = stepOf(c)!;
       return topic(at.topic).steps[at.step - 1]!.short;
     });
-    expect(names).toEqual(["Settings", "By class", "Total Opex", "Passenger forecast", "Roll-forward"]);
+    expect(names).toEqual(["WACC by year", "By class", "Total Opex", "Passenger forecast", "Roll-forward"]);
   });
 });

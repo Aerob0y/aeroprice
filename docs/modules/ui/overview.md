@@ -12,13 +12,12 @@ flowchart LR
 
 The app opens on a visual landing page (your saved model, the two example airports as picture cards, templates); a Data menu on the top bar
 holds new, open, save, the demonstration models and templates, and the Input data, Settings and Audit pages. Once a model is loaded the tab bar follows the model's
-logic chain: **Overview** (seven charts, price first, each linking to its story), **How it works** (the pricing chain as a
-clickable diagram), then eight story tabs (no numbers),
-**Traffic, Opex, Capex, Asset base, Allocation, Revenue, Prices, Options**, then **Key charts** (the airport's own saved
-charts: free charts and ready-made story views, each view kept with its versions as a `SavedView`, in the user's order with notes and section headings whose charts sit on slide panels; `src/app/keyCharts.ts`) and **What-if**; the aeroprice name goes Home. Each story tab opens on a guided
+logic chain: story tabs (no numbers) grouped as **Inputs** (Traffic, Opex, Capex, Asset base, Opex allocation, Capex
+allocation), **Index** (WACC, Pricing periods, Escalators) and **Outputs** (Revenue, Prices), then **Key charts** (the airport's own saved
+charts: free charts and ready-made story views, each view kept with its versions as a `SavedView`, in the user's order with notes and section headings whose charts sit on slide panels; `src/app/keyCharts.ts`) and **What-if**, with **How it works** (the pricing model as rows beside an airport) at the right; the aeroprice name goes Home. Each story tab opens on a guided
 run of steps, one question and one chart each, picked from a drop-down chart picker, with Back and Next running across tabs; a Guided / Explore switch shows
 the tab's datasets with the free chart builder instead. One version bar applies to every step. The steps are listed in
-`src/app/story.ts`. Each question has a one-line answer drawn from the results (`src/app/answers.ts`, UI-STORY-010); the plan behind them is the "Chart story plan" document (decision steps, badged, compare versions that set one switch differently; new charts to follow).
+`src/app/story.ts`. Each question has a one-line answer drawn from the results (`src/app/answers.ts`, UI-STORY-010); the plan behind them is the "Chart story plan" document.
 
 **How it works**, at the right of the top bar, shows a drawing of an airport beside the pricing model laid out as
 spreadsheet rows (`src/app/modelSheet.ts`, `components/HowItWorks.tsx`, `components/AirportMap.tsx`): what the airport
@@ -27,7 +26,7 @@ own numbers for one pricing period, for every charge (the average per passenger)
 number or a part of the airport lights the parts the row covers, shows its formula in a formula bar with the cells it
 uses outlined in matching colours, and explains it with a link to its chart. The drawing is the same for every airport.
 
-The older **chain** keeps an "Old chain" tab beside it for now: how prices are set as clickable boxes, what the airport
+The **chain**, drawn small under the airport (the separate "Old chain" tab is gone), shows how prices are set as boxes: what the airport
 plans, the asset base and volumes, allocation, the building blocks, the revenue requirement, prices, and what they mean
 (per passenger, what is in the price, checks, options compared). Each box names the engine nodes (and column) behind it
 and opens its story step or dataset; the sheet's rows open their charts through these boxes. The chain is data in

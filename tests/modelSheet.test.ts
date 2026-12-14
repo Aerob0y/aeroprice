@@ -177,14 +177,14 @@ describe("the How it works page", () => {
     expect(css).toContain("grid-template-columns: minmax(320px, 500px) minmax(0, max-content)");
     expect(css).toMatch(/@media \(min-width: 1600px\) \{\n {2}\.how-grid \{ grid-template-columns: minmax\(320px, 500px\) minmax\(0, max-content\) minmax\(360px, 1fr\)/);
     expect(css).toContain("@media (max-width: 600px) { .how-table .u { display: none; }");
-    // The tab sits at the right of the top bar; the old chain keeps a tab of its own beside it for now.
+    // The tab sits at the right of the top bar; the Old chain tab is gone.
     const app = readFileSync("src/app/App.tsx", "utf8");
     expect(app).toContain('tab === "flow" && <HowItWorks');
     // Full width: the page's main area drops its usual cap.
     expect(app).toContain('tab === "flow" ? "how-main"');
     expect(readFileSync("src/app/styles.css", "utf8")).toContain("main.how-main { max-width: none; }");
-    expect(app).toContain('tab === "chain" && <FlowGuide');
-    expect(app.indexOf('open("chain")}>Old chain</button>')).toBeGreaterThan(app.indexOf('open("flow")}>How it works</button>'));
+    expect(app).not.toContain("FlowGuide");
+    expect(app).not.toContain('open("chain")');
   });
 });
 

@@ -21,7 +21,6 @@ import { emptyDraft, type SandboxDraft } from "./sandboxDraft.js";
 import { defaultSpec, Explorer } from "./components/Explorer.js";
 import { ParametersView } from "./components/ParametersView.js";
 import { useVersionBar } from "./components/Views.js";
-import { FlowGuide } from "./components/FlowGuide.js";
 import { HowItWorks } from "./components/HowItWorks.js";
 import { ChartPage } from "./components/ChartPage.js";
 import { hasPage, type OtherTab } from "./chartPage.js";
@@ -30,7 +29,7 @@ import { OverviewPage, SavedViewPanel, StoryPage, type StoryContext } from "./co
 import { Menu } from "./components/Menu.js";
 import { versionedDatasets } from "../graphing/bridge.js";
 import { BUNDLED_AIRPORTS, bundledAppState, bundledResults, southlakeAppState, southlakeCsvUrls, templateXlsxUrl } from "./southlake.js";
-import { exploreDatasets, groupOf, isDecision, parseStoryTab, storyTab, topic, topicOf, TOPICS, upgradeTab, type StoryStep, type TopicId } from "./story.js";
+import { exploreDatasets, groupOf, parseStoryTab, storyTab, topic, topicOf, TOPICS, upgradeTab, type StoryStep, type TopicId } from "./story.js";
 import { dataMenuItems, showsDataMenu, LANDING_EXAMPLES, ABOUT_STEPS, ABOUT_PRINCIPLES, landingOffer, openingTab, opensOnLanding, statusLine, type FileAction } from "./fileMenu.js";
 import type { BundledAirport } from "./southlake.js";
 import { useEngine } from "./useEngine.js";
@@ -40,7 +39,6 @@ import { OpenShareDialog, ShareDialog } from "./components/ShareDialogs.js";
 import { reviewerModel, shareableCharts, withSigningKey } from "./share.js";
 import type { Audience } from "../storage/share.js";
 import { DemandContext, demandable, isOnDemand, slowestSteps } from "./demand.js";
-import { pricingOf } from "./engineHost.js";
 import { saveWhatIfEdits } from "./capexWhatIf.js";
 import { waccEdits } from "./wacc.js";
 import { inputVersionOf } from "../calc/pricings.js";
@@ -55,7 +53,7 @@ import { browserStore, canReload, pickWithHandles, recentLabel, recentRecord, re
 
 export const ENGINE_VERSION = "0.3.0";
 
-type Tab = "start" | "about" | "data" | "versions" | "overview" | "flow" | "chain" | `st:${string}` | `ds:${string}` | "keycharts" | "whatif" | "airports" | "settings" | "audit";
+type Tab = "start" | "about" | "data" | "versions" | "overview" | "flow" | `st:${string}` | `ds:${string}` | "keycharts" | "whatif" | "airports" | "settings" | "audit";
 
 export function App() {
   // The page address holds the tab and the chart shown on it (GRA-OPT-003), so a link or a reload opens it as it was.
@@ -69,7 +67,7 @@ export function App() {
     // The trial Traffic page became the Traffic tab (UI-LAB-001).
     const t = address.tab ? upgradeTab(address.tab === "lab:traffic" ? storyTab("traffic", 1) : address.tab) : null;
     if (t && parseStoryTab(t)) { const p = parseStoryTab(t)!; return storyTab(p.topic, p.step); }
-    return t && /^(start|about|data|overview|flow|chain|keycharts|whatif|airports|settings|audit|ds:.+)$/.test(t) ? (t as Tab) : "start";
+    return t && /^(start|about|data|overview|flow|keycharts|whatif|airports|settings|audit|ds:.+)$/.test(t) ? (t as Tab) : "start";
   });
   const [selected, setSelected] = useState<string | null>(null);
   const [specs, setSpecs] = useState<Record<string, ChartSpec>>(() => (address.spec && address.tab === `ds:${address.spec.node}` ? { [address.spec.node]: address.spec } : {}));
@@ -238,7 +236,6 @@ export function App() {
       openVersions={() => open("versions")}
     />
   ) : null;
-  const pricing = useMemo(() => pricingOf(model), [model]);
   // Reasons on judgement settings (UI-REASON-001), kept in the save file, shown by story steps and the Checks step.
   const reasonsCtx = useMemo(() => ({ reasons: state.reasons ?? {}, set: (key: string, text: string) => apply({ kind: "setReason", key, text }), allocators: model.datasets.allocators, editable: !presenting && !readOnly }), [presenting, readOnly, state.reasons, model.datasets.allocators]);
   const reads = useMemo(() => nodeReads(model.datasets), [model.datasets]);
@@ -278,7 +275,6 @@ export function App() {
       }
     },
     go: (t) => open(t as Tab),
-    pricing,
     reads,
     // Reference WACC scenarios from the optional wacc_scenarios input file (UI-WACC-004).
     waccScenarios: state.sources[WACC_SCENARIOS]?.raw,
@@ -339,8 +335,6 @@ export function App() {
         {!loaded && <span className="spacer" />}
         {/* How it works sits at the right of the bar (UI-HEAD-001); Present is reached from Settings, and there is no Undo button. */}
         {loaded && <button className={tab === "flow" ? "tab flow-tab active" : "tab flow-tab"} onClick={() => open("flow")}>How it works</button>}
-        {/* The box-and-arrow chain keeps a tab of its own for now (UI-FLOW-003), beside How it works. */}
-        {loaded && <button className={tab === "chain" ? "tab flow-tab active" : "tab flow-tab"} onClick={() => open("chain")}>Old chain</button>}
         {presenting && <button className="undo" title="Exit presentation (Esc)" onClick={() => present(false)}>Exit</button>}
         {/* Engine warnings sit in a "!" flag at the far right, each closable (UI-WARN-001), not in banners. */}
         {loaded && show.warnings && result && <WarningsFlag list={warningList(result.report.warnings, nodeTitle)} closed={closedWarnings} setClosed={setClosedWarnings} />}
@@ -354,7 +348,6 @@ export function App() {
         {tab === "about" && <About onAction={fileAction} onHome={() => setTab("start")} />}
         {tab === "data" && !readOnly && <DataTab state={state} status={status} apply={apply} selected={selected} onSelect={setSelected} results={results} />}
         {tab === "flow" && <HowItWorks results={results} version={pick.version} setVersion={(v) => setPick({ version: v, baseline: pick.baseline })} go={(t) => open(t as Tab)} title={nodeTitle} />}
-        {tab === "chain" && <FlowGuide go={(t) => open(t as Tab)} title={nodeTitle} has={(n) => n in results} />}
         {tab === "overview" && <OverviewPage ctx={ctx} go={(t) => open(t as Tab)} bar={bar} />}
         {/* Tabs with a chart page open on it, at the step's chart (UI-LAB-001); the others keep the guided story. */}
         {story && hasPage(story.topic) && <ChartPage key={story.topic} topic={story.topic} step={story.step} ctx={ctx} bar={bar} madeOf={madeOfPanel} versionLabel={versionLabel} setPick={setPick} keyCharts={{ list: state.charts, apply, editable: !readOnly && !presenting }} datasets={show.explore ? datasets[story.topic] : []} go={(t) => open(t as Tab)} otherTab={otherTab} setOtherTab={setOtherTab} />}
@@ -441,9 +434,9 @@ function TabButton(props: { tab: Tab; cur: Tab; set: (t: Tab) => void; children:
   return <button className={props.tab === props.cur ? "tab active" : "tab"} onClick={() => props.set(props.tab)}>{props.children}</button>;
 }
 
-/** A story step in the chart picker: its name, badged when it is a decision (UI-STORY-009). */
+/** A story step in the chart picker: its name. */
 function stepLabel(s: StoryStep) {
-  return <>{s.short}{isDecision(s) && <span className="badge-decision">Decision</span>}</>;
+  return <>{s.short}</>;
 }
 
 /** The Data menu on the top bar (UI-004): the file choices, then the Input data, Settings and Audit pages. */

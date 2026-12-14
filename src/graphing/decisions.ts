@@ -17,7 +17,7 @@ export interface Decision {
   switches: string[];
   /** What the switch is, in words, for the legend table and the empty note. */
   what: string;
-  /** Its name on the Pricing tab's Settings and What-if pages (UI-NAV-002). */
+  /** Its name in the decision summary. */
   label: string;
   /** The question its What-if answers. */
   question: string;
@@ -37,8 +37,6 @@ export const DECISIONS: Record<DecisionId, Decision> = {
   revaluation: { switches: ["Revalue", "Revaluation rate"], what: "revaluation (Revalue, Revaluation rate)", label: "Revaluation", question: "What if the asset base were not revalued each year?", unset: "revalued by CPI (default)", charts: ["assetBase", "revenue", "averagePrice"] },
 };
 
-/** The settings offered on the What-if page, in order (UI-NAV-005). */
-export const WHAT_IF_SETTINGS: readonly DecisionId[] = ["wacc", "priceRise", "tilt", "wipReturn", "revaluation"];
 
 /** Parameters whose values are rates, shown as percentages. */
 const RATE_NAMES = ["WACC", "Tilt", "Revaluation rate", "Asset profile growth", "Cost of debt", "Leverage", "Tax rate", "CPI"];
