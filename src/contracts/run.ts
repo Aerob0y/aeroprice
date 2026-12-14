@@ -71,7 +71,8 @@ export type TrafficGrowth = z.infer<typeof TrafficGrowth>;
  * A test project (CALC-SANDBOX-002): capex that is not in the model, added to a what-if only. Amounts are exact decimal
  * strings in the capex dataset's unit, spent in the financial years given and commissioned at the end of
  * `commissioningFY`. `lifeYears` replaces the asset class's life for this project alone; `pool` is the cost pool the
- * allocation tree takes it from.
+ * allocation tree takes it from; `opexAYear`, `opexEscalator` and `revaluation` are its projects-file assumptions
+ * (CALC-SANDBOX-003).
  */
 export const TestProject = z
   .object({
@@ -82,6 +83,12 @@ export const TestProject = z
     pool: z.string().min(1).optional(),
     commissioningFY: z.number().int(),
     spend: z.array(z.object({ fy: z.number().int(), amount: z.string().regex(DECIMAL) }).strict()).min(1),
+    /** Opex the project adds a year from the year after commissioning (CALC-PROJ-003), in the opex unit. */
+    opexAYear: z.string().regex(DECIMAL).optional(),
+    /** The escalator its opex grows by; blank follows its pool's opex forecast. */
+    opexEscalator: z.string().min(1).optional(),
+    /** Its own revaluation index ("None" for none); absent revalues it as its class. */
+    revaluation: z.string().min(1).optional(),
   })
   .strict();
 export type TestProject = z.infer<typeof TestProject>;

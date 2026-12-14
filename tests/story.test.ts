@@ -9,7 +9,7 @@ import { aggregate } from "../src/graphing/aggregate.js";
 import { distinctValues } from "../src/graphing/views.js";
 import { defaultSpec } from "../src/app/components/Explorer.js";
 import { defaultVersionPick, exploreDatasets, findSavedStep, groupOf, nextStep, OVERVIEW, PRESET_NODE, presetSpec, previousStep, parseStoryTab, storyTab, TAB_GROUPS, topic, topicOf, TOPICS, upgradeTab, type PresetName, type TopicId } from "../src/app/story.js";
-import { hasPage } from "../src/app/chartPage.js";
+import { hasPage, PAGES } from "../src/app/chartPage.js";
 import type { SavedView } from "../src/contracts/chart.js";
 import { southlakeState } from "./southlake.js";
 
@@ -18,7 +18,7 @@ const nodes = modelNodes(state.datasets).map((n) => n.id);
 
 describe("tab bar", () => {
   it("follows the logic chain, with every result under one tab's Explore (covers UI-001)", () => {
-    expect(TOPICS.map((t) => t.name)).toEqual(["Traffic", "Opex", "Capex", "Asset base", "Opex allocation", "Capex allocation", "WACC", "Pricing periods", "Escalators", "Revaluation", "Depreciation", "Disposals", "Useful lives", "Remaining lives", "Wash-ups", "Revenue", "Prices"]);
+    expect(TOPICS.map((t) => t.name)).toEqual(["Traffic", "Opex", "Capex", "Projects", "Asset base", "Opex allocation", "Capex allocation", "WACC", "Pricing periods", "Escalators", "Revaluation", "Depreciation", "Disposals", "Useful lives", "Remaining lives", "Wash-ups", "Revenue", "Prices"]);
     const ds = exploreDatasets(nodes);
     const all = Object.values(ds).flat();
     // Every result node except the time grid sits under exactly one tab.
@@ -36,7 +36,7 @@ describe("tab bar", () => {
 describe("Inputs and Outputs groups", () => {
   it("puts the input tabs under Inputs, Revenue and Prices under Outputs, and leaves Options its own tab (covers UI-NAV-001)", () => {
     expect(TAB_GROUPS.map((g) => [g.name, g.topics.map((id) => topic(id).name)])).toEqual([
-      ["Inputs", ["Traffic", "Opex", "Capex", "Asset base", "Opex allocation", "Capex allocation"]],
+      ["Inputs", ["Traffic", "Opex", "Capex", "Projects", "Asset base", "Opex allocation", "Capex allocation"]],
       ["Index", ["WACC", "Pricing periods", "Escalators", "Revaluation", "Depreciation", "Disposals", "Useful lives", "Remaining lives", "Wash-ups"]],
       ["Outputs", ["Revenue", "Prices"]],
     ]);
@@ -74,6 +74,18 @@ describe("Index tabs", () => {
     expect(shape("pricingPeriods")).toEqual(["Pricing periods", ["Pricing periods", "Revenue by period"], ["periods"]]);
     expect(shape("escalators")).toEqual(["Escalators", ["Escalator rates", "Escalator indices"], ["escalator_rates"]]);
     for (const id of ["wacc", "pricingPeriods", "escalators"] as const) expect(hasPage(id)).toBe(true);
+  });
+});
+
+describe("Projects tab", () => {
+  it("sits after Capex with the register, the largest price effects and project_impacts charts (covers UI-PROJ-001)", () => {
+    expect([topic("projects").name, topic("projects").steps.map((s) => s.short), topic("projects").datasets]).toEqual(["Projects", ["Project register", "Largest price effects", "Test a project"], ["input:projects", "project_impacts"]]);
+    expect(groupOf("projects")?.name).toBe("Inputs");
+    expect(hasPage("projects")).toBe(true);
+    const extra = PAGES.projects!.extra!;
+    expect(extra.every((c) => c.node === "project_impacts")).toBe(true);
+    expect(extra.map((c) => c.measure)).toEqual(["Per passenger", "Period average per passenger", "Revenue requirement", "Charged revenue requirement", "Spend", "Closing value", "Opex", "Per passenger"]);
+    expect(extra.filter((c) => c.series === "Plan").every((c) => c.drill === "Capital plan")).toBe(true);
   });
 });
 
