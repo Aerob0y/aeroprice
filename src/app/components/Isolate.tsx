@@ -6,6 +6,7 @@
 import { useState, type ReactNode } from "react";
 import type { IsolateRule } from "../../contracts/run.js";
 import { fullName, ruleWords, tickOf, toggle, isIsolating, type IsolateDraft, type IsolateNode, type IsolateSection } from "../isolate.js";
+import { Glossed } from "./Glossary.js";
 
 export function IsolatePanel(props: {
   sections: readonly IsolateSection[];
@@ -68,7 +69,7 @@ function IsolatePart(props: { section: IsolateSection; rule: IsolateRule; setRul
           <button className={rule.mode === "exclude" ? "on" : undefined} aria-pressed={rule.mode === "exclude"} onClick={() => props.setRule({ ...rule, mode: "exclude" })}>Exclude</button>
         </div>
       </div>
-      <p className="hint">{rule.mode === "include" ? `Only the ticked ${section.noun} count.` : `The ticked ${section.noun} are left out.`} {total} {section.noun}.</p>
+      <p className="hint"><Glossed text={`${rule.mode === "include" ? `Only the ticked ${section.noun} count.` : `The ticked ${section.noun} are left out.`} ${total} ${section.noun}.`} /></p>
       {total > 8 && <input className="isolate-search" type="search" placeholder={`Search ${section.name.toLowerCase()}`} aria-label={`Search ${section.name}`} value={query} onChange={(e) => setQuery(e.target.value)} />}
       <div className="pop-actions">
         <button className="link" onClick={() => props.setRule({ ...rule, picks: section.tree.map((n) => n.pick) })}>Tick all</button>

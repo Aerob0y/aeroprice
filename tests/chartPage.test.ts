@@ -313,7 +313,7 @@ describe("the Traffic page drawn", () => {
     expect(html).toContain("<strong>Traffic</strong>");
     expect(html).toContain('aria-current="true">Passengers by Market</button>');
     expect(html).toContain('<h4 class="lab-group-name">Selected charts</h4>');
-    expect(html).toContain('<h4 class="lab-group-name">MCTOW</h4>');
+    expect(html).toMatch(/<h4 class="lab-group-name"><span class="term"[^>]*data-term="MCTOW"[^>]*>MCTOW<\/span><\/h4>/);
     expect(html).toContain("click a bar to drill down");
     expect(html).not.toContain("Explore the data");
     const movements = renderPage("traffic", 4, results);
