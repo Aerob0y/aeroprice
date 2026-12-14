@@ -25,6 +25,7 @@ import type { RunMixes } from "../useEngine.js";
 import { defaultVersionPick, type ViewName } from "../story.js";
 import { ParametersView } from "./ParametersView.js";
 import { Assumptions } from "./Assumptions.js";
+import { projectPriceData, projectRegister } from "../../graphing/projectRegister.js";
 import { capexTargets, noEdits, WHAT_IF, whatIfData, whatIfRuns } from "../../graphing/capexWhatIf.js";
 import { capexEffects, effectRuns, INTERACTION, rankedEffects, type EffectLevel } from "../../graphing/capexEffect.js";
 import { capexEditLabel, type CapexEdit } from "../../contracts/run.js";
@@ -1659,6 +1660,58 @@ function ComcomChecks({ results, pick, go }: { results: Results; pick: VersionPi
   );
 }
 
+/**
+ * The Projects tab's register (UI-PROJ-002): each capex project of the version with its assumptions as priced and the
+ * level price per passenger it adds in each pricing period, largest spend first, with Export CSV.
+ */
+function ProjectRegisterView({ results, pick }: { results: Results; pick: VersionPick }) {
+  const reg = useMemo(() => projectRegister(results.project_impacts, results["input:capex"], results["input:asset_classes"], pick.version), [results.project_impacts, results["input:capex"], results["input:asset_classes"], pick.version]);
+  if (!reg) return <p className="hint">No capex projects for {pick.version}: project impacts are worked out for priced versions with a capital plan and passenger traffic.</p>;
+  const money = (v: string) => Number(v).toLocaleString("en-NZ", { maximumFractionDigits: 0 });
+  const dollars = (v: string | null) => (v === null ? "" : `$${Number(v).toLocaleString("en-NZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+  const head = ["Project", "Plan", "Status", "Spend ($000)", "Spent", "Commissioned", "Asset class", "Life (years)", "Pool", "Revaluation", "Opex a year ($000)", ...reg.periods.map((p) => `${p} per passenger ($)`)];
+  const csv = () => {
+    const q = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+    const lines = reg.lines.map((l) => [l.project, l.plan, l.status, l.spend, l.spent, l.commissioned, l.assetClass, l.life, l.pool, l.revaluation, l.opex, ...reg.periods.map((p) => l.perPassenger[p] ?? "")].map(q).join(","));
+    download(`Projects ${pick.version}.csv`, [head.map(q).join(","), ...lines].join("\n"));
+  };
+  return (
+    <section className="panel">
+      <p className="hint">Each project on its own: its return, depreciation, tax and any opex it adds, less revaluation, for the part the charges carry, as a level price per passenger over each pricing period (before smoothing). A projects input file sets a project's status, class, life, pool, commissioning date, revaluation and the opex it adds; without one each project is priced as the capex file has it.</p>
+      <div style={{ overflowX: "auto" }}>
+        <table className="numbers">
+          <thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
+          <tbody>
+            {reg.lines.map((l) => (
+              <tr key={l.project}>
+                <td><strong>{l.project}</strong>{l.description && <div className="why">{l.description}</div>}</td>
+                <td>{l.plan}</td>
+                <td>{l.status}</td>
+                <td>{money(l.spend)}</td>
+                <td>{l.spent}</td>
+                <td>{l.commissioned}</td>
+                <td>{l.assetClass}</td>
+                <td>{l.life}</td>
+                <td>{l.pool}</td>
+                <td>{l.revaluation}</td>
+                <td>{l.opex}</td>
+                {reg.periods.map((p) => <td key={p}>{dollars(l.perPassenger[p] ?? null)}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="row"><span className="spacer" /><button onClick={csv}>Export CSV</button></div>
+    </section>
+  );
+}
+
+/** UI-PROJ-003: the projects that add most to the price per passenger, a bar per pricing period. */
+function ProjectPrice({ results, pick }: { results: Results; pick: VersionPick }) {
+  const { data, error } = useBuilt(() => projectPriceData(projectRegister(results.project_impacts, results["input:capex"], results["input:asset_classes"], pick.version)), [results.project_impacts, results["input:capex"], results["input:asset_classes"], pick.version]);
+  return <ViewCard title={`Projects adding most to the price per passenger, ${pick.version}`} data={data} error={error} type="bar" unit="$ per passenger, level over each pricing period" decorate={horizontal} fold={false} x="Project" height={460} note="Each project on its own, before smoothing: the part of its revenue requirement the charges carry over the period, per passenger." />;
+}
+
 /** The Disclosure step (UI-SCHED-001): ComCom disclosure schedules S18 to S20 for the chosen version, laid out as in the template. */
 function Disclosure({ results, pick }: { results: Results; pick: VersionPick }) {
   const [which, setWhich] = useState<ScheduleId>("S19");
@@ -1782,5 +1835,7 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     case "remainingLifeByClass": { const d = assetLivesData(results.asset_lives, pick.version, "Average remaining life", "Class group"); return <ViewCard title={`Average remaining life by class group, ${pick.version}`} type="line" unit={d?.unit ?? undefined} data={d} note="Years of depreciation left at the start of each year, averaged over the assets still being depreciated and weighted by their gross value in service." />; }
     case "remainingLifeByPool": { const d = assetLivesData(results.asset_lives, pick.version, "Average remaining life", "Pool"); return <ViewCard title={`Average remaining life by pool, ${pick.version}`} type="line" unit={d?.unit ?? undefined} data={d} note="Years of depreciation left at the start of each year in each pool, weighted by gross value in service." />; }
     case "assumptions": return <Assumptions {...p} go={go} />;
+    case "projectRegister": return <ProjectRegisterView {...p} />;
+    case "projectPrice": return <ProjectPrice {...p} />;
   }
 }

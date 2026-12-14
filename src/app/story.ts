@@ -25,7 +25,7 @@ export function defaultVersionPick(versions: Table | undefined, shown: string[])
   return { version, baseline: previous && previous !== version ? previous : null };
 }
 
-export type TopicId = "traffic" | "opex" | "capex" | "assets" | "allocation" | "capexAllocation" | "wacc" | "pricingPeriods" | "escalators" | "revaluation" | "depreciation" | "usefulLives" | "remainingLives" | "revenue" | "prices";
+export type TopicId = "traffic" | "opex" | "capex" | "projects" | "assets" | "allocation" | "capexAllocation" | "wacc" | "pricingPeriods" | "escalators" | "revaluation" | "depreciation" | "usefulLives" | "remainingLives" | "revenue" | "prices";
 
 /** A ready-made view from `components/Views.tsx`, drawn by name. */
 export type ViewName =
@@ -73,7 +73,9 @@ export type ViewName =
   | "usefulLifeByClass"
   | "usefulLifeByPool"
   | "remainingLifeByClass"
-  | "remainingLifeByPool";
+  | "remainingLifeByPool"
+  | "projectRegister"
+  | "projectPrice";
 
 /** A free chart builder (Explorer) chart, set up from a dataset's default chart. */
 export type PresetName = "passengersByMarket" | "forecastsCompared" | "movementsByAircraft" | "chargeVolumes" | "priceBuildUp" | "priceSmoothing";
@@ -107,7 +109,7 @@ const preset = (name: PresetName): StepChart => ({ kind: "preset", preset: name 
  * and a tab in no group (Options) keeps its own button after them.
  */
 export const TAB_GROUPS: readonly { id: "inputs" | "index" | "outputs"; name: string; topics: readonly TopicId[] }[] = [
-  { id: "inputs", name: "Inputs", topics: ["traffic", "opex", "capex", "assets", "allocation", "capexAllocation"] },
+  { id: "inputs", name: "Inputs", topics: ["traffic", "opex", "capex", "projects", "assets", "allocation", "capexAllocation"] },
   // The indices pricing runs on (UI-INDEX-001): the return, the periods and the escalators, each a tab of its own,
   // then how the asset base is revalued and used up (UI-INDEX-005).
   { id: "index", name: "Index", topics: ["wacc", "pricingPeriods", "escalators", "revaluation", "depreciation", "usefulLives", "remainingLives"] },
@@ -156,6 +158,16 @@ export const TOPICS: readonly Topic[] = [
       { short: "Since last plan", question: "What moved since the compared-with version?", chart: view("capexMoved") },
       { short: "Price effect", question: "How much does each project add to the price?", chart: view("capexEffect") },
       { short: "What if", question: "What if a project moved, grew, shrank or was dropped?", chart: view("capexWhatIf") },
+    ],
+  },
+  {
+    // Capex projects with their assumptions and what each adds to the price on its own (UI-PROJ-001).
+    id: "projects",
+    name: "Projects",
+    datasets: ["input:projects", "project_impacts"],
+    steps: [
+      { short: "Project register", question: "What is each project, what is assumed, and what does it add to the price?", chart: view("projectRegister") },
+      { short: "Largest price effects", question: "Which projects add most to the price per passenger?", chart: view("projectPrice") },
     ],
   },
   {

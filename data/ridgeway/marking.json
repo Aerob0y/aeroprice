@@ -695,5 +695,66 @@
         "type": "string"
       }
     ]
+  },
+  "projects": {
+    "dataset": "projects",
+    "file": "projects.csv",
+    "columns": [
+      {
+        "name": "Project",
+        "role": "dimension",
+        "type": "string"
+      },
+      {
+        "name": "Description",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Status",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Life years",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Revaluation index",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Revaluation method",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Opex a year",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Opex pool",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Opex from",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Opex escalator",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Note",
+        "role": "ignore",
+        "type": "string"
+      }
+    ]
   }
 }

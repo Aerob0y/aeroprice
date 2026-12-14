@@ -133,6 +133,20 @@ export const PAGES: Partial<Record<TopicId, PageConfig>> = {
       { id: "alloc:depreciation", name: "Depreciation by end point", question: "Where does depreciation end up?", node: "asset_totals", measure: "Depreciation", series: "End point", type: "stacked" },
     ],
   },
+  // Projects (UI-PROJ-001): the register, then what each project adds, by plan drilling to project, from `project_impacts`.
+  projects: {
+    generate: [],
+    extra: [
+      { id: "proj:perpax", name: "Price per passenger by project", question: "What does each project add to the price per passenger each year?", node: "project_impacts", measure: "Per passenger", series: "Plan", type: "stacked", drill: "Capital plan" },
+      { id: "proj:period", name: "Level price per passenger by project", question: "What does each project add to the price per passenger over each pricing period?", node: "project_impacts", measure: "Period average per passenger", series: "Plan", type: "stacked", drill: "Capital plan" },
+      { id: "proj:rr", name: "Revenue requirement by project", question: "How much revenue does each project need each year?", node: "project_impacts", measure: "Revenue requirement", series: "Plan", type: "stacked", drill: "Capital plan" },
+      { id: "proj:charged", name: "Charged revenue requirement by project", question: "How much of that do the charges carry?", node: "project_impacts", measure: "Charged revenue requirement", series: "Plan", type: "stacked", drill: "Capital plan" },
+      { id: "proj:spend", name: "Spend by project", question: "How much is spent on each project, and when?", node: "project_impacts", measure: "Spend", series: "Plan", type: "stacked", drill: "Capital plan" },
+      { id: "proj:closing", name: "Asset value by project", question: "What is each project worth in the asset base at each year end?", node: "project_impacts", measure: "Closing value", series: "Plan", type: "stacked", drill: "Capital plan" },
+      { id: "proj:opex", name: "Opex added by project", question: "How much opex does each project add?", node: "project_impacts", measure: "Opex", series: "Project", type: "stacked" },
+      { id: "proj:status", name: "Price per passenger by status", question: "How much of the price comes from committed and from proposed projects?", node: "project_impacts", measure: "Per passenger", series: "Status", type: "stacked" },
+    ],
+  },
   // Asset base (UI-PAGE-002): its steps, the roll-forward by asset class from the asset roll-forward (built when
   // opened), then the asset register by its dimensions.
   assets: {
