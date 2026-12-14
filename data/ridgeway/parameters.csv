@@ -9,3 +9,5 @@ Minimal capex,2027-07-01,CPI,0.024,rate
 Minimal capex,2028-07-01,CPI,0.022,rate
 Minimal capex,2029-07-01,CPI,0.021,rate
 Minimal capex,2030-07-01,CPI,0.020,rate
+Tilted overall to real price,,Overall tilt: Real price,1,flag
+Tilted per asset to real price,,Asset tilt: Real price,1,flag

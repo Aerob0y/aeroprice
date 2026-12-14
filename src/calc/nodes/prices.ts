@@ -31,6 +31,15 @@
  *   additions       = closing - opening - revaluation + depreciation (net of disposals)
  * and revenue (price x volume) is discounted from its revenue date.
  *
+ * Overall tilt (CALC-TILT-001, 002): with `Overall tilt: Revenue | Price | Real price` at 1, plain fare-index
+ * charges on the global periods are priced on one level across the whole horizon instead of one per period:
+ *   Revenue_t = level x index_t (Revenue), or Price_t = level x index_t (Price, Real price),
+ *   index     = x (1 + tilt) each year, and x (1 + CPI) too for Real price,
+ *   sum over periods of D_p x (PV_p(requirement) - PV_p(revenue)) = 0, D_p = prod over earlier periods q of (1 + WACC_q)^-length_q
+ * Tilt balance (CALC-TILT-003), each year end: B_t = (B_start + sum over the period's years so far of
+ * (requirement - revenue) x (1 + WACC)^-revenue years) x (1 + WACC)^closing years, B_start nil in each period, or
+ * with an overall tilt the balance at the end of the period before (one balance in place of tilting every asset).
+ *
  * Locked years (CALC-PRC-012..014): when a `past_prices` dataset is loaded, a
  * year with a row for the charge keeps its set price and earns its known
  * revenue (the Revenue given, else set price x volume). It carries no weight in
@@ -126,6 +135,26 @@ export function chargeShares(charges: Table): Map<string, Decimal> {
 /** The tilt of a charge's price path in a version and year: "Tilt: <charge>", else "Tilt", else 0. */
 export function chargeTilt(params: Parameters, version: string, fy: string, charge: string): Decimal {
   return params.get(version, fy, `Tilt: ${charge}`) ?? params.get(version, fy, "Tilt") ?? ZERO;
+}
+
+/** What an overall tilt keeps steady across the pricing horizon (CALC-TILT-001). */
+export const OVERALL_TILTS = ["Revenue", "Price", "Real price"] as const;
+export type OverallTilt = (typeof OVERALL_TILTS)[number];
+
+/**
+ * A version's overall tilt: the one of the undated parameters `Overall tilt: Revenue`, `Price` or `Real price` set to 1,
+ * or null when none is (CALC-TILT-001). More than one, or a flag other than 0 or 1, is an error.
+ */
+export function overallTilt(params: Parameters, version: string): OverallTilt | null {
+  const on = OVERALL_TILTS.filter((t) => {
+    const name = `Overall tilt: ${t}`;
+    const v = params.get(version, ALL_YEARS, name);
+    if (v === undefined || v.isZero()) return false;
+    if (v.equals(1)) return true;
+    throw new Error(`parameters: ${name} for ${version} must be 1 or 0, got ${v.toString()}`);
+  });
+  if (on.length > 1) throw new Error(`parameters: ${version} sets more than one overall tilt (${on.join(", ")}); set all but one to 0`);
+  return on[0] ?? null;
 }
 
 /** How a charge is priced: its periods, first charge year and price profile (CALC-PRC-008, CALC-PRC-009). */
@@ -270,7 +299,7 @@ export function lockedYears(table: Table | undefined, charges: ReadonlySet<strin
 export function makePricesNode(pastPrices: boolean): CalcNode {
   return {
   id: PRICES,
-  version: 12,
+  version: 13,
   reads: {
     datasets: ["charges"],
     settings: ["priceEscalation", "firstFY", "lastFY", ...TIMING_SETTINGS],
@@ -324,7 +353,9 @@ export function makePricesNode(pastPrices: boolean): CalcNode {
 
     /** Rows per charge, emitted in charge order. */
     const byCharge = new Map<string, Table["rows"]>();
+    const globalJson = JSON.stringify([...globalPeriods]);
     for (const version of params.versions) {
+      const target = overallTilt(params, version);
       for (const g of groups) {
         const { end, share } = g;
         const c = terms.get(g.members[0]!.charge)!;
@@ -336,7 +367,9 @@ export function makePricesNode(pastPrices: boolean): CalcNode {
           for (const [fy, v] of index) if (!own.get(fy)!.equals(v)) throw new Error(`prices: the weighted charges recovering ${end} need the same tilt, but "${g.members[0]!.charge}" and "${m.charge}" differ in ${fy} (${version})`);
         }
         const groupName = g.members.length === 1 ? `"${g.members[0]!.charge}"` : `the weighted charges recovering ${end}`;
-        for (const [period, yrs] of c.periods) {
+        // An overall tilt (CALC-TILT-001) prices plain fare-index charges on the global periods across the whole horizon.
+        const overall = target !== null && c.profile === "Fare index" && c.firstCharge === null && JSON.stringify(c.periods) === globalJson ? target : null;
+        const prepared = c.periods.map(([period, yrs]) => {
           // Each period is priced on the timing in force in its first year (CALC-SPLIT-002).
           const cashFlowForm = timingAt(settings, Number(yrs[0]!.fy.slice(2))).timing === "days";
           const wacc = params.need(version, yrs[0]!.fy, "WACC");
@@ -387,20 +420,85 @@ export function makePricesNode(pastPrices: boolean): CalcNode {
           const pvReq = cashFlowForm ? cashFlowPV() : lines.reduce((s, l) => s.plus(l.req.times(l.discount)), ZERO);
           // Known revenue of locked years is netted off (on the revenue dates); locked units carry no weight (CALC-PRC-013).
           const pvKnown = lines.reduce((s, l) => s.plus(l.known.times(l.discount)), ZERO);
-          const toSolve = pvReq.minus(pvKnown);
-          const pvUnits = lines.reduce((s, l) => s.plus(l.openUnits.times(l.index).times(l.discount)), ZERO);
-          const open = lines.some((l) => l.locks.some((x) => !x));
-          if (open && pvUnits.isZero() && !toSolve.isZero()) throw new Error(`prices: ${groupName} has costs to recover in ${period} (${version}) but no volume`);
-          // The price of one (weighted) unit; a member's price is that times its weight.
-          const first = pvUnits.isZero() ? ZERO : toSolve.times(1000).dividedBy(pvUnits);
-          g.members.forEach((m, i) => {
+          return { period, yrs, wacc, lines, toSolve: pvReq.minus(pvKnown), open: lines.some((l) => l.locks.some((x) => !x)) };
+        });
+        type Prepared = (typeof prepared)[number];
+        /** The (weighted) unit price of each year, by period: one solve per period, or one over the horizon with an overall tilt. */
+        const unitPrices: Decimal[][] = [];
+        /** The index shown in each year (the price index, or with an overall tilt its own index). */
+        const shownIndex: Decimal[][] = [];
+        if (overall === null) {
+          for (const p of prepared) {
+            const pvUnits = p.lines.reduce((s, l) => s.plus(l.openUnits.times(l.index).times(l.discount)), ZERO);
+            if (p.open && pvUnits.isZero() && !p.toSolve.isZero()) throw new Error(`prices: ${groupName} has costs to recover in ${p.period} (${version}) but no volume`);
+            // The price of one (weighted) unit; a member's price is that times its weight.
+            const first = pvUnits.isZero() ? ZERO : p.toSolve.times(1000).dividedBy(pvUnits);
+            unitPrices.push(p.lines.map((l) => first.times(l.index)));
+            shownIndex.push(p.lines.map((l) => l.index));
+          }
+        } else {
+          // Periods back to back, each discounted to the horizon's start by the earlier periods' WACC over their length.
+          prepared.forEach((p, i) => {
+            const prev = prepared[i - 1];
+            if (prev && Number(p.yrs[0]!.fy.slice(2)) !== Number(prev.yrs.at(-1)!.fy.slice(2)) + 1) throw new Error(`prices: ${version} tilts prices overall, which needs the pricing periods back to back, but ${prev.period} and ${p.period} are not`);
+          });
+          let toStart = ONE;
+          let tiltIndex = ONE;
+          let solve = ZERO;
+          let weight = ZERO;
+          const idx: Decimal[][] = prepared.map((p) => {
+            const out = p.lines.map((l, k) => {
+              if (k > 0 || p !== prepared[0]) {
+                const cpi = overall === "Real price" ? params.need(version, l.fy, "CPI") : ZERO;
+                tiltIndex = tiltIndex.times(ONE.plus(cpi)).times(ONE.plus(chargeTilt(params, version, l.fy, g.members[0]!.charge)));
+              }
+              return tiltIndex;
+            });
+            solve = solve.plus(p.toSolve.times(toStart));
+            // Revenue: a year with open units earns the level x index in $000; a price target: the level x index per unit.
+            weight = weight.plus(p.lines.reduce((s, l, k) => s.plus((overall === "Revenue" ? (l.openUnits.isZero() ? ZERO : ONE) : l.openUnits.dividedBy(1000)).times(out[k]!).times(l.discount)), ZERO).times(toStart));
+            toStart = toStart.dividedBy(ONE.plus(p.wacc).pow(p.lines.at(-1)!.closingYears));
+            return out;
+          });
+          const anyOpen = prepared.some((p) => p.open);
+          if (anyOpen && weight.isZero() && !solve.isZero()) throw new Error(`prices: ${groupName} has costs to recover over the horizon (${version}) but no volume`);
+          const level = weight.isZero() ? ZERO : solve.dividedBy(weight);
+          let firstPrice: Decimal | null = null;
+          prepared.forEach((p, i) => {
+            const prices = p.lines.map((l, k) => {
+              if (overall !== "Revenue") return level.times(idx[i]![k]!);
+              return l.openUnits.isZero() ? ZERO : level.times(idx[i]![k]!).times(1000).dividedBy(l.openUnits);
+            });
+            unitPrices.push(prices);
+            shownIndex.push(prices.map((pr, k) => {
+              if (overall !== "Revenue") return idx[i]![k]!;
+              if (firstPrice === null && !pr.isZero()) firstPrice = pr;
+              return firstPrice === null ? ZERO : pr.dividedBy(firstPrice);
+            }));
+          });
+        }
+        // The tilt balance (CALC-TILT-003): requirement not yet recovered, carried at WACC to each year end.
+        let carried = ZERO;
+        prepared.forEach((p: Prepared, i) => {
+          const { period, lines, wacc } = p;
+          const grow = (t: Decimal) => ONE.plus(wacc).pow(t);
+          const balances: Decimal[] = [];
+          let gaps = ZERO;
+          if (overall === null) carried = ZERO;
+          lines.forEach((l, k) => {
+            const revenue = l.known.plus(unitPrices[i]![k]!.times(l.openUnits).dividedBy(1000));
+            gaps = gaps.plus(l.req.minus(revenue).dividedBy(grow(l.discountYears)));
+            balances.push(carried.plus(gaps).times(grow(l.closingYears)));
+          });
+          carried = balances.at(-1)!;
+          g.members.forEach((m, mi) => {
             const out = byCharge.get(m.charge) ?? [];
-            for (const l of lines) {
-              const unitPrice = first.times(l.index);
-              const lock = l.locks[i];
+            lines.forEach((l, k) => {
+              const unitPrice = unitPrices[i]![k]!;
+              const lock = l.locks[mi];
               const price = lock ? lock.price : m.weight ? unitPrice.times(m.weight) : unitPrice;
               // A weighted member is shown with its part of the group's requirement: its share of the year's weighted units.
-              const part = (v: Decimal) => (g.members.length === 1 ? v : l.unitTotal.isZero() ? v.dividedBy(g.members.length) : v.times(l.units[i]!).dividedBy(l.unitTotal));
+              const part = (v: Decimal) => (g.members.length === 1 ? v : l.unitTotal.isZero() ? v.dividedBy(g.members.length) : v.times(l.units[mi]!).dividedBy(l.unitTotal));
               out.push({
                 Version: version,
                 Period: period,
@@ -409,12 +507,14 @@ export function makePricesNode(pastPrices: boolean): CalcNode {
                 Recovers: end,
                 Basis: c.basis,
                 Price: price.toString(),
-                Revenue: (lock ? lock.known : price.times(l.vols[i]!).dividedBy(1000)).toString(),
+                Revenue: (lock ? lock.known : price.times(l.vols[mi]!).dividedBy(1000)).toString(),
                 "Revenue requirement": part(l.req).toString(),
                 "Other revenue": part(l.other).toString(),
-                Volume: l.vols[i]!.toString(),
-                "Price index": l.index.toString(),
+                Volume: l.vols[mi]!.toString(),
+                "Price index": shownIndex[i]![k]!.toString(),
                 Tilt: chargeTilt(params, version, l.fy, m.charge).toString(),
+                "Tilted to": overall ?? "Period",
+                "Tilt balance": part(balances[k]!).toString(),
                 "Discount factor": l.discount.toString(),
                 "Revenue years": l.discountYears.toString(),
                 "Expenditure years": l.expenditureYears.toString(),
@@ -422,10 +522,10 @@ export function makePricesNode(pastPrices: boolean): CalcNode {
                 "Closing years": l.closingYears.toString(),
                 Locked: lock ? "Yes" : "No",
               });
-            }
+            });
             byCharge.set(m.charge, out);
           });
-        }
+        });
       }
       for (const charge of [...byCharge.keys()].sort()) for (const row of byCharge.get(charge)!) rows.push(row);
       byCharge.clear();
@@ -446,6 +546,8 @@ export function makePricesNode(pastPrices: boolean): CalcNode {
         { name: "Volume", role: "fact", type: "decimal", unit: "by basis" },
         { name: "Price index", role: "fact", type: "decimal", unit: "index", aggregation: { kind: "none" } },
         { name: "Tilt", role: "fact", type: "decimal", unit: "rate" },
+        { name: "Tilted to", role: "attribute", type: "string" },
+        { name: "Tilt balance", role: "fact", type: "decimal", unit: "$000", aggregation: { kind: "sum" } },
         { name: "Discount factor", role: "fact", type: "decimal", unit: "factor", aggregation: { kind: "none" } },
         ...["Revenue years", "Expenditure years", "Opening years", "Closing years"].map((name) => ({ name, role: "fact" as const, type: "decimal" as const, unit: "years", aggregation: { kind: "none" as const } })),
         { name: "Locked", role: "attribute", type: "string" },
