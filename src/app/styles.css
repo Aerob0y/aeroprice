@@ -338,8 +338,6 @@ button.brand { border: none; background: none; padding: 0; font-size: 16px; }
 .story-answer { margin: -4px 0 10px; font-size: 15px; color: var(--ink); }
 .story-actions { display: flex; gap: 12px; margin-bottom: 6px; }
 .story-next { display: flex; align-items: center; margin: 16px 0 8px; }
-.overview-card { margin: 18px 0 28px; }
-.overview-card > .row { display: flex; align-items: baseline; gap: 12px; }
 @media (max-width: 700px) {
   .chart-picker, .chart-picker .menu-button { width: 100%; min-height: 44px; }
   .chart-picker .menu-list { left: 0; right: 0; }
@@ -348,8 +346,6 @@ button.brand { border: none; background: none; padding: 0; font-size: 16px; }
   .story-next button.primary { min-height: 44px; }
 }
 
-/* Overview links to How it works (UI-FLOW-003). */
-.overview-guide { margin: 4px 0 0; }
 /* The Checks step (UI-CHECKS-001): a traffic light with its word, the reason under the check's name. */
 .checks-table td { vertical-align: top; text-align: left; white-space: normal; }
 .checks-table td:first-child { white-space: nowrap; }
