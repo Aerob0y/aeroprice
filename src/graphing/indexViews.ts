@@ -5,7 +5,7 @@
 import Decimal from "decimal.js";
 import type { ChartData } from "../contracts/chart.js";
 import type { Table } from "../contracts/table.js";
-import { naturalSort } from "./aggregate.js";
+import { aggregate, naturalSort } from "./aggregate.js";
 import { pricingPeriodYears } from "./views.js";
 
 const text = (v: unknown) => (v === null || v === undefined ? "" : String(v).trim());
@@ -81,4 +81,17 @@ export function escalatorIndexData(table: Table | undefined, version: string): C
     }) };
   });
   return { categories: years, series, seriesColumn: "Escalator", unit: "index" };
+}
+
+/** The `asset_lives` measures the Revaluation, Depreciation and lives tabs draw (UI-INDEX-005). */
+export type AssetLivesMeasure = "Revaluation" | "Revaluation rate" | "Depreciation" | "Gross value ending" | "Lives ending" | "Average useful life" | "Average remaining life";
+
+/**
+ * UI-INDEX-005: one `asset_lives` measure for the version by year, split by a column (Class group, Pool or Source):
+ * money and counts stacked, rates and lives pooled over each split's rows (value-weighted, CALC-LIFE-002).
+ */
+export function assetLivesData(table: Table | undefined, version: string, measure: AssetLivesMeasure, series: string): ChartData | null {
+  if (!table || !table.rows.some((r) => text(r.Version) === version)) return null;
+  const pooled = measure === "Revaluation rate" || measure.startsWith("Average");
+  return aggregate(table, { id: `${table.name}:${measure}|${series}`, title: measure, node: table.name, measure, x: "FY", series, filters: { Version: [version] }, drill: null, type: pooled ? "line" : "stacked" });
 }

@@ -654,5 +654,46 @@
         "type": "string"
       }
     ]
+  },
+  "revaluations": {
+    "dataset": "revaluations",
+    "file": "revaluations.csv",
+    "columns": [
+      {
+        "name": "Dimension",
+        "role": "dimension",
+        "type": "string"
+      },
+      {
+        "name": "Value",
+        "role": "dimension",
+        "type": "string"
+      },
+      {
+        "name": "Index",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Method",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "From",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "To",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Note",
+        "role": "ignore",
+        "type": "string"
+      }
+    ]
   }
 }
