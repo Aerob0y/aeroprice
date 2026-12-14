@@ -151,6 +151,8 @@ describe("trial Traffic page", () => {
     expect(page).toMatch(/>None<\/button>[\s\S]*>Forecast<\/button>[\s\S]*>Difference<\/button>/);
     expect(page).not.toContain("Hide the comparison");
     expect(css).toMatch(/\.lab-section:nth-of-type\(1\) \{ --lab-bg:/);
+    // Filter lists open in place inside the left panel, never over the chart.
+    expect(css).toContain(".lab-left .pop, .lab-left .pop.wide { position: static; width: auto;");
   });
 
   it("keeps views as a storyline on Key charts and opens them as they were (covers UI-LAB-005)", () => {
@@ -316,6 +318,8 @@ describe("the Traffic page drawn", () => {
     expect(html).not.toContain("Explore the data");
     const movements = renderPage("traffic", 4, results);
     expect(movements).toContain('aria-current="true">Movements</button>');
-    expect(movements).not.toContain("<summary>Change this chart</summary>");
+    // A ready-made chart keeps the same sections, each saying where its own controls are (UI-LAB-004).
+    for (const h of ["Change this chart", "Options", "Downloads"]) expect(movements).toContain(`<summary>${h}</summary>`);
+    expect(movements).toContain("This is a ready-made chart");
   });
 });

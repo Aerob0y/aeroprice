@@ -92,3 +92,11 @@ main.lab-main { max-width: none; margin: 0; padding: 0; }
 .lab-left .segmented { flex-wrap: wrap; }
 .lab-left .segmented button { flex: 1 1 auto; }
 .lab-left .segmented button:last-child:nth-child(4) { border-left: none; border-top: 1px solid var(--edge); }
+
+/* Everything in the settings panel stays inside it (UI-LAB-004): a filter's list opens in place under its button,
+   the panel's width, rather than floating over the chart; long names wrap. */
+.lab-left { overflow-x: hidden; }
+.lab-left .pop-wrap { display: block; }
+.lab-left .pop, .lab-left .pop.wide { position: static; width: auto; max-width: 100%; max-height: none; margin-top: 6px; box-shadow: none; box-sizing: border-box; }
+.lab-left .pop .tick-name, .lab-left .pop .chip { overflow-wrap: anywhere; }
+.lab-left .lab-field, .lab-left .lab-field > *, .lab-left select, .lab-left input { min-width: 0; max-width: 100%; box-sizing: border-box; }
