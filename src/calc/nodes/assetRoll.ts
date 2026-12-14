@@ -46,6 +46,11 @@
  *     spent to the end of its commissioning year, and that cost is capitalised into the
  *     line's additions (shown as "Capitalised WIP return"). Off (0, the default): capex
  *     earns nothing until it is commissioned.
+ *   - Revaluation rules (CALC-REVAL-001): with a `revaluations` file, the last row matching a line and year decides
+ *     its index, method (opening value, or opening value and that year's additions, or none) and years; lines and
+ *     years no row matches are revalued as above.
+ *   - Lives (CALC-LIFE-001): each row carries the line's remaining life at the start of the year, its class's useful
+ *     life, the value revalued, and whether its life runs out in the year.
  */
 import type { CalcNode } from "../../contracts/node.js";
 import type { Table } from "../../contracts/table.js";
@@ -55,6 +60,7 @@ import { ESCALATORS_DATASET, escalatorLookup, REVALUATION_ESCALATOR } from "../e
 import { parameterLookup, type Parameters } from "../parameters.js";
 import { intSetting, parseEarlier, settingAt, stringSetting } from "../settings.js";
 import { financialYearOf, fyLabel } from "../time.js";
+import { lineRules, REVALUATIONS, revaluationRules, ruleAt, type RevaluationRule } from "../revaluations.js";
 import { ALLOCATION } from "./allocation.js";
 import { CHARGE_VOLUMES } from "./chargeVolumes.js";
 import { ALL_YEARS, inputNodeId } from "./inputs.js";
@@ -80,6 +86,8 @@ interface Line {
   gross: Decimal;
   /** Remaining life at the start of `lifeFrom`; null = not depreciated. */
   life: number | null;
+  /** The class's useful life; null = not depreciated (CALC-LIFE-001). */
+  usefulLife: number | null;
   /** First financial year depreciated. */
   lifeFrom: number;
   /** Years depreciated in `lifeFrom` (0.5 under the half-year convention, else 1). */
@@ -184,14 +192,14 @@ export const INTEREST_RATES = "interest_rates";
 
 export const assetRollNode: CalcNode = {
   id: ASSET_ROLL,
-  version: 15,
+  version: 16,
   reads: {
     datasets: [],
     settings: ["firstFY", "lastFY", "yearEndMonth", "firstYearDepreciation"],
     optionalSettings: ["firstYearDepreciationEarlier", REVALUATION_ESCALATOR],
     nodes: [inputNodeId("assets"), inputNodeId("asset_classes"), inputNodeId("capex"), inputNodeId("parameters"), ALLOCATION, CHARGE_VOLUMES],
   },
-  run({ settings, nodes }) {
+  run({ datasets, settings, nodes }) {
     const first = intSetting(settings, "firstFY");
     const last = intSetting(settings, "lastFY");
     const yem = intSetting(settings, "yearEndMonth");
@@ -210,6 +218,12 @@ export const assetRollNode: CalcNode = {
     // Traffic is not read here, so an escalator that grows with traffic is not one (CALC-ESC-004).
     if (escalators) escalators.usesTraffic(revalueBy);
     const defaultRate = (version: string, fy: string) => (escalators ? escalators.rate(revalueBy, version, Number(fy.slice(2))) : params.need(version, fy, "CPI"));
+    // Revaluation rules (CALC-REVAL-001): each index is an escalator, never one that grows with traffic.
+    const rules = revaluationRules(datasets[REVALUATIONS]);
+    const ruleEsc = rules.some((r) => r.index !== null) ? escalatorLookup(params, nodes[inputNodeId(ESCALATORS_DATASET)], undefined) : null;
+    for (const r of rules) {
+      if (r.index !== null && ruleEsc!.usesTraffic(r.index)) throw new Error(`revaluations: Index ${r.index} grows with traffic, which the asset roll-forward does not read`);
+    }
     for (const p of nodes[inputNodeId("parameters")]!.rows) {
       if (String(p.Parameter).startsWith("Asset profile") && (p.FY ?? ALL_YEARS) !== ALL_YEARS) {
         throw new Error(`parameters: ${String(p.Parameter)} (${String(p.Version)}, ${String(p.FY)}) must be undated; asset profile options apply to every year`);
@@ -270,6 +284,7 @@ export const assetRollNode: CalcNode = {
         opening: dec(a["Opening book value"]),
         gross: a.Cost === null || a.Cost === undefined || a.Cost === "" ? dec(a["Opening book value"]) : dec(a.Cost),
         life: c.depreciates && remaining !== null && remaining !== undefined ? Number(remaining) : null,
+        usefulLife: c.depreciates ? c.life : null,
         lifeFrom: first,
         firstFraction: ONE,
         addedIn: null,
@@ -313,6 +328,7 @@ export const assetRollNode: CalcNode = {
         opening: ZERO,
         gross: ZERO,
         life: c.depreciates ? c.life : null,
+        usefulLife: c.depreciates ? c.life : null,
         lifeFrom: conventionAt(when) === "next-year" ? when + 1 : when,
         firstFraction: conventionAt(when) === "half-year" ? HALF : ONE,
         addedIn: when,
@@ -352,6 +368,8 @@ export const assetRollNode: CalcNode = {
         return JSON.stringify([
           revaluedClasses.map((c) => years.map((fy) => (revaluationRate(params, version, fy, c) ?? defaultRate(version, fy)).toString())),
           revaluedPools.map((p) => years.map((fy) => revaluationApplies(params, version, fy, p))),
+          // The version's revaluation rules and their indices' rates (CALC-REVAL-001).
+          ...(rules.length ? [rules.filter((r) => r.version === null || r.version === version).map((r) => [r.dimension, r.value, r.method, r.from, r.to, r.index, r.index === null ? null : years.map((fy) => { try { return ruleEsc!.rate(r.index!, version, Number(fy.slice(2))).toString(); } catch { return null; } })])] : []),
         ]);
       } catch {
         return null;
@@ -361,8 +379,30 @@ export const assetRollNode: CalcNode = {
       const mine = [...lines, ...[...capex.values()].filter((l) => l.version === version)];
       // CPI is needed in every year a revalued line has no rate of its own (CALC-AST-008, CALC-AST-017).
       const rateOf = (l: Line, fy: number) => revaluationRate(params, version, fyLabel(fy), l.assetClass) ?? defaultRate(version, fyLabel(fy));
-      for (const l of mine) if (l.revalued) for (let fy = first; fy <= last; fy++) rateOf(l, fy);
       const revalues = (pool: string | null, fy: number) => revaluationApplies(params, version, fyLabel(fy), pool);
+      // A line's revaluation rules for this version, worked out once a line (CALC-REVAL-001).
+      const rulesOf = new Map<Line, RevaluationRule[]>();
+      const ruleList = (l: Line) => {
+        let r = rulesOf.get(l);
+        if (!r) rulesOf.set(l, (r = rules.length ? lineRules(rules, version, l) : []));
+        return r;
+      };
+      /** How a line is revalued in a year: by a rule (its index, or the model's rate), by the class flag, or not at all. */
+      const how = (l: Line, fy: number): { rate: () => Decimal; additions: boolean } | null => {
+        const rule = ruleAt(ruleList(l), fy);
+        if (rule) {
+          if (rule.method === "None") return null;
+          return { rate: () => (rule.index === null ? rateOf(l, fy) : ruleEsc!.rate(rule.index, version, fy)), additions: rule.method === "Opening and additions" };
+        }
+        return l.revalued && revalues(l.pool, fy) ? { rate: () => rateOf(l, fy), additions: false } : null;
+      };
+      // Every rate a line can need is checked up front, so a gap is an error even where the value is nil.
+      for (const l of mine) {
+        for (let fy = first; fy <= last; fy++) {
+          const rule = ruleAt(ruleList(l), fy);
+          if (rule) { if (rule.method !== "None") how(l, fy)!.rate(); } else if (l.revalued) rateOf(l, fy);
+        }
+      }
       const opts = profileOptions(params, version, ALL_YEARS);
       const cpiOf = (fy: number) => params.need(version, fyLabel(Math.min(fy, last)), "CPI");
       /** Growth of an indexed charge from year fy-1 to fy (CPI beyond the horizon holds the last model year's). */
@@ -386,13 +426,19 @@ export const assetRollNode: CalcNode = {
         for (let fy = first; fy <= last; fy++) {
           if (l.disposedIn !== null && fy > l.disposedIn) break;
           const additions = fy === l.addedIn ? l.added : ZERO;
-          const revalue = l.revalued && revalues(l.pool, fy);
-          const revaluation = revalue && !opening.isZero() ? opening.times(rateOf(l, fy)) : ZERO;
-          const slRevaluation = revalue && !slOpening.isZero() ? slOpening.times(rateOf(l, fy)) : ZERO;
+          const rv = how(l, fy);
+          const revalued = rv ? (rv.additions ? opening.plus(additions) : opening) : ZERO;
+          const slRevalued = rv ? (rv.additions ? slOpening.plus(additions) : slOpening) : ZERO;
+          const rate = rv && !(revalued.isZero() && slRevalued.isZero()) ? rv.rate() : ZERO;
+          const revaluation = revalued.isZero() ? ZERO : revalued.times(rate);
+          const slRevaluation = slRevalued.isZero() ? ZERO : slRevalued.times(rate);
           let depreciation = ZERO;
           let slDepreciation = ZERO;
+          const remainingAtStart = remaining;
+          let lifeEnds = false;
           if (remaining !== null && fy >= l.lifeFrom) {
             const years = fy === l.lifeFrom ? l.firstFraction : ONE;
+            lifeEnds = remaining.gt(ZERO) && remaining.lte(years);
             const counted = fy === l.addedIn ? additions : ZERO;
             const value = opening.plus(revaluation).plus(counted);
             slDepreciation = straightLine(slOpening.plus(slRevaluation).plus(counted), years, remaining);
@@ -461,6 +507,10 @@ export const assetRollNode: CalcNode = {
               "Tax depreciation": taxDepreciation.toString(),
               "Tax closing": taxClosing.toString(),
               "Capitalised WIP return": (fy === l.addedIn ? l.wip : ZERO).toString(),
+              "Revalued value": revalued.toString(),
+              "Remaining life": remainingAtStart === null ? null : remainingAtStart.toString(),
+              "Useful life": l.usefulLife,
+              "Life ends": lifeEnds ? 1 : 0,
             });
           }
           opening = closing;
@@ -504,6 +554,10 @@ export const assetRollNode: CalcNode = {
         money("Tax depreciation"),
         { ...money("Tax closing"), aggregation: { kind: "snapshot" as const, period: "FY" } },
         money("Capitalised WIP return"),
+        money("Revalued value"),
+        { name: "Remaining life", role: "fact", type: "decimal", unit: "years", aggregation: { kind: "none" as const } },
+        { name: "Useful life", role: "fact", type: "decimal", unit: "years", aggregation: { kind: "none" as const } },
+        { name: "Life ends", role: "fact", type: "integer", unit: "assets" },
       ],
       rows,
       hierarchies: [{ name: "Asset classes", levels: ["Class group", "Asset class"] }],
@@ -511,8 +565,12 @@ export const assetRollNode: CalcNode = {
   },
 };
 
-/** The asset roll-forward, also reading `input:interest_rates` when that dataset is loaded (CALC-AST-020). */
-export function makeAssetRollNode(interestRates: boolean, escalators = false): CalcNode {
+/**
+ * The asset roll-forward, also reading `input:interest_rates` when that dataset is loaded (CALC-AST-020), the
+ * escalators file (CALC-ESC-004) and the `revaluations` file (CALC-REVAL-001).
+ */
+export function makeAssetRollNode(interestRates: boolean, escalators = false, revaluations = false): CalcNode {
   const extra = [...(interestRates ? [inputNodeId(INTEREST_RATES)] : []), ...(escalators ? [inputNodeId(ESCALATORS_DATASET)] : [])];
-  return extra.length ? { ...assetRollNode, reads: { ...assetRollNode.reads, nodes: [...assetRollNode.reads.nodes, ...extra] } } : assetRollNode;
+  if (!extra.length && !revaluations) return assetRollNode;
+  return { ...assetRollNode, reads: { ...assetRollNode.reads, datasets: revaluations ? [REVALUATIONS] : [], nodes: [...assetRollNode.reads.nodes, ...extra] } };
 }

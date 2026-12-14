@@ -75,6 +75,45 @@ export const PAGES: Partial<Record<TopicId, PageConfig>> = {
   pricingPeriods: { generate: [] },
   escalators: { generate: [] },
   pricing: { generate: [] },
+  // Revaluation, Depreciation, Useful lives and Remaining lives (UI-INDEX-005): their steps, then the same measures
+  // by asset class (drilling class group to asset class), pool and source, from `asset_lives`.
+  revaluation: {
+    generate: [],
+    extra: [
+      { id: "lives:reval:class", name: "Revaluation by asset class", question: "Which asset classes are revalued, and by how much?", node: "asset_lives", measure: "Revaluation", series: "Class group", type: "stacked", drill: "Asset classes" },
+      { id: "lives:reval:pool", name: "Revaluation by pool", question: "How much of each pool is revalued?", node: "asset_lives", measure: "Revaluation", series: "Pool", type: "stacked" },
+      { id: "lives:reval:source", name: "Revaluation, existing and new", question: "How much revaluation is on existing assets and how much on the capital plan?", node: "asset_lives", measure: "Revaluation", series: "Source", type: "stacked" },
+      { id: "lives:reval:rate:pool", name: "Revaluation rate by pool", question: "At what rate is each pool revalued?", node: "asset_lives", measure: "Revaluation rate", series: "Pool", type: "line" },
+    ],
+  },
+  depreciation: {
+    generate: [],
+    extra: [
+      { id: "lives:dep:class", name: "Depreciation by asset class", question: "Which asset classes are depreciated, and by how much?", node: "asset_lives", measure: "Depreciation", series: "Class group", type: "stacked", drill: "Asset classes" },
+      { id: "lives:dep:pool", name: "Depreciation by pool", question: "How much of each pool is depreciated?", node: "asset_lives", measure: "Depreciation", series: "Pool", type: "stacked" },
+      { id: "lives:dep:source", name: "Depreciation, existing and new", question: "How much depreciation is on existing assets and how much on the capital plan?", node: "asset_lives", measure: "Depreciation", series: "Source", type: "stacked" },
+      { id: "lives:ending:count", name: "Assets reaching end of life", question: "How many assets reach the end of their life each year?", node: "asset_lives", measure: "Lives ending", series: "Class group", type: "stacked", drill: "Asset classes" },
+      { id: "lives:ending:pool", name: "End of life by pool", question: "Where are the assets reaching the end of their life?", node: "asset_lives", measure: "Gross value ending", series: "Pool", type: "stacked" },
+      { id: "lives:dep:remaining", name: "Average remaining life", question: "How much life is left in the assets being depreciated?", node: "asset_lives", measure: "Average remaining life", series: "Class group", type: "line", drill: "Asset classes" },
+    ],
+  },
+  usefulLives: {
+    generate: [],
+    extra: [
+      { id: "lives:useful:class", name: "Useful life by asset class", question: "How long is each asset class meant to last?", node: "asset_lives", measure: "Average useful life", series: "Class group", type: "line", drill: "Asset classes" },
+      { id: "lives:useful:source", name: "Useful life, existing and new", question: "Do the new assets last longer than the existing ones?", node: "asset_lives", measure: "Average useful life", series: "Source", type: "line" },
+      { id: "lives:useful:all", name: "Useful life, all assets", question: "How long are the assets in service meant to last on average?", node: "asset_lives", measure: "Average useful life", series: null, type: "line" },
+    ],
+  },
+  remainingLives: {
+    generate: [],
+    extra: [
+      { id: "lives:remaining:class", name: "Remaining life by asset class", question: "How much life is left in each asset class?", node: "asset_lives", measure: "Average remaining life", series: "Class group", type: "line", drill: "Asset classes" },
+      { id: "lives:remaining:source", name: "Remaining life, existing and new", question: "How much life is left in the existing assets and the new ones?", node: "asset_lives", measure: "Average remaining life", series: "Source", type: "line" },
+      { id: "lives:remaining:all", name: "Remaining life, all assets", question: "How much life is left in the assets in service on average?", node: "asset_lives", measure: "Average remaining life", series: null, type: "line" },
+      { id: "lives:remaining:ending", name: "Gross value reaching end of life", question: "How much of the asset base reaches the end of its life each year?", node: "asset_lives", measure: "Gross value ending", series: "Class group", type: "stacked", drill: "Asset classes" },
+    ],
+  },
   // Opex (UI-PAGE-001): the four pricing-chain steps, then the opex inputs and the opex forecast by their dimensions.
   opex: { generate: [{ node: "input:opex" }, { node: "opex_forecast" }] },
   // Capex (UI-PAGE-005): its steps, then the capital plan by plan (drilling to project) and by asset class.

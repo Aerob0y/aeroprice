@@ -58,6 +58,9 @@ describe("escalator names (covers CALC-ESC-001)", () => {
     expect(esc.factor("pax_cpi", "Base", 2027).toString()).toBe(esc.factor("Passengers x CPI", "Base", 2027).toString());
     expect(esc.factor("cpi", "Base", 2027).toString()).toBe("1.03");
     expect(esc.factor("flat", "Base", 2027).toString()).toBe("1");
+    // Constant is another name for Flat: an index that stays at 1.
+    expect(esc.factor("Constant", "Base", 2027).toString()).toBe("1");
+    expect(esc.rate("constant x CPI", "Base", 2027).toString()).toBe("0.03");
     expect(esc.usesTraffic("Passengers x CPI")).toBe(true);
     expect(esc.usesTraffic("CPI x 1%")).toBe(false);
   });
@@ -217,12 +220,13 @@ describe("revaluation where no rate is given (covers CALC-ESC-004)", () => {
 });
 
 describe("escalator rates (covers CALC-ESC-005)", () => {
-  it("lists CPI, each traffic measure, Passengers x CPI, the file's escalators and those in use (Flat from opex_forecast), by priced version and year, blank where unknown", () => {
+  it("lists Flat, CPI, each traffic measure, Passengers x CPI, the file's escalators and those in use, by priced version and year, blank where unknown", () => {
     const s = longState({ extendOtherRevenue: "5%" });
     const { e } = run(s);
     const rows = e.result(ESCALATOR_RATES).rows.filter((r) => r.Version === "Base");
-    expect([...new Set(rows.map((r) => r.Escalator))]).toEqual(["CPI", "Passengers", "Movements", "MCTOW", "Passengers x CPI", "Flat", "5%"]);
+    expect([...new Set(rows.map((r) => r.Escalator))]).toEqual(["Flat", "CPI", "Passengers", "Movements", "MCTOW", "Passengers x CPI", "5%"]);
     const at = (name: string, fy: string) => rows.find((r) => r.Escalator === name && r.FY === fy)!.Rate;
+    expect(at("Flat", "FY2030")).toBe("0");
     expect(at("CPI", "FY2028")).toBe("0.023");
     expect(at("5%", "FY2030")).toBe("0.05");
     // No traffic after FY2032 here, so passenger growth is blank, not an error.

@@ -49,8 +49,9 @@ describe("Escalators on the Settings page (covers UI-ESC-001)", () => {
     expect(rows.find((r) => r.label === "Revaluation where no rate is given")!.chosen).toBe("Floorspace");
     const { years, lines } = escalatorLines(engine.result("escalator_rates"), "Base");
     expect(years[0]).toBe("FY2027");
-    expect(lines.map((l) => l.escalator).slice(0, 2)).toEqual(["CPI", "Passengers"]);
-    expect(lines[0]!.rates[0]).toBe("2.50%");
+    expect(lines.map((l) => l.escalator).slice(0, 3)).toEqual(["Flat", "CPI", "Passengers"]);
+    expect(lines[0]!.rates[0]).toBe("0.00%");
+    expect(lines[1]!.rates[0]).toBe("2.50%");
     expect(escalatorLines(undefined, "Base").lines).toEqual([]);
     // The Data menu's Settings offers each escalator setting.
     const app = readFileSync(new URL("../src/app/App.tsx", import.meta.url), "utf8");

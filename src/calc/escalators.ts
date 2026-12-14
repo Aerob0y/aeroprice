@@ -6,7 +6,7 @@
  *
  * An escalator's name is one part, or several joined by " x " (each part's growth compounds, e.g. "Passengers x CPI"):
  *
- *   Flat                 no growth
+ *   Flat (or Constant)   no growth: an index that stays at 1
  *   2%, 3.5%, -1%        that rate every year
  *   CPI                  the CPI parameter (held after its last dated rate, CALC-PAR-002)
  *   Passengers           growth in the version's total of a traffic fact (any fact column: Movements, MCTOW, ...)
@@ -32,6 +32,8 @@ export const DEFAULT_OPEX_ESCALATOR = "Passengers x CPI";
 export const METHOD_ALIASES: Readonly<Record<string, string>> = { pax_cpi: "Passengers x CPI", cpi: "CPI", flat: "Flat" };
 
 const ONE = new Decimal(1);
+/** Flat, also called Constant: no growth (CALC-ESC-001). */
+const FLAT = /^(flat|constant)$/i;
 const text = (v: unknown) => (v === null || v === undefined ? "" : String(v).trim());
 const fyNum = (fy: unknown) => Number(String(fy).slice(2));
 
@@ -60,7 +62,7 @@ export function escalatorParts(name: string): string[] {
  */
 export function escalatorLookup(params: Parameters, table: Table | undefined, traffic: Table | undefined, trafficFacts: readonly string[] = []): Escalators {
   const facts = traffic ? traffic.columns.filter((c) => c.role === "fact").map((c) => c.name) : [...trafficFacts];
-  const builtIn = (name: string) => /^flat$/i.test(name) || /^cpi$/i.test(name) || /^-?\d+(\.\d+)?%$/.test(name) || facts.some((f) => f.toLowerCase() === name.toLowerCase().split(":")[0]!.trim());
+  const builtIn = (name: string) => FLAT.test(name) || /^cpi$/i.test(name) || /^-?\d+(\.\d+)?%$/.test(name) || facts.some((f) => f.toLowerCase() === name.toLowerCase().split(":")[0]!.trim());
 
   // The escalators file: rates by name, version (blank: every version) and year ("All years" when undated).
   const series = new Map<string, { version: string | null; fy: string; rate: Decimal }[]>();
@@ -114,7 +116,7 @@ export function escalatorLookup(params: Parameters, table: Table | undefined, tr
 
   /** One part's growth rate; a traffic part gives its factor (this year over last), marked. */
   const partRate = (part: string, version: string, fy: number, whole: string): Decimal | { factor: Decimal } => {
-    if (/^flat$/i.test(part)) return new Decimal(0);
+    if (FLAT.test(part)) return new Decimal(0);
     const pct = /^(-?\d+(?:\.\d+)?)%$/.exec(part);
     if (pct) return new Decimal(pct[1]!).dividedBy(100);
     if (/^cpi$/i.test(part)) return params.need(version, fyLabel(fy), "CPI");
@@ -130,15 +132,15 @@ export function escalatorLookup(params: Parameters, table: Table | undefined, tr
       if (!now || !before || before.isZero()) throw new Error(`escalator "${whole}": ${version} has no ${what} in ${now ? fyLabel(fy - 1) : fyLabel(fy)}`);
       return { factor: now.dividedBy(before) };
     }
-    throw new Error(`"${part}" is not an escalator: use Flat, a rate such as 2%, CPI, a traffic measure (${facts.join(", ") || "none loaded"}), or a name from the escalators file`);
+    throw new Error(`"${part}" is not an escalator: use Flat (or Constant), a rate such as 2%, CPI, a traffic measure (${facts.join(", ") || "none loaded"}), or a name from the escalators file`);
   };
   const isTraffic = (part: string) => facts.some((f) => f.toLowerCase() === part.split(":")[0]!.trim().toLowerCase()) && !series.has(part.toLowerCase());
   const check = (name: string) => {
     const parts = escalatorParts(name);
     for (const part of parts) {
       if (part === "") throw new Error(`"${name}" is not an escalator`);
-      if (/^flat$/i.test(part) || /^-?\d+(\.\d+)?%$/.test(part) || /^cpi$/i.test(part) || series.has(part.toLowerCase()) || isTraffic(part)) continue;
-      throw new Error(`"${part}" is not an escalator: use Flat, a rate such as 2%, CPI, a traffic measure (${facts.join(", ") || "none loaded"}), or a name from the escalators file`);
+      if (FLAT.test(part) || /^-?\d+(\.\d+)?%$/.test(part) || /^cpi$/i.test(part) || series.has(part.toLowerCase()) || isTraffic(part)) continue;
+      throw new Error(`"${part}" is not an escalator: use Flat (or Constant), a rate such as 2%, CPI, a traffic measure (${facts.join(", ") || "none loaded"}), or a name from the escalators file`);
     }
     return parts;
   };
@@ -147,7 +149,7 @@ export function escalatorLookup(params: Parameters, table: Table | undefined, tr
     factor(name, version, fy) {
       let f = ONE;
       for (const part of check(name)) {
-        if (/^flat$/i.test(part)) continue;
+        if (FLAT.test(part)) continue;
         const r = partRate(part, version, fy, name);
         f = f.times(r instanceof Decimal ? ONE.plus(r) : r.factor);
       }

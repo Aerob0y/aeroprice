@@ -266,6 +266,21 @@ function build(cfg) {
     };
   }
 
+  // Revaluations (CALC-REVAL-001): only Ridgeway has the file. It revalues as the class flags already do (land by CPI,
+  // nothing else), written out so it can be edited: the first row switches everything off, the second puts the Land class on CPI.
+  if (cfg.pricings) {
+    const R = ["Dimension", "Value", "Index", "Method", "From", "To", "Note"];
+    write(dir, "revaluations.csv", R, [
+      ["All", "", "", "None", "", "", "Nothing is revalued unless a later row says so"],
+      ["Asset class", "Land", "CPI", "Opening", "", "", "Land (not land improvements) is revalued by CPI on its opening value every year"],
+    ]);
+    marking.revaluations = {
+      dataset: "revaluations",
+      file: "revaluations.csv",
+      columns: R.map((name) => ({ name, role: name === "Note" ? "ignore" : name === "Dimension" || name === "Value" ? "dimension" : "attribute", type: "string" })),
+    };
+  }
+
   // marking (same columns as Southlake, plus pricings where made) and settings
   writeFileSync(new URL("marking.json", dir), JSON.stringify(marking, null, 2) + "\n");
   const settings = {

@@ -153,7 +153,8 @@ export function aggregate(table: Table, spec: ChartSpec, options: AggregateOptio
   } : null;
   const value = (rows: Table["rows"]): string | null => {
     if (!rows.length) return null;
-    if (rows.length === 1) return String(rows[0]![spec.measure]);
+    // One row gives its own value; a blank one (a ratio with a nil denominator) is a gap, never "null".
+    if (rows.length === 1) return rows[0]![spec.measure] === null || rows[0]![spec.measure] === undefined ? null : String(rows[0]![spec.measure]);
     if (rule.kind === "none") return null;
     if (rule.kind === "snapshot" && new Set(rows.map((r) => String(r[rule.period]))).size > 1) return null;
     if (rule.kind === "ratio") {
