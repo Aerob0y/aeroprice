@@ -3,7 +3,7 @@
  * and edit cells. Every change goes through an Edit so it is logged and saved.
  */
 import { useEffect, useRef, useState } from "react";
-import type { ColumnMarking, DatasetMarking } from "../../contracts/marking.js";
+import type { ColumnMarking, DatasetMarking, DerivedFact } from "../../contracts/marking.js";
 import { dropNonDimensions, hierarchyDimensions, parentChoices, parentsFromHierarchies, setParent } from "../../inputs/hierarchy.js";
 import { parseCsv } from "../../inputs/csv.js";
 import type { Issue } from "../../inputs/marking.js";
@@ -115,6 +115,7 @@ export function DataTab(props: { state: AppState; status: Record<string, Dataset
             </header>
             <Issues issues={status[selected]?.issues ?? []} />
             <MarkingEditor raw={src.raw} marking={src.marking} onChange={(m) => apply({ kind: "setMarking", dataset: selected, marking: m })} />
+            <DerivedFacts marking={src.marking} onChange={(m) => apply({ kind: "setMarking", dataset: selected, marking: m })} />
             <Grid raw={src.raw} dataset={selected} apply={apply} />
           </>
         )}
@@ -202,6 +203,66 @@ export function MarkingEditor(props: { raw: string[][]; marking: DatasetMarking;
         </tbody>
       </table>
     </details>
+  );
+}
+
+/**
+ * Derived facts (UI-DERIVED-001): rates made from two facts, e.g. passengers per movement, saved with the marking and
+ * charted like any other fact.
+ */
+export function DerivedFacts(props: { marking: DatasetMarking; onChange: (m: DatasetMarking) => void }) {
+  const { marking } = props;
+  const facts = marking.columns.filter((c) => c.role === "fact").map((c) => c.name);
+  const derived = marking.derived ?? [];
+  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState({ name: "", numerator: "", denominator: "", scale: "1", unit: "" });
+  const setDerived = (list: DerivedFact[]) => {
+    const { derived: _old, ...rest } = marking;
+    props.onChange(list.length ? { ...rest, derived: list } : rest);
+  };
+  const name = draft.name.trim();
+  const scale = Number(draft.scale);
+  const taken = new Set([...marking.columns.map((c) => c.name), ...derived.map((d) => d.name)]);
+  const ok = !!name && !taken.has(name) && facts.includes(draft.numerator) && facts.includes(draft.denominator) && draft.numerator !== draft.denominator && Number.isFinite(scale) && scale > 0;
+  if (facts.length < 2 && !derived.length) return null;
+  return (
+    <div className="derived-facts">
+      {derived.length > 0 && (
+        <ul className="hier-list">
+          {derived.map((d) => (
+            <li key={d.name}>
+              <strong>{d.name}</strong> = {d.numerator} ÷ {d.denominator}{d.scale !== 1 ? ` × ${d.scale}` : ""}{d.unit ? ` (${d.unit})` : ""}{" "}
+              <button className="link" onClick={() => setDerived(derived.filter((x) => x.name !== d.name))}>remove</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!adding ? (
+        <button className="link" onClick={() => setAdding(true)}>+ Add a derived fact</button>
+      ) : (
+        <div className="row">
+          <input aria-label="Derived fact name" placeholder="Name, e.g. Passengers per movement" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+          <select aria-label="Numerator" value={draft.numerator} onChange={(e) => setDraft({ ...draft, numerator: e.target.value })}>
+            <option value="">Fact…</option>
+            {facts.map((f) => <option key={f}>{f}</option>)}
+          </select>
+          <span>÷</span>
+          <select aria-label="Denominator" value={draft.denominator} onChange={(e) => setDraft({ ...draft, denominator: e.target.value })}>
+            <option value="">Fact…</option>
+            {facts.map((f) => <option key={f}>{f}</option>)}
+          </select>
+          <span>×</span>
+          <input aria-label="Scale" className="narrow" value={draft.scale} onChange={(e) => setDraft({ ...draft, scale: e.target.value })} />
+          <input aria-label="Unit" placeholder="Unit, e.g. passengers per movement" value={draft.unit} onChange={(e) => setDraft({ ...draft, unit: e.target.value })} />
+          <button disabled={!ok} onClick={() => {
+            setDerived([...derived, { name, numerator: draft.numerator, denominator: draft.denominator, scale, ...(draft.unit.trim() ? { unit: draft.unit.trim() } : {}) }]);
+            setDraft({ name: "", numerator: "", denominator: "", scale: "1", unit: "" });
+            setAdding(false);
+          }}>Add</button>
+          <button className="link" onClick={() => setAdding(false)}>Cancel</button>
+        </div>
+      )}
+    </div>
   );
 }
 
