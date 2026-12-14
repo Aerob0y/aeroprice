@@ -1,7 +1,10 @@
 /**
- * What-if sandbox tab (UI-SANDBOX-001 to 003): try pricing periods, traffic growth, capex changes and test projects on
- * the chosen version without saving anything. The changes run in the background as mixed runs and are drawn as the
- * price per passenger against the version.
+ * What-if tab (UI-SANDBOX-001 to 004): questions about the chosen version, each a set of changes (another traffic,
+ * opex, capex or parameters version; traffic, opex or capex up or down by a %; WACC or CPI by percentage points;
+ * pricing periods moved; growth by year; capex groups and projects moved, scaled or removed; test projects), run side
+ * by side in the background and compared with the version by pricing period: revenue per passenger, aero revenue,
+ * passengers and assets commissioned, each charge's price at the start of each period, and the assets commissioned by
+ * class group. Nothing is saved.
  */
 import DecimalBase from "decimal.js";
 import { useMemo, useState, type ReactNode } from "react";
@@ -11,30 +14,26 @@ import type { Table } from "../../contracts/table.js";
 import { versionTrafficTotals } from "../../calc/sandbox.js";
 import { effectiveScenario } from "../../calc/versions.js";
 import { capexTargets } from "../../graphing/capexWhatIf.js";
-import { SANDBOX, SANDBOX_NODES, sandboxData, sandboxRuns } from "../../graphing/sandbox.js";
+import { change, chargePrices, commissionedTable, periodSummary, WHAT_IF_NODES, whatIfLines, whatIfRuns, type PeriodFigures } from "../../graphing/whatIf.js";
 import type { VersionPick } from "../../graphing/views.js";
-import { OTHER_COLOUR } from "./Chart.js";
+import { OTHER_COLOUR, SERIES_COLOURS } from "./Chart.js";
 import { SERIES } from "../theme.js";
 import type { RunMixes } from "../useEngine.js";
 import { flagsFrom, flagsText, moveFlag, periodOf, setEnd, toggleFlag, type PeriodFlags } from "../periodFlags.js";
-import { blankTestRow, draftChanges, type Measure, type SandboxDraft, type TestRow } from "../sandboxDraft.js";
+import { blankTestRow, type Measure, type SandboxDraft, type TestRow } from "../sandboxDraft.js";
+import { askedQuestions, blankQuestion, describeQuestion, everyVersion, inputVersions, ownInputVersion, PRESETS, SCALE_INPUTS, SWAP_INPUTS, type Question, type SwapInput, type WhatIfDraft } from "../whatIf.js";
 import { Pick, useMixRuns, ViewCard } from "./Views.js";
 import type { Decorate } from "./Views.js";
 
 type Results = Readonly<Record<string, Table>>;
 
-const signed = (v: string | null) => {
-  if (v === null) return "–";
-  const n = Number(v);
-  return `${n > 0 ? "+" : n < 0 ? "-" : ""}$${Math.abs(n).toFixed(2)}`;
-};
 const pct = (d: DecimalBase) => `${d.times(100).toDecimalPlaces(1).toString()}%`;
 
 const PERIOD_COLOURS = [SERIES.teal, SERIES.navy, SERIES.ochre];
 
 function Section({ title, children, hint }: { title: string; children: ReactNode; hint?: string }) {
   return (
-    <section className="panel sandbox-section">
+    <section className="sandbox-section">
       <h3>{title}</h3>
       {hint && <p className="hint">{hint}</p>}
       {children}
@@ -91,27 +90,17 @@ function PeriodStrip({ flags, years, onChange }: { flags: PeriodFlags; years: nu
   );
 }
 
-export function Sandbox({ model, pick, bar, results, runMixes, draft, setDraft }: {
+
+/** The finer changes of one question (UI-SANDBOX-001, 002): pricing periods, growth by year, capex edits, test projects. */
+function MoreChanges({ model, version, results, years, own, draft, setDraft }: {
   model: ModelState;
-  pick: VersionPick;
-  bar: ReactNode;
+  version: string;
   results: Results;
-  runMixes?: RunMixes | undefined;
+  years: number[];
+  own: string;
   draft: SandboxDraft;
   setDraft: (d: SandboxDraft) => void;
 }) {
-  const version = pick.version;
-  const first = Number(model.settings.firstFY ?? 0);
-  const last = Number(model.settings.lastFY ?? 0);
-  const years = useMemo(() => (first && last >= first ? Array.from({ length: last - first + 1 }, (_, i) => first + i) : []), [first, last]);
-  const own = useMemo(() => {
-    try {
-      const v = effectiveScenario(model, { base: version }).pricing.pricingPeriods?.value;
-      return v === undefined ? "" : flagsText(flagsFrom(String(v)));
-    } catch {
-      return "";
-    }
-  }, [model, version]);
   const flags = draft.periods ?? (own ? flagsFrom(own) : null);
 
   // Traffic: the version's own growth, shown faintly in each box.
@@ -170,66 +159,8 @@ export function Sandbox({ model, pick, bar, results, runMixes, draft, setDraft }
   const setTest = (i: number, t: TestRow) => setDraft({ ...draft, tests: draft.tests.map((x, j) => (j === i ? t : x)) });
   const addTest = () => { const cls = classNames.find((c) => c.startsWith("Buildings")) ?? classNames[0] ?? ""; setDraft({ ...draft, tests: [...draft.tests, { ...blankTestRow(cls, poolFor(cls)), name: `Test project ${draft.tests.length + 1}` }] }); };
 
-  // The run: only when asked, so typing does not start the model each key press.
-  const { changes, problems } = useMemo(() => draftChanges(draft, own), [draft, own]);
-  const [applied, setApplied] = useState<{ version: string; key: string } | null>(null);
-  const key = JSON.stringify(changes);
-  const ran = applied && applied.version === version ? (JSON.parse(applied.key) as typeof changes) : null;
-  const runs = useMemo(() => (ran ? sandboxRuns(version, ran) : null), [ran ? applied!.key : "", version]); // eslint-disable-line react-hooks/exhaustive-deps
-  const asked = useMixRuns(runMixes, "sandbox", runs, SANDBOX_NODES);
-  const { data, error } = useMemo(() => {
-    try {
-      return { data: asked.runs && ran ? sandboxData(version, ran, asked.runs.map((r) => r.results)) : null, error: null };
-    } catch (e) {
-      return { data: null, error: e instanceof Error ? e.message : String(e) };
-    }
-  }, [asked.runs, version]); // eslint-disable-line react-hooks/exhaustive-deps
-  const stale = !!ran && applied!.key !== key;
-  const decorate = useMemo<Decorate>(() => (option) => {
-    const series = ((option as { series?: { name?: string }[] }).series ?? []).map((s) => (s.name === SANDBOX ? { ...s, itemStyle: { color: SERIES.teal }, lineStyle: { color: SERIES.teal, width: 2 } } : { ...s, itemStyle: { color: OTHER_COLOUR }, lineStyle: { color: OTHER_COLOUR, width: 2, type: [8, 4] } }));
-    return { ...option, series, yAxis: { ...((option as { yAxis?: object }).yAxis ?? {}), scale: true } } as typeof option;
-  }, []);
-  const nothing = !runs && !!ran;
-  const hint = !runMixes
-    ? "Background runs are not available here."
-    : !ran ? "Change anything below, then press Run what-if."
-    : nothing ? "The what-if changes nothing yet."
-    : asked.busy ? `Running the model ${runs!.length === 3 ? "three times" : "twice"} in the background…`
-    : stale ? "You have changed the boxes since this ran: press Run what-if again."
-    : "";
-
   return (
-    <div className="sandbox">
-      {bar}
-      <section className="panel">
-        <h2>What-if sandbox</h2>
-        <p className="hint">Try changes on {version || "the chosen version"} without typing up a new version. Nothing here is saved to the model or the save file; it is gone when you close the page or press Clear all.</p>
-        <div className="row">
-          <button className="primary" onClick={() => setApplied({ version, key })} disabled={!runMixes || problems.length > 0}>Run what-if</button>
-          <button onClick={() => { setDraft({ periods: null, growth: { Passengers: {}, Movements: {}, MCTOW: {} }, capex: [], tests: [] }); setApplied(null); }}>Clear all</button>
-        </div>
-        {problems.map((p) => <div key={p} className="issue error">{p}</div>)}
-      </section>
-
-      <ViewCard
-        title="Price per passenger: what-if"
-        data={ran && runs ? (data?.lines ?? null) : null}
-        error={ran && runs ? (error ?? asked.error) : null}
-        type="line"
-        unit={data ? `$ per passenger · ${version} dashed grey, the what-if in teal` : undefined}
-        decorate={decorate}
-        fold={false}
-        extra={data && (
-          <div className="table-wrap">
-            <table className="numbers">
-              <thead><tr><th>$ per passenger</th>{data.years.map((y) => <th key={y}>{y}</th>)}</tr></thead>
-              <tbody>{data.rows.map((r) => <tr key={r.name}><td>{r.name}</td>{r.values.map((v, i) => <td key={i} className="num">{signed(v)}</td>)}</tr>)}</tbody>
-            </table>
-          </div>
-        )}
-        note={data && !stale ? `The what-if re-prices ${version} with only the changes below. "Test projects add" is what the test projects alone add to the price per passenger. Capex paid for by landing charges moves landing prices, not the price per passenger.` : hint}
-      />
-
+    <div className="what-if-more">
       <Section title="Pricing periods" hint={own ? `Drag a flag to move the start of a period, click + on a year to start a new period there, click a flag to take it away. ${version}'s own: ${own}.` : "This model has no pricing periods set."}>
         {flags && <PeriodStrip flags={flags} years={years} onChange={(f) => setDraft({ ...draft, periods: f })} />}
         {draft.periods && <button className="link" onClick={() => setDraft({ ...draft, periods: null })}>Back to {version}'s own periods</button>}
@@ -293,6 +224,289 @@ export function Sandbox({ model, pick, bar, results, runMixes, draft, setDraft }
         )}
         <button onClick={addTest} disabled={!classNames.length}>Add a test project</button>
       </Section>
+    </div>
+  );
+}
+
+/** Money in the prices' or capex's unit as "$12.3m" (from $000) or "$12,300". */
+function money(v: string | null | undefined, unit: string): string {
+  if (v === null || v === undefined) return "–";
+  const n = Number(v) * (/000$/.test(unit) ? 1000 : 1);
+  const a = Math.abs(n);
+  const text = a >= 1e9 ? `$${(a / 1e9).toFixed(2)}bn` : a >= 1e6 ? `$${(a / 1e6).toFixed(1)}m` : a >= 1e3 ? `$${(a / 1e3).toFixed(0)}k` : `$${a.toFixed(0)}`;
+  return n < 0 ? `-${text}` : text;
+}
+const dollars = (v: string | null | undefined) => (v === null || v === undefined ? "–" : `$${Number(v).toFixed(2)}`);
+const count = (v: string | null | undefined) => {
+  if (v === null || v === undefined) return "–";
+  const n = Number(v);
+  return n >= 1e6 ? `${(n / 1e6).toFixed(2)}m` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : n.toFixed(0);
+};
+const change1 = (f: string | null) => {
+  if (f === null) return "";
+  const n = Number(f) * 100;
+  if (Math.abs(n) < 0.05) return "0.0%";
+  return `${n > 0 ? "+" : "−"}${Math.abs(n).toFixed(1)}%`;
+};
+
+/** The measures the period summary can show. */
+const MEASURES = [
+  { key: "perPassenger", label: "Aero revenue per passenger" },
+  { key: "revenue", label: "Aero revenue" },
+  { key: "passengers", label: "Passengers" },
+  { key: "commissioned", label: "Assets commissioned" },
+] as const;
+type MeasureKey = (typeof MEASURES)[number]["key"];
+
+/** One question as a card of boxes (UI-SANDBOX-003). */
+function QuestionCard({ q, index, version, own, choices, onChange, onRemove, onCopy, more }: {
+  q: Question;
+  index: number;
+  version: string;
+  own: Partial<Record<SwapInput, string | null>>;
+  choices: Partial<Record<SwapInput, string[]>>;
+  onChange: (q: Question) => void;
+  onRemove: () => void;
+  onCopy: () => void;
+  more: ReactNode;
+}) {
+  const words = describeQuestion(q, own);
+  const moreUsed = describeQuestion({ ...q, from: {}, scale: {}, wacc: "", cpi: "" });
+  return (
+    <section className="panel what-if-question" style={{ borderLeftColor: SERIES_COLOURS[(index + 1) % SERIES_COLOURS.length] }}>
+      <div className="what-if-q-head">
+        <input aria-label="Question name" className="what-if-q-name" value={q.name} placeholder={words || `Question ${index + 1}: change something below`} onChange={(e) => onChange({ ...q, name: e.target.value })} />
+        <button className="link" onClick={onCopy} title="Copy this question">Copy</button>
+        <button className="link" onClick={onRemove} aria-label={`Remove ${q.name || words || `question ${index + 1}`}`}>✕</button>
+      </div>
+      <div className="what-if-levers">
+        {SWAP_INPUTS.filter((s) => (choices[s.dataset]?.length ?? 0) > 1).map((s) => (
+          <label key={s.dataset}>
+            {s.name} version
+            <select value={q.from[s.dataset] ?? ""} onChange={(e) => onChange({ ...q, from: { ...q.from, [s.dataset]: e.target.value } })}>
+              <option value="">{own[s.dataset] ? `${own[s.dataset]} (${version}'s own)` : `${version}'s own`}</option>
+              {choices[s.dataset]!.filter((v) => v !== own[s.dataset]).map((v) => <option key={v} value={v}>{v}</option>)}
+            </select>
+          </label>
+        ))}
+        {SCALE_INPUTS.map((s) => (
+          <label key={s}>
+            {s === "traffic" ? "Traffic" : s === "opex" ? "Opex" : "Capex"} ± %
+            <input inputMode="decimal" size={6} placeholder="0" value={q.scale[s] ?? ""} onChange={(e) => onChange({ ...q, scale: { ...q.scale, [s]: e.target.value } })} />
+          </label>
+        ))}
+        <label>WACC ± points<input inputMode="decimal" size={6} placeholder="0" value={q.wacc} onChange={(e) => onChange({ ...q, wacc: e.target.value })} /></label>
+        <label>CPI ± points<input inputMode="decimal" size={6} placeholder="0" value={q.cpi} onChange={(e) => onChange({ ...q, cpi: e.target.value })} /></label>
+      </div>
+      <details className="what-if-details">
+        <summary>Pricing periods, growth by year, capex projects and test projects{moreUsed ? `: ${moreUsed}` : ""}</summary>
+        {more}
+      </details>
+    </section>
+  );
+}
+
+export function WhatIf({ model, raw, pick, bar, results, runMixes, draft, setDraft }: {
+  model: ModelState;
+  raw: ModelState;
+  pick: VersionPick;
+  bar: ReactNode;
+  results: Results;
+  runMixes?: RunMixes | undefined;
+  draft: WhatIfDraft;
+  setDraft: (d: WhatIfDraft) => void;
+}) {
+  const version = pick.version;
+  const first = Number(model.settings.firstFY ?? 0);
+  const last = Number(model.settings.lastFY ?? 0);
+  const yem = Number(model.settings.yearEndMonth ?? 6);
+  const years = useMemo(() => (first && last >= first ? Array.from({ length: last - first + 1 }, (_, i) => first + i) : []), [first, last]);
+  const ownPeriods = useMemo(() => {
+    try {
+      const v = effectiveScenario(model, { base: version }).pricing.pricingPeriods?.value;
+      return v === undefined ? "" : flagsText(flagsFrom(String(v)));
+    } catch {
+      return "";
+    }
+  }, [model, version]);
+  const own = useMemo(() => Object.fromEntries(SWAP_INPUTS.map((s) => [s.dataset, ownInputVersion(raw, version, s.dataset)])) as Partial<Record<SwapInput, string | null>>, [raw, version]);
+  const choices = useMemo(() => Object.fromEntries(SWAP_INPUTS.map((s) => [s.dataset, inputVersions(raw, s.dataset)])) as Partial<Record<SwapInput, string[]>>, [raw]);
+
+  const add = (qs: Question[]) => setDraft({ questions: [...draft.questions, ...qs], nextId: draft.nextId + qs.length });
+  const setQ = (i: number, q: Question) => setDraft({ ...draft, questions: draft.questions.map((x, j) => (j === i ? q : x)) });
+
+  // The runs: only when asked, so typing does not start the model each key press.
+  const { asked, problems } = useMemo(() => askedQuestions(raw, version, ownPeriods, draft), [raw, version, ownPeriods, draft]);
+  const key = JSON.stringify(asked);
+  const [applied, setApplied] = useState<{ version: string; key: string } | null>(null);
+  const ran = applied && applied.version === version ? (JSON.parse(applied.key) as typeof asked) : null;
+  const runs = useMemo(() => (ran ? whatIfRuns(version, ran) : null), [ran ? applied!.key : "", version]); // eslint-disable-line react-hooks/exhaustive-deps
+  const got = useMixRuns(runMixes, "whatif", runs, WHAT_IF_NODES);
+  const labels = useMemo(() => (runs ? runs.map((r) => String(r.label)) : []), [runs]);
+  const out = useMemo(() => {
+    try {
+      if (!got.runs) return { data: null, error: null };
+      const res = got.runs.map((r) => r.results);
+      return { data: { lines: whatIfLines(labels, res), summary: periodSummary(labels, res, yem), charges: chargePrices(labels, res), res }, error: null };
+    } catch (e) {
+      return { data: null, error: e instanceof Error ? e.message : String(e) };
+    }
+  }, [got.runs, labels, yem]);
+  const stale = !!ran && applied!.key !== key;
+  const colourOf = (name: string) => (name === version ? OTHER_COLOUR : SERIES_COLOURS[labels.indexOf(name) % SERIES_COLOURS.length]!);
+  const decorate = useMemo<Decorate>(() => (option) => {
+    const series = ((option as { series?: { name?: string }[] }).series ?? []).map((s) => {
+      const c = s.name === version ? OTHER_COLOUR : SERIES_COLOURS[labels.indexOf(String(s.name)) % SERIES_COLOURS.length]!;
+      return { ...s, itemStyle: { color: c }, lineStyle: { color: c, width: 2, ...(s.name === version ? { type: [8, 4] } : {}) } };
+    });
+    return { ...option, series, yAxis: { ...((option as { yAxis?: object }).yAxis ?? {}), scale: true } } as typeof option;
+  }, [labels, version]);
+  const [measure, setMeasure] = useState<MeasureKey>("perPassenger");
+  const [builtFor, setBuiltFor] = useState("");
+  const revenueUnit = results.prices?.columns.find((c) => c.name === "Revenue")?.unit ?? "$000";
+  const capexUnit = model.datasets.capex?.columns.find((c) => c.name === "Amount")?.unit ?? "$000";
+  const show = (f: PeriodFigures | null, k: MeasureKey) => {
+    if (!f) return "–";
+    if (k === "perPassenger") return dollars(f.perPassenger);
+    if (k === "passengers") return count(f.passengers);
+    return money(f[k], k === "revenue" ? revenueUnit : capexUnit);
+  };
+  const hint = !runMixes
+    ? "Background runs are not available here."
+    : !draft.questions.length ? "Add a question: pick a ready-made one or start a blank one, then press Run."
+    : !ran ? "Press Run to price every question."
+    : got.busy ? `Running the model ${runs!.length} times in the background…`
+    : stale ? "You have changed the questions since they ran: press Run again."
+    : "";
+  const data = ran && runs ? out.data : null;
+  const builtRun = labels.includes(builtFor) ? builtFor : version;
+  const built = data ? commissionedTable(data.res[labels.indexOf(builtRun)], yem) : null;
+
+  return (
+    <div className="sandbox what-if">
+      {bar}
+      <section className="panel">
+        <h2>What-if</h2>
+        <p className="hint">Ask questions of {version || "the chosen version"}: each question is a set of changes, priced beside {version} and compared by pricing period. Nothing here is saved to the model or the save file; it goes when you close the page or press Clear all.</p>
+        <div className="what-if-presets" role="group" aria-label="Add a question">
+          <button onClick={() => add([blankQuestion(draft.nextId)])}>+ Blank question</button>
+          {PRESETS.map((p) => <button key={p.label} onClick={() => add([p.make(draft.nextId)])}>+ {p.label}</button>)}
+          {SWAP_INPUTS.filter((s) => (choices[s.dataset]?.length ?? 0) > 1).map((s) => (
+            <button key={s.dataset} onClick={() => add(everyVersion(raw, version, s.dataset, draft.nextId))}>+ Every other {s.name.toLowerCase()} version</button>
+          ))}
+        </div>
+        <div className="row">
+          <button className="primary" onClick={() => setApplied({ version, key })} disabled={!runMixes || problems.length > 0 || !asked.length}>Run {asked.length > 1 ? `${asked.length} questions` : "what-if"}</button>
+          <button onClick={() => { setDraft({ questions: [], nextId: draft.nextId }); setApplied(null); }} disabled={!draft.questions.length}>Clear all</button>
+          {hint && <span className="hint">{hint}</span>}
+        </div>
+        {problems.map((p) => <div key={p} className="issue error">{p}</div>)}
+      </section>
+
+      <div className="what-if-questions">
+        {draft.questions.map((q, i) => (
+          <QuestionCard
+            key={q.id}
+            q={q}
+            index={i}
+            version={version}
+            own={own}
+            choices={choices}
+            onChange={(n) => setQ(i, n)}
+            onRemove={() => setDraft({ ...draft, questions: draft.questions.filter((_, j) => j !== i) })}
+            onCopy={() => add([{ ...q, id: draft.nextId, name: q.name ? `${q.name} (copy)` : "" }])}
+            more={<MoreChanges model={model} version={version} results={results} years={years} own={ownPeriods} draft={q.more} setDraft={(m) => setQ(i, { ...q, more: m })} />}
+          />
+        ))}
+      </div>
+
+      {(ran || out.error || got.error) && (
+        <>
+          <section className="panel view">
+            <div className="controls">
+              <Pick label="Show" value={MEASURES.find((m) => m.key === measure)!.label} options={MEASURES.map((m) => m.label)} onChange={(v) => setMeasure(MEASURES.find((m) => m.label === v)!.key)} />
+            </div>
+            <h3>By pricing period</h3>
+            {(out.error || got.error) && <div className="issue error">{out.error ?? got.error}</div>}
+            {data ? (
+              <div className="table-wrap">
+                <table className="numbers what-if-periods">
+                  <thead><tr><th>{MEASURES.find((m) => m.key === measure)!.label}</th>{data.summary.periods.map((p) => <th key={p}>{p}</th>)}</tr></thead>
+                  <tbody>
+                    {data.summary.rows.map((r, ri) => (
+                      <tr key={r.name}>
+                        <td><span className="swatch" style={{ background: colourOf(r.name) }} /> {r.name}</td>
+                        {r.cells.map((c, ci) => {
+                          const base = data.summary.rows[0]!.cells[ci];
+                          const prev = r.cells.slice(0, ci).reverse().find((x) => x);
+                          const vsBase = ri > 0 ? change(base?.[measure] ?? null, c?.[measure] ?? null) : null;
+                          const vsPrev = change(prev?.[measure] ?? null, c?.[measure] ?? null);
+                          return (
+                            <td key={ci} className="num" title={c ? c.years : undefined}>
+                              <strong>{show(c, measure)}</strong>
+                              {c && <div className="what-if-change">{vsBase !== null && <span>{change1(vsBase)} on {version}</span>}{vsPrev !== null && <span>{change1(vsPrev)} on the period before</span>}<span>{c.years}</span></div>}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : <p className="hint">{hint || "No results yet."}</p>}
+            <p className="hint">Aero revenue is every charge's revenue; per passenger it is that revenue over the passengers, so landing charges count too. Assets commissioned is capex by the year it is commissioned (its spend date where none is given). Each period covers its own years in each question.</p>
+          </section>
+
+          <ViewCard
+            title="Average price per passenger"
+            data={data?.lines ?? null}
+            type="line"
+            unit={data ? `$ per passenger (passenger charges) · ${version} dashed grey` : undefined}
+            decorate={decorate}
+            fold={false}
+          />
+
+          {data && (
+            <section className="panel view">
+              <h3>Prices per charge at the start of each period</h3>
+              <div className="table-wrap">
+                <table className="numbers">
+                  <thead><tr><th>Charge</th><th>Question</th>{data.charges.periods.map((p) => <th key={p}>{p}</th>)}</tr></thead>
+                  <tbody>
+                    {data.charges.rows.map((r, i) => {
+                      const base = data.charges.rows.find((x) => x.charge === r.charge && x.name === version);
+                      return (
+                        <tr key={`${r.charge}|${r.name}`} className={r.name === version && i > 0 ? "group-start" : undefined}>
+                          <td>{r.name === version ? <><strong>{r.charge}</strong><div className="hint">per {r.basis.toLowerCase() || "unit"}</div></> : ""}</td>
+                          <td><span className="swatch" style={{ background: colourOf(r.name) }} /> {r.name}</td>
+                          {r.values.map((v, j) => {
+                            const d = r.name === version ? null : change(base?.values[j] ?? null, v);
+                            return <td key={j} className="num">{v === null ? "–" : `$${Number(v).toFixed(2)}`}{d !== null && <div className="what-if-change"><span>{change1(d)}</span></div>}</td>;
+                          })}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
+          {data && built && (
+            <section className="panel view">
+              <div className="controls"><Pick label="For" value={builtRun} options={labels} onChange={setBuiltFor} /></div>
+              <h3>Assets commissioned by pricing period</h3>
+              <div className="table-wrap">
+                <table className="numbers">
+                  <thead><tr><th>Class group</th>{built.columns.map((c) => <th key={c}>{c}</th>)}</tr></thead>
+                  <tbody>{built.rows.map((r) => <tr key={r.name} className={r.name === "Total" ? "total" : undefined}><td>{r.name}</td>{r.values.map((v, j) => <td key={j} className="num">{money(v, capexUnit)}</td>)}</tr>)}</tbody>
+                </table>
+              </div>
+              <p className="hint">Capex in {builtRun} by the financial year it is commissioned, so a question that moves, scales or swaps capex shows its own.</p>
+            </section>
+          )}
+        </>
+      )}
     </div>
   );
 }

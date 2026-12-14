@@ -309,6 +309,25 @@ function build(cfg) {
     };
   }
 
+  // Disposals (CALC-DISP-001): only Ridgeway has the file. Every pricing sells two fifths of the airfield land east
+  // block as surplus in FY2031; the major redevelopment also demolishes four old terminal buildings, for nothing,
+  // when the new terminal's first stage opens. Every row names its Version (rows are inherited down the version tree).
+  if (cfg.pricings) {
+    const D = ["Version", "Dimension", "Value", "Date", "Share", "Proceeds", "Buyer", "Note"];
+    write(dir, "disposals.csv", D, [
+      [V.minimal, "Asset", "RA0002", "FY2031", "0.4", "3500", "Other", "Two fifths of the airfield land east block sold as surplus land"],
+      [V.major, "Asset", "RA0143", "2030-06-30", "", "0", "Other", "Gate lounge south demolished when the new terminal's first stage opens"],
+      [V.major, "Asset", "RA0146", "2030-06-30", "", "0", "Other", "Terminal wing west demolished with it"],
+      [V.major, "Asset", "RA0150", "2030-06-30", "", "0", "Other", "Baggage hall level 2 demolished with it"],
+      [V.major, "Asset", "RA0155", "2030-06-30", "", "0", "Other", "Arrivals hall west demolished with it"],
+    ]);
+    marking.disposals = {
+      dataset: "disposals",
+      file: "disposals.csv",
+      columns: D.map((name) => ({ name, role: name === "Note" ? "ignore" : ["Version", "Dimension", "Value", "Date"].includes(name) ? "dimension" : "attribute", type: "string" })),
+    };
+  }
+
   // marking (same columns as Southlake, plus pricings where made) and settings
   writeFileSync(new URL("marking.json", dir), JSON.stringify(marking, null, 2) + "\n");
   const settings = {

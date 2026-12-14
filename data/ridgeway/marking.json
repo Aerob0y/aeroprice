@@ -796,5 +796,51 @@
         "type": "string"
       }
     ]
+  },
+  "disposals": {
+    "dataset": "disposals",
+    "file": "disposals.csv",
+    "columns": [
+      {
+        "name": "Version",
+        "role": "dimension",
+        "type": "string"
+      },
+      {
+        "name": "Dimension",
+        "role": "dimension",
+        "type": "string"
+      },
+      {
+        "name": "Value",
+        "role": "dimension",
+        "type": "string"
+      },
+      {
+        "name": "Date",
+        "role": "dimension",
+        "type": "string"
+      },
+      {
+        "name": "Share",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Proceeds",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Buyer",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Note",
+        "role": "ignore",
+        "type": "string"
+      }
+    ]
   }
 }

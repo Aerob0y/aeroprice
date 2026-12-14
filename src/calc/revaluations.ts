@@ -73,8 +73,13 @@ export function revaluationRules(table: Table | undefined): RevaluationRule[] {
 
 /** Whether a rule covers a line (any version or year). */
 export function ruleCovers(rule: RevaluationRule, line: RevaluedLine): boolean {
-  const v = rule.value.toLowerCase();
-  switch (rule.dimension) {
+  return dimensionCovers(rule.dimension, rule.value, line);
+}
+
+/** Whether a line's Dimension is Value, not case sensitive (All covers every line); shared with disposals (CALC-DISP-001). */
+export function dimensionCovers(dimension: RevaluationDimension, value: string, line: RevaluedLine): boolean {
+  const v = value.toLowerCase();
+  switch (dimension) {
     case "All": return true;
     case "Class group": return line.classGroup.toLowerCase() === v;
     case "Asset class": return line.assetClass.toLowerCase() === v;

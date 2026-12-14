@@ -29,6 +29,7 @@ import { Decimal } from "../decimal.js";
 import { REVALUATION_ESCALATOR, ESCALATORS_DATASET } from "../escalators.js";
 import { parameterLookup } from "../parameters.js";
 import { REVALUATIONS } from "../revaluations.js";
+import { DISPOSALS } from "../disposals.js";
 import { intSetting } from "../settings.js";
 import { fyLabel } from "../time.js";
 import { appliesTo, isVolume, washupRules, WASHUPS, type WashupRule } from "../washups.js";
@@ -345,12 +346,12 @@ export function washupPayments(washups: Table, volumes: Table, prices: Table): T
 }
 
 /** The washups node, reading what the capex re-runs need as `washup` does. */
-export function makeWashupsNode(pastPrices: boolean, otherRevenue = false, interestRates = false, escalators = false, revaluations = false): CalcNode {
+export function makeWashupsNode(pastPrices: boolean, otherRevenue = false, interestRates = false, escalators = false, revaluations = false, disposals = false): CalcNode {
   return {
     id: WASHUPS_NODE,
     version: 1,
     reads: {
-      datasets: ["charges", "versions", WASHUPS, ...(revaluations ? [REVALUATIONS] : [])],
+      datasets: ["charges", "versions", WASHUPS, ...(revaluations ? [REVALUATIONS] : []), ...(disposals ? [DISPOSALS] : [])],
       settings: ["firstFY", "lastFY", "priceEscalation", "firstYearDepreciation", "yearEndMonth", ...TIMING_SETTINGS],
       optionalSettings: [...TIMING_EARLIER, "firstYearDepreciationEarlier", REVALUATION_ESCALATOR],
       nodes: [
