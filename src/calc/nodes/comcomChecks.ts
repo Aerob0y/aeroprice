@@ -24,6 +24,7 @@ import { BUILDING_BLOCKS } from "./buildingBlocks.js";
 import { ALL_YEARS, inputNodeId } from "./inputs.js";
 import { PERIODS, TIMING_EARLIER, TIMING_SETTINGS, timesFor, timingAt, timingLabel } from "./periods.js";
 import { PRICES } from "./prices.js";
+import { profileOptions } from "../assetProfiles.js";
 
 export const COMCOM_CHECKS = "comcom_checks";
 /** ComCom's default cash-flow timing: days before year end (ID Determination, "default cash flow timing assumption"). */
@@ -35,7 +36,6 @@ export const COMCOM_NPV_TOLERANCE = "0.01";
 const ZERO = new Decimal(0);
 const ONE = new Decimal(1);
 const EXACT = new Decimal("1e-20");
-const PROFILES = ["Straight", "Tilted", "Level", "Indexed"] as const;
 
 export interface Flow {
   t: Decimal;
@@ -78,7 +78,7 @@ const pct = (d: Decimal) => `${d.times(100).toDecimalPlaces(4).toString()}%`;
 
 export const comcomChecksNode: CalcNode = {
   id: COMCOM_CHECKS,
-  version: 2,
+  version: 3,
   reads: {
     datasets: [],
     settings: ["firstYearDepreciation", ...TIMING_SETTINGS],
@@ -215,7 +215,7 @@ export const comcomChecksNode: CalcNode = {
           "S18(xv) forecast revaluations: value of any forecast revaluations not consistent with IMs; forecast pricing CPI used");
 
         // CC-06: depreciation profile (CALC-CC-006).
-        const profile = PROFILES.find((p) => params.get(version, ALL_YEARS, `Asset profile: ${p}`)?.equals(1)) ?? "Straight";
+        const profile = profileOptions(params, version, ALL_YEARS).profile;
         push(version, period, "CC-06", "Depreciation profile", "straight line, or an alternative methodology explained", profile === "Straight" ? "straight line" : `${profile.toLowerCase()} profile`, profile === "Straight" ? "Aligned" : "Explain", null, {},
           "S19(vii) Commentary: description and explanation of the depreciation methodology applied");
 

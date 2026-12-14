@@ -230,7 +230,7 @@ export const assetRollNode: CalcNode = {
     // Disposal rules (CALC-DISP-001).
     const disposalList = disposalRules(datasets[DISPOSALS], yem);
     for (const p of nodes[inputNodeId("parameters")]!.rows) {
-      if (String(p.Parameter).startsWith("Asset profile") && (p.FY ?? ALL_YEARS) !== ALL_YEARS) {
+      if ((String(p.Parameter).startsWith("Asset profile") || String(p.Parameter).startsWith("Asset tilt")) && (p.FY ?? ALL_YEARS) !== ALL_YEARS) {
         throw new Error(`parameters: ${String(p.Parameter)} (${String(p.Version)}, ${String(p.FY)}) must be undated; asset profile options apply to every year`);
       }
     }
@@ -418,7 +418,7 @@ export const assetRollNode: CalcNode = {
       const growthOf = opts.profile === "Indexed" && opts.indexUnits ? poolGrowth(nodes[ALLOCATION]!, nodes[CHARGE_VOLUMES]!, version, first, last) : null;
       const step = (fy: number, pool: string | null) => {
         if (opts.profile !== "Indexed") return ZERO;
-        if (growthOf !== null) return ONE.plus(cpiOf(fy)).times(ONE.plus(growthOf(pool, fy))).minus(ONE);
+        if (growthOf !== null) return opts.unitsCpi ? ONE.plus(cpiOf(fy)).times(ONE.plus(growthOf(pool, fy))).minus(ONE) : growthOf(pool, fy);
         return opts.indexCpi ? cpiOf(fy) : opts.growth;
       };
       /**
