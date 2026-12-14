@@ -1,5 +1,5 @@
 # aeroprice status
-_Last updated: 2026-12-13 by Claude_
+_Last updated: 2026-12-14 by Claude_
 
 Issue and PR numbers before 2026-12-11 refer to the archived `Aerob0y/aeroprice-sha256`; this repo's numbers restarted (see `docs/handover.md`).
 
@@ -20,6 +20,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - [ ] 10. First full run of the four protocols; independent check against the existing engines
 
 ## Done recently
+- 2026-12-14: removed at Michael's request the "Questions on this chart" panel under story steps (UI-QLOG-001) and the green chain strip under the tab row (UI-CHAIN-001); pages now sit centred on wide screens. The question log's storage, share-file carrying and export stay (STO-QLOG-001 to 003, UI-SHARE-005, 006) so older files and share files still open with their questions
 - 2026-12-13: share viewer follow-up to #55 and #57: an airline share file now shows the airline assumptions page for each version in it, and a sent question log as read-only questions and answers with CSV and Excel export (UI-SHARE-005); the share dialog for airline and reviewer files offers "Include the question log", unticked to start, and a reviewer file sent with it opens with its questions (UI-SHARE-006)
 - 2026-12-13: phone charts (#65): under 700 px every chart leads with a headline number (latest year, change since the first), keeps its three largest series and Other, uses 17/13 px text, drops data labels, totals and callouts, shows at most five year labels and a short legend below; the phone layout (GRA-FLT-005) is unchanged (GRA-PHONE-001 to 004, `src/graphing/phone.ts`). Views that colour their own series (building blocks, prices per charge) keep all their series. Next: Michael to check on his phone
 - 2026-12-13: reasons on judgement settings (#64): the airport can give a reason for each allocation rule (per pool), each version's tilt, WACC and opex forecast, and each Explain item in the ComCom checks (per version and period); kept in the save file (`reasons` in the app state, `setReason` edit); a Reason chip beside the Allocation, Opex, WACC and tilt steps' questions shows it on hover; the Checks step edits Explain reasons in place and ends with a table of the version's judgement settings and reasons (UI-REASON-001 to 003, STO-REASON-001). Next: reasons in the Checks CSV and the disclosure schedules (#4)

@@ -1,12 +1,12 @@
 /**
- * One-line answers and the chain strip (docs/modules/ui/spec.md UI-STORY-012, UI-CHAIN-001), on Southlake Regional.
+ * One-line answers (docs/modules/ui/spec.md UI-STORY-012), on Southlake Regional.
  */
 import { describe, expect, it } from "vitest";
 import type { Table } from "../src/contracts/table.js";
 import { Decimal } from "../src/calc/decimal.js";
 import { modelNodes } from "../src/calc/registry.js";
 import { Engine } from "../src/engine/engine.js";
-import { chainFigures, chainHeading, chainStrip, count, growthAYear, money000, showsChainStrip, stepAnswer } from "../src/app/answers.js";
+import { count, growthAYear, money000, stepAnswer } from "../src/app/answers.js";
 import { topic, TOPICS } from "../src/app/story.js";
 import { southlakeState } from "./southlake.js";
 
@@ -64,32 +64,3 @@ describe("one-line answers", () => {
   });
 });
 
-describe("chain strip", () => {
-  it("shows the first pricing period's asset base, revenue required and price per passenger (covers UI-CHAIN-001)", () => {
-    const f = chainFigures(results, "Base")!;
-    expect(chainHeading(f)).toBe("Base · PSE4, FY2028 to FY2032");
-    const priced = new Set(results.prices!.rows.map((r) => String(r.Recovers)));
-    const blocks = results.building_blocks!.rows.filter((r) => r.Version === "Base" && priced.has(String(r["End point"])));
-    const sum = (rows: typeof blocks, m: string) => rows.reduce((s, r) => s.plus(String(r[m])), new Decimal(0));
-    const fys = ["FY2028", "FY2029", "FY2030", "FY2031", "FY2032"];
-    expect(f.assetBase.eq(sum(blocks.filter((r) => r.FY === "FY2028"), "Opening asset value"))).toBe(true);
-    expect(f.revenue.eq(sum(blocks.filter((r) => fys.includes(String(r.FY))), "Revenue requirement"))).toBe(true);
-    const avg = results.average_price!.rows.filter((r) => r.Version === "Base" && r.Period === "PSE4");
-    expect(f.perPassenger.eq(sum(avg, "Revenue").times(1000).div(sum(avg, "Passengers")))).toBe(true);
-    const strip = chainStrip(f);
-    expect(strip.map((x) => x.label)).toEqual(["Asset base", "Revenue required", "Per passenger"]);
-    expect(strip.map((x) => x.tab)).toEqual(["st:assets:2", "st:revenue:1", "st:prices:2"]);
-    expect(strip[2]!.value).toBe("$3.40");
-    // Each figure's step exists.
-    expect(topic("assets").steps[1]!.short).toBe("Roll-forward");
-    expect(topic("revenue").steps[0]!.short).toBe("Revenue needed");
-    expect(topic("prices").steps[1]!.short).toBe("Per passenger");
-  });
-
-  it("shows on chart pages only, and not without prices (covers UI-CHAIN-001)", () => {
-    for (const t of ["overview", "flow", "keycharts", "whatif", "st:traffic:1", "ds:prices"]) expect(showsChainStrip(t)).toBe(true);
-    for (const t of ["start", "about", "data", "settings", "audit"]) expect(showsChainStrip(t)).toBe(false);
-    expect(chainFigures(results, "Nope")).toBeNull();
-    expect(chainFigures({}, "Base")).toBeNull();
-  });
-});

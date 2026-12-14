@@ -1,15 +1,14 @@
-/** The question log against charts (STO-QLOG-001 to 003, UI-QLOG-001). */
+/** The question log against charts (STO-QLOG-001 to 003). */
 import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
 import type { Question } from "../src/contracts/questions.js";
-import { newQuestion, questionsOn } from "../src/app/questions.js";
 import { applyEdit, emptyState, openAppState, type AppState } from "../src/state/app.js";
 import { saveAero } from "../src/storage/aero.js";
 import { LOG_COLUMNS, questionLogCsv, questionLogRows, questionLogXlsx } from "../src/storage/questionLog.js";
 import { buildShare, generateSigningKey, signShare, verifyShare } from "../src/storage/share.js";
 
 const AT = "2026-12-13T00:00:00Z";
-const ask = (s: AppState, q: Omit<Question, "id" | "version"> & { version?: string }) => applyEdit(s, newQuestion(s.questions ?? [], q), AT);
+const ask = (s: AppState, q: Omit<Question, "id" | "version"> & { version?: string }) => applyEdit(s, { kind: "askQuestion", question: { id: `q${(s.questions?.length ?? 0) + 1}`, ...q } }, AT);
 
 function logged(): AppState {
   let s = emptyState("Ridgeway Alpine");
@@ -81,13 +80,3 @@ describe("consultation log export", () => {
   });
 });
 
-describe("questions panel", () => {
-  it("lists a step's own questions and numbers new ones past ids in use (covers UI-QLOG-001)", () => {
-    const s = applyEdit(logged(), { kind: "removeQuestion", id: "q1" }, AT);
-    expect(questionsOn(s.questions!, "st:revenue:3").map((q) => q.id)).toEqual(["q2"]);
-    expect(questionsOn(s.questions!, "st:prices:2")).toEqual([]);
-    const e = newQuestion(s.questions!, { chart: "st:prices:2", chartTitle: "Prices: Per passenger", version: "", question: "Why?", askedBy: "", askedOn: "2026-12-13" });
-    expect(e.kind === "askQuestion" && e.question.id).toBe("q3");
-    expect(e.kind === "askQuestion" && "version" in e.question).toBe(false);
-  });
-});
