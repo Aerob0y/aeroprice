@@ -14,10 +14,11 @@ import { chartContext, exportFileName, subtitleWords } from "../../graphing/cont
 import { filterDefs } from "../../graphing/filters.js";
 import { applyView, updateView, viewOf, type Shown } from "../../graphing/options.js";
 import { isRate, unitWords } from "../../graphing/units.js";
-import { chartForStep, compareGap, compareSpec, entryChart, labKeyChart, labStartSpec, labStory, mainSpec, keyTitle, isOwnTitle, pageChart, pageCharts, panelTitles, openLabKeyChart, storyMove, sameColours, sharedAxis, type CompareMode, type PageChart, type SpecChart, type StepItem, type StoryEntry } from "../chartPage.js";
+import { chartForStep, compareGap, compareSpec, entryChart, labKeyChart, labStartSpec, labStory, mainSpec, keyTitle, isOwnTitle, pageChart, pageCharts, panelTitles, openLabKeyChart, storyMove, sameColours, sharedAxis, type CompareMode, type PageChart, type SpecChart, type StepItem, type StoryEntry, type TableItem } from "../chartPage.js";
 import { isSavedView } from "../../contracts/chart.js";
 import { savedViewOf, topic, type TopicId } from "../story.js";
 import { nodeTitle } from "../names.js";
+import { isOnDemand, useDemand } from "../demand.js";
 import { Chart, type ChartImageSource } from "./Chart.js";
 import { viewDecorate } from "./ChartOptions.js";
 import { DownloadImage, today } from "./DownloadImage.js";
@@ -97,7 +98,10 @@ export function ChartPage(props: {
   const item = pageChart(list, chartId);
   const chart: SpecChart | null = item?.kind === "spec" ? item : null;
   const step: StepItem | null = item?.kind === "step" ? item : null;
+  const tableItem: TableItem | null = item?.kind === "table" ? item : null;
   const table = chart ? ctx.results[chart.node] : undefined;
+  // A chart on a result built only when shown (the asset roll-forward) asks for it (UI-DEMAND-001).
+  useDemand(chart?.node);
   const ym = ctx.yearEndMonth;
   const hasVersions = !!table?.columns.some((c) => c.name === "Version");
   const start = useMemo(() => {
@@ -110,7 +114,7 @@ export function ChartPage(props: {
 
   const main = spec && chart ? mainSpec(spec, chart, ctx.pick.version, hasVersions) : null;
   const other = spec && chart ? compareSpec(spec, chart, ctx.pick, mode, hasVersions) : null;
-  const gap = chart ? compareGap(chart, ctx.pick, hasVersions) : step ? stepGap(step, ctx.pick, mode) : null;
+  const gap = chart ? compareGap(chart, ctx.pick, hasVersions) : step ? stepGap(step, ctx.pick, mode) : tableItem ? tableGap(ctx.pick, mode) : null;
   const built = useMemo(() => build(table, main, ym), [table, JSON.stringify(main), ym]); // eslint-disable-line react-hooks/exhaustive-deps
   const builtOther = useMemo(() => build(table, rightOpen ? other : null, ym), [table, rightOpen, JSON.stringify(other), ym]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -242,7 +246,7 @@ export function ChartPage(props: {
             <ul className="lab-charts">
               {list.filter((c) => c.group === g).map((c) => (
                 <li key={c.id}>
-                  <button className={c.id === item?.id ? "on" : undefined} aria-current={c.id === item?.id ? "true" : undefined} disabled={c.kind === "spec" && !ctx.results[c.node]} onClick={() => { setChartId(c.id); setMissing(null); }}>{c.name}</button>
+                  <button className={c.id === item?.id ? "on" : undefined} aria-current={c.id === item?.id ? "true" : undefined} disabled={c.kind === "spec" && !ctx.results[c.node] && !isOnDemand(c.node)} onClick={() => { setChartId(c.id); setMissing(null); }}>{c.name}</button>
                 </li>
               ))}
             </ul>
@@ -281,7 +285,7 @@ export function ChartPage(props: {
               <span>Name</span>
               <input value={name} onChange={(e) => setName(e.target.value)} placeholder={placeholder} />
             </label>
-            <button type="submit" className="lab-story-add" disabled={!item || (!!chart && (!spec || !table))}>+ Add this view</button>
+            <button type="submit" className="lab-story-add" disabled={!item || !!tableItem || (!!chart && (!spec || !table))}>+ Add this view</button>
           </form>
         )}
       </details>
@@ -374,7 +378,8 @@ export function ChartPage(props: {
         {missing && <div className="issue warning">{missing}</div>}
         {!item && <p className="hint">No charts for this tab yet.</p>}
         {step && <StepChartView key={`${step.id}|${step.ownCompare || !rightOpen ? "" : ctx.pick.baseline}`} chart={step.chart} ctx={step.ownCompare ? ctx : pickTo(ctx.pick.version)} title={step.name} />}
-        {chart && !table && <p className="hint">No results for this chart yet.</p>}
+        {tableItem && <ResultTable table={ctx.results[tableItem.node]} version={ctx.pick.version} />}
+        {chart && !table && <p className="hint">{isOnDemand(chart.node) ? "Building this table…" : "No results for this chart yet."}</p>}
         {built.error && <div className="issue error">{built.error}</div>}
         {spec?.drill && drill && (
           <div className="lab-drill">
@@ -403,6 +408,7 @@ export function ChartPage(props: {
             <button className="link" onClick={() => setRightOpen(false)} title="Fold the comparison away">Hide ▶</button>
           </div>
           {gap && <p className="hint">{gap}</p>}
+          {tableItem && !gap && ctx.pick.baseline && <ResultTable table={ctx.results[tableItem.node]} version={ctx.pick.baseline} />}
           {step && !gap && ctx.pick.baseline && <StepChartView key={`${step.id}|other|${ctx.pick.baseline}`} chart={step.chart} ctx={pickTo(ctx.pick.baseline)} title={`${step.name}: ${ctx.pick.baseline}`} />}
           {builtOther.error && <div className="issue error">{builtOther.error}</div>}
           {shownOther && other && (
@@ -431,6 +437,38 @@ export function stepGap(step: StepItem, pick: { version: string; baseline: strin
   if (!pick.baseline || pick.baseline === pick.version) return "Choose a version to compare with on the left.";
   if (mode === "difference") return "Difference is drawn for the charts this page builds; this chart shows the compared-with version as Forecast.";
   return null;
+}
+
+/** Why a table's comparison panel is empty (UI-PAGE-004); null when it shows the compared-with version's rows. */
+export function tableGap(pick: { version: string; baseline: string | null }, mode: CompareMode): string | null {
+  if (!pick.baseline || pick.baseline === pick.version) return "Choose a version to compare with on the left.";
+  if (mode === "difference") return "A table of checks has no difference; Forecast shows the compared-with version's rows.";
+  return null;
+}
+
+const MAX_TABLE_ROWS = 200;
+
+/** A result's rows for one version (every row when it has no versions), as a plain table (UI-PAGE-004). */
+export function ResultTable({ table, version }: { table: Table | undefined; version: string }) {
+  if (!table) return <p className="hint">No results for this table yet.</p>;
+  const versioned = table.columns.some((c) => c.name === "Version");
+  const rows = versioned ? table.rows.filter((r) => String(r.Version) === version) : table.rows;
+  const cols = table.columns.filter((c) => !(versioned && c.name === "Version"));
+  if (!rows.length) return <p className="hint">{versioned ? `Nothing to show for ${version}.` : "Nothing to show."}</p>;
+  return (
+    <div className="table-wrap">
+      <table className="numbers">
+        <caption>{versioned ? version : ""}</caption>
+        <thead><tr>{cols.map((c) => <th key={c.name}>{c.name}</th>)}</tr></thead>
+        <tbody>
+          {rows.slice(0, MAX_TABLE_ROWS).map((r, i) => (
+            <tr key={i}>{cols.map((c) => <td key={c.name} className={c.role === "fact" ? "num" : undefined}>{c.role === "fact" && r[c.name] !== null ? fmtIn(c.unit)(String(r[c.name])) : String(r[c.name] ?? "")}</td>)}</tr>
+          ))}
+        </tbody>
+      </table>
+      {rows.length > MAX_TABLE_ROWS && <p className="hint">Showing the first {MAX_TABLE_ROWS} of {rows.length.toLocaleString()} rows; Explore the data has them all.</p>}
+    </div>
+  );
 }
 
 /** The numbers a chart draws, one row per series, in the chart's unit. */
