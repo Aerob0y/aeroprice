@@ -160,7 +160,7 @@ export function pageCharts(id: TopicId, results: Readonly<Record<string, Table>>
       const group = several ? `${nodeTitle(g.node)}: ${c.fact}` : c.fact;
       out.push({
         kind: "spec", id: several ? `${g.node}|${c.key}` : c.key, name: several ? `${c.name} (${nodeTitle(g.node)})` : c.name, group, node: g.node, start: { kind: "generated", spec: c.spec, fact: c.fact, levels: c.levels },
-        question: c.dimension === "Version" ? `How do the forecasts of ${c.fact.toLowerCase()} compare?` : `What is ${c.fact.toLowerCase()} by ${c.dimension.toLowerCase()}?`,
+        question: c.dimension === "Version" ? `${c.fact} in each forecast` : `${c.fact} by ${c.dimension.toLowerCase()}`,
         ...(c.dimension === "Version" ? { allVersions: true } : {}),
       });
     }
