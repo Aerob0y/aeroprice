@@ -138,14 +138,14 @@ describe("trial Traffic page", () => {
     const page = readFileSync("src/app/components/ChartPage.tsx", "utf8");
     expect(page).toContain("useState(true)"); // left open at first
     expect(page).toMatch(/\[rightOpen, setRightOpen\] = useState\(!!props\.otherTab\)/); // folded unless a tab was sent (UI-NAV-003)
-    const order = ["<summary>Versions</summary>", "<summary>Charts</summary>", "<summary>Key charts</summary>", "<summary>Change this chart</summary>", "<summary>Options</summary>", "<summary>Downloads</summary>"].map((h) => page.indexOf(h));
+    const order = ["<summary>Versions</summary>", "<summary>Starred</summary>", "<summary>Charts</summary>", "<summary>Edit</summary>", "<summary>Options</summary>", "<summary>Download</summary>"].map((h) => page.indexOf(h));
     expect(order.every((i, k) => i > 0 && (k === 0 || i > order[k - 1]!))).toBe(true);
-    // Every section folds; only Versions and Charts start open.
-    const sections = [...page.matchAll(/<details className="lab-section"( open)?>\s*<summary>([^<]+)<\/summary>/g)].map((m) => [m[2], !!m[1]]);
-    expect(sections).toEqual([["Versions", true], ["Charts", true], ["Key charts", true], ["Change this chart", false], ["Options", false], ["Downloads", false]]);
+    // Every section folds, one open at a time (one accordion by name); Charts starts open.
+    const sections = [...page.matchAll(/<details className="lab-section" name="lab-sections"( open)?>\s*<summary>([^<]+)<\/summary>/g)].map((m) => [m[2], !!m[1]]);
+    expect(sections).toEqual([["Versions", false], ["Starred", false], ["Charts", true], ["Edit", false], ["Options", false], ["Download", false]]);
     // The numbers are an Options choice; the even-ruled switches; no Explore the data section.
     expect(page.indexOf("Show the numbers under the charts")).toBeGreaterThan(page.indexOf("<summary>Options</summary>"));
-    expect(page.indexOf("Show the numbers under the charts")).toBeLessThan(page.indexOf("<summary>Downloads</summary>"));
+    expect(page.indexOf("Show the numbers under the charts")).toBeLessThan(page.indexOf("<summary>Download</summary>"));
     expect(css).toContain(".lab-field .segmented { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 1px; background: var(--edge);");
     // The comparison is chosen with None, Forecast or Difference; no separate show or hide link.
     expect(page).toMatch(/>None<\/button>[\s\S]*>Forecast<\/button>[\s\S]*>Difference<\/button>/);
@@ -224,7 +224,7 @@ describe("trial Traffic page", () => {
     expect(openLabKeyChart(made, { version: "Base", baseline: null }, list).spec!.title).toBe("Passengers by Market");
 
     const page = readFileSync("src/app/components/ChartPage.tsx", "utf8");
-    const change = page.slice(page.indexOf("<summary>Change this chart</summary>"));
+    const change = page.slice(page.indexOf("<summary>Edit</summary>"));
     expect(change.indexOf("<span>Title</span>")).toBeGreaterThan(0);
     expect(change.indexOf("<span>Subtitle</span>")).toBeGreaterThan(change.indexOf("<span>Title</span>"));
     expect(change.indexOf("<span>Subtitle</span>")).toBeLessThan(change.indexOf("<span>Show</span>"));
@@ -308,7 +308,7 @@ describe("charts generated from column roles", () => {
 });
 
 describe("the Traffic page drawn", () => {
-  it("opens on the step's chart with the list grouped by fact (covers UI-LAB-001, UI-LAB-004)", () => {
+  it("opens on the step's chart with the list grouped by fact (covers UI-LAB-001, UI-LAB-004, UI-LAB-007)", () => {
     const html = renderPage("traffic", 1, results);
     expect(html).toContain("<strong>Traffic</strong>");
     expect(html).toContain('aria-current="true">Passengers by Market</button>');
@@ -318,8 +318,13 @@ describe("the Traffic page drawn", () => {
     expect(html).not.toContain("Explore the data");
     const movements = renderPage("traffic", 4, results);
     expect(movements).toContain('aria-current="true">Movements</button>');
+    // Each chart but a table has a star; one kept on Starred shows a full star (UI-LAB-007).
+    expect(html).toContain('aria-label="Star Passengers by Market"');
+    const starred = renderPage("traffic", 1, results, undefined, [savedViewOf("traffic", 4, { version: "Base", baseline: null })]);
+    expect(starred).toContain('aria-pressed="true" aria-label="Unstar Movements" title="Take off Starred">★</button>');
+    expect(starred).toContain('aria-label="Star Passengers by Market"');
     // A ready-made chart keeps the same sections, each saying where its own controls are (UI-LAB-004).
-    for (const h of ["Change this chart", "Options", "Downloads"]) expect(movements).toContain(`<summary>${h}</summary>`);
+    for (const h of ["Edit", "Options", "Download"]) expect(movements).toContain(`<summary>${h}</summary>`);
     expect(movements).toContain("This is a ready-made chart");
   });
 });
