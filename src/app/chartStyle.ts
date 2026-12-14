@@ -1,0 +1,28 @@
+/**
+ * The chart style the page draws with (GRA-STYLE-001 to 004): ratios for Download image and the airport's colours,
+ * read from the optional `chart_style` input file, and the source line every image carries. Charts read it from
+ * context, so every chart on every page (story steps, Explore, Key charts, the three-panel pages) follows one file.
+ */
+import { createContext } from "react";
+import { CHART_STYLE, readChartStyle, recolour, type ChartStyle } from "../graphing/chartStyle.js";
+import { SERIES, TINTS, WARM_GREY } from "./theme.js";
+
+export const HOUSE_COLOURS = { series: Object.values(SERIES) as string[], other: WARM_GREY as string, tints: TINTS };
+
+/** The chart style from an app state's sources: the `chart_style` file's cells, or the house style when there is none. */
+export function chartStyleOf(sources: Readonly<Record<string, { raw: string[][] } | undefined>>): ChartStyle {
+  return readChartStyle(sources[CHART_STYLE]?.raw, HOUSE_COLOURS);
+}
+
+/** An option in the airport's colours (house colours when the file sets none). */
+export function inStyle<T>(option: T, style: ChartStyle): T {
+  return recolour(option, style.colours, HOUSE_COLOURS);
+}
+
+export interface ChartExport {
+  style: ChartStyle;
+  /** "aeroprice, <file name>, engine <version>"; the date is added when an image is saved. */
+  sourceNote: string;
+}
+
+export const ChartExportContext = createContext<ChartExport>({ style: readChartStyle(undefined, HOUSE_COLOURS), sourceNote: "aeroprice" });

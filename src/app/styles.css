@@ -191,6 +191,11 @@ table caption { text-align: left; color: var(--quiet); padding: 4px 8px; caption
 .share-table summary { cursor: pointer; padding: 6px 0; }
 @media (max-width: 640px) { .modal.share-modal { width: 100vw; max-height: 100vh; border-radius: 0; } }
 .download-image { margin-top: 8px; background: var(--bg); }
+/* A custom ratio reads as "16 : 9" on one line; the size in pixels sits level with the boxes. */
+.controls label.ratio-input { display: grid; grid-template-columns: 64px auto 64px; grid-template-rows: auto auto; column-gap: 6px; align-items: center; }
+.controls label.ratio-input > :first-child { grid-column: 1 / -1; }
+.controls label.ratio-input input { width: 64px; }
+.download-image .image-size { align-self: flex-end; padding-bottom: 8px; }
 .all-years { margin: 4px 0 0; }
 .small-charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 12px; }
 
