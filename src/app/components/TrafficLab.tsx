@@ -10,11 +10,11 @@ import type { ChartData, ChartSpec, ChartView, KeyChart } from "../../contracts/
 import type { Edit } from "../../state/app.js";
 import type { Table } from "../../contracts/table.js";
 import { aggregate, columnValues, toCsv } from "../../graphing/aggregate.js";
-import { chartContext, exportFileName } from "../../graphing/context.js";
+import { chartContext, exportFileName, subtitleWords } from "../../graphing/context.js";
 import { filterDefs } from "../../graphing/filters.js";
 import { applyView, updateView, viewOf, type Shown } from "../../graphing/options.js";
 import { isRate, unitWords } from "../../graphing/units.js";
-import { compareGap, compareSpec, labChart, labKeyChart, labStartSpec, labStory, LAB_CHARTS, mainSpec, openLabKeyChart, storyMove, sameColours, sharedAxis, type CompareMode } from "../trafficLab.js";
+import { compareGap, compareSpec, labChart, labKeyChart, labStartSpec, labStory, LAB_CHARTS, mainSpec, keyTitle, isOwnTitle, panelTitles, openLabKeyChart, storyMove, sameColours, sharedAxis, type CompareMode } from "../trafficLab.js";
 import { Chart, type ChartImageSource } from "./Chart.js";
 import { viewDecorate } from "./ChartOptions.js";
 import { DownloadImage, today } from "./DownloadImage.js";
@@ -74,6 +74,7 @@ export function TrafficLab(props: {
   const [mode, setMode] = useState<CompareMode>("forecast");
   const [sameScale, setSameScale] = useState(true);
   const [active, setActive] = useState<string | null>(null);
+  const [name, setName] = useState("");
   const [numbers, setNumbers] = useState(false);
   const [image, setImage] = useState(false);
   const imageSource = useRef<ChartImageSource | null>(null);
@@ -129,7 +130,8 @@ export function TrafficLab(props: {
     set({ filters });
   };
 
-  const context = main ? chartContext(main, built.data, valuesOf) : [];
+  const context = main ? subtitleWords(main, chartContext(main, built.data, valuesOf)) : [];
+  const titles = spec ? panelTitles(spec, chart, ctx.pick, mode, hasVersions) : { main: "", other: "" };
   const otherContext = other ? chartContext(other, builtOther.data, valuesOf) : [];
   const fileName = (s: ChartSpec, ctxWords: string[], ext: string) => exportFileName(s.title, ctxWords, today(), ext);
   const shownUnit = (sh: Shown) => (sh.unit && sh.unit.startsWith("index") ? sh.unit : undefined);
@@ -152,9 +154,10 @@ export function TrafficLab(props: {
   };
   const addView = () => {
     if (!spec) return;
-    const entry = labKeyChart(spec, chart, ctx.pick, rightOpen ? mode : "none", hasVersions, String(Date.now()));
+    const entry = labKeyChart(spec, chart, ctx.pick, rightOpen ? mode : "none", hasVersions, String(Date.now()), name);
     props.keyCharts.apply({ kind: "saveChart", chart: entry });
     setActive(entry.id);
+    setName("");
   };
   const move = (id: string, step: -1 | 1) => {
     const to = storyMove(props.keyCharts.list, id, step);
@@ -217,12 +220,28 @@ export function TrafficLab(props: {
             <button disabled={at >= story.length - 1} onClick={() => openEntry(story[at + 1]!)}>{at < 0 ? "Start ▶" : "Next ▶"}</button>
           </div>
         )}
-        {props.keyCharts.editable && <button className="lab-story-add" disabled={!spec || !table} onClick={addView}>+ Add this view</button>}
+        {props.keyCharts.editable && (
+          <form className="lab-story-form" onSubmit={(e) => { e.preventDefault(); addView(); }}>
+            <label className="lab-field">
+              <span>Name</span>
+              <input value={name} onChange={(e) => setName(e.target.value)} placeholder={spec ? (isOwnTitle(spec, chart) ? spec.title : keyTitle(chart, ctx.pick, rightOpen ? mode : "none", hasVersions)) : ""} />
+            </label>
+            <button type="submit" className="lab-story-add" disabled={!spec || !table}>+ Add this view</button>
+          </form>
+        )}
       </details>
 
       {spec && table && (
         <details className="lab-section">
           <summary>Change this chart</summary>
+          <label className="lab-field">
+            <span>Title</span>
+            <input value={isOwnTitle(spec, chart) ? spec.title : ""} placeholder={titles.main} onChange={(e) => set({ title: e.target.value.trim() ? e.target.value : chart.name })} />
+          </label>
+          <label className="lab-field">
+            <span>Subtitle</span>
+            <input value={spec.subtitle ?? ""} placeholder={main ? chartContext(main, built.data, valuesOf).join(" · ") : ""} onChange={(e) => { const { subtitle: _s, ...rest } = spec; setSpec(e.target.value ? { ...rest, subtitle: e.target.value } : rest); }} />
+          </label>
           <label className="lab-field">
             <span>Show</span>
             <select value={spec.measure} onChange={(e) => set({ measure: e.target.value })}>
@@ -288,7 +307,7 @@ export function TrafficLab(props: {
         {shown && main && (
           <>
             {shown.notes.map((n) => <div key={n} className="issue warning">{n}</div>)}
-            <Chart data={shown.data} type={main.type} title={chart.allVersions ? main.title : `${main.title}: ${ctx.pick.version}`} unit={shownUnit(shown)} context={context} imageSource={imageSource} decorate={decorate} height={CHART_HEIGHT} />
+            <Chart data={shown.data} type={main.type} title={titles.main} unit={shownUnit(shown)} context={context} imageSource={imageSource} decorate={decorate} height={CHART_HEIGHT} />
             {numbers && <Numbers data={shown.data} />}
           </>
         )}
@@ -309,7 +328,7 @@ export function TrafficLab(props: {
           {shownOther && other && (
             <>
               {shownOther.notes.map((n) => <div key={n} className="issue warning">{n}</div>)}
-              <Chart data={shownOther.data} type={other.type} title={other.compare ? `${spec!.title}: ${ctx.pick.version} less ${ctx.pick.baseline}` : other.title} unit={shownUnit(shownOther)} context={otherContext} decorate={other.compare ? viewDecorate(view) : decorate} height={CHART_HEIGHT} />
+              <Chart data={shownOther.data} type={other.type} title={titles.other} unit={shownUnit(shownOther)} context={otherContext} decorate={other.compare ? viewDecorate(view) : decorate} height={CHART_HEIGHT} />
               {numbers && <Numbers data={shownOther.data} />}
             </>
           )}

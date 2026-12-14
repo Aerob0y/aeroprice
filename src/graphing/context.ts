@@ -39,6 +39,12 @@ export function slug(text: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
+/** The subtitle's words (GRA-SUB-001): the reader's own subtitle when there is one, else those built from the chart. */
+export function subtitleWords(spec: { subtitle?: string | undefined }, built: string[]): string[] {
+  const own = spec.subtitle?.trim();
+  return own ? [own] : built;
+}
+
 /**
  * A file name for an exported chart: the title, what it shows (context) and the date, in lower case with hyphens
  * (e.g. "capex-base-board-by-group-2026-12-10.png"). `date` is an ISO date (YYYY-MM-DD).
