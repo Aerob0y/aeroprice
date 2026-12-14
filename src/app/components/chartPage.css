@@ -79,3 +79,12 @@ main.lab-main { max-width: none; margin: 0; padding: 0; }
 .lab-group + .lab-group { margin-top: 8px; }
 .lab-group-name { margin: 4px 0 2px; font-size: 12px; font-weight: 600; color: var(--muted, #667); text-transform: none; }
 .lab-drill { font-size: 13px; margin: 2px 0 6px; }
+
+/* Another tab on the Compare panel (UI-NAV-003): its tab, chart and version lock on one wrapping row. */
+.lab-other-head { flex-wrap: wrap; gap: 6px; }
+.lab-other-head select { max-width: 220px; }
+.lab-other-question { font-size: 15px; margin: 6px 0; }
+/* Four compare choices (None, Forecast, Difference and a sent tab) wrap rather than run off the panel. */
+.lab-left .segmented { flex-wrap: wrap; }
+.lab-left .segmented button { flex: 1 1 auto; }
+.lab-left .segmented button:last-child:nth-child(4) { border-left: none; border-top: 1px solid var(--edge); }
