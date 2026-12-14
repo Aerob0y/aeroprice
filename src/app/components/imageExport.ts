@@ -30,19 +30,18 @@ const slide = (label: string, w: number, h: number): ImageSize => ({
   inches: { width: w, height: h },
 });
 
-/** Slide presets first (the chart boxes of a consulting pack: full width, two-thirds, half, third), then the CSV charts site's. */
+/**
+ * The PowerPoint chart boxes of a consulting pack (full width, two-thirds, half, third), offered after the ratios from
+ * the input files (GRA-STYLE-001); any other size is a ratio at a chosen width.
+ */
 export const IMAGE_SIZES: ImageSize[] = [
   slide("full width", 12.5, 5.2),
   slide("two-thirds", 8.3, 5.2),
   slide("half", 6.1, 3.45),
   slide("third", 4, 2.75),
-  { label: "1600 × 900 (slides)", width: 1600, height: 900 },
-  { label: "1200 × 750 (chart library)", width: 1200, height: 750 },
-  { label: "800 × 600 (article 4:3)", width: 800, height: 600 },
-  { label: "900 × 600 (article 3:2)", width: 900, height: 600 },
-  { label: "1200 × 1200 (square)", width: 1200, height: 1200 },
-  { label: "1200 × 627 (landscape post)", width: 1200, height: 627 },
 ];
+/** The width an image starts at when a ratio is chosen. */
+export const DEFAULT_WIDTH = 1600;
 export const MIN_SIZE = 100;
 export const MAX_SIZE = 8000;
 

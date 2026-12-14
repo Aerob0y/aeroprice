@@ -12,6 +12,12 @@ import { axisScale, isRate, moneyBasis, splitUnit, type AxisScale } from "../../
 import { FONTS, INK, SERIES, WARM_GREY } from "../theme.js";
 import { headline, headlineText, isPhone, phoneFold, phoneOption, PHONE_WIDTH, type Headline } from "../../graphing/phone.js";
 import { DrillContext } from "../drill.js";
+import { ChartExportContext, inStyle } from "../chartStyle.js";
+import { exportFileName } from "../../graphing/context.js";
+import { DownloadImage, today } from "./DownloadImage.js";
+
+/** The toolbar's download arrow (a custom ECharts toolbox icon). */
+const DOWNLOAD_ICON = "path://M12 3v12M6 10l6 6 6-6M4 20h16";
 
 /** Categorical colours in fixed order (house style, docs/style.md). A 9th series folds into "Other". */
 export const SERIES_COLOURS: string[] = Object.values(SERIES);
@@ -331,7 +337,10 @@ export function Chart(props: {
   height?: number;
   /** Versions, drill path and filters in words, shown in the subtitle. */
   context?: string[] | undefined;
-  /** Filled with a way to read the chart for the Download image form. */
+  /**
+   * Filled with a way to read the chart for the Download image form, for a page that offers the form itself (Explore,
+   * the three-panel pages). Without it the chart offers Download image from its own toolbar (GRA-STYLE-004).
+   */
   imageSource?: { current: ChartImageSource | null } | undefined;
   /** Fold series beyond the eighth into "Other" (default true). Views that colour their own series turn it off. */
   fold?: boolean;
@@ -350,6 +359,12 @@ export function Chart(props: {
   const drillTo = useContext(DrillContext);
   const drill = useRef(drillTo);
   drill.current = drillTo;
+  // The airport's chart colours and ratios from the input files (GRA-STYLE-003), and the source line for images.
+  const { style } = useContext(ChartExportContext);
+  const ownSource = useRef<ChartImageSource | null>(null);
+  const source = props.imageSource ?? ownSource;
+  const [download, setDownload] = useState(false);
+  const openDownload = useRef(() => setDownload(true));
 
   useEffect(() => {
     if (!el.current) return;
@@ -380,33 +395,46 @@ export function Chart(props: {
     // A view adds its own marks (period lines, overlay lines, hatching) as the last step.
     // The decorated option keeps the house-rule option's shape (decorators only add marks), so the image export can read it.
     const desk = props.decorate ? retotal(props.decorate(base as unknown as echarts.EChartsOption, data) as unknown as typeof base, data, props.type, props.unit) : base;
-    const option = phone ? phoneOption(desk, data.categories.length) : desk;
+    // Every chart is drawn in the airport's colours when the input files set them (GRA-STYLE-003).
+    const styled = inStyle(desk, style);
+    const option = phone ? phoneOption(styled, data.categories.length) : styled;
     const h = phone ? headline(data, props.type) : null;
     const scale = chartScale(data, props.type, splitUnit(props.unit ?? data.unit).unit);
     setHead(h ? { h, text: (v) => headlineText(scaled(v, { ...scale, fixed: true }), scale.label) } : null);
-    c.setOption(option, { notMerge: true });
-    if (props.imageSource) {
-      props.imageSource.current = {
-        option: () => option,
-        zoom: () => {
-          const z = (c.getOption() as { dataZoom?: { start?: number; end?: number; startValue?: number; endValue?: number }[] }).dataZoom?.[0];
-          const start = z?.start ?? 0, end = z?.end ?? 100;
-          if (start <= 0 && end >= 100) return null;
-          const last = data.categories.length - 1;
-          const from = data.categories[Math.max(0, Math.min(last, z?.startValue ?? Math.round((start / 100) * last)))]!;
-          const to = data.categories[Math.max(0, Math.min(last, z?.endValue ?? Math.round((end / 100) * last)))]!;
-          return { start, end, from, to };
-        },
-      };
-    }
-  }, [props.data, props.type, props.title, props.unit, (props.context ?? []).join("\u0000"), props.fold, props.decorate, phone]);
+    // A chart whose page has no download form of its own offers one from its toolbar (GRA-STYLE-004).
+    const shownOption = props.imageSource || phone ? option : withDownload(option, () => openDownload.current());
+    c.setOption(shownOption, { notMerge: true });
+    source.current = {
+      option: () => option,
+      zoom: () => {
+        const z = (c.getOption() as { dataZoom?: { start?: number; end?: number; startValue?: number; endValue?: number }[] }).dataZoom?.[0];
+        const start = z?.start ?? 0, end = z?.end ?? 100;
+        if (start <= 0 && end >= 100) return null;
+        const last = data.categories.length - 1;
+        const from = data.categories[Math.max(0, Math.min(last, z?.startValue ?? Math.round((start / 100) * last)))]!;
+        const to = data.categories[Math.max(0, Math.min(last, z?.endValue ?? Math.round((end / 100) * last)))]!;
+        return { start, end, from, to };
+      },
+    };
+  }, [props.data, props.type, props.title, props.unit, (props.context ?? []).join("\u0000"), props.fold, props.decorate, phone, style]);
 
   return (
     <>
       {head && <PhoneHeadline head={head.h} text={head.text} />}
       <div ref={el} className="chart" style={{ height: phone ? Math.min(props.height ?? 420, 340) : (props.height ?? 420) }} />
+      {download && !props.imageSource && (
+        <DownloadImage source={ownSource} fileName={exportFileName(props.title || "chart", props.context ?? [], today(), "x").replace(/\.x$/, "")} onClose={() => setDownload(false)} />
+      )}
     </>
   );
+}
+
+/** The option with a Download image button at the end of the chart's toolbar (GRA-STYLE-004). */
+export function withDownload<T>(option: T, onClick: () => void): T {
+  const o = option as { toolbox?: { show?: boolean; feature?: Record<string, unknown> } };
+  if (!o.toolbox || o.toolbox.show === false) return option;
+  // Titles show as a tooltip, so "Download image" is not cut off at the chart's right edge.
+  return { ...o, toolbox: { ...o.toolbox, showTitle: false, tooltip: { show: true, formatter: (p: { title?: string }) => p.title ?? "" }, feature: { ...(o.toolbox.feature ?? {}), myDownload: { show: true, title: "Download image", icon: DOWNLOAD_ICON, onclick: onClick } } } } as T;
 }
 
 /** Whether the screen is phone-sized (narrower than PHONE_WIDTH), following rotation and resizing. */

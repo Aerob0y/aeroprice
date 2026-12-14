@@ -22,6 +22,7 @@ The same data is in `templates/southlake-templates.xlsx`, one sheet per file.
 | `parameters.csv` | | WACC, tax rate, CPI, price tilt |
 | `charges.csv` | | Nine charges: passenger by market, landing by weight band on MCTOW, a peak movement surcharge, GA and helicopter landings, and a baggage development levy with its own period, first charge year and asset-growth profile; each names the end point it recovers (a Weight column, blank here, prices charges on one weighted unit) |
 | `published_charges.csv` | | Published passenger charges assembled from priced charges: each market's passenger charge plus the baggage development levy |
+| `chart_style.csv` | | Optional chart style: the ratios Download image offers and the chart colours (Series 1 to 8, Other, or a series by name); these rows are the house defaults |
 
 ## Edge cases built in
 

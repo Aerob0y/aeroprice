@@ -1,11 +1,14 @@
 /**
- * The Download image form (catalogue C26): format, size preset or custom size and sharpness, then Save image. Images never
- * show the toolbar or a slider.
- * The image is drawn from a hidden copy of the chart, so the chart on the page does not change.
+ * The Download image form (catalogue C26), shared by every chart: PNG or SVG; a shape, either one of the ratios from the
+ * input files (GRA-STYLE-001), a PowerPoint chart box, or a custom ratio; the width (the height follows the ratio) and
+ * sharpness; then Save image. Images never show the toolbar or a slider, and are drawn from a hidden copy of the chart,
+ * so the chart on the page does not change.
  */
-import { useState } from "react";
+import { useContext, useState } from "react";
+import { sizeForRatio } from "../../graphing/chartStyle.js";
+import { ChartExportContext } from "../chartStyle.js";
 import type { ChartImageSource } from "./Chart.js";
-import { IMAGE_SIZES, MAX_SIZE, MIN_SIZE, pngDataUrlWithDensity, renderImage, SLIDE_PPI, type ImageFormat, type ImageSize } from "./imageExport.js";
+import { DEFAULT_WIDTH, IMAGE_SIZES, MAX_SIZE, MIN_SIZE, pngDataUrlWithDensity, renderImage, SLIDE_PPI, type ImageFormat } from "./imageExport.js";
 
 /** Today's date as YYYY-MM-DD in the user's time zone (for file names and the source line). */
 export function today(): string {
@@ -20,25 +23,38 @@ export function saveFile(name: string, url: string) {
   a.click();
 }
 
+/** The shape chosen: a ratio from the input files (by index), a PowerPoint box (by index), or a custom ratio. */
+type Shape = { kind: "ratio"; at: number } | { kind: "slide"; at: number } | { kind: "custom" };
+const shapeKey = (s: Shape) => (s.kind === "custom" ? "custom" : `${s.kind}:${s.at}`);
+function shapeOf(key: string): Shape {
+  if (key === "custom") return { kind: "custom" };
+  const [kind, at] = key.split(":");
+  return { kind: kind === "slide" ? "slide" : "ratio", at: Number(at) };
+}
+
 export function DownloadImage(props: {
   source: { current: ChartImageSource | null };
   /** The file name without extension. */
   fileName: string;
-  /** "aeroprice, <file name>, engine <version>"; the date is added when the image is saved. */
-  sourceNote: string;
+  /** "aeroprice, <file name>, engine <version>"; the date is added when the image is saved. Defaults to the page's. */
+  sourceNote?: string | undefined;
   onClose: () => void;
 }) {
+  const { style, sourceNote } = useContext(ChartExportContext);
   const [format, setFormat] = useState<ImageFormat>("png");
-  const [preset, setPreset] = useState(0);
-  const [custom, setCustom] = useState({ width: 1600, height: 900 });
+  const [shape, setShape] = useState<Shape>({ kind: "ratio", at: 0 });
+  const [width, setWidth] = useState(DEFAULT_WIDTH);
+  const [custom, setCustom] = useState({ width: 16, height: 9 });
   const [ratio, setRatio] = useState(2);
-  /** Title and subtitle in the image; null follows the preset (off for a PowerPoint box, whose slide has its heading). */
+  /** Title and subtitle in the image; null follows the shape (off for a PowerPoint box, whose slide has its heading). */
   const [titles, setTitles] = useState<boolean | null>(null);
   const [status, setStatus] = useState("");
-  const isCustom = preset === -1;
-  const size: Omit<ImageSize, "label"> = isCustom ? custom : IMAGE_SIZES[preset]!;
-  const showTitles = titles ?? !size.inches;
-  const valid = size.width >= MIN_SIZE && size.width <= MAX_SIZE && size.height >= MIN_SIZE && size.height <= MAX_SIZE;
+  const slideBox = shape.kind === "slide" ? IMAGE_SIZES[shape.at] : undefined;
+  const ratioOf = shape.kind === "ratio" ? style.ratios[shape.at] ?? style.ratios[0]! : custom;
+  const size = slideBox ?? sizeForRatio(ratioOf, width);
+  const showTitles = titles ?? !slideBox;
+  const ratioValid = custom.width > 0 && custom.height > 0;
+  const valid = ratioValid && size.width >= MIN_SIZE && size.width <= MAX_SIZE && size.height >= MIN_SIZE && size.height <= MAX_SIZE;
 
   function save() {
     const chart = props.source.current;
@@ -47,13 +63,13 @@ export function DownloadImage(props: {
     // Let the status line show before the (synchronous) drawing.
     setTimeout(() => {
       try {
-        const options = { width: size.width, height: size.height, clean: true, titles: showTitles, ...(size.inches ? { scale: 1 } : {}), source: `Source: ${props.sourceNote}, ${today()}`, zoom: chart.zoom() };
+        const options = { width: size.width, height: size.height, clean: true, titles: showTitles, ...(slideBox ? { scale: 1 } : {}), source: `Source: ${props.sourceNote ?? sourceNote}, ${today()}`, zoom: chart.zoom() };
         const out = renderImage(chart.option(), options, format, ratio);
         if (format === "svg") {
           const url = URL.createObjectURL(new Blob([out], { type: "image/svg+xml" }));
           saveFile(`${props.fileName}.svg`, url);
           URL.revokeObjectURL(url);
-        } else saveFile(`${props.fileName}.png`, size.inches ? pngDataUrlWithDensity(out, SLIDE_PPI * ratio) : out);
+        } else saveFile(`${props.fileName}.png`, slideBox ? pngDataUrlWithDensity(out, SLIDE_PPI * ratio) : out);
         setStatus("Image saved.");
       } catch (e) {
         setStatus(`Could not save the image: ${e instanceof Error ? e.message : String(e)}`);
@@ -61,6 +77,7 @@ export function DownloadImage(props: {
     }, 0);
   }
 
+  const hint = !ratioValid ? "A custom ratio needs a width and height above zero." : valid ? status : `The image must be ${MIN_SIZE} to ${MAX_SIZE} px each way; it would be ${size.width} × ${size.height} px.`;
   return (
     <div className="download-image panel">
       <div className="controls">
@@ -72,24 +89,32 @@ export function DownloadImage(props: {
           </select>
         </label>
         <label>
-          Size
-          <select value={preset} onChange={(e) => { setPreset(Number(e.target.value)); setTitles(null); }}>
-            {IMAGE_SIZES.map((s, i) => <option key={s.label} value={i}>{s.label}</option>)}
-            <option value={-1}>Custom</option>
+          Shape
+          <select value={shapeKey(shape)} onChange={(e) => { setShape(shapeOf(e.target.value)); setTitles(null); }}>
+            <optgroup label="Ratios">
+              {style.ratios.map((r, i) => <option key={`${r.label}:${i}`} value={`ratio:${i}`}>{r.label}</option>)}
+              <option value="custom">Custom ratio</option>
+            </optgroup>
+            <optgroup label="PowerPoint chart boxes">
+              {IMAGE_SIZES.map((s, i) => <option key={s.label} value={`slide:${i}`}>{s.label}</option>)}
+            </optgroup>
           </select>
         </label>
-        {isCustom && (
-          <>
-            <label>
-              Width (px)
-              <input type="number" min={MIN_SIZE} max={MAX_SIZE} value={custom.width} onChange={(e) => setCustom({ ...custom, width: Number(e.target.value) })} />
-            </label>
-            <label>
-              Height (px)
-              <input type="number" min={MIN_SIZE} max={MAX_SIZE} value={custom.height} onChange={(e) => setCustom({ ...custom, height: Number(e.target.value) })} />
-            </label>
-          </>
+        {shape.kind === "custom" && (
+          <label className="ratio-input">
+            <span>Ratio</span>
+            <input type="number" min={0} step="any" aria-label="Ratio width" value={custom.width} onChange={(e) => setCustom({ ...custom, width: Number(e.target.value) })} />
+            <span aria-hidden="true">:</span>
+            <input type="number" min={0} step="any" aria-label="Ratio height" value={custom.height} onChange={(e) => setCustom({ ...custom, height: Number(e.target.value) })} />
+          </label>
         )}
+        {!slideBox && (
+          <label>
+            Width (px)
+            <input type="number" min={MIN_SIZE} max={MAX_SIZE} value={width} onChange={(e) => setWidth(Number(e.target.value))} />
+          </label>
+        )}
+        <span className="hint image-size">{ratioValid ? `${size.width} × ${size.height} px` : ""}</span>
         {format === "png" && (
           <label>
             Sharpness
@@ -105,10 +130,11 @@ export function DownloadImage(props: {
           Title in image
         </label>
       </div>
+      {style.problems.length > 0 && <p className="hint">Chart style file: {style.problems.join(" ")}</p>}
       <div className="actions">
         <button className="primary" disabled={!valid} onClick={save}>Save image</button>
         <button onClick={props.onClose}>Close</button>
-        <span className="hint">{valid ? status : `Width and height must be ${MIN_SIZE} to ${MAX_SIZE} px.`}</span>
+        <span className="hint">{hint}</span>
       </div>
     </div>
   );

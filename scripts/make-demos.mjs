@@ -237,6 +237,8 @@ function build(cfg) {
   write(dir, "charges.csv", ["Charge", "Recovers", "Basis", "Market", "Aircraft", "Weight band", "Time band", "Share", "Periods", "First charge year", "Profile", "Hold on zero", "Weight"],
     cfg.charges.map((c) => [c.charge, c.recovers, c.basis, c.market ?? "", c.aircraft ?? "", c.band ?? "", c.time ?? "", c.share ?? "", "", "", "", "", ""]));
   write(dir, "published_charges.csv", ["Published charge", "Charge"], cfg.published);
+  // Chart style (GRA-STYLE-001): the same ratios and house colours as Southlake, as a starting point to edit.
+  writeFileSync(new URL("chart_style.csv", dir), readFileSync(new URL("southlake/chart_style.csv", ROOT), "utf8"));
 
   // marking (same columns as Southlake) and settings
   writeFileSync(new URL("marking.json", dir), readFileSync(new URL("southlake/marking.json", ROOT), "utf8"));

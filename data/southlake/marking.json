@@ -556,5 +556,26 @@
         "type": "string"
       }
     ]
+  },
+  "chart_style": {
+    "dataset": "chart_style",
+    "file": "chart_style.csv",
+    "columns": [
+      {
+        "name": "Setting",
+        "role": "dimension",
+        "type": "string"
+      },
+      {
+        "name": "Name",
+        "role": "dimension",
+        "type": "string"
+      },
+      {
+        "name": "Value",
+        "role": "attribute",
+        "type": "string"
+      }
+    ]
   }
 }
