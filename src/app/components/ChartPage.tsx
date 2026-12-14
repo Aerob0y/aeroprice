@@ -192,8 +192,8 @@ export function ChartPage(props: {
     : undefined;
 
   const context = main ? subtitleWords(main, chartContext(main, built.data, valuesOf)) : [];
-  // What a ready-made chart or a table offers in place of Change this chart (UI-LAB-004).
-  const fixedHint = step ? "This is a ready-made chart: its own choices sit above it. Charts lower in the list can be changed here." : tableItem ? "A table can't be changed here." : chart ? "This chart's data isn't ready yet." : "Choose a chart from the list.";
+  // What a ready-made chart or a table offers in place of Edit (UI-LAB-004).
+  const fixedHint = step ? "This is a ready-made chart: its own choices sit above it. Charts lower in the list can be edited here." : tableItem ? "A table can't be changed here." : chart ? "This chart's data isn't ready yet." : "Choose a chart from the list.";
   const named = (v: string) => props.versionLabel?.(v) ?? v;
   const titlePick = { version: named(ctx.pick.version), baseline: ctx.pick.baseline === null ? null : named(ctx.pick.baseline) };
   const titles = spec && chart ? panelTitles(spec, chart, titlePick, mode, hasVersions) : { main: "", other: "" };
@@ -262,7 +262,7 @@ export function ChartPage(props: {
         <button className="link" onClick={() => setLeftOpen(false)} title="Hide the settings panel">◀ Hide</button>
       </div>
 
-      <details className="lab-section" open>
+      <details className="lab-section" name="lab-sections">
         <summary>Versions</summary>
         {props.bar}
         {props.madeOf}
@@ -277,24 +277,7 @@ export function ChartPage(props: {
         </div>
       </details>
 
-      <details className="lab-section" open>
-        <summary>Charts</summary>
-        {groups.map((g) => (
-          <div key={g} className="lab-group">
-            <h4 className="lab-group-name">{g}</h4>
-            <ul className="lab-charts">
-              {list.filter((c) => c.group === g).map((c) => (
-                <li key={c.id}>
-                  <button className={c.id === item?.id ? "on" : undefined} aria-current={c.id === item?.id ? "true" : undefined} disabled={c.kind === "spec" && !ctx.results[c.node] && !isOnDemand(c.node)} onClick={() => { setChartId(c.id); setMissing(null); }}>{c.name}</button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-        {!list.length && <p className="hint">No charts yet: load the data for this tab.</p>}
-      </details>
-
-      <details className="lab-section" open>
+      <details className="lab-section" name="lab-sections">
         <summary>Key charts</summary>
         {!story.length && <p className="hint">The story you want to tell, one view at a time. Set up a view, then add it here.</p>}
         <ol className="lab-story">
@@ -329,9 +312,26 @@ export function ChartPage(props: {
         )}
       </details>
 
+      <details className="lab-section" name="lab-sections" open>
+        <summary>Charts</summary>
+        {groups.map((g) => (
+          <div key={g} className="lab-group">
+            <h4 className="lab-group-name">{g}</h4>
+            <ul className="lab-charts">
+              {list.filter((c) => c.group === g).map((c) => (
+                <li key={c.id}>
+                  <button className={c.id === item?.id ? "on" : undefined} aria-current={c.id === item?.id ? "true" : undefined} disabled={c.kind === "spec" && !ctx.results[c.node] && !isOnDemand(c.node)} onClick={() => { setChartId(c.id); setMissing(null); }}>{c.name}</button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+        {!list.length && <p className="hint">No charts yet: load the data for this tab.</p>}
+      </details>
+
       {/* Every page shows the same sections; a ready-made chart or table says where its own controls are (UI-LAB-004). */}
-      <details className="lab-section">
-          <summary>Change this chart</summary>
+      <details className="lab-section" name="lab-sections">
+          <summary>Edit</summary>
           {!(spec && table && chart) && <p className="hint">{fixedHint}</p>}
           {spec && table && chart && <>
           <label className="lab-field">
@@ -368,7 +368,7 @@ export function ChartPage(props: {
           </>}
         </details>
 
-        <details className="lab-section">
+        <details className="lab-section" name="lab-sections">
           <summary>Options</summary>
           {!chart && <p className="hint">{step ? "This chart's own choices sit above and below it." : "A table has no options."}</p>}
           {chart && <>
@@ -383,8 +383,8 @@ export function ChartPage(props: {
           </>}
         </details>
 
-        <details className="lab-section">
-          <summary>Downloads</summary>
+        <details className="lab-section" name="lab-sections">
+          <summary>Download</summary>
           {!chart && <p className="hint">{step ? "Use Export CSV under the chart, or the download button on its toolbar." : "Download a table with its CSV button."}</p>}
           {chart && <div className="lab-buttons">
             <button disabled={!shown} onClick={() => setImage(true)}>Chart image…</button>
