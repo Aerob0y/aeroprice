@@ -274,7 +274,8 @@ export function chartOption(data: ChartData, type: ChartType, title: string, uni
     },
     series: [...data.series.map((s, i) => {
       const { colour, secondary, baseline: isBaseline, dash, stack } = styles[i]!;
-      const values = s.values.map((v) => (v === null ? null : Number(v)));
+      // A series left out of the legend (no non-zero value, GRA-024) is not drawn either, so no line is unlabelled.
+      const values = s.values.map((v) => (v === null || (!isBaseline && !hasValue(s)) ? null : Number(v)));
       if (isBaseline) {
         // The baseline is a thin dashed line in the series' colour, stacked on its own when the chart stacks.
         return {
