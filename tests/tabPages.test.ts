@@ -50,8 +50,8 @@ describe("Asset base on the chart page", () => {
   it("lists its steps, the roll-forward by asset class and the register by class, with compare (covers UI-PAGE-002)", () => {
     expect(hasPage("assets")).toBe(true);
     const list = names("assets");
-    expect(list.slice(0, 7)).toEqual([
-      "Selected charts: By class", "Selected charts: Roll-forward", "Selected charts: Revaluation",
+    expect(list.slice(0, 6)).toEqual([
+      "Selected charts: By class", "Selected charts: Roll-forward",
       "Selected charts: Opening value by class", "Selected charts: Depreciation by class", "Selected charts: Revaluation by class", "Selected charts: Closing value by class",
     ]);
     // The register: Cost and opening book value by class group (Southlake's register is small enough to split by
@@ -77,8 +77,8 @@ describe("Revenue on the chart page", () => {
   it("lists its steps, the revenue requirement by end point, the CPI index and other revenue, with Difference on building blocks (covers UI-PAGE-003)", () => {
     expect(hasPage("revenue")).toBe(true);
     const list = names("revenue");
-    expect(list.slice(0, 9)).toEqual([
-      "Selected charts: Revenue needed", "Selected charts: Return allowed", "Selected charts: Assumptions", "Selected charts: WACC calculator", "Selected charts: WACC",
+    expect(list.slice(0, 6)).toEqual([
+      "Selected charts: Revenue needed", "Selected charts: Assumptions",
       "Selected charts: Revenue billed", "Selected charts: Cash figures", "Selected charts: Revenue requirement by end point", "Selected charts: CPI index",
     ]);
     expect(list).toContain("Amount: Amount by Group");
@@ -87,10 +87,16 @@ describe("Revenue on the chart page", () => {
     expect(main.seriesColumn).toBe("End point");
     expect(diff.difference).toEqual({ version: "Board", baseline: "Base" });
     expect(diff.series.some((s) => s.values.some((v) => v !== null && Number(v) !== 0))).toBe(true);
-    // The WACC calculator and the WACC decision compare versions themselves.
-    const steps = pageCharts("revenue", results).filter((c) => c.kind === "step");
-    expect(steps.filter((c) => c.kind === "step" && c.ownCompare).map((c) => c.name)).toEqual(["WACC calculator", "WACC"]);
     expect(renderPage("revenue", 1, results)).toContain('aria-current="true">Revenue needed</button>');
+  });
+});
+
+describe("Pricing on the chart page", () => {
+  it("lists only its levers, the calculator and decisions comparing versions themselves (covers UI-NAV-002)", () => {
+    expect(hasPage("pricing")).toBe(true);
+    expect(names("pricing")).toEqual(["Pricing periods", "Return allowed", "WACC calculator", "WACC", "WIP return", "Revaluation", "Price rises", "Tilt"].map((n) => `Selected charts: ${n}`));
+    const own = pageCharts("pricing", results).filter((c) => c.kind === "step" && c.ownCompare).map((c) => c.name);
+    expect(own).toEqual(["Pricing periods", "WACC calculator", "WACC", "WIP return", "Revaluation", "Price rises", "Tilt"]);
   });
 });
 
@@ -99,12 +105,12 @@ describe("Prices on the chart page", () => {
     expect(hasPage("prices")).toBe(true);
     const page = pageCharts("prices", results);
     const list = names("prices");
-    expect(list.slice(0, 10)).toEqual([
+    expect(list.slice(0, 8)).toEqual([
       "Selected charts: Each charge", "Selected charts: Per passenger", "Selected charts: What's in it", "Selected charts: Smoothing",
-      "Selected charts: Price rises", "Selected charts: Tilt", "Selected charts: Checks", "Selected charts: Disclosure",
+      "Selected charts: Checks", "Selected charts: Disclosure",
       "Tables and checks: Horizon checks", "Tables and checks: Return confirmation",
     ]);
-    expect(list.slice(10)).toEqual(["Revenue: Revenue by Charge", "Revenue: Revenue by Version"]);
+    expect(list.slice(8)).toEqual(["Revenue: Revenue by Charge", "Revenue: Revenue by Version"]);
     // The price build-up and the price path are the page's own charts, so Forecast and Difference work.
     for (const id of ["preset:priceBuildUp", "preset:priceSmoothing"]) {
       const c = page.find((x) => x.id === id) as SpecChart;
@@ -127,7 +133,7 @@ describe("Prices on the chart page", () => {
 
 describe("tab pages", () => {
   it("every tab but Options opens on the chart page; Options keeps its story (covers UI-PAGE-001, UI-PAGE-004)", () => {
-    expect((["traffic", "opex", "capex", "assets", "allocation", "revenue", "prices", "options"] as const).filter(hasPage)).toEqual(["traffic", "opex", "capex", "assets", "allocation", "revenue", "prices"]);
+    expect((["traffic", "opex", "capex", "assets", "allocation", "pricing", "revenue", "prices", "options"] as const).filter(hasPage)).toEqual(["traffic", "opex", "capex", "assets", "allocation", "pricing", "revenue", "prices"]);
   });
 });
 
@@ -135,14 +141,14 @@ describe("Capex on the chart page", () => {
   it("lists its steps, then the capital plan by plan and by asset class with drill-down and compare (covers UI-PAGE-005)", () => {
     expect(hasPage("capex")).toBe(true);
     const list = names("capex");
-    expect(list.slice(0, 7)).toEqual(["Investment", "Big projects", "Against traffic", "Since last plan", "WIP return", "Price effect", "What if"].map((n) => `Selected charts: ${n}`));
-    expect(list.slice(7)).toEqual(["Amount: Amount by Plan", "Amount: Amount by Class group", "Amount: Amount by Version"]);
+    expect(list.slice(0, 6)).toEqual(["Investment", "Big projects", "Against traffic", "Since last plan", "Price effect", "What if"].map((n) => `Selected charts: ${n}`));
+    expect(list.slice(6)).toEqual(["Amount: Amount by Plan", "Amount: Amount by Class group", "Amount: Amount by Version"]);
     const plan = pageCharts("capex", results).find((c) => c.id === "Amount|Plan") as SpecChart;
     expect(plan.start.kind === "generated" && plan.start.spec.drill).toEqual({ hierarchy: "Capital plan", path: [] });
     const { diff } = compared(plan, { version: "Board", baseline: "Base" });
     expect(diff.difference).toEqual({ version: "Board", baseline: "Base" });
     const own = pageCharts("capex", results).filter((c) => c.kind === "step" && c.ownCompare).map((c) => c.name);
-    expect(own).toEqual(["Since last plan", "WIP return", "What if"]);
+    expect(own).toEqual(["Since last plan", "What if"]);
     expect(renderPage("capex", 1, results)).toContain('aria-current="true">Investment</button>');
   });
 });

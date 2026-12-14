@@ -34,10 +34,10 @@ describe("reasons beside the charts they affect (covers UI-REASON-002)", () => {
     const kinds = (topic: string, short: string) => stepReasonKinds(topic, TOPICS.find((t) => t.id === topic)!.steps.find((s) => s.short === short)!.chart);
     for (const s of TOPICS.find((t) => t.id === "allocation")!.steps) expect(stepReasonKinds("allocation", s.chart)).toEqual(["allocation"]);
     expect(kinds("opex", "Total Opex")).toEqual(["opex"]);
-    expect(kinds("revenue", "WACC")).toEqual(["wacc"]);
-    expect(kinds("revenue", "WACC calculator")).toEqual(["wacc"]);
-    expect(kinds("prices", "Tilt")).toEqual(["tilt"]);
-    expect(kinds("prices", "Price rises")).toEqual(["tilt"]);
+    expect(kinds("pricing", "WACC")).toEqual(["wacc"]);
+    expect(kinds("pricing", "WACC calculator")).toEqual(["wacc"]);
+    expect(kinds("pricing", "Tilt")).toEqual(["tilt"]);
+    expect(kinds("pricing", "Price rises")).toEqual(["tilt"]);
     expect(kinds("capex", "Investment")).toEqual([]);
   });
   it("shows only the settings that have a reason", () => {

@@ -144,7 +144,7 @@ describe("notional interest in tax", () => {
 
 describe("the WACC calculator step", () => {
   it("sits before the WACC decision, finds the periods and starts from the Commission's or the version's own inputs (covers UI-WACC-001)", () => {
-    const steps = topic("revenue").steps.map((s) => s.short);
+    const steps = topic("pricing").steps.map((s) => s.short);
     expect(steps.indexOf("WACC calculator")).toBe(steps.indexOf("WACC") - 1);
     const periods: Table = { name: "periods", columns: [], rows: [{ FY: "FY2027", Period: null }, { FY: "FY2028", Period: "P1" }, { FY: "FY2029", Period: "P1" }, { FY: "FY2030", Period: "P2" }] };
     expect(pricingPeriods(periods)).toEqual([{ name: "P1", fys: [2028, 2029] }, { name: "P2", fys: [2030] }]);

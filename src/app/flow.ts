@@ -70,7 +70,7 @@ export const FLOW_BOXES: readonly FlowBox[] = [
     detail: "Regulated revenue that is not one of the priced charges. It is netted off, so the charges need to recover less." },
   { id: "allocators", stage: "inputs", row: 5, label: "Allocation rules", sub: "Who uses what", input: true, nodes: ["input:allocators"], opens: { topic: "allocation", step: 2 },
     detail: "How each cost pool's costs and assets are shared between end points: the priced charges, and the airport's own unpriced activities." },
-  { id: "rates", stage: "inputs", row: 6, label: "Rates", sub: "WACC, CPI, tax", input: true, nodes: ["input:parameters", "cpi_index"], opens: { topic: "revenue", step: 2 },
+  { id: "rates", stage: "inputs", row: 6, label: "Rates", sub: "WACC, CPI, tax", input: true, nodes: ["input:parameters", "cpi_index"], opens: { topic: "pricing", step: 2 },
     detail: "The allowed return (WACC), inflation, the tax rate and the other rates the chain uses, by version and year." },
 
   // Volumes and the asset base.
@@ -88,7 +88,7 @@ export const FLOW_BOXES: readonly FlowBox[] = [
     detail: "The priced share of operating costs, recovered year by year." },
   { id: "bb_depreciation", stage: "blocks", row: 2.5, label: "Depreciation", sub: "Less revaluation", nodes: ["building_blocks"], column: "Depreciation", opens: { topic: "assets", step: 2 },
     detail: "The return of capital: the asset base's depreciation for the year, less its revaluation gain so inflation is not paid for twice." },
-  { id: "bb_return", stage: "blocks", row: 3.5, label: "Return on capital", sub: "WACC × asset base", nodes: ["building_blocks"], column: "Return on capital", opens: { topic: "revenue", step: 2 },
+  { id: "bb_return", stage: "blocks", row: 3.5, label: "Return on capital", sub: "WACC × asset base", nodes: ["building_blocks"], column: "Return on capital", opens: { topic: "pricing", step: 2 },
     detail: "The return on capital: the allowed return (WACC) times the opening value of the priced asset base." },
   { id: "bb_tax", stage: "blocks", row: 4.5, label: "Tax", sub: "On the return earned", nodes: ["building_blocks"], column: "Tax", opens: { topic: "revenue", step: 1 },
     detail: "The tax the airport pays on the return, after tax depreciation and any tax losses carried forward." },
@@ -106,7 +106,7 @@ export const FLOW_BOXES: readonly FlowBox[] = [
     detail: "All aeronautical revenue divided by passengers: the simplest way to see what airlines pay." },
   { id: "build_up", stage: "results", row: 3, label: "What's in the price", sub: "Price by block", nodes: ["price_build_up"], opens: { topic: "prices", step: 3 },
     detail: "Each price split into the building blocks it pays for: how much is opex, depreciation, return and tax." },
-  { id: "checks", stage: "results", row: 4, label: "Checks", sub: "Return and ComCom", nodes: ["confirmation", "comcom_checks", "horizon_checks", "residual_rab"], opens: { topic: "prices", step: 7 },
+  { id: "checks", stage: "results", row: 4, label: "Checks", sub: "Return and ComCom", nodes: ["confirmation", "comcom_checks", "horizon_checks", "residual_rab"], opens: { topic: "prices", step: 5 },
     detail: "Proof that the prices earn exactly the allowed return over each period, how the model's treatments line up with ComCom's disclosure checks, and warnings where the forecast horizon falls short." },
 
   { id: "options", stage: "results", row: 5, label: "Options compared", sub: "Versions side by side", nodes: ["comparison"], opens: { topic: "options", step: 2 },

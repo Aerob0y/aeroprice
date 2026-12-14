@@ -68,9 +68,9 @@ describe.each(["ridgeway", "portcalder"])("assumptions page on %s", (id) => {
 });
 
 describe("assumptions step", () => {
-  it("sits just after Return allowed and links each card to the step charting it (covers UI-ASSUME-001)", () => {
+  it("sits just after Revenue needed and links each card to the step charting it (covers UI-ASSUME-001)", () => {
     const steps = topic("revenue").steps.map((s) => s.short);
-    expect(steps.indexOf("Assumptions")).toBe(steps.indexOf("Return allowed") + 1);
+    expect(steps.indexOf("Assumptions")).toBe(steps.indexOf("Revenue needed") + 1);
     const names = Object.values(ASSUMPTION_LINKS).map((c) => {
       const at = stepOf(c)!;
       return topic(at.topic).steps[at.step - 1]!.short;

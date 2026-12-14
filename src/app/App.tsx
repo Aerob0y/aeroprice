@@ -27,7 +27,7 @@ import { OverviewPage, SavedViewPanel, StoryPage, type StoryContext } from "./co
 import { Menu } from "./components/Menu.js";
 import { versionedDatasets } from "../graphing/bridge.js";
 import { BUNDLED_AIRPORTS, bundledAppState, bundledResults, southlakeAppState, southlakeCsvUrls, templateXlsxUrl } from "./southlake.js";
-import { exploreDatasets, groupOf, isDecision, parseStoryTab, storyTab, TAB_GROUPS, topic, topicOf, TOPICS, upgradeTab, type StoryStep, type TopicId } from "./story.js";
+import { exploreDatasets, groupOf, isDecision, parseStoryTab, storyTab, topic, topicOf, TOPICS, upgradeTab, type StoryStep, type TopicId } from "./story.js";
 import { dataMenuItems, showsDataMenu, LANDING_EXAMPLES, ABOUT_STEPS, ABOUT_PRINCIPLES, landingOffer, openingTab, opensOnLanding, statusLine, type FileAction } from "./fileMenu.js";
 import type { BundledAirport } from "./southlake.js";
 import { useEngine } from "./useEngine.js";
@@ -107,7 +107,7 @@ export function App() {
   const show = chrome(presenting);
   const present = (on: boolean) => {
     setPresenting(on);
-    if (on && (tab === "data" || tab === "settings" || tab === "audit" || tab.startsWith("ds:"))) setTab("overview");
+    if (on && (tab === "data" || tab === "settings" || tab === "audit" || tab.startsWith("ds:"))) setTab(openingTab("open"));
   };
   useEffect(() => {
     if (!presenting) return;
@@ -240,23 +240,23 @@ export function App() {
       {/* One bar on top (UI-HEAD-001): name, Data menu, every section, Undo. The model's name and status sit at the bottom. */}
       <header className="topbar">
         {presenting
-          ? <button className="brand brand-airport" title="Overview" onClick={() => open("overview")}>{state.branding?.logo && <img src={state.branding.logo} alt="" />}{presentedName(state.branding, state.name)}</button>
+          ? <button className="brand brand-airport" title="How it works" onClick={() => open(openingTab("open"))}>{state.branding?.logo && <img src={state.branding.logo} alt="" />}{presentedName(state.branding, state.name)}</button>
           : <button className="brand" title="Home" onClick={() => setTab("start")}>aeroprice</button>}
         {show.dataMenu && showsDataMenu(tab === "start" || tab === "about" || !loaded) && <DataMenu loaded={loaded} readOnly={!!readOnly} active={tab === "data" || tab === "settings" || tab === "audit"} onAction={fileAction} />}
         {loaded && <nav className="tabs" aria-label="Sections" ref={tabsRef}>
-          <TabButton tab="overview" cur={tab} set={open}>Overview</TabButton>
+          {/* Overview is parked for now (UI-NAV-001): its page still opens from an address, but has no tab. */}
           <TabButton tab="flow" cur={tab} set={open}>How it works</TabButton>
-          {/* The story tabs sit under Inputs and Outputs drop-downs (UI-NAV-001); Options keeps its own tab. */}
-          {TAB_GROUPS.map((g) => {
+          {/* The story tabs in chain order (UI-NAV-001): the inputs under one drop-down, Pricing, the outputs under another, Options. */}
+          {TOPICS.map((t) => {
+            const g = groupOf(t.id);
+            if (!g) return <button key={t.id} className={currentTopic === t.id ? "tab active" : "tab"} onClick={() => openTopic(t.id)}>{t.name}</button>;
+            if (g.topics[0] !== t.id) return null;
             const here = g.topics.find((id) => id === currentTopic);
             return (
               <Menu key={g.id} className="tab-group" fixed active={!!here} title={g.name} label={here ? <>{g.name}: <b>{topic(here).name}</b></> : g.name}
                 choices={g.topics.map((id) => ({ key: id, label: topic(id).name, on: currentTopic === id, pick: () => openTopic(id) }))} />
             );
           })}
-          {TOPICS.filter((t) => !groupOf(t.id)).map((t) => (
-            <button key={t.id} className={currentTopic === t.id ? "tab active" : "tab"} onClick={() => openTopic(t.id)}>{t.name}</button>
-          ))}
           <TabButton tab="keycharts" cur={tab} set={open}>Key charts ({state.charts.filter((c) => !isSection(c)).length})</TabButton>
           <TabButton tab="whatif" cur={tab} set={open}>What-if</TabButton>
         </nav>}
@@ -328,7 +328,7 @@ export function App() {
             const opened = AppState.parse(payload.model);
             setDialog(null);
             // The question log goes in only when the airport sent it with the file (UI-SHARE-006).
-            load({ ...opened, log: [], signingKey: undefined, ...(payload.questions?.length ? { questions: payload.questions } : {}) }, "overview", `Read-only reviewer file from ${payload.airport} (${payload.versions.join(", ")}), signed with key id ${keyId.slice(0, 16)}…`);
+            load({ ...opened, log: [], signingKey: undefined, ...(payload.questions?.length ? { questions: payload.questions } : {}) }, openingTab("open"), `Read-only reviewer file from ${payload.airport} (${payload.versions.join(", ")}), signed with key id ${keyId.slice(0, 16)}…`);
             setReadOnly({ from: payload.airport, keyId });
           } catch {
             setError("This reviewer file's model could not be read.");

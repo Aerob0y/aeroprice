@@ -26,7 +26,7 @@ export function defaultVersionPick(versions: Table | undefined, shown: string[])
   return { version, baseline: previous && previous !== version ? previous : null };
 }
 
-export type TopicId = "traffic" | "opex" | "capex" | "assets" | "allocation" | "revenue" | "prices" | "options";
+export type TopicId = "traffic" | "opex" | "capex" | "assets" | "allocation" | "pricing" | "revenue" | "prices" | "options";
 
 /** A ready-made view from `components/Views.tsx`, drawn by name. */
 export type ViewName =
@@ -64,7 +64,8 @@ export type ViewName =
   | "comcomChecks"
   | "disclosure"
   | "waccCalculator"
-  | "assumptions";
+  | "assumptions"
+  | "pricingPeriods";
 
 /** A free chart builder (Explorer) chart, set up from a dataset's default chart. */
 export type PresetName = "passengersByMarket" | "forecastsCompared" | "movementsByAircraft" | "chargeVolumes" | "priceBuildUp" | "priceSmoothing";
@@ -112,7 +113,7 @@ export function groupOf(id: TopicId): (typeof TAB_GROUPS)[number] | null {
   return TAB_GROUPS.find((g) => g.topics.includes(id)) ?? null;
 }
 
-/** The eight story tabs in the order the money flows: what the airport plans and spends, to what airlines pay. */
+/** The nine story tabs in the order the money flows: what the airport plans and spends, to what airlines pay. */
 export const TOPICS: readonly Topic[] = [
   {
     id: "traffic",
@@ -147,7 +148,6 @@ export const TOPICS: readonly Topic[] = [
       { short: "Big projects", question: "What are the big projects?", chart: view("capexByProject") },
       { short: "Against traffic", question: "Is investment keeping pace with traffic?", chart: view("capexPax") },
       { short: "Since last plan", question: "What moved since the compared-with version?", chart: view("capexMoved") },
-      { short: "WIP return", question: "Should work in progress earn a return before it is commissioned?", chart: decision("wipReturn") },
       { short: "Price effect", question: "How much does each project add to the price?", chart: view("capexEffect") },
       { short: "What if", question: "What if a project moved, grew, shrank or was dropped?", chart: view("capexWhatIf") },
     ],
@@ -159,7 +159,6 @@ export const TOPICS: readonly Topic[] = [
     steps: [
       { short: "By class", question: "What does the airport own, and how does it grow?", chart: view("assetClasses") },
       { short: "Roll-forward", question: "How do assets today and capex become the new asset base?", chart: view("assetRoll") },
-      { short: "Revaluation", question: "Should the asset base be revalued each year?", chart: decision("revaluation") },
     ],
   },
   {
@@ -175,15 +174,28 @@ export const TOPICS: readonly Topic[] = [
     ],
   },
   {
-    id: "revenue",
-    name: "Revenue",
-    datasets: ["building_blocks", "cash_figures", "input:other_revenue", "input:parameters", "cpi_index"],
+    // The levers (UI-NAV-002): the settings the airport chooses, gathered between the inputs and the results.
+    id: "pricing",
+    name: "Pricing",
+    datasets: ["periods", "input:parameters"],
     steps: [
-      { short: "Revenue needed", question: "How much revenue does the airport need each year?", chart: view("requiredRevenue") },
+      { short: "Pricing periods", question: "What are the pricing periods?", chart: view("pricingPeriods") },
       { short: "Return allowed", question: "What return is allowed, and what are the other rates?", chart: view("parameters") },
-      { short: "Assumptions", question: "What are the key assumptions an airline should check first?", chart: view("assumptions") },
       { short: "WACC calculator", question: "What WACC do today's interest rates give?", chart: view("waccCalculator") },
       { short: "WACC", question: "What return should be allowed?", chart: decision("wacc") },
+      { short: "WIP return", question: "Should work in progress earn a return before it is commissioned?", chart: decision("wipReturn") },
+      { short: "Revaluation", question: "Should the asset base be revalued each year?", chart: decision("revaluation") },
+      { short: "Price rises", question: "How much should prices rise each year?", chart: decision("priceRise") },
+      { short: "Tilt", question: "Should prices be tilted, and how?", chart: decision("tilt") },
+    ],
+  },
+  {
+    id: "revenue",
+    name: "Revenue",
+    datasets: ["building_blocks", "cash_figures", "input:other_revenue", "cpi_index"],
+    steps: [
+      { short: "Revenue needed", question: "How much revenue does the airport need each year?", chart: view("requiredRevenue") },
+      { short: "Assumptions", question: "What are the key assumptions an airline should check first?", chart: view("assumptions") },
       { short: "Revenue billed", question: "What will the charges bill each year?", chart: view("revenueBilled") },
       { short: "Cash figures", question: "What cash figures does the funding model need?", chart: view("cashFigures") },
     ],
@@ -191,14 +203,12 @@ export const TOPICS: readonly Topic[] = [
   {
     id: "prices",
     name: "Prices",
-    datasets: ["periods", "prices", "published_charges", "price_build_up", "average_price", "period_steps", "price_path", "horizon_checks", "confirmation", "comcom_checks", "comcom_s18", "comcom_s19", "comcom_s20"],
+    datasets: ["prices", "published_charges", "price_build_up", "average_price", "period_steps", "price_path", "horizon_checks", "confirmation", "comcom_checks", "comcom_s18", "comcom_s19", "comcom_s20"],
     steps: [
       { short: "Each charge", question: "What will each charge be?", chart: view("pricePath") },
       { short: "Per passenger", question: "What is that per passenger?", chart: view("averagePrice") },
       { short: "What's in it", question: "What's in the price?", chart: preset("priceBuildUp") },
       { short: "Smoothing", question: "How are prices smoothed between periods?", chart: preset("priceSmoothing") },
-      { short: "Price rises", question: "How much should prices rise each year?", chart: decision("priceRise") },
-      { short: "Tilt", question: "Should prices be tilted, and how?", chart: decision("tilt") },
       { short: "Checks", question: "Do the prices pass ComCom's checks?", chart: view("comcomChecks") },
       { short: "Disclosure", question: "What would the ComCom disclosure schedules show?", chart: view("disclosure") },
     ],

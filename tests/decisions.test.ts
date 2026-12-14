@@ -87,14 +87,14 @@ describe("decision steps", () => {
     expect(decisionChartData("averagePriceReal", results, versions)!.series).toHaveLength(2);
   });
 
-  it("badges decision steps on Capex, Asset base, Revenue and Prices (covers UI-STORY-009)", () => {
+  it("badges decision steps, all on the Pricing tab (covers UI-STORY-009)", () => {
     const found: Record<string, DecisionId[]> = {};
     for (const t of TOPICS) {
       const ds = t.steps.filter(isDecision).map((s) => (s.chart.kind === "decision" ? s.chart.decision : ("" as DecisionId)));
       if (ds.length) found[t.id] = ds;
     }
-    expect(found).toEqual({ capex: ["wipReturn"], assets: ["revaluation"], revenue: ["wacc"], prices: ["priceRise", "tilt"] });
-    expect(TOPICS.find((t) => t.id === "prices")!.steps.find((s) => s.short === "Price rises")!.question).toBe("How much should prices rise each year?");
+    expect(found).toEqual({ pricing: ["wacc", "wipReturn", "revaluation", "priceRise", "tilt"] });
+    expect(TOPICS.find((t) => t.id === "pricing")!.steps.find((s) => s.short === "Price rises")!.question).toBe("How much should prices rise each year?");
   });
 
   it("re-prices a version with only one switch changed (covers CALC-SWITCH-001)", () => {
