@@ -27,7 +27,8 @@ import { IsolatePanel } from "./components/Isolate.js";
 import { assetNamesOf, emptyIsolate, fullName, isolateNote, isolateMix, isolateSections, mergeIsolated, type IsolateDraft } from "./isolate.js";
 import { hasPage, type OtherTab } from "./chartPage.js";
 import { settingFieldId } from "./checks.js";
-import { OverviewPage, SavedViewPanel, StoryPage, type StoryContext } from "./components/Story.js";
+import { SavedViewPanel, StoryPage, type StoryContext } from "./components/Story.js";
+import { OverviewPage } from "./components/Overview.js";
 import { Menu } from "./components/Menu.js";
 import { versionedDatasets } from "../graphing/bridge.js";
 import { BUNDLED_AIRPORTS, bundledAppState, bundledResults, southlakeAppState, southlakeCsvUrls, templateXlsxUrl } from "./southlake.js";
@@ -344,7 +345,8 @@ export function App() {
           : <button className="brand" title="Home" onClick={() => setTab("start")}>aeroprice</button>}
         {show.dataMenu && showsDataMenu(tab === "start" || tab === "about" || !loaded) && <DataMenu loaded={loaded} readOnly={!!readOnly} active={tab === "data" || tab === "versions" || tab === "settings" || tab === "audit"} onAction={fileAction} />}
         {loaded && <nav className="tabs" aria-label="Sections" ref={tabsRef}>
-          {/* Overview is parked for now (UI-NAV-001): its page still opens from an address, but has no tab. */}
+          {/* Overview is the first tab (UI-OVER-001): one screen of headline figures. */}
+          <TabButton tab="overview" cur={tab} set={open}>Overview</TabButton>
           {/* The story tabs in chain order (UI-NAV-001): the inputs under one drop-down, Pricing, the outputs under another, Options. */}
           {TOPICS.map((t) => {
             const g = groupOf(t.id);
@@ -380,7 +382,7 @@ export function App() {
         {tab === "about" && <About onAction={fileAction} onHome={() => setTab("start")} />}
         {tab === "data" && !readOnly && <DataTab state={state} status={status} apply={apply} selected={selected} onSelect={setSelected} results={results} />}
         {tab === "flow" && <HowItWorks results={results} version={pick.version} setVersion={(v) => setPick({ version: v, baseline: pick.baseline })} go={(t) => open(t as Tab)} title={nodeTitle} />}
-        {tab === "overview" && <OverviewPage ctx={ctx} go={(t) => open(t as Tab)} bar={bar} />}
+        {tab === "overview" && <OverviewPage results={results} pick={pick} warnings={result ? warningList(result.report.warnings, nodeTitle).map((w) => w.text) : []} yearEndMonth={yearEndMonth ?? 6} bar={bar} go={(t) => open(t as Tab)} />}
         {/* Tabs with a chart page open on it, at the step's chart (UI-LAB-001); the others keep the guided story. */}
         {story && hasPage(story.topic) && <ChartPage key={story.topic} topic={story.topic} step={story.step} ctx={isoResults ? { ...ctx, results: isoResults, pick: isolate.full ? { version: pick.version, baseline: fullName(pick.version) } : pick } : ctx} bar={bar} madeOf={madeOfPanel} isolate={isolatePanel} note={isoResults ? `${pick.version} isolated: ${isolateNote(isolateParts, isolate)}${isolate.full ? `. Compare shows ${fullName(pick.version)}.` : "."}` : null} versionLabel={isoResults ? (v) => (v === pick.version ? `${versionLabel(v)} isolated` : versionLabel(v)) : versionLabel} setPick={setPick} keyCharts={{ list: state.charts, apply, editable: !readOnly && !presenting }} datasets={show.explore ? datasets[story.topic] : []} go={(t) => open(t as Tab)} otherTab={otherTab} setOtherTab={setOtherTab} />}
         {story && !hasPage(story.topic) && <StoryPage key={tab} topic={story.topic} step={story.step} ctx={ctx} go={(t) => open(t as Tab)} nav={stepRow(story.topic, "guided")} />}

@@ -283,7 +283,7 @@ export const TOPICS: readonly Topic[] = [
   },
 ];
 
-/** Overview (UI-STORY-004): one chart per stage, answer first (the price), then the chain behind it. */
+/** The story steps Overview links to under "Charts behind these" (UI-STORY-004): price first, then the chain behind it. */
 export const OVERVIEW: readonly { question: string; topic: TopicId; step: number }[] = [
   { question: "What will airlines pay?", topic: "prices", step: 2 },
   { question: "What's in the price?", topic: "prices", step: 3 },

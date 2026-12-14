@@ -90,7 +90,7 @@ describe("glossary", () => {
     // Where it is used: story and Overview questions, view notes.
     const story = readFileSync("src/app/components/Story.tsx", "utf8");
     expect(story).toContain("<Glossed text={s.question} />");
-    expect(story).toContain("<Glossed text={o.question} />");
+    expect(readFileSync("src/app/components/Overview.tsx", "utf8")).toContain("<Glossed text={o.question} />");
     expect(readFileSync("src/app/components/Views.tsx", "utf8")).toContain("<Glossed text={props.note} />");
   });
 
