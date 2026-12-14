@@ -1,12 +1,15 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.js";
+import { GlossaryTip } from "./components/Glossary.js";
 import "./styles.css";
 
 const render = () =>
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <App />
+      {/* One pop-up for every glossary term on the page (UI-GLOSS-004). */}
+      <GlossaryTip />
     </StrictMode>,
   );
 
