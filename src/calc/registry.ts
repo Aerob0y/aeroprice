@@ -10,6 +10,8 @@ import { REVALUATIONS } from "./revaluations.js";
 import { PROJECTS } from "./projects.js";
 import { projectImpactsNode } from "./nodes/projectImpacts.js";
 import { DISPOSALS } from "./disposals.js";
+import { WASHUPS } from "./washups.js";
+import { makeWashupsNode, washupPaymentsNode } from "./nodes/washups.js";
 import { averagePriceNode } from "./nodes/averagePrice.js";
 import { buildingBlocks } from "./nodes/buildingBlocks.js";
 import { cashFiguresNode } from "./nodes/cashFigures.js";
@@ -134,6 +136,8 @@ export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[
       // What each capex project adds to the revenue requirement and the price per passenger (CALC-PROJ-004).
       if (has(datasets.capex, "Project") && withTraffic) nodes.push(projectImpactsNode(projects, forecast));
       if (has(datasets.versions, "Version", "Parent")) nodes.push(comparisonNode, makeWashupNode(past, otherRevenue, interest, escalators, revaluations, disposals), makeVolumeWashupNode(past));
+      // Wash-ups from the washups file, side by side, and their payments (CALC-WASHUPS-001).
+      if (has(datasets.versions, "Version", "Parent") && has(datasets[WASHUPS], "Wash-up", "Input")) nodes.push(makeWashupsNode(past, otherRevenue, interest, escalators, revaluations, disposals), washupPaymentsNode);
     }
   }
   return nodes;

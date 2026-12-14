@@ -442,6 +442,12 @@ describe("chart polish", () => {
   it("leaves series with no values out of the legend (covers GRA-024)", () => {
     const legend = chartOption(blocks, "stacked", "t", undefined, false).legend as { data: string[] };
     expect(legend.data).toEqual(["Opex", "Other revenue", "Revenue requirement"]);
+    // A line at zero all along (e.g. a cost of debt of 0) is not drawn, so it never shows unlabelled.
+    const rates: ChartData = { categories: ["FY2027", "FY2028"], seriesColumn: "Parameter", unit: "rate", series: [{ name: "WACC", values: ["0.074", "0.074"] }, { name: "Cost of debt", values: ["0", "0"] }] };
+    const lines = chartOption(rates, "line", "t", undefined, false);
+    expect((lines.legend as { data: string[] }).data).toEqual(["WACC"]);
+    expect(lines.series.find((x) => x.name === "Cost of debt")!.data).toEqual([null, null]);
+    expect(lines.series.find((x) => x.name === "WACC")!.data).toEqual([0.074, 0.074]);
   });
 
   it("totals only the bars still drawn, above the positive part, and none for shares (covers GRA-012)", () => {

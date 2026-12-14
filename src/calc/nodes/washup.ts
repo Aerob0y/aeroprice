@@ -38,7 +38,7 @@ import type { Table } from "../../contracts/table.js";
 import { Decimal } from "../decimal.js";
 import { parameterLookup } from "../parameters.js";
 import { intSetting, stringSetting } from "../settings.js";
-import { choiceSetting, parseTrigger, triggered } from "../washupTerms.js";
+import { choiceSetting, parseTrigger, triggered, type Trigger } from "../washupTerms.js";
 import { financialYearOf, fyLabel } from "../time.js";
 import { addAssetTotals, ALLOCATION, allocatedId, ASSET_TOTALS, assetTotalsNode } from "./allocation.js";
 import { ESCALATORS_DATASET, REVALUATION_ESCALATOR } from "../escalators.js";
@@ -78,6 +78,8 @@ export interface ProjectMove {
   /** What is washed up for a project with status "Washed up": its timing, its amount, or both. */
   washed: "Timing" | "Amount" | "Timing and amount" | null;
   status: "Washed up" | "Excluded group" | "Below threshold" | "Move too small" | "Change too small";
+  /** By envelope (CALC-WASHUPS-004): the envelope's outturn over priced total, which scales the project in place of its own. */
+  scale?: Decimal;
 }
 
 function numberSetting(settings: Readonly<Record<string, SettingValue>>, key: string): Decimal {
@@ -112,32 +114,102 @@ function projectsOf(capex: Table, version: string, yem: number) {
   return main;
 }
 
+/** What decides which projects a capex wash-up covers and whether each qualifies (CALC-WASH-001, 006; CALC-WASHUPS-004). */
+export interface CapexTerms {
+  /** Smallest project washed up: its priced total ($000). */
+  threshold: Decimal;
+  /** Smallest move in its main commissioning year (years). */
+  minimum: number;
+  /** Capex values (Plan, Group, Stream, ...) whose projects are left out, lower case. */
+  excluded: ReadonlySet<string>;
+  /** When given, only projects carrying one of these capex values are covered, lower case. */
+  included: ReadonlySet<string> | null;
+  basis: CapexBasis;
+  /** The amount trigger. */
+  trigger: Trigger;
+  /** null: each project's amount on its own; else the capex column whose values group projects into envelopes ("All": the whole plan). */
+  envelope: string | null;
+}
+
+/** The capex wash-up terms the settings give (CALC-WASH-001, 006). */
+export function capexTermsOf(settings: Readonly<Record<string, SettingValue>>): CapexTerms {
+  return {
+    threshold: numberSetting(settings, "washupThreshold"),
+    minimum: intSetting(settings, "washupMinimumMove"),
+    excluded: new Set(stringSetting(settings, "washupExcludedGroups").split(";").map((g) => g.trim().toLowerCase()).filter((g) => g !== "")),
+    included: null,
+    basis: choiceSetting(settings, "washupCapexBasis", CAPEX_BASES),
+    trigger: parseTrigger(settings, "washupAmountTrigger", "Full"),
+    envelope: null,
+  };
+}
+
 /** Each project whose main commissioning year differs between the priced base and the outturn version, with whether it qualifies. */
 export function projectMoves(capex: Table, priced: string, outturn: string, settings: Readonly<Record<string, SettingValue>>): ProjectMove[] {
-  const yem = intSetting(settings, "yearEndMonth");
-  const threshold = numberSetting(settings, "washupThreshold");
-  const minimum = intSetting(settings, "washupMinimumMove");
-  const excluded = new Set(stringSetting(settings, "washupExcludedGroups").split(";").map((g) => g.trim().toLowerCase()).filter((g) => g !== ""));
-  const basis: CapexBasis = choiceSetting(settings, "washupCapexBasis", CAPEX_BASES);
+  return projectMovesWith(capex, priced, outturn, intSetting(settings, "yearEndMonth"), capexTermsOf(settings));
+}
+
+/** The envelope a project's rows fall in: the value of the envelope column, or "All" for the whole plan. */
+function envelopeOf(capex: Table, version: string, column: string): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const r of capex.rows) {
+    if (String(r.Version) !== version) continue;
+    const project = String(r.Project);
+    if (!out.has(project)) out.set(project, column === "All" ? "All" : String(r[column] ?? ""));
+  }
+  return out;
+}
+
+/** projectMoves with explicit terms (CALC-WASHUPS-004): a covered set of projects and amounts by project or by envelope. */
+export function projectMovesWith(capex: Table, priced: string, outturn: string, yem: number, terms: CapexTerms): ProjectMove[] {
+  const { threshold, minimum, excluded, included, basis, trigger, envelope } = terms;
+  if (envelope !== null && envelope !== "All" && !capex.columns.some((c) => c.name === envelope)) throw new Error(`capex has no column ${envelope} to compare by`);
   const timing = basis !== "Amount";
   const amounts = basis !== "Timing";
-  const trigger = parseTrigger(settings, "washupAmountTrigger", "Full");
   const base = projectsOf(capex, priced, yem);
   const now = projectsOf(capex, outturn, yem);
+  const covered = (texts: ReadonlySet<string>) => included === null || [...texts].some((t) => included.has(t));
+  // By envelope: each envelope's priced and outturn totals over the covered projects; every project in an envelope
+  // that sets off the trigger is scaled by the envelope's outturn over priced total.
+  const envelopeScale = new Map<string, { changed: boolean; met: boolean; scale: Decimal }>();
+  const baseEnvelope = envelope === null ? null : envelopeOf(capex, priced, envelope);
+  if (envelope !== null) {
+    const nowEnvelope = envelopeOf(capex, outturn, envelope);
+    const totals = new Map<string, { b: Decimal; o: Decimal }>();
+    for (const [project, b] of base) {
+      if (!covered(b.texts) || [...b.texts].some((t) => excluded.has(t))) continue;
+      const e = baseEnvelope!.get(project)!;
+      const t = totals.get(e) ?? { b: ZERO, o: ZERO };
+      totals.set(e, { ...t, b: t.b.plus(b.amount) });
+    }
+    for (const [project, o] of now) {
+      if (!covered(o.texts) || [...o.texts].some((t) => excluded.has(t))) continue;
+      const e = nowEnvelope.get(project)!;
+      const t = totals.get(e);
+      if (t) totals.set(e, { ...t, o: t.o.plus(o.amount) });
+    }
+    for (const [e, t] of totals) {
+      envelopeScale.set(e, { changed: !t.o.equals(t.b), met: !t.b.lt(threshold) && triggered(trigger, t.b, t.o), scale: t.b.isZero() ? ONE : t.o.dividedBy(t.b) });
+    }
+  }
   const moves: ProjectMove[] = [];
   for (const project of [...base.keys()].sort()) {
     const b = base.get(project)!;
+    if (!covered(b.texts)) continue;
     const o = now.get(project);
     const move = o ? o.year - b.year : 0;
     const outturnAmount = o ? o.amount : ZERO;
     const moved = timing && o !== undefined && move !== 0;
-    const changed = amounts && !outturnAmount.equals(b.amount);
+    const env = baseEnvelope ? envelopeScale.get(baseEnvelope.get(project)!) : undefined;
+    const changed = amounts && (env ? env.changed : !outturnAmount.equals(b.amount));
     if (!moved && !changed) continue; // nothing this basis washes up (timing alone needs the project in both plans)
-    const timingQ = moved && Math.abs(move) >= minimum;
-    const amountQ = changed && triggered(trigger, b.amount, outturnAmount);
-    const status = [...b.texts].some((t) => excluded.has(t)) ? "Excluded group" : b.amount.lt(threshold) ? "Below threshold" : timingQ || amountQ ? "Washed up" : moved && !changed ? "Move too small" : "Change too small";
+    // The size test is the project's own, but for an amount compared by envelope, where it is the envelope's (above).
+    const small = b.amount.lt(threshold);
+    const timingQ = moved && Math.abs(move) >= minimum && !small;
+    const amountQ = changed && (env ? env.met : !small && triggered(trigger, b.amount, outturnAmount));
+    const status = [...b.texts].some((t) => excluded.has(t)) ? "Excluded group" : timingQ || amountQ ? "Washed up" : small ? "Below threshold" : moved && !changed ? "Move too small" : "Change too small";
     const washed = status !== "Washed up" ? null : timingQ && amountQ ? "Timing and amount" : timingQ ? "Timing" : "Amount";
-    moves.push({ project, pricedYear: b.year, outturnYear: o ? o.year : b.year, move, amount: b.amount, outturnAmount, washed, status });
+    moves.push({ project, pricedYear: b.year, outturnYear: o ? o.year : b.year, move, amount: b.amount, outturnAmount, washed, status, ...(env && amountQ ? { scale: env.scale } : {}) });
   }
   return moves;
 }
@@ -151,15 +223,15 @@ function shiftDate(iso: string, years: number): string {
 }
 
 /** How a washed-up project changes in the re-run: whole years to move, and a factor on its base amounts. */
-interface ProjectEdit {
+export interface ProjectEdit {
   move: number;
   scale: Decimal;
 }
 
-function editOf(m: ProjectMove): ProjectEdit {
+export function editOf(m: ProjectMove): ProjectEdit {
   const t = m.washed === "Timing" || m.washed === "Timing and amount";
   const a = m.washed === "Amount" || m.washed === "Timing and amount";
-  return { move: t ? m.move : 0, scale: a && !m.amount.isZero() ? m.outturnAmount.dividedBy(m.amount) : ONE };
+  return { move: t ? m.move : 0, scale: !a ? ONE : m.scale ?? (!m.amount.isZero() ? m.outturnAmount.dividedBy(m.amount) : ONE) };
 }
 
 /** The asset totals of a roll-forward of the given assets and capex, for one version's parameters. */
@@ -182,14 +254,14 @@ function rolledTotals(inputs: NodeInputs, params: Table, assets: Table, capex: T
 }
 
 /** The existing assets' totals for a priced version (its capital plan left out), rolled once for all its re-runs. */
-function existingTotals(inputs: NodeInputs, priced: string): Table {
+export function existingTotals(inputs: NodeInputs, priced: string): Table {
   const { nodes } = inputs;
   const params: Table = { ...nodes[PARAMS]!, rows: nodes[PARAMS]!.rows.filter((r) => String(r.Version) === priced) };
   return rolledTotals(inputs, params, nodes[inputNodeId("assets")]!, { ...nodes[CAPEX]!, rows: [] });
 }
 
 /** The base's revenue by FY and charge, re-run with the given projects moved and scaled. */
-function rerun(inputs: NodeInputs, priced: string, edits: ReadonlyMap<string, ProjectEdit>, pastPrices: boolean, existing: Table): Map<string, Decimal> {
+export function rerun(inputs: NodeInputs, priced: string, edits: ReadonlyMap<string, ProjectEdit>, pastPrices: boolean, existing: Table): Map<string, Decimal> {
   const { datasets, settings, nodes } = inputs;
   // Other revenue is netted off as in the base's building blocks when it is loaded (CALC-BB-002).
   const otherRevenue = nodes[allocatedId("other_revenue")] !== undefined;

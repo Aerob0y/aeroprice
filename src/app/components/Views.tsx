@@ -8,6 +8,7 @@ import { useDemand } from "../demand.js";
 import { WaccCalculator, type UseWacc } from "./WaccCalculator.js";
 import { escalatorIndexData, assetLivesData, disposalSaleData, escalatorRateData, periodRevenueData, waccByYearData } from "../../graphing/indexViews.js";
 import { Glossed } from "./Glossary.js";
+import { washupPaymentData, washupPeriodData, washupPriceData, washupYearData } from "../../graphing/washupViews.js";
 import type * as echarts from "echarts";
 import DecimalBase from "decimal.js";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -1795,6 +1796,12 @@ function PricingPeriods({ results, pick }: { results: Results; pick: VersionPick
 }
 
 /** A story step's ready-made view, by name (UI-STORY-001). */
+/** What the wash-up charts are drawn from (UI-WASHUP-001). */
+const WASHUP_NOTE = (results: Readonly<Record<string, Table>>) =>
+  results.washups
+    ? "Each wash-up in the washups input file, this version against the version it is compared with (what was priced), carried to the start of the next period. Positive is a refund to airlines."
+    : "No washups input file, so this shows the wash-ups in Data > Settings: the capex wash-up (commissioning timing, and amount if set) and the volume wash-up when its trigger is set. A washups file lists wash-ups side by side with more options.";
+
 export function StoryView({ name, results, pick, runMixes, versioned = [], onSaveWhatIf, onUseWacc, yearEndMonth, go, waccScenarios }: { name: ViewName; results: Results; pick: VersionPick; runMixes?: RunMixes | undefined; versioned?: string[]; onSaveWhatIf?: SaveWhatIf | undefined; onUseWacc?: UseWacc | undefined; yearEndMonth?: number | undefined; go?: ((tab: string) => void) | undefined; waccScenarios?: readonly (readonly string[])[] | undefined }) {
   const p = { results, pick };
   switch (name) {
@@ -1845,6 +1852,10 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     case "usefulLifeByPool": { const d = assetLivesData(results.asset_lives, pick.version, "Average useful life", "Pool"); return <ViewCard title={`Average useful life by pool, ${pick.version}`} type="line" unit={d?.unit ?? undefined} data={d} note="Useful lives averaged over each pool's assets still being depreciated, weighted by their gross value in service." />; }
     case "remainingLifeByClass": { const d = assetLivesData(results.asset_lives, pick.version, "Average remaining life", "Class group"); return <ViewCard title={`Average remaining life by class group, ${pick.version}`} type="line" unit={d?.unit ?? undefined} data={d} note="Years of depreciation left at the start of each year, averaged over the assets still being depreciated and weighted by their gross value in service." />; }
     case "remainingLifeByPool": { const d = assetLivesData(results.asset_lives, pick.version, "Average remaining life", "Pool"); return <ViewCard title={`Average remaining life by pool, ${pick.version}`} type="line" unit={d?.unit ?? undefined} data={d} note="Years of depreciation left at the start of each year in each pool, weighted by gross value in service." />; }
+    case "washupsByPeriod": return <ViewCard title={`Wash-ups carried to the next period, ${pick.version}`} type="stacked" x="Period" unit="$000" data={washupPeriodData(results, pick.version)} note={WASHUP_NOTE(results)} />;
+    case "washupsByYear": return <ViewCard title={`Wash-ups by year earned, ${pick.version}`} type="stacked" unit="$000" data={washupYearData(results, pick.version)} note="Each year's revenue collected beyond (or short of) what was priced, after the wash-up's trigger, share, direction and limits, before carrying to the next period. Positive is a refund to airlines." />;
+    case "washupPayments": return <ViewCard title={`Wash-up payments by year paid, ${pick.version}`} type="stacked" unit="$000" data={washupPaymentData(results, pick.version)} note="When each wash-up is paid: at the start of the next period, spread over it, or the year after each year, as the washups file's Paid says. Positive is a refund to airlines." />;
+    case "washupPrices": return <ViewCard title={`Price change from wash-up payments, ${pick.version}`} type="line" unit="$ per unit of basis" data={washupPriceData(results, pick.version)} note={results.washup_payments ? "Every wash-up's payment in a year over that year's volume, for each charge: a refund lowers the price. Years past the traffic forecast have no volume and are left out." : "Needs a washups input file: it gives each wash-up's payment timing."} />;
     case "disposalsByClass": { const d = assetLivesData(results.asset_lives, pick.version, "Disposals", "Class group"); return <ViewCard title={`Disposals by class group, ${pick.version}`} type="stacked" unit={d?.unit ?? undefined} data={d} note="The value assets leave the asset base at when sold, scrapped or demolished: their opening value less that year's depreciation, not revalued that year. A disposals input file names what leaves, when, how much of it and for what; the asset register's Disposal date takes all of an asset." />; }
     case "disposalGain": { const d = disposalSaleData(results.asset_lives, pick.version); return <ViewCard title={`Disposals, sale proceeds and gain or loss, ${pick.version}`} type="bar" unit={d?.unit ?? undefined} data={d} note="Each year with a disposal: the value it left the asset base at, what it sold for, and the difference. A gain or loss is only counted on a sale to another party, not to a related party or another regulated supplier, and not where the disposals file gives no proceeds. Proceeds do not change prices: the asset base falls by the value disposed of." />; }
     case "assumptions": return <Assumptions {...p} go={go} />;
