@@ -9,7 +9,9 @@ import { escalatorLookup } from "../src/calc/escalators.js";
 import { parameterLookup } from "../src/calc/parameters.js";
 import { inputNodeId } from "../src/calc/nodes/inputs.js";
 import { PROJECT_IMPACTS } from "../src/calc/nodes/projectImpacts.js";
-import { applyProjects, projectClassName, projectOpex, PROJECTS, readProjects } from "../src/calc/projects.js";
+import { applyProjects, projectClassName, projectOpex, PROJECTS, readProjects, withProjectTables } from "../src/calc/projects.js";
+import { createEngineHost, type MixesMessage, type WorkerMessage } from "../src/app/engineHost.js";
+import { blankForm, formProject, testMixes, testResult, WITH_TEST } from "../src/app/projectTest.js";
 import { modelNodes } from "../src/calc/registry.js";
 import { REVALUATIONS } from "../src/calc/revaluations.js";
 import type { ModelState } from "../src/contracts/state.js";
@@ -68,9 +70,9 @@ describe("projects file (covers CALC-PROJ-001)", () => {
     const src = app.sources[PROJECTS]!;
     const raw = src.raw.map((r, i) => (i === 1 ? ["No such project", ...r.slice(1)] : r));
     const { model, status } = toModelState({ ...app, sources: { ...app.sources, [PROJECTS]: { ...src, raw } } });
-    expect(model.datasets[PROJECTS]).toBeUndefined();
+    expect(model.datasets[PROJECTS]!.rows).toEqual([]);
     expect(status[PROJECTS]!.issues.at(-1)!.message).toMatch(/the capex has no project called "No such project"/);
-    expect(toModelState(app).model.datasets[PROJECTS]).toBeDefined();
+    expect(toModelState(app).model.datasets[PROJECTS]!.rows.length).toBe(5);
   });
 });
 
@@ -238,5 +240,51 @@ describe("Ridgeway without the projects file", () => {
     const app = bundledAppState("ridgeway");
     const without = run(toModelState({ ...app, sources: Object.fromEntries(Object.entries(app.sources).filter(([k]) => k !== PROJECTS)) }).model);
     expect(JSON.stringify(run(ridgeway))).toBe(JSON.stringify(without));
+  });
+});
+
+describe("test a project without a file (covers CALC-PROJ-007, CALC-SANDBOX-003, UI-PROJ-004)", () => {
+  it("gives a model with capex projects empty projects and revaluations tables that change no result", () => {
+    const app = bundledAppState("portcalder");
+    const model = toModelState(app).model;
+    expect(model.datasets.projects!.rows).toEqual([]);
+    expect(model.datasets.revaluations!.rows).toEqual([]);
+    expect(withProjectTables({ datasets: {}, settings: {} }).datasets).toEqual({});
+    const run = (s: ModelState) => { const e = new Engine(modelNodes(s.datasets)); expect(e.run(s).errors).toEqual({}); return JSON.stringify(e.result("average_price").rows); };
+    const { projects: _p, revaluations: _r, ...rest } = model.datasets;
+    expect(run(model)).toBe(run({ ...model, datasets: rest }));
+  });
+  it("reads the form, naming each problem", () => {
+    const form = { ...blankForm("Buildings / Buildings", "Floorplate"), name: "Hangar", spend: { 2029: "1,000", 2030: "500" }, opex: "40", revaluation: "CPI" };
+    expect(formProject(form, ["Gate"])).toEqual({ problems: [], project: { project: "Hangar", classGroup: "Buildings", assetClass: "Buildings", pool: "Floorplate", commissioningFY: 2030, spend: [{ fy: 2029, amount: "1000" }, { fy: 2030, amount: "500" }], opexAYear: "40", revaluation: "CPI" } });
+    expect(formProject({ ...form, name: "gate" }, ["Gate"]).problems).toEqual(['The capex already has a project called "gate"']);
+    expect(formProject({ ...form, spend: {} }, []).problems).toEqual(["Enter its spend in at least one year"]);
+    expect(formProject({ ...form, spend: { 2029: "lots" }, life: "2.5", opex: "-1" }, []).problems).toEqual(['Spend "lots" in FY2029 is not an amount', "Enter its spend in at least one year", 'Life "2.5" is not a whole number of years', 'Opex "-1" is not an amount']);
+    expect(formProject({ ...form, commissioned: "2029" }, []).problems).toEqual(["Commissioned in FY2029, before its last spend in FY2030"]);
+  });
+  it("prices the version with the project, its opex and revaluation, and shows its own price and the change", async () => {
+    const model = ridgeway;
+    const V = "Minimal capex";
+    const tp = formProject({ ...blankForm("Buildings / Buildings", "Floorplate"), name: "Hangar", spend: { 2029: "8000" }, opex: "100", revaluation: "CPI" }, []).project!;
+    const messages: WorkerMessage[] = [];
+    const handle = createEngineHost({ post: (m) => messages.push(m), pause: async () => {}, now: () => 0 });
+    await handle({ type: "mix", id: 1, channel: "project-test", model, mixes: testMixes(V, tp), nodes: ["project_impacts", "average_price", "opex_forecast", "asset_roll"] });
+    const done = messages.at(-1) as MixesMessage;
+    expect(done.error).toBeUndefined();
+    const res = done.runs[0]!.results;
+    // CALC-SANDBOX-003: its opex from the year after commissioning, and its revaluation by CPI.
+    expect(res.opex_forecast!.rows.find((r) => r.Version === WITH_TEST && r["Cost centre"] === "Hangar" && r.FY === "FY2030")!.Amount).toBe("100");
+    expect(new Decimal(String(res.asset_roll!.rows.find((r) => r.Version === WITH_TEST && r.Asset === "Hangar" && r.FY === "FY2031")!.Revaluation)).gt(0)).toBe(true);
+    const own = ridgewayRun();
+    const result = testResult(V, "Hangar", own.result("average_price"), res)!;
+    expect(result.periods.map((p) => p.period)).toEqual(["PSE4", "PSE5"]);
+    for (const p of result.periods) {
+      expect(new Decimal(p.own!).gt(0)).toBe(true);
+      expect(new Decimal(p.change!).eq(new Decimal(p.with!).minus(p.without!))).toBe(true);
+      expect(new Decimal(p.change!).gt(0)).toBe(true);
+    }
+    expect(result.byYear.series.map((s) => s.name)).toEqual(["The project on its own", "Change in the average price"]);
+    expect(new Decimal(result.charged).lte(result.requirement)).toBe(true);
+    expect(testResult(V, "Nothing", own.result("average_price"), res)).toBeNull();
   });
 });

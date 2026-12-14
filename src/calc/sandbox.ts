@@ -6,6 +6,8 @@ import { GROWTH_MEASURES, type TestProject, type TrafficGrowth } from "../contra
 import type { Cell, Table } from "../contracts/table.js";
 import type { ModelState } from "../contracts/state.js";
 import { Decimal } from "./decimal.js";
+import { PROJECTS } from "./projects.js";
+import { REVALUATIONS } from "./revaluations.js";
 import { financialYearOf, lastDayOfMonth } from "./time.js";
 import { resolveVersion, VERSION_COLUMN } from "./versions.js";
 
@@ -153,9 +155,28 @@ export function addTestProjects(datasets: Record<string, Table>, tests: readonly
       newRows.push(row);
     }
   }
-  return {
+  const out: Record<string, Table> = {
     ...datasets,
     capex: { ...capex, rows: [...capex.rows, ...newRows] },
     asset_classes: newClasses.length ? { ...classes, rows: [...classes.rows, ...newClasses] } : classes,
   };
+  // CALC-SANDBOX-003: a test project's opex and revaluation are rows of the projects file and a revaluation rule.
+  const assumed = tests.filter((t) => t.opexAYear !== undefined || t.revaluation !== undefined);
+  if (assumed.length) {
+    const projects = datasets[PROJECTS];
+    const reval = datasets[REVALUATIONS];
+    if (!projects || !reval) throw new Error("Test project: the model has no projects or revaluations table for its opex and revaluation");
+    const cols = ["Project", "Opex a year", "Opex escalator"];
+    const columns = [...projects.columns, ...cols.filter((c) => !projects.columns.some((x) => x.name === c)).map((name) => ({ name, role: "attribute" as const, type: "string" as const }))];
+    const blank = Object.fromEntries(columns.map((c) => [c.name, null])) as Record<string, Cell>;
+    const rows = assumed.filter((t) => t.opexAYear !== undefined).map((t) => ({ ...blank, Project: t.project, "Opex a year": t.opexAYear!, "Opex escalator": t.opexEscalator ?? null }));
+    out[PROJECTS] = { ...projects, columns, rows: [...projects.rows.map((r) => ({ ...blank, ...r })), ...rows] };
+    const rblank = Object.fromEntries(reval.columns.map((c) => [c.name, null])) as Record<string, Cell>;
+    const rules = assumed.filter((t) => t.revaluation !== undefined).map((t) => {
+      const none = t.revaluation!.toLowerCase() === "none";
+      return { ...rblank, Dimension: "Asset", Value: t.project, Index: none ? null : t.revaluation!, Method: none ? "None" : "Opening" };
+    });
+    out[REVALUATIONS] = { ...reval, rows: [...reval.rows, ...rules] };
+  }
+  return out;
 }

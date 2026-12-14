@@ -26,6 +26,7 @@ import { defaultVersionPick, type ViewName } from "../story.js";
 import { ParametersView } from "./ParametersView.js";
 import { Assumptions } from "./Assumptions.js";
 import { projectPriceData, projectRegister } from "../../graphing/projectRegister.js";
+import { ProjectTest } from "./ProjectTest.js";
 import { capexTargets, noEdits, WHAT_IF, whatIfData, whatIfRuns } from "../../graphing/capexWhatIf.js";
 import { capexEffects, effectRuns, INTERACTION, rankedEffects, type EffectLevel } from "../../graphing/capexEffect.js";
 import { capexEditLabel, type CapexEdit } from "../../contracts/run.js";
@@ -1837,5 +1838,6 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     case "assumptions": return <Assumptions {...p} go={go} />;
     case "projectRegister": return <ProjectRegisterView {...p} />;
     case "projectPrice": return <ProjectPrice {...p} />;
+    case "projectTest": return <ProjectTest {...p} runMixes={runMixes} />;
   }
 }

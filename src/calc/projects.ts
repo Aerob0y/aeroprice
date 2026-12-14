@@ -250,3 +250,18 @@ export function projectOpex(
   }
   return out;
 }
+
+/**
+ * CALC-PROJ-007: a model whose capex names projects always has a `projects` and a `revaluations` table, empty where no
+ * file gives one, so the opex forecast and the asset roll-forward read them and a what-if test project can add its
+ * opex and revaluation (CALC-SANDBOX-003). Empty tables change no result.
+ */
+export function withProjectTables(state: ModelState): ModelState {
+  const capex = state.datasets.capex;
+  if (!capex?.columns.some((c) => c.name === "Project")) return state;
+  const datasets = { ...state.datasets };
+  const strings = (names: string[], dims: string[]) => names.map((name) => ({ name, role: dims.includes(name) ? ("dimension" as const) : ("attribute" as const), type: "string" as const }));
+  datasets[PROJECTS] ??= { name: PROJECTS, columns: strings(["Project"], ["Project"]), rows: [] };
+  datasets[REVALUATIONS] ??= { name: REVALUATIONS, columns: strings(["Dimension", "Value", "Index", "Method", "From", "To"], ["Dimension", "Value"]), rows: [] };
+  return datasets[PROJECTS] === state.datasets[PROJECTS] && datasets[REVALUATIONS] === state.datasets[REVALUATIONS] ? state : { ...state, datasets };
+}

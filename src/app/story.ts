@@ -75,7 +75,8 @@ export type ViewName =
   | "remainingLifeByClass"
   | "remainingLifeByPool"
   | "projectRegister"
-  | "projectPrice";
+  | "projectPrice"
+  | "projectTest";
 
 /** A free chart builder (Explorer) chart, set up from a dataset's default chart. */
 export type PresetName = "passengersByMarket" | "forecastsCompared" | "movementsByAircraft" | "chargeVolumes" | "priceBuildUp" | "priceSmoothing";
@@ -168,6 +169,7 @@ export const TOPICS: readonly Topic[] = [
     steps: [
       { short: "Project register", question: "What is each project, what is assumed, and what does it add to the price?", chart: view("projectRegister") },
       { short: "Largest price effects", question: "Which projects add most to the price per passenger?", chart: view("projectPrice") },
+      { short: "Test a project", question: "What would a new project add to the price?", chart: view("projectTest") },
     ],
   },
   {

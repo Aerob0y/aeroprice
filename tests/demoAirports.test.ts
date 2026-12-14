@@ -140,7 +140,8 @@ describe("landing page and File menu airports (covers UI-002)", () => {
       expect(state.settings.firstFY).toBe(2026);
       const { model, status } = toModelState(state);
       expect(Object.values(status).flatMap((s) => s.issues.filter((i) => i.level === "error"))).toEqual([]);
-      expect(Object.keys(model.datasets).sort()).toEqual(Object.keys(state.sources).sort());
+      // Plus the empty projects and revaluations tables a model with capex projects always has (CALC-PROJ-007).
+      expect(Object.keys(model.datasets).sort()).toEqual([...new Set([...Object.keys(state.sources), "projects", "revaluations"])].sort());
     }
   });
 });
