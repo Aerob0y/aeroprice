@@ -13,6 +13,7 @@ import { isRate } from "../../graphing/units.js";
 import { useDemand } from "../demand.js";
 import { ASSUMPTION_LINKS, stepOf, storyTab } from "../story.js";
 import { fmtIn } from "./Explorer.js";
+import { Glossed } from "./Glossary.js";
 
 type Results = Readonly<Record<string, Table>>;
 type Section = keyof typeof ASSUMPTION_LINKS;
@@ -76,7 +77,7 @@ export function AssumptionCards({ tables, version, open }: { tables: Readonly<Re
   const card = (section: Section, title: string, body: ReactNode) => (
     <section className="card assume-card" key={section}>
       <header className="row">
-        <h3>{title}</h3>
+        <h3><Glossed text={title} /></h3>
         <span className="spacer" />
         {open && <button className="link" onClick={() => open(section)}>See the chart</button>}
       </header>
