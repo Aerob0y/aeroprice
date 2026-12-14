@@ -2005,6 +2005,42 @@ function Disclosure({ results, pick }: { results: Results; pick: VersionPick }) 
   );
 }
 
+/** The pricing periods of the chosen version, and of the compared-with one when it differs, as bands along the years (UI-NAV-002). */
+function PricingPeriods({ results, pick }: { results: Results; pick: VersionPick }) {
+  const table = results.average_price;
+  const versions = [pick.version, ...(pick.baseline && pick.baseline !== pick.version ? [pick.baseline] : [])];
+  const fys = table ? distinctValues(table, "FY") : [];
+  return (
+    <section className="card">
+      <h2>Pricing periods</h2>
+      <p className="hint">Each pricing period sets one path of prices. Change them in a version's pricing settings, or try others on the What-if tab.</p>
+      {versions.map((v) => {
+        const periods = pricingPeriodYears(table, v);
+        return (
+          <div key={v} className="period-bands">
+            <h3>{v}</h3>
+            {!periods.length ? <p className="hint">No pricing periods for {v}.</p> : (
+              <>
+                <div className="period-strip" style={{ gridTemplateColumns: `repeat(${fys.length}, minmax(0, 1fr))` }}>
+                  {periods.map((p, i) => (
+                    <div key={p.period} className={`period-band band-${i % 4}`} style={{ gridColumn: `${fys.indexOf(p.fys[0]!) + 1} / span ${p.fys.length}` }} title={`${p.period}: ${p.fys[0]} to ${p.fys.at(-1)}`}>
+                      <b>{p.period}</b> <span>{p.fys[0]}–{p.fys.at(-1)}</span>
+                    </div>
+                  ))}
+                </div>
+                <table className="numbers">
+                  <thead><tr><th>Period</th><th>From</th><th>To</th><th>Years</th></tr></thead>
+                  <tbody>{periods.map((p) => <tr key={p.period}><td>{p.period}</td><td>{p.fys[0]}</td><td>{p.fys.at(-1)}</td><td>{p.fys.length}</td></tr>)}</tbody>
+                </table>
+              </>
+            )}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
 /** A story step's ready-made view, by name (UI-STORY-001). */
 export function StoryView({ name, results, pick, runMixes, versioned = [], onSaveWhatIf, onUseWacc, yearEndMonth, go }: { name: ViewName; results: Results; pick: VersionPick; runMixes?: RunMixes | undefined; versioned?: string[]; onSaveWhatIf?: SaveWhatIf | undefined; onUseWacc?: UseWacc | undefined; yearEndMonth?: number | undefined; go?: ((tab: string) => void) | undefined }) {
   const p = { results, pick };
@@ -2029,6 +2065,7 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     case "requiredRevenue": return <RequiredRevenue {...p} />;
     case "revenueBilled": return <RevenueBilled {...p} />;
     case "cashFigures": return <CashFigures {...p} />;
+    case "pricingPeriods": return <PricingPeriods {...p} />;
     case "parameters": {
       const table = results["input:parameters"];
       return table ? <ParametersView table={table} node="input:parameters" /> : <p className="hint">No parameters in this model.</p>;

@@ -110,10 +110,10 @@ describe("the diagram", () => {
     expect(lit.has("traffic")).toBe(false);
     expect(lit.has("volumes")).toBe(false);
     expect(neighbours("traffic").feeds.map((b) => b.id)).toEqual(["volumes"]);
-    // The tab sits after Overview, and Overview links to it.
+    // The tab comes first while Overview is parked (UI-NAV-001), and Overview links to it.
     const app = readFileSync("src/app/App.tsx", "utf8");
-    expect(app.indexOf('tab="flow"')).toBeGreaterThan(app.indexOf('tab="overview"'));
-    expect(app.indexOf('tab="flow"')).toBeLessThan(app.indexOf("TAB_GROUPS.map((g) =>"));
+    expect(app).not.toContain('tab="overview"');
+    expect(app.indexOf('tab="flow"')).toBeLessThan(app.indexOf("TOPICS.map((t) => {"));
     expect(app).toContain("overview|flow|keycharts");
     expect(readFileSync("src/app/components/Story.tsx", "utf8")).toContain('props.go("flow")');
   });

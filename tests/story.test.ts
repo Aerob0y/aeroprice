@@ -1,13 +1,14 @@
 /**
  * The tab bar and the guided stories (docs/modules/ui/spec.md UI-001, UI-STORY-001 to 005), on Southlake Regional.
  */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { modelNodes } from "../src/calc/registry.js";
 import { Engine } from "../src/engine/engine.js";
 import { aggregate } from "../src/graphing/aggregate.js";
 import { distinctValues } from "../src/graphing/views.js";
 import { defaultSpec } from "../src/app/components/Explorer.js";
-import { defaultVersionPick, exploreDatasets, groupOf, nextStep, OVERVIEW, PRESET_NODE, presetSpec, previousStep, parseStoryTab, storyTab, TAB_GROUPS, topic, topicOf, TOPICS, upgradeTab, type PresetName } from "../src/app/story.js";
+import { defaultVersionPick, exploreDatasets, groupOf, nextStep, OVERVIEW, PRESET_NODE, presetSpec, previousStep, parseStoryTab, storyTab, TAB_GROUPS, topic, topicOf, TOPICS, upgradeTab, type PresetName, type StoryStep } from "../src/app/story.js";
 import { southlakeState } from "./southlake.js";
 
 const state = southlakeState();
@@ -15,7 +16,7 @@ const nodes = modelNodes(state.datasets).map((n) => n.id);
 
 describe("tab bar", () => {
   it("follows the logic chain, with every result under one tab's Explore (covers UI-001)", () => {
-    expect(TOPICS.map((t) => t.name)).toEqual(["Traffic", "Opex", "Capex", "Asset base", "Allocation", "Revenue", "Prices", "Options"]);
+    expect(TOPICS.map((t) => t.name)).toEqual(["Traffic", "Opex", "Capex", "Asset base", "Allocation", "Pricing", "Revenue", "Prices", "Options"]);
     const ds = exploreDatasets(nodes);
     const all = Object.values(ds).flat();
     // Every result node except the time grid sits under exactly one tab.
@@ -38,9 +39,25 @@ describe("Inputs and Outputs groups", () => {
     ]);
     // The groups keep the logic chain's order, and Options is the only tab with its own button.
     expect(TAB_GROUPS.flatMap((g) => g.topics)).toEqual(TOPICS.map((t) => t.id).filter((id) => groupOf(id)));
-    expect(TOPICS.filter((t) => !groupOf(t.id)).map((t) => t.id)).toEqual(["options"]);
+    expect(TOPICS.filter((t) => !groupOf(t.id)).map((t) => t.id)).toEqual(["pricing", "options"]);
+    // Overview is parked: no tab, but its page still opens from its address; the open tab is filled light green.
+    const app = readFileSync("src/app/App.tsx", "utf8");
+    expect(app).not.toContain('tab="overview"');
+    expect(app).toContain('tab === "overview" && <OverviewPage');
+    expect(readFileSync("src/app/styles.css", "utf8")).toContain(".tabs .tab.active { background: var(--tab-on); }");
     expect(groupOf("allocation")?.id).toBe("inputs");
     expect(groupOf("prices")?.id).toBe("outputs");
+  });
+});
+
+describe("Pricing tab", () => {
+  it("gathers the levers in order, each on no other tab (covers UI-NAV-002)", () => {
+    const pricing = topic("pricing");
+    expect(pricing.steps.map((s) => s.short)).toEqual(["Pricing periods", "Return allowed", "WACC calculator", "WACC", "WIP return", "Revaluation", "Price rises", "Tilt"]);
+    expect(pricing.datasets).toEqual(["periods", "input:parameters"]);
+    const key = (s: StoryStep) => JSON.stringify(s.chart);
+    const levers = new Set(pricing.steps.map(key));
+    for (const t of TOPICS) if (t.id !== "pricing") for (const s of t.steps) expect(levers.has(key(s))).toBe(false);
   });
 });
 

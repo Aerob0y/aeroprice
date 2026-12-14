@@ -103,8 +103,9 @@ export const LANDING_DEMOS = LANDING_EXAMPLES.map((e) => ({ id: e.id, label: BUN
  * The tab a model opens on (UI-OPEN-001): a saved model or an example opens on Overview, its summary; an empty model
  * opens on Data, since there is nothing to summarise until files are added.
  */
-export function openingTab(kind: "open" | "demo" | "new"): "overview" | "data" {
-  return kind === "new" ? "data" : "overview";
+export function openingTab(kind: "open" | "demo" | "new"): "flow" | "data" {
+  // Overview is parked for now (UI-NAV-001), so a model opens on How it works.
+  return kind === "new" ? "data" : "flow";
 }
 
 /**

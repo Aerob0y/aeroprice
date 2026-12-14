@@ -70,6 +70,8 @@ export interface PageConfig {
 /** The tabs drawn as the chart page, and what each lists. */
 export const PAGES: Partial<Record<TopicId, PageConfig>> = {
   traffic: { generate: [{ node: "input:traffic" }], skip: ["view:trafficChange"] },
+  // Pricing (UI-NAV-002): the levers alone, as its steps; nothing generated.
+  pricing: { generate: [] },
   // Opex (UI-PAGE-001): the four pricing-chain steps, then the opex inputs and the opex forecast by their dimensions.
   opex: { generate: [{ node: "input:opex" }, { node: "opex_forecast" }] },
   // Capex (UI-PAGE-005): its steps, then the capital plan by plan (drilling to project) and by asset class.
@@ -127,7 +129,7 @@ export const PRESET_FACT: Partial<Record<PresetName, { node: string; fact: strin
 };
 
 /** Ready-made views that compare the versions themselves, so the comparison panel has nothing to add. */
-const OWN_COMPARE = new Set(["view:trafficChange", "view:opexBridge", "view:capexMoved", "view:priceBridge", "view:scenarioComparison", "view:waccCalculator", "view:withoutPlan", "view:sensitivity", "view:pricesInYear", "view:capexWhatIf"]);
+const OWN_COMPARE = new Set(["view:pricingPeriods", "view:trafficChange", "view:opexBridge", "view:capexMoved", "view:priceBridge", "view:scenarioComparison", "view:waccCalculator", "view:withoutPlan", "view:sensitivity", "view:pricesInYear", "view:capexWhatIf"]);
 
 /** A story step's key: "view:<name>", "preset:<name>", "decision:<id>" or "summary". */
 export function stepKey(chart: StepChart): string {

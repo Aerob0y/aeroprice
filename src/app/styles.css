@@ -4,7 +4,7 @@
 :root {
   --ink: #222326; --ink-2: #3B3D41; --quiet: #64676C; --line: #DCD6CB; --soft: #E6E3DD; --edge: #C9C5BC;
   --bg: #FAFAF8; --card: #FFFFFF; --tan: #F6F0E6;
-  --accent: #0E6B6B; --accent-tint: #CFE3E1; --bad: #B23A3A; --warn: #9A5A12; --good: #0E6B6B;
+  --accent: #0E6B6B; --accent-tint: #CFE3E1; --tab-on: #DCF0E1; --bad: #B23A3A; --warn: #9A5A12; --good: #0E6B6B;
   --title-font: "Inter Tight", Inter, Arial, sans-serif;
   font-family: Inter, Arial, sans-serif; color: var(--ink-2); background: var(--bg); font-size: 14px; line-height: 1.5;
 }
@@ -35,7 +35,9 @@ h2 { font-size: 16px; margin: 0 0 8px; }
 /* Inputs and Outputs: a drop-down each among the tabs (UI-NAV-001), looking like a tab and marked while one of its pages shows. */
 .tabs .tab-group { flex: none; display: flex; align-items: stretch; }
 .tabs .tab-group > .menu-button { color: var(--ink-2); padding: 0 9px; min-height: 48px; border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; white-space: nowrap; }
-.tabs .tab-group > .menu-button.active { color: var(--ink); border-bottom-color: var(--accent); }
+.tabs .tab-group > .menu-button.active { color: var(--ink); border-bottom-color: var(--accent); background: var(--tab-on); }
+/* The open top-level section is filled light green (UI-NAV-001), not only underlined. */
+.tabs .tab.active { background: var(--tab-on); }
 .tabs .tab-group > .menu-button b { font-weight: 600; }
 /* The model's name and status, always in view at the foot of the screen (UI-HEAD-001). */
 .statusbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 8; display: flex; align-items: center; gap: 12px; padding: 3px 16px; background: var(--card); border-top: 1px solid var(--line); font-size: 12px; }
@@ -483,3 +485,10 @@ button.reason-chip { cursor: pointer; }
 .key-slide + .key-slide { border-top: 1px dashed var(--line); padding-top: 12px; }
 .key-item { min-width: 0; }
 @media (max-width: 899px) { .key-slide.layout-2x1, .key-slide.layout-2x2, .key-slide.layout-3x1 { grid-template-columns: 1fr; } }
+
+/* Pricing periods as bands along the years (UI-NAV-002). */
+.period-bands { margin-top: 12px; }
+.period-strip { display: grid; gap: 4px; margin: 6px 0 10px; }
+.period-band { padding: 8px 10px; border-radius: 6px; font-size: 13px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; overflow: hidden; }
+.period-band span { color: var(--ink-2); }
+.period-band.band-0 { background: #dcefe6; } .period-band.band-1 { background: #dfe7f5; } .period-band.band-2 { background: #f4ead8; } .period-band.band-3 { background: #ece0f0; }
