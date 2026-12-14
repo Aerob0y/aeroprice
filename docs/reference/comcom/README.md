@@ -15,3 +15,9 @@ as defaults, test data or golden results. The app and its tests use Southlake Re
 | [Airport-services-Information-disclosure-determination-2010-consolidated-18-June-2019.txt](Airport-services-Information-disclosure-determination-2010-consolidated-18-June-2019.txt) | 18 June 2019 | Airport Services Information Disclosure Determination 2010, consolidated to 18 June 2019 (text extracted from the PDF) |
 | [Airport-Services-Information-Disclosure-Non-material-Amendment-Determination-26-May-2026.pdf](Airport-Services-Information-Disclosure-Non-material-Amendment-Determination-26-May-2026.pdf) | 26 May 2026 | Non-material amendment determination that brings in the 2026 templates |
 | [Explanatory-note-for-publication-of-non-material-Airport-templates-2026-26-May-2026.pdf](Explanatory-note-for-publication-of-non-material-Airport-templates-2026-26-May-2026.pdf) | 26 May 2026 | Commission's explanatory note on the 2026 template changes |
+| [reference-airports.csv](reference-airports.csv) | to December 2025 | Extract of the database for the app's Other airports page: Auckland, Wellington and Christchurch actuals by disclosure year (passengers, landings, revenue from charges, regulatory income, opex by activity and by cost type, depreciation, asset base). Written by `node scripts/make-reference-airports.mjs`; edit the script, not the CSV. Reference only, never defaults, test data or golden results |
+
+**Quirks in the extract.** Auckland's FY2011 and FY2012 schedule 17a give international passengers only (domestic is
+0), so its per-passenger figures for those years are overstated. The asset base by activity (schedule 7) starts in
+FY2019. Opex is the regulated businesses' own, without depreciation or finance costs, so set it beside other airports'
+annual reports only after taking those two out.

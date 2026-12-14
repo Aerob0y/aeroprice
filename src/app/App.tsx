@@ -16,6 +16,7 @@ import { BrandingPanel } from "./components/BrandingPanel.js";
 import { brandVars, chrome, presentedName } from "./presentation.js";
 import { ExcelDialog } from "./components/ExcelDialog.js";
 import { Sandbox } from "./components/Sandbox.js";
+import { ReferenceAirportsPage } from "./components/ReferenceAirports.js";
 import { emptyDraft, type SandboxDraft } from "./sandboxDraft.js";
 import { defaultSpec, Explorer } from "./components/Explorer.js";
 import { ParametersView } from "./components/ParametersView.js";
@@ -54,7 +55,7 @@ import { browserStore, canReload, pickWithHandles, recentLabel, recentRecord, re
 
 export const ENGINE_VERSION = "0.3.0";
 
-type Tab = "start" | "about" | "data" | "versions" | "overview" | "flow" | "chain" | `st:${string}` | `ds:${string}` | "keycharts" | "whatif" | "settings" | "audit";
+type Tab = "start" | "about" | "data" | "versions" | "overview" | "flow" | "chain" | `st:${string}` | `ds:${string}` | "keycharts" | "whatif" | "airports" | "settings" | "audit";
 
 export function App() {
   // The page address holds the tab and the chart shown on it (GRA-OPT-003), so a link or a reload opens it as it was.
@@ -68,7 +69,7 @@ export function App() {
     // The trial Traffic page became the Traffic tab (UI-LAB-001).
     const t = address.tab ? upgradeTab(address.tab === "lab:traffic" ? storyTab("traffic", 1) : address.tab) : null;
     if (t && parseStoryTab(t)) { const p = parseStoryTab(t)!; return storyTab(p.topic, p.step); }
-    return t && /^(start|about|data|overview|flow|chain|keycharts|whatif|settings|audit|ds:.+)$/.test(t) ? (t as Tab) : "start";
+    return t && /^(start|about|data|overview|flow|chain|keycharts|whatif|airports|settings|audit|ds:.+)$/.test(t) ? (t as Tab) : "start";
   });
   const [selected, setSelected] = useState<string | null>(null);
   const [specs, setSpecs] = useState<Record<string, ChartSpec>>(() => (address.spec && address.tab === `ds:${address.spec.node}` ? { [address.spec.node]: address.spec } : {}));
@@ -330,6 +331,7 @@ export function App() {
           })}
           <TabButton tab="keycharts" cur={tab} set={open}>Key charts ({state.charts.filter((c) => !isSection(c)).length})</TabButton>
           <TabButton tab="whatif" cur={tab} set={open}>What-if</TabButton>
+          {!presenting && <TabButton tab="airports" cur={tab} set={open}>Other airports</TabButton>}
         </nav>}
         {!loaded && <span className="spacer" />}
         {/* How it works sits at the right of the bar (UI-HEAD-001); Present is reached from Settings, and there is no Undo button. */}
@@ -378,6 +380,7 @@ export function App() {
             drawView={(v, controls) => <SavedViewPanel view={v} ctx={ctx} known={model.datasets.versions?.rows.map((r) => String(r.Version))} go={(t) => open(t as Tab)} controls={controls} />}
           />
         )}
+        {tab === "airports" && <ReferenceAirportsPage results={results} pick={pick} bar={bar} />}
         {tab === "whatif" && <Sandbox model={model} pick={pick} bar={bar} results={results} runMixes={runMixes} draft={sandbox} setDraft={setSandbox} />}
         {tab === "versions" && (
           <VersionsPage
