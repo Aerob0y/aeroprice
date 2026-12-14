@@ -198,6 +198,13 @@ export function mixState(state: ModelState, mix: RunMix, label: string): ModelSt
   const settings = { ...state.settings };
   for (const [key, choice] of Object.entries(scenario.pricing)) settings[key] = choice.value;
   if (datasets.traffic?.columns.some((c) => c.name === VERSION_COLUMN)) settings.trafficVersion = label;
+  // Input versions the model is not priced with (CALC-VER-013), in place of the resolved rows.
+  for (const [d, t] of Object.entries(m.tables ?? {})) {
+    const own = datasets[d];
+    if (!own) throw new Error(`Mix "${label}": no dataset called "${d}" to replace`);
+    const tagged = own.columns.some((c) => c.name === VERSION_COLUMN);
+    datasets[d] = { ...own, rows: t.rows.map((r) => ({ ...Object.fromEntries(own.columns.map((c) => [c.name, r[c.name] ?? null])), ...(tagged ? { [VERSION_COLUMN]: label } : {}) })) };
+  }
   if (m.switch) datasets.parameters = switchParameters(state, datasets.parameters, versions, m.switch, label);
   const shifted = m.shift ? shiftInputs(datasets, m.shift) : datasets;
   // Capex what-if edits (CALC-WHATIF-001) on the resolved capex.
@@ -226,7 +233,7 @@ const TRAFFIC_FACTS = ["Passengers", "Movements", "MCTOW"];
  * Sensitivity shifts (CALC-VER-012): `wacc` and `cpi` added to every WACC and CPI parameter row (dated and undated),
  * and every traffic volume times (1 + `traffic`), a whole number rounded half up to a whole number (part volumes, where allowed, kept exact). Exact decimals.
  */
-export function shiftInputs(datasets: Record<string, Table>, shift: { wacc?: string | undefined; cpi?: string | undefined; traffic?: string | undefined }): Record<string, Table> {
+export function shiftInputs(datasets: Record<string, Table>, shift: { wacc?: string | undefined; cpi?: string | undefined; traffic?: string | undefined; opex?: string | undefined; capex?: string | undefined }): Record<string, Table> {
   const out = { ...datasets };
   const same = (v: unknown, d: Decimal) => (typeof v === "number" ? Number(d.toString()) : d.toString());
   const params = datasets.parameters;
@@ -257,6 +264,19 @@ export function shiftInputs(datasets: Record<string, Table>, shift: { wacc?: str
         }
         return next;
       }),
+    };
+  }
+  // Opex and capex scaled (CALC-VER-014): every Amount times (1 + shift), exactly.
+  for (const d of ["opex", "capex"] as const) {
+    const by = shift[d];
+    const t = datasets[d];
+    if (!by) continue;
+    if (!t) throw new Error(`An ${d} shift needs an ${d} dataset`);
+    const factor = new Decimal(1).plus(by);
+    if (factor.isNegative()) throw new Error(`${d === "opex" ? "Opex" : "Capex"} shift ${by} would make amounts negative`);
+    out[d] = {
+      ...t,
+      rows: t.rows.map((r) => (r.Amount === null || r.Amount === undefined || String(r.Amount).trim() === "" ? r : { ...r, Amount: same(r.Amount, new Decimal(String(r.Amount)).times(factor)) })),
     };
   }
   return out;

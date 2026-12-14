@@ -15,9 +15,9 @@ import { DataTab } from "./components/DataTab.js";
 import { BrandingPanel } from "./components/BrandingPanel.js";
 import { brandVars, chrome, presentedName } from "./presentation.js";
 import { ExcelDialog } from "./components/ExcelDialog.js";
-import { Sandbox } from "./components/Sandbox.js";
+import { WhatIf } from "./components/Sandbox.js";
 import { ReferenceAirportsPage } from "./components/ReferenceAirports.js";
-import { emptyDraft, type SandboxDraft } from "./sandboxDraft.js";
+import { emptyWhatIf, type WhatIfDraft } from "./whatIf.js";
 import { defaultSpec, Explorer } from "./components/Explorer.js";
 import { ParametersView } from "./components/ParametersView.js";
 import { useVersionBar } from "./components/Views.js";
@@ -128,7 +128,7 @@ export function App() {
     }
   };
   // The what-if sandbox (UI-SANDBOX-001): kept in memory across tabs, never in the model; a new model starts it afresh.
-  const [sandbox, setSandbox] = useState<SandboxDraft>(emptyDraft);
+  const [sandbox, setSandbox] = useState<WhatIfDraft>(emptyWhatIf);
   // Isolate on Revenue and Prices (UI-ISO-001, 002): kept in the save file (STO-ISO-001); a read-only reader's own
   // choices stay in the page's memory.
   const [localIsolate, setLocalIsolate] = useState<IsolateDraft | null>(null);
@@ -149,7 +149,7 @@ export function App() {
     setPresenting(false);
     setHistory([s]);
     setReadOnly(null);
-    setSandbox(emptyDraft());
+    setSandbox(emptyWhatIf());
     setLocalIsolate(null);
     setNotice(null);
     setSpecs({});
@@ -341,7 +341,7 @@ export function App() {
       {/* One bar on top (UI-HEAD-001): name, Data menu, every section, Undo. The model's name and status sit at the bottom. */}
       <header className="topbar">
         {presenting
-          ? <button className="brand brand-airport" title="How it works" onClick={() => open(openingTab("open"))}>{state.branding?.logo && <img src={state.branding.logo} alt="" />}{presentedName(state.branding, state.name)}</button>
+          ? <button className="brand brand-airport" title="Overview" onClick={() => open(openingTab("open"))}>{state.branding?.logo && <img src={state.branding.logo} alt="" />}{presentedName(state.branding, state.name)}</button>
           : <button className="brand" title="Home" onClick={() => setTab("start")}>aeroprice</button>}
         {show.dataMenu && showsDataMenu(tab === "start" || tab === "about" || !loaded) && <DataMenu loaded={loaded} readOnly={!!readOnly} active={tab === "data" || tab === "versions" || tab === "settings" || tab === "audit"} onAction={fileAction} />}
         {loaded && <nav className="tabs" aria-label="Sections" ref={tabsRef}>
@@ -411,7 +411,7 @@ export function App() {
           />
         )}
         {tab === "airports" && <ReferenceAirportsPage results={results} pick={pick} bar={bar} />}
-        {tab === "whatif" && <Sandbox model={model} pick={pick} bar={bar} results={results} runMixes={runMixes} draft={sandbox} setDraft={setSandbox} />}
+        {tab === "whatif" && <WhatIf model={model} raw={raw} pick={pick} bar={bar} results={results} runMixes={runMixes} draft={sandbox} setDraft={setSandbox} />}
         {tab === "versions" && (
           <VersionsPage
             raw={raw}
