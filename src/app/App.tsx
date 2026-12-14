@@ -20,6 +20,7 @@ import { defaultSpec, Explorer } from "./components/Explorer.js";
 import { ParametersView } from "./components/ParametersView.js";
 import { useVersionBar } from "./components/Views.js";
 import { FlowGuide } from "./components/FlowGuide.js";
+import { HowItWorks } from "./components/HowItWorks.js";
 import { ChartPage } from "./components/ChartPage.js";
 import { hasPage, type OtherTab } from "./chartPage.js";
 import { settingFieldId } from "./checks.js";
@@ -50,7 +51,7 @@ import { browserStore, canReload, pickWithHandles, recentLabel, recentRecord, re
 
 export const ENGINE_VERSION = "0.3.0";
 
-type Tab = "start" | "about" | "data" | "versions" | "overview" | "flow" | `st:${string}` | `ds:${string}` | "keycharts" | "whatif" | "settings" | "audit";
+type Tab = "start" | "about" | "data" | "versions" | "overview" | "flow" | "chain" | `st:${string}` | `ds:${string}` | "keycharts" | "whatif" | "settings" | "audit";
 
 export function App() {
   // The page address holds the tab and the chart shown on it (GRA-OPT-003), so a link or a reload opens it as it was.
@@ -64,7 +65,7 @@ export function App() {
     // The trial Traffic page became the Traffic tab (UI-LAB-001).
     const t = address.tab ? upgradeTab(address.tab === "lab:traffic" ? storyTab("traffic", 1) : address.tab) : null;
     if (t && parseStoryTab(t)) { const p = parseStoryTab(t)!; return storyTab(p.topic, p.step); }
-    return t && /^(start|about|data|overview|flow|keycharts|whatif|settings|audit|ds:.+)$/.test(t) ? (t as Tab) : "start";
+    return t && /^(start|about|data|overview|flow|chain|keycharts|whatif|settings|audit|ds:.+)$/.test(t) ? (t as Tab) : "start";
   });
   const [selected, setSelected] = useState<string | null>(null);
   const [specs, setSpecs] = useState<Record<string, ChartSpec>>(() => (address.spec && address.tab === `ds:${address.spec.node}` ? { [address.spec.node]: address.spec } : {}));
@@ -326,6 +327,8 @@ export function App() {
         {!loaded && <span className="spacer" />}
         {/* How it works sits at the right of the bar (UI-HEAD-001); Present is reached from Settings, and there is no Undo button. */}
         {loaded && <button className={tab === "flow" ? "tab flow-tab active" : "tab flow-tab"} onClick={() => open("flow")}>How it works</button>}
+        {/* The box-and-arrow chain keeps a tab of its own for now (UI-FLOW-003), beside How it works. */}
+        {loaded && <button className={tab === "chain" ? "tab flow-tab active" : "tab flow-tab"} onClick={() => open("chain")}>Old chain</button>}
         {presenting && <button className="undo" title="Exit presentation (Esc)" onClick={() => present(false)}>Exit</button>}
       </header>
       {error && <div className="issue error banner" onClick={() => setError(null)}>{error}</div>}
@@ -337,7 +340,8 @@ export function App() {
         {(tab === "start" || (!loaded && tab !== "about")) && <Landing onAction={fileAction} onOpen={(f) => { setOpenFile(f); setDialog("open"); }} onAbout={() => setTab("about")} />}
         {tab === "about" && <About onAction={fileAction} onHome={() => setTab("start")} />}
         {tab === "data" && !readOnly && <DataTab state={state} status={status} apply={apply} selected={selected} onSelect={setSelected} results={results} />}
-        {tab === "flow" && <FlowGuide go={(t) => open(t as Tab)} title={nodeTitle} has={(n) => n in results} />}
+        {tab === "flow" && <HowItWorks results={results} version={pick.version} setVersion={(v) => setPick({ version: v, baseline: pick.baseline })} go={(t) => open(t as Tab)} title={nodeTitle} />}
+        {tab === "chain" && <FlowGuide go={(t) => open(t as Tab)} title={nodeTitle} has={(n) => n in results} />}
         {tab === "overview" && <OverviewPage ctx={ctx} go={(t) => open(t as Tab)} bar={bar} />}
         {/* Tabs with a chart page open on it, at the step's chart (UI-LAB-001); the others keep the guided story. */}
         {story && hasPage(story.topic) && <ChartPage key={story.topic} topic={story.topic} step={story.step} ctx={ctx} bar={bar} madeOf={madeOfPanel} setPick={setPick} keyCharts={{ list: state.charts, apply, editable: !readOnly && !presenting }} datasets={show.explore ? datasets[story.topic] : []} go={(t) => open(t as Tab)} otherTab={otherTab} setOtherTab={setOtherTab} />}
