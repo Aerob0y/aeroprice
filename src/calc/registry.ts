@@ -9,6 +9,7 @@ import { assetLivesNode } from "./nodes/assetLives.js";
 import { REVALUATIONS } from "./revaluations.js";
 import { PROJECTS } from "./projects.js";
 import { projectImpactsNode } from "./nodes/projectImpacts.js";
+import { DISPOSALS } from "./disposals.js";
 import { averagePriceNode } from "./nodes/averagePrice.js";
 import { buildingBlocks } from "./nodes/buildingBlocks.js";
 import { cashFiguresNode } from "./nodes/cashFigures.js";
@@ -104,7 +105,9 @@ export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[
     const interest = has(datasets[INTEREST_RATES], "Rate") && nodes.some((n) => n.id === inputNodeId(INTEREST_RATES));
     // Revaluation rules by dimension, index, method and years (CALC-REVAL-001).
     const revaluations = has(datasets[REVALUATIONS], "Dimension");
-    nodes.push(makeAssetRollNode(interest, escalators, revaluations), { ...allocatedNode(ASSET_ROLL, ASSET_ROLL), onDemand: true }, assetTotalsNode(ASSET_ROLL), buildingBlocks(otherRevenue));
+    // Disposals by asset or dimension, share, year and sale proceeds (CALC-DISP-001).
+    const disposals = has(datasets[DISPOSALS], "Date");
+    nodes.push(makeAssetRollNode(interest, escalators, revaluations, disposals), { ...allocatedNode(ASSET_ROLL, ASSET_ROLL), onDemand: true }, assetTotalsNode(ASSET_ROLL), buildingBlocks(otherRevenue));
     // Revaluation, depreciation and lives by class, pool and source, for the Index tabs (CALC-LIFE-002).
     nodes.push(assetLivesNode);
     // Locked years: when a past_prices dataset (with a Charge and its facts) is loaded, prices also read it.
@@ -130,7 +133,7 @@ export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[
       nodes.push(residualRabNode);
       // What each capex project adds to the revenue requirement and the price per passenger (CALC-PROJ-004).
       if (has(datasets.capex, "Project") && withTraffic) nodes.push(projectImpactsNode(projects, forecast));
-      if (has(datasets.versions, "Version", "Parent")) nodes.push(comparisonNode, makeWashupNode(past, otherRevenue, interest, escalators, revaluations), makeVolumeWashupNode(past));
+      if (has(datasets.versions, "Version", "Parent")) nodes.push(comparisonNode, makeWashupNode(past, otherRevenue, interest, escalators, revaluations, disposals), makeVolumeWashupNode(past));
     }
   }
   return nodes;

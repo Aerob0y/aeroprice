@@ -25,7 +25,7 @@ export function defaultVersionPick(versions: Table | undefined, shown: string[])
   return { version, baseline: previous && previous !== version ? previous : null };
 }
 
-export type TopicId = "traffic" | "opex" | "capex" | "projects" | "assets" | "allocation" | "capexAllocation" | "wacc" | "pricingPeriods" | "escalators" | "revaluation" | "depreciation" | "usefulLives" | "remainingLives" | "revenue" | "prices";
+export type TopicId = "traffic" | "opex" | "capex" | "projects" | "assets" | "allocation" | "capexAllocation" | "wacc" | "pricingPeriods" | "escalators" | "revaluation" | "depreciation" | "disposals" | "usefulLives" | "remainingLives" | "revenue" | "prices";
 
 /** A ready-made view from `components/Views.tsx`, drawn by name. */
 export type ViewName =
@@ -76,7 +76,9 @@ export type ViewName =
   | "remainingLifeByPool"
   | "projectRegister"
   | "projectPrice"
-  | "projectTest";
+  | "projectTest"
+  | "disposalsByClass"
+  | "disposalGain";
 
 /** A free chart builder (Explorer) chart, set up from a dataset's default chart. */
 export type PresetName = "passengersByMarket" | "forecastsCompared" | "movementsByAircraft" | "chargeVolumes" | "priceBuildUp" | "priceSmoothing";
@@ -113,7 +115,7 @@ export const TAB_GROUPS: readonly { id: "inputs" | "index" | "outputs"; name: st
   { id: "inputs", name: "Inputs", topics: ["traffic", "opex", "capex", "projects", "assets", "allocation", "capexAllocation"] },
   // The indices pricing runs on (UI-INDEX-001): the return, the periods and the escalators, each a tab of its own,
   // then how the asset base is revalued and used up (UI-INDEX-005).
-  { id: "index", name: "Index", topics: ["wacc", "pricingPeriods", "escalators", "revaluation", "depreciation", "usefulLives", "remainingLives"] },
+  { id: "index", name: "Index", topics: ["wacc", "pricingPeriods", "escalators", "revaluation", "depreciation", "disposals", "usefulLives", "remainingLives"] },
   { id: "outputs", name: "Outputs", topics: ["revenue", "prices"] },
 ];
 
@@ -251,6 +253,16 @@ export const TOPICS: readonly Topic[] = [
     steps: [
       { short: "Depreciation by class", question: "How much is depreciated each year?", chart: view("depreciationByClass") },
       { short: "Reaching end of life", question: "Which assets reach the end of their useful life each year?", chart: view("livesEnding") },
+    ],
+  },
+  {
+    // What leaves the asset base, and what it sold for (UI-INDEX-006, CALC-DISP-004).
+    id: "disposals",
+    name: "Disposals",
+    datasets: [],
+    steps: [
+      { short: "Disposals by class", question: "How much leaves the asset base each year?", chart: view("disposalsByClass") },
+      { short: "Gain or loss on sale", question: "What did the disposals sell for, against the value they left at?", chart: view("disposalGain") },
     ],
   },
   {

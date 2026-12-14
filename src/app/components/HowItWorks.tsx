@@ -10,7 +10,7 @@ import type { Table } from "../../contracts/table.js";
 import { BOX_H, BOX_W, connected, flowLayout, flowTab, opensLabel } from "../flow.js";
 import { formulaParts, KIND_NAMES, precedents, rowOpens, rowParts, SECTIONS, sheetData, showValue, type PartId, type SheetData, type SheetRow, unitLabel, workedSum } from "../modelSheet.js";
 import { AirportMap } from "./AirportMap.js";
-import { GlossaryList } from "./Glossary.js";
+import { Glossed, GlossaryList } from "./Glossary.js";
 
 /** The row a click on a part of the airport picks. */
 const PART_ROW: Record<PartId, string> = {
@@ -95,8 +95,8 @@ export function HowItWorks(props: {
             {data.periods.length > 1 && <label>Pricing period<select value={data.period} onChange={(e) => setPeriod(e.target.value)}>{data.periods.map((p) => <option key={p}>{p}</option>)}</select></label>}
           </div>
           <section className="panel how-caption" aria-live="polite">
-            <h3>{strip(row.label)}</h3>
-            <p>{row.detail}</p>
+            <h3><Glossed text={strip(row.label)} /></h3>
+            <p><Glossed text={row.detail} /></p>
             {pre.length > 0 && <p className="muted">Built from {pre.map((id) => strip(rows.find((r) => r.id === id)?.label ?? id)).join(", ")}.</p>}
             {row.input && <p className="muted">Typed in, from the model's input data.</p>}
             <button className="how-go" onClick={() => props.go(flowTab(opens))}>Open {opensLabel(opens, props.title)} ›</button>
@@ -139,7 +139,7 @@ export function HowItWorks(props: {
                   return (
                     <tr key={r.id} className={cls}>
                       <th className="rn">{i + 2}</th>
-                      <td className="lbl" tabIndex={0} onClick={() => pick(r.id)} onKeyDown={(e) => { if (e.key === "Enter") pick(r.id); }}>{r.label}</td>
+                      <td className="lbl" tabIndex={0} onClick={() => pick(r.id)} onKeyDown={(e) => { if (e.key === "Enter") pick(r.id); }}><Glossed text={r.label} /></td>
                       <td className="u">{unit}</td>
                       {[...years.map((_, j) => j), totalCol].map((j) => {
                         const n = colour(r.id);

@@ -11,7 +11,7 @@ import { periodStepsNode } from "../src/calc/nodes/periodSteps.js";
 import { modelNodes } from "../src/calc/registry.js";
 import { Engine } from "../src/engine/engine.js";
 import { aggregate } from "../src/graphing/aggregate.js";
-import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, pricesInYearSpec, yearEndMonthOf, capexMovedData, FALL, movedBars, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, assetClassSpec, assetClassTable, assetRollData, assetWaterfallData, pricingPeriodYears, SHARE_CHANGES, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, ROLL_DOWN, ROLL_UP, averagePriceSpec, periodCallouts, STEP_AVERAGE, BLOCKS, capexProjectsData, capexTotalData, labelFits, largestProjectsData, buildingBlocksData, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX, PER_PAX_REAL, periodStarts, pricedEndPoints, pricePathSpec, REQUIREMENT, movementsData, PAX_PER_MOVEMENT } from "../src/graphing/views.js";
+import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, pricesInYearSpec, yearEndMonthOf, capexMovedData, FALL, movedBars, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, assetClassSpec, assetClassTable, assetRollData, assetWaterfallData, pricingPeriodYears, SHARE_CHANGES, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, ROLL_DOWN, ROLL_UP, averagePriceSpec, periodCallouts, periodMarks, STEP_AVERAGE, BLOCKS, capexProjectsData, capexTotalData, labelFits, largestProjectsData, buildingBlocksData, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX, PER_PAX_REAL, periodStarts, pricedEndPoints, pricePathSpec, REQUIREMENT, movementsData, PAX_PER_MOVEMENT } from "../src/graphing/views.js";
 import { cpiIndexNode } from "../src/calc/nodes/cpiIndex.js";
 import { opexShareNode } from "../src/calc/nodes/opexMeasures.js";
 import { movedDecorate, textOn, withPeriodLabels, withPeriodMarks } from "../src/app/components/Views.js";
@@ -65,12 +65,34 @@ describe("prices views", () => {
     const data = aggregate(result("prices"), pricePathSpec(BASE_BOARD, "Passengers"));
     const option = withPeriodMarks([...starts, { period: "PSE9", at: "FY2099" }])({ series: data.series.map((s) => ({ name: s.name, data: [] })) }, data);
     const [first, ...rest] = seriesOf(option);
-    expect((first!.markLine as { data: unknown[] }).data).toEqual([{ xAxis: "FY2027", name: "BDL1" }, { xAxis: "FY2028", name: "PSE4" }]);
+    expect((first!.markLine as { data: unknown[] }).data).toEqual([{ xAxis: "FY2027", name: "BDL1" }, { xAxis: "FY2028", name: "PSE4", label: { distance: 21 } }]);
     expect(rest.every((s) => s.markLine === undefined)).toBe(true);
     // Room above the plot for the period names, kept when data labels are added.
     expect((option.grid as { top: number }).top).toBeGreaterThanOrEqual(80);
     const labelled = withPeriodLabels(starts, (v) => String(v))({ grid: { top: 56 }, series: data.series.map((s) => ({ name: s.name, data: [] })) }, data);
     expect((labelled.grid as { top: number }).top).toBeGreaterThanOrEqual(80);
+  });
+
+  it("draws one labelled line per year and staggers close labels (covers GRA-PRICE-008)", () => {
+    const cats = ["FY2024", "FY2025", "FY2026", "FY2027", "FY2028", "FY2029", "FY2030", "FY2031", "FY2032", "FY2033"];
+    const starts = [
+      { period: "P0", at: "FY2024" }, { period: "AES0", at: "FY2024" }, { period: "WAS0", at: "FY2024" },
+      { period: "BHS0", at: "FY2025" }, { period: "P3", at: "FY2027" }, { period: "P4", at: "FY2030" }, { period: "P4", at: "FY2030" },
+      { period: "X", at: "FY2099" },
+    ];
+    expect(periodMarks(starts, cats)).toEqual([
+      { at: "FY2024", label: "P0, AES0 +1", periods: ["P0", "AES0", "WAS0"], row: 0 },
+      { at: "FY2025", label: "BHS0", periods: ["BHS0"], row: 1 },
+      { at: "FY2027", label: "P3", periods: ["P3"], row: 0 },
+      { at: "FY2030", label: "P4", periods: ["P4"], row: 0 },
+    ]);
+    const data = { categories: cats, series: [{ name: "A", values: cats.map(() => "1") }], versions: null } as unknown as ChartData;
+    const option = withPeriodMarks(starts)({ series: [{ name: "A", data: [] }] }, data);
+    const lines = (seriesOf(option)[0]!.markLine as { data: { xAxis: string; name: string; label?: { distance: number } }[] }).data;
+    expect(lines.map((l) => l.xAxis)).toEqual(["FY2024", "FY2025", "FY2027", "FY2030"]);
+    expect(lines[1]!.label!.distance).toBeGreaterThan(5);
+    // Two rows of names need more room above the plot.
+    expect((option.grid as { top: number }).top).toBeGreaterThan(80);
   });
 
   it("charts the average price per passenger by version, labelled on the first year of each period (covers GRA-PRICE-003)", () => {

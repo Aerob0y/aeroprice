@@ -7,6 +7,7 @@ import { datasetOfColumn, inputVersionOf, PRICING_META, type Pricing } from "../
 import { versionChain } from "../../calc/versions.js";
 import type { ModelState } from "../../contracts/state.js";
 import type { MadeOfLine } from "../pricings.js";
+import { Glossed } from "./Glossary.js";
 
 const nice = (dataset: string) => dataset.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 
@@ -97,7 +98,7 @@ export function VersionsPage(props: {
       {props.error && <p className="error">The pricings file has an error, so the versions are priced as they are: {props.error}</p>}
       {pricings ? (
         <>
-          <p className="hint">Each pricing names the version of each input it uses. Highlighted cells differ from the base case. A pricing is only a recipe: editing an input version changes every pricing that uses it.</p>
+          <p className="hint"><Glossed text="Each pricing names the version of each input it uses. Highlighted cells differ from the base case. A pricing is only a recipe: editing an input version changes every pricing that uses it." /></p>
           <div className="table-scroll">
             <table className="numbers pricings-grid">
               <thead>

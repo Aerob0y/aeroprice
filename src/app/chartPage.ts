@@ -95,6 +95,17 @@ export const PAGES: Partial<Record<TopicId, PageConfig>> = {
       { id: "lives:dep:remaining", name: "Average remaining life", question: "How much life is left in the assets being depreciated?", node: "asset_lives", measure: "Average remaining life", series: "Class group", type: "line", drill: "Asset classes" },
     ],
   },
+  // Disposals (UI-INDEX-006): its steps, then disposals, proceeds and gains by asset class, pool and source.
+  disposals: {
+    generate: [],
+    extra: [
+      { id: "lives:disp:class", name: "Disposals by asset class", question: "Which asset classes leave the asset base, and at what value?", node: "asset_lives", measure: "Disposals", series: "Class group", type: "stacked", drill: "Asset classes" },
+      { id: "lives:disp:pool", name: "Disposals by pool", question: "Which pools do the disposals come out of?", node: "asset_lives", measure: "Disposals", series: "Pool", type: "stacked" },
+      { id: "lives:disp:source", name: "Disposals, existing and new", question: "Are the disposals existing assets or the capital plan?", node: "asset_lives", measure: "Disposals", series: "Source", type: "stacked" },
+      { id: "lives:disp:proceeds", name: "Sale proceeds by asset class", question: "What do the disposals sell for?", node: "asset_lives", measure: "Disposal proceeds", series: "Class group", type: "stacked", drill: "Asset classes" },
+      { id: "lives:disp:gain", name: "Gain or loss on sale by asset class", question: "Which disposals sell for more than their value, and which for less?", node: "asset_lives", measure: "Gain on disposal", series: "Class group", type: "stacked", drill: "Asset classes" },
+    ],
+  },
   usefulLives: {
     generate: [],
     extra: [

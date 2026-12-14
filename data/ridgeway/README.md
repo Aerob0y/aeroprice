@@ -39,6 +39,13 @@ model is priced by its pricings rather than by every version. The six versions a
 passenger forecast) and `Last plan`, set on 2022-12-01 as a past pricing. `Minimal capex` is the base case, compared
 with `Last plan`. Data menu > Pricings and versions shows the grid; the chart pages' left panel lets you swap any input.
 
+## Disposals
+
+`disposals.csv` (CALC-DISP-001) sells two fifths of the airfield land east block (RA0002) as surplus land in FY2031
+for $3.5m, a gain over the value it leaves at, in every pricing (the row is on `Minimal capex`, which the others
+inherit). The major redevelopment also demolishes four old terminal buildings (RA0143, RA0146, RA0150, RA0155) for
+nothing when the new terminal's first stage opens in FY2030, a loss. The register's own Disposal dates still apply.
+
 ## How the files are made
 
 `node scripts/make-demos.mjs` writes both airports from a seeded random stream, so the files are the same on every

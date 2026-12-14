@@ -8,7 +8,8 @@
  *     service that year (opening gross + additions + revaluation);
  *   - "Life value", the gross value in service of the lines still being depreciated (remaining life above 0 at the
  *     start of the year), and the remaining and useful lives weighted by it, so "Average remaining life" and
- *     "Average useful life" are value-weighted averages that pool correctly over any grouping.
+ *     "Average useful life" are value-weighted averages that pool correctly over any grouping;
+ *   - Disposals, their sale proceeds and the gain or loss on disposal (CALC-DISP-004).
  */
 import type { CalcNode } from "../../contracts/node.js";
 import type { Table } from "../../contracts/table.js";
@@ -18,12 +19,12 @@ import { ASSET_ROLL } from "./assetRoll.js";
 export const ASSET_LIVES = "asset_lives";
 const ZERO = new Decimal(0);
 const KEYS = ["Version", "FY", "Class group", "Asset class", "Pool", "Source"] as const;
-const SUMS = ["Opening", "Additions", "Revaluation", "Revalued value", "Depreciation", "Closing", "Lives ending", "Gross value ending", "Life value", "Remaining life x value", "Useful life x value"] as const;
+const SUMS = ["Opening", "Additions", "Revaluation", "Revalued value", "Depreciation", "Closing", "Lives ending", "Gross value ending", "Life value", "Remaining life x value", "Useful life x value", "Disposals", "Disposal proceeds", "Gain on disposal"] as const;
 const dec = (v: unknown) => (v === null || v === undefined || v === "" ? ZERO : new Decimal(String(v)));
 
 export const assetLivesNode: CalcNode = {
   id: ASSET_LIVES,
-  version: 1,
+  version: 2,
   reads: { datasets: [], settings: [], nodes: [ASSET_ROLL] },
   run({ nodes }) {
     const groups = new Map<string, { key: Table["rows"][number]; sums: Decimal[] }>();
@@ -42,6 +43,7 @@ export const assetLivesNode: CalcNode = {
         dec(r.Opening), dec(r.Additions), dec(r.Revaluation), dec(r["Revalued value"]), dec(r.Depreciation), dec(r.Closing),
         ends ? new Decimal(1) : ZERO, ends ? inService : ZERO,
         live ? inService : ZERO, live ? remaining.times(inService) : ZERO, live && r["Useful life"] !== null ? dec(r["Useful life"]).times(inService) : ZERO,
+        dec(r.Disposals), dec(r["Disposal proceeds"]), dec(r["Gain on disposal"]),
       ];
       g.sums = g.sums.map((s, i) => s.plus(add[i]!));
     }
@@ -72,6 +74,9 @@ export const assetLivesNode: CalcNode = {
         money("Life value"),
         { name: "Remaining life x value", role: "fact", type: "decimal", unit: "value-weighted years" },
         { name: "Useful life x value", role: "fact", type: "decimal", unit: "value-weighted years" },
+        money("Disposals"),
+        money("Disposal proceeds"),
+        money("Gain on disposal"),
         { name: "Revaluation rate", role: "fact", type: "decimal", unit: "rate", aggregation: { kind: "ratio", numerator: "Revaluation", denominator: "Revalued value", scale: 1 } },
         { name: "Average remaining life", role: "fact", type: "decimal", unit: "years", aggregation: { kind: "ratio", numerator: "Remaining life x value", denominator: "Life value", scale: 1 } },
         { name: "Average useful life", role: "fact", type: "decimal", unit: "years", aggregation: { kind: "ratio", numerator: "Useful life x value", denominator: "Life value", scale: 1 } },

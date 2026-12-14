@@ -32,7 +32,9 @@ describe.each(DEMOS)("demonstration airport %s (covers DATA-003)", (id) => {
     expect(projects("Minimal capex").size).toBeGreaterThanOrEqual(100);
     const total = (v: string) => resolve("capex", v).reduce((s, r) => s + Number(r.Amount), 0);
     expect(total("Major redevelopment")).toBeGreaterThan(total("Minimal capex") * 2);
-    expect(ds.versions!.rows.map((r) => r.Version).sort()).toEqual(["Actuals", ...PRICED].sort());
+    // Ridgeway also has two parameter versions that only tilt prices (CALC-TILT-001, CALC-TILT-004).
+    const tilts = id === "ridgeway" ? ["Tilted overall to real price", "Tilted per asset to real price"] : [];
+    expect(ds.versions!.rows.map((r) => r.Version).sort()).toEqual(["Actuals", ...PRICED, ...tilts].sort());
   });
 
   it("has slow, high and negative passenger growth under both capital plans", () => {
