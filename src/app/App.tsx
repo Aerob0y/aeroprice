@@ -33,6 +33,7 @@ import { Menu, type MenuChoice } from "./components/Menu.js";
 import { versionedDatasets } from "../graphing/bridge.js";
 import { BUNDLED_AIRPORTS, bundledAppState, bundledResults, southlakeAppState, southlakeCsvUrls, templateXlsxUrl } from "./southlake.js";
 import { exploreDatasets, parseStoryTab, SCREENS, storyTab, topic, topicOf, TOPICS, upgradeTab, type StoryStep, type TopicId } from "./story.js";
+import { nzRegulationOn, NZ_REGULATION, readFolds, writeFolds, type SettingsFold } from "./settingsGroups.js";
 import { dataMenuItems, packDownloads, pageAllowed, showsDataMenu, LANDING_EXAMPLES, ABOUT_STEPS, ABOUT_PRINCIPLES, landingOffer, openingTab, opensOnLanding, statusLine, type FileAction } from "./fileMenu.js";
 import type { BundledAirport } from "./southlake.js";
 import { useEngine } from "./useEngine.js";
@@ -274,6 +275,7 @@ export function App() {
   const isolatePanel = isolateHere ? <IsolatePanel sections={isolateParts} draft={isolate} setDraft={setIsolate} version={pick.version} status={{ running: !!isoMix && (isoRun.key !== isoKey || isoRun.running), error: isoMix && isoRun.key === isoKey ? isoRun.error : null }} /> : null;
   const ctx: StoryContext = {
     results, pick, runMixes, versioned, yearEndMonth, sourceNote, cpi: result?.results[CPI_NODE],
+    nzRegulation: nzRegulationOn(state.settings),
     onExplore: (s) => { setSpecs((x) => ({ ...x, [s.node]: s })); open(`ds:${s.node}`); },
     onSave: (s) => { if (readOnly) { setNotice(READ_ONLY); return; } apply({ kind: "saveChart", chart: s }); setNotice(`Added "${s.title}" to Key charts.`); },
     onSaveView: (v) => { if (readOnly) { setNotice(READ_ONLY); return; } apply({ kind: "saveChart", chart: v }); setNotice(`Added "${v.title}" (${v.baseline ? `${v.version} against ${v.baseline}` : v.version}) to Key charts.`); },
@@ -786,38 +788,67 @@ function SettingsTab(props: { state: AppState; apply: (e: Edit) => void }) {
     </label>
   );
   const usesDays = s.cashFlowTiming === "days" || String(s.cashFlowTimingEarlier ?? "").includes("days");
+  // Advanced and NZ regulation folds remember being open in this browser (UI-SET-002).
+  const store = typeof window !== "undefined" ? window.localStorage : undefined;
+  const [folds, setFolds] = useState<SettingsFold[]>(() => readFolds(store));
+  const fold = (id: SettingsFold, title: string, body: React.ReactNode) => (
+    <details className="settings-fold" open={folds.includes(id)} onToggle={(e) => {
+      const open = (e.currentTarget as HTMLDetailsElement).open;
+      const next = open ? [...folds, id] : folds.filter((f) => f !== id);
+      if (open !== folds.includes(id)) { setFolds(next); writeFolds(store, next); }
+    }}>
+      <summary>{title}</summary>
+      {body}
+    </details>
+  );
   return (
     <section className="panel settings">
       <h2>Settings</h2>
+      {/* The basics (UI-SET-001). */}
       {num("yearEndMonth", "Financial year ends in month (1 to 12)", 1, 12)}
       {num("firstFY", "First financial year", 1990, 2100)}
       {num("lastFY", "Last financial year", 1990, 2100)}
-      <label>
+      <label id={settingFieldId("pricingPeriods")}>
         Pricing periods (e.g. PSE4: FY2028-FY2032; PSE5: FY2033-FY2037)
         <input type="text" defaultValue={String(s.pricingPeriods ?? "")} onBlur={(e) => props.apply({ kind: "setSetting", key: "pricingPeriods", value: e.target.value })} />
       </label>
-      {pick("cashFlowTiming", "Cash flows arrive", [["mid-year", "Mid-year"], ["end-year", "End of year"], ["days", "Days before year end (disclosure template)"]])}
-      {earlier("cashFlowTiming", "mid-year to FY2032")}
-      {usesDays && num("revenueDaysBeforeYearEnd", "Revenue arrives this many days before year end", 0, 364)}
-      {usesDays && earlier("revenueDaysBeforeYearEnd", "120 to FY2032")}
-      {usesDays && num("expenditureDaysBeforeYearEnd", "Expenditure is paid this many days before year end", 0, 364)}
-      {usesDays && earlier("expenditureDaysBeforeYearEnd", "182 to FY2032")}
       {pick("priceEscalation", "Prices move each year by", [["CPI", "CPI"], ["Flat", "Flat (no change)"]])}
-      {pick("firstYearDepreciation", "Capex starts depreciating", [["next-year", "The year after commissioning"], ["half-year", "Half a year in the commissioning year"], ["full-year", "A full year in the commissioning year"]])}
-      {earlier("firstYearDepreciation", "full-year to FY2027")}
-      {pick("assetGrowthBasis", "Asset growth charges follow", [["opening", "Opening gross asset value"], ["closing", "Closing gross asset value"]])}
-      {earlier("assetGrowthBasis", "closing to FY2026")}
       {/* Escalators (CALC-ESC-003, CALC-ESC-004, CALC-EXT-001): Flat, 2%, CPI, Passengers, "Passengers: International", an escalators-file name, or parts joined by " x ". */}
       {text("opexEscalator", "Opex pools without their own method grow with (blank: Passengers x CPI)", "An escalator: Flat, 2%, CPI, Passengers, Movements, \"Passengers: International\", a name from the escalators file, or parts joined by x")}
       {text("extendTraffic", "Traffic past its last year grows with (blank: not extended; e.g. 2% or CPI)", "Extends each priced version's traffic to the last financial year; cannot be a traffic measure")}
       {text("extendOtherRevenue", "Other revenue past its last year grows with (blank: not extended; e.g. Passengers x CPI)", "Extends each priced version's other revenue to the last financial year")}
       {text("revaluationEscalator", "Revaluation, where no Revaluation rate is given, follows (blank: CPI)", "An escalator such as 3% or a construction cost index from the escalators file; not a traffic measure")}
+      {/* Switches that only exist to match an older model (UI-SET-002). */}
+      {fold("advanced", "Advanced: to match an older model", <>
+        <p className="hint">Timing and treatments an older model used. Leave them as they are unless you are reproducing its figures.</p>
+        {pick("cashFlowTiming", "Cash flows arrive", [["mid-year", "Mid-year"], ["end-year", "End of year"], ["days", "Days before year end (disclosure template)"]])}
+        {earlier("cashFlowTiming", "mid-year to FY2032")}
+        {usesDays && num("revenueDaysBeforeYearEnd", "Revenue arrives this many days before year end", 0, 364)}
+        {usesDays && earlier("revenueDaysBeforeYearEnd", "120 to FY2032")}
+        {usesDays && num("expenditureDaysBeforeYearEnd", "Expenditure is paid this many days before year end", 0, 364)}
+        {usesDays && earlier("expenditureDaysBeforeYearEnd", "182 to FY2032")}
+        {pick("firstYearDepreciation", "Capex starts depreciating", [["next-year", "The year after commissioning"], ["half-year", "Half a year in the commissioning year"], ["full-year", "A full year in the commissioning year"]])}
+        {earlier("firstYearDepreciation", "full-year to FY2027")}
+        {pick("assetGrowthBasis", "Asset growth charges follow", [["opening", "Opening gross asset value"], ["closing", "Closing gross asset value"]])}
+        {earlier("assetGrowthBasis", "closing to FY2026")}
+        <label id={settingFieldId("fractionalVolumesTo")} title="For replicating an earlier model's past figures. Forecast volumes should stay whole.">
+          Part passengers, movements or MCTOW allowed up to (e.g. FY2026, or All years; blank: none)
+          <input type="text" defaultValue={String(s.fractionalVolumesTo ?? "")} onBlur={(e) => props.apply({ kind: "setSetting", key: "fractionalVolumesTo", value: e.target.value.trim() })} />
+        </label>
+      </>)}
+      {/* New Zealand items (UI-SET-003); the ComCom check itself stays under Results. */}
+      {fold("nz", "NZ regulation", <>
+        <p className="hint">The Commerce Commission's disclosure schedules (Prices, Disclosure), its WACC columns and the Reserve Bank's risk-free rate (WACC). On for New Zealand airports; the ComCom check under Results shows either way.</p>
+        <label id={settingFieldId(NZ_REGULATION)}>
+          NZ regulation items
+          <select value={nzRegulationOn(s) ? "on" : "off"} onChange={(e) => props.apply({ kind: "setSetting", key: NZ_REGULATION, value: e.target.value === "on" ? "" : "off" })}>
+            <option value="on">Shown (New Zealand airport)</option>
+            <option value="off">Hidden</option>
+          </select>
+        </label>
+      </>)}
       {num("washupThreshold", "Wash-up: smallest project washed up ($000)", 0, 1e9)}
       {num("washupMinimumMove", "Wash-up: smallest move in commissioning (years)", 1, 50)}
-      <label title="For replicating an earlier model's past figures. Forecast volumes should stay whole.">
-        Part passengers, movements or MCTOW allowed up to (e.g. FY2026, or All years; blank: none)
-        <input type="text" defaultValue={String(s.fractionalVolumesTo ?? "")} onBlur={(e) => props.apply({ kind: "setSetting", key: "fractionalVolumesTo", value: e.target.value.trim() })} />
-      </label>
       <label>
         Wash-up: capex groups left out (e.g. Sustaining &amp; Minor Works; separate with ;)
         <input type="text" defaultValue={String(s.washupExcludedGroups ?? "")} onBlur={(e) => props.apply({ kind: "setSetting", key: "washupExcludedGroups", value: e.target.value })} />

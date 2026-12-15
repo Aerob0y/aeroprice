@@ -115,8 +115,9 @@ export interface ScenarioColumn {
  * The table's columns (UI-WACC-003, 005): this model's first, then the Commission's, then the file's. A blank input
  * takes this model's value and is marked borrowed; a column whose inputs cannot be worked out gives its error.
  */
-export function scenarioColumns(model: Record<InputKey, string>, file: readonly Scenario[]): ScenarioColumn[] {
-  const all: Scenario[] = [{ name: "This model", source: "model", inputs: model }, ...COMCOM_SCENARIOS, ...file];
+export function scenarioColumns(model: Record<InputKey, string>, file: readonly Scenario[], comcom = true): ScenarioColumn[] {
+  // The Commission's columns show with NZ regulation on (UI-SET-003).
+  const all: Scenario[] = [{ name: "This model", source: "model", inputs: model }, ...(comcom ? COMCOM_SCENARIOS : []), ...file];
   return all.map((scenario) => {
     const borrowed = INPUT_ROWS.map((r) => r.key).filter((k) => scenario.source !== "model" && (scenario.inputs[k] ?? "") === "");
     const inputs = Object.fromEntries(INPUT_ROWS.map((r) => [r.key, borrowed.includes(r.key) ? model[r.key] : scenario.inputs[r.key]!])) as Record<InputKey, string>;

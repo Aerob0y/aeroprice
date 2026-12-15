@@ -116,7 +116,7 @@ async function readRates(file: File): Promise<Rbnz> {
   throw new Error(errors[0] ?? "The file has no sheets");
 }
 
-export function WaccCalculator({ results, pick, onUseWacc, yearEndMonth, scenarios }: { results: Results; pick: VersionPick; onUseWacc?: UseWacc | undefined; yearEndMonth?: number | undefined; scenarios?: readonly (readonly string[])[] | undefined }) {
+export function WaccCalculator({ results, pick, onUseWacc, yearEndMonth, scenarios, nz = true }: { results: Results; pick: VersionPick; onUseWacc?: UseWacc | undefined; yearEndMonth?: number | undefined; scenarios?: readonly (readonly string[])[] | undefined; nz?: boolean | undefined }) {
   const periods = useMemo(() => pricingPeriods(results.periods, pick.version), [results.periods, pick.version]);
   const [periodName, setPeriodName] = useState<string | null>(null);
   const period = periods.find((p) => p.name === periodName) ?? periods[0];
@@ -176,7 +176,7 @@ export function WaccCalculator({ results, pick, onUseWacc, yearEndMonth, scenari
       return { list: [], error: e instanceof Error ? e.message : String(e) };
     }
   }, [scenarios]);
-  const columns = useMemo(() => scenarioColumns(modelDecimals(values), file.list), [values, file.list]);
+  const columns = useMemo(() => scenarioColumns(modelDecimals(values), file.list, nz), [values, file.list, nz]);
   const [charted, setCharted] = useState("This model");
   const chartCol = columns.find((c) => c.scenario.name === charted) ?? columns[0]!;
   const monthly = useMemo((): ChartData | null => {
@@ -230,10 +230,10 @@ export function WaccCalculator({ results, pick, onUseWacc, yearEndMonth, scenari
 
   return (
     <section className="panel view wacc-calculator">
-      <p className="hint">
+      {nz && <p className="hint">
         The Commission's method (Airport Services IMs, clause 5.3): the {term}-year government bond yield, interpolated between the two bonds maturing either side of {term} years out, annualised, and averaged over each business day of the {months} months before the WACC date. Download table B2 "Daily wholesale interest rates" (xlsx) from the{" "}
         <a href={RBNZ_PAGE} target="_blank" rel="noreferrer">Reserve Bank</a> and load it here; it stays in your browser.
-      </p>
+      </p>}
       <div className="row wacc-controls">
         <label>Pricing period{" "}
           <select value={period?.name} onChange={(e) => setPeriodName(e.target.value)}>
@@ -251,7 +251,7 @@ export function WaccCalculator({ results, pick, onUseWacc, yearEndMonth, scenari
             {[3, 4, 5, 7, 10].map((t) => <option key={t} value={t}>{t} years{t === 5 ? " (ComCom)" : ""}</option>)}
           </select>
         </label>
-        <label className="file">B2 rates file <input type="file" accept=".xlsx,.csv" onChange={(e) => void load(e.target.files?.[0])} /></label>
+        {nz && <label className="file">B2 rates file <input type="file" accept=".xlsx,.csv" onChange={(e) => void load(e.target.files?.[0])} /></label>}
       </div>
       {rates && <p className="hint">{rates.name}: {rates.data.bonds.length} government bonds, {rates.data.first} to {rates.data.last}.</p>}
       {rf.error && <div className="issue error">{rf.error}</div>}
