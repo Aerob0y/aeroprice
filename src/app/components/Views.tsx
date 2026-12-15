@@ -1109,11 +1109,11 @@ const WASHED = "Value at next reset (wash-up)";
 
 /**
  * C14: which projects' capex changed between this version and the baseline (plain difference of input:capex), or
- * each moved project's wash-up carried to the next reset (washup node), sorted low to high with a total bar.
+ * each project's capex wash-up carried to the next reset (the washups file's first capex wash-up), sorted low to high with a total bar.
  */
 function CapexMoved({ results, pick }: { results: Results; pick: VersionPick }) {
   const capex = results["input:capex"];
-  const washup = results.washup;
+  const washup = results.washups;
   const [measure, setMeasure] = useState(PLAIN);
   const [byYear, setByYear] = useState(true);
   const [threshold, setThreshold] = useState(MOVED_THRESHOLD);
@@ -1127,10 +1127,10 @@ function CapexMoved({ results, pick }: { results: Results; pick: VersionPick }) 
   const small = (data as { small?: number } | null)?.small ?? 0;
   const what = plain
     ? pick.baseline ? `${pick.version} less ${pick.baseline}` : ""
-    : washed ? `${pick.version} washed up against ${washed.base ?? "its base"} · carried to ${washed.dueFrom.join(", ")}` : "";
+    : washed ? `${washed.washup}: ${pick.version} washed up against ${washed.base ?? "its base"} · carried to ${washed.dueFrom.join(", ")}` : "";
   const hint = plain
     ? pick.baseline ? null : "Choose a baseline at the top to see which projects changed."
-    : washup ? (washed ? null : `${pick.version} has no wash-up: it is not a priced version with a comparison base.`) : "No wash-up results (the model needs a versions dataset with parents).";
+    : washup ? (washed ? null : `${pick.version} has no capex wash-up: it is not a priced version with a comparison base, or no project qualifies.`) : "No wash-up results (the model needs a washups file and a versions dataset with parents).";
   return (
     <ViewCard
       title="Capex moved between versions"
@@ -1920,10 +1920,8 @@ function PricingPeriods({ results, pick }: { results: Results; pick: VersionPick
 
 /** A story step's ready-made view, by name (UI-STORY-001). */
 /** What the wash-up charts are drawn from (UI-WASHUP-001). */
-const WASHUP_NOTE = (results: Readonly<Record<string, Table>>) =>
-  results.washups
-    ? "Each wash-up in the washups input file, this version against the version it is compared with (what was priced), carried to the start of the next period. Positive is a refund to airlines."
-    : "No washups input file, so this shows the wash-ups in Data > Settings: the capex wash-up (commissioning timing, and amount if set) and the volume wash-up when its trigger is set. A washups file lists wash-ups side by side with more options.";
+const WASHUP_NOTE = (_results: Readonly<Record<string, Table>>) =>
+  "Each wash-up in the washups input file, this version against the version it is compared with (what was priced), carried to the start of the next period. Positive is a refund to airlines. Without a washups file there is nothing to draw.";
 
 export function StoryView({ name, results, pick, runMixes, versioned = [], onSaveWhatIf, onUseWacc, yearEndMonth, go, waccScenarios, nzRegulation = true }: { name: ViewName; results: Results; pick: VersionPick; runMixes?: RunMixes | undefined; versioned?: string[]; onSaveWhatIf?: SaveWhatIf | undefined; onUseWacc?: UseWacc | undefined; yearEndMonth?: number | undefined; go?: ((tab: string) => void) | undefined; waccScenarios?: readonly (readonly string[])[] | undefined; nzRegulation?: boolean | undefined }) {
   const p = { results, pick };

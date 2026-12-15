@@ -36,8 +36,6 @@ import { AGREED_PRICES, makePricePathNode, PRICE_PATHS } from "./nodes/pricePath
 import { makePricesNode, PAST_PRICES } from "./nodes/prices.js";
 import { publishedChargesNode } from "./nodes/publishedCharges.js";
 import { residualRabNode } from "./nodes/residualRab.js";
-import { makeWashupNode } from "./nodes/washup.js";
-import { makeVolumeWashupNode } from "./nodes/volumeWashup.js";
 import { timegrid } from "./nodes/timegrid.js";
 import { volumes } from "./nodes/volumes.js";
 
@@ -138,7 +136,7 @@ export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[
       nodes.push(residualRabNode);
       // What each capex project adds to the revenue requirement and the price per passenger (CALC-PROJ-004).
       if (has(datasets.capex, "Project") && withTraffic) nodes.push(projectImpactsNode(projects, forecast));
-      if (has(datasets.versions, "Version", "Parent")) nodes.push(comparisonNode, makeWashupNode(past, otherRevenue, interest, escalators, revaluations, disposals), makeVolumeWashupNode(past));
+      if (has(datasets.versions, "Version", "Parent")) nodes.push(comparisonNode);
       // Wash-ups from the washups file, side by side, and their payments (CALC-WASHUPS-001).
       if (has(datasets.versions, "Version", "Parent") && has(datasets[WASHUPS], "Wash-up", "Input")) nodes.push(makeWashupsNode(past, otherRevenue, interest, escalators, revaluations, disposals), washupPaymentsNode);
     }

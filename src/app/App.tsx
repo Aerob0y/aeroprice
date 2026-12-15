@@ -847,19 +847,8 @@ function SettingsTab(props: { state: AppState; apply: (e: Edit) => void }) {
           </select>
         </label>
       </>)}
-      {num("washupThreshold", "Wash-up: smallest project washed up ($000)", 0, 1e9)}
-      {num("washupMinimumMove", "Wash-up: smallest move in commissioning (years)", 1, 50)}
-      <label>
-        Wash-up: capex groups left out (e.g. Sustaining &amp; Minor Works; separate with ;)
-        <input type="text" defaultValue={String(s.washupExcludedGroups ?? "")} onBlur={(e) => props.apply({ kind: "setSetting", key: "washupExcludedGroups", value: e.target.value })} />
-      </label>
-      {/* Draft wash-up options (CALC-WASH-006, CALC-VWASH-001): see docs/plans/washup-options.md. */}
-      <p className="hint">Wash-ups below drive Index &gt; Wash-ups when the model has no washups input file. A washups file (one row per wash-up) runs several side by side, with a period-total test, a share, caps, a de minimis, one-way capex, envelopes and payment timing (UI-WASHUP-005).</p>
-      {pick("washupCapexBasis", "Wash-up (draft): capex washed up on", [["Timing", "Timing only"], ["Amount", "Amount only"], ["Timing and amount", "Timing and amount"]])}
-      {s.washupCapexBasis && s.washupCapexBasis !== "Timing" && text("washupAmountTrigger", "Wash-up (draft): capex amount trigger (e.g. 10%, 500 for $000, or Full)", "A project's cost change is washed up when it is more than this")}
-      {text("volumeWashupTrigger", "Wash-up (draft): passengers and other volumes, trigger (blank: off; Full; 5%; or 50000 units)", "Each year and charge, the version's volumes against its compared-with version's")}
-      {s.volumeWashupTrigger ? pick("volumeWashupShare", "Wash-up (draft): volumes washed up", [["Whole difference", "The whole difference"], ["Beyond trigger", "Only the part beyond the trigger"]]) : null}
-      {s.volumeWashupTrigger ? pick("volumeWashupDirection", "Wash-up (draft): volume direction", [["Both", "Higher or lower"], ["Higher only", "Higher only"], ["Lower only", "Lower only"]]) : null}
+      {/* Wash-ups are rows of the washups input file (CALC-WASHUPS-007, UI-WASHUP-005): no settings here. */}
+      <p className="hint">Wash-ups are set as rows of the washups input file (Inputs, Input data), one row each; the Wash-ups tab under Results charts them.</p>
     </section>
   );
 }

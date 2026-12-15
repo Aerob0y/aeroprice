@@ -608,36 +608,27 @@ describe("capex moved between versions (C14)", () => {
     expect(new Set(option.series.map((s) => s.itemStyle.color)).size).toBe(3);
   });
 
-  it("shows each moved project's wash-up carried to the next reset, and a total bar of all moved together (covers GRA-CAPEX-006)", () => {
-    const washup = result("washup");
-    const data = washupMovedData(washup, "Washup", false)!;
-    const carried = (attribution: string) => sum(washup.rows.filter((r) => r.Version === "Washup" && r.Attribution === attribution).map((r) => String(r["Carried to next period"])));
+  it("shows each project's capex wash-up carried to the next reset, and a total bar (covers GRA-CAPEX-006)", () => {
+    const washups = result("washups");
+    const data = washupMovedData(washups, "Washup", false)!;
+    const rows = washups.rows.filter((r) => r.Version === "Washup" && r["Wash-up"] === data.washup);
+    expect(data.washup).toBe("Capex");
     expect(data.base).toBe("Board");
     // Graphing sums at the 20 significant digits `aggregate` uses.
     const near = (v: unknown, d: Decimal) => new Decimal(String(v)).minus(d).abs().lt("1e-12");
     expect(data.categories).toEqual([STAGE2, TOTAL]);
-    expect(near(data.series[1]!.values[0], carried("One at a time"))).toBe(true);
-    expect(near(data.series[2]!.values[1], carried("Together"))).toBe(true);
-    expect(carried("Together").gt(0)).toBe(true); // later commissioning: a refund
+    const carried = sum(rows.map((r) => String(r["Carried to next period"])));
+    expect(near(data.series[1]!.values[0], carried)).toBe(true);
+    expect(near(data.series[2]!.values[1], carried)).toBe(true);
+    expect(carried.gt(0)).toBe(true); // later commissioning: a refund
     expect(data.dueFrom.length).toBeGreaterThan(0);
     // By year: one bar per project and revenue year, the same total.
-    const byYear = washupMovedData(washup, "Washup", true, "0")!;
+    const byYear = washupMovedData(washups, "Washup", true, "0")!;
     expect(byYear.categories.every((c) => c === TOTAL || c.startsWith(`${STAGE2} · FY`))).toBe(true);
     expect(byYear.series[2]!.values.at(-1)).toBe(data.series[2]!.values.at(-1));
-    // A version with no wash-up rows has no chart.
-    expect(washupMovedData(washup, "Base", false)).toBeNull();
-
-    // The total is the "Together" amount, which need not be the sum of the one-at-a-time bars.
-    const t: Table = {
-      name: "washup",
-      columns: [],
-      rows: [
-        { Version: "V", "Base version": "B", Attribution: "Together", Project: "All moved projects", FY: "FY1", "Carried to next period": "900", "Due from": "FY3" },
-        { Version: "V", "Base version": "B", Attribution: "One at a time", Project: "P", FY: "FY1", "Carried to next period": "500", "Due from": "FY3" },
-        { Version: "V", "Base version": "B", Attribution: "One at a time", Project: "Q", FY: "FY1", "Carried to next period": "-200", "Due from": "FY3" },
-      ],
-    };
-    expect(bars(washupMovedData(t, "V", false)!)).toEqual([["Q", "-200"], ["P", "500"], [TOTAL, "900"]]);
+    // A version with no wash-up rows has no chart, nor a file with no capex wash-up.
+    expect(washupMovedData(washups, "Base", false)).toBeNull();
+    expect(washupMovedData({ ...washups, rows: washups.rows.filter((r) => !String(r.Input).startsWith("Capex")) }, "Washup", false)).toBeNull();
   });
 });
 

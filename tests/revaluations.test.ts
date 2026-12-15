@@ -7,7 +7,7 @@ import { Decimal } from "../src/calc/decimal.js";
 import { ASSET_LIVES, assetLivesNode } from "../src/calc/nodes/assetLives.js";
 import { ASSET_ROLL, makeAssetRollNode } from "../src/calc/nodes/assetRoll.js";
 import { inputNodeId } from "../src/calc/nodes/inputs.js";
-import { makeWashupNode } from "../src/calc/nodes/washup.js";
+import { makeWashupsNode } from "../src/calc/nodes/washups.js";
 import { modelNodes } from "../src/calc/registry.js";
 import { REVALUATIONS, revaluationRules } from "../src/calc/revaluations.js";
 import type { SettingValue } from "../src/contracts/state.js";
@@ -77,7 +77,7 @@ describe("revaluation rules (covers CALC-REVAL-001)", () => {
   });
 
   it("is read by the asset roll-forward and the wash-up's re-runs when the file is loaded, and leaves Ridgeway's results as its class flags give them", () => {
-    expect(makeWashupNode(false, false, false, false, true).reads.datasets).toContain(REVALUATIONS);
+    expect(makeWashupsNode(false, false, false, false, true).reads.datasets).toContain(REVALUATIONS);
     const state = airportState("ridgeway");
     expect(modelNodes(state.datasets).find((n) => n.id === ASSET_ROLL)!.reads.datasets).toContain(REVALUATIONS);
     const run = (s: typeof state) => { const e = new Engine(modelNodes(s.datasets)); const r = e.run(s); expect(r.errors).toEqual({}); return e.result("building_blocks"); };

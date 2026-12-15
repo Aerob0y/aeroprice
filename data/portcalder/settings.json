@@ -12,8 +12,5 @@
   "revenueDaysBeforeYearEnd": 148,
   "expenditureDaysBeforeYearEnd": 182,
   "priceEscalation": "CPI",
-  "firstYearDepreciation": "next-year",
-  "washupThreshold": 1000,
-  "washupMinimumMove": 1,
-  "washupExcludedGroups": "Asset Renewals"
+  "firstYearDepreciation": "next-year"
 }

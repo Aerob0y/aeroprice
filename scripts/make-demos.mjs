@@ -310,22 +310,27 @@ function build(cfg) {
     };
   }
 
-  // Wash-ups (CALC-WASHUPS-001): only Ridgeway has the file. Four wash-ups side by side, each version against the
-  // pricing it is compared with: passengers on the period total with a 5% band, airfield volumes shared 50/50 and
-  // capped, capex delivery refunded only, and capex amount by group envelope with a de minimis.
-  if (cfg.pricings) {
-    const W = ["Wash-up", "Applies to", "Input", "Charges", "Capex groups", "Leave out", "Compare by", "Test", "Trigger", "Minimum move", "Smallest", "Washed up", "Share", "Direction", "De minimis", "Cap", "Paid", "Rate", "Note"];
+  // Wash-ups (CALC-WASHUPS-001), the one wash-up route (CALC-WASHUPS-007). Ridgeway runs four side by side, each
+  // version against the pricing it is compared with: passengers on the period total with a 5% band, airfield volumes
+  // shared 50/50 and capped, capex delivery refunded only, and capex amount by group envelope with a de minimis.
+  // Port Calder runs one capex timing wash-up: projects of $1m or more moved a year or more, renewals left out.
+  const W = ["Wash-up", "Applies to", "Input", "Charges", "Capex groups", "Leave out", "Compare by", "Test", "Trigger", "Minimum move", "Smallest", "Washed up", "Share", "Direction", "De minimis", "Cap", "Paid", "Rate", "Note"];
+  marking.washups = {
+    dataset: "washups",
+    file: "washups.csv",
+    columns: W.map((name) => ({ name, role: name === "Note" ? "ignore" : name === "Wash-up" ? "dimension" : "attribute", type: "string" })),
+  };
+  if (!cfg.pricings) {
+    write(dir, "washups.csv", W, [
+      ["Capex", "", "Capex timing", "", "", cfg.plans.renewals, "", "", "", "1", "1000", "", "", "Both", "", "", "Start of next period", "", "Projects of $1m or more commissioned a year or more early or late, renewals left out"],
+    ]);
+  } else {
     write(dir, "washups.csv", W, [
       ["Passengers beyond 5%", "", "Passengers", "", "", "", "", "Period total", "5%", "", "", "Beyond trigger", "", "Both", "", "", "Over next period", "", "Each passenger charge's period total; only the part beyond a 5% band, both ways, spread over the next period"],
       ["Airfield volumes shared", "", "Volumes", "Scheduled airfield", "", "", "", "Each year", "Full", "", "", "Whole difference", "50%", "Both", "", "5000", "Each year", "", "Half of every year's difference in landing volumes, settled the year after, at most $5m a period"],
       ["Capex delivery refund", "", "Capex timing and amount", "", "", "Renewals & Sustaining", "Project", "", "10%", "1", "1000", "", "", "Refunds only", "", "", "Start of next period", "", "Projects late, cheaper or dropped are refunded; overspends are not recovered"],
       ["Capex envelope by group", "Minimal capex", "Capex amount", "", "", "Renewals & Sustaining", "Group", "", "10%", "", "1000", "", "", "Both", "500", "", "Start of next period", "4%", "Each capex group's total against its priced total, so swaps inside a group net out; nothing under $0.5m a period; carried at 4%"],
     ]);
-    marking.washups = {
-      dataset: "washups",
-      file: "washups.csv",
-      columns: W.map((name) => ({ name, role: name === "Note" ? "ignore" : name === "Wash-up" ? "dimension" : "attribute", type: "string" })),
-    };
   }
 
   // Disposals (CALC-DISP-001): only Ridgeway has the file. Every pricing sells two fifths of the airfield land east
@@ -355,7 +360,6 @@ function build(cfg) {
     pricingPeriods: "PSE4: FY2028-FY2032; PSE5: FY2033-FY2037",
     cashFlowTiming: "mid-year", revenueDaysBeforeYearEnd: 148, expenditureDaysBeforeYearEnd: 182,
     priceEscalation: "CPI", firstYearDepreciation: "next-year",
-    washupThreshold: 1000, washupMinimumMove: 1, washupExcludedGroups: cfg.plans.renewals,
   };
   writeFileSync(new URL("settings.json", dir), JSON.stringify(settings, null, 2) + "\n");
   return { assets: aRows.length, projects: new Set(cRows.filter((r) => r[0] === V.minimal).map((r) => r[5])).size, traffic: tRows.length };

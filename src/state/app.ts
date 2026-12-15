@@ -17,6 +17,7 @@ import type { Table } from "../contracts/table.js";
 import { applyMarking, type Issue } from "../inputs/marking.js";
 import { applyPricings, PRICINGS } from "../calc/pricings.js";
 import { withVersionPeriods } from "../calc/versions.js";
+import { LEGACY_WASHUP_SETTINGS, legacyWashupRows, WASHUP_COLUMNS, WASHUPS } from "../calc/washups.js";
 import { applyProjects, PROJECTS, withProjectTables } from "../calc/projects.js";
 import { FORMAT_VERSION, openAero } from "../storage/aero.js";
 
@@ -105,7 +106,7 @@ export type AppState = z.infer<typeof AppState>;
 export const emptyState = (name = "New model"): AppState => ({
   name,
   sources: {},
-  settings: { yearEndMonth: 6, firstFY: 2026, lastFY: 2032, pricingPeriods: "Period 1: FY2028-FY2032", cashFlowTiming: "mid-year", revenueDaysBeforeYearEnd: 148, expenditureDaysBeforeYearEnd: 182, priceEscalation: "CPI", firstYearDepreciation: "next-year", washupThreshold: 1000, washupMinimumMove: 1, washupExcludedGroups: "" },
+  settings: { yearEndMonth: 6, firstFY: 2026, lastFY: 2032, pricingPeriods: "Period 1: FY2028-FY2032", cashFlowTiming: "mid-year", revenueDaysBeforeYearEnd: 148, expenditureDaysBeforeYearEnd: 182, priceEscalation: "CPI", firstYearDepreciation: "next-year" },
   scenarios: {},
   charts: [],
   log: [],
@@ -290,7 +291,30 @@ export function upgradeState(raw: unknown, formatVersion: number, at: string): O
     state = applyEdit(state, { kind: "setSetting", key, value }, at);
     added.push({ key, value });
   }
-  return { state, formatVersion, added };
+  return { state: upgradeWashups(state, at), formatVersion, added };
+}
+
+/** How a `washups` source is marked: Wash-up names each row, Note is ignored, every other column is text. */
+export function washupsMarking(): DatasetMarking {
+  return DatasetMarking.parse({ dataset: WASHUPS, columns: WASHUP_COLUMNS.map((name) => ({ name, role: name === "Note" ? "ignore" : name === "Wash-up" ? "dimension" : "attribute", type: "string" })) });
+}
+
+/**
+ * One wash-up route (CALC-WASHUPS-007): an older model's wash-up settings become rows of a new `washups` source, so
+ * it washes up the same amounts, logged as one edit at `at`; a model that already has a washups file keeps it. The
+ * settings are then dropped. A model without them comes back unchanged.
+ */
+export function upgradeWashups(state: AppState, at: string): AppState {
+  const legacy = LEGACY_WASHUP_SETTINGS.filter((k) => k in state.settings);
+  if (!legacy.length) return state;
+  let next = state;
+  const rows = legacyWashupRows(state.settings);
+  if (!state.sources[WASHUPS] && rows.length) {
+    next = applyEdit(next, { kind: "addSource", dataset: WASHUPS, source: { fileName: "washups.csv", raw: [[...WASHUP_COLUMNS], ...rows], marking: washupsMarking() } }, at);
+  }
+  const settings = { ...next.settings };
+  for (const k of legacy) delete settings[k];
+  return { ...next, settings };
 }
 
 /** Open an .aero file and bring it up to date (see upgradeState). */

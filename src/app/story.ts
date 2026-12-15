@@ -353,7 +353,7 @@ export const TOPICS: readonly Topic[] = [
     // Wash-ups (UI-WASHUP-001 to 003): what each wash-up carries to the next period, by year, when paid and its price effect.
     id: "washups",
     name: "Wash-ups",
-    datasets: ["washups", "washup_payments", "washup", "volume_washup"],
+    datasets: ["washups", "washup_payments"],
     steps: [
       { short: "Wash-ups by period", question: "What does each wash-up carry to the next pricing period?", chart: view("washupsByPeriod") },
       { short: "Wash-ups by year", question: "In which years is each wash-up earned?", chart: view("washupsByYear") },
