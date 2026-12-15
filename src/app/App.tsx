@@ -827,8 +827,8 @@ function SettingsTab(props: { state: AppState; apply: (e: Edit) => void }) {
       {pick("priceEscalation", "Prices move each year by", [["CPI", "CPI"], ["Flat", "Flat (no change)"]])}
       {/* Escalators (CALC-ESC-003, CALC-ESC-004, CALC-EXT-001): Flat, 2%, CPI, Passengers, "Passengers: International", an escalators-file name, or parts joined by " x ". */}
       {text("opexEscalator", "Opex pools without their own method grow with (blank: Passengers x CPI)", "An escalator: Flat, 2%, CPI, Passengers, Movements, \"Passengers: International\", a name from the escalators file, or parts joined by x")}
-      {text("extendTraffic", "Traffic past its last year grows with (blank: not extended; e.g. 2% or CPI)", "Extends each priced version's traffic to the last financial year; cannot be a traffic measure")}
-      {text("extendOtherRevenue", "Other revenue past its last year grows with (blank: not extended; e.g. Passengers x CPI)", "Extends each priced version's other revenue to the last financial year")}
+      {text("extendTraffic", "Traffic past its last year grows with (blank: held flat; None: not extended; e.g. 2% or CPI)", "Extends each priced version's traffic to the last financial year; cannot be a traffic measure")}
+      {text("extendOtherRevenue", "Other revenue past its last year grows with (blank: Passengers x CPI; None: not extended)", "Extends each priced version's other revenue to the last financial year")}
       {text("revaluationEscalator", "Revaluation, where no Revaluation rate is given, follows (blank: CPI)", "An escalator such as 3% or a construction cost index from the escalators file; not a traffic measure")}
       {/* Switches that only exist to match an older model (UI-SET-002). */}
       {fold("advanced", "Advanced: to match an older model", <>
