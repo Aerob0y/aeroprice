@@ -29,11 +29,11 @@ import { hasPage, type OtherTab } from "./chartPage.js";
 import { settingFieldId } from "./checks.js";
 import { SavedViewPanel, StoryPage, type StoryContext } from "./components/Story.js";
 import { OverviewPage } from "./components/Overview.js";
-import { Menu } from "./components/Menu.js";
+import { Menu, type MenuChoice } from "./components/Menu.js";
 import { versionedDatasets } from "../graphing/bridge.js";
 import { BUNDLED_AIRPORTS, bundledAppState, bundledResults, southlakeAppState, southlakeCsvUrls, templateXlsxUrl } from "./southlake.js";
-import { exploreDatasets, groupOf, parseStoryTab, storyTab, topic, topicOf, TOPICS, upgradeTab, type StoryStep, type TopicId } from "./story.js";
-import { dataMenuItems, showsDataMenu, LANDING_EXAMPLES, ABOUT_STEPS, ABOUT_PRINCIPLES, landingOffer, openingTab, opensOnLanding, statusLine, type FileAction } from "./fileMenu.js";
+import { exploreDatasets, parseStoryTab, SCREENS, storyTab, topic, topicOf, TOPICS, upgradeTab, type StoryStep, type TopicId } from "./story.js";
+import { dataMenuItems, packDownloads, pageAllowed, showsDataMenu, LANDING_EXAMPLES, ABOUT_STEPS, ABOUT_PRINCIPLES, landingOffer, openingTab, opensOnLanding, statusLine, type FileAction } from "./fileMenu.js";
 import type { BundledAirport } from "./southlake.js";
 import { useEngine } from "./useEngine.js";
 import { ReasonsContext } from "./reasons.js";
@@ -167,7 +167,7 @@ export function App() {
     if (results) seed(results);
     load(bundledAppState(id), openingTab("demo"));
   };
-  // The Data menu (UI-004): every way to start, open or save a model, and the Input data, Settings and Audit pages.
+  // The Data menu (UI-004) and Pack's downloads (UI-NAV-001): every way to start, open or save a model, export or share it.
   const fileAction = (a: FileAction) => {
     if (a.kind === "go") setTab(a.tab);
     else if (a.kind === "new") load(emptyState(), openingTab("new"));
@@ -338,37 +338,41 @@ export function App() {
 
   return (
     <div className={presenting ? "app presenting" : "app"} style={presenting ? brandVars(state.branding) : undefined}>
-      {/* One bar on top (UI-HEAD-001): name, Data menu, every section, Undo. The model's name and status sit at the bottom. */}
+      {/* One bar on top (UI-HEAD-001): name, Data menu, the six screens. The model's name and status sit at the bottom. */}
       <header className="topbar">
         {presenting
           ? <button className="brand brand-airport" title="Overview" onClick={() => open(openingTab("open"))}>{state.branding?.logo && <img src={state.branding.logo} alt="" />}{presentedName(state.branding, state.name)}</button>
           : <button className="brand" title="Home" onClick={() => setTab("start")}>aeroprice</button>}
-        {show.dataMenu && showsDataMenu(tab === "start" || tab === "about" || !loaded) && <DataMenu loaded={loaded} readOnly={!!readOnly} active={tab === "data" || tab === "versions" || tab === "settings" || tab === "audit"} onAction={fileAction} />}
+        {show.dataMenu && showsDataMenu(tab === "start" || tab === "about" || !loaded) && <DataMenu loaded={loaded} readOnly={!!readOnly} active={tab === "audit"} onAction={fileAction} />}
         {loaded && <nav className="tabs" aria-label="Sections" ref={tabsRef}>
-          {/* Overview is the first tab (UI-OVER-001): one screen of headline figures. */}
-          <TabButton tab="overview" cur={tab} set={open}>Overview</TabButton>
-          {/* The story tabs in chain order (UI-NAV-001): the inputs under one drop-down, Pricing, the outputs under another, Options. */}
-          {TOPICS.map((t) => {
-            const g = groupOf(t.id);
-            if (!g) return <button key={t.id} className={currentTopic === t.id ? "tab active" : "tab"} onClick={() => openTopic(t.id)}>{t.name}</button>;
-            if (g.topics[0] !== t.id) return null;
-            const here = g.topics.find((id) => id === currentTopic);
-            return (
-              <Menu key={g.id} className="tab-group" fixed active={!!here} title={g.name} label={here ? <>{g.name}: <b>{topic(here).name}</b></> : g.name}
-                choices={g.topics.map((id) => ({
+          {/* Six screens (UI-NAV-001): Overview and What-if are one page each, the other four drop-downs. */}
+          {SCREENS.map((g) => {
+            if (g.id === "overview" || g.id === "whatif") return <TabButton key={g.id} tab={g.id} cur={tab} set={open}>{g.name}</TabButton>;
+            const choices: MenuChoice[] = g.items.flatMap((item): MenuChoice[] => {
+              if (item.kind === "topic") {
+                const id = item.id;
+                return [{
                   key: id, label: topic(id).name, on: currentTopic === id, pick: () => openTopic(id),
+                  ...(item.diagnostics ? { group: "diagnostics", heading: "Diagnostics" } : {}),
                   // On a chart page, the right third sends the tab to its Compare panel (UI-NAV-003).
                   side: onPage && hasPage(id) ? { label: "⇥", title: `Show ${topic(id).name} in the Compare panel`, pick: () => setOtherTab({ topic: id, chartId: null, version: null }) } : undefined,
-                }))} />
-            );
+                }];
+              }
+              if (item.kind === "page") {
+                // Presentation mode (UI-PRES-001) hides Input data and Settings with the Data menu, and Other airports.
+                if (!pageAllowed(item.page, !!readOnly) || (!show.dataMenu && (item.page === "data" || item.page === "settings")) || (presenting && item.page === "airports")) return [];
+                const label = item.page === "keycharts" ? `${item.label} (${state.charts.filter((c) => !isSection(c)).length})` : item.label;
+                return [{ key: item.page, label, on: tab === item.page, pick: () => open(item.page as Tab) }];
+              }
+              if (!show.dataMenu) return [];
+              return packDownloads(!!readOnly).map((d) => ({ key: d.label, label: d.label, group: "downloads", disabled: d.disabled ?? false, pick: () => fileAction(d.action) }));
+            });
+            const here = choices.find((c) => c.on);
+            return <Menu key={g.id} className="tab-group" fixed active={!!here} title={g.name} label={here ? <>{g.name}: <b>{here.label}</b></> : g.name} choices={choices} />;
           })}
-          <TabButton tab="keycharts" cur={tab} set={open}>Key charts ({state.charts.filter((c) => !isSection(c)).length})</TabButton>
-          <TabButton tab="whatif" cur={tab} set={open}>What-if</TabButton>
-          {!presenting && <TabButton tab="airports" cur={tab} set={open}>Other airports</TabButton>}
         </nav>}
         {!loaded && <span className="spacer" />}
-        {/* How it works sits at the right of the bar (UI-HEAD-001); Present is reached from Settings, and there is no Undo button. */}
-        {loaded && <button className={tab === "flow" ? "tab flow-tab active" : "tab flow-tab"} onClick={() => open("flow")}>How it works</button>}
+        {/* How it works is under Results (UI-NAV-001); Present is reached from Settings, and there is no Undo button. */}
         {presenting && <button className="undo" title="Exit presentation (Esc)" onClick={() => present(false)}>Exit</button>}
         {/* Engine warnings sit in a "!" flag at the far right, each closable (UI-WARN-001), not in banners. */}
         {loaded && show.warnings && result && <WarningsFlag list={warningList(result.report.warnings, nodeTitle)} closed={closedWarnings} setClosed={setClosedWarnings} />}
@@ -473,7 +477,7 @@ function stepLabel(s: StoryStep) {
   return <>{s.short}</>;
 }
 
-/** The Data menu on the top bar (UI-004): the file choices, then the Input data, Settings and Audit pages. */
+/** The Data menu on the top bar (UI-004): the file choices, then the Audit page. */
 function DataMenu(props: { loaded: boolean; readOnly: boolean; active: boolean; onAction: (a: FileAction) => void }) {
   const items = dataMenuItems(props.loaded, props.readOnly);
   return <Menu label="Data" active={props.active} choices={items.map((item) => ({ key: item.label, label: item.label, group: item.group, disabled: item.disabled ?? false, pick: () => props.onAction(item.action) }))} />;

@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { modelNodes } from "../src/calc/registry.js";
 import { Engine } from "../src/engine/engine.js";
 import { BOX_H, BOX_W, connected, FLOW_BOXES, FLOW_EDGES, FLOW_STAGES, flowLayout, flowMermaid, flowTab, neighbours } from "../src/app/flow.js";
-import { exploreDatasets, parseStoryTab, TOPICS, upgradeTab } from "../src/app/story.js";
+import { exploreDatasets, parseStoryTab, TOPICS, screenOfPage, upgradeTab } from "../src/app/story.js";
 import { southlakeState } from "./southlake.js";
 
 const state = southlakeState();
@@ -113,8 +113,8 @@ describe("the diagram", () => {
     expect(neighbours("traffic").feeds.map((b) => b.id)).toEqual(["volumes"]);
     // Overview links to it (UI-STORY-004).
     const app = readFileSync("src/app/App.tsx", "utf8");
-    // How it works sits at the right of the bar, after the section tabs (UI-HEAD-001).
-    expect(app.indexOf('onClick={() => open("flow")}>How it works</button>')).toBeGreaterThan(app.indexOf("</nav>}"));
+    // How it works sits under Results (UI-NAV-001, UI-HEAD-001).
+    expect(screenOfPage("flow")!.id).toBe("results");
     expect(app).toContain("overview|flow|keycharts");
     // The Old chain tab is gone; its address opens How it works.
     expect(app).not.toContain("Old chain");

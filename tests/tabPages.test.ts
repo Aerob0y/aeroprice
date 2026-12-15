@@ -173,7 +173,7 @@ describe("Allocation on the chart page", () => {
     expect(hasPage("allocation") && hasPage("capexAllocation")).toBe(true);
     expect(topic("allocation").name).toBe("Opex allocation");
     expect(topic("capexAllocation").name).toBe("Capex allocation");
-    expect(groupOf("capexAllocation")?.id).toBe("inputs");
+    expect(groupOf("capexAllocation").id).toBe("inputs");
     const list = names("allocation");
     expect(list).toEqual(["Aeronautical share", "Pool split", "Priced share", "Pool size", "By charge", "Opex by end point"].map((n) => `Selected charts: ${n}`));
     const capex = names("capexAllocation");
