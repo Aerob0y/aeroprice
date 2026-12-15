@@ -8,7 +8,7 @@ import { withDerivedInputs } from "./derived.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isFreeChart, isSection, type ChartSpec } from "../contracts/chart.js";
 import { KeyChartsPage } from "./components/KeyCharts.js";
-import { AppState, applyEdit, emptyState, openAppState, toModelState, type Edit } from "../state/app.js";
+import { AppState, applyEdit, emptyState, KeptOptionSchema, openAppState, toModelState, type Edit } from "../state/app.js";
 import { CPI_NODE, fromAddress, toAddress } from "../graphing/options.js";
 import { saveAero } from "../storage/aero.js";
 import { DataTab } from "./components/DataTab.js";
@@ -432,7 +432,14 @@ export function App() {
           />
         )}
         {tab === "airports" && <ReferenceAirportsPage results={results} pick={pick} bar={bar} />}
-        {tab === "whatif" && <WhatIf model={model} raw={raw} pick={pick} bar={bar} results={results} runMixes={runMixes} draft={sandbox} setDraft={setSandbox} />}
+        {tab === "whatif" && <WhatIf model={model} raw={raw} pick={pick} bar={bar} results={results} runMixes={runMixes} draft={sandbox} setDraft={setSandbox}
+          kept={state.kept}
+          onKeep={readOnly || presenting ? undefined : (q) => {
+            const err = applyAll([{ kind: "keepOption", option: KeptOptionSchema.parse({ name: q.name, base: pick.version, mix: q.mix }) }]);
+            if (err) setError(err);
+            else setNotice(`Kept "${q.name}" as an option: it is on the Options table and every chart, compared with ${pick.version}.`);
+          }}
+          onDropKept={readOnly || presenting ? undefined : (name) => { const err = applyAll([{ kind: "dropKept", name }]); if (err) setError(err); }} />}
         {/* The one place for capex what-ifs (UI-SANDBOX-006): each project's effect, moving or dropping capex, a new project. */}
         {tab === "whatif" && (
           <section className="panel whatif-capex">
@@ -943,6 +950,8 @@ function describe(e: Edit): string {
     case "deleteRow": return `${e.dataset}: deleted row ${e.row + 1}`;
     case "setSetting": return `Setting ${e.key} = ${String(e.value)}`;
     case "setScenario": return `Set pricing scenario for ${e.version}`;
+    case "keepOption": return `Kept the what-if "${e.option.name}" as an option`;
+    case "dropKept": return `Removed the kept option "${e.name}"`;
     case "setControl": return e.value.trim() ? `Control total source figure ${e.value.trim()}` : "Cleared a control total source figure";
     case "saveChart": return `Saved chart "${e.chart.title}"`;
     case "removeChart": return `Removed a chart`;

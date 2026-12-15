@@ -131,7 +131,7 @@ function impliedVersions(datasets: Readonly<Record<string, Table>>): Table {
   };
 }
 
-const PRICING_KEYS = ["cashFlowTiming", "priceEscalation", "pricingPeriods", "revenueDaysBeforeYearEnd", "expenditureDaysBeforeYearEnd"] as const;
+export const PRICING_KEYS = ["cashFlowTiming", "priceEscalation", "pricingPeriods", "revenueDaysBeforeYearEnd", "expenditureDaysBeforeYearEnd"] as const;
 const COMMON_KEYS = ["firstFY", "lastFY", "yearEndMonth"] as const;
 
 /**

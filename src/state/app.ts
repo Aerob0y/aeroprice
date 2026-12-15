@@ -8,7 +8,7 @@
  */
 import { z } from "zod";
 import { Scenario } from "../contracts/scenario.js";
-import { Isolate } from "../contracts/run.js";
+import { Isolate, RunMix } from "../contracts/run.js";
 import { isFreeChart, isSection, KeyChart, PanelLayout } from "../contracts/chart.js";
 import { Question } from "../contracts/questions.js";
 import { DatasetMarking } from "../contracts/marking.js";
@@ -19,6 +19,7 @@ import { applyPricings, PRICINGS } from "../calc/pricings.js";
 import { withVersionPeriods } from "../calc/versions.js";
 import { LEGACY_WASHUP_SETTINGS, legacyWashupRows, WASHUP_COLUMNS, WASHUPS } from "../calc/washups.js";
 import { applyProjects, PROJECTS, withProjectTables } from "../calc/projects.js";
+import { withKeptOptions, type KeptOption } from "../calc/keep.js";
 import { FORMAT_VERSION, openAero } from "../storage/aero.js";
 
 export const Source = z.object({
@@ -46,6 +47,9 @@ export type Branding = z.infer<typeof Branding>;
 export const IsolateChoice = z.object({ rules: Isolate, full: z.boolean() });
 export type IsolateChoice = z.infer<typeof IsolateChoice>;
 
+/** A What-if question kept as an option (CALC-KEEP-001): its name, the version it came from and its mix. */
+export const KeptOptionSchema = z.object({ name: z.string().min(1).max(120), base: z.string().min(1), mix: RunMix });
+
 export const Edit = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("addSource"), dataset: z.string().min(1), source: Source }),
   z.object({ kind: z.literal("removeSource"), dataset: z.string() }),
@@ -64,6 +68,9 @@ export const Edit = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("setBranding"), branding: Branding.nullable() }),
   // The Isolate choices (STO-ISO-001); null clears them.
   z.object({ kind: z.literal("setIsolate"), isolate: IsolateChoice.nullable() }),
+  // Keep a What-if question as an option, or drop a kept one (UI-SANDBOX-007).
+  z.object({ kind: z.literal("keepOption"), option: KeptOptionSchema }),
+  z.object({ kind: z.literal("dropKept"), name: z.string() }),
   // The question log (STO-QLOG-001).
   z.object({ kind: z.literal("askQuestion"), question: Question }),
   z.object({ kind: z.literal("answerQuestion"), id: z.string(), answer: z.string(), by: z.string(), on: z.string() }),
@@ -95,6 +102,8 @@ export const AppState = z.object({
   branding: Branding.optional(),
   /** The Isolate choices on Revenue and Prices (STO-ISO-001); older files have none. */
   isolate: IsolateChoice.optional(),
+  /** What-if questions kept as options (CALC-KEEP-001, STO-KEEP-001); older files have none. */
+  kept: z.array(KeptOptionSchema).optional(),
   /**
    * The airport's private key for signing share files (STO-SIGNKEY-001): made on the first share, kept only in the encrypted
    * save file, outside the edit log so Undo never loses it.
@@ -191,6 +200,16 @@ export function applyEdit(state: AppState, edit: Edit, at: string): AppState {
       else delete next.reasons;
       break;
     }
+    case "keepOption": {
+      const kept = next.kept ?? [];
+      if (kept.some((k) => k.name === e.option.name)) throw new Error(`There is already an option called "${e.option.name}"`);
+      next.kept = [...kept, e.option];
+      break;
+    }
+    case "dropKept":
+      next.kept = (next.kept ?? []).filter((k) => k.name !== e.name);
+      if (!next.kept.length) delete next.kept;
+      break;
     case "setIsolate":
       // Only rules that pick something or include are kept; nothing left and comparing in full is no choice at all.
       if (e.isolate && (e.isolate.full === false || Object.values(e.isolate.rules).some((r) => r && (r.mode === "include" || r.picks.length)))) {
@@ -354,10 +373,27 @@ export function toModelState(state: AppState): { model: ModelState; raw: ModelSt
     const { [PRICINGS]: _left, ...rest } = datasets;
     priced = { model: { ...raw, datasets: rest }, raw: { ...raw, datasets: rest } };
   }
+  // What-if questions kept as options (CALC-KEEP-001) join the model last; one that cannot be added is left out with
+  // its reason on the versions list.
+  const keptIn = (model: ModelState): ModelState => {
+    const kept: KeptOption[] = [];
+    let out = model;
+    for (const k of state.kept ?? []) {
+      try {
+        out = withKeptOptions(out, [k]);
+        kept.push(k);
+      } catch (e) {
+        const message = e instanceof Error ? e.message : String(e);
+        const v = status.versions;
+        if (v) status.versions = { ...v, issues: [...v.issues, { level: "warning", row: 0, message }] };
+      }
+    }
+    return out;
+  };
   // Capex project assumptions (CALC-PROJ-002) apply to the priced model; a projects file with an error is left out,
   // with the error on it, and the capex priced as it is.
   try {
-    return { model: ownPeriods(withProjectTables(applyProjects(priced.model))), raw: priced.raw, status };
+    return { model: ownPeriods(keptIn(withProjectTables(applyProjects(priced.model)))), raw: priced.raw, status };
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     const projects = status[PROJECTS];

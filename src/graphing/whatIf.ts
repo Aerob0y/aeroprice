@@ -21,6 +21,8 @@ export const WHAT_IF_NODES = ["average_price", "prices", "input:capex"];
 export interface AskedQuestion {
   name: string;
   mix: RunMix;
+  /** The question it came from, to keep it as an option (UI-SANDBOX-007). */
+  id?: number;
 }
 
 /** GRA-SANDBOX-001: the version's own run, then one run per question, labelled with its name. Nothing without questions. */

@@ -14,7 +14,7 @@ import type { Table } from "../../contracts/table.js";
 import { versionTrafficTotals } from "../../calc/sandbox.js";
 import { effectiveScenario } from "../../calc/versions.js";
 import { capexTargets } from "../../graphing/capexWhatIf.js";
-import { change, chargePrices, commissionedTable, impactData, periodSummary, WHAT_IF_NODES, whatIfLines, whatIfRuns, type PeriodFigures } from "../../graphing/whatIf.js";
+import { change, chargePrices, commissionedTable, impactData, periodSummary, WHAT_IF_NODES, whatIfLines, whatIfRuns, type AskedQuestion, type PeriodFigures } from "../../graphing/whatIf.js";
 import type { VersionPick } from "../../graphing/views.js";
 import { OTHER_COLOUR, SERIES_COLOURS } from "./Chart.js";
 import { BRICK, SERIES } from "../theme.js";
@@ -259,7 +259,7 @@ const MEASURES = [
 type MeasureKey = (typeof MEASURES)[number]["key"];
 
 /** One question as a card of boxes (UI-SANDBOX-003). */
-function QuestionCard({ q, index, version, own, choices, onChange, onRemove, onCopy, more }: {
+function QuestionCard({ q, index, version, own, choices, onChange, onRemove, onCopy, onKeep, more }: {
   q: Question;
   index: number;
   version: string;
@@ -268,6 +268,8 @@ function QuestionCard({ q, index, version, own, choices, onChange, onRemove, onC
   onChange: (q: Question) => void;
   onRemove: () => void;
   onCopy: () => void;
+  /** Keep the question as an option (UI-SANDBOX-007); absent while it cannot be run. */
+  onKeep?: (() => void) | undefined;
   more: ReactNode;
 }) {
   const words = describeQuestion(q, own);
@@ -276,6 +278,7 @@ function QuestionCard({ q, index, version, own, choices, onChange, onRemove, onC
     <section className="panel what-if-question" style={{ borderLeftColor: SERIES_COLOURS[(index + 1) % SERIES_COLOURS.length] }}>
       <div className="what-if-q-head">
         <input aria-label="Question name" className="what-if-q-name" value={q.name} placeholder={words || `Question ${index + 1}: change something below`} onChange={(e) => onChange({ ...q, name: e.target.value })} />
+        {onKeep && <button className="link" onClick={onKeep} title="Keep this question as an option: it joins the Options table and every chart, and is saved with the model">Keep as option</button>}
         <button className="link" onClick={onCopy} title="Copy this question">Copy</button>
         <button className="link" onClick={onRemove} aria-label={`Remove ${q.name || words || `question ${index + 1}`}`}>✕</button>
       </div>
@@ -306,7 +309,7 @@ function QuestionCard({ q, index, version, own, choices, onChange, onRemove, onC
   );
 }
 
-export function WhatIf({ model, raw, pick, bar, results, runMixes, draft, setDraft }: {
+export function WhatIf({ model, raw, pick, bar, results, runMixes, draft, setDraft, onKeep, kept, onDropKept }: {
   model: ModelState;
   raw: ModelState;
   pick: VersionPick;
@@ -315,6 +318,10 @@ export function WhatIf({ model, raw, pick, bar, results, runMixes, draft, setDra
   runMixes?: RunMixes | undefined;
   draft: WhatIfDraft;
   setDraft: (d: WhatIfDraft) => void;
+  /** Keep a question as an option, and the options kept so far (UI-SANDBOX-007). */
+  onKeep?: ((q: AskedQuestion) => void) | undefined;
+  kept?: readonly { name: string; base: string }[] | undefined;
+  onDropKept?: ((name: string) => void) | undefined;
 }) {
   const version = pick.version;
   const first = Number(model.settings.firstFY ?? 0);
@@ -419,6 +426,16 @@ export function WhatIf({ model, raw, pick, bar, results, runMixes, draft, setDra
         {problems.map((p) => <div key={p} className="issue error">{p}</div>)}
       </section>
 
+      {kept && kept.length > 0 && (
+        <section className="panel what-if-kept">
+          <h3>Kept as options</h3>
+          <ul>
+            {kept.map((k) => (
+              <li key={k.name}>{k.name} <span className="hint">from {k.base}</span>{onDropKept && <> <button className="link" onClick={() => onDropKept(k.name)} aria-label={`Remove the kept option ${k.name}`}>Remove</button></>}</li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className="what-if-questions">
         {draft.questions.map((q, i) => (
           <QuestionCard
@@ -431,6 +448,7 @@ export function WhatIf({ model, raw, pick, bar, results, runMixes, draft, setDra
             onChange={(n) => setQ(i, n)}
             onRemove={() => setDraft({ ...draft, questions: draft.questions.filter((_, j) => j !== i) })}
             onCopy={() => setDraft({ questions: [...draft.questions, { ...q, id: draft.nextId, name: q.name ? `${q.name} (copy)` : "" }], nextId: draft.nextId + 1 })}
+            onKeep={onKeep && asked.some((a) => a.id === q.id) ? () => onKeep(asked.find((a) => a.id === q.id)!) : undefined}
             more={<MoreChanges model={model} version={version} results={results} years={years} own={ownPeriods} draft={q.more} setDraft={(m) => setQ(i, { ...q, more: m })} />}
           />
         ))}
