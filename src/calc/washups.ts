@@ -19,6 +19,7 @@
  *   Smallest       capex only: the smallest project (or envelope) washed up, priced total in $000 (default 0)
  *   Washed up      Whole difference (the default) or Beyond trigger (only the part outside the trigger's band; volumes)
  *   Share          the share of the difference washed up, such as 50%; blank for 100%
+ *   Share when below  the share when the outturn is below what was priced (a recovery); blank: Share (CALC-WASHUPS-008)
  *   Direction      Both (the default), Refunds only or Recoveries only
  *   De minimis     $000: a period's wash-up is paid only when its total (carried to the next period) is larger
  *   Cap            $000: a period's wash-up total is limited to this either way
@@ -60,6 +61,8 @@ export interface WashupRule {
   smallest: Decimal;
   portion: (typeof WASHUP_PORTIONS)[number];
   share: Decimal;
+  /** The share for a recovery (the outturn below what was priced); null: the same as `share` (CALC-WASHUPS-008). */
+  shareDown: Decimal | null;
   direction: (typeof WASHUP_DIRECTIONS)[number];
   deMinimis: Decimal | null;
   cap: Decimal | null;
@@ -123,6 +126,8 @@ export function washupRules(table: Table | undefined): WashupRule[] {
     if (move !== "" && !/^\d+$/.test(move)) throw new Error(`${where}: Minimum move ${move} is not a whole number of years`);
     const share = fraction(r.Share, where, "Share") ?? new Decimal(1);
     if (share.lt(0) || share.gt(1)) throw new Error(`${where}: Share ${text(r.Share)} must be between 0% and 100%`);
+    const shareDown = fraction(r["Share when below"], where, "Share when below");
+    if (shareDown && (shareDown.lt(0) || shareDown.gt(1))) throw new Error(`${where}: Share when below ${text(r["Share when below"])} must be between 0% and 100%`);
     const appliesTo = list(r["Applies to"]);
     const charges = list(r.Charges).map((c) => c.toLowerCase());
     const groups = list(r["Capex groups"]).map((c) => c.toLowerCase());
@@ -140,6 +145,7 @@ export function washupRules(table: Table | undefined): WashupRule[] {
       smallest: amount(r.Smallest, where, "Smallest") ?? new Decimal(0),
       portion: choice(r["Washed up"], WASHUP_PORTIONS, where, "Washed up"),
       share,
+      shareDown,
       direction: choice(r.Direction, WASHUP_DIRECTIONS, where, "Direction"),
       deMinimis: amount(r["De minimis"], where, "De minimis"),
       cap: amount(r.Cap, where, "Cap"),
@@ -153,7 +159,7 @@ export function washupRules(table: Table | undefined): WashupRule[] {
 export const appliesTo = (rule: WashupRule, version: string) => rule.appliesTo === null || rule.appliesTo.some((v) => v.toLowerCase() === version.toLowerCase());
 
 /** The columns of a `washups` file, in the order the templates and the upgrade write them. */
-export const WASHUP_COLUMNS = ["Wash-up", "Applies to", "Input", "Charges", "Capex groups", "Leave out", "Compare by", "Test", "Trigger", "Minimum move", "Smallest", "Washed up", "Share", "Direction", "De minimis", "Cap", "Paid", "Rate", "Note"] as const;
+export const WASHUP_COLUMNS = ["Wash-up", "Applies to", "Input", "Charges", "Capex groups", "Leave out", "Compare by", "Test", "Trigger", "Minimum move", "Smallest", "Washed up", "Share", "Share when below", "Direction", "De minimis", "Cap", "Paid", "Rate", "Note"] as const;
 
 /** The settings older models used for wash-ups before the `washups` file was the one route (CALC-WASHUPS-007). */
 export const LEGACY_WASHUP_SETTINGS = ["washupThreshold", "washupMinimumMove", "washupExcludedGroups", "washupCapexBasis", "washupAmountTrigger", "volumeWashupTrigger", "volumeWashupShare", "volumeWashupDirection"] as const;

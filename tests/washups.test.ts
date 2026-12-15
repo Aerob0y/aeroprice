@@ -20,7 +20,7 @@ import { southlakeState } from "./southlake.js";
 const d = (v: unknown) => new Decimal(String(v));
 const ZERO = new Decimal(0);
 const close = (a: Decimal, b: Decimal | string | number, tol = "1e-9") => a.minus(b).abs().lte(tol);
-const COLUMNS = ["Wash-up", "Applies to", "Input", "Charges", "Capex groups", "Leave out", "Compare by", "Test", "Trigger", "Minimum move", "Smallest", "Washed up", "Share", "Direction", "De minimis", "Cap", "Paid", "Rate"];
+const COLUMNS = ["Wash-up", "Applies to", "Input", "Charges", "Capex groups", "Leave out", "Compare by", "Test", "Trigger", "Minimum move", "Smallest", "Washed up", "Share", "Share when below", "Direction", "De minimis", "Cap", "Paid", "Rate"];
 const JET = "Domestic jet passenger";
 const STAGE2 = "1.1.02 Terminal expansion stage 2";
 
@@ -283,5 +283,23 @@ describe("one wash-up route (covers CALC-WASHUPS-007)", () => {
     expect(upgradeWashups(plain, "t")).toBe(plain);
     expect(legacyWashupRows({ ...OLD, washupCapexBasis: "Timing and amount", washupAmountTrigger: "10%" })[0]!.slice(0, 11)).toEqual(["Capex", "", "Capex timing and amount", "", "", "Sustaining & Minor Works", "Project", "", "10%", "1", "1000"]);
     expect(legacyWashupRows({})).toEqual([]);
+  });
+});
+
+describe("a traffic band with its own share each way (covers CALC-WASHUPS-008)", () => {
+  it("washes up a recovery at Share when below and a refund at Share", () => {
+    // Ridgeway's falling-traffic pricing gives recoveries, its high-growth one refunds.
+    const state = applyPricings(airportState("ridgeway"));
+    state.datasets.washups = washups([{ "Wash-up": "Band", Input: "Passengers", Trigger: "5%", "Washed up": "Beyond trigger", Share: "50%", "Share when below": "25%" }]);
+    const engine = new Engine(modelNodes(state.datasets));
+    expect(engine.run(state).errors).toEqual({});
+    const rows = engine.result(WASHUPS_NODE).rows.filter((r) => d(r.Difference).abs().gt(0));
+    expect(rows.some((r) => d(r.Difference).isPositive())).toBe(true);
+    expect(rows.some((r) => d(r.Difference).isNegative())).toBe(true);
+    for (const r of rows) {
+      const share = d(r.Difference).isNegative() ? "0.25" : "0.5";
+      expect(String(r.Share)).toBe(share);
+    }
+    expect(Object.keys(run([{ "Wash-up": "Bad", Input: "Passengers", "Share when below": "150%" }]).report.errors)).toContain(WASHUPS_NODE);
   });
 });

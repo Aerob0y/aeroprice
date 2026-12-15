@@ -206,17 +206,18 @@ export function washupsTable(inputs: NodeInputs, pastPrices: boolean): Table {
       // tax, and is grossed up by the tax rate of the year it is due.
       const keep = (fy: string) => ONE.minus(taxRateOf(params, outturn, fy));
       const lines = isVolume(rule) ? volumeLines(rule, base, nodes[CHARGE_VOLUMES]!, outturn) : capexLines(rule, inputs, base, outturn, priced, pastPrices, factor);
-      // Share, then the period limits on the carried total.
+      // Share (a recovery may take its own, CALC-WASHUPS-008), then the period limits on the carried total.
+      const shareOf = (kept: Decimal) => (kept.isNegative() && rule.shareDown !== null ? rule.shareDown : rule.share);
       const limit = new Map<string, { scale: Decimal; note: string }>();
       for (const period of periods.keys()) {
-        const total = lines.filter((l) => l.period === period).reduce((s, l) => s.plus(l.kept.times(rule.share).times(factor(period, l.fy))), ZERO);
+        const total = lines.filter((l) => l.period === period).reduce((s, l) => s.plus(l.kept.times(shareOf(l.kept)).times(factor(period, l.fy))), ZERO);
         const below = rule.deMinimis !== null && !total.abs().gt(rule.deMinimis);
         const capped = !below && rule.cap !== null && total.abs().gt(rule.cap);
         limit.set(period, below ? { scale: ZERO, note: "Below de minimis" } : capped ? { scale: rule.cap!.dividedBy(total.abs()), note: "Capped" } : { scale: ONE, note: "None" });
       }
       for (const l of lines) {
         const lim = limit.get(l.period)!;
-        const washedUp = l.kept.times(rule.share).times(lim.scale);
+        const washedUp = l.kept.times(shareOf(l.kept)).times(lim.scale);
         const f = factor(l.period, l.fy);
         const years = periods.get(l.period)!;
         const due = fyLabel(yearOf(years[years.length - 1]!) + 1);
@@ -235,7 +236,7 @@ export function washupsTable(inputs: NodeInputs, pastPrices: boolean): Table {
           Outturn: l.outturn,
           Triggered: l.set ? "Yes" : "No",
           Difference: l.difference.toString(),
-          Share: rule.share.toString(),
+          Share: shareOf(l.kept).toString(),
           "Washed up": washedUp.toString(),
           Rate: rate(l.fy).toString(),
           "Carry factor": f.toString(),
@@ -382,7 +383,7 @@ export function washupPayments(washups: Table, volumes: Table, prices: Table, pa
 export function makeWashupsNode(pastPrices: boolean, otherRevenue = false, interestRates = false, escalators = false, revaluations = false, disposals = false): CalcNode {
   return {
     id: WASHUPS_NODE,
-    version: 3,
+    version: 4,
     reads: {
       datasets: ["charges", "versions", WASHUPS, ...(revaluations ? [REVALUATIONS] : []), ...(disposals ? [DISPOSALS] : [])],
       settings: ["firstFY", "lastFY", "priceEscalation", "firstYearDepreciation", "yearEndMonth", ...TIMING_SETTINGS],
