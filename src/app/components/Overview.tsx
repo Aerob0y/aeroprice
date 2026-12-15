@@ -7,6 +7,8 @@ import type { ReactNode } from "react";
 import type { Table } from "../../contracts/table.js";
 import { OVERVIEW, storyTab } from "../story.js";
 import { overviewData, type OverviewPeriod } from "../overview.js";
+import { assumedLines, isAssumedWarning } from "../assumed.js";
+import type { SettingValue } from "../../contracts/state.js";
 import { Glossed } from "./Glossary.js";
 import "./overview.css";
 
@@ -58,8 +60,9 @@ function PeriodCard(props: { p: OverviewPeriod; baseline: string | null; go: (ta
   );
 }
 
-export function OverviewPage(props: { results: Record<string, Table | undefined>; pick: { version: string; baseline: string | null }; warnings: readonly string[]; yearEndMonth?: number; bar: ReactNode; go: (tab: string) => void }) {
-  const data = overviewData(props.results, props.pick.version, props.pick.baseline, props.warnings, props.yearEndMonth ?? 6);
+export function OverviewPage(props: { results: Record<string, Table | undefined>; pick: { version: string; baseline: string | null }; warnings: readonly string[]; yearEndMonth?: number; bar: ReactNode; go: (tab: string) => void; model?: { datasets: Readonly<Record<string, Table>>; settings: Readonly<Record<string, SettingValue>> } }) {
+  const data = overviewData(props.results, props.pick.version, props.pick.baseline, props.warnings.filter((w) => !isAssumedWarning(w)), props.yearEndMonth ?? 6);
+  const assumed = props.model ? assumedLines(props.model.datasets, props.model.settings, props.results, props.pick.version) : [];
   return (
     <div className="overview-page">
       <section className="panel ov-bar">{props.bar}</section>
@@ -97,6 +100,17 @@ export function OverviewPage(props: { results: Record<string, Table | undefined>
             <p className="hint">Step: the change from the year before the period to its first year.</p>
           </section>
           <section className="panel ov-notes">
+            {assumed.length > 0 && <>
+              <h2>Assumed or missing</h2>
+              <ul className="ov-assumed">
+                {assumed.map((a, i) => (
+                  <li key={i} className="ov-note info">
+                    <span className="ov-dot" aria-hidden="true" />
+                    <span>{a.text} <button className="link" onClick={() => props.go(a.opens)}>Change →</button></span>
+                  </li>
+                ))}
+              </ul>
+            </>}
             <h2>Points to note</h2>
             <ul>
               {data.notes.map((n, i) => (

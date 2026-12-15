@@ -120,23 +120,23 @@ app as it then is. Step 1 issues are raised now.
 Done when: the top bar reads Overview, Inputs, Options, Results, What-if, Pack; a 5-year option draws its own
 periods on every chart; every golden result is unchanged.
 
-- [ ] Each option's own pricing periods apply in the main results (#170)
-- [ ] Six screens on the top bar; Index tabs become Diagnostics folds under Inputs or Results (#174)
-- [ ] Settings split into basics and Advanced; NZ regulation group (#175)
-- [ ] One wash-up route: Settings and draft volume wash-ups become rows of the `washups` file (#176)
-- [ ] One place for capex what-ifs: fold capex price effect and "test a project" into What-if (#177)
-- [ ] Remove unused chart modules and dead code (#178)
+- [x] Each option's own pricing periods apply in the main results (#170)
+- [x] Six screens on the top bar; Index tabs become Diagnostics folds under Inputs or Results (#174)
+- [x] Settings split into basics and Advanced; NZ regulation group (#175)
+- [x] One wash-up route: Settings and draft volume wash-ups become rows of the `washups` file (#176)
+- [x] One place for capex what-ifs: fold capex price effect and "test a project" into What-if (#177)
+- [x] Remove unused chart modules and dead code (#178)
 
 ### Step 2. A sensible first run
 
 Done when: a new airport's basic files give prices to the last model year with no setting touched, and Overview lists
 what was assumed or missing.
 
-- [ ] Traffic, opex and other revenue extend to the last model year by default (opex by inflation × passengers where
+- [x] Traffic, opex and other revenue extend to the last model year by default (#202) (opex by inflation × passengers where
       there is no forecast)
-- [ ] Warn on a blank cost of debt (and other silent zero defaults)
-- [ ] Templates for every input file, with an example row each
-- [ ] Overview "assumed or missing" list
+- [x] Warn on a blank cost of debt (and other silent zero defaults) (#203)
+- [x] Templates for every input file, with an example row each (#204)
+- [x] Overview "assumed or missing" list (#205)
 
 ### Step 3. Options side by side
 

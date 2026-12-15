@@ -12,13 +12,15 @@ export interface InputFile {
   purpose: string;
   /** Needed for prices; the rest are optional. */
   required: boolean;
+  /** For an optional file that changes prices: what the model does without it, in one line. */
+  without?: string;
 }
 
 export const INPUT_FILES: readonly InputFile[] = [
   { name: "versions", purpose: "The versions (forecasts, options) and which one each builds on.", required: false },
   { name: "traffic", purpose: "Passengers, movements and aircraft weight by year, market and aircraft.", required: true },
   { name: "opex", purpose: "Operating costs by year and cost pool.", required: true },
-  { name: "other_revenue", purpose: "Revenue other than the priced charges that the charges need not recover.", required: false },
+  { name: "other_revenue", purpose: "Revenue other than the priced charges that the charges need not recover.", required: false, without: "nothing is taken off the revenue the charges must recover" },
   { name: "capex", purpose: "The capital plan: spend by year and project, with its asset class and commissioning date.", required: true },
   { name: "asset_classes", purpose: "Asset classes with their life, depreciation and revaluation.", required: true },
   { name: "assets", purpose: "The existing asset register: value, class, life and pool of each asset.", required: true },
@@ -26,17 +28,17 @@ export const INPUT_FILES: readonly InputFile[] = [
   { name: "parameters", purpose: "WACC, CPI, tax rate, leverage, cost of debt and other rates, by version and year.", required: true },
   { name: "charges", purpose: "The charges to price, what each recovers and the volume it is levied on.", required: true },
   { name: "published_charges", purpose: "How the priced charges add up to the charges airlines see on the price list.", required: false },
-  { name: "opex_forecast", purpose: "How each cost pool's opex grows after its input years, and from when.", required: false },
+  { name: "opex_forecast", purpose: "How each cost pool's opex grows after its input years, and from when.", required: false, without: "every cost pool grows the same way after its input years (Settings)" },
   { name: "chart_style", purpose: "Chart export sizes and colours.", required: false },
   { name: "wacc_scenarios", purpose: "Other WACC estimates to set beside the model's own (published or your own).", required: false },
   { name: "pricings", purpose: "Which opex, capex, traffic and parameters version each pricing uses, and its status.", required: false },
-  { name: "revaluations", purpose: "How assets are revalued, by class, pool, source or asset, and from when.", required: false },
+  { name: "revaluations", purpose: "How assets are revalued, by class, pool, source or asset, and from when.", required: false, without: "assets are revalued by their class's rate, else CPI" },
   { name: "projects", purpose: "Assumptions for each capex project: class, life, commissioning, opex it adds.", required: false },
-  { name: "washups", purpose: "Wash-ups: what is washed up (volumes, capex), when, and how it is paid back.", required: false },
-  { name: "disposals", purpose: "Assets taken out, in whole or part, with the date and any sale proceeds.", required: false },
+  { name: "washups", purpose: "Wash-ups: what is washed up (volumes, capex), when, and how it is paid back.", required: false, without: "nothing is washed up between forecast and actual" },
+  { name: "disposals", purpose: "Assets taken out, in whole or part, with the date and any sale proceeds.", required: false, without: "no asset leaves the base except by its register's disposal date" },
   { name: "escalators", purpose: "Your own growth series (e.g. a construction cost index) to grow forecasts by.", required: false },
   { name: "interest_rates", purpose: "The rate at which interest is added to work in progress, by year.", required: false },
-  { name: "past_prices", purpose: "Prices already set for past years, kept as they were.", required: false },
+  { name: "past_prices", purpose: "Prices already set for past years, kept as they were.", required: false, without: "every year's price is worked out afresh, past years too" },
   { name: "price_paths", purpose: "How prices move across a period: level, indexed to CPI, or agreed.", required: false },
   { name: "agreed_prices", purpose: "Prices agreed with airlines, by year and charge, for an agreed price path.", required: false },
 ];
