@@ -1,5 +1,5 @@
 # aeroprice status
-_Last updated: 2026-12-14 by Claude_
+_Last updated: 2026-12-15 by Claude_
 
 Issue and PR numbers before 2026-12-11 refer to the archived `Aerob0y/aeroprice-sha256`; this repo's numbers restarted (see `docs/handover.md`).
 
@@ -16,6 +16,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - [ ] 6. ComCom view and IRR proof: confirmation node built (#14); disclosure schedules S18 to S20 built (#4), in review
 - [ ] 7. UI tabs and chart builder: tab sections, chart options panel, Key charts views built, in review
 - [ ] 8. Save file, encryption, share files: older files upgrade on open (#17); signed airline and published share files built (#7), made and opened from the Data menu with the key kept in the save file (#55); reviewer read-only file (#67)
+- [ ] Simplification: same engine, six screens, one place per job ([plan](docs/plans/simplification.md)); step 1 next
 - [ ] 9. Licence server, free tier, trial week
 - [ ] 10. First full run of the four protocols; independent check against the existing engines
 
@@ -147,6 +148,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - 2026-12-10: golden tests over the full chain (#18, PR #53), Windows CI and Node 24 Pages actions (#19, PR #54), tilt per version (#13, PR #55), older .aero files (#17, PR #56), versions never summed (#4, PR #57), engine cancel and per-node results (#16, PR #58)
 
 ## Left to do
+- Next: simplification step 1 ([plan](docs/plans/simplification.md)): per-option pricing periods (#170), six screens, one wash-up, capex what-ifs in one place. No new features until it is done.
 - Next for real airports: to reproduce an earlier engine's prices exactly: how prices are set from the same building blocks (an earlier engine may price on free cash flow with past revenue locked), optionally no revaluation of additions in their first year. Large asset registers run: a generated 10,000-line register (about 1.4 million allocated asset roll rows) hashes in bounded pieces (ENG-025); a full model run at that size takes about a minute.
 - Next: pick from the ai:backlog issues.
 - Then: backlog #4 (ComCom disclosure schedules: needs the Commission's public pricing template saved where Claude can read it; comcom.govt.nz blocks the cloud)
