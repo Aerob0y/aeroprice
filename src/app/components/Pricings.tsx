@@ -7,6 +7,8 @@ import { datasetOfColumn, inputVersionOf, PRICING_META, type Pricing } from "../
 import { versionChain } from "../../calc/versions.js";
 import type { ModelState } from "../../contracts/state.js";
 import { madeOf, type MadeOfLine } from "../pricings.js";
+import { flagsFrom, flagsText, type PeriodFlags } from "../periodFlags.js";
+import { PeriodStrip } from "./Sandbox.js";
 import { Glossed } from "./Glossary.js";
 
 const nice = (dataset: string) => dataset.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
@@ -63,10 +65,19 @@ export function MadeOf(props: {
 }
 
 /** A pricing's periods as text, set on Enter or when the box is left (UI-OPT-001). */
-function PeriodsCell(props: { text: string; pricing: string; onSet: (text: string) => void }) {
+function PeriodsCell(props: { text: string; pricing: string; years?: number[] | undefined; onSet: (text: string) => void }) {
   const [text, setText] = useState(props.text);
+  const [open, setOpen] = useState(false);
   const commit = () => { if (text.trim() !== props.text.trim()) props.onSet(text); };
-  return <input className="periods-cell" aria-label={`${props.pricing} pricing periods`} value={text} size={Math.max(16, text.length)} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") commit(); }} />;
+  let flags: PeriodFlags | null = null;
+  try { flags = props.text.trim() ? flagsFrom(props.text) : null; } catch { flags = null; }
+  return (
+    <div className="periods-cell">
+      <input aria-label={`${props.pricing} pricing periods`} value={text} size={Math.max(16, text.length)} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") commit(); }} />
+      {flags && props.years && <button className="link" aria-expanded={open} onClick={() => setOpen(!open)} title="Set the periods by clicking years">{open ? "Close" : "Years…"}</button>}
+      {open && flags && props.years && <PeriodStrip flags={flags} years={props.years} onChange={(f) => props.onSet(flagsText(f))} />}
+    </div>
+  );
 }
 
 /** Rows of a dataset per version (own rows only, before inheritance). */
@@ -95,6 +106,8 @@ export function VersionsPage(props: {
   onNewOption?: () => void;
   /** A pricing's pricing periods, and whether it sets them itself; its WACC in words, if priced. */
   periodsOf?: (pricing: string) => { text: string; own: boolean };
+  /** The model years, for the clickable strip of years (UI-OPT-002). */
+  years?: number[];
   waccOf?: (pricing: string) => string | null;
 }) {
   const { raw, pricings } = props;
@@ -146,7 +159,7 @@ export function VersionsPage(props: {
                     {props.periodsOf && (() => {
                       const own = props.periodsOf(p.name);
                       const differs = !!base && p !== base && own.text !== props.periodsOf(base.name).text;
-                      return <td className={differs ? "differs" : undefined}>{props.editable && props.onPeriods ? <PeriodsCell key={own.text} text={own.text} pricing={p.name} onSet={(t) => props.onPeriods!(p.name, t)} /> : own.text}</td>;
+                      return <td className={differs ? "differs" : undefined}>{props.editable && props.onPeriods ? <PeriodsCell key={own.text} text={own.text} pricing={p.name} years={props.years} onSet={(t) => props.onPeriods!(p.name, t)} /> : own.text}</td>;
                     })()}
                     {props.waccOf && <td className={base && p !== base && props.waccOf(p.name) !== props.waccOf(base.name) ? "differs" : undefined}>{props.waccOf(p.name) ?? ""}</td>}
                     <td>{p.compareWith ?? ""}</td>

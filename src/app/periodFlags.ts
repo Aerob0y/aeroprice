@@ -71,3 +71,9 @@ export function periodOf(f: PeriodFlags, fy: number): number {
   f.starts.forEach((s, i) => { if (fy >= s) at = i; });
   return at;
 }
+
+/** The model's years, first to last financial year (UI-OPT-002); none when they are not set. */
+export function modelYears(settings: Readonly<Record<string, unknown>>): number[] {
+  const first = Number(settings.firstFY ?? 0), last = Number(settings.lastFY ?? 0);
+  return first && last >= first ? Array.from({ length: last - first + 1 }, (_, i) => first + i) : [];
+}

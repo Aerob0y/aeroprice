@@ -46,6 +46,7 @@ import { DemandContext, demandable, isOnDemand, slowestSteps } from "./demand.js
 import { saveWhatIfEdits } from "./capexWhatIf.js";
 import { waccEdits } from "./wacc.js";
 import { inputVersionOf } from "../calc/pricings.js";
+import { modelYears } from "./periodFlags.js";
 import { madeOf, makeBaseEdits, newOptionEdits, PAGE_INPUT, periodsEdits, pricingsOf, renameEdits, startPricingsSource, swapEdits, waccText } from "./pricings.js";
 import { MadeOf, VersionsPage } from "./components/Pricings.js";
 import { capexEditLabel } from "../contracts/run.js";
@@ -456,6 +457,7 @@ export function App() {
             onNewOption={() => optionChange(() => newOptionEdits(state), null)}
             periodsOf={(p) => ({ text: String(model.scenarios?.[p]?.pricing.pricingPeriods ?? model.settings.pricingPeriods ?? ""), own: state.scenarios[p]?.pricing.pricingPeriods !== undefined })}
             waccOf={(p) => waccText(results["input:parameters"], p)}
+            years={modelYears(model.settings)}
             onStart={() => {
               try {
                 const priced = model.datasets.versions ? distinctPriced(results) : [];

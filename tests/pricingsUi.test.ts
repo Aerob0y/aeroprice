@@ -11,6 +11,7 @@ import { reviewerModel } from "../src/app/share.js";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { VersionsPage } from "../src/app/components/Pricings.js";
+import { flagsFrom, flagsText, modelYears, toggleFlag } from "../src/app/periodFlags.js";
 
 const AT = "2026-12-14T00:00:00Z";
 const run = (s: AppState, edits: Edit[]) => edits.reduce((x, e) => applyEdit(x, e, AT), s);
@@ -197,4 +198,30 @@ describe("options table (covers UI-OPT-001)", () => {
     expect(html).toContain("7.4%");
     expect(waccText({ name: "p", columns: [], rows: [{ Version: "A", FY: "All years", Parameter: "WACC", Value: "0.0742" }] } as unknown as Table, "A")).toBe("7.42%");
   });
+});
+
+describe("pricing periods by clicking years (covers UI-OPT-002)", () => {
+  it("offers the strip of years, and a click on a year gives a 3-year option beside the 5-year base case", () => {
+    const ridgeway = bundledAppState("ridgeway");
+    const { model, raw } = toModelState(ridgeway);
+    const base = String(model.settings.pricingPeriods);
+    const html = renderToStaticMarkup(createElement(VersionsPage, {
+      raw, pricings: pricingsOf(raw), error: null, editable: true, onShow: () => {}, onStart: () => null,
+      onSwap: () => {}, onPeriods: () => {}, onNewOption: () => {},
+      periodsOf: () => ({ text: base, own: false }), years: modelYears(model.settings),
+    }));
+    expect(html).toContain("Years…");
+    expect(modelYears(model.settings)).toEqual(Array.from({ length: 12 }, (_, i) => 2026 + i));
+    // A click on FY2031 starts a period there: PSE4 runs three years.
+    const clicked = flagsText(toggleFlag(flagsFrom(base), 2031));
+    expect(clicked.startsWith("PSE4: FY2028-FY2030; ")).toBe(true);
+    const made = periodsEdits(ridgeway, "Minimal high growth", clicked);
+    const s = run(ridgeway, made.edits);
+    const priced = toModelState(s).model;
+    const e = new Engine(modelNodes(priced.datasets));
+    e.run(priced);
+    const firstPeriod = (v: string) => e.result("periods").rows.filter((r) => r.Version === v && r.Period === "PSE4").map((r) => String(r.FY));
+    expect(firstPeriod("Minimal high growth")).toEqual(["FY2028", "FY2029", "FY2030"]);
+    expect(firstPeriod("Minimal capex")).toEqual(["FY2028", "FY2029", "FY2030", "FY2031", "FY2032"]);
+  }, 120_000);
 });

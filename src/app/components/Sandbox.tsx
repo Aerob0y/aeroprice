@@ -42,7 +42,7 @@ function Section({ title, children, hint }: { title: string; children: ReactNode
 }
 
 /** UI-SANDBOX-002: the pricing periods as flags on a strip of years; drag a flag, click a year, or use arrow keys. */
-function PeriodStrip({ flags, years, onChange }: { flags: PeriodFlags; years: number[]; onChange: (f: PeriodFlags) => void }) {
+export function PeriodStrip({ flags, years, onChange }: { flags: PeriodFlags; years: number[]; onChange: (f: PeriodFlags) => void }) {
   const [dragging, setDragging] = useState<number | null>(null);
   const endOptions = Array.from({ length: 12 }, (_, i) => flags.starts[flags.starts.length - 1]! + i);
   return (
