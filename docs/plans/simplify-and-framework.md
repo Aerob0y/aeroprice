@@ -166,12 +166,12 @@ names the edited inputs.
 Done when: an option can say "CPI + X, capped", share traffic beyond a band, defer a rise, and carry incentive cost,
 on one page that shows the mechanisms net to zero in value (or the closing balance left).
 
-- [ ] Price movement control (index + X, yearly cap); held-back amounts into the carried amount
-- [ ] Band settings: a different share for upside and downside
-- [ ] Deferral: hold back part of a rise when a chosen flag or index says so; recover with interest
-- [ ] Incentive cost rows (cost by year only)
-- [ ] Tilt limited to chosen projects (growth assets)
-- [ ] One page: every mechanism's carried amount and the value check
+- [x] Price movement control (index + X, yearly cap); held-back amounts into the carried amount
+- [x] Band settings: a different share for upside and downside
+- [x] Deferral: hold back part of a rise when a chosen flag or index says so; recover with interest
+- [x] Incentive cost rows (cost by year only)
+- [x] Tilt limited to chosen projects (growth assets)
+- [x] One page: every mechanism's carried amount and the value check
 - [ ] Finish the ComCom schedules; RBNZ picker as an optional add-on
 - [ ] Independent check against the older engines; then licensing
 
