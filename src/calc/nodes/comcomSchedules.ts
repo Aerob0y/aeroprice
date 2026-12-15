@@ -26,7 +26,7 @@ import { allocatedId, ASSET_TOTALS } from "./allocation.js";
 import { BUILDING_BLOCKS } from "./buildingBlocks.js";
 import { COMCOM_EXPENDITURE_DAYS, COMCOM_NPV_TOLERANCE, COMCOM_REVENUE_DAYS, npv, xirr, type Flow } from "./comcomChecks.js";
 import { inputNodeId } from "./inputs.js";
-import { PERIODS, TIMING_EARLIER, TIMING_SETTINGS, timesFor, timingAt } from "./periods.js";
+import { PERIODS, periodYears, TIMING_EARLIER, TIMING_SETTINGS, timesFor, timingAt } from "./periods.js";
 import { PRICES } from "./prices.js";
 
 export const COMCOM_S18 = "comcom_s18";
@@ -63,16 +63,6 @@ const COLUMNS: Table["columns"] = [
 function writer(rows: Table["rows"], version: string, period: string, schedule: string) {
   return (section: string, line: string, item: string, column: string, value: Decimal | null, opts: { date?: string | null; text?: string | null; unit?: string } = {}) =>
     rows.push({ Version: version, Period: period, Schedule: schedule, Section: section, Line: line, Column: column, Item: item, Date: opts.date ?? null, Value: value === null ? null : value.toString(), Text: opts.text ?? null, Unit: opts.unit ?? "$000" });
-}
-
-/** Global pricing periods with their years, in time order. */
-function globalPeriods(table: Table): Array<[string, number[]]> {
-  const periods = new Map<string, number[]>();
-  for (const p of table.rows) {
-    if (p.Period === null || p.Period === undefined) continue;
-    periods.set(String(p.Period), [...(periods.get(String(p.Period)) ?? []), Number(String(p.FY).slice(2))]);
-  }
-  return [...periods].sort(([, a], [, b]) => a[0]! - b[0]!);
 }
 
 const FIELDS = ["Opening", "Closing", "Additions", "Revaluation", "Depreciation", "Disposals"] as const;
@@ -304,7 +294,7 @@ const PRICING_READS = {
 /** Node "comcom_s19": Schedule 19, the pricing asset base revenue requirement (CALC-SCHED-001 to 006). */
 export const comcomS19Node: CalcNode = {
   id: COMCOM_S19,
-  version: 1,
+  version: 2,
   reads: PRICING_READS,
   run({ settings, nodes }) {
     const yem = intSetting(settings, "yearEndMonth");
@@ -312,7 +302,7 @@ export const comcomS19Node: CalcNode = {
     const ix = indexResults(nodes);
     const rows: Table["rows"] = [];
     for (const version of params.versions.filter((v) => ix.priced.includes(v))) {
-      for (const [period, years] of globalPeriods(nodes[PERIODS]!)) {
+      for (const [period, years] of periodYears(nodes[PERIODS]!, version)) {
         const ends = ix.endsInPeriod(version, period);
         if (!ends.length) continue;
         const put = writer(rows, version, period, "S19");
@@ -351,7 +341,7 @@ export const comcomS19Node: CalcNode = {
 export function makeComcomS18Node(capex: boolean): CalcNode {
   return {
     id: COMCOM_S18,
-    version: 1,
+    version: 2,
     reads: { ...PRICING_READS, nodes: [...PRICING_READS.nodes, ...(capex ? [allocatedId("capex")] : [])] },
     run({ settings, nodes }) {
       const yem = intSetting(settings, "yearEndMonth");
@@ -361,7 +351,7 @@ export function makeComcomS18Node(capex: boolean): CalcNode {
       const rows: Table["rows"] = [];
       for (const version of params.versions.filter((v) => ix.priced.includes(v))) {
         const ends = ix.endsCharged(version);
-        for (const [period, years] of globalPeriods(nodes[PERIODS]!)) {
+        for (const [period, years] of periodYears(nodes[PERIODS]!, version)) {
           if (!ix.endsInPeriod(version, period).length) continue;
           const put = writer(rows, version, period, "S18");
           const wacc = params.need(version, fyLabel(years[0]!), "WACC");
@@ -441,7 +431,7 @@ function capexSection(put: ReturnType<typeof writer>, capexRows: Table["rows"], 
  */
 export const comcomS20Node: CalcNode = {
   id: COMCOM_S20,
-  version: 1,
+  version: 2,
   reads: { datasets: [], settings: [], nodes: [PRICES, PERIODS, inputNodeId("traffic"), inputNodeId("parameters")] },
   run({ nodes }) {
     const params = parameterLookup(nodes[inputNodeId("parameters")]!);
@@ -452,7 +442,7 @@ export const comcomS20Node: CalcNode = {
     const sorted = (xs: Iterable<string>) => [...new Set(xs)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
     for (const version of params.versions.filter((v) => priced.has(v))) {
       const mine = traffic.rows.filter((r) => r.Version === version);
-      for (const [period, years] of globalPeriods(nodes[PERIODS]!)) {
+      for (const [period, years] of periodYears(nodes[PERIODS]!, version)) {
         const put = writer(rows, version, period, "S20");
         const labels = years.map(fyLabel);
         const sum = (fy: string, fact: string, keep: (r: Row) => boolean) => (has(fact) ? mine.filter((r) => r.FY === fy && keep(r)).reduce((s, r) => s.plus(dec(r[fact])), ZERO) : null);

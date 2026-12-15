@@ -16,6 +16,7 @@ import { SettingValue, type ModelState } from "../contracts/state.js";
 import type { Table } from "../contracts/table.js";
 import { applyMarking, type Issue } from "../inputs/marking.js";
 import { applyPricings, PRICINGS } from "../calc/pricings.js";
+import { withVersionPeriods } from "../calc/versions.js";
 import { applyProjects, PROJECTS, withProjectTables } from "../calc/projects.js";
 import { FORMAT_VERSION, openAero } from "../storage/aero.js";
 
@@ -332,12 +333,21 @@ export function toModelState(state: AppState): { model: ModelState; raw: ModelSt
   // Capex project assumptions (CALC-PROJ-002) apply to the priced model; a projects file with an error is left out,
   // with the error on it, and the capex priced as it is.
   try {
-    return { model: withProjectTables(applyProjects(priced.model)), raw: priced.raw, status };
+    return { model: ownPeriods(withProjectTables(applyProjects(priced.model))), raw: priced.raw, status };
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     const projects = status[PROJECTS];
     if (projects) status[PROJECTS] = { ...projects, issues: [...projects.issues, { level: "error", row: 0, message }] };
     const { [PROJECTS]: _gone, ...rest } = priced.model.datasets;
-    return { model: withProjectTables({ ...priced.model, datasets: rest }), raw: priced.raw, status };
+    return { model: ownPeriods(withProjectTables({ ...priced.model, datasets: rest })), raw: priced.raw, status };
+  }
+}
+
+/** Each version priced on its own pricing periods (CALC-PER-006); saved settings naming no version are left for the run to report. */
+function ownPeriods(model: ModelState): ModelState {
+  try {
+    return withVersionPeriods(model);
+  } catch {
+    return model;
   }
 }

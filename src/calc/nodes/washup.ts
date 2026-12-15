@@ -421,7 +421,7 @@ export function washUp(inputs: NodeInputs, pairs: readonly (readonly [string, st
 export function makeWashupNode(pastPrices: boolean, otherRevenue = false, interestRates = false, escalators = false, revaluations = false, disposals = false): CalcNode {
   return {
     id: WASHUP,
-    version: 10,
+    version: 11,
     reads: {
       datasets: ["charges", "versions", ...(revaluations ? [REVALUATIONS] : []), ...(disposals ? [DISPOSALS] : [])],
       settings: ["firstFY", "lastFY", "priceEscalation", "firstYearDepreciation", ...TIMING_SETTINGS, ...WASHUP_SETTINGS],

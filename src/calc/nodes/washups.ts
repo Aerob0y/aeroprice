@@ -349,7 +349,7 @@ export function washupPayments(washups: Table, volumes: Table, prices: Table): T
 export function makeWashupsNode(pastPrices: boolean, otherRevenue = false, interestRates = false, escalators = false, revaluations = false, disposals = false): CalcNode {
   return {
     id: WASHUPS_NODE,
-    version: 1,
+    version: 2,
     reads: {
       datasets: ["charges", "versions", WASHUPS, ...(revaluations ? [REVALUATIONS] : []), ...(disposals ? [DISPOSALS] : [])],
       settings: ["firstFY", "lastFY", "priceEscalation", "firstYearDepreciation", "yearEndMonth", ...TIMING_SETTINGS],

@@ -41,7 +41,7 @@ const fyNum = (fy: unknown) => Number(String(fy).slice(2));
 export function projectImpactsNode(withProjects: boolean, withOpex: boolean): CalcNode {
   return {
     id: PROJECT_IMPACTS,
-    version: 1,
+    version: 2,
     reads: {
       datasets: withProjects ? [PROJECTS] : [],
       settings: [],
@@ -137,13 +137,20 @@ export function projectImpactsNode(withProjects: boolean, withOpex: boolean): Ca
         const k = JSON.stringify([text(r.Version), fyNum(r.FY)]);
         passengers.set(k, (passengers.get(k) ?? ZERO).plus(dec(r.Passengers)));
       }
-      const periodOf = new Map(nodes[PERIODS]!.rows.filter((r) => text(r.Period) !== "").map((r) => [fyNum(r.FY), text(r.Period)]));
+      // Each version's own pricing periods (CALC-PER-006): version -> year -> period.
+      const periodsByVersion = new Map<string, Map<number, string>>();
+      for (const r of nodes[PERIODS]!.rows) {
+        if (text(r.Period) === "") continue;
+        const v = text(r.Version);
+        periodsByVersion.set(v, (periodsByVersion.get(v) ?? new Map<number, string>()).set(fyNum(r.FY), text(r.Period)));
+      }
 
       // Each version and project with any part that is not zero, every model year.
       const projects = [...new Set([...parts.keys()].map((k) => JSON.stringify((JSON.parse(k) as [string, string, number]).slice(0, 2))))].sort();
       const rows: Table["rows"] = [];
       for (const vp of projects) {
         const [version, project] = JSON.parse(vp) as [string, string];
+        const periodOf = periodsByVersion.get(version) ?? new Map<number, string>();
         // A project with nothing in the version (e.g. a renewal another plan sets to zero) has no rows.
         if (fys.every((fy) => [...(parts.get(keyOf(version, project, fy))?.values() ?? [])].every((s) => PARTS.every((x) => s[x].isZero())))) continue;
         const m = meta.get(vp) ?? { plan: null, group: null };

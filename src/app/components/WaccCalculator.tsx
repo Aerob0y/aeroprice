@@ -68,10 +68,11 @@ function saveFile(name: string, blob: Blob) {
 }
 const show = (d: Decimal | undefined | null) => (d ? `${d.times(100).toFixed(2)}%` : "–");
 
-/** The pricing periods and their years, from the `periods` result. */
-export function pricingPeriods(periods: Table | undefined): { name: string; fys: number[] }[] {
+/** The pricing periods and their years, from the `periods` result: the given version's own (CALC-PER-006), else all. */
+export function pricingPeriods(periods: Table | undefined, version?: string): { name: string; fys: number[] }[] {
   const byName = new Map<string, number[]>();
-  for (const r of periods?.rows ?? []) {
+  const mine = (periods?.rows ?? []).filter((r) => version === undefined || r.Version === undefined || r.Version === version);
+  for (const r of mine.length ? mine : periods?.rows ?? []) {
     if (r.Period === null || r.Period === undefined || r.Period === "") continue;
     const fy = Number(String(r.FY).replace(/^FY/, ""));
     byName.set(String(r.Period), [...(byName.get(String(r.Period)) ?? []), fy]);
@@ -116,7 +117,7 @@ async function readRates(file: File): Promise<Rbnz> {
 }
 
 export function WaccCalculator({ results, pick, onUseWacc, yearEndMonth, scenarios }: { results: Results; pick: VersionPick; onUseWacc?: UseWacc | undefined; yearEndMonth?: number | undefined; scenarios?: readonly (readonly string[])[] | undefined }) {
-  const periods = useMemo(() => pricingPeriods(results.periods), [results.periods]);
+  const periods = useMemo(() => pricingPeriods(results.periods, pick.version), [results.periods, pick.version]);
   const [periodName, setPeriodName] = useState<string | null>(null);
   const period = periods.find((p) => p.name === periodName) ?? periods[0];
   const yem = yearEndMonth ?? 6;

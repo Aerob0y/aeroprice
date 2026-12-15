@@ -59,7 +59,7 @@ import { fyLabel } from "../time.js";
 import { BUILDING_BLOCKS } from "./buildingBlocks.js";
 import { CHARGE_VOLUMES } from "./chargeVolumes.js";
 import { ALL_YEARS, inputNodeId } from "./inputs.js";
-import { parsePeriods, periodClock, PERIODS, TIMING_EARLIER, TIMING_SETTINGS, timingAt, type PricingPeriod, type YearTimes } from "./periods.js";
+import { parsePeriods, periodClock, periodRows, PERIODS, TIMING_EARLIER, TIMING_SETTINGS, timingAt, type PricingPeriod, type YearTimes } from "./periods.js";
 
 export const PRICES = "prices";
 /** The optional dataset of locked years: set price and/or known revenue by version, year and charge. */
@@ -299,7 +299,7 @@ export function lockedYears(table: Table | undefined, charges: ReadonlySet<strin
 export function makePricesNode(pastPrices: boolean): CalcNode {
   return {
   id: PRICES,
-  version: 13,
+  version: 14,
   reads: {
     datasets: ["charges"],
     settings: ["priceEscalation", "firstFY", "lastFY", ...TIMING_SETTINGS],
@@ -325,36 +325,41 @@ export function makePricesNode(pastPrices: boolean): CalcNode {
     for (const r of nodes[CHARGE_VOLUMES]!.rows) volume.set(JSON.stringify([r.Version, r.FY, r.Charge]), new Decimal(String(r.Volume)));
     const years = (v: unknown) => (v === null || v === undefined ? ZERO : new Decimal(String(v)));
     type Year = { fy: string; discountYears: Decimal; expenditureYears: Decimal; openingYears: Decimal; closingYears: Decimal };
-    const globalPeriods = new Map<string, Year[]>();
-    for (const p of nodes[PERIODS]!.rows) {
-      if (p.Period === null || p.Period === undefined) continue;
-      const name = String(p.Period);
-      globalPeriods.set(name, [...(globalPeriods.get(name) ?? []), {
-        fy: String(p.FY),
-        discountYears: years(p["Discount years"]),
-        expenditureYears: years(p["Expenditure years"]),
-        openingYears: years(p["Opening years"]),
-        closingYears: years(p["Closing years"]),
-      }]);
-    }
+    /** A version's own pricing periods (CALC-PER-006), each with its years and their timing. */
+    const globalPeriodsOf = (version: string) => {
+      const out = new Map<string, Year[]>();
+      for (const p of periodRows(nodes[PERIODS]!, version)) {
+        if (p.Period === null || p.Period === undefined) continue;
+        const name = String(p.Period);
+        out.set(name, [...(out.get(name) ?? []), {
+          fy: String(p.FY),
+          discountYears: years(p["Discount years"]),
+          expenditureYears: years(p["Expenditure years"]),
+          openingYears: years(p["Opening years"]),
+          closingYears: years(p["Closing years"]),
+        }]);
+      }
+      return out;
+    };
     const firstFY = intSetting(settings, "firstFY");
     const lastFY = intSetting(settings, "lastFY");
     const clock = periodClock(settings);
     const growthBasis = assetGrowthBasis(settings, firstFY, lastFY);
     const rows: Table["rows"] = [];
-    const terms = new Map(datasets.charges!.rows.map((c) => [String(c.Charge), chargeTerms(c, firstFY, lastFY, clock, globalPeriods)]));
     const groups = pricingGroups(datasets.charges!);
-    const locked = lockedYears(nodes[inputNodeId(PAST_PRICES)], new Set(terms.keys()));
-    for (const g of groups) {
-      const [head, ...rest] = g.members.map((m) => terms.get(m.charge)!);
-      const same = (t: ChargeTerms) => t.basis === head!.basis && t.firstCharge === head!.firstCharge && t.profile === head!.profile && t.holdOnZero === head!.holdOnZero && JSON.stringify(t.periods) === JSON.stringify(head!.periods);
-      for (const t of rest) if (!same(t)) throw new Error(`charges: the weighted charges recovering ${g.end} ("${head!.charge}", "${t.charge}") need the same Basis, Periods, First charge year, Profile and Hold on zero`);
-    }
+    const locked = lockedYears(nodes[inputNodeId(PAST_PRICES)], new Set(datasets.charges!.rows.map((c) => String(c.Charge))));
 
     /** Rows per charge, emitted in charge order. */
     const byCharge = new Map<string, Table["rows"]>();
-    const globalJson = JSON.stringify([...globalPeriods]);
     for (const version of params.versions) {
+      const globalPeriods = globalPeriodsOf(version);
+      const globalJson = JSON.stringify([...globalPeriods]);
+      const terms = new Map(datasets.charges!.rows.map((c) => [String(c.Charge), chargeTerms(c, firstFY, lastFY, clock, globalPeriods)]));
+      for (const g of groups) {
+        const [head, ...rest] = g.members.map((m) => terms.get(m.charge)!);
+        const same = (t: ChargeTerms) => t.basis === head!.basis && t.firstCharge === head!.firstCharge && t.profile === head!.profile && t.holdOnZero === head!.holdOnZero && JSON.stringify(t.periods) === JSON.stringify(head!.periods);
+        for (const t of rest) if (!same(t)) throw new Error(`charges: the weighted charges recovering ${g.end} ("${head!.charge}", "${t.charge}") need the same Basis, Periods, First charge year, Profile and Hold on zero`);
+      }
       const target = overallTilt(params, version);
       for (const g of groups) {
         const { end, share } = g;

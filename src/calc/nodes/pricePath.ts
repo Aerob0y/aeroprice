@@ -29,7 +29,7 @@ import type { Table } from "../../contracts/table.js";
 import { Decimal } from "../decimal.js";
 import { parameterLookup } from "../parameters.js";
 import { ALL_YEARS, inputNodeId } from "./inputs.js";
-import { PERIODS } from "./periods.js";
+import { periodRows, PERIODS } from "./periods.js";
 import { PRICES } from "./prices.js";
 
 export const PRICE_PATH = "price_path";
@@ -78,7 +78,7 @@ export function pathTargets(table: Table | undefined): Map<string, Path> {
 export function makePricePathNode(opts: { paths: boolean; agreed: boolean }): CalcNode {
   return {
     id: PRICE_PATH,
-    version: 3,
+    version: 4,
     reads: {
       datasets: [],
       settings: [],
@@ -87,8 +87,8 @@ export function makePricePathNode(opts: { paths: boolean; agreed: boolean }): Ca
     run({ nodes }) {
       const params = parameterLookup(nodes[inputNodeId("parameters")]!);
       const paths = pathTargets(nodes[inputNodeId(PRICE_PATHS)]);
-      const years = nodes[PERIODS]!.rows.map((r) => String(r.FY)); // every model year, in order
-      const globalYears = new Set(nodes[PERIODS]!.rows.filter((r) => r.Period !== null && r.Period !== undefined).map((r) => String(r.FY)));
+      // Every model year, in order (each version holds every year).
+      const years = [...new Set(nodes[PERIODS]!.rows.map((r) => String(r.FY)))].sort();
       const priced = new Map<string, Table["rows"][number]>();
       const charges = new Map<string, unknown>(); // charge -> end point it recovers
       const basisOf = new Map<string, string | null>();
@@ -113,6 +113,8 @@ export function makePricePathNode(opts: { paths: boolean; agreed: boolean }): Ca
 
       const rows: Table["rows"] = [];
       for (const version of params.versions) {
+        // The version's own pricing periods (CALC-PER-006).
+        const globalYears = new Set(periodRows(nodes[PERIODS]!, version).filter((r) => r.Period !== null && r.Period !== undefined).map((r) => String(r.FY)));
         const inPrices = years.filter((y) => pricedYears.get(version)?.has(y));
         if (!inPrices.length) continue;
         // The default horizon is the priced years in the global pricing periods: a charge's own longer periods
