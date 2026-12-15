@@ -14,6 +14,7 @@ import { WASHUPS } from "./washups.js";
 import { makeWashupsNode, washupPaymentsNode } from "./nodes/washups.js";
 import { averagePriceNode } from "./nodes/averagePrice.js";
 import { buildingBlocks } from "./nodes/buildingBlocks.js";
+import { makeCarriedAmountNode, makeCarriedReconciliationNode, OPENING_POSITION } from "./nodes/carriedAmount.js";
 import { revenueSplitNode } from "./nodes/revenueSplit.js";
 import { cashFiguresNode } from "./nodes/cashFigures.js";
 import { chargeVolumesNode } from "./nodes/chargeVolumes.js";
@@ -108,7 +109,9 @@ export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[
     const revaluations = has(datasets[REVALUATIONS], "Dimension");
     // Disposals by asset or dimension, share, year and sale proceeds (CALC-DISP-001).
     const disposals = has(datasets[DISPOSALS], "Date");
-    nodes.push(makeAssetRollNode(interest, escalators, revaluations, disposals), { ...allocatedNode(ASSET_ROLL, ASSET_ROLL), onDemand: true }, assetTotalsNode(ASSET_ROLL), buildingBlocks(otherRevenue));
+    // The opening position: last period's carried amount and tax losses (CALC-OPEN-001).
+    const opening = has(datasets[OPENING_POSITION], "Version") && nodes.some((n) => n.id === inputNodeId(OPENING_POSITION));
+    nodes.push(makeAssetRollNode(interest, escalators, revaluations, disposals), { ...allocatedNode(ASSET_ROLL, ASSET_ROLL), onDemand: true }, assetTotalsNode(ASSET_ROLL), buildingBlocks(otherRevenue, opening));
     // Revaluation, depreciation and lives by class, pool and source, for the Index tabs (CALC-LIFE-002).
     nodes.push(assetLivesNode);
     // The revenue requirement split into opex, existing assets and new capex (CALC-RRS-001, #167).
@@ -138,7 +141,10 @@ export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[
       if (has(datasets.capex, "Project") && withTraffic) nodes.push(projectImpactsNode(projects, forecast));
       if (has(datasets.versions, "Version", "Parent")) nodes.push(comparisonNode);
       // Wash-ups from the washups file, side by side, and their payments (CALC-WASHUPS-001).
-      if (has(datasets.versions, "Version", "Parent") && has(datasets[WASHUPS], "Wash-up", "Input")) nodes.push(makeWashupsNode(past, otherRevenue, interest, escalators, revaluations, disposals), washupPaymentsNode);
+      const washups = has(datasets.versions, "Version", "Parent") && has(datasets[WASHUPS], "Wash-up", "Input");
+      if (washups) nodes.push(makeWashupsNode(past, otherRevenue, interest, escalators, revaluations, disposals), washupPaymentsNode);
+      // Money carried between years, in one place, with its reconciliation (CALC-CARRY-001 to 003).
+      if (washups || opening) nodes.push(makeCarriedAmountNode(washups, opening), makeCarriedReconciliationNode(washups, opening));
     }
   }
   return nodes;

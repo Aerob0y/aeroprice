@@ -25,6 +25,7 @@ import { Decimal } from "../decimal.js";
 import { parameterLookup } from "../parameters.js";
 import { allocatedId, ASSET_TOTALS } from "./allocation.js";
 import { inputNodeId } from "./inputs.js";
+import { OPENING_POSITION } from "../openingPosition.js";
 
 export const BUILDING_BLOCKS = "building_blocks";
 const ZERO = new Decimal(0);
@@ -32,11 +33,11 @@ const PARTS = ["Opex", "Opening asset value", "Depreciation", "Revaluation", "Cl
 type Part = (typeof PARTS)[number];
 
 /** Building blocks, netting off other revenue when the `other_revenue` dataset is loaded. */
-export function buildingBlocks(otherRevenue: boolean): CalcNode {
+export function buildingBlocks(otherRevenue: boolean, opening = false): CalcNode {
   return {
     id: BUILDING_BLOCKS,
-    version: 6,
-    reads: { datasets: [], settings: [], nodes: [allocatedId("opex"), ASSET_TOTALS, inputNodeId("parameters"), "timegrid", ...(otherRevenue ? [allocatedId("other_revenue")] : [])] },
+    version: 7,
+    reads: { datasets: [], settings: [], nodes: [allocatedId("opex"), ASSET_TOTALS, inputNodeId("parameters"), "timegrid", ...(otherRevenue ? [allocatedId("other_revenue")] : []), ...(opening ? [inputNodeId(OPENING_POSITION)] : [])] },
     run({ nodes }) {
       const params = parameterLookup(nodes[inputNodeId("parameters")]!);
       const fys = new Set(nodes.timegrid!.rows.map((r) => String(r.fy)));
@@ -68,6 +69,18 @@ export function buildingBlocks(otherRevenue: boolean): CalcNode {
       const rows: Table["rows"] = [];
       /** Tax losses carried forward per version and end point; keys sort by version, then year. */
       const losses = new Map<string, Decimal>();
+      // Tax losses brought in from the opening position (CALC-OPEN-001), per version and end point.
+      if (opening) {
+        for (const r of nodes[inputNodeId(OPENING_POSITION)]!.rows) {
+          const v = r["Tax losses"];
+          if (v === null || v === undefined || String(v).trim() === "") continue;
+          if (r["End point"] === null || r["End point"] === undefined || String(r["End point"]).trim() === "") throw new Error("opening position: tax losses need an End point");
+          const amount = new Decimal(String(v));
+          if (amount.isNegative()) throw new Error(`opening position: tax losses can't be negative, got ${amount.toString()}`);
+          const k = JSON.stringify([String(r.Version), String(r["End point"])]);
+          losses.set(k, (losses.get(k) ?? ZERO).plus(amount));
+        }
+      }
       for (const key of [...sums.keys()].sort()) {
         const [version, fy, end] = JSON.parse(key) as [string, string, string];
         const s = sums.get(key)!;

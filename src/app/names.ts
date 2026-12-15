@@ -28,6 +28,8 @@ const TITLES: Record<string, string> = {
   volume_washup: "Passenger wash-up",
   washups: "Wash-ups",
   washup_payments: "Wash-up payments",
+  carried_amount: "Carried amount",
+  carried_reconciliation: "Carried amount added up",
 };
 
 const title = (d: string) => d.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
