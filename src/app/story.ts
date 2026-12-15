@@ -113,21 +113,81 @@ const view = (name: ViewName): StepChart => ({ kind: "view", name });
 const preset = (name: PresetName): StepChart => ({ kind: "preset", preset: name });
 
 
+/** A page of the app that is not a story tab, as the top bar names it (UI-NAV-001). */
+export type ScreenPage = "overview" | "data" | "versions" | "settings" | "flow" | "airports" | "whatif" | "keycharts";
+
+/** One entry of a top-bar screen's list: a story tab, another page, or the Pack downloads (UI-NAV-001, UI-NAV-004). */
+export type ScreenItem =
+  | { kind: "topic"; id: TopicId; diagnostics?: true }
+  | { kind: "page"; page: ScreenPage; label: string }
+  /** The Excel export and the share files (`packDownloads`). */
+  | { kind: "downloads" };
+
 /**
- * How the top bar groups the story tabs (UI-NAV-001): the model's inputs and its outputs each sit under one drop-down,
- * and a tab in no group (Options) keeps its own button after them.
+ * The six screens on the top bar (UI-NAV-001), in the order the work is done: Overview, Inputs, Options, Results,
+ * What-if, Pack. Overview and What-if are one page each; the other four are drop-downs. The tabs that check a
+ * calculation rather than answer a question sit last in Inputs or Results, under "Diagnostics" (UI-NAV-004).
  */
-export const TAB_GROUPS: readonly { id: "inputs" | "index" | "outputs"; name: string; topics: readonly TopicId[] }[] = [
-  { id: "inputs", name: "Inputs", topics: ["traffic", "opex", "capex", "projects", "assets", "allocation", "capexAllocation"] },
-  // The indices pricing runs on (UI-INDEX-001): the return, the periods and the escalators, each a tab of its own,
-  // then how the asset base is revalued and used up (UI-INDEX-005).
-  { id: "index", name: "Index", topics: ["wacc", "pricingPeriods", "escalators", "revaluation", "depreciation", "disposals", "usefulLives", "remainingLives", "washups"] },
-  { id: "outputs", name: "Outputs", topics: ["revenue", "prices"] },
+export const SCREENS: readonly { id: "overview" | "inputs" | "options" | "results" | "whatif" | "pack"; name: string; items: readonly ScreenItem[] }[] = [
+  { id: "overview", name: "Overview", items: [{ kind: "page", page: "overview", label: "Overview" }] },
+  {
+    id: "inputs",
+    name: "Inputs",
+    items: [
+      ...(["traffic", "opex", "capex", "projects", "assets", "allocation", "capexAllocation"] as const).map((id): ScreenItem => ({ kind: "topic", id })),
+      { kind: "page", page: "data", label: "Input data" },
+      // How the asset base is revalued and used up, and the growth indices (UI-INDEX-001, UI-INDEX-005, UI-INDEX-006).
+      ...(["escalators", "revaluation", "depreciation", "disposals", "usefulLives", "remainingLives"] as const).map((id): ScreenItem => ({ kind: "topic", id, diagnostics: true })),
+    ],
+  },
+  {
+    id: "options",
+    name: "Options",
+    items: [
+      // The options priced side by side and the switches each one sets (UI-PRICING-003): the return and the periods.
+      { kind: "page", page: "versions", label: "Pricings and versions" },
+      { kind: "page", page: "settings", label: "Settings" },
+      { kind: "topic", id: "wacc" },
+      { kind: "topic", id: "pricingPeriods" },
+    ],
+  },
+  {
+    id: "results",
+    name: "Results",
+    items: [
+      { kind: "topic", id: "revenue" },
+      { kind: "topic", id: "prices" },
+      { kind: "page", page: "airports", label: "Other airports" },
+      { kind: "page", page: "flow", label: "How it works" },
+      { kind: "topic", id: "washups", diagnostics: true },
+    ],
+  },
+  { id: "whatif", name: "What-if", items: [{ kind: "page", page: "whatif", label: "What-if" }] },
+  {
+    id: "pack",
+    name: "Pack",
+    items: [
+      { kind: "page", page: "keycharts", label: "Key charts" },
+      { kind: "downloads" },
+    ],
+  },
 ];
 
-/** The group a story tab sits under on the top bar, or null for a tab with its own button. */
-export function groupOf(id: TopicId): (typeof TAB_GROUPS)[number] | null {
-  return TAB_GROUPS.find((g) => g.topics.includes(id)) ?? null;
+export type ScreenId = (typeof SCREENS)[number]["id"];
+
+/** The screen a story tab sits under on the top bar (UI-NAV-001). */
+export function groupOf(id: TopicId): (typeof SCREENS)[number] {
+  return SCREENS.find((g) => g.items.some((i) => i.kind === "topic" && i.id === id))!;
+}
+
+/** The story tabs a screen lists, in order; `diagnostics` picks the Diagnostics part (UI-NAV-004) or the rest. */
+export function screenTopics(id: ScreenId, diagnostics?: boolean): TopicId[] {
+  return SCREENS.find((g) => g.id === id)!.items.flatMap((i) => (i.kind === "topic" && (diagnostics === undefined || !!i.diagnostics === diagnostics) ? [i.id] : []));
+}
+
+/** The screen a page sits under, or null for a page off the bar (Home, About, Audit). */
+export function screenOfPage(page: string): (typeof SCREENS)[number] | null {
+  return SCREENS.find((g) => g.items.some((i) => i.kind === "page" && i.page === page)) ?? null;
 }
 
 /** The nine story tabs in the order the money flows: what the airport plans and spends, to what airlines pay. */
@@ -165,8 +225,6 @@ export const TOPICS: readonly Topic[] = [
       { short: "Big projects", question: "What are the big projects?", chart: view("capexByProject") },
       { short: "Against traffic", question: "Is investment keeping pace with traffic?", chart: view("capexPax") },
       { short: "Since last plan", question: "What moved since the compared-with version?", chart: view("capexMoved") },
-      { short: "Price effect", question: "How much does each project add to the price?", chart: view("capexEffect") },
-      { short: "What if", question: "What if a project moved, grew, shrank or was dropped?", chart: view("capexWhatIf") },
     ],
   },
   {
@@ -177,7 +235,6 @@ export const TOPICS: readonly Topic[] = [
     steps: [
       { short: "Project register", question: "What is each project, what is assumed, and what does it add to the price?", chart: view("projectRegister") },
       { short: "Largest price effects", question: "Which projects add most to the price per passenger?", chart: view("projectPrice") },
-      { short: "Test a project", question: "What would a new project add to the price?", chart: view("projectTest") },
     ],
   },
   {
@@ -215,7 +272,7 @@ export const TOPICS: readonly Topic[] = [
     ],
   },
   {
-    // The Index drop-down (UI-INDEX-001 to 004): the WACC, the pricing periods and the escalators, each with its charts.
+    // The WACC and the pricing periods (under Options) and the escalators (Inputs' Diagnostics), UI-INDEX-001 to 004.
     id: "wacc",
     name: "WACC",
     datasets: ["input:parameters"],
@@ -293,7 +350,7 @@ export const TOPICS: readonly Topic[] = [
     // Wash-ups (UI-WASHUP-001 to 003): what each wash-up carries to the next period, by year, when paid and its price effect.
     id: "washups",
     name: "Wash-ups",
-    datasets: ["washups", "washup_payments", "washup", "volume_washup"],
+    datasets: ["washups", "washup_payments"],
     steps: [
       { short: "Wash-ups by period", question: "What does each wash-up carry to the next pricing period?", chart: view("washupsByPeriod") },
       { short: "Wash-ups by year", question: "In which years is each wash-up earned?", chart: view("washupsByYear") },
@@ -395,8 +452,23 @@ export function previousStep(id: TopicId, step: number): { topic: TopicId; step:
 /** Page addresses from before the stories: "views" (Key charts) is now Overview, "charts" (Saved charts) Key charts. */
 export function upgradeTab(tab: string): string {
   // The Old chain tab is gone (UI-FLOW-003): its address opens How it works.
+  // The capex what-if steps moved to the What-if tab (UI-SANDBOX-006).
+  if (MOVED_TO_WHATIF.has(tab)) return "whatif";
   return tab === "views" ? "overview" : tab === "charts" ? "keycharts" : tab === "chain" ? "flow" : tab;
 }
+
+/**
+ * The capex what-ifs, all on the What-if tab (UI-SANDBOX-006), after its questions: each project's price effect, moving,
+ * resizing or dropping capex (kept as a version if wanted), and testing a new project.
+ */
+export const WHATIF_CAPEX_TOOLS: readonly StoryStep[] = [
+  { short: "Price effect of each project", question: "How much does each capex project add to the price?", chart: view("capexEffect") },
+  { short: "Move, resize or drop capex", question: "What if a project moved, grew, shrank or was dropped?", chart: view("capexWhatIf") },
+  { short: "Test a new project", question: "What would a new project add to the price?", chart: view("projectTest") },
+];
+
+/** Addresses of the capex what-if steps the Capex and Projects tabs used to end with (UI-SANDBOX-006). */
+const MOVED_TO_WHATIF = new Set(["st:capex:5", "st:capex:6", "st:projects:3"]);
 
 /** The node a preset reads. */
 export const PRESET_NODE: Record<PresetName, string> = {

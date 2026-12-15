@@ -638,32 +638,30 @@ export function capexMovedData(capex: Table, pick: VersionPick, byYear: boolean,
   return movedBars(changes, total, threshold);
 }
 
-/** The washup node's attributions (CALC-WASH-005). */
-export const ONE_AT_A_TIME = "One at a time";
-export const TOGETHER = "Together";
 const CARRIED = "Carried to next period";
 
 /**
- * C14, value at the next reset (GRA-CAPEX-006): from the `washup` node (CALC-WASH-005) for one version, each project's
- * "One at a time" amount carried to the start of the next period (by project, or by project and FY with `byYear`),
- * and a total bar of the "Together" amount. `base` is the version it is washed up against (the node's Base version).
+ * C14, value at the next reset (GRA-CAPEX-006): from the `washups` node for one version, the first capex wash-up in the
+ * washups file (by file order), each project's amount carried to the start of the next period (by project, or by
+ * project and FY with `byYear`), and a total bar of their sum. `base` is the version it is washed up against and
+ * `washup` the wash-up's name.
  */
-export function washupMovedData(washup: Table, version: string, byYear: boolean, threshold: string = MOVED_THRESHOLD): (MovedBars & { base: string | null; dueFrom: string[] }) | null {
-  const rows = washup.rows.filter((r) => text(r.Version) === version);
-  if (!rows.length) return null;
+export function washupMovedData(washups: Table, version: string, byYear: boolean, threshold: string = MOVED_THRESHOLD): (MovedBars & { base: string | null; dueFrom: string[]; washup: string }) | null {
+  const capex = washups.rows.filter((r) => text(r.Input).startsWith("Capex") && text(r.Project) !== "");
+  const name = capex.length ? text(capex[0]!["Wash-up"]) : null;
+  const rows = capex.filter((r) => text(r["Wash-up"]) === name && text(r.Version) === version);
+  if (!name || !rows.length) return null;
   const changes = new Map<string, Decimal>();
   let total = new Decimal(0);
   for (const r of rows) {
     const v = new Decimal(String(r[CARRIED] ?? "0"));
-    if (r.Attribution === TOGETHER) total = total.plus(v);
-    else if (r.Attribution === ONE_AT_A_TIME) {
-      const key = barName(text(r.Project), byYear ? text(r.FY) : null);
-      changes.set(key, (changes.get(key) ?? new Decimal(0)).plus(v));
-    }
+    total = total.plus(v);
+    const key = barName(text(r.Project), byYear ? text(r.FY) : null);
+    changes.set(key, (changes.get(key) ?? new Decimal(0)).plus(v));
   }
   const bases = [...new Set(rows.map((r) => text(r["Base version"])))];
   const dueFrom = [...new Set(rows.map((r) => text(r["Due from"])))].sort(naturalSort);
-  return { ...movedBars(changes, total, threshold), base: bases.length === 1 ? bases[0]! : null, dueFrom };
+  return { ...movedBars(changes, total, threshold), base: bases.length === 1 ? bases[0]! : null, dueFrom, washup: name };
 }
 
 // ---------------------------------------------------------------- Capex by group, cashflow or commissioning (C27)

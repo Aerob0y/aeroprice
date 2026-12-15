@@ -10,7 +10,7 @@
     "charge_volumes": "befca5885a9de6a16407c5fa48a08fdd0197967513bfe6830792b85a6b5b08b3",
     "escalator_rates": "21e5234c7256a907e1e4234f80507f488aaf9a137139ed167a3a6d2a68ffd8fa",
     "input:other_revenue": "c7b7c4523067a4b8a091fcca9fbe032c9eb71b6b3c856bb256c66865a060a9b1",
-    "periods": "9fd9dc5c45dcf955cc15c8fe42a76c4f9ba8f0733e83b3a6ff9c7ec64bcd8c58",
+    "periods": "512ca0fcc8af8df6886e2c9e27696db896de6f53b4bfda61f6a37b469405424e",
     "timegrid": "3bb7cfe0a258ace4e44f9ee196d8e254dbeef1d80f170a107aa7cc920e4f3243",
     "allocation": "5bcdf310e06c008e00b674b570f4ed6a9bcf6cdf6d475b612466bf36ed277033",
     "allocated:capex": "7c0f2ee5b8c0b223cd52453409644af8ff52c986bdd0a11e574b43b0fd6f4238",
@@ -44,8 +44,8 @@
     "published_charges": "2c60f20febb5f6b205d7f6a0b154539fca4d9974368b63dec22b61784f523a52",
     "residual_rab": "3af9ddb1284b9844111b8c4bf220128423d7f2bb9a9b2bfd720a5103812d97e1",
     "revenue_split": "3873a59cecce321f4b780ca7bc6dc9b83c4e13338eb0d45e6a53dd4a1fe09c25",
-    "volume_washup": "28c4a6bf318ab481e97601f189d349ab5c71535a05907f9df3aa3f9459dd0bee",
-    "washup": "1331afde40395cc52b6864a7325e622ebc3ec4374159edae92f8d67a26531017",
+    "washups": "eb3d019ccef37371a33bffea6b614b7cb7649d58ae5ef1bf25c9fa5f72dc3e77",
+    "washup_payments": "dae83c27535d71badee52ad35b6cf317f65c2768f356e672558688347f8b4db2",
     "allocated:asset_roll": "f9e03511fecccc0b7b7624700fa5a708771eddf5d03988f434ba5ca95bdc74d0"
   },
   "sample": {

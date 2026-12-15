@@ -43,7 +43,7 @@ describe("parameters", () => {
 
 describe("periods", () => {
   const run = (pricingPeriods: string, cashFlowTiming = "mid-year", rev = 148, exp = 182) =>
-    periodsNode.run({ datasets: {}, nodes: {}, settings: { firstFY: 2026, lastFY: 2034, yearEndMonth: 6, pricingPeriods, cashFlowTiming, revenueDaysBeforeYearEnd: rev, expenditureDaysBeforeYearEnd: exp } });
+    periodsNode.run({ datasets: {}, nodes: { [inputNodeId("parameters")]: params() }, settings: { firstFY: 2026, lastFY: 2034, yearEndMonth: 6, pricingPeriods, cashFlowTiming, revenueDaysBeforeYearEnd: rev, expenditureDaysBeforeYearEnd: exp } });
 
   it("names each year's pricing period, its year in the period and its discount timing (covers CALC-PER-001)", () => {
     const rows = run("P1: FY2028-FY2029; P2: FY2030-FY2034").rows;

@@ -30,7 +30,7 @@ passenger and landing end points; not Commercial). "Baseline" means a second ver
 | [C02](#c02-average-price-per-passenger) | Average price per passenger | Prices | Now | High | #42 |
 | [C03](#c03-whats-in-the-price) | What's in the price | Prices | Built (GRA-018, CALC-BUP-001) | High | #43 |
 | [C04](#c04-required-revenue-by-building-block) | Required revenue by building block | Required revenue | Now | High | #44 |
-| [C05](#c05-price-bridge-between-two-versions) | Price bridge between two versions | Prices | Built (GRA-PRICE-004, GRA-PRICE-005, ENG-019) | High | #46 |
+| [C05](#c05-price-bridge-between-two-versions) | Price bridge between two versions | Prices | Built, then removed (unused since the Options tab went; a What-if question can compare versions) | High | #46 |
 | [C06](#c06-capex-against-passengers) | Capex against passengers | Prices | Built (GRA-PRICE-006) | Medium | #46 |
 | [C07](#c07-traffic-forecasts-compared) | Traffic forecasts compared | Volumes | Now | High | #4 |
 | [C08](#c08-change-from-baseline-by-category) | Change from baseline by category | Any | Now | Medium | #47 |
@@ -55,10 +55,10 @@ passenger and landing end points; not Commercial). "Baseline" means a second ver
 | [C27](#c27-capex-by-group-cashflow-or-commissioning) | Capex by group, cashflow or commissioning | Capex | Built (GRA-CAPEX-007) | High | pack charts |
 | [C28](#c28-between-two-versions-by-category) | Between two versions, by category | Opex, Capex | Built (GRA-BRIDGE-001) | High | pack charts |
 | [C29](#c29-prices-in-one-year) | Prices in one year | Prices | Built (GRA-PRICE-007) | High | pack charts |
-| [C30](#c30-sensitivities) | Sensitivities: WACC, CPI and traffic | Options | Built (GRA-SENS-001, GRA-SENS-002) | High | #51 |
+| [C30](#c30-sensitivities) | Sensitivities: WACC, CPI and traffic | Options | Built, then replaced by the What-if tab sensitivities (UI-SANDBOX-005) | High | #51 |
 | [C31](#c31-capex-what-if) | Capex what-if: shift, scale or remove projects | Capex | Built (GRA-WHATIF-001, GRA-WHATIF-002) | High | #52 |
 | [C32](#c32-price-effect-of-each-capex-project) | Price effect of each capex project or group, ranked | Capex | Built (GRA-EFFECT-001, GRA-EFFECT-002) | High | #53 |
-| [C33](#c33-prices-with-and-without-the-capital-plan) | Prices with and without the capital plan | Options | Built (GRA-NOPLAN-001, GRA-NOPLAN-002) | Medium | #39 |
+| [C33](#c33-prices-with-and-without-the-capital-plan) | Prices with and without the capital plan | Options | Built, then removed (unused; a What-if question can drop the capital plan) | Medium | #39 |
 
 Left out on purpose: interest-rate history (needs an outside data file), the formula-map picture and model-flow
 diagrams (a separate feature, not a chart), the 2x2 slot picker itself (a UI layout, see C00 below), and client-only

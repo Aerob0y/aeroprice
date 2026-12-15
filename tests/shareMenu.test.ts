@@ -8,7 +8,7 @@ import { buildShare, generateSigningKey, keyId, signShare, verifyShare } from ".
 import { saveAero } from "../src/storage/aero.js";
 import { AppState, applyEdit, emptyState, openAppState, toModelState } from "../src/state/app.js";
 import { bundledAppState } from "../src/app/southlake.js";
-import { dataMenuItems } from "../src/app/fileMenu.js";
+import { dataMenuItems, packDownloads, pageAllowed } from "../src/app/fileMenu.js";
 import { questionLogOffer, reviewerModel, shareableCharts, shareFileName, sharePreview, shareVersions, withSigningKey, SHARE_DEMANDS } from "../src/app/share.js";
 import { airportState } from "./airports.js";
 
@@ -31,13 +31,14 @@ const results: Record<string, Table> = (() => {
 const chart: ChartSpec = { id: "k1", title: "Revenue requirement", node: "building_blocks", measure: "Revenue requirement", x: "FY", series: null, filters: {}, drill: null, type: "stacked" };
 const createdAt = "2026-12-13T09:00:00Z";
 
-describe("making share files from the Data menu (covers UI-SHARE-001)", () => {
-  it("offers the share items after Save and the Excel export, enabled once a model is loaded", () => {
-    const items = dataMenuItems(true);
+describe("making share files from Pack (covers UI-SHARE-001)", () => {
+  it("offers the share items after the Excel export, and opening one in the Data menu", () => {
+    const items = packDownloads();
     const share = items.filter((i) => i.group === "share");
-    expect(share.map((i) => i.label)).toEqual(["Share with an airline…", "Published prices file…", "Reviewer file (read-only)…", "Open a share file…"]);
+    expect(share.map((i) => i.label)).toEqual(["Share with an airline…", "Published prices file…", "Reviewer file (read-only)…"]);
     expect(items.indexOf(share[0]!)).toBe(items.findIndex((i) => i.action.kind === "excel") + 1);
     expect(share.every((i) => !i.disabled)).toBe(true);
+    expect(dataMenuItems(true).filter((i) => i.group === "share").map((i) => i.label)).toEqual(["Open a share file…"]);
   });
 
   it("ticks the base case, offers only free Key charts and names the file by airport, audience and date", () => {
@@ -146,7 +147,9 @@ describe("opening a reviewer file (covers UI-SHARE-004)", () => {
     const only = (t: Table) => t.rows.filter((r) => r.Version === "Minimal capex");
     expect(only(e.result("prices"))).toEqual(only(results.prices!));
     const items = dataMenuItems(true, true);
-    expect(items.filter((i) => i.disabled).map((i) => i.label)).toEqual(["Save as .aero…", "Share with an airline…", "Published prices file…", "Reviewer file (read-only)…", "Input data", "Settings", "Audit"]);
+    expect(items.filter((i) => i.disabled).map((i) => i.label)).toEqual(["Save as .aero…", "Audit"]);
+    expect(packDownloads(true).filter((i) => i.disabled).map((i) => i.label)).toEqual(["Share with an airline…", "Published prices file…", "Reviewer file (read-only)…"]);
+    expect(pageAllowed("data", true) || pageAllowed("settings", true)).toBe(false);
     expect(items.find((i) => i.action.kind === "openShare")!.disabled).toBeFalsy();
   });
 });

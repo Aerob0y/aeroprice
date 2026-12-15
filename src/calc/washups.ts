@@ -151,3 +151,52 @@ export function washupRules(table: Table | undefined): WashupRule[] {
 
 /** Whether a rule is run for a version. */
 export const appliesTo = (rule: WashupRule, version: string) => rule.appliesTo === null || rule.appliesTo.some((v) => v.toLowerCase() === version.toLowerCase());
+
+/** The columns of a `washups` file, in the order the templates and the upgrade write them. */
+export const WASHUP_COLUMNS = ["Wash-up", "Applies to", "Input", "Charges", "Capex groups", "Leave out", "Compare by", "Test", "Trigger", "Minimum move", "Smallest", "Washed up", "Share", "Direction", "De minimis", "Cap", "Paid", "Rate", "Note"] as const;
+
+/** The settings older models used for wash-ups before the `washups` file was the one route (CALC-WASHUPS-007). */
+export const LEGACY_WASHUP_SETTINGS = ["washupThreshold", "washupMinimumMove", "washupExcludedGroups", "washupCapexBasis", "washupAmountTrigger", "volumeWashupTrigger", "volumeWashupShare", "volumeWashupDirection"] as const;
+
+/**
+ * The `washups` rows that do what an older model's wash-up settings did (CALC-WASHUPS-007), in WASHUP_COLUMNS order:
+ * a capex wash-up when any capex setting is there (timing, amount or both, by project, its threshold, minimum move,
+ * left-out groups and amount trigger), and a volume wash-up when `volumeWashupTrigger` is set (each year and charge,
+ * its share and direction: a higher volume is a refund). Both carried to the start of the next period at the WACC.
+ * Empty when the settings name no wash-up.
+ */
+export function legacyWashupRows(settings: Readonly<Record<string, unknown>>): string[][] {
+  const get = (k: string) => text(settings[k]);
+  const rows: string[][] = [];
+  const row = (cells: Partial<Record<(typeof WASHUP_COLUMNS)[number], string>>) => WASHUP_COLUMNS.map((c) => cells[c] ?? "");
+  if (["washupThreshold", "washupMinimumMove", "washupExcludedGroups", "washupCapexBasis", "washupAmountTrigger"].some((k) => get(k) !== "")) {
+    const basis = get("washupCapexBasis") || "Timing";
+    const input = basis === "Amount" ? "Capex amount" : basis === "Timing and amount" ? "Capex timing and amount" : "Capex timing";
+    rows.push(row({
+      "Wash-up": "Capex",
+      Input: input,
+      "Leave out": get("washupExcludedGroups"),
+      "Compare by": input === "Capex timing" ? "" : "Project",
+      Trigger: input === "Capex timing" ? "" : get("washupAmountTrigger") || "Full",
+      "Minimum move": input === "Capex amount" ? "" : get("washupMinimumMove"),
+      Smallest: get("washupThreshold"),
+      Direction: "Both",
+      Paid: "Start of next period",
+      Note: "From the model's earlier wash-up settings",
+    }));
+  }
+  if (get("volumeWashupTrigger") !== "") {
+    const direction = get("volumeWashupDirection");
+    rows.push(row({
+      "Wash-up": "Volumes",
+      Input: "Volumes",
+      Test: "Each year",
+      Trigger: get("volumeWashupTrigger"),
+      "Washed up": get("volumeWashupShare") || "Whole difference",
+      Direction: direction === "Higher only" ? "Refunds only" : direction === "Lower only" ? "Recoveries only" : "Both",
+      Paid: "Start of next period",
+      Note: "From the model's earlier volume wash-up settings",
+    }));
+  }
+  return rows;
+}

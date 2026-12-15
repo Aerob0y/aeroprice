@@ -27,13 +27,14 @@ import { IsolatePanel } from "./components/Isolate.js";
 import { assetNamesOf, emptyIsolate, fullName, isolateNote, isolateMix, isolateSections, mergeIsolated, type IsolateDraft } from "./isolate.js";
 import { hasPage, type OtherTab } from "./chartPage.js";
 import { settingFieldId } from "./checks.js";
-import { SavedViewPanel, StoryPage, type StoryContext } from "./components/Story.js";
+import { SavedViewPanel, StepChartView, StoryPage, type StoryContext } from "./components/Story.js";
 import { OverviewPage } from "./components/Overview.js";
-import { Menu } from "./components/Menu.js";
+import { Menu, type MenuChoice } from "./components/Menu.js";
 import { versionedDatasets } from "../graphing/bridge.js";
 import { BUNDLED_AIRPORTS, bundledAppState, bundledResults, southlakeAppState, southlakeCsvUrls, templateXlsxUrl } from "./southlake.js";
-import { exploreDatasets, groupOf, parseStoryTab, storyTab, topic, topicOf, TOPICS, upgradeTab, type StoryStep, type TopicId } from "./story.js";
-import { dataMenuItems, showsDataMenu, LANDING_EXAMPLES, ABOUT_STEPS, ABOUT_PRINCIPLES, landingOffer, openingTab, opensOnLanding, statusLine, type FileAction } from "./fileMenu.js";
+import { exploreDatasets, parseStoryTab, SCREENS, WHATIF_CAPEX_TOOLS, storyTab, topic, topicOf, TOPICS, upgradeTab, type StoryStep, type TopicId } from "./story.js";
+import { nzRegulationOn, NZ_REGULATION, readFolds, writeFolds, type SettingsFold } from "./settingsGroups.js";
+import { dataMenuItems, packDownloads, pageAllowed, showsDataMenu, LANDING_EXAMPLES, ABOUT_STEPS, ABOUT_PRINCIPLES, landingOffer, openingTab, opensOnLanding, statusLine, type FileAction } from "./fileMenu.js";
 import type { BundledAirport } from "./southlake.js";
 import { useEngine } from "./useEngine.js";
 import { ReasonsContext } from "./reasons.js";
@@ -167,7 +168,7 @@ export function App() {
     if (results) seed(results);
     load(bundledAppState(id), openingTab("demo"));
   };
-  // The Data menu (UI-004): every way to start, open or save a model, and the Input data, Settings and Audit pages.
+  // The Data menu (UI-004) and Pack's downloads (UI-NAV-001): every way to start, open or save a model, export or share it.
   const fileAction = (a: FileAction) => {
     if (a.kind === "go") setTab(a.tab);
     else if (a.kind === "new") load(emptyState(), openingTab("new"));
@@ -274,6 +275,7 @@ export function App() {
   const isolatePanel = isolateHere ? <IsolatePanel sections={isolateParts} draft={isolate} setDraft={setIsolate} version={pick.version} status={{ running: !!isoMix && (isoRun.key !== isoKey || isoRun.running), error: isoMix && isoRun.key === isoKey ? isoRun.error : null }} /> : null;
   const ctx: StoryContext = {
     results, pick, runMixes, versioned, yearEndMonth, sourceNote, cpi: result?.results[CPI_NODE],
+    nzRegulation: nzRegulationOn(state.settings),
     onExplore: (s) => { setSpecs((x) => ({ ...x, [s.node]: s })); open(`ds:${s.node}`); },
     onSave: (s) => { if (readOnly) { setNotice(READ_ONLY); return; } apply({ kind: "saveChart", chart: s }); setNotice(`Added "${s.title}" to Key charts.`); },
     onSaveView: (v) => { if (readOnly) { setNotice(READ_ONLY); return; } apply({ kind: "saveChart", chart: v }); setNotice(`Added "${v.title}" (${v.baseline ? `${v.version} against ${v.baseline}` : v.version}) to Key charts.`); },
@@ -338,37 +340,41 @@ export function App() {
 
   return (
     <div className={presenting ? "app presenting" : "app"} style={presenting ? brandVars(state.branding) : undefined}>
-      {/* One bar on top (UI-HEAD-001): name, Data menu, every section, Undo. The model's name and status sit at the bottom. */}
+      {/* One bar on top (UI-HEAD-001): name, Data menu, the six screens. The model's name and status sit at the bottom. */}
       <header className="topbar">
         {presenting
           ? <button className="brand brand-airport" title="Overview" onClick={() => open(openingTab("open"))}>{state.branding?.logo && <img src={state.branding.logo} alt="" />}{presentedName(state.branding, state.name)}</button>
           : <button className="brand" title="Home" onClick={() => setTab("start")}>aeroprice</button>}
-        {show.dataMenu && showsDataMenu(tab === "start" || tab === "about" || !loaded) && <DataMenu loaded={loaded} readOnly={!!readOnly} active={tab === "data" || tab === "versions" || tab === "settings" || tab === "audit"} onAction={fileAction} />}
+        {show.dataMenu && showsDataMenu(tab === "start" || tab === "about" || !loaded) && <DataMenu loaded={loaded} readOnly={!!readOnly} active={tab === "audit"} onAction={fileAction} />}
         {loaded && <nav className="tabs" aria-label="Sections" ref={tabsRef}>
-          {/* Overview is the first tab (UI-OVER-001): one screen of headline figures. */}
-          <TabButton tab="overview" cur={tab} set={open}>Overview</TabButton>
-          {/* The story tabs in chain order (UI-NAV-001): the inputs under one drop-down, Pricing, the outputs under another, Options. */}
-          {TOPICS.map((t) => {
-            const g = groupOf(t.id);
-            if (!g) return <button key={t.id} className={currentTopic === t.id ? "tab active" : "tab"} onClick={() => openTopic(t.id)}>{t.name}</button>;
-            if (g.topics[0] !== t.id) return null;
-            const here = g.topics.find((id) => id === currentTopic);
-            return (
-              <Menu key={g.id} className="tab-group" fixed active={!!here} title={g.name} label={here ? <>{g.name}: <b>{topic(here).name}</b></> : g.name}
-                choices={g.topics.map((id) => ({
+          {/* Six screens (UI-NAV-001): Overview and What-if are one page each, the other four drop-downs. */}
+          {SCREENS.map((g) => {
+            if (g.id === "overview" || g.id === "whatif") return <TabButton key={g.id} tab={g.id} cur={tab} set={open}>{g.name}</TabButton>;
+            const choices: MenuChoice[] = g.items.flatMap((item): MenuChoice[] => {
+              if (item.kind === "topic") {
+                const id = item.id;
+                return [{
                   key: id, label: topic(id).name, on: currentTopic === id, pick: () => openTopic(id),
+                  ...(item.diagnostics ? { group: "diagnostics", heading: "Diagnostics" } : {}),
                   // On a chart page, the right third sends the tab to its Compare panel (UI-NAV-003).
                   side: onPage && hasPage(id) ? { label: "⇥", title: `Show ${topic(id).name} in the Compare panel`, pick: () => setOtherTab({ topic: id, chartId: null, version: null }) } : undefined,
-                }))} />
-            );
+                }];
+              }
+              if (item.kind === "page") {
+                // Presentation mode (UI-PRES-001) hides Input data and Settings with the Data menu, and Other airports.
+                if (!pageAllowed(item.page, !!readOnly) || (!show.dataMenu && (item.page === "data" || item.page === "settings")) || (presenting && item.page === "airports")) return [];
+                const label = item.page === "keycharts" ? `${item.label} (${state.charts.filter((c) => !isSection(c)).length})` : item.label;
+                return [{ key: item.page, label, on: tab === item.page, pick: () => open(item.page as Tab) }];
+              }
+              if (!show.dataMenu) return [];
+              return packDownloads(!!readOnly).map((d) => ({ key: d.label, label: d.label, group: "downloads", disabled: d.disabled ?? false, pick: () => fileAction(d.action) }));
+            });
+            const here = choices.find((c) => c.on);
+            return <Menu key={g.id} className="tab-group" fixed active={!!here} title={g.name} label={here ? <>{g.name}: <b>{here.label}</b></> : g.name} choices={choices} />;
           })}
-          <TabButton tab="keycharts" cur={tab} set={open}>Key charts ({state.charts.filter((c) => !isSection(c)).length})</TabButton>
-          <TabButton tab="whatif" cur={tab} set={open}>What-if</TabButton>
-          {!presenting && <TabButton tab="airports" cur={tab} set={open}>Other airports</TabButton>}
         </nav>}
         {!loaded && <span className="spacer" />}
-        {/* How it works sits at the right of the bar (UI-HEAD-001); Present is reached from Settings, and there is no Undo button. */}
-        {loaded && <button className={tab === "flow" ? "tab flow-tab active" : "tab flow-tab"} onClick={() => open("flow")}>How it works</button>}
+        {/* How it works is under Results (UI-NAV-001); Present is reached from Settings, and there is no Undo button. */}
         {presenting && <button className="undo" title="Exit presentation (Esc)" onClick={() => present(false)}>Exit</button>}
         {/* Engine warnings sit in a "!" flag at the far right, each closable (UI-WARN-001), not in banners. */}
         {loaded && show.warnings && result && <WarningsFlag list={warningList(result.report.warnings, nodeTitle)} closed={closedWarnings} setClosed={setClosedWarnings} />}
@@ -412,6 +418,18 @@ export function App() {
         )}
         {tab === "airports" && <ReferenceAirportsPage results={results} pick={pick} bar={bar} />}
         {tab === "whatif" && <WhatIf model={model} raw={raw} pick={pick} bar={bar} results={results} runMixes={runMixes} draft={sandbox} setDraft={setSandbox} />}
+        {/* The one place for capex what-ifs (UI-SANDBOX-006): each project's effect, moving or dropping capex, a new project. */}
+        {tab === "whatif" && (
+          <section className="panel whatif-capex">
+            <h2>Capex what-ifs</h2>
+            {WHATIF_CAPEX_TOOLS.map((t) => (
+              <details key={t.short} className="settings-fold">
+                <summary>{t.short}: {t.question}</summary>
+                <StepChartView chart={t.chart} ctx={ctx} title={t.short} />
+              </details>
+            ))}
+          </section>
+        )}
         {tab === "versions" && (
           <VersionsPage
             raw={raw}
@@ -473,7 +491,7 @@ function stepLabel(s: StoryStep) {
   return <>{s.short}</>;
 }
 
-/** The Data menu on the top bar (UI-004): the file choices, then the Input data, Settings and Audit pages. */
+/** The Data menu on the top bar (UI-004): the file choices, then the Audit page. */
 function DataMenu(props: { loaded: boolean; readOnly: boolean; active: boolean; onAction: (a: FileAction) => void }) {
   const items = dataMenuItems(props.loaded, props.readOnly);
   return <Menu label="Data" active={props.active} choices={items.map((item) => ({ key: item.label, label: item.label, group: item.group, disabled: item.disabled ?? false, pick: () => props.onAction(item.action) }))} />;
@@ -782,49 +800,67 @@ function SettingsTab(props: { state: AppState; apply: (e: Edit) => void }) {
     </label>
   );
   const usesDays = s.cashFlowTiming === "days" || String(s.cashFlowTimingEarlier ?? "").includes("days");
+  // Advanced and NZ regulation folds remember being open in this browser (UI-SET-002).
+  const store = typeof window !== "undefined" ? window.localStorage : undefined;
+  const [folds, setFolds] = useState<SettingsFold[]>(() => readFolds(store));
+  const fold = (id: SettingsFold, title: string, body: React.ReactNode) => (
+    <details className="settings-fold" open={folds.includes(id)} onToggle={(e) => {
+      const open = (e.currentTarget as HTMLDetailsElement).open;
+      const next = open ? [...folds, id] : folds.filter((f) => f !== id);
+      if (open !== folds.includes(id)) { setFolds(next); writeFolds(store, next); }
+    }}>
+      <summary>{title}</summary>
+      {body}
+    </details>
+  );
   return (
     <section className="panel settings">
       <h2>Settings</h2>
+      {/* The basics (UI-SET-001). */}
       {num("yearEndMonth", "Financial year ends in month (1 to 12)", 1, 12)}
       {num("firstFY", "First financial year", 1990, 2100)}
       {num("lastFY", "Last financial year", 1990, 2100)}
-      <label>
+      <label id={settingFieldId("pricingPeriods")}>
         Pricing periods (e.g. PSE4: FY2028-FY2032; PSE5: FY2033-FY2037)
         <input type="text" defaultValue={String(s.pricingPeriods ?? "")} onBlur={(e) => props.apply({ kind: "setSetting", key: "pricingPeriods", value: e.target.value })} />
       </label>
-      {pick("cashFlowTiming", "Cash flows arrive", [["mid-year", "Mid-year"], ["end-year", "End of year"], ["days", "Days before year end (disclosure template)"]])}
-      {earlier("cashFlowTiming", "mid-year to FY2032")}
-      {usesDays && num("revenueDaysBeforeYearEnd", "Revenue arrives this many days before year end", 0, 364)}
-      {usesDays && earlier("revenueDaysBeforeYearEnd", "120 to FY2032")}
-      {usesDays && num("expenditureDaysBeforeYearEnd", "Expenditure is paid this many days before year end", 0, 364)}
-      {usesDays && earlier("expenditureDaysBeforeYearEnd", "182 to FY2032")}
       {pick("priceEscalation", "Prices move each year by", [["CPI", "CPI"], ["Flat", "Flat (no change)"]])}
-      {pick("firstYearDepreciation", "Capex starts depreciating", [["next-year", "The year after commissioning"], ["half-year", "Half a year in the commissioning year"], ["full-year", "A full year in the commissioning year"]])}
-      {earlier("firstYearDepreciation", "full-year to FY2027")}
-      {pick("assetGrowthBasis", "Asset growth charges follow", [["opening", "Opening gross asset value"], ["closing", "Closing gross asset value"]])}
-      {earlier("assetGrowthBasis", "closing to FY2026")}
       {/* Escalators (CALC-ESC-003, CALC-ESC-004, CALC-EXT-001): Flat, 2%, CPI, Passengers, "Passengers: International", an escalators-file name, or parts joined by " x ". */}
       {text("opexEscalator", "Opex pools without their own method grow with (blank: Passengers x CPI)", "An escalator: Flat, 2%, CPI, Passengers, Movements, \"Passengers: International\", a name from the escalators file, or parts joined by x")}
       {text("extendTraffic", "Traffic past its last year grows with (blank: not extended; e.g. 2% or CPI)", "Extends each priced version's traffic to the last financial year; cannot be a traffic measure")}
       {text("extendOtherRevenue", "Other revenue past its last year grows with (blank: not extended; e.g. Passengers x CPI)", "Extends each priced version's other revenue to the last financial year")}
       {text("revaluationEscalator", "Revaluation, where no Revaluation rate is given, follows (blank: CPI)", "An escalator such as 3% or a construction cost index from the escalators file; not a traffic measure")}
-      {num("washupThreshold", "Wash-up: smallest project washed up ($000)", 0, 1e9)}
-      {num("washupMinimumMove", "Wash-up: smallest move in commissioning (years)", 1, 50)}
-      <label title="For replicating an earlier model's past figures. Forecast volumes should stay whole.">
-        Part passengers, movements or MCTOW allowed up to (e.g. FY2026, or All years; blank: none)
-        <input type="text" defaultValue={String(s.fractionalVolumesTo ?? "")} onBlur={(e) => props.apply({ kind: "setSetting", key: "fractionalVolumesTo", value: e.target.value.trim() })} />
-      </label>
-      <label>
-        Wash-up: capex groups left out (e.g. Sustaining &amp; Minor Works; separate with ;)
-        <input type="text" defaultValue={String(s.washupExcludedGroups ?? "")} onBlur={(e) => props.apply({ kind: "setSetting", key: "washupExcludedGroups", value: e.target.value })} />
-      </label>
-      {/* Draft wash-up options (CALC-WASH-006, CALC-VWASH-001): see docs/plans/washup-options.md. */}
-      <p className="hint">Wash-ups below drive Index &gt; Wash-ups when the model has no washups input file. A washups file (one row per wash-up) runs several side by side, with a period-total test, a share, caps, a de minimis, one-way capex, envelopes and payment timing (UI-WASHUP-005).</p>
-      {pick("washupCapexBasis", "Wash-up (draft): capex washed up on", [["Timing", "Timing only"], ["Amount", "Amount only"], ["Timing and amount", "Timing and amount"]])}
-      {s.washupCapexBasis && s.washupCapexBasis !== "Timing" && text("washupAmountTrigger", "Wash-up (draft): capex amount trigger (e.g. 10%, 500 for $000, or Full)", "A project's cost change is washed up when it is more than this")}
-      {text("volumeWashupTrigger", "Wash-up (draft): passengers and other volumes, trigger (blank: off; Full; 5%; or 50000 units)", "Each year and charge, the version's volumes against its compared-with version's")}
-      {s.volumeWashupTrigger ? pick("volumeWashupShare", "Wash-up (draft): volumes washed up", [["Whole difference", "The whole difference"], ["Beyond trigger", "Only the part beyond the trigger"]]) : null}
-      {s.volumeWashupTrigger ? pick("volumeWashupDirection", "Wash-up (draft): volume direction", [["Both", "Higher or lower"], ["Higher only", "Higher only"], ["Lower only", "Lower only"]]) : null}
+      {/* Switches that only exist to match an older model (UI-SET-002). */}
+      {fold("advanced", "Advanced: to match an older model", <>
+        <p className="hint">Timing and treatments an older model used. Leave them as they are unless you are reproducing its figures.</p>
+        {pick("cashFlowTiming", "Cash flows arrive", [["mid-year", "Mid-year"], ["end-year", "End of year"], ["days", "Days before year end (disclosure template)"]])}
+        {earlier("cashFlowTiming", "mid-year to FY2032")}
+        {usesDays && num("revenueDaysBeforeYearEnd", "Revenue arrives this many days before year end", 0, 364)}
+        {usesDays && earlier("revenueDaysBeforeYearEnd", "120 to FY2032")}
+        {usesDays && num("expenditureDaysBeforeYearEnd", "Expenditure is paid this many days before year end", 0, 364)}
+        {usesDays && earlier("expenditureDaysBeforeYearEnd", "182 to FY2032")}
+        {pick("firstYearDepreciation", "Capex starts depreciating", [["next-year", "The year after commissioning"], ["half-year", "Half a year in the commissioning year"], ["full-year", "A full year in the commissioning year"]])}
+        {earlier("firstYearDepreciation", "full-year to FY2027")}
+        {pick("assetGrowthBasis", "Asset growth charges follow", [["opening", "Opening gross asset value"], ["closing", "Closing gross asset value"]])}
+        {earlier("assetGrowthBasis", "closing to FY2026")}
+        <label id={settingFieldId("fractionalVolumesTo")} title="For replicating an earlier model's past figures. Forecast volumes should stay whole.">
+          Part passengers, movements or MCTOW allowed up to (e.g. FY2026, or All years; blank: none)
+          <input type="text" defaultValue={String(s.fractionalVolumesTo ?? "")} onBlur={(e) => props.apply({ kind: "setSetting", key: "fractionalVolumesTo", value: e.target.value.trim() })} />
+        </label>
+      </>)}
+      {/* New Zealand items (UI-SET-003); the ComCom check itself stays under Results. */}
+      {fold("nz", "NZ regulation", <>
+        <p className="hint">The Commerce Commission's disclosure schedules (Prices, Disclosure), its WACC columns and the Reserve Bank's risk-free rate (WACC). On for New Zealand airports; the ComCom check under Results shows either way.</p>
+        <label id={settingFieldId(NZ_REGULATION)}>
+          NZ regulation items
+          <select value={nzRegulationOn(s) ? "on" : "off"} onChange={(e) => props.apply({ kind: "setSetting", key: NZ_REGULATION, value: e.target.value === "on" ? "" : "off" })}>
+            <option value="on">Shown (New Zealand airport)</option>
+            <option value="off">Hidden</option>
+          </select>
+        </label>
+      </>)}
+      {/* Wash-ups are rows of the washups input file (CALC-WASHUPS-007, UI-WASHUP-005): no settings here. */}
+      <p className="hint">Wash-ups are set as rows of the washups input file (Inputs, Input data), one row each; the Wash-ups tab under Results charts them.</p>
     </section>
   );
 }

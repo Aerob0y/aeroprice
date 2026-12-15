@@ -67,9 +67,9 @@ describe("Escalator rates and indices (covers UI-INDEX-004)", () => {
 
 describe("Revaluation, Depreciation, Useful lives and Remaining lives (covers UI-INDEX-005)", () => {
   it("adds four Index tabs on the chart page, each with two steps and charts by asset class, pool and source", async () => {
-    const { TAB_GROUPS, topic } = await import("../src/app/story.js");
+    const { screenTopics, topic } = await import("../src/app/story.js");
     const { PAGES } = await import("../src/app/chartPage.js");
-    expect(TAB_GROUPS.find((g) => g.id === "index")!.topics.slice(3, 8)).toEqual(["revaluation", "depreciation", "disposals", "usefulLives", "remainingLives"]);
+    expect(screenTopics("inputs", true).slice(1)).toEqual(["revaluation", "depreciation", "disposals", "usefulLives", "remainingLives"]);
     expect(topic("revaluation").datasets).toEqual(["asset_lives"]);
     for (const id of ["revaluation", "depreciation", "usefulLives", "remainingLives"] as const) {
       expect(topic(id).steps.length).toBe(2);
@@ -109,9 +109,9 @@ describe("Revaluation, Depreciation, Useful lives and Remaining lives (covers UI
 
 describe("Disposals (covers UI-INDEX-006)", () => {
   it("adds a Disposals tab after Depreciation with two steps and charts by asset class, pool and source", async () => {
-    const { TAB_GROUPS, topic } = await import("../src/app/story.js");
+    const { screenTopics, topic } = await import("../src/app/story.js");
     const { PAGES } = await import("../src/app/chartPage.js");
-    const index = TAB_GROUPS.find((g) => g.id === "index")!.topics;
+    const index = screenTopics("inputs", true);
     expect(index.indexOf("disposals")).toBe(index.indexOf("depreciation") + 1);
     expect(topic("disposals").steps.map((s) => s.short)).toEqual(["Disposals by class", "Gain or loss on sale"]);
     const extra = PAGES.disposals!.extra!;
@@ -142,7 +142,7 @@ describe("Disposals (covers UI-INDEX-006)", () => {
 });
 
 describe("Escalator settings (covers UI-ESC-001)", () => {
-  it("offers each escalator setting as a text box in the Data menu's Settings, saying what blank means", () => {
+  it("offers each escalator setting as a text box on the Settings page, saying what blank means", () => {
     const app = readFileSync(new URL("../src/app/App.tsx", import.meta.url), "utf8");
     for (const key of ["opexEscalator", "extendTraffic", "extendOtherRevenue", "revaluationEscalator"]) expect(app).toMatch(new RegExp(`text\\("${key}", "[^"]*\\(blank: `));
   });

@@ -1,9 +1,8 @@
 /**
  * The Wash-ups tab's charts (UI-WASHUP-001 to 003) for one version: what each wash-up carries to the next pricing
  * period, what it washes up each year, when it is paid and the price change the payments make. From the `washups` and
- * `washup_payments` nodes when the model has a washups file; else from the settings-driven `washup` (capex timing and
- * amount, "Together") and `volume_washup` nodes, each paid as one amount at the start of the next period.
- * Pure, so the figures can be tested.
+ * `washup_payments` nodes, from the model's washups file (the one wash-up route, CALC-WASHUPS-007). Pure, so the
+ * figures can be tested.
  */
 import Decimal from "decimal.js";
 import type { ChartData } from "../contracts/chart.js";
@@ -12,10 +11,6 @@ import { naturalSort } from "./aggregate.js";
 
 const text = (v: unknown) => (v === null || v === undefined ? "" : String(v).trim());
 const num = (v: unknown) => new Decimal(text(v) || "0");
-
-/** The wash-up names used without a washups file. */
-export const SETTINGS_CAPEX = "Capex (Settings)";
-export const SETTINGS_VOLUMES = "Volumes (Settings)";
 
 /** One washed-up year and charge of one wash-up, whatever node it came from. */
 export interface WashupLine {
@@ -40,7 +35,7 @@ export interface WashupPayment {
   priceChange: Decimal | null;
 }
 
-/** The version's wash-up lines (UI-WASHUP-001): the washups file's, else the settings' ones. */
+/** The version's wash-up lines (UI-WASHUP-001), from the washups file; none without it. */
 export function washupLines(results: Readonly<Record<string, Table>>, version: string): WashupLine[] {
   const line = (washup: string, r: Table["rows"][number], washed: unknown): WashupLine => ({
     washup,
@@ -53,29 +48,14 @@ export function washupLines(results: Readonly<Record<string, Table>>, version: s
     carried: num(r["Carried to next period"]),
     due: text(r["Due from"]),
   });
-  const file = results.washups;
-  if (file) return file.rows.filter((r) => text(r.Version) === version).map((r) => line(text(r["Wash-up"]), r, r["Washed up"]));
-  const out: WashupLine[] = [];
-  for (const r of results.washup?.rows ?? []) if (text(r.Version) === version && text(r.Attribution) === "Together") out.push(line(SETTINGS_CAPEX, r, r.Difference));
-  for (const r of results.volume_washup?.rows ?? []) if (text(r.Version) === version) out.push(line(SETTINGS_VOLUMES, r, r.Difference));
-  return out;
+  return (results.washups?.rows ?? []).filter((r) => text(r.Version) === version).map((r) => line(text(r["Wash-up"]), r, r["Washed up"]));
 }
 
-/** The version's payments (UI-WASHUP-002): `washup_payments`, else each period's carried total paid at its due year. */
+/** The version's payments (UI-WASHUP-002), from `washup_payments`; none without a washups file. */
 export function washupPaymentsOf(results: Readonly<Record<string, Table>>, version: string): WashupPayment[] {
-  const paid = results.washup_payments;
-  if (paid) {
-    return paid.rows
-      .filter((r) => text(r.Version) === version)
-      .map((r) => ({ washup: text(r["Wash-up"]), version, charge: text(r.Charge), fy: text(r.FY), payment: num(r.Payment), priceChange: text(r["Price change"]) === "" ? null : num(r["Price change"]) }));
-  }
-  const sums = new Map<string, WashupPayment>();
-  for (const l of washupLines(results, version)) {
-    const k = JSON.stringify([l.washup, l.charge, l.due]);
-    const s = sums.get(k);
-    sums.set(k, { washup: l.washup, version, charge: l.charge, fy: l.due, payment: (s?.payment ?? new Decimal(0)).plus(l.carried), priceChange: null });
-  }
-  return [...sums.values()];
+  return (results.washup_payments?.rows ?? [])
+    .filter((r) => text(r.Version) === version)
+    .map((r) => ({ washup: text(r["Wash-up"]), version, charge: text(r.Charge), fy: text(r.FY), payment: num(r.Payment), priceChange: text(r["Price change"]) === "" ? null : num(r["Price change"]) }));
 }
 
 /** A wash-up by category chart: one series per wash-up, summed into each category; null when every value is zero. */

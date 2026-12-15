@@ -26,6 +26,8 @@ export interface StoryContext {
   runMixes?: RunMixes | undefined;
   versioned: string[];
   yearEndMonth?: number | undefined;
+  /** NZ regulation items shown (UI-SET-003); on when not given. */
+  nzRegulation?: boolean | undefined;
   sourceNote: string;
   cpi?: Table | null | undefined;
   /** Open the free chart builder on this chart (Explore). */
@@ -80,7 +82,7 @@ export function StepChartView({ chart, ctx, title }: { chart: StepChart; ctx: St
 
 function StepChartInner({ chart, ctx, title }: { chart: StepChart; ctx: StoryContext; title: string }) {
   if (chart.kind === "preset") return <PresetChart key={chart.preset} preset={chart.preset} ctx={ctx} title={title} />;
-  return <StoryView key={chart.name} name={chart.name} results={ctx.results} pick={ctx.pick} runMixes={ctx.runMixes} versioned={ctx.versioned} onSaveWhatIf={ctx.onSaveWhatIf} onUseWacc={ctx.onUseWacc} yearEndMonth={ctx.yearEndMonth} go={ctx.go} waccScenarios={ctx.waccScenarios} />;
+  return <StoryView key={chart.name} name={chart.name} results={ctx.results} pick={ctx.pick} runMixes={ctx.runMixes} versioned={ctx.versioned} onSaveWhatIf={ctx.onSaveWhatIf} onUseWacc={ctx.onUseWacc} yearEndMonth={ctx.yearEndMonth} go={ctx.go} waccScenarios={ctx.waccScenarios} nzRegulation={ctx.nzRegulation} />;
 }
 
 /** The one-line answer under a step's question (UI-STORY-012), when the results give one. */

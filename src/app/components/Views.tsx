@@ -370,13 +370,10 @@ export function useMixRuns(runMixes: RunMixes | undefined, channel: string, mixe
 const signedDollars = (v: number) => `${v > 0 ? "+" : v < 0 ? "-" : ""}$${Math.abs(v).toFixed(Math.abs(v) < 0.01 && v !== 0 ? 4 : 2)}`;
 
 /**
- * C05 drawing: a waterfall. The first and last bars (series "Price") are totals from zero in a dark colour; each step
- * floats on an invisible base from the level before it to the level after it, rises and falls in their own colours,
- * with signed labels and no legend.
+ * A waterfall drawing with its own label formats (GRA-WATERFALL-001). The first and last bars (series "Price") are
+ * totals from zero in a dark colour; each step floats on an invisible base from the level before it to the level
+ * after it, rises and falls in their own colours, with signed labels and no legend.
  */
-export const bridgeDecorate: Decorate = (option, data) => waterfallDecorate(dollars, signedDollars)(option, data);
-
-/** A waterfall drawing with its own label formats (the C05 price bridge in $, the requirement bridge in $m). */
 export const waterfallDecorate = (total: (v: number) => string, step: (v: number) => string): Decorate => (option, data) => {
   const valueOf = (name: string, i: number) => {
     const v = data.series.find((s) => s.name === name)?.values[i];
@@ -1109,11 +1106,11 @@ const WASHED = "Value at next reset (wash-up)";
 
 /**
  * C14: which projects' capex changed between this version and the baseline (plain difference of input:capex), or
- * each moved project's wash-up carried to the next reset (washup node), sorted low to high with a total bar.
+ * each project's capex wash-up carried to the next reset (the washups file's first capex wash-up), sorted low to high with a total bar.
  */
 function CapexMoved({ results, pick }: { results: Results; pick: VersionPick }) {
   const capex = results["input:capex"];
-  const washup = results.washup;
+  const washup = results.washups;
   const [measure, setMeasure] = useState(PLAIN);
   const [byYear, setByYear] = useState(true);
   const [threshold, setThreshold] = useState(MOVED_THRESHOLD);
@@ -1127,10 +1124,10 @@ function CapexMoved({ results, pick }: { results: Results; pick: VersionPick }) 
   const small = (data as { small?: number } | null)?.small ?? 0;
   const what = plain
     ? pick.baseline ? `${pick.version} less ${pick.baseline}` : ""
-    : washed ? `${pick.version} washed up against ${washed.base ?? "its base"} · carried to ${washed.dueFrom.join(", ")}` : "";
+    : washed ? `${washed.washup}: ${pick.version} washed up against ${washed.base ?? "its base"} · carried to ${washed.dueFrom.join(", ")}` : "";
   const hint = plain
     ? pick.baseline ? null : "Choose a baseline at the top to see which projects changed."
-    : washup ? (washed ? null : `${pick.version} has no wash-up: it is not a priced version with a comparison base.`) : "No wash-up results (the model needs a versions dataset with parents).";
+    : washup ? (washed ? null : `${pick.version} has no capex wash-up: it is not a priced version with a comparison base, or no project qualifies.`) : "No wash-up results (the model needs a washups file and a versions dataset with parents).";
   return (
     <ViewCard
       title="Capex moved between versions"
@@ -1920,12 +1917,10 @@ function PricingPeriods({ results, pick }: { results: Results; pick: VersionPick
 
 /** A story step's ready-made view, by name (UI-STORY-001). */
 /** What the wash-up charts are drawn from (UI-WASHUP-001). */
-const WASHUP_NOTE = (results: Readonly<Record<string, Table>>) =>
-  results.washups
-    ? "Each wash-up in the washups input file, this version against the version it is compared with (what was priced), carried to the start of the next period. Positive is a refund to airlines."
-    : "No washups input file, so this shows the wash-ups in Data > Settings: the capex wash-up (commissioning timing, and amount if set) and the volume wash-up when its trigger is set. A washups file lists wash-ups side by side with more options.";
+const WASHUP_NOTE = (_results: Readonly<Record<string, Table>>) =>
+  "Each wash-up in the washups input file, this version against the version it is compared with (what was priced), carried to the start of the next period. Positive is a refund to airlines. Without a washups file there is nothing to draw.";
 
-export function StoryView({ name, results, pick, runMixes, versioned = [], onSaveWhatIf, onUseWacc, yearEndMonth, go, waccScenarios }: { name: ViewName; results: Results; pick: VersionPick; runMixes?: RunMixes | undefined; versioned?: string[]; onSaveWhatIf?: SaveWhatIf | undefined; onUseWacc?: UseWacc | undefined; yearEndMonth?: number | undefined; go?: ((tab: string) => void) | undefined; waccScenarios?: readonly (readonly string[])[] | undefined }) {
+export function StoryView({ name, results, pick, runMixes, versioned = [], onSaveWhatIf, onUseWacc, yearEndMonth, go, waccScenarios, nzRegulation = true }: { name: ViewName; results: Results; pick: VersionPick; runMixes?: RunMixes | undefined; versioned?: string[]; onSaveWhatIf?: SaveWhatIf | undefined; onUseWacc?: UseWacc | undefined; yearEndMonth?: number | undefined; go?: ((tab: string) => void) | undefined; waccScenarios?: readonly (readonly string[])[] | undefined; nzRegulation?: boolean | undefined }) {
   const p = { results, pick };
   switch (name) {
     case "trafficChange": return <TrafficChange {...p} />;
@@ -1963,8 +1958,9 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     case "capexEffect": return <CapexEffect {...p} runMixes={runMixes} versioned={versioned} />;
     case "capexWhatIf": return <CapexWhatIf {...p} runMixes={runMixes} versioned={versioned} onSaveWhatIf={onSaveWhatIf} />;
     case "comcomChecks": return <ComcomChecks {...p} go={go} />;
-    case "disclosure": return <Disclosure {...p} />;
-    case "waccCalculator": return <WaccCalculator {...p} onUseWacc={onUseWacc} yearEndMonth={yearEndMonth} scenarios={waccScenarios} />;
+    // NZ regulation off (UI-SET-003): no disclosure schedules, and the WACC calculator without the Commission's columns or B2 rates.
+    case "disclosure": return nzRegulation ? <Disclosure {...p} /> : <p className="hint">The Commerce Commission's disclosure schedules are for New Zealand airports. Turn NZ regulation on in Settings to show them.</p>;
+    case "waccCalculator": return <WaccCalculator {...p} onUseWacc={onUseWacc} yearEndMonth={yearEndMonth} scenarios={waccScenarios} nz={nzRegulation} />;
     case "waccByYear": return <ViewCard title={`WACC by year, ${pick.version}`} type="line" unit="rate" data={waccByYearData(results["input:parameters"], results.average_price, pick.version)} note="Each year's own WACC, else the version's WACC for all years. Work one out on WACC scenarios." />;
     case "periodRevenue": return <ViewCard title={`Revenue requirement by pricing period, ${pick.version}`} type="bar" x="Period" data={periodRevenueData(results.building_blocks, results.average_price, pricedEndPoints(results.prices), pick.version)} note="The revenue requirement of the priced end points, summed over each period's years." />;
     case "escalatorRates": return <ViewCard title={`Escalator rates, ${pick.version}`} type="line" unit="rate" fold={false} data={escalatorRateData(results.escalator_rates, pick.version)} note="Each escalator's growth each year: CPI, each traffic measure, and any from the escalators file or named in Settings. A gap is a year it cannot be worked out, e.g. past the traffic forecast." />;

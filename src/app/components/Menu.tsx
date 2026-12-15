@@ -4,13 +4,15 @@
  * choice, a click outside it, or Escape. A menu inside a sideways-scrolling bar sets `fixed`, so its list is placed
  * against the screen under the button rather than clipped by the bar.
  */
-import { useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 export interface MenuChoice {
   key: string;
   label: ReactNode;
   /** Choices in the same group sit together; a rule separates groups. */
   group?: string;
+  /** A small heading over the first choice of its group (e.g. "Diagnostics", UI-NAV-004). */
+  heading?: string;
   disabled?: boolean;
   /** The choice now showing, marked in the list. */
   on?: boolean;
@@ -42,13 +44,19 @@ export function Menu(props: { label: ReactNode; choices: MenuChoice[]; title?: s
       {shown && <div className="menu-back" onClick={() => setShown(false)} />}
       {shown && (
         <div className="menu-list" role="menu" style={props.fixed ? place : undefined}>
-          {choices.map((c, i) => (
-            <div key={c.key} className={c.side ? "menu-split" : undefined}>
-              {i > 0 && choices[i - 1]!.group !== c.group && <hr />}
-              <button role="menuitem" className={c.on ? "on" : undefined} aria-current={c.on || undefined} disabled={c.disabled} onClick={() => { setShown(false); c.pick(); }}>{c.label}</button>
-              {c.side && <button role="menuitem" className="menu-side" title={c.side.title} aria-label={c.side.title} onClick={() => { setShown(false); c.side!.pick(); }}>{c.side.label}</button>}
-            </div>
-          ))}
+          {choices.map((c, i) => {
+            const starts = i > 0 && choices[i - 1]!.group !== c.group;
+            return (
+              <Fragment key={c.key}>
+                {starts && <hr />}
+                {c.heading && (i === 0 || starts) && <div className="menu-heading" role="presentation">{c.heading}</div>}
+                <div className={c.side ? "menu-split" : undefined}>
+                  <button role="menuitem" className={c.on ? "on" : undefined} aria-current={c.on || undefined} disabled={c.disabled} onClick={() => { setShown(false); c.pick(); }}>{c.label}</button>
+                  {c.side && <button role="menuitem" className="menu-side" title={c.side.title} aria-label={c.side.title} onClick={() => { setShown(false); c.side!.pick(); }}>{c.side.label}</button>}
+                </div>
+              </Fragment>
+            );
+          })}
         </div>
       )}
     </div>

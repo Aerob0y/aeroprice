@@ -83,3 +83,13 @@ These are the permutations that change the answer most. My suggested starting po
 1. Agree the framing for questions 1 to 3 (these decide the settings).
 2. Add one-way capex, a period-total trigger and a sharing factor.
 3. Add the Options story step and chart; then the wash-up as a carried balance into the next period's prices.
+
+## Update 2026-12-15: one wash-up route (#176)
+
+The `washups` file is now the only way to set a wash-up. The Settings boxes and the draft volume wash-up settings are
+gone, with the `washup` and `volume_washup` results. A model saved with those settings opens with a washups file whose
+rows do the same (CALC-WASHUPS-007): a capex row with the same threshold, minimum move, left-out groups, basis and
+amount trigger, and a Volumes row when the volume trigger was set. Each project's amount is unchanged; the old
+"Together" line (every project moved at once) is now the sum of each project's own wash-up. Southlake Regional and Port
+Calder carry a one-row washups file for the capex timing wash-up they had in Settings. Carrying wash-ups into the next
+year's prices is step 4 of docs/plans/simplify-and-framework.md.

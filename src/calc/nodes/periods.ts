@@ -23,7 +23,11 @@
  */
 import type { CalcNode } from "../../contracts/node.js";
 import type { Table } from "../../contracts/table.js";
+import type { SettingValue } from "../../contracts/state.js";
 import { Decimal } from "../decimal.js";
+import { inputNodeId } from "./inputs.js";
+import { parameterLookup } from "../parameters.js";
+import { VERSION_PERIODS_SETTING } from "../versions.js";
 import { intSetting, parseEarlier, settingAt, stringSetting } from "../settings.js";
 import { dayNumber, fyLabel, lastDayOfMonth } from "../time.js";
 
@@ -136,39 +140,73 @@ export function periodClock(settings: Parameters<typeof intSetting>[0]): (p: Pri
   return (p, fy) => timesFor(timingAt(settings, p.first), yem, p.first, fy);
 }
 
+export { VERSION_PERIODS_SETTING };
+
+/** The pricingPeriods text each version is priced on: its own, else the model's. */
+export function versionPeriodsText(settings: Readonly<Record<string, SettingValue>>): (version: string) => string {
+  const model = stringSetting(settings, "pricingPeriods");
+  const raw = settings[VERSION_PERIODS_SETTING];
+  const own: Record<string, string> = raw === undefined || raw === "" ? {} : (JSON.parse(String(raw)) as Record<string, string>);
+  return (version) => own[version] ?? model;
+}
+
+/** The periods rows of one version (CALC-PER-006); a table without versions holds every version's. */
+export function periodRows(table: Table, version: string): Table["rows"] {
+  if (!table.columns.some((c) => c.name === "Version")) return table.rows;
+  return table.rows.filter((r) => r.Version === version);
+}
+
+/** A version's pricing periods with their years, in time order (CALC-PER-006). */
+export function periodYears(table: Table, version: string): Array<[string, number[]]> {
+  const out = new Map<string, number[]>();
+  for (const p of periodRows(table, version)) {
+    if (p.Period === null || p.Period === undefined) continue;
+    out.set(String(p.Period), [...(out.get(String(p.Period)) ?? []), Number(String(p.FY).slice(2))]);
+  }
+  return [...out].sort(([, a], [, b]) => a[0]! - b[0]!);
+}
+
 export const periodsNode: CalcNode = {
   id: PERIODS,
-  version: 4,
+  version: 5,
   reads: {
     datasets: [],
     settings: ["firstFY", "lastFY", "pricingPeriods", ...TIMING_SETTINGS],
-    optionalSettings: [...TIMING_EARLIER],
-    nodes: [],
+    optionalSettings: [...TIMING_EARLIER, VERSION_PERIODS_SETTING],
+    nodes: [inputNodeId("parameters")],
   },
-  run({ settings }) {
+  run({ settings, nodes }) {
     const first = intSetting(settings, "firstFY");
     const last = intSetting(settings, "lastFY");
-    const periods = parsePeriods(stringSetting(settings, "pricingPeriods"), first, last);
+    const textOf = versionPeriodsText(settings);
+    // The model's own periods are checked even when every version has its own.
+    parsePeriods(stringSetting(settings, "pricingPeriods"), first, last);
     const clock = periodClock(settings);
     const rows: Table["rows"] = [];
-    for (let fy = first; fy <= last; fy++) {
-      const p = periods.find((q) => fy >= q.first && fy <= q.last);
-      const t = p ? clock(p, fy) : null;
-      rows.push({
-        FY: fyLabel(fy),
-        Period: p ? p.name : null,
-        "Year in period": p ? fy - p.first + 1 : null,
-        "Discount years": t ? t.rev.toString() : null,
-        "Expenditure years": t ? t.exp.toString() : null,
-        "Opening years": t ? t.open.toString() : null,
-        "Closing years": t ? t.close.toString() : null,
-        "Cash-flow timing": p ? timingLabel(timingAt(settings, p.first)) : null,
-      });
+    for (const version of parameterLookup(nodes[inputNodeId("parameters")]!).versions) {
+      const text = textOf(version);
+      const periods = parsePeriods(text, first, last, text === stringSetting(settings, "pricingPeriods") ? "pricingPeriods" : `${version}: pricing periods`);
+      for (let fy = first; fy <= last; fy++) {
+        const p = periods.find((q) => fy >= q.first && fy <= q.last);
+        const t = p ? clock(p, fy) : null;
+        rows.push({
+          Version: version,
+          FY: fyLabel(fy),
+          Period: p ? p.name : null,
+          "Year in period": p ? fy - p.first + 1 : null,
+          "Discount years": t ? t.rev.toString() : null,
+          "Expenditure years": t ? t.exp.toString() : null,
+          "Opening years": t ? t.open.toString() : null,
+          "Closing years": t ? t.close.toString() : null,
+          "Cash-flow timing": p ? timingLabel(timingAt(settings, p.first)) : null,
+        });
+      }
     }
     const time = (name: string) => ({ name, role: "fact" as const, type: "decimal" as const, unit: "years" });
     return {
       name: PERIODS,
       columns: [
+        { name: "Version", role: "dimension", type: "string" },
         { name: "FY", role: "dimension", type: "string" },
         { name: "Period", role: "attribute", type: "string" },
         { name: "Year in period", role: "fact", type: "integer" },

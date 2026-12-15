@@ -20,21 +20,16 @@ describe("Data menu (covers UI-004)", () => {
     expect(showsDataMenu(true)).toBe(false);
     expect(showsDataMenu(false)).toBe(true);
   });
-  it("holds new, open, save, the share files, the demonstration models, templates, then the Input data, Settings and Audit pages, in that order", () => {
+  it("holds new, open, save, opening a share file, the demonstration models, templates, then Audit, in that order", () => {
     const items = dataMenuItems(true);
-    expect(items.map((i) => i.action.kind)).toEqual(["new", "open", "save", "excel", "share", "share", "share", "openShare", ...BUNDLED_AIRPORTS.map(() => "demo"), "templates", "go", "go", "go", "go"]);
-    expect(items.slice(-4).map((i) => [i.label, i.action])).toEqual([
-      ["Input data", { kind: "go", tab: "data" }],
-      ["Pricings and versions", { kind: "go", tab: "versions" }],
-      ["Settings", { kind: "go", tab: "settings" }],
-      ["Audit", { kind: "go", tab: "audit" }],
-    ]);
+    expect(items.map((i) => i.action.kind)).toEqual(["new", "open", "save", "openShare", ...BUNDLED_AIRPORTS.map(() => "demo"), "templates", "go"]);
+    expect(items.slice(-1).map((i) => [i.label, i.action])).toEqual([["Audit", { kind: "go", tab: "audit" }]]);
     expect(items.filter((i) => i.action.kind === "demo").map((i) => i.label)).toEqual(["Demo: Southlake Regional", "Demo: Ridgeway Alpine", "Demo: Port Calder International"]);
     expect(items.every((i) => !i.disabled)).toBe(true);
   });
 
-  it("disables Save, making share files and the pages until a model is loaded", () => {
-    expect(dataMenuItems(false).filter((i) => i.disabled).map((i) => i.action.kind)).toEqual(["save", "excel", "share", "share", "share", "go", "go", "go", "go"]);
+  it("disables Save and Audit until a model is loaded", () => {
+    expect(dataMenuItems(false).filter((i) => i.disabled).map((i) => i.action.kind)).toEqual(["save", "go"]);
   });
 });
 
@@ -86,10 +81,11 @@ describe("one top bar and a status bar at the foot (covers UI-HEAD-001)", () => 
     expect(statusLine(false, 412.4)).toBe("Up to date · 412 ms");
     expect(statusLine(false, 80741)).toBe("Up to date · 80.7 s");
   });
-  it("has How it works at the right and no Present or Undo button on the bar", () => {
+  it("has the six screens, How it works under Results, and no Present or Undo button on the bar", () => {
     const app = readFileSync("src/app/App.tsx", "utf8");
     const bar = app.slice(app.indexOf('<header className="topbar">'), app.indexOf("</header>"));
-    expect(bar.indexOf(">How it works</button>")).toBeGreaterThan(bar.indexOf("</nav>}"));
+    expect(bar).toContain("SCREENS.map((g) =>");
+    expect(bar).not.toContain(">How it works</button>");
     expect(bar).not.toContain(">Present</button>");
     expect(bar).not.toContain(">Undo</button>");
   });

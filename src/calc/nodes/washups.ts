@@ -236,8 +236,8 @@ export function washupsTable(inputs: NodeInputs, pastPrices: boolean): Table {
       { name: "FY", role: "dimension", type: "string" },
       { name: "Charge", role: "dimension", type: "string" },
       { name: "Project", role: "dimension", type: "string" },
-      { name: "Priced", role: "fact", type: "decimal", unit: "volume or $000", aggregation: none },
-      { name: "Outturn", role: "fact", type: "decimal", unit: "volume or $000", aggregation: none },
+      { name: "Priced", role: "fact", type: "decimal", unit: "volume or $ thousands", aggregation: none },
+      { name: "Outturn", role: "fact", type: "decimal", unit: "volume or $ thousands", aggregation: none },
       { name: "Triggered", role: "attribute", type: "string" },
       money("Difference"),
       { name: "Share", role: "fact", type: "decimal", unit: "share", aggregation: none },
@@ -349,7 +349,7 @@ export function washupPayments(washups: Table, volumes: Table, prices: Table): T
 export function makeWashupsNode(pastPrices: boolean, otherRevenue = false, interestRates = false, escalators = false, revaluations = false, disposals = false): CalcNode {
   return {
     id: WASHUPS_NODE,
-    version: 1,
+    version: 2,
     reads: {
       datasets: ["charges", "versions", WASHUPS, ...(revaluations ? [REVALUATIONS] : []), ...(disposals ? [DISPOSALS] : [])],
       settings: ["firstFY", "lastFY", "priceEscalation", "firstYearDepreciation", "yearEndMonth", ...TIMING_SETTINGS],

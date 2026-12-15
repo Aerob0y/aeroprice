@@ -8,7 +8,7 @@ import { DISPOSALS, disposalRules } from "../src/calc/disposals.js";
 import { assetLivesNode } from "../src/calc/nodes/assetLives.js";
 import { ASSET_ROLL, makeAssetRollNode } from "../src/calc/nodes/assetRoll.js";
 import { inputNodeId } from "../src/calc/nodes/inputs.js";
-import { makeWashupNode } from "../src/calc/nodes/washup.js";
+import { makeWashupsNode } from "../src/calc/nodes/washups.js";
 import { modelNodes } from "../src/calc/registry.js";
 import type { Column, Table } from "../src/contracts/table.js";
 import { Engine } from "../src/engine/engine.js";
@@ -144,7 +144,7 @@ describe("sale proceeds and gains (covers CALC-DISP-003)", () => {
   });
 
   it("is read by the asset roll-forward and the wash-up's re-runs when the file is loaded", () => {
-    expect(makeWashupNode(false, false, false, false, false, true).reads.datasets).toContain(DISPOSALS);
+    expect(makeWashupsNode(false, false, false, false, false, true).reads.datasets).toContain(DISPOSALS);
     const state = airportState("ridgeway");
     expect(modelNodes(state.datasets).find((n) => n.id === ASSET_ROLL)!.reads.datasets).toContain(DISPOSALS);
     const e = new Engine(modelNodes(state.datasets));

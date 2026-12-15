@@ -27,7 +27,7 @@ type Field = (typeof FIELDS)[number];
 
 export const confirmationNode: CalcNode = {
   id: CONFIRMATION,
-  version: 4,
+  version: 5,
   reads: { datasets: [], settings: [], nodes: [PRICES, BUILDING_BLOCKS, ASSET_TOTALS, PERIODS, inputNodeId("parameters")] },
   run({ nodes }) {
     const params = parameterLookup(nodes[inputNodeId("parameters")]!);
@@ -66,10 +66,11 @@ export const confirmationNode: CalcNode = {
       const key = JSON.stringify([String(r.Version), String(r.FY), String(r["End point"])]);
       for (const f of ["Opening", "Closing", "Additions", "Disposals"] as const) add(r.Version, r.FY, r["End point"], f, r[f], key);
     }
+    // Each version's own pricing periods (CALC-PER-006).
     const periods = new Map<string, { fy: string; year: Decimal; discountYears: Decimal }[]>();
     for (const p of nodes[PERIODS]!.rows) {
       if (p.Period === null || p.Period === undefined) continue;
-      const name = String(p.Period);
+      const name = JSON.stringify([p.Version ?? null, String(p.Period)]);
       periods.set(name, [...(periods.get(name) ?? []), { fy: String(p.FY), year: new Decimal(String(p["Year in period"])), discountYears: new Decimal(String(p["Discount years"])) }]);
     }
     /** The periods an end point is priced on, each year with its year in period. */
@@ -93,7 +94,7 @@ export const confirmationNode: CalcNode = {
             if (f === undefined) factors.set(k, (f = ONE.dividedBy(growth.pow(t))));
             return f;
           };
-          const global = periods.get(period);
+          const global = periods.get(JSON.stringify([version, period])) ?? periods.get(JSON.stringify([null, period]));
           const at = years.map((y) => {
             // The timing `prices` discounted the year at; else the global period's discount years; else end of year.
             const g = global?.find((x) => x.fy === y.fy);
