@@ -32,7 +32,7 @@ export const PROJECTS = "projects";
 /** The columns a projects file may have. */
 export const PROJECT_COLUMNS = [
   "Project", "Description", "Status", "Class group", "Asset class", "Pool", "Commissioning date", "Life years",
-  "Revaluation index", "Revaluation method", "Opex a year", "Opex pool", "Opex from", "Opex escalator", "Note", "Version",
+  "Revaluation index", "Revaluation method", "Opex a year", "Opex pool", "Opex from", "Opex escalator", "Note", "Version", "Tilt",
 ] as const;
 /** The first opex dimension of the rows `projectOpex` adds; the others hold the project's name. */
 export const PROJECT_OPEX_GROUP = "Capex projects";
@@ -54,6 +54,8 @@ export interface ProjectAssumptions {
   opexPool: string | null;
   opexFrom: number | null;
   opexEscalator: string | null;
+  /** Chosen for the asset tilt (CALC-TILT-005): Yes, No, or blank (null). */
+  tilt: boolean | null;
 }
 
 const text = (v: unknown) => (v === null || v === undefined ? "" : String(v).trim());
@@ -112,6 +114,8 @@ export function readProjects(table: Table | undefined, capex: Table | undefined,
     const fromText = text(r["Opex from"]);
     const fm = /^(?:FY)?(\d{4})$/i.exec(fromText);
     if (fromText !== "" && !fm) throw new Error(`${where}: Opex from ${fromText} is not a financial year; write it like FY2031`);
+    const tiltText = text(r.Tilt).toLowerCase();
+    if (tiltText !== "" && tiltText !== "yes" && tiltText !== "no") throw new Error(`${where}: Tilt ${text(r.Tilt)} should be Yes, No or blank`);
     const date = orNull(r["Commissioning date"]);
     if (date !== null && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error(`${where}: Commissioning date ${date} should look like 2030-06-30`);
     out.push({
@@ -130,6 +134,7 @@ export function readProjects(table: Table | undefined, capex: Table | undefined,
       opexPool: orNull(r["Opex pool"]),
       opexFrom: fm ? Number(fm[1]) : null,
       opexEscalator: orNull(r["Opex escalator"]),
+      tilt: tiltText === "" ? null : tiltText === "yes",
     });
   });
   return out;
@@ -192,7 +197,11 @@ export function applyProjects(state: ModelState): ModelState {
     }
     return out;
   });
-  const datasets: Record<string, Table> = { ...state.datasets, capex: { ...capex, rows } };
+  // Projects chosen for the asset tilt (CALC-TILT-005): every capex row says whether its project is.
+  const tilting = list.some((p) => p.tilt === true);
+  const tilted = tilting ? rows.map((r) => ({ ...r, Tilt: assumptionsFor(list, text(r.Version), text(r.Project))?.tilt === true ? "Yes" : "No" })) : rows;
+  const columns = tilting && !has("Tilt") ? [...capex.columns, { name: "Tilt", role: "attribute" as const, type: "string" as const }] : capex.columns;
+  const datasets: Record<string, Table> = { ...state.datasets, capex: { ...capex, columns, rows: tilted } };
   if (newClasses.length && classes) datasets.asset_classes = { ...classes, rows: [...classes.rows, ...newClasses] };
   const rules = list.filter((p) => p.revaluationIndex !== null || p.revaluationMethod !== null);
   if (rules.length) {

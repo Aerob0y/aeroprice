@@ -40,14 +40,14 @@ describe("six screens on the top bar", () => {
     const shown = (id: ScreenId) => SCREENS.find((g) => g.id === id)!.items.map((i) => (i.kind === "topic" ? topic(i.id).name : i.kind === "page" ? i.label : "downloads"));
     expect(shown("inputs")).toEqual(["Traffic", "Opex", "Capex", "Projects", "Asset base", "Opex allocation", "Capex allocation", "Input data", "Escalators", "Revaluation", "Depreciation", "Disposals", "Useful lives", "Remaining lives"]);
     expect(shown("options")).toEqual(["Pricings and versions", "Settings", "WACC", "Pricing periods"]);
-    expect(shown("results")).toEqual(["Revenue", "Prices", "Any years", "Other airports", "How it works", "Wash-ups"]);
+    expect(shown("results")).toEqual(["Revenue", "Prices", "Any years", "Money carried", "Other airports", "How it works", "Wash-ups"]);
     expect(shown("pack")).toEqual(["Key charts", "downloads"]);
     expect(packDownloads().map((d) => d.label)).toEqual(["Export results to Excel…", "Share with an airline…", "Published prices file…", "Reviewer file (read-only)…"]);
     // Every story tab sits in exactly one screen, and every page the bar reached before still is.
     const topics = SCREENS.flatMap((g) => g.items.flatMap((i) => (i.kind === "topic" ? [i.id] : [])));
     expect([...topics].sort()).toEqual(TOPICS.map((t) => t.id).sort());
     expect(new Set(topics).size).toBe(topics.length);
-    for (const page of ["overview", "data", "versions", "settings", "flow", "airports", "whatif", "keycharts", "window"]) expect(screenOfPage(page), page).not.toBeNull();
+    for (const page of ["overview", "data", "versions", "settings", "flow", "airports", "whatif", "keycharts", "window", "carried"]) expect(screenOfPage(page), page).not.toBeNull();
     expect(groupOf("allocation").id).toBe("inputs");
     expect(groupOf("prices").id).toBe("results");
     expect(groupOf("wacc").id).toBe("options");

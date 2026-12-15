@@ -41,6 +41,7 @@ export const INPUT_FILES: readonly InputFile[] = [
   { name: "past_prices", purpose: "Prices already set for past years, kept as they were.", required: false, without: "every year's price is worked out afresh, past years too" },
   { name: "price_paths", purpose: "How prices move across a period: level, indexed to CPI, or agreed.", required: false },
   { name: "agreed_prices", purpose: "Prices agreed with airlines, by year and charge, for an agreed price path.", required: false },
+  { name: "incentives", purpose: "The cost of incentives offered to airlines, by year and end point, recovered like opex.", required: false, without: "no incentive costs are recovered" },
   { name: "opening_position", purpose: "Where the last period left off: money still owed either way, and tax losses.", required: false, without: "the model starts owing nothing and with no tax losses" },
 ];
 
@@ -95,6 +96,16 @@ export const EXAMPLES: Readonly<Record<string, { columns: readonly ExampleColumn
       { name: "Price", role: "fact", type: "decimal" },
     ],
     row: ["Base", "2028-06-30", "International passenger", "11.50"],
+  },
+  incentives: {
+    columns: [
+      { name: "Version", role: "dimension", type: "string" },
+      { name: "Date", role: "date", type: "date" },
+      { name: "End point", role: "dimension", type: "string" },
+      { name: "Scheme", role: "attribute", type: "string" },
+      { name: "Amount", role: "fact", type: "decimal" },
+    ],
+    row: ["Base", "2028-06-30", "Airfield", "New route discount", "150"],
   },
   opening_position: {
     columns: [

@@ -27,7 +27,7 @@ import { ASSET_ROLL } from "./assetRoll.js";
 import { inputNodeId } from "./inputs.js";
 import { OPEX_FORECAST } from "./opexForecast.js";
 import { PERIODS } from "./periods.js";
-import { PRICES } from "./prices.js";
+import { MODEL_PRICES } from "./prices.js";
 
 export const PROJECT_IMPACTS = "project_impacts";
 const ZERO = new Decimal(0);
@@ -45,7 +45,7 @@ export function projectImpactsNode(withProjects: boolean, withOpex: boolean): Ca
     reads: {
       datasets: withProjects ? [PROJECTS] : [],
       settings: [],
-      nodes: [ASSET_ROLL, ALLOCATION, PRICES, PERIODS, "timegrid", inputNodeId("capex"), inputNodeId("traffic"), inputNodeId("parameters"), ...(withOpex ? [OPEX_FORECAST] : [])],
+      nodes: [ASSET_ROLL, ALLOCATION, MODEL_PRICES, PERIODS, "timegrid", inputNodeId("capex"), inputNodeId("traffic"), inputNodeId("parameters"), ...(withOpex ? [OPEX_FORECAST] : [])],
     },
     run({ datasets, nodes }) {
       const params = parameterLookup(nodes[inputNodeId("parameters")]!);
@@ -110,7 +110,7 @@ export function projectImpactsNode(withProjects: boolean, withOpex: boolean): Ca
 
       // The share of a pool's cost that reaches a priced end point, by version and year (CALC-PROJ-005).
       const priced = new Map<string, Set<string>>();
-      for (const r of nodes[PRICES]!.rows) {
+      for (const r of nodes[MODEL_PRICES]!.rows) {
         if (text(r.Recovers) === "") continue;
         const set = priced.get(text(r.Version)) ?? new Set<string>();
         priced.set(text(r.Version), set.add(text(r.Recovers)));

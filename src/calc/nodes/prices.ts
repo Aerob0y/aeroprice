@@ -61,7 +61,10 @@ import { CHARGE_VOLUMES } from "./chargeVolumes.js";
 import { ALL_YEARS, inputNodeId } from "./inputs.js";
 import { parsePeriods, periodClock, periodRows, PERIODS, TIMING_EARLIER, TIMING_SETTINGS, timingAt, type PricingPeriod, type YearTimes } from "./periods.js";
 
+/** The prices as charged, with the carried amount (CALC-CARRY-004); the solved prices are MODEL_PRICES. */
 export const PRICES = "prices";
+/** The prices as solved from the revenue needed, before any carried amount (CALC-PRC-*). */
+export const MODEL_PRICES = "model_prices";
 /** The optional dataset of locked years: set price and/or known revenue by version, year and charge. */
 export const PAST_PRICES = "past_prices";
 const ZERO = new Decimal(0);
@@ -296,12 +299,12 @@ export function lockedYears(table: Table | undefined, charges: ReadonlySet<strin
 }
 
 /** The prices node; with `pastPrices` it also reads `input:past_prices` and holds its years locked. */
-export function makePricesNode(pastPrices: boolean): CalcNode {
+export function makePricesNode(pastPrices: boolean, outturns = false): CalcNode {
   return {
-  id: PRICES,
-  version: 14,
+  id: MODEL_PRICES,
+  version: 15,
   reads: {
-    datasets: ["charges"],
+    datasets: ["charges", ...(outturns ? ["versions"] : [])],
     settings: ["priceEscalation", "firstFY", "lastFY", ...TIMING_SETTINGS],
     optionalSettings: [...TIMING_EARLIER, "assetGrowthBasis", "assetGrowthBasisEarlier"],
     nodes: [BUILDING_BLOCKS, CHARGE_VOLUMES, PERIODS, inputNodeId("parameters"), ...(pastPrices ? [inputNodeId(PAST_PRICES)] : [])],
@@ -351,7 +354,34 @@ export function makePricesNode(pastPrices: boolean): CalcNode {
 
     /** Rows per charge, emitted in charge order. */
     const byCharge = new Map<string, Table["rows"]>();
-    for (const version of params.versions) {
+    // Outturns (CALC-OUT-001) charge the set prices of the pricing they are compared with in its first pricing period,
+    // so they are priced after it.
+    const outturnOf = new Map<string, string>();
+    if (outturns) {
+      for (const r of datasets.versions!.rows) {
+        if (String(r.Status ?? "") !== "Outturn") continue;
+        const base = r["Compare with"];
+        if (base === null || base === undefined || String(base).trim() === "") throw new Error(`versions: the outturn "${String(r.Version)}" needs a Compare with (the pricing whose prices it charged)`);
+        if (!params.versions.includes(String(base))) throw new Error(`versions: the outturn "${String(r.Version)}" is compared with "${String(base)}", which is not priced`);
+        if (outturnOf.has(String(base))) throw new Error(`versions: the outturn "${String(r.Version)}" is compared with another outturn`);
+        outturnOf.set(String(r.Version), String(base));
+      }
+      for (const [o, base] of outturnOf) if (outturnOf.has(base)) throw new Error(`versions: the outturn "${o}" is compared with another outturn, "${base}"`);
+    }
+    const order = [...params.versions.filter((v) => !outturnOf.has(v)), ...params.versions.filter((v) => outturnOf.has(v))];
+    for (const version of order) {
+      const setBy = outturnOf.get(version);
+      if (setBy) {
+        // The compared-with pricing's first period, locked at its prices unless past prices lock the year already.
+        const own = rows.filter((r) => r.Version === setBy && r.Period !== null && r.Period !== undefined);
+        const firstFy = own.map((r) => String(r.FY)).sort()[0];
+        const first = own.find((r) => String(r.FY) === firstFy)?.Period;
+        for (const r of own) {
+          if (r.Period !== first || r.Price === null || r.Price === undefined) continue;
+          const k = JSON.stringify([version, String(r.FY), String(r.Charge)]);
+          if (!locked.has(k)) locked.set(k, { price: new Decimal(String(r.Price)), revenue: null });
+        }
+      }
       const globalPeriods = globalPeriodsOf(version);
       const globalJson = JSON.stringify([...globalPeriods]);
       const terms = new Map(datasets.charges!.rows.map((c) => [String(c.Charge), chargeTerms(c, firstFY, lastFY, clock, globalPeriods)]));
@@ -536,7 +566,7 @@ export function makePricesNode(pastPrices: boolean): CalcNode {
       byCharge.clear();
     }
     return {
-      name: PRICES,
+      name: MODEL_PRICES,
       columns: [
         { name: "Version", role: "dimension", type: "string" },
         { name: "Period", role: "attribute", type: "string" },

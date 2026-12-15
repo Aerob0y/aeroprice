@@ -23,7 +23,7 @@ import { ASSET_TOTALS } from "./allocation.js";
 import { BUILDING_BLOCKS } from "./buildingBlocks.js";
 import { ALL_YEARS, inputNodeId } from "./inputs.js";
 import { PERIODS, periodYears, TIMING_EARLIER, TIMING_SETTINGS, timesFor, timingAt, timingLabel } from "./periods.js";
-import { PRICES } from "./prices.js";
+import { MODEL_PRICES } from "./prices.js";
 import { profileOptions } from "../assetProfiles.js";
 
 export const COMCOM_CHECKS = "comcom_checks";
@@ -83,7 +83,7 @@ export const comcomChecksNode: CalcNode = {
     datasets: [],
     settings: ["firstYearDepreciation", ...TIMING_SETTINGS],
     optionalSettings: [...TIMING_EARLIER, "firstYearDepreciationEarlier"],
-    nodes: [PRICES, BUILDING_BLOCKS, ASSET_TOTALS, PERIODS, inputNodeId("parameters")],
+    nodes: [MODEL_PRICES, BUILDING_BLOCKS, ASSET_TOTALS, PERIODS, inputNodeId("parameters")],
   },
   run({ settings, nodes }) {
     const yem = intSetting(settings, "yearEndMonth");
@@ -95,7 +95,7 @@ export const comcomChecksNode: CalcNode = {
     const revenue = new Map<string, Decimal>();
     const ends = new Map<string, Set<string>>();
     const priced = new Set<string>();
-    for (const r of nodes[PRICES]!.rows) {
+    for (const r of nodes[MODEL_PRICES]!.rows) {
       const k = JSON.stringify([r.Version, r.Period, r.FY]);
       revenue.set(k, (revenue.get(k) ?? ZERO).plus(dec(r.Revenue)).plus(dec(r["Other revenue"])));
       const ek = JSON.stringify([r.Version, r.Period]);

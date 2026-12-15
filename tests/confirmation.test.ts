@@ -6,7 +6,7 @@ import { BUILDING_BLOCKS } from "../src/calc/nodes/buildingBlocks.js";
 import { CONFIRMATION, confirmationNode } from "../src/calc/nodes/confirmation.js";
 import { inputNodeId } from "../src/calc/nodes/inputs.js";
 import { PERIODS } from "../src/calc/nodes/periods.js";
-import { PRICES } from "../src/calc/nodes/prices.js";
+import { MODEL_PRICES } from "../src/calc/nodes/prices.js";
 import { modelNodes } from "../src/calc/registry.js";
 import type { Table } from "../src/contracts/table.js";
 import { Engine } from "../src/engine/engine.js";
@@ -25,7 +25,7 @@ function run(settings: Record<string, string> = {}) {
 /** Run the node on the chain's own inputs, with the prices table swapped. */
 function confirm(engine: Engine, prices: Table) {
   const ids = [BUILDING_BLOCKS, ASSET_TOTALS, PERIODS, inputNodeId("parameters")];
-  const nodes: Record<string, Table> = { [PRICES]: prices };
+  const nodes: Record<string, Table> = { [MODEL_PRICES]: prices };
   for (const id of ids) nodes[id] = engine.result(id);
   return confirmationNode.run({ datasets: {}, settings: {}, nodes }).rows;
 }
@@ -49,7 +49,7 @@ describe("confirmation on Southlake", () => {
   });
 
   it("fails a row when a price is wrong (covers CALC-CONF-002)", () => {
-    const prices = engine.result(PRICES);
+    const prices = engine.result(MODEL_PRICES);
     let changed = false;
     const wrong = prices.rows.map((r) => {
       if (changed || r.Version !== "Base" || r.Charge !== "International passenger") return r;
@@ -75,7 +75,7 @@ describe("confirmation on Southlake", () => {
     const actual = days.engine.result(CONFIRMATION).rows;
     expect(days.report.errors).toEqual({});
     expect(actual.every((r) => r["Return timing basis"] === "days" && r["Return pass"] === "Yes" && r["Revenue recovery pass"] === "Yes")).toBe(true);
-    const prices = days.engine.result(PRICES);
+    const prices = days.engine.result(MODEL_PRICES);
     const wrong = prices.rows.map((r, i) => i === 0 ? { ...r, Revenue: d(r.Revenue).plus(1).toString() } : r);
     const bad = confirm(days.engine, { ...prices, rows: wrong });
     expect(bad.some((r) => r["Return pass"] === "No" && r["Revenue recovery pass"] === "No")).toBe(true);

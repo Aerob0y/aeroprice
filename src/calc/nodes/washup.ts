@@ -30,7 +30,7 @@ import { CHARGE_VOLUMES } from "./chargeVolumes.js";
 import { comparisonBases } from "./comparison.js";
 import { inputNodeId } from "./inputs.js";
 import { PERIODS, TIMING_EARLIER, TIMING_SETTINGS } from "./periods.js";
-import { makePricesNode, PAST_PRICES, PRICES } from "./prices.js";
+import { makePricesNode, PAST_PRICES, MODEL_PRICES } from "./prices.js";
 
 export const CAPEX_BASES = ["Timing", "Amount", "Timing and amount"] as const;
 export type CapexBasis = (typeof CAPEX_BASES)[number];

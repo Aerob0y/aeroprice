@@ -78,6 +78,8 @@ export const FIRST_YEAR_CONVENTIONS = ["next-year", "half-year", "full-year"] as
 export type FirstYearConvention = (typeof FIRST_YEAR_CONVENTIONS)[number];
 
 interface Line {
+  /** Chosen for the asset tilt (CALC-TILT-005): false for a capital plan line not chosen when some are. */
+  tilt?: boolean;
   version: string | null;
   asset: string;
   source: string;
@@ -195,7 +197,7 @@ export const INTEREST_RATES = "interest_rates";
 
 export const assetRollNode: CalcNode = {
   id: ASSET_ROLL,
-  version: 17,
+  version: 18,
   reads: {
     datasets: [],
     settings: ["firstFY", "lastFY", "yearEndMonth", "firstYearDepreciation"],
@@ -312,6 +314,8 @@ export const assetRollNode: CalcNode = {
     const capex = new Map<string, Line>();
     const rateOf = wipRateFrom(params, nodes[inputNodeId(INTEREST_RATES)]);
     const wipOn = new Map(params.versions.map((v) => [v, wipReturn(params, nodes[inputNodeId("parameters")]!.rows, v)]));
+    // A Tilt column (from the projects file) limits the asset tilt to the projects chosen (CALC-TILT-005).
+    const chosen = nodes[inputNodeId("capex")]!.columns.some((c) => c.name === "Tilt");
     for (const r of nodes[inputNodeId("capex")]!.rows) {
       const version = String(r.Version);
       if (!params.versions.includes(version)) continue;
@@ -324,6 +328,7 @@ export const assetRollNode: CalcNode = {
       // Rows with different tax terms stay separate lines (CALC-AST-018).
       const key = JSON.stringify([version, project, r["Class group"], r["Asset class"], r.Pool ?? null, when, tax.taxMethod, tax.taxRate.toString()]);
       const line = capex.get(key) ?? {
+        ...(chosen ? { tilt: String(r.Tilt ?? "").trim().toLowerCase() === "yes" } : {}),
         version,
         asset: project,
         source: "Capital plan",
@@ -450,7 +455,8 @@ export const assetRollNode: CalcNode = {
         let remaining = l.life === null ? null : new Decimal(l.life);
         // A charge fixed in its first year (recut never): the charge a year and its index since then.
         let fixed: { charge: Decimal; index: Decimal } | null = null;
-        const inScope = opts.profile !== "Straight" && (l.source === "Capital plan" || opts.existing);
+        // With projects chosen for the tilt, only they tilt and existing assets stay straight (CALC-TILT-005).
+        const inScope = opts.profile !== "Straight" && (l.source === "Capital plan" ? l.tilt !== false : opts.existing && !chosen);
         let gross = l.gross;
         let taxOpening = l.taxFrom === null ? l.taxOpening : ZERO;
         // Straight-line tax depreciation runs on cost, which a part disposal reduces (CALC-DISP-001).

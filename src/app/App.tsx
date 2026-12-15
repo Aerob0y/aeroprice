@@ -17,6 +17,7 @@ import { brandVars, chrome, presentedName } from "./presentation.js";
 import { ExcelDialog } from "./components/ExcelDialog.js";
 import { WhatIf } from "./components/Sandbox.js";
 import { WindowReportPage } from "./components/WindowReport.js";
+import { MoneyCarriedPage } from "./components/MoneyCarried.js";
 import { ReferenceAirportsPage } from "./components/ReferenceAirports.js";
 import { emptyWhatIf, type WhatIfDraft } from "./whatIf.js";
 import { defaultSpec, Explorer } from "./components/Explorer.js";
@@ -60,7 +61,7 @@ import { browserStore, canReload, pickWithHandles, recentLabel, recentRecord, re
 
 export const ENGINE_VERSION = "0.3.0";
 
-type Tab = "start" | "about" | "data" | "versions" | "overview" | "flow" | `st:${string}` | `ds:${string}` | "keycharts" | "whatif" | "airports" | "window" | "settings" | "audit";
+type Tab = "start" | "about" | "data" | "versions" | "overview" | "flow" | `st:${string}` | `ds:${string}` | "keycharts" | "whatif" | "airports" | "window" | "carried" | "settings" | "audit";
 
 export function App() {
   // The page address holds the tab and the chart shown on it (GRA-OPT-003), so a link or a reload opens it as it was.
@@ -441,6 +442,7 @@ export function App() {
         )}
         {tab === "airports" && <ReferenceAirportsPage results={results} pick={pick} bar={bar} />}
         {tab === "window" && <WindowReportPage results={results} pick={pick} bar={bar} yearEndMonth={yearEndMonth ?? 6} />}
+        {tab === "carried" && <MoneyCarriedPage results={results} pick={pick} bar={bar} />}
         {tab === "whatif" && <WhatIf model={model} raw={raw} pick={pick} bar={bar} results={results} runMixes={runMixes} draft={sandbox} setDraft={setSandbox}
           kept={state.kept}
           onKeep={readOnly || presenting ? undefined : (q) => {
