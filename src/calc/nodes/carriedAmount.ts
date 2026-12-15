@@ -7,9 +7,10 @@
  *   Price change              = - Paid x 1000 / the charge's volume that year
  *   Price with carried amount = Price + Price change
  *
- * Conventions (CALC-CARRY-001): amounts are revenue (before tax); interest is each year's WACC, mid-year to mid-year;
- * the opening carried amount is owed at the start of the first model year and paid mid-way through the first year of
- * the first pricing period, grown at each year's WACC (half of the year it is paid). Each wash-up measures one input
+ * Conventions (CALC-CARRY-001): what is carried leaves after-tax value unchanged (NPV = 0): an amount is worth (1 - tax
+ * rate) after tax in the year it arises, grows at the price solve's WACC (a year in a pricing period takes its period's
+ * first-year WACC), and is grossed up by the tax rate of the year it is paid. The opening carried amount is owed at
+ * the start of the first model year and paid mid-way through the charge's first priced year. Each wash-up measures one input
  * (capex wash-ups re-run the capital plan only, volume wash-ups price volumes at the compared-with version's prices), so
  * one miss is carried once.
  *
@@ -24,7 +25,7 @@ import { fyLabel } from "../time.js";
 import { CHARGE_VOLUMES } from "./chargeVolumes.js";
 import { inputNodeId } from "./inputs.js";
 import { PRICES } from "./prices.js";
-import { WASHUP_PAYMENTS, WASHUPS_NODE } from "./washups.js";
+import { taxRateOf, WASHUP_PAYMENTS, WASHUPS_NODE } from "./washups.js";
 import { OPENING_POSITION } from "../openingPosition.js";
 
 export { OPENING_POSITION };
@@ -81,6 +82,16 @@ export function carriedAmount(nodes: Readonly<Record<string, Table | undefined>>
     }
   }
   for (const [v, ys] of years) years.set(v, [...new Set(ys)].sort());
+  // Each priced year's period's first year, per version and charge.
+  const periodFirst = new Map<string, string>();
+  const firstOfPeriod = new Map<string, string>();
+  for (const r of prices.rows) {
+    if (!has(r.Period)) continue;
+    const k = key(r.Version, r.Charge, r.Period);
+    const f = firstOfPeriod.get(k);
+    if (!f || String(r.FY) < f) firstOfPeriod.set(k, String(r.FY));
+  }
+  for (const r of prices.rows) if (has(r.Period)) periodFirst.set(key(r.Version, r.Charge, r.FY), firstOfPeriod.get(key(r.Version, r.Charge, r.Period))!);
   const rec = new Map<string, { opening: Decimal; washed: Decimal; paidIn: Decimal; paidAfter: Decimal }>();
   const recOf = (version: string, charge: string) => {
     const k = key(version, charge);
@@ -116,10 +127,14 @@ export function carriedAmount(nodes: Readonly<Record<string, Table | undefined>>
       first.opening = first.opening.plus(amount);
       recOf(version, charge).opening = recOf(version, charge).opening.plus(amount);
       const due = firstPriced.get(key(version, charge)) ?? ys[0]!;
+      // The price solve's WACC (CALC-CARRY-001): a year in a pricing period takes its period's first-year WACC.
+      const wacc = (fy: string) => params.need(version, periodFirst.get(key(version, charge, fy)) ?? fy, "WACC");
       let grown = amount;
-      for (let y = yearOf(ys[0]!); y < yearOf(due); y++) grown = grown.times(ONE.plus(params.need(version, fyLabel(y), "WACC")));
-      grown = grown.times(ONE.plus(params.need(version, due, "WACC")).pow(HALF));
-      pay(version, charge, due, grown);
+      for (let y = yearOf(ys[0]!); y < yearOf(due); y++) grown = grown.times(ONE.plus(wacc(fyLabel(y))));
+      grown = grown.times(ONE.plus(wacc(due)).pow(HALF));
+      // After tax, value neutral: owed at the first model year's tax rate, paid at the due year's.
+      const keep = (fy: string) => ONE.minus(taxRateOf(params, version, fy));
+      pay(version, charge, due, grown.times(keep(ys[0]!)).dividedBy(keep(due)));
     }
   }
   const rows: Table["rows"] = [...lines.values()]
@@ -187,7 +202,7 @@ export function carriedAmount(nodes: Readonly<Record<string, Table | undefined>>
 export function makeCarriedAmountNode(withWashups: boolean, withOpening: boolean): CalcNode {
   return {
     id: CARRIED_AMOUNT,
-    version: 1,
+    version: 2,
     reads: { datasets: [], settings: [], nodes: [PRICES, CHARGE_VOLUMES, PARAMS, ...(withWashups ? [WASHUPS_NODE, WASHUP_PAYMENTS] : []), ...(withOpening ? [inputNodeId(OPENING_POSITION)] : [])] },
     run({ nodes }) {
       return carriedAmount(nodes, withWashups, withOpening).lines;
@@ -199,7 +214,7 @@ export function makeCarriedAmountNode(withWashups: boolean, withOpening: boolean
 export function makeCarriedReconciliationNode(withWashups: boolean, withOpening: boolean): CalcNode {
   return {
     id: CARRIED_RECONCILIATION,
-    version: 1,
+    version: 2,
     reads: { datasets: [], settings: [], nodes: [PRICES, CHARGE_VOLUMES, PARAMS, ...(withWashups ? [WASHUPS_NODE, WASHUP_PAYMENTS] : []), ...(withOpening ? [inputNodeId(OPENING_POSITION)] : [])] },
     run({ nodes }) {
       return carriedAmount(nodes, withWashups, withOpening).reconciliation;

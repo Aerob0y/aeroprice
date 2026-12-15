@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { bundledAppState } from "../src/app/southlake.js";
 import { parameterLookup } from "../src/calc/parameters.js";
 import { modelNodes } from "../src/calc/registry.js";
+import { taxRateOf, washupPayments } from "../src/calc/nodes/washups.js";
 import type { Table } from "../src/contracts/table.js";
 import { Engine } from "../src/engine/engine.js";
 import { suggestMarking } from "../src/inputs/suggest.js";
@@ -87,4 +88,25 @@ describe("the opening position (covers CALC-OPEN-001, CALC-CARRY-001)", () => {
     const e = new Engine(modelNodes(bad.datasets));
     expect(Object.keys(e.run(bad).errors)).toContain("carried_amount");
   }, 240_000);
+});
+
+describe("carried amounts keep after-tax value (covers CALC-CARRY-001)", () => {
+  it("grosses a wash-up up by the tax rate of the year it is paid, so after tax its value is unchanged", () => {
+    const params = parameterLookup({
+      name: "input:parameters",
+      columns: [],
+      rows: [
+        { Version: "B", FY: "FY2028", Parameter: "Tax rate", Value: "0.28" },
+        { Version: "B", FY: "FY2029", Parameter: "Tax rate", Value: "0.2" },
+      ],
+    });
+    const row = { "Wash-up": "W", Input: "Volumes", Version: "B", "Base version": "A", Period: "P1", FY: "FY2028", Charge: "C", "Washed up": "100", Rate: "0.1", "Carried to next period": "0", "Due from": "FY2029", Paid: "Each year" };
+    const out = washupPayments({ name: "washups", columns: [], rows: [row] }, { name: "v", columns: [], rows: [] }, { name: "p", columns: [], rows: [] }, params);
+    const paid = n(out.rows[0]!.Payment);
+    // 100 x 1.1, worth 72% after tax when it arose and paid where 80% is kept: 99.
+    expect(paid).toBeCloseTo(99, 9);
+    expect(paid * (1 - 0.2)).toBeCloseTo(100 * 1.1 * (1 - 0.28), 9);
+    // A year past the parameters takes the last year's tax rate.
+    expect(taxRateOf(params, "B", "FY2035").toString()).toBe("0.2");
+  });
 });
