@@ -11,7 +11,7 @@ import { DEFAULT_OPEX_ESCALATOR, ESCALATORS_DATASET, escalatorLookup, METHOD_ALI
 import { parameterLookup } from "../parameters.js";
 import { intSetting } from "../settings.js";
 import { fyLabel } from "../time.js";
-import { EXTEND_SETTINGS } from "./extend.js";
+import { EXTEND_SETTINGS, NO_EXTENSION } from "./extend.js";
 import { inputNodeId } from "./inputs.js";
 
 export const ESCALATOR_RATES = "escalator_rates";
@@ -21,7 +21,7 @@ export function escalatorRatesNode(withTraffic: boolean, withEscalators: boolean
   const named = [OPEX_ESCALATOR, REVALUATION_ESCALATOR, ...Object.values(EXTEND_SETTINGS)];
   return {
     id: ESCALATOR_RATES,
-    version: 2,
+    version: 3,
     reads: {
       datasets: withMethods ? ["opex_forecast"] : [],
       settings: ["firstFY", "lastFY"],
@@ -41,7 +41,7 @@ export function escalatorRatesNode(withTraffic: boolean, withEscalators: boolean
       };
       ["Flat", "CPI", ...esc.trafficFacts, ...(esc.trafficFacts.includes("Passengers") ? [DEFAULT_OPEX_ESCALATOR] : []), ...esc.defined].forEach(add);
       for (const r of datasets.opex_forecast?.rows ?? []) add(text(r.Method));
-      for (const k of named) add(text(settings[k]));
+      for (const k of named) if (text(settings[k]).toLowerCase() !== NO_EXTENSION.toLowerCase()) add(text(settings[k]));
       const rows: Table["rows"] = [];
       for (const version of params.versions) {
         for (const name of names) {

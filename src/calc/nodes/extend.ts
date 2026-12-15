@@ -4,6 +4,7 @@
  * (one with a WACC), each line (the row without Version, FY and facts) that has a row in the version's last input
  * year a row in every later model year up to `lastFY`: last year's row with each fact x (1 + the escalator's growth).
  * Traffic facts are rounded to whole numbers each year (half up), as volumes must be (CALC-CHG-002). A blank setting
+ * uses the default (CALC-EXT-003): traffic held flat, other revenue by Passengers x CPI (CPI without traffic); "None"
  * leaves the input as it is. Traffic may not be extended by an escalator that grows with traffic.
  */
 import type { CalcNode } from "../../contracts/node.js";
@@ -19,6 +20,24 @@ import { ALL_YEARS, inputNode, inputNodeId } from "./inputs.js";
 /** The datasets that can be extended, and the setting naming each one's escalator. */
 export const EXTEND_SETTINGS: Readonly<Record<string, string>> = { traffic: "extendTraffic", other_revenue: "extendOtherRevenue" };
 
+/** What a blank setting extends by (CALC-EXT-003), with and without traffic loaded. */
+export const EXTEND_DEFAULTS: Readonly<Record<string, { withTraffic: string; without: string }>> = {
+  traffic: { withTraffic: "Flat", without: "Flat" },
+  other_revenue: { withTraffic: "Passengers x CPI", without: "CPI" },
+};
+
+/** The setting value that turns the extension off. */
+export const NO_EXTENSION = "None";
+
+/** The escalator a setting value extends by ("" for none), and whether it is the default. */
+export function extendEscalator(dataset: string, value: unknown, withTraffic: boolean): { escalator: string; byDefault: boolean } {
+  const raw = text(value);
+  if (raw.toLowerCase() === NO_EXTENSION.toLowerCase()) return { escalator: "", byDefault: false };
+  if (raw !== "") return { escalator: raw, byDefault: false };
+  const d = EXTEND_DEFAULTS[dataset]!;
+  return { escalator: dataset === "traffic" || withTraffic ? d.withTraffic : d.without, byDefault: true };
+}
+
 const text = (v: unknown) => (v === null || v === undefined ? "" : String(v).trim());
 const fyNum = (fy: unknown) => Number(String(fy).slice(2));
 
@@ -33,7 +52,7 @@ export function extendedInputNode(dataset: string, withVersions: boolean, withTr
   const isTraffic = dataset === "traffic";
   return {
     ...base,
-    version: 2,
+    version: 3,
     reads: {
       datasets: base.reads.datasets,
       settings: [...base.reads.settings, "lastFY"],
@@ -42,7 +61,7 @@ export function extendedInputNode(dataset: string, withVersions: boolean, withTr
     },
     run(ctx) {
       const table = base.run({ ...ctx, nodes: {} });
-      const escalator = text(ctx.settings[key]);
+      const { escalator, byDefault } = extendEscalator(dataset, ctx.settings[key], withTraffic);
       if (escalator === "" || !table.columns.some((c) => c.name === "FY") || !table.columns.some((c) => c.name === "Version")) return table;
       const params = parameterLookup(ctx.nodes[inputNodeId("parameters")]!);
       const traffic = isTraffic ? undefined : ctx.nodes[inputNodeId("traffic")];
@@ -66,6 +85,8 @@ export function extendedInputNode(dataset: string, withVersions: boolean, withTr
           try {
             factor = escalators.factor(escalator, version, fy);
           } catch (e) {
+            // A default the model cannot follow (e.g. no CPI) leaves the input as it is; horizon checks then warn.
+            if (byDefault) return table;
             throw new Error(`${key}: ${(e as Error).message}`);
           }
           for (const k of [...lines.keys()].sort()) {

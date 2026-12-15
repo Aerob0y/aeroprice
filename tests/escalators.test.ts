@@ -6,6 +6,7 @@ import { Decimal } from "../src/calc/decimal.js";
 import { escalatorLookup } from "../src/calc/escalators.js";
 import { ASSET_ROLL } from "../src/calc/nodes/assetRoll.js";
 import { ESCALATOR_RATES } from "../src/calc/nodes/escalatorRates.js";
+import { extendEscalator } from "../src/calc/nodes/extend.js";
 import { HORIZON_CHECKS } from "../src/calc/nodes/horizonChecks.js";
 import { inputNodeId } from "../src/calc/nodes/inputs.js";
 import { OPEX_FORECAST } from "../src/calc/nodes/opexForecast.js";
@@ -119,8 +120,8 @@ const run = (s: ModelState) => {
 const pax = (e: Engine, fy: string, version = "Base") => e.result(inputNodeId("traffic")).rows.filter((r) => r.Version === version && r.FY === fy);
 
 describe("extending traffic and other revenue past their last year (covers CALC-EXT-001)", () => {
-  it("leaves traffic as it is with no setting, so opex growing with passengers stops the run", () => {
-    const { e, report } = run(longState());
+  it("leaves traffic as it is with None, so opex growing with passengers stops the run", () => {
+    const { e, report } = run(longState({ extendTraffic: "None" }));
     expect(pax(e, "FY2033")).toEqual([]);
     expect(String(report.errors[OPEX_FORECAST])).toMatch(/pool \w+ grows with (pax_cpi|Passengers x CPI), but escalator "(pax_cpi|Passengers x CPI)": Base has no Passengers in FY2033/);
   });
@@ -221,7 +222,7 @@ describe("revaluation where no rate is given (covers CALC-ESC-004)", () => {
 
 describe("escalator rates (covers CALC-ESC-005)", () => {
   it("lists Flat, CPI, each traffic measure, Passengers x CPI, the file's escalators and those in use, by priced version and year, blank where unknown", () => {
-    const s = longState({ extendOtherRevenue: "5%" });
+    const s = longState({ extendOtherRevenue: "5%", extendTraffic: "None" });
     const { e } = run(s);
     const rows = e.result(ESCALATOR_RATES).rows.filter((r) => r.Version === "Base");
     expect([...new Set(rows.map((r) => r.Escalator))]).toEqual(["Flat", "CPI", "Passengers", "Movements", "MCTOW", "Passengers x CPI", "5%"]);
@@ -237,10 +238,27 @@ describe("escalator rates (covers CALC-ESC-005)", () => {
 
 describe("horizon warnings say how to extend (covers CALC-HOR-003)", () => {
   it("warns when a priced version's traffic stops before the last priced year, and says which setting extends it", () => {
-    const s = longState({ opexEscalator: "CPI" });
+    const s = longState({ opexEscalator: "CPI", extendTraffic: "None" });
     s.datasets.opex_forecast = { ...s.datasets.opex_forecast!, rows: [] };
     const w = run(s).report.warnings[HORIZON_CHECKS] ?? [];
     expect(w).toContain("The traffic for Base stops in FY2032, before the last priced year FY2034. Set Settings > Traffic past its last year grows with, e.g. CPI, 2% or an escalator from the escalators file");
     expect(w.some((x) => x.startsWith("The opex for Base"))).toBe(false);
+  });
+});
+
+describe("forecasts reach the last model year by default (covers CALC-EXT-003)", () => {
+  it("holds traffic flat and grows other revenue by passengers x CPI when no setting is given; None turns it off", () => {
+    const { e, report } = run(longState());
+    expect(report.errors).toEqual({});
+    const facts = (rows: Table["rows"]) => rows.map((r) => [r.Airline, r.Market, r.Aircraft, r.Passengers, r.Movements, r.MCTOW]);
+    expect(facts(pax(e, "FY2034"))).toEqual(facts(pax(e, "FY2032")));
+    const other = (fy: string) => e.result(inputNodeId("other_revenue")).rows.filter((r) => r.Version === "Base" && r.FY === fy);
+    expect(other("FY2034").length).toBe(other("FY2032").length);
+    expect(other("FY2034").length).toBeGreaterThan(0);
+    expect(extendEscalator("other_revenue", "", false)).toEqual({ escalator: "CPI", byDefault: true });
+    expect(extendEscalator("traffic", " none ", true)).toEqual({ escalator: "", byDefault: false });
+    expect(extendEscalator("traffic", "2%", true)).toEqual({ escalator: "2%", byDefault: false });
+    const off = run(longState({ extendTraffic: "None", extendOtherRevenue: "None", opexEscalator: "CPI" })).e;
+    expect(pax(off, "FY2033")).toEqual([]);
   });
 });

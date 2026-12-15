@@ -388,7 +388,7 @@ export function App() {
         {tab === "about" && <About onAction={fileAction} onHome={() => setTab("start")} />}
         {tab === "data" && !readOnly && <DataTab state={state} status={status} apply={apply} selected={selected} onSelect={setSelected} results={results} />}
         {tab === "flow" && <HowItWorks results={results} version={pick.version} setVersion={(v) => setPick({ version: v, baseline: pick.baseline })} go={(t) => open(t as Tab)} title={nodeTitle} />}
-        {tab === "overview" && <OverviewPage results={results} pick={pick} warnings={result ? warningList(result.report.warnings, nodeTitle).map((w) => w.text) : []} yearEndMonth={yearEndMonth ?? 6} bar={bar} go={(t) => open(t as Tab)} />}
+        {tab === "overview" && <OverviewPage results={results} pick={pick} warnings={result ? warningList(result.report.warnings, nodeTitle).map((w) => w.text) : []} yearEndMonth={yearEndMonth ?? 6} bar={bar} go={(t) => open(t as Tab)} model={model} />}
         {/* Tabs with a chart page open on it, at the step's chart (UI-LAB-001); the others keep the guided story. */}
         {story && hasPage(story.topic) && <ChartPage key={story.topic} topic={story.topic} step={story.step} ctx={isoResults ? { ...ctx, results: isoResults, pick: isolate.full ? { version: pick.version, baseline: fullName(pick.version) } : pick } : ctx} bar={bar} madeOf={madeOfPanel} isolate={isolatePanel} note={isoResults ? `${pick.version} isolated: ${isolateNote(isolateParts, isolate)}${isolate.full ? `. Compare shows ${fullName(pick.version)}.` : "."}` : null} versionLabel={isoResults ? (v) => (v === pick.version ? `${versionLabel(v)} isolated` : versionLabel(v)) : versionLabel} setPick={setPick} keyCharts={{ list: state.charts, apply, editable: !readOnly && !presenting }} datasets={show.explore ? datasets[story.topic] : []} go={(t) => open(t as Tab)} otherTab={otherTab} setOtherTab={setOtherTab} />}
         {story && !hasPage(story.topic) && <StoryPage key={tab} topic={story.topic} step={story.step} ctx={ctx} go={(t) => open(t as Tab)} nav={stepRow(story.topic, "guided")} />}
@@ -827,8 +827,8 @@ function SettingsTab(props: { state: AppState; apply: (e: Edit) => void }) {
       {pick("priceEscalation", "Prices move each year by", [["CPI", "CPI"], ["Flat", "Flat (no change)"]])}
       {/* Escalators (CALC-ESC-003, CALC-ESC-004, CALC-EXT-001): Flat, 2%, CPI, Passengers, "Passengers: International", an escalators-file name, or parts joined by " x ". */}
       {text("opexEscalator", "Opex pools without their own method grow with (blank: Passengers x CPI)", "An escalator: Flat, 2%, CPI, Passengers, Movements, \"Passengers: International\", a name from the escalators file, or parts joined by x")}
-      {text("extendTraffic", "Traffic past its last year grows with (blank: not extended; e.g. 2% or CPI)", "Extends each priced version's traffic to the last financial year; cannot be a traffic measure")}
-      {text("extendOtherRevenue", "Other revenue past its last year grows with (blank: not extended; e.g. Passengers x CPI)", "Extends each priced version's other revenue to the last financial year")}
+      {text("extendTraffic", "Traffic past its last year grows with (blank: held flat; None: not extended; e.g. 2% or CPI)", "Extends each priced version's traffic to the last financial year; cannot be a traffic measure")}
+      {text("extendOtherRevenue", "Other revenue past its last year grows with (blank: Passengers x CPI; None: not extended)", "Extends each priced version's other revenue to the last financial year")}
       {text("revaluationEscalator", "Revaluation, where no Revaluation rate is given, follows (blank: CPI)", "An escalator such as 3% or a construction cost index from the escalators file; not a traffic measure")}
       {/* Switches that only exist to match an older model (UI-SET-002). */}
       {fold("advanced", "Advanced: to match an older model", <>

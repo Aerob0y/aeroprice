@@ -23,6 +23,13 @@ export const HORIZON_CHECKS = "horizon_checks";
 const text = (v: unknown) => (v === null || v === undefined ? "" : String(v).trim());
 const fyNum = (fy: unknown) => Number(String(fy).slice(2));
 
+/** Parameters whose blank counts as zero, when it matters, and what the zero does (CALC-BLANK-001). */
+const BLANK_CHECKS = (taxed: (fy: string) => boolean, levered: (fy: string) => boolean): [string, (fy: string) => boolean, string][] => [
+  ["Tax rate", () => true, "no tax is allowed for"],
+  ["Leverage", taxed, "no interest is taken off taxable profit"],
+  ["Cost of debt", levered, "no interest is taken off taxable profit"],
+];
+
 /** How to extend each input past its last year, added to its warning (CALC-HOR-003). */
 const REMEDY: Readonly<Record<string, string>> = {
   "Opex horizon": "Grow its pools with an escalator in the opex forecast file, or set Settings > Opex pools not listed grow with",
@@ -36,7 +43,7 @@ const REMEDY: Readonly<Record<string, string>> = {
 export function horizonChecksNode(opexSource: string, notForecast = "", withTraffic = false): CalcNode {
   return {
     id: HORIZON_CHECKS,
-    version: 4,
+    version: 5,
     reads: {
       datasets: ["charges"],
       settings: ["firstFY", "lastFY", "pricingPeriods"],
@@ -86,6 +93,21 @@ export function horizonChecksNode(opexSource: string, notForecast = "", withTraf
           }
         }
       }
+      // Blanks that quietly count as zero (CALC-BLANK-001), once per version and parameter, from the first blank year.
+      const params = parameterLookup(nodes[inputNodeId("parameters")]!);
+      for (const version of params.versions) {
+        const firstBlank = (name: string, when: (fy: string) => boolean = () => true) => {
+          for (let y = firstFY; y <= lastFY; y++) if (when(fyLabel(y)) && params.get(version, fyLabel(y), name) === undefined) return fyLabel(y);
+          return null;
+        };
+        const taxed = (fy: string) => !(params.get(version, fy, "Tax rate")?.isZero() ?? true);
+        const levered = (fy: string) => taxed(fy) && !(params.get(version, fy, "Leverage")?.isZero() ?? true);
+        for (const [name, when, effect] of BLANK_CHECKS(taxed, levered)) {
+          const fy = firstBlank(name, when);
+          if (fy) warn(version, "Blank input", name, `${name} is blank for ${version} from ${fy}, so it counts as zero: ${effect}. Add a ${name} row to the parameters file if that is not meant`);
+        }
+      }
+
       return {
         name: HORIZON_CHECKS,
         columns: [

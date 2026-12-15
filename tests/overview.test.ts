@@ -93,3 +93,26 @@ describe("Overview tab", () => {
     expect(overviewNotes({}, "V", [period({ averageStep: 0.09 })], [])[0]!.level).toBe("info");
   });
 });
+
+describe("assumed or missing (covers UI-OVER-005)", () => {
+  it("lists forecasts carried on, blanks read as zero and optional files not given, each opening where to change it", async () => {
+    const { southlakeState } = await import("./southlake.js");
+    const { modelNodes } = await import("../src/calc/registry.js");
+    const { Engine } = await import("../src/engine/engine.js");
+    const { assumedLines, isAssumedWarning } = await import("../src/app/assumed.js");
+    const s = southlakeState();
+    s.settings = { ...s.settings, lastFY: 2034, pricingPeriods: "PSE4: FY2028-FY2032; PSE5: FY2033-FY2034" };
+    s.datasets.parameters = { ...s.datasets.parameters!, rows: s.datasets.parameters!.rows.filter((r) => r.Parameter !== "Cost of debt") };
+    const e = new Engine(modelNodes(s.datasets));
+    e.run(s);
+    const results = Object.fromEntries(e.order.map((n) => [n, e.result(n)]));
+    const lines = assumedLines(s.datasets, s.settings, results, "Base");
+    const texts = lines.map((l) => l.text);
+    expect(texts).toContain("Traffic for Base after FY2032 is held flat (the default)");
+    expect(texts.some((t) => /^Other revenue for Base after FY\d{4} grows by Passengers x CPI \(the default\)$/.test(t))).toBe(true);
+    expect(texts.some((t) => t.startsWith("Cost of debt is blank for Base from FY") && isAssumedWarning(t))).toBe(true);
+    expect(texts).toContain("No disposals file, so no asset leaves the base except by its register's disposal date");
+    expect(texts.some((t) => t.startsWith("No other revenue file"))).toBe(false);
+    expect(new Set(lines.map((l) => l.opens))).toEqual(new Set(["settings", "data"]));
+  }, 120_000);
+});
