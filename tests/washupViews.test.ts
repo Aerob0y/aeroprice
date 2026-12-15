@@ -43,7 +43,7 @@ const noFile = results(null);
 describe("Wash-ups by period and by year (covers UI-WASHUP-001)", () => {
   it("is an Index tab listing the wash-up results", () => {
     expect(topic("washups").name).toBe("Wash-ups");
-    expect(topic("washups").datasets).toEqual(["washups", "washup_payments"]);
+    expect(topic("washups").datasets).toEqual(["washups", "washup_payments", "carried_amount", "carried_reconciliation"]);
   });
 
   it("draws one series per wash-up from the washups file, by period due and by year earned", () => {

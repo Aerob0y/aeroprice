@@ -642,3 +642,9 @@ main.how-main { max-width: none; }
 .periods-cell { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; min-width: 16rem; }
 .periods-cell .period-strip { flex-basis: 100%; display: flex; max-width: 36rem; overflow-x: auto; }
 .periods-cell .period-year { flex: 0 0 64px; }
+
+/* Past pricings under the Options table (UI-PAST-001). */
+.past-pricings ul { list-style: none; padding: 0; }
+.past-pricings li { margin: 0.4rem 0; }
+.past-pricings .repro.ok span { color: var(--teal, #1f7a6d); }
+.past-pricings .repro.moved span { color: var(--ochre, #9a6a00); }

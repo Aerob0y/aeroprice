@@ -48,7 +48,8 @@ import { saveWhatIfEdits } from "./capexWhatIf.js";
 import { waccEdits } from "./wacc.js";
 import { inputVersionOf } from "../calc/pricings.js";
 import { modelYears } from "./periodFlags.js";
-import { madeOf, makeBaseEdits, newOptionEdits, PAGE_INPUT, pathEdits, periodsEdits, pricingsOf, renameEdits, startPricingsSource, swapEdits, waccText } from "./pricings.js";
+import { recordSet, reproduceCheck } from "./reproduce.js";
+import { copyEdits, madeOf, makeBaseEdits, newOptionEdits, PAGE_INPUT, pathEdits, periodsEdits, pricingsOf, renameEdits, startPricingsSource, swapEdits, waccText } from "./pricings.js";
 import { MadeOf, VersionsPage } from "./components/Pricings.js";
 import { capexEditLabel } from "../contracts/run.js";
 import type { Table } from "../contracts/table.js";
@@ -226,6 +227,8 @@ export function App() {
       setError(err instanceof Error ? err.message : String(err));
     }
   };
+  // The reproduce check of each recorded set pricing (CALC-SET-001), worked out once per run.
+  const setChecks = useMemo(() => new Map((state.setRecords ?? []).map((r) => [r.pricing, reproduceCheck(r, model, results.prices)])), [state.setRecords, model, results.prices]);
   const madeOfPanel = shownPricing && !scoped ? (
     <MadeOf
       pricing={shownPricing}
@@ -254,7 +257,11 @@ export function App() {
         }
       }}
       onMakeBase={() => {
-        const err = applyAll(makeBaseEdits(state, shownPricing.name, new Date().toISOString().slice(0, 10)));
+        const today = new Date().toISOString().slice(0, 10);
+        // The old base case becomes a set pricing: its prices and inputs are recorded for the reproduce check (CALC-SET-001).
+        const was = pricingList?.find((p) => p.status === "Base case" && p.name !== shownPricing.name);
+        const record: Edit[] = was ? [{ kind: "recordSet", record: recordSet(model, results.prices, was.name, today) }] : [];
+        const err = applyAll([...makeBaseEdits(state, shownPricing.name, today), ...record]);
         if (err) setError(err);
       }}
       openVersions={() => open("versions")}
@@ -468,6 +475,9 @@ export function App() {
             periodsOf={(p) => ({ text: String(model.scenarios?.[p]?.pricing.pricingPeriods ?? model.settings.pricingPeriods ?? ""), own: state.scenarios[p]?.pricing.pricingPeriods !== undefined })}
             waccOf={(p) => waccText(results["input:parameters"], p)}
             years={modelYears(model.settings)}
+            setCheck={(p) => setChecks.get(p) ?? null}
+            onRecord={(p) => { const err = applyAll([{ kind: "recordSet", record: recordSet(model, results.prices, p, new Date().toISOString().slice(0, 10)) }]); if (err) setError(err); }}
+            onCopy={(p) => optionChange(() => copyEdits(state, p), p)}
             onStart={() => {
               try {
                 const priced = model.datasets.versions ? distinctPriced(results) : [];
@@ -954,6 +964,7 @@ function describe(e: Edit): string {
     case "setScenario": return `Set pricing scenario for ${e.version}`;
     case "keepOption": return `Kept the what-if "${e.option.name}" as an option`;
     case "dropKept": return `Removed the kept option "${e.name}"`;
+    case "recordSet": return `Recorded the set prices of "${e.record.pricing}"`;
     case "setControl": return e.value.trim() ? `Control total source figure ${e.value.trim()}` : "Cleared a control total source figure";
     case "saveChart": return `Saved chart "${e.chart.title}"`;
     case "removeChart": return `Removed a chart`;

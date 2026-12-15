@@ -50,6 +50,19 @@ export type IsolateChoice = z.infer<typeof IsolateChoice>;
 /** A What-if question kept as an option (CALC-KEEP-001): its name, the version it came from and its mix. */
 export const KeptOptionSchema = z.object({ name: z.string().min(1).max(120), base: z.string().min(1), mix: RunMix });
 
+/**
+ * What a pricing was when it was set (CALC-SET-001, STO-SET-001): its prices by year and charge, and a fingerprint of
+ * each input it was priced on and of its settings, so the reproduce check can say what was edited since.
+ */
+export const SetRecordSchema = z.object({
+  pricing: z.string().min(1),
+  on: z.string(),
+  prices: z.array(z.object({ fy: z.string(), charge: z.string(), price: z.string() })),
+  inputs: z.record(z.string(), z.string()),
+  settings: z.string(),
+});
+export type SetRecord = z.infer<typeof SetRecordSchema>;
+
 export const Edit = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("addSource"), dataset: z.string().min(1), source: Source }),
   z.object({ kind: z.literal("removeSource"), dataset: z.string() }),
@@ -71,6 +84,8 @@ export const Edit = z.discriminatedUnion("kind", [
   // Keep a What-if question as an option, or drop a kept one (UI-SANDBOX-007).
   z.object({ kind: z.literal("keepOption"), option: KeptOptionSchema }),
   z.object({ kind: z.literal("dropKept"), name: z.string() }),
+  // Record a set pricing's prices and input fingerprints (CALC-SET-001), replacing any earlier record of it.
+  z.object({ kind: z.literal("recordSet"), record: SetRecordSchema }),
   // The question log (STO-QLOG-001).
   z.object({ kind: z.literal("askQuestion"), question: Question }),
   z.object({ kind: z.literal("answerQuestion"), id: z.string(), answer: z.string(), by: z.string(), on: z.string() }),
@@ -104,6 +119,8 @@ export const AppState = z.object({
   isolate: IsolateChoice.optional(),
   /** What-if questions kept as options (CALC-KEEP-001, STO-KEEP-001); older files have none. */
   kept: z.array(KeptOptionSchema).optional(),
+  /** What each set pricing was when it was set (CALC-SET-001, STO-SET-001); older files have none. */
+  setRecords: z.array(SetRecordSchema).optional(),
   /**
    * The airport's private key for signing share files (STO-SIGNKEY-001): made on the first share, kept only in the encrypted
    * save file, outside the edit log so Undo never loses it.
@@ -209,6 +226,9 @@ export function applyEdit(state: AppState, edit: Edit, at: string): AppState {
     case "dropKept":
       next.kept = (next.kept ?? []).filter((k) => k.name !== e.name);
       if (!next.kept.length) delete next.kept;
+      break;
+    case "recordSet":
+      next.setRecords = [...(next.setRecords ?? []).filter((r) => r.pricing !== e.record.pricing), e.record];
       break;
     case "setIsolate":
       // Only rules that pick something or include are kept; nothing left and comparing in full is no choice at all.

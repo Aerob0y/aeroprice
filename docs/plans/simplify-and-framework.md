@@ -154,12 +154,12 @@ Done when: a 3-year and a 5-year option sit side by side on every chart, built w
 Done when: last period's wash-up is one input, carried into next year's prices, and a past pricing reproduces or
 names the edited inputs.
 
-- [ ] Settle the conventions above (discounting, tax basis, order) in the calculation spec
-- [ ] Reproduce check for a set pricing: compare with the recorded set prices, list input versions edited since
-- [ ] Copy and change a past pricing; show it beside the original
-- [ ] Carried amount: wash-ups and under/over-recovery, with interest, into next year's revenue needed, with a
+- [x] Settle the conventions above (discounting, tax basis, order) in the calculation spec
+- [x] Reproduce check for a set pricing: compare with the recorded set prices, list input versions edited since
+- [x] Copy and change a past pricing; show it beside the original
+- [x] Carried amount: wash-ups and under/over-recovery, with interest, into next year's revenue needed, with a
       reconciliation line
-- [ ] Opening position input: last period's carried amount and tax losses
+- [x] Opening position input: last period's carried amount and tax losses
 
 ### Step 5. The framework, then release
 
