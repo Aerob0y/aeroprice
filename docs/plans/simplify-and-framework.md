@@ -142,12 +142,12 @@ what was assumed or missing.
 
 Done when: a 3-year and a 5-year option sit side by side on every chart, built without editing a file.
 
-- [ ] Options screen: a table of switches per option, stored in the existing files
-- [ ] Set pricing periods by clicking years
-- [ ] Price path as a drop-down per option
-- [ ] Projects (lives of new assets, timing) can differ by option
-- [ ] Keep a What-if question as an option (saved in the save file)
-- [ ] Report for any window of years: assets commissioned and prices (the "client email" answer)
+- [x] Options screen: a table of switches per option, stored in the existing files
+- [x] Set pricing periods by clicking years
+- [x] Price path as a drop-down per option
+- [x] Projects (lives of new assets, timing) can differ by option
+- [x] Keep a What-if question as an option (saved in the save file)
+- [x] Report for any window of years: assets commissioned and prices (the "client email" answer)
 
 ### Step 4. Past pricing and wash-ups
 
