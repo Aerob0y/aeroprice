@@ -68,12 +68,12 @@ export function carriedAmount(nodes: Readonly<Record<string, Table | undefined>>
   const volume = new Map<string, Decimal>();
   for (const r of nodes[CHARGE_VOLUMES]?.rows ?? []) if (has(r.Volume)) volume.set(key(r.Version, r.FY, r.Charge), new Decimal(String(r.Volume)));
   // The model's lines: every priced version, charge and year, with its price.
-  const lines = new Map<string, Line & { price: unknown; period: unknown }>();
+  const lines = new Map<string, Line & { price: unknown; period: unknown; basis: unknown }>();
   const years = new Map<string, string[]>();
   const firstPriced = new Map<string, string>();
   for (const r of prices.rows) {
     const [version, charge, fy] = [String(r.Version), String(r.Charge), String(r.FY)];
-    lines.set(key(version, charge, fy), { version, charge, fy, opening: ZERO, washed: ZERO, paid: ZERO, price: r.Price, period: r.Period });
+    lines.set(key(version, charge, fy), { version, charge, fy, opening: ZERO, washed: ZERO, paid: ZERO, price: r.Price, period: r.Period, basis: r.Basis });
     years.set(version, [...(years.get(version) ?? []), fy]);
     if (has(r.Period)) {
       const f = firstPriced.get(key(version, charge));
@@ -132,6 +132,7 @@ export function carriedAmount(nodes: Readonly<Record<string, Table | undefined>>
         Charge: l.charge,
         FY: l.fy,
         Period: has(l.period) ? String(l.period) : null,
+        Basis: has(l.basis) ? String(l.basis) : null,
         "Opening position": l.opening.toString(),
         "Washed up": l.washed.toString(),
         Paid: l.paid.toString(),
@@ -156,6 +157,7 @@ export function carriedAmount(nodes: Readonly<Record<string, Table | undefined>>
         { name: "Charge", role: "dimension", type: "string" },
         { name: "FY", role: "dimension", type: "string" },
         { name: "Period", role: "attribute", type: "string" },
+        { name: "Basis", role: "attribute", type: "string" },
         money("Opening position"),
         money("Washed up"),
         money("Paid"),

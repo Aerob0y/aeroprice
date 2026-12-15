@@ -46,6 +46,8 @@
     "revenue_split": "3873a59cecce321f4b780ca7bc6dc9b83c4e13338eb0d45e6a53dd4a1fe09c25",
     "washups": "eb3d019ccef37371a33bffea6b614b7cb7649d58ae5ef1bf25c9fa5f72dc3e77",
     "washup_payments": "dae83c27535d71badee52ad35b6cf317f65c2768f356e672558688347f8b4db2",
+    "carried_amount": "903812ccd53bc2bc141e38905cd5e34a2b91f795ca83d904a7c8b6354ab467c5",
+    "carried_reconciliation": "7b70da4fff87cabc83bbbf86cd062b3652f3f5234f86980cea9c5e0676778ece",
     "allocated:asset_roll": "f9e03511fecccc0b7b7624700fa5a708771eddf5d03988f434ba5ca95bdc74d0"
   },
   "sample": {
