@@ -27,12 +27,12 @@ import { IsolatePanel } from "./components/Isolate.js";
 import { assetNamesOf, emptyIsolate, fullName, isolateNote, isolateMix, isolateSections, mergeIsolated, type IsolateDraft } from "./isolate.js";
 import { hasPage, type OtherTab } from "./chartPage.js";
 import { settingFieldId } from "./checks.js";
-import { SavedViewPanel, StoryPage, type StoryContext } from "./components/Story.js";
+import { SavedViewPanel, StepChartView, StoryPage, type StoryContext } from "./components/Story.js";
 import { OverviewPage } from "./components/Overview.js";
 import { Menu, type MenuChoice } from "./components/Menu.js";
 import { versionedDatasets } from "../graphing/bridge.js";
 import { BUNDLED_AIRPORTS, bundledAppState, bundledResults, southlakeAppState, southlakeCsvUrls, templateXlsxUrl } from "./southlake.js";
-import { exploreDatasets, parseStoryTab, SCREENS, storyTab, topic, topicOf, TOPICS, upgradeTab, type StoryStep, type TopicId } from "./story.js";
+import { exploreDatasets, parseStoryTab, SCREENS, WHATIF_CAPEX_TOOLS, storyTab, topic, topicOf, TOPICS, upgradeTab, type StoryStep, type TopicId } from "./story.js";
 import { nzRegulationOn, NZ_REGULATION, readFolds, writeFolds, type SettingsFold } from "./settingsGroups.js";
 import { dataMenuItems, packDownloads, pageAllowed, showsDataMenu, LANDING_EXAMPLES, ABOUT_STEPS, ABOUT_PRINCIPLES, landingOffer, openingTab, opensOnLanding, statusLine, type FileAction } from "./fileMenu.js";
 import type { BundledAirport } from "./southlake.js";
@@ -418,6 +418,18 @@ export function App() {
         )}
         {tab === "airports" && <ReferenceAirportsPage results={results} pick={pick} bar={bar} />}
         {tab === "whatif" && <WhatIf model={model} raw={raw} pick={pick} bar={bar} results={results} runMixes={runMixes} draft={sandbox} setDraft={setSandbox} />}
+        {/* The one place for capex what-ifs (UI-SANDBOX-006): each project's effect, moving or dropping capex, a new project. */}
+        {tab === "whatif" && (
+          <section className="panel whatif-capex">
+            <h2>Capex what-ifs</h2>
+            {WHATIF_CAPEX_TOOLS.map((t) => (
+              <details key={t.short} className="settings-fold">
+                <summary>{t.short}: {t.question}</summary>
+                <StepChartView chart={t.chart} ctx={ctx} title={t.short} />
+              </details>
+            ))}
+          </section>
+        )}
         {tab === "versions" && (
           <VersionsPage
             raw={raw}

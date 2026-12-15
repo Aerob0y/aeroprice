@@ -8,7 +8,7 @@ import { Engine } from "../src/engine/engine.js";
 import { aggregate } from "../src/graphing/aggregate.js";
 import { distinctValues } from "../src/graphing/views.js";
 import { defaultSpec } from "../src/app/components/Explorer.js";
-import { defaultVersionPick, exploreDatasets, findSavedStep, groupOf, nextStep, OVERVIEW, PRESET_NODE, presetSpec, previousStep, parseStoryTab, SCREENS, screenOfPage, screenTopics, storyTab, topic, topicOf, TOPICS, upgradeTab, type PresetName, type ScreenId, type TopicId } from "../src/app/story.js";
+import { defaultVersionPick, exploreDatasets, findSavedStep, groupOf, nextStep, OVERVIEW, PRESET_NODE, presetSpec, previousStep, parseStoryTab, SCREENS, screenOfPage, screenTopics, storyTab, topic, topicOf, TOPICS, upgradeTab, WHATIF_CAPEX_TOOLS, type PresetName, type ScreenId, type TopicId } from "../src/app/story.js";
 import { packDownloads, pageAllowed } from "../src/app/fileMenu.js";
 import { hasPage, PAGES } from "../src/app/chartPage.js";
 import type { SavedView } from "../src/contracts/chart.js";
@@ -105,7 +105,7 @@ describe("Index tabs", () => {
 
 describe("Projects tab", () => {
   it("sits after Capex with the register, the largest price effects and project_impacts charts (covers UI-PROJ-001)", () => {
-    expect([topic("projects").name, topic("projects").steps.map((s) => s.short), topic("projects").datasets]).toEqual(["Projects", ["Project register", "Largest price effects", "Test a project"], ["input:projects", "project_impacts"]]);
+    expect([topic("projects").name, topic("projects").steps.map((s) => s.short), topic("projects").datasets]).toEqual(["Projects", ["Project register", "Largest price effects"], ["input:projects", "project_impacts"]]);
     expect(groupOf("projects").name).toBe("Inputs");
     expect(hasPage("projects")).toBe(true);
     const extra = PAGES.projects!.extra!;
@@ -196,5 +196,19 @@ describe("version bar defaults", () => {
     expect(defaultVersionPick(undefined, ["A", "B"])).toEqual({ version: "A", baseline: null });
     // Southlake Regional marks Base
     expect(defaultVersionPick(southlakeState().datasets.versions, ["Base", "Board", "High pax"])).toEqual({ version: "Base", baseline: null });
+  });
+});
+
+describe("capex what-ifs in one place", () => {
+  it("keeps the three capex what-ifs on the What-if tab only, and sends old addresses there (covers UI-SANDBOX-006)", () => {
+    expect(WHATIF_CAPEX_TOOLS.map((s) => s.chart)).toEqual([
+      { kind: "view", name: "capexEffect" },
+      { kind: "view", name: "capexWhatIf" },
+      { kind: "view", name: "projectTest" },
+    ]);
+    const charts = TOPICS.flatMap((t) => t.steps.map((s) => s.chart));
+    for (const t of WHATIF_CAPEX_TOOLS) expect(charts).not.toContainEqual(t.chart);
+    expect(["st:capex:5", "st:capex:6", "st:projects:3"].map(upgradeTab)).toEqual(["whatif", "whatif", "whatif"]);
+    expect(upgradeTab("st:capex:4")).toBe("st:capex:4");
   });
 });

@@ -3,7 +3,7 @@ import DecimalBase from "decimal.js";
 import { describe, expect, it } from "vitest";
 import { createEngineHost, type MixesMessage, type WorkerMessage } from "../src/app/engineHost.js";
 import { bundledAppState } from "../src/app/southlake.js";
-import { topic } from "../src/app/story.js";
+import { topic, WHATIF_CAPEX_TOOLS } from "../src/app/story.js";
 import { mixState } from "../src/calc/versions.js";
 import { mixLabel, type RunMix } from "../src/contracts/run.js";
 import type { ModelState } from "../src/contracts/state.js";
@@ -79,10 +79,8 @@ describe("capex price effect on Southlake and the demonstration airports", () =>
 });
 
 describe("capex price effect step", () => {
-  it("sits on the Capex tab just before What if (covers UI-CAPEX-EFFECT-001)", () => {
-    const steps = topic("capex").steps;
-    const i = steps.findIndex((s) => s.short === "Price effect");
-    expect(steps[i]!.chart).toEqual({ kind: "view", name: "capexEffect" });
-    expect(steps[i + 1]!.short).toBe("What if");
+  it("is the first capex what-if on the What-if tab (covers UI-CAPEX-EFFECT-001)", () => {
+    expect(WHATIF_CAPEX_TOOLS[0]!.chart).toEqual({ kind: "view", name: "capexEffect" });
+    expect(topic("capex").steps.map((s) => s.chart)).not.toContainEqual({ kind: "view", name: "capexEffect" });
   });
 });

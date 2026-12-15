@@ -7,7 +7,7 @@ import { Decimal } from "../src/calc/decimal.js";
 import { modelNodes } from "../src/calc/registry.js";
 import { Engine } from "../src/engine/engine.js";
 import { count, growthAYear, money000, stepAnswer } from "../src/app/answers.js";
-import { topic, TOPICS } from "../src/app/story.js";
+import { topic, TOPICS, WHATIF_CAPEX_TOOLS } from "../src/app/story.js";
 import { southlakeState } from "./southlake.js";
 
 const state = southlakeState();
@@ -55,7 +55,7 @@ describe("one-line answers", () => {
   });
 
   it("gives no answer for calculators, what-ifs or missing results (covers UI-STORY-012)", () => {
-    expect(stepAnswer(step("capex", "What if"), results, base)).toBeNull();
+    expect(stepAnswer(WHATIF_CAPEX_TOOLS[1]!.chart, results, base)).toBeNull();
     expect(stepAnswer(step("wacc", "WACC scenarios"), results, base)).toBeNull();
     expect(stepAnswer(step("traffic", "Passenger forecast"), {}, base)).toBeNull();
     expect(stepAnswer(step("traffic", "Passenger forecast"), results, { version: "Nope", baseline: null })).toBeNull();

@@ -1,5 +1,5 @@
 /**
- * Test a project (UI-PROJ-004): type a new project on the Projects tab and see what it would price at on the chosen
+ * Test a project (UI-PROJ-004): type a new project on the What-if tab and see what it would price at on the chosen
  * version, without a file and without saving. It runs in the background as a what-if test project.
  */
 import { useMemo, useState } from "react";

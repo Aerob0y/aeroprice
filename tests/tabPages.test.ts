@@ -156,14 +156,14 @@ describe("Capex on the chart page", () => {
   it("lists its steps, then the capital plan by plan and by asset class with drill-down and compare (covers UI-PAGE-005)", () => {
     expect(hasPage("capex")).toBe(true);
     const list = names("capex");
-    expect(list.slice(0, 6)).toEqual(["Investment", "Big projects", "Against traffic", "Since last plan", "Price effect", "What if"].map((n) => `Selected charts: ${n}`));
-    expect(list.slice(6)).toEqual(["Amount: Amount by Plan", "Amount: Amount by Class group", "Amount: Amount by Version"]);
+    expect(list.slice(0, 4)).toEqual(["Investment", "Big projects", "Against traffic", "Since last plan"].map((n) => `Selected charts: ${n}`));
+    expect(list.slice(4)).toEqual(["Amount: Amount by Plan", "Amount: Amount by Class group", "Amount: Amount by Version"]);
     const plan = pageCharts("capex", results).find((c) => c.id === "Amount|Plan") as SpecChart;
     expect(plan.start.kind === "generated" && plan.start.spec.drill).toEqual({ hierarchy: "Capital plan", path: [] });
     const { diff } = compared(plan, { version: "Board", baseline: "Base" });
     expect(diff.difference).toEqual({ version: "Board", baseline: "Base" });
     const own = pageCharts("capex", results).filter((c) => c.kind === "step" && c.ownCompare).map((c) => c.name);
-    expect(own).toEqual(["Since last plan", "What if"]);
+    expect(own).toEqual(["Since last plan"]);
     expect(renderPage("capex", 1, results)).toContain('aria-current="true">Investment</button>');
   });
 });

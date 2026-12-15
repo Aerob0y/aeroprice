@@ -225,8 +225,6 @@ export const TOPICS: readonly Topic[] = [
       { short: "Big projects", question: "What are the big projects?", chart: view("capexByProject") },
       { short: "Against traffic", question: "Is investment keeping pace with traffic?", chart: view("capexPax") },
       { short: "Since last plan", question: "What moved since the compared-with version?", chart: view("capexMoved") },
-      { short: "Price effect", question: "How much does each project add to the price?", chart: view("capexEffect") },
-      { short: "What if", question: "What if a project moved, grew, shrank or was dropped?", chart: view("capexWhatIf") },
     ],
   },
   {
@@ -237,7 +235,6 @@ export const TOPICS: readonly Topic[] = [
     steps: [
       { short: "Project register", question: "What is each project, what is assumed, and what does it add to the price?", chart: view("projectRegister") },
       { short: "Largest price effects", question: "Which projects add most to the price per passenger?", chart: view("projectPrice") },
-      { short: "Test a project", question: "What would a new project add to the price?", chart: view("projectTest") },
     ],
   },
   {
@@ -455,8 +452,23 @@ export function previousStep(id: TopicId, step: number): { topic: TopicId; step:
 /** Page addresses from before the stories: "views" (Key charts) is now Overview, "charts" (Saved charts) Key charts. */
 export function upgradeTab(tab: string): string {
   // The Old chain tab is gone (UI-FLOW-003): its address opens How it works.
+  // The capex what-if steps moved to the What-if tab (UI-SANDBOX-006).
+  if (MOVED_TO_WHATIF.has(tab)) return "whatif";
   return tab === "views" ? "overview" : tab === "charts" ? "keycharts" : tab === "chain" ? "flow" : tab;
 }
+
+/**
+ * The capex what-ifs, all on the What-if tab (UI-SANDBOX-006), after its questions: each project's price effect, moving,
+ * resizing or dropping capex (kept as a version if wanted), and testing a new project.
+ */
+export const WHATIF_CAPEX_TOOLS: readonly StoryStep[] = [
+  { short: "Price effect of each project", question: "How much does each capex project add to the price?", chart: view("capexEffect") },
+  { short: "Move, resize or drop capex", question: "What if a project moved, grew, shrank or was dropped?", chart: view("capexWhatIf") },
+  { short: "Test a new project", question: "What would a new project add to the price?", chart: view("projectTest") },
+];
+
+/** Addresses of the capex what-if steps the Capex and Projects tabs used to end with (UI-SANDBOX-006). */
+const MOVED_TO_WHATIF = new Set(["st:capex:5", "st:capex:6", "st:projects:3"]);
 
 /** The node a preset reads. */
 export const PRESET_NODE: Record<PresetName, string> = {

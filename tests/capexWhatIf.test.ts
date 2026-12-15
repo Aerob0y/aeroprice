@@ -11,7 +11,7 @@ import { bundledAppState } from "../src/app/southlake.js";
 import { capexTargets, noEdits, WHAT_IF, whatIfData, whatIfRuns } from "../src/graphing/capexWhatIf.js";
 import { applyEdit, toModelState } from "../src/state/app.js";
 import { pricingsOf } from "../src/app/pricings.js";
-import { topic } from "../src/app/story.js";
+import { topic, WHATIF_CAPEX_TOOLS } from "../src/app/story.js";
 import { southlakeState } from "./southlake.js";
 
 const capex = (rows: Record<string, unknown>[]): Table =>
@@ -143,9 +143,8 @@ describe("capex what-if view", () => {
 });
 
 describe("capex what-if step", () => {
-  it("ends the Capex tab with the What if step (covers UI-CAPEX-WHATIF-001)", () => {
-    const last = topic("capex").steps.at(-1)!;
-    expect(last.short).toBe("What if");
-    expect(last.chart).toEqual({ kind: "view", name: "capexWhatIf" });
+  it("is a capex what-if on the What-if tab, not a Capex step (covers UI-CAPEX-WHATIF-001)", () => {
+    expect(WHATIF_CAPEX_TOOLS.map((s) => s.chart)).toContainEqual({ kind: "view", name: "capexWhatIf" });
+    expect(topic("capex").steps.map((s) => s.chart)).not.toContainEqual({ kind: "view", name: "capexWhatIf" });
   });
 });
