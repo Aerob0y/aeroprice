@@ -39,7 +39,7 @@ import { ASSET_TOTALS } from "./allocation.js";
 import { BUILDING_BLOCKS } from "./buildingBlocks.js";
 import { inputNodeId } from "./inputs.js";
 import { periodRows, PERIODS } from "./periods.js";
-import { chargeShares, chargeTilt, PRICES } from "./prices.js";
+import { chargeShares, chargeTilt, MODEL_PRICES } from "./prices.js";
 
 export const RESIDUAL_RAB = "residual_rab";
 const ZERO = new Decimal(0);
@@ -66,7 +66,7 @@ export const residualRabNode: CalcNode = {
   reads: {
     datasets: ["charges"],
     settings: ["priceEscalation"],
-    nodes: [PRICES, BUILDING_BLOCKS, ASSET_TOTALS, PERIODS, inputNodeId("parameters")],
+    nodes: [MODEL_PRICES, BUILDING_BLOCKS, ASSET_TOTALS, PERIODS, inputNodeId("parameters")],
   },
   run({ datasets, settings, nodes }) {
     const escalation = stringSetting(settings, "priceEscalation");
@@ -102,7 +102,7 @@ export const residualRabNode: CalcNode = {
     const filled = (v: unknown) => v !== null && v !== undefined && String(v).trim() !== "";
     // Charges with their own pricing terms or a weight are not levelised (CALC-RAB-006).
     const own = new Set(datasets.charges!.rows.filter((c) => filled(c.Periods) || filled(c["First charge year"]) || String(c.Profile ?? "").trim() === "Asset growth" || filled(c.Weight)).map((c) => String(c.Charge)));
-    for (const r of nodes[PRICES]!.rows) {
+    for (const r of nodes[MODEL_PRICES]!.rows) {
       if (own.has(String(r.Charge))) continue;
       priced.set(JSON.stringify([String(r.Version), String(r.FY), String(r.Charge)]), r);
       charges.set(String(r.Charge), String(r.Recovers));

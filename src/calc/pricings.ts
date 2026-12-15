@@ -16,7 +16,8 @@ import { resolveVersion, VERSION_COLUMN, versionChain } from "./versions.js";
 import { PATH_TARGETS, PRICE_PATHS } from "./nodes/pricePath.js";
 
 export const PRICINGS = "pricings";
-export const PRICING_STATUSES = ["Base case", "Option", "Set"] as const;
+/** Outturn (CALC-OUT-001): what actually happened, charging the set prices of the pricing it is compared with. */
+export const PRICING_STATUSES = ["Base case", "Option", "Set", "Outturn"] as const;
 export type PricingStatus = (typeof PRICING_STATUSES)[number];
 
 /** Columns of the pricings dataset that are not inputs. */
@@ -75,7 +76,7 @@ export function readPricings(state: ModelState): Pricing[] | null {
     if (name === null) throw new Error("pricings: a row has no Pricing name");
     if (out.some((p) => p.name === name)) throw new Error(`pricings: "${name}" is listed twice`);
     const status = text(r.Status) ?? "Option";
-    if (!(PRICING_STATUSES as readonly string[]).includes(status)) throw new Error(`pricings: "${name}" has status "${status}"; use Base case, Option or Set`);
+    if (!(PRICING_STATUSES as readonly string[]).includes(status)) throw new Error(`pricings: "${name}" has status "${status}"; use Base case, Option, Set or Outturn`);
     const from: Record<string, string> = {};
     for (const c of inputs) {
       const v = text(r[c]);

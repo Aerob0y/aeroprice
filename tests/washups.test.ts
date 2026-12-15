@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { Decimal } from "../src/calc/decimal.js";
 import { applyPricings } from "../src/calc/pricings.js";
-import { PRICES } from "../src/calc/nodes/prices.js";
+import { MODEL_PRICES } from "../src/calc/nodes/prices.js";
 import { inputNodeId } from "../src/calc/nodes/inputs.js";
 import { projectMovesWith } from "../src/calc/nodes/washup.js";
 import { WASHUP_PAYMENTS, WASHUPS_NODE } from "../src/calc/nodes/washups.js";
@@ -38,7 +38,7 @@ function run(rows: Record<string, string>[] | null, settings: Record<string, str
   const engine = new Engine(modelNodes(state.datasets));
   const report = engine.run(state);
   const get = (id: string) => (engine.has(id) ? engine.result(id).rows : []);
-  return { report, engine, rows: get(WASHUPS_NODE), payments: get(WASHUP_PAYMENTS), prices: get(PRICES) };
+  return { report, engine, rows: get(WASHUPS_NODE), payments: get(WASHUP_PAYMENTS), prices: get(MODEL_PRICES) };
 }
 
 const of = (rows: Table["rows"], name: string, version: string) => rows.filter((r) => r["Wash-up"] === name && r.Version === version);

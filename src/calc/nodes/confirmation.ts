@@ -15,7 +15,7 @@ import { ASSET_TOTALS } from "./allocation.js";
 import { BUILDING_BLOCKS } from "./buildingBlocks.js";
 import { inputNodeId } from "./inputs.js";
 import { PERIODS } from "./periods.js";
-import { PRICES } from "./prices.js";
+import { MODEL_PRICES } from "./prices.js";
 
 export const CONFIRMATION = "confirmation";
 /** The largest difference ($000) that still passes: Decimal rounding only. */
@@ -28,7 +28,7 @@ type Field = (typeof FIELDS)[number];
 export const confirmationNode: CalcNode = {
   id: CONFIRMATION,
   version: 5,
-  reads: { datasets: [], settings: [], nodes: [PRICES, BUILDING_BLOCKS, ASSET_TOTALS, PERIODS, inputNodeId("parameters")] },
+  reads: { datasets: [], settings: [], nodes: [MODEL_PRICES, BUILDING_BLOCKS, ASSET_TOTALS, PERIODS, inputNodeId("parameters")] },
   run({ nodes }) {
     const params = parameterLookup(nodes[inputNodeId("parameters")]!);
     const sums = new Map<string, Record<Field, Decimal>>();
@@ -44,7 +44,7 @@ export const confirmationNode: CalcNode = {
     const pricedOn = new Map<string, Map<string, Set<string>>>();
     const dates = new Map<string, { rev: Decimal; exp: Decimal; open: Decimal; close: Decimal }>();
     const requirements = new Map<string, Decimal>();
-    for (const r of nodes[PRICES]!.rows) {
+    for (const r of nodes[MODEL_PRICES]!.rows) {
       add(r.Version, r.FY, r.Recovers, "Revenue", r.Revenue);
       add(r.Version, r.FY, r.Recovers, "Revenue", r["Other revenue"]);
       const v = String(r.Version);

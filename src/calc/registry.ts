@@ -15,7 +15,7 @@ import { makeWashupsNode, washupPaymentsNode } from "./nodes/washups.js";
 import { averagePriceNode } from "./nodes/averagePrice.js";
 import { buildingBlocks } from "./nodes/buildingBlocks.js";
 import { INCENTIVES } from "./openingPosition.js";
-import { makeCarriedAmountNode, makeCarriedReconciliationNode, OPENING_POSITION } from "./nodes/carriedAmount.js";
+import { makeCarriedAmountNode, makeCarriedReconciliationNode, makeChargedPricesNode, OPENING_POSITION } from "./nodes/carriedAmount.js";
 import { revenueSplitNode } from "./nodes/revenueSplit.js";
 import { cashFiguresNode } from "./nodes/cashFigures.js";
 import { chargeVolumesNode } from "./nodes/chargeVolumes.js";
@@ -122,7 +122,11 @@ export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[
     // Locked years: when a past_prices dataset (with a Charge and its facts) is loaded, prices also read it.
     const past = has(datasets[PAST_PRICES], "Charge") && nodes.some((n) => n.id === inputNodeId(PAST_PRICES));
     if (charges) {
-      nodes.push(periodsNode, makePricesNode(past), horizonChecksNode(opexSource, notForecast, withTraffic));
+      const washups = has(datasets.versions, "Version", "Parent") && has(datasets[WASHUPS], "Wash-up", "Input");
+      // The model prices, then the prices as charged, with the carried amount paid into them (CALC-CARRY-004).
+      // Outturns: versions marked as what actually happened (CALC-OUT-001).
+      const outturns = has(datasets.versions, "Version", "Status") && datasets.versions!.rows.some((r) => r.Status === "Outturn");
+      nodes.push(periodsNode, makePricesNode(past, outturns), makeChargedPricesNode(washups || opening), horizonChecksNode(opexSource, notForecast, withTraffic));
       if (has(datasets.published_charges, "Published charge", "Charge")) nodes.push(publishedChargesNode);
       nodes.push(priceBuildUpNode, confirmationNode, comcomChecksNode);
       // ComCom disclosure schedules S18 to S20 (#4); S18(xi) names capex projects when capex is allocated.
@@ -144,7 +148,6 @@ export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[
       if (has(datasets.capex, "Project") && withTraffic) nodes.push(projectImpactsNode(projects, forecast));
       if (has(datasets.versions, "Version", "Parent")) nodes.push(comparisonNode);
       // Wash-ups from the washups file, side by side, and their payments (CALC-WASHUPS-001).
-      const washups = has(datasets.versions, "Version", "Parent") && has(datasets[WASHUPS], "Wash-up", "Input");
       if (washups) nodes.push(makeWashupsNode(past, otherRevenue, interest, escalators, revaluations, disposals), washupPaymentsNode);
       // Money carried between years, in one place, with its reconciliation (CALC-CARRY-001 to 003).
       if (washups || opening) nodes.push(makeCarriedAmountNode(washups, opening), makeCarriedReconciliationNode(washups, opening));

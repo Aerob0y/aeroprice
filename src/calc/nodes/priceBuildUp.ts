@@ -20,7 +20,7 @@ import type { CalcNode } from "../../contracts/node.js";
 import type { Table } from "../../contracts/table.js";
 import { Decimal } from "../decimal.js";
 import { BUILDING_BLOCKS } from "./buildingBlocks.js";
-import { PRICES } from "./prices.js";
+import { MODEL_PRICES } from "./prices.js";
 
 export const PRICE_BUILD_UP = "price_build_up";
 /** Blocks in the order they stack: costs first, revaluation (below zero) last. */
@@ -31,12 +31,12 @@ const ZERO = new Decimal(0);
 export const priceBuildUpNode: CalcNode = {
   id: PRICE_BUILD_UP,
   version: 2,
-  reads: { datasets: [], settings: [], nodes: [PRICES, BUILDING_BLOCKS] },
+  reads: { datasets: [], settings: [], nodes: [MODEL_PRICES, BUILDING_BLOCKS] },
   run({ nodes }) {
     const blocks = new Map<string, Table["rows"][number]>();
     for (const r of nodes[BUILDING_BLOCKS]!.rows) blocks.set(JSON.stringify([String(r.Version), String(r.FY), String(r["End point"])]), r);
     const rows: Table["rows"] = [];
-    for (const p of nodes[PRICES]!.rows) {
+    for (const p of nodes[MODEL_PRICES]!.rows) {
       const price = new Decimal(String(p.Price));
       const bb = blocks.get(JSON.stringify([String(p.Version), String(p.FY), String(p.Recovers)]));
       const values = PRICE_BLOCKS.map((b) => new Decimal(String(bb?.[b] ?? 0)));

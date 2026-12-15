@@ -7,7 +7,7 @@ import { allocatedId, ASSET_TOTALS } from "../src/calc/nodes/allocation.js";
 import { BUILDING_BLOCKS, buildingBlocksNode } from "../src/calc/nodes/buildingBlocks.js";
 import { inputNodeId } from "../src/calc/nodes/inputs.js";
 import { periodClock, periodsNode } from "../src/calc/nodes/periods.js";
-import { chargeShares, chargeTilt, PRICES, pricesNode } from "../src/calc/nodes/prices.js";
+import { chargeShares, chargeTilt, MODEL_PRICES, pricesNode } from "../src/calc/nodes/prices.js";
 import { PUBLISHED_CHARGES } from "../src/calc/nodes/publishedCharges.js";
 import { parameterLookup } from "../src/calc/parameters.js";
 import { modelNodes } from "../src/calc/registry.js";
@@ -160,7 +160,7 @@ describe("building blocks and prices on Southlake", () => {
 
   it("runs the whole chain without errors", () => {
     expect(report.errors).toEqual({});
-    expect(engine.has(PRICES)).toBe(true);
+    expect(engine.has(MODEL_PRICES)).toBe(true);
   });
 
   it("sums the asset roll-forward per version, year and end point as the line-by-line table does, built only on demand (covers CALC-ALLOC-006, CALC-ALLOC-007)", () => {
@@ -205,7 +205,7 @@ describe("building blocks and prices on Southlake", () => {
 
   it("sets prices so the present value of revenue equals that of the requirement, per charge and period (covers CALC-PRC-002)", () => {
     const groups = new Map<string, { rev: Decimal; req: Decimal }>();
-    for (const r of engine.result(PRICES).rows) {
+    for (const r of engine.result(MODEL_PRICES).rows) {
       const k = `${String(r.Version)}|${String(r.Period)}|${String(r.Charge)}`;
       const g = groups.get(k) ?? { rev: new Decimal(0), req: new Decimal(0) };
       g.rev = g.rev.plus(d(r.Revenue).times(d(r["Discount factor"])));
@@ -217,7 +217,7 @@ describe("building blocks and prices on Southlake", () => {
   });
 
   it("escalates prices by CPI each year, or holds them flat (covers CALC-PRC-003)", () => {
-    const intl = (e: Engine) => e.result(PRICES).rows.filter((r) => r.Version === "Base" && r.Charge === "International passenger").map((r) => d(r.Price));
+    const intl = (e: Engine) => e.result(MODEL_PRICES).rows.filter((r) => r.Version === "Base" && r.Charge === "International passenger").map((r) => d(r.Price));
     const cpi = intl(engine);
     expect(cpi[1]!.dividedBy(cpi[0]!).minus("1.021").abs().lt("1e-25")).toBe(true);
     const flatState = { ...state, settings: { ...state.settings, priceEscalation: "Flat" } };
@@ -228,7 +228,7 @@ describe("building blocks and prices on Southlake", () => {
   });
 
   it("tilts each year's price by (1 + CPI) x (1 + tilt), keeps PV revenue = PV requirement, and gives the untilted prices at zero tilt (covers CALC-PRC-006)", () => {
-    const rows = engine.result(PRICES).rows;
+    const rows = engine.result(MODEL_PRICES).rows;
     const path = (e: Table["rows"], v: string, charge: string) => e.filter((r) => r.Version === v && r.Charge === charge);
     const cpi = parameterLookup(engine.result(inputNodeId("parameters")));
     for (const charge of ["International passenger", "Landing 30t and over", "Helicopter landing"]) {
@@ -255,13 +255,13 @@ describe("building blocks and prices on Southlake", () => {
     const zero = new Engine(modelNodes(zeroState.datasets));
     zero.run(zeroState);
     const prices = (t: Table["rows"]) => t.filter((r) => r.Version === "Base").map((r) => [r.FY, r.Charge, r.Price, r.Revenue, r.Tilt]);
-    expect(prices(zero.result(PRICES).rows)).toEqual(prices(rows));
+    expect(prices(zero.result(MODEL_PRICES).rows)).toEqual(prices(rows));
     expect(rows.filter((r) => r.Version === "Base").every((r) => r.Tilt === "0")).toBe(true);
     // with Flat escalation the ratio is (1 + tilt) alone
     const flatState = { ...state, settings: { ...state.settings, priceEscalation: "Flat" } };
     const flat = new Engine(modelNodes(flatState.datasets));
     flat.run(flatState);
-    const f = path(flat.result(PRICES).rows, "Tilt -2%", "International passenger").map((r) => d(r.Price));
+    const f = path(flat.result(MODEL_PRICES).rows, "Tilt -2%", "International passenger").map((r) => d(r.Price));
     expect(f[1]!.dividedBy(f[0]!).minus("0.98").abs().lt("1e-25")).toBe(true);
   });
 
@@ -274,7 +274,7 @@ describe("building blocks and prices on Southlake", () => {
     const bb = new Map(days.result(BUILDING_BLOCKS).rows.map((r) => [`${String(r.Version)}|${String(r.FY)}|${String(r["End point"])}`, r]));
     const shares = chargeShares(daysState.datasets.charges!);
     const groups = new Map<string, Table["rows"]>();
-    for (const r of days.result(PRICES).rows) {
+    for (const r of days.result(MODEL_PRICES).rows) {
       const k = `${String(r.Version)}|${String(r.Period)}|${String(r.Charge)}`;
       groups.set(k, [...(groups.get(k) ?? []), r]);
     }
@@ -314,7 +314,7 @@ describe("building blocks and prices on Southlake", () => {
         if (fnpv(mid) > 0 === sign) lo = mid; else hi = mid;
       }
       expect(Math.abs(lo - wacc.toNumber()), k).toBeLessThan(1e-9);
-      const midYear = engine.result(PRICES).rows.find((r) => r.Version === version && r.Charge === charge && r.FY === rows[0]!.FY)!;
+      const midYear = engine.result(MODEL_PRICES).rows.find((r) => r.Version === version && r.Charge === charge && r.FY === rows[0]!.FY)!;
       if (!d(midYear.Price).equals(d(rows[0]!.Price))) differs++;
     }
     expect(differs).toBeGreaterThan(0);
@@ -346,7 +346,7 @@ describe("building blocks and prices on Southlake", () => {
         [inputNodeId("parameters")]: days.result(inputNodeId("parameters")),
       },
     });
-    const got = days.result(PRICES).rows;
+    const got = days.result(MODEL_PRICES).rows;
     expect(got).toHaveLength(exact.rows.length);
     exact.rows.forEach((r, i) => {
       expect(got[i]!.Charge).toBe(r.Charge);
@@ -355,7 +355,7 @@ describe("building blocks and prices on Southlake", () => {
     });
     // The default stays the building-block form: mid-year Southlake prices are unchanged by the days settings.
     const mid = at("mid-year", 182);
-    expect(mid.result(PRICES).rows).toEqual(engine.result(PRICES).rows);
+    expect(mid.result(MODEL_PRICES).rows).toEqual(engine.result(MODEL_PRICES).rows);
   });
 
   it("nets other revenue off the requirement before tax, so charges plus other revenue recover the same PV, and none gives today's prices (covers CALC-BB-002)", () => {
@@ -369,14 +369,14 @@ describe("building blocks and prices on Southlake", () => {
     };
     const none = without(false);
     const zero = without(true);
-    const rows = engine.result(PRICES).rows;
+    const rows = engine.result(MODEL_PRICES).rows;
     // Southlake has other revenue on the terminal and GA end points.
     const oi = (t: Table["rows"]) => t.reduce((s, r) => s.plus(d(r["Other revenue"])), new Decimal(0));
     expect(oi(rows).gt(0)).toBe(true);
-    expect(oi(none.result(PRICES).rows).isZero()).toBe(true);
+    expect(oi(none.result(MODEL_PRICES).rows).isZero()).toBe(true);
     // Zero other revenue (or none loaded) gives exactly the prices of no other revenue.
     const prices = (t: Table["rows"]) => t.map((r) => [r.Version, r.FY, r.Charge, r.Price, r.Revenue, r["Revenue requirement"]]);
-    expect(prices(zero.result(PRICES).rows)).toEqual(prices(none.result(PRICES).rows));
+    expect(prices(zero.result(MODEL_PRICES).rows)).toEqual(prices(none.result(MODEL_PRICES).rows));
     // Tax is unchanged, and the requirement falls by exactly the other revenue.
     const bb = (e: Engine) => new Map(e.result(BUILDING_BLOCKS).rows.map((r) => [`${String(r.Version)}|${String(r.FY)}|${String(r["End point"])}`, r]));
     const before = bb(none);
@@ -394,14 +394,14 @@ describe("building blocks and prices on Southlake", () => {
       }
       return out;
     };
-    const rev = pv(rows, "Revenue"), other = pv(rows, "Other revenue"), req = pv(none.result(PRICES).rows, "Revenue requirement");
+    const rev = pv(rows, "Revenue"), other = pv(rows, "Other revenue"), req = pv(none.result(MODEL_PRICES).rows, "Revenue requirement");
     for (const [k, v] of req) expect(rev.get(k)!.plus(other.get(k)!).minus(v).abs().lt("1e-20"), k).toBe(true);
     const intl = (t: Table["rows"]) => d(t.find((r) => r.Version === "Base" && r.Charge === "International passenger")!.Price);
-    expect(intl(rows).lt(intl(none.result(PRICES).rows))).toBe(true);
+    expect(intl(rows).lt(intl(none.result(MODEL_PRICES).rows))).toBe(true);
   });
 
   it("prices a development levy over its own periods from its first charge year, recovering its requirement over its period (covers CALC-PRC-008)", () => {
-    const levy = engine.result(PRICES).rows.filter((r) => r.Version === "Base" && r.Charge === "Baggage development levy");
+    const levy = engine.result(MODEL_PRICES).rows.filter((r) => r.Version === "Base" && r.Charge === "Baggage development levy");
     expect(levy.map((r) => [r.Period, r.FY, r["Price index"]]).map(([p, fy]) => [p, fy])).toEqual(
       ["FY2027", "FY2028", "FY2029", "FY2030", "FY2031", "FY2032"].map((fy) => ["BDL1", fy]),
     );
@@ -415,13 +415,13 @@ describe("building blocks and prices on Southlake", () => {
     expect(pv("Revenue").minus(pv("Revenue requirement")).abs().lt("1e-20")).toBe(true);
     expect(pv("Revenue requirement").gt(0)).toBe(true);
     // Other charges keep the global period.
-    expect(new Set(engine.result(PRICES).rows.filter((r) => r.Charge !== "Baggage development levy").map((r) => r.Period))).toEqual(new Set(["PSE4"]));
+    expect(new Set(engine.result(MODEL_PRICES).rows.filter((r) => r.Charge !== "Baggage development levy").map((r) => r.Period))).toEqual(new Set(["PSE4"]));
     // Badly written terms are errors naming the charge.
     const bad = (terms: Record<string, string>) => {
       const s = structuredClone(state);
       Object.assign(s.datasets.charges!.rows.find((r) => r.Charge === "Baggage development levy")!, terms);
       const e = new Engine(modelNodes(s.datasets));
-      return String(e.run(s).errors[PRICES] ?? "");
+      return String(e.run(s).errors[MODEL_PRICES] ?? "");
     };
     expect(bad({ Periods: "BDL1 FY2027-FY2032" })).toMatch(/"Baggage development levy" Periods: "BDL1 FY2027-FY2032" should look like/);
     expect(bad({ Periods: "BDL1: FY2020-FY2032" })).toMatch(/outside the model years/);
@@ -430,7 +430,7 @@ describe("building blocks and prices on Southlake", () => {
   });
 
   it("follows the levy's gross asset value x (1 + CPI), stepping when capex lands and never resetting, holding on zero only when asked (covers CALC-PRC-009)", () => {
-    const levy = (e: Engine, v = "Base") => e.result(PRICES).rows.filter((r) => r.Version === v && r.Charge === "Baggage development levy");
+    const levy = (e: Engine, v = "Base") => e.result(MODEL_PRICES).rows.filter((r) => r.Version === v && r.Charge === "Baggage development levy");
     const cpi = parameterLookup(engine.result(inputNodeId("parameters")));
     const gross = new Map(engine.result(BUILDING_BLOCKS).rows.filter((r) => r.Version === "Base" && r["End point"] === "Baggage levy").map((r) => [String(r.FY), d(r["Opening gross asset value"])]));
     const ratio = (rows: Table["rows"], i: number) => d(rows[i]!.Price).dividedBy(d(rows[i - 1]!.Price));
@@ -468,14 +468,14 @@ describe("building blocks and prices on Southlake", () => {
     expect(h[1]!["Price index"]).toBe("1");
     expect(ratio(h, 2).minus(cpi.need("Base", "FY2029", "CPI").plus(1)).abs().lt("1e-25")).toBe(true);
     const { report } = withTerms({ "First charge year": "FY2028", "Hold on zero": "N" });
-    expect(String(report.errors[PRICES])).toMatch(/gross asset value, which is zero in FY2028; set Hold on zero/);
+    expect(String(report.errors[MODEL_PRICES])).toMatch(/gross asset value, which is zero in FY2028; set Hold on zero/);
     // The fare index (default profile) resets to 1 at each period start instead.
     const { e: fare } = withTerms({ Profile: "", Periods: "BDL1: FY2027-FY2030; BDL2: FY2031-FY2032" });
     expect(levy(fare)[4]!["Price index"]).toBe("1");
   });
 
   it("follows the closing gross value under assetGrowthBasis \"closing\", only up to the earlier year when set, with no double step at the switch (covers CALC-PRC-015)", () => {
-    const levy = (e: Engine) => e.result(PRICES).rows.filter((r) => r.Version === "Base" && r.Charge === "Baggage development levy");
+    const levy = (e: Engine) => e.result(MODEL_PRICES).rows.filter((r) => r.Version === "Base" && r.Charge === "Baggage development levy");
     const cpi = parameterLookup(engine.result(inputNodeId("parameters")));
     const gross = new Map(engine.result(BUILDING_BLOCKS).rows.filter((r) => r.Version === "Base" && r["End point"] === "Baggage levy").map((r) => [String(r.FY), d(r["Opening gross asset value"])]));
     const ratio = (rows: Table["rows"], i: number) => d(rows[i]!["Price index"]).dividedBy(d(rows[i - 1]!["Price index"]));
@@ -499,13 +499,13 @@ describe("building blocks and prices on Southlake", () => {
     expect(ratio(rows, 5).minus(gross.get("FY2032")!.dividedBy(gross.get("FY2031")!).times(growth("FY2032"))).abs().lt("1e-25")).toBe(true);
     expect(gross.get("FY2031")!.gt(gross.get("FY2030")!)).toBe(true);
     // Closing in the last model year is unknown; other values are errors.
-    expect(String(run({ assetGrowthBasis: "closing" }).report.errors[PRICES])).toMatch(/closing gross asset value, which is not known in FY2032/);
-    expect(String(run({ assetGrowthBasis: "average" }).report.errors[PRICES])).toMatch(/assetGrowthBasis must be "opening" or "closing"/);
-    expect(String(run({ assetGrowthBasisEarlier: "close to FY2030" }).report.errors[PRICES])).toMatch(/assetGrowthBasisEarlier must be "opening" or "closing"/);
+    expect(String(run({ assetGrowthBasis: "closing" }).report.errors[MODEL_PRICES])).toMatch(/closing gross asset value, which is not known in FY2032/);
+    expect(String(run({ assetGrowthBasis: "average" }).report.errors[MODEL_PRICES])).toMatch(/assetGrowthBasis must be "opening" or "closing"/);
+    expect(String(run({ assetGrowthBasisEarlier: "close to FY2030" }).report.errors[MODEL_PRICES])).toMatch(/assetGrowthBasisEarlier must be "opening" or "closing"/);
   });
 
   it("charges nothing in a year with no volume (covers CALC-PRC-004)", () => {
-    const tp = engine.result(PRICES).rows.find((r) => r.Version === "Base" && r.FY === "FY2031" && r.Charge === "Domestic turboprop passenger")!;
+    const tp = engine.result(MODEL_PRICES).rows.find((r) => r.Version === "Base" && r.FY === "FY2031" && r.Charge === "Domestic turboprop passenger")!;
     expect(tp.Volume).toBe("0");
     expect(tp.Revenue).toBe("0");
   });
@@ -523,7 +523,7 @@ describe("building blocks and prices on Southlake", () => {
   it("prices weighted charges on one price per weighted unit, keeping the price ratio exactly the weight and recovering the PV requirement (covers CALC-PRC-010)", () => {
     const { e, report: r } = weighted();
     expect(r.errors).toEqual({});
-    const rows = e.result(PRICES).rows;
+    const rows = e.result(MODEL_PRICES).rows;
     const bb = new Map(e.result(BUILDING_BLOCKS).rows.map((x) => [`${String(x.Version)}|${String(x.FY)}|${String(x["End point"])}`, d(x["Revenue requirement"])]));
     for (const version of ["Base", "High pax", "Tilt -2%"]) {
       const jet = rows.filter((x) => x.Version === version && x.Charge === "Domestic jet passenger");
@@ -539,27 +539,27 @@ describe("building blocks and prices on Southlake", () => {
     // In FY2031 turboprops carry no passengers but still keep the ratio.
     expect(rows.find((x) => x.Version === "Base" && x.FY === "FY2031" && x.Charge === "Domestic turboprop passenger")!.Volume).toBe("0");
     // A weight of 1 on both gives one common price; bad weights, mixed shares and different terms are errors.
-    const same = weighted("1", "1").e.result(PRICES).rows.filter((x) => x.Version === "Base" && x.FY === "FY2029" && String(x.Charge).startsWith("Domestic"));
+    const same = weighted("1", "1").e.result(MODEL_PRICES).rows.filter((x) => x.Version === "Base" && x.FY === "FY2029" && String(x.Charge).startsWith("Domestic"));
     expect(same[0]!.Price).toBe(same[1]!.Price);
-    expect(String(weighted("-2").report.errors[PRICES])).toMatch(/"Domestic jet passenger" Weight must be a number above 0/);
-    expect(String(weighted("1.5", "1", { Share: "1" }).report.errors[PRICES])).toMatch(/need a Share on every one or on none/);
-    expect(String(weighted("1.5", "1", { "First charge year": "FY2029" }).report.errors[PRICES])).toMatch(/need the same Basis, Periods, First charge year/);
+    expect(String(weighted("-2").report.errors[MODEL_PRICES])).toMatch(/"Domestic jet passenger" Weight must be a number above 0/);
+    expect(String(weighted("1.5", "1", { Share: "1" }).report.errors[MODEL_PRICES])).toMatch(/need a Share on every one or on none/);
+    expect(String(weighted("1.5", "1", { "First charge year": "FY2029" }).report.errors[MODEL_PRICES])).toMatch(/need the same Basis, Periods, First charge year/);
   });
 
   it("leaves an end point that no charge recovers unpriced: in the building blocks, absent from prices and published charges (covers CALC-PRC-011)", () => {
     const ends = new Set(engine.result(BUILDING_BLOCKS).rows.map((r) => r["End point"]));
     expect(ends.has("Commercial")).toBe(true);
-    expect(engine.result(PRICES).rows.some((r) => r.Recovers === "Commercial")).toBe(false);
+    expect(engine.result(MODEL_PRICES).rows.some((r) => r.Recovers === "Commercial")).toBe(false);
     // Recovering Domestic Turboprop from the weighted jet group leaves it a sink too, without error.
     const { e, report: r } = weighted();
     expect(r.errors).toEqual({});
-    expect(e.result(PRICES).rows.some((x) => x.Recovers === "Domestic Turboprop" || x.Recovers === "Commercial")).toBe(false);
+    expect(e.result(MODEL_PRICES).rows.some((x) => x.Recovers === "Domestic Turboprop" || x.Recovers === "Commercial")).toBe(false);
     expect(e.result(PUBLISHED_CHARGES).rows.length).toBe(engine.result(PUBLISHED_CHARGES).rows.length);
   });
 
   it("assembles each published charge as the sum of its component prices, per version and year (covers CALC-PUB-001)", () => {
     const pub = engine.result(PUBLISHED_CHARGES).rows;
-    const price = new Map(engine.result(PRICES).rows.map((r) => [`${String(r.Version)}|${String(r.FY)}|${String(r.Charge)}`, d(r.Price)]));
+    const price = new Map(engine.result(MODEL_PRICES).rows.map((r) => [`${String(r.Version)}|${String(r.FY)}|${String(r.Charge)}`, d(r.Price)]));
     expect(new Set(pub.map((r) => r["Published charge"]))).toEqual(new Set(["Domestic jet passenger charge", "Domestic turboprop passenger charge", "International passenger charge"]));
     for (const r of pub) {
       const parts = String(r.Components).split(" + ");

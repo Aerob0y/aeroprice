@@ -24,7 +24,7 @@ import { parameterLookup } from "../parameters.js";
 import { fyLabel } from "../time.js";
 import { CHARGE_VOLUMES } from "./chargeVolumes.js";
 import { inputNodeId } from "./inputs.js";
-import { PRICES } from "./prices.js";
+import { MODEL_PRICES, PRICES } from "./prices.js";
 import { taxRateOf, WASHUP_PAYMENTS, WASHUPS_NODE } from "./washups.js";
 import { OPENING_POSITION } from "../openingPosition.js";
 
@@ -63,8 +63,13 @@ export function openingCarried(opening: Table | undefined): Map<string, Decimal>
   return out;
 }
 
-export function carriedAmount(nodes: Readonly<Record<string, Table | undefined>>, withWashups: boolean, withOpening: boolean): { lines: Table; reconciliation: Table } {
-  const prices = nodes[PRICES]!;
+/** The versions marked Outturn (CALC-OUT-001): only their wash-ups are paid into their prices. */
+export function outturnVersions(versions: Table | undefined): Set<string> {
+  return new Set((versions?.rows ?? []).filter((r) => r.Status === "Outturn").map((r) => String(r.Version)));
+}
+
+export function carriedAmount(nodes: Readonly<Record<string, Table | undefined>>, withWashups: boolean, withOpening: boolean, outturns: ReadonlySet<string> = new Set()): { lines: Table; reconciliation: Table } {
+  const prices = nodes[MODEL_PRICES]!;
   const params = parameterLookup(nodes[PARAMS]!);
   const volume = new Map<string, Decimal>();
   for (const r of nodes[CHARGE_VOLUMES]?.rows ?? []) if (has(r.Volume)) volume.set(key(r.Version, r.FY, r.Charge), new Decimal(String(r.Volume)));
@@ -109,13 +114,13 @@ export function carriedAmount(nodes: Readonly<Record<string, Table | undefined>>
   };
   if (withWashups) {
     for (const w of nodes[WASHUPS_NODE]?.rows ?? []) {
-      if (!has(w["Washed up"]) || !has(w.Charge)) continue;
+      if (!has(w["Washed up"]) || !has(w.Charge) || !outturns.has(String(w.Version))) continue;
       const amount = new Decimal(String(w["Washed up"]));
       const line = lines.get(key(w.Version, w.Charge, w.FY));
       if (line) line.washed = line.washed.plus(amount);
       recOf(String(w.Version), String(w.Charge)).washed = recOf(String(w.Version), String(w.Charge)).washed.plus(amount);
     }
-    for (const p of nodes[WASHUP_PAYMENTS]?.rows ?? []) pay(String(p.Version), String(p.Charge), String(p.FY), new Decimal(String(p.Payment)));
+    for (const p of nodes[WASHUP_PAYMENTS]?.rows ?? []) if (outturns.has(String(p.Version))) pay(String(p.Version), String(p.Charge), String(p.FY), new Decimal(String(p.Payment)));
   }
   if (withOpening) {
     for (const [k, amount] of openingCarried(nodes[inputNodeId(OPENING_POSITION)])) {
@@ -202,10 +207,10 @@ export function carriedAmount(nodes: Readonly<Record<string, Table | undefined>>
 export function makeCarriedAmountNode(withWashups: boolean, withOpening: boolean): CalcNode {
   return {
     id: CARRIED_AMOUNT,
-    version: 2,
-    reads: { datasets: [], settings: [], nodes: [PRICES, CHARGE_VOLUMES, PARAMS, ...(withWashups ? [WASHUPS_NODE, WASHUP_PAYMENTS] : []), ...(withOpening ? [inputNodeId(OPENING_POSITION)] : [])] },
-    run({ nodes }) {
-      return carriedAmount(nodes, withWashups, withOpening).lines;
+    version: 3,
+    reads: { datasets: withWashups ? ["versions"] : [], settings: [], nodes: [MODEL_PRICES, CHARGE_VOLUMES, PARAMS, ...(withWashups ? [WASHUPS_NODE, WASHUP_PAYMENTS] : []), ...(withOpening ? [inputNodeId(OPENING_POSITION)] : [])] },
+    run({ datasets, nodes }) {
+      return carriedAmount(nodes, withWashups, withOpening, outturnVersions(datasets.versions)).lines;
     },
   };
 }
@@ -214,10 +219,39 @@ export function makeCarriedAmountNode(withWashups: boolean, withOpening: boolean
 export function makeCarriedReconciliationNode(withWashups: boolean, withOpening: boolean): CalcNode {
   return {
     id: CARRIED_RECONCILIATION,
-    version: 2,
-    reads: { datasets: [], settings: [], nodes: [PRICES, CHARGE_VOLUMES, PARAMS, ...(withWashups ? [WASHUPS_NODE, WASHUP_PAYMENTS] : []), ...(withOpening ? [inputNodeId(OPENING_POSITION)] : [])] },
+    version: 3,
+    reads: { datasets: withWashups ? ["versions"] : [], settings: [], nodes: [MODEL_PRICES, CHARGE_VOLUMES, PARAMS, ...(withWashups ? [WASHUPS_NODE, WASHUP_PAYMENTS] : []), ...(withOpening ? [inputNodeId(OPENING_POSITION)] : [])] },
+    run({ datasets, nodes }) {
+      return carriedAmount(nodes, withWashups, withOpening, outturnVersions(datasets.versions)).reconciliation;
+    },
+  };
+}
+
+/**
+ * The prices as charged (CALC-CARRY-004): the model prices with each year's carried amount paid into them. A row with
+ * a payment takes Price with carried amount and Revenue - Paid; every row keeps the model's Price as "Model price" and
+ * the payment as "Carried amount" (0 without one). Without wash-ups or an opening position it is the model prices.
+ */
+export function makeChargedPricesNode(withCarry: boolean): CalcNode {
+  return {
+    id: PRICES,
+    version: 1,
+    reads: { datasets: [], settings: [], nodes: [MODEL_PRICES, ...(withCarry ? [CARRIED_AMOUNT] : [])] },
     run({ nodes }) {
-      return carriedAmount(nodes, withWashups, withOpening).reconciliation;
+      const model = nodes[MODEL_PRICES]!;
+      const carried = new Map<string, Table["rows"][number]>();
+      for (const c of (withCarry ? nodes[CARRIED_AMOUNT]?.rows : undefined) ?? []) carried.set(key(c.Version, c.Charge, c.FY), c);
+      const rows: Table["rows"] = model.rows.map((r) => {
+        const c = carried.get(key(r.Version, r.Charge, r.FY));
+        const paid = c && has(c.Paid) ? new Decimal(String(c.Paid)) : ZERO;
+        const out: Table["rows"][number] = { ...r, "Model price": r.Price ?? null, "Carried amount": paid.toString() };
+        if (paid.isZero()) return out;
+        return { ...out, Price: c!["Price with carried amount"] ?? r.Price ?? null, Revenue: has(r.Revenue) ? new Decimal(String(r.Revenue)).minus(paid).toString() : (r.Revenue ?? null) };
+      });
+      const at = model.columns.findIndex((col) => col.name === "Price");
+      const columns = [...model.columns];
+      columns.splice(at + 1, 0, { name: "Model price", role: "fact", type: "decimal", unit: "$ per unit of basis", aggregation: { kind: "none" } }, { name: "Carried amount", role: "fact", type: "decimal", unit: "$000", aggregation: { kind: "sum" } });
+      return { name: PRICES, columns, rows };
     },
   };
 }

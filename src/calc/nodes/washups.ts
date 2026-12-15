@@ -40,7 +40,7 @@ import { CHARGE_VOLUMES } from "./chargeVolumes.js";
 import { comparisonBases } from "./comparison.js";
 import { inputNodeId } from "./inputs.js";
 import { PERIODS, TIMING_EARLIER, TIMING_SETTINGS } from "./periods.js";
-import { PAST_PRICES, PRICES } from "./prices.js";
+import { PAST_PRICES, MODEL_PRICES } from "./prices.js";
 import { editOf, existingTotals, projectMovesWith, rerun } from "./washup.js";
 
 export const WASHUPS_NODE = "washups";
@@ -183,7 +183,7 @@ export function taxRateOf(params: ReturnType<typeof parameterLookup>, version: s
 export function washupsTable(inputs: NodeInputs, pastPrices: boolean): Table {
   const { datasets, nodes } = inputs;
   const rules = washupRules(datasets[WASHUPS]);
-  const prices = nodes[PRICES]!;
+  const prices = nodes[MODEL_PRICES]!;
   const pricedVersions = [...new Set(prices.rows.map((r) => String(r.Version)))];
   const pairs = comparisonBases(datasets.versions!, pricedVersions);
   const params = parameterLookup(nodes[PARAMS]!);
@@ -397,7 +397,7 @@ export function makeWashupsNode(pastPrices: boolean, otherRevenue = false, inter
         "timegrid",
         CHARGE_VOLUMES,
         PERIODS,
-        PRICES,
+        MODEL_PRICES,
         ...(pastPrices ? [inputNodeId(PAST_PRICES)] : []),
         ...(otherRevenue ? [allocatedId("other_revenue")] : []),
         ...(interestRates ? [inputNodeId(INTEREST_RATES)] : []),
@@ -413,8 +413,8 @@ export function makeWashupsNode(pastPrices: boolean, otherRevenue = false, inter
 export const washupPaymentsNode: CalcNode = {
   id: WASHUP_PAYMENTS,
   version: 2,
-  reads: { datasets: [], settings: [], nodes: [WASHUPS_NODE, CHARGE_VOLUMES, PRICES, PARAMS] },
+  reads: { datasets: [], settings: [], nodes: [WASHUPS_NODE, CHARGE_VOLUMES, MODEL_PRICES, PARAMS] },
   run({ nodes }) {
-    return washupPayments(nodes[WASHUPS_NODE]!, nodes[CHARGE_VOLUMES]!, nodes[PRICES]!, parameterLookup(nodes[PARAMS]!));
+    return washupPayments(nodes[WASHUPS_NODE]!, nodes[CHARGE_VOLUMES]!, nodes[MODEL_PRICES]!, parameterLookup(nodes[PARAMS]!));
   },
 };

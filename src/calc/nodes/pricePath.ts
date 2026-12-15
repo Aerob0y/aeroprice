@@ -30,7 +30,7 @@ import { Decimal } from "../decimal.js";
 import { parameterLookup } from "../parameters.js";
 import { ALL_YEARS, inputNodeId } from "./inputs.js";
 import { periodRows, PERIODS } from "./periods.js";
-import { PRICES } from "./prices.js";
+import { MODEL_PRICES } from "./prices.js";
 
 export const PRICE_PATH = "price_path";
 /** Optional dataset: the path target of each version. */
@@ -82,7 +82,7 @@ export function makePricePathNode(opts: { paths: boolean; agreed: boolean }): Ca
     reads: {
       datasets: [],
       settings: [],
-      nodes: [PRICES, PERIODS, inputNodeId("parameters"), ...(opts.paths ? [inputNodeId(PRICE_PATHS)] : []), ...(opts.agreed ? [inputNodeId(AGREED_PRICES)] : [])],
+      nodes: [MODEL_PRICES, PERIODS, inputNodeId("parameters"), ...(opts.paths ? [inputNodeId(PRICE_PATHS)] : []), ...(opts.agreed ? [inputNodeId(AGREED_PRICES)] : [])],
     },
     run({ nodes }) {
       const params = parameterLookup(nodes[inputNodeId("parameters")]!);
@@ -93,7 +93,7 @@ export function makePricePathNode(opts: { paths: boolean; agreed: boolean }): Ca
       const charges = new Map<string, unknown>(); // charge -> end point it recovers
       const basisOf = new Map<string, string | null>();
       const pricedYears = new Map<string, Set<string>>();
-      for (const r of nodes[PRICES]!.rows) {
+      for (const r of nodes[MODEL_PRICES]!.rows) {
         priced.set(JSON.stringify([r.Version, r.FY, r.Charge]), r);
         charges.set(String(r.Charge), r.Recovers ?? null);
         basisOf.set(String(r.Charge), r.Basis === null || r.Basis === undefined ? null : String(r.Basis));

@@ -7,7 +7,7 @@ import { confirmationNode } from "../src/calc/nodes/confirmation.js";
 import { inputNodeId } from "../src/calc/nodes/inputs.js";
 import { PERIODS } from "../src/calc/nodes/periods.js";
 import { AGREED_PRICES, PRICE_PATH, PRICE_PATHS } from "../src/calc/nodes/pricePath.js";
-import { PRICES } from "../src/calc/nodes/prices.js";
+import { MODEL_PRICES } from "../src/calc/nodes/prices.js";
 import { modelNodes } from "../src/calc/registry.js";
 import { defaultSpec } from "../src/app/components/Explorer.js";
 import type { ModelState } from "../src/contracts/state.js";
@@ -135,14 +135,14 @@ describe("price path targets on Southlake", () => {
     for (const r of rows) expect(d(r["Carry-forward adjustment"]).equals(d(r["Closing balance"]).negated().times(ONE.minus(TAX)))).toBe(true);
     // (a) Over the whole horizon (the pricing period) the balance closes at zero, so the confirmation
     // with path revenue in place of the model's still passes for every end point (#14).
-    const prices = engine.result(PRICES);
+    const prices = engine.result(MODEL_PRICES);
     const ids = [BUILDING_BLOCKS, ASSET_TOTALS, PERIODS, inputNodeId("parameters")];
     const inputs: Record<string, Table> = {};
     for (const id of ids) inputs[id] = engine.result(id);
     for (const t of TARGETS) {
       const pathRevenue = new Map(rows.filter((r) => r.Version === t.Version).map((r) => [`${String(r.FY)}|${String(r.Charge)}`, String(r["Path revenue"])]));
       const swapped = { ...prices, rows: prices.rows.filter((r) => r.Version === t.Version).map((r) => ({ ...r, Revenue: pathRevenue.get(`${String(r.FY)}|${String(r.Charge)}`)! })) };
-      const conf = confirmationNode.run({ datasets: {}, settings: {}, nodes: { ...inputs, [PRICES]: swapped } }).rows;
+      const conf = confirmationNode.run({ datasets: {}, settings: {}, nodes: { ...inputs, [MODEL_PRICES]: swapped } }).rows;
       expect(conf.length).toBeGreaterThan(0);
       for (const r of conf) expect(d(r.Difference).abs().lte("1e-20"), `${t.Version} ${String(r["End point"])}`).toBe(true);
     }
@@ -161,7 +161,7 @@ describe("price path targets on Southlake", () => {
 });
 
 describe("agreed prices and the horizon", () => {
-  const base = engine.result(PRICES).rows.filter((r) => r.Version === "Base");
+  const base = engine.result(MODEL_PRICES).rows.filter((r) => r.Version === "Base");
   const price = (fy: string, c: string) => String(base.find((r) => r.FY === fy && r.Charge === c)!.Price);
 
   it("gives a zero balance when the typed prices equal the model's, and carries a typed difference at the WACC (covers CALC-PATH-003)", () => {
