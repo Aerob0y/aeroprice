@@ -5,7 +5,7 @@ import type { Table } from "../src/contracts/table.js";
 import { Engine } from "../src/engine/engine.js";
 import { applyEdit, toModelState, type AppState, type Edit } from "../src/state/app.js";
 import { bundledAppState } from "../src/app/southlake.js";
-import { freshName, inputChoices, madeOf, makeBaseEdits, pricingGroups, pricingsOf, renameEdits, startPricingsSource, swapEdits } from "../src/app/pricings.js";
+import { freshName, inputChoices, madeOf, makeBaseEdits, newOptionEdits, periodsEdits, pricingGroups, pricingsOf, renameEdits, startPricingsSource, swapEdits, waccText } from "../src/app/pricings.js";
 import { saveWhatIfEdits } from "../src/app/capexWhatIf.js";
 import { reviewerModel } from "../src/app/share.js";
 import { createElement } from "react";
@@ -151,3 +151,50 @@ describe("pricings in the app", () => {
   });
 });
 
+
+describe("options table (covers UI-OPT-001)", () => {
+  const ridgeway = bundledAppState("ridgeway");
+
+  it("makes a new option from the base case and gives it its own periods and traffic, without editing a file", () => {
+    const made = newOptionEdits(ridgeway);
+    expect(made.show).toBe("New option");
+    let s = run(ridgeway, made.edits);
+    expect(pricingRow(s, "New option")).toMatchObject({ Status: "Option", "Compare with": "Minimal capex" });
+    // An option changes in place.
+    const own = "PSE4: FY2027-FY2029; PSE5: FY2030-FY2034";
+    const periods = periodsEdits(s, "New option", own);
+    expect(periods.show).toBe("New option");
+    s = run(s, periods.edits);
+    expect(s.scenarios["New option"]!.pricing.pricingPeriods).toBe(own);
+    const traffic = swapEdits(s, "New option", "Traffic", "High growth");
+    s = run(s, traffic.edits);
+    expect(pricingRow(s, "New option")!.Traffic).toBe("High growth");
+    const { model } = toModelState(s);
+    expect(model.scenarios!["New option"]!.pricing.pricingPeriods).toBe(own);
+    // The base case is kept: its periods make a new option, and blank goes back to the model's.
+    const fromBase = periodsEdits(s, "Minimal capex", own);
+    expect(fromBase.show).toBe("Minimal capex option");
+    s = run(s, fromBase.edits);
+    expect(s.scenarios["Minimal capex"]).toBeUndefined();
+    s = run(s, periodsEdits(s, "New option", "").edits);
+    expect(s.scenarios["New option"]!.pricing.pricingPeriods).toBeUndefined();
+    // Renaming carries the pricing's own settings.
+    s = run(s, renameEdits(s, "Minimal capex option", "Short periods"));
+    expect(toModelState(s).model.scenarios!["Short periods"]!.pricing.pricingPeriods).toBe(own);
+  });
+
+  it("draws drop-downs, a periods box, the WACC and + New option when editable", () => {
+    const { model, raw } = toModelState(ridgeway);
+    const html = renderToStaticMarkup(createElement(VersionsPage, {
+      raw, pricings: pricingsOf(raw), error: null, editable: true, onShow: () => {}, onStart: () => null,
+      onSwap: () => {}, onPeriods: () => {}, onNewOption: () => {},
+      periodsOf: (p: string) => ({ text: String(model.scenarios?.[p]?.pricing.pricingPeriods ?? model.settings.pricingPeriods ?? ""), own: false }),
+      waccOf: () => "7.4%",
+    }));
+    expect(html).toContain("+ New option");
+    expect(html).toContain('aria-label="Minimal capex Traffic"');
+    expect(html).toContain('aria-label="Minimal capex pricing periods"');
+    expect(html).toContain("7.4%");
+    expect(waccText({ name: "p", columns: [], rows: [{ Version: "A", FY: "All years", Parameter: "WACC", Value: "0.0742" }] } as unknown as Table, "A")).toBe("7.42%");
+  });
+});

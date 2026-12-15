@@ -46,7 +46,7 @@ import { DemandContext, demandable, isOnDemand, slowestSteps } from "./demand.js
 import { saveWhatIfEdits } from "./capexWhatIf.js";
 import { waccEdits } from "./wacc.js";
 import { inputVersionOf } from "../calc/pricings.js";
-import { madeOf, makeBaseEdits, PAGE_INPUT, pricingsOf, renameEdits, startPricingsSource, swapEdits } from "./pricings.js";
+import { madeOf, makeBaseEdits, newOptionEdits, PAGE_INPUT, periodsEdits, pricingsOf, renameEdits, startPricingsSource, swapEdits, waccText } from "./pricings.js";
 import { MadeOf, VersionsPage } from "./components/Pricings.js";
 import { capexEditLabel } from "../contracts/run.js";
 import type { Table } from "../contracts/table.js";
@@ -210,6 +210,20 @@ export function App() {
   const { pick, bar, setPick, label: versionLabel, scoped } = useVersionBar(results, model.datasets.versions, state.name, inputScope);
   // What the chosen pricing is made of, under the picker on the chart pages (UI-PRICING-002).
   const shownPricing = pricingList?.find((p) => p.name === pick.version) ?? null;
+  // A change on the Options table (UI-OPT-001): applied as one undo step; a new option is said and shown.
+  const optionChange = (make: () => { edits: Edit[]; show: string }, from: string | null) => {
+    try {
+      const { edits, show } = make();
+      const err = applyAll(edits);
+      if (err) setError(err);
+      else if (show !== from) {
+        setPick({ version: show, baseline: from ?? pick.version });
+        setNotice(`Made a new option, "${show}"${from ? ` from ${from}` : ""}. Rename it under the picker.`);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
   const madeOfPanel = shownPricing && !scoped ? (
     <MadeOf
       pricing={shownPricing}
@@ -437,6 +451,11 @@ export function App() {
             error={pricingsError}
             editable={!readOnly && !presenting}
             onShow={(p) => { setPick({ version: p, baseline: pick.baseline === p ? null : pick.baseline }); setNotice(`Showing ${p}.`); }}
+            onSwap={(p, column, version) => optionChange(() => swapEdits(state, p, column, version), p)}
+            onPeriods={(p, text) => optionChange(() => periodsEdits(state, p, text), p)}
+            onNewOption={() => optionChange(() => newOptionEdits(state), null)}
+            periodsOf={(p) => ({ text: String(model.scenarios?.[p]?.pricing.pricingPeriods ?? model.settings.pricingPeriods ?? ""), own: state.scenarios[p]?.pricing.pricingPeriods !== undefined })}
+            waccOf={(p) => waccText(results["input:parameters"], p)}
             onStart={() => {
               try {
                 const priced = model.datasets.versions ? distinctPriced(results) : [];

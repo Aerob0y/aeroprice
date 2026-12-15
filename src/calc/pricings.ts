@@ -107,7 +107,7 @@ const PRICING_KEYS = ["cashFlowTiming", "priceEscalation", "pricingPeriods", "re
  * the version the pricing names for it, resolved with inheritance and tagged with the pricing's name. The versions
  * list holds the pricings with no parent, their Compare with, Status, Set on, Description and a Role ("Base case" for
  * the base case, "Previous plan" for the latest set pricing). Saved pricing settings follow the parameters version
- * (through its parents); the legacy traffic selector names the base case when it names no pricing.
+ * (through its parents), then the pricing's own (CALC-PRICING-006); the legacy traffic selector names the base case when it names no pricing.
  */
 export function applyPricings(state: ModelState): ModelState {
   const pricings = readPricings(state);
@@ -158,19 +158,25 @@ export function applyPricings(state: ModelState): ModelState {
   };
   // Saved pricing settings (CALC-VER-008) follow each pricing's parameters version, through its parents.
   const scenarios: Record<string, Scenario> = {};
+  const names = new Set(pricings.map((p) => p.name));
   for (const [v, sc] of Object.entries(state.scenarios ?? {})) {
-    versionChain(versions, v);
+    // A saved setting is a version's, or a pricing's own (CALC-PRICING-006); one left by a renamed pricing is ignored.
+    if (!names.has(v) && !versions.rows.some((r) => String(r[VERSION_COLUMN]) === v)) continue;
     Scenario.parse(sc);
   }
   for (const p of pricings) {
     const from = inputVersionOf(p, "parameters");
-    if (from === null) continue;
     const pricing: Scenario["pricing"] = {};
-    for (const v of versionChain(versions, from)) {
+    for (const v of from === null ? [] : versionChain(versions, from)) {
       for (const key of PRICING_KEYS) {
         const value = state.scenarios?.[v]?.pricing[key];
         if (value !== undefined) (pricing as Record<string, unknown>)[key] = value;
       }
+    }
+    // The pricing's own settings come last (CALC-PRICING-006).
+    for (const key of PRICING_KEYS) {
+      const value = state.scenarios?.[p.name]?.pricing[key];
+      if (value !== undefined) (pricing as Record<string, unknown>)[key] = value;
     }
     if (Object.keys(pricing).length) scenarios[p.name] = { pricing };
   }
