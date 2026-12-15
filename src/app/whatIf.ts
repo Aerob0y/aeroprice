@@ -166,7 +166,7 @@ export function askedQuestions(raw: ModelState, version: string, ownPeriods: str
     if (problems.length > before) return;
     if (Object.keys(mix).length === 1) { problems.push(`${name}: change something, or remove the question`); return; }
     if (name === version || asked.some((a) => a.name === name)) { problems.push(`Questions need different names: "${name}" is used twice`); return; }
-    asked.push({ name, mix });
+    asked.push({ name, mix, id: q.id });
   });
   return { asked, problems };
 }

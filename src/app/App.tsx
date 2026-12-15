@@ -8,7 +8,7 @@ import { withDerivedInputs } from "./derived.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isFreeChart, isSection, type ChartSpec } from "../contracts/chart.js";
 import { KeyChartsPage } from "./components/KeyCharts.js";
-import { AppState, applyEdit, emptyState, openAppState, toModelState, type Edit } from "../state/app.js";
+import { AppState, applyEdit, emptyState, KeptOptionSchema, openAppState, toModelState, type Edit } from "../state/app.js";
 import { CPI_NODE, fromAddress, toAddress } from "../graphing/options.js";
 import { saveAero } from "../storage/aero.js";
 import { DataTab } from "./components/DataTab.js";
@@ -16,6 +16,7 @@ import { BrandingPanel } from "./components/BrandingPanel.js";
 import { brandVars, chrome, presentedName } from "./presentation.js";
 import { ExcelDialog } from "./components/ExcelDialog.js";
 import { WhatIf } from "./components/Sandbox.js";
+import { WindowReportPage } from "./components/WindowReport.js";
 import { ReferenceAirportsPage } from "./components/ReferenceAirports.js";
 import { emptyWhatIf, type WhatIfDraft } from "./whatIf.js";
 import { defaultSpec, Explorer } from "./components/Explorer.js";
@@ -46,7 +47,8 @@ import { DemandContext, demandable, isOnDemand, slowestSteps } from "./demand.js
 import { saveWhatIfEdits } from "./capexWhatIf.js";
 import { waccEdits } from "./wacc.js";
 import { inputVersionOf } from "../calc/pricings.js";
-import { madeOf, makeBaseEdits, PAGE_INPUT, pricingsOf, renameEdits, startPricingsSource, swapEdits } from "./pricings.js";
+import { modelYears } from "./periodFlags.js";
+import { madeOf, makeBaseEdits, newOptionEdits, PAGE_INPUT, pathEdits, periodsEdits, pricingsOf, renameEdits, startPricingsSource, swapEdits, waccText } from "./pricings.js";
 import { MadeOf, VersionsPage } from "./components/Pricings.js";
 import { capexEditLabel } from "../contracts/run.js";
 import type { Table } from "../contracts/table.js";
@@ -57,7 +59,7 @@ import { browserStore, canReload, pickWithHandles, recentLabel, recentRecord, re
 
 export const ENGINE_VERSION = "0.3.0";
 
-type Tab = "start" | "about" | "data" | "versions" | "overview" | "flow" | `st:${string}` | `ds:${string}` | "keycharts" | "whatif" | "airports" | "settings" | "audit";
+type Tab = "start" | "about" | "data" | "versions" | "overview" | "flow" | `st:${string}` | `ds:${string}` | "keycharts" | "whatif" | "airports" | "window" | "settings" | "audit";
 
 export function App() {
   // The page address holds the tab and the chart shown on it (GRA-OPT-003), so a link or a reload opens it as it was.
@@ -210,6 +212,20 @@ export function App() {
   const { pick, bar, setPick, label: versionLabel, scoped } = useVersionBar(results, model.datasets.versions, state.name, inputScope);
   // What the chosen pricing is made of, under the picker on the chart pages (UI-PRICING-002).
   const shownPricing = pricingList?.find((p) => p.name === pick.version) ?? null;
+  // A change on the Options table (UI-OPT-001): applied as one undo step; a new option is said and shown.
+  const optionChange = (make: () => { edits: Edit[]; show: string }, from: string | null) => {
+    try {
+      const { edits, show } = make();
+      const err = applyAll(edits);
+      if (err) setError(err);
+      else if (show !== from) {
+        setPick({ version: show, baseline: from ?? pick.version });
+        setNotice(`Made a new option, "${show}"${from ? ` from ${from}` : ""}. Rename it under the picker.`);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
   const madeOfPanel = shownPricing && !scoped ? (
     <MadeOf
       pricing={shownPricing}
@@ -417,7 +433,15 @@ export function App() {
           />
         )}
         {tab === "airports" && <ReferenceAirportsPage results={results} pick={pick} bar={bar} />}
-        {tab === "whatif" && <WhatIf model={model} raw={raw} pick={pick} bar={bar} results={results} runMixes={runMixes} draft={sandbox} setDraft={setSandbox} />}
+        {tab === "window" && <WindowReportPage results={results} pick={pick} bar={bar} yearEndMonth={yearEndMonth ?? 6} />}
+        {tab === "whatif" && <WhatIf model={model} raw={raw} pick={pick} bar={bar} results={results} runMixes={runMixes} draft={sandbox} setDraft={setSandbox}
+          kept={state.kept}
+          onKeep={readOnly || presenting ? undefined : (q) => {
+            const err = applyAll([{ kind: "keepOption", option: KeptOptionSchema.parse({ name: q.name, base: pick.version, mix: q.mix }) }]);
+            if (err) setError(err);
+            else setNotice(`Kept "${q.name}" as an option: it is on the Options table and every chart, compared with ${pick.version}.`);
+          }}
+          onDropKept={readOnly || presenting ? undefined : (name) => { const err = applyAll([{ kind: "dropKept", name }]); if (err) setError(err); }} />}
         {/* The one place for capex what-ifs (UI-SANDBOX-006): each project's effect, moving or dropping capex, a new project. */}
         {tab === "whatif" && (
           <section className="panel whatif-capex">
@@ -437,6 +461,13 @@ export function App() {
             error={pricingsError}
             editable={!readOnly && !presenting}
             onShow={(p) => { setPick({ version: p, baseline: pick.baseline === p ? null : pick.baseline }); setNotice(`Showing ${p}.`); }}
+            onSwap={(p, column, version) => optionChange(() => swapEdits(state, p, column, version), p)}
+            onPeriods={(p, text) => optionChange(() => periodsEdits(state, p, text), p)}
+            onNewOption={() => optionChange(() => newOptionEdits(state), null)}
+            onPath={(p, target) => optionChange(() => pathEdits(state, p, target), p)}
+            periodsOf={(p) => ({ text: String(model.scenarios?.[p]?.pricing.pricingPeriods ?? model.settings.pricingPeriods ?? ""), own: state.scenarios[p]?.pricing.pricingPeriods !== undefined })}
+            waccOf={(p) => waccText(results["input:parameters"], p)}
+            years={modelYears(model.settings)}
             onStart={() => {
               try {
                 const priced = model.datasets.versions ? distinctPriced(results) : [];
@@ -921,6 +952,8 @@ function describe(e: Edit): string {
     case "deleteRow": return `${e.dataset}: deleted row ${e.row + 1}`;
     case "setSetting": return `Setting ${e.key} = ${String(e.value)}`;
     case "setScenario": return `Set pricing scenario for ${e.version}`;
+    case "keepOption": return `Kept the what-if "${e.option.name}" as an option`;
+    case "dropKept": return `Removed the kept option "${e.name}"`;
     case "setControl": return e.value.trim() ? `Control total source figure ${e.value.trim()}` : "Cleared a control total source figure";
     case "saveChart": return `Saved chart "${e.chart.title}"`;
     case "removeChart": return `Removed a chart`;

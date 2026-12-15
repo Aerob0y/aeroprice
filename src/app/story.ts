@@ -114,7 +114,7 @@ const preset = (name: PresetName): StepChart => ({ kind: "preset", preset: name 
 
 
 /** A page of the app that is not a story tab, as the top bar names it (UI-NAV-001). */
-export type ScreenPage = "overview" | "data" | "versions" | "settings" | "flow" | "airports" | "whatif" | "keycharts";
+export type ScreenPage = "overview" | "data" | "versions" | "settings" | "flow" | "airports" | "window" | "whatif" | "keycharts";
 
 /** One entry of a top-bar screen's list: a story tab, another page, or the Pack downloads (UI-NAV-001, UI-NAV-004). */
 export type ScreenItem =
@@ -157,6 +157,8 @@ export const SCREENS: readonly { id: "overview" | "inputs" | "options" | "result
     items: [
       { kind: "topic", id: "revenue" },
       { kind: "topic", id: "prices" },
+      // Any window of years: assets commissioned and prices (UI-WIN-001).
+      { kind: "page", page: "window", label: "Any years" },
       { kind: "page", page: "airports", label: "Other airports" },
       { kind: "page", page: "flow", label: "How it works" },
       { kind: "topic", id: "washups", diagnostics: true },

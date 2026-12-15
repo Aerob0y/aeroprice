@@ -169,12 +169,14 @@ export function addTestProjects(datasets: Record<string, Table>, tests: readonly
     const cols = ["Project", "Opex a year", "Opex escalator"];
     const columns = [...projects.columns, ...cols.filter((c) => !projects.columns.some((x) => x.name === c)).map((name) => ({ name, role: "attribute" as const, type: "string" as const }))];
     const blank = Object.fromEntries(columns.map((c) => [c.name, null])) as Record<string, Cell>;
-    const rows = assumed.filter((t) => t.opexAYear !== undefined).map((t) => ({ ...blank, Project: t.project, "Opex a year": t.opexAYear!, "Opex escalator": t.opexEscalator ?? null }));
+    // A projects file with versions holds the mix's one version, `label` (CALC-PROJ-008).
+    const tag = columns.some((c) => c.name === "Version") ? { Version: label } : {};
+    const rows = assumed.filter((t) => t.opexAYear !== undefined).map((t) => ({ ...blank, Project: t.project, "Opex a year": t.opexAYear!, "Opex escalator": t.opexEscalator ?? null, ...tag }));
     out[PROJECTS] = { ...projects, columns, rows: [...projects.rows.map((r) => ({ ...blank, ...r })), ...rows] };
     const rblank = Object.fromEntries(reval.columns.map((c) => [c.name, null])) as Record<string, Cell>;
     const rules = assumed.filter((t) => t.revaluation !== undefined).map((t) => {
       const none = t.revaluation!.toLowerCase() === "none";
-      return { ...rblank, Dimension: "Asset", Value: t.project, Index: none ? null : t.revaluation!, Method: none ? "None" : "Opening" };
+      return { ...rblank, Dimension: "Asset", Value: t.project, Index: none ? null : t.revaluation!, Method: none ? "None" : "Opening", ...(reval.columns.some((c) => c.name === "Version") ? { Version: label } : {}) };
     });
     out[REVALUATIONS] = { ...reval, rows: [...reval.rows, ...rules] };
   }

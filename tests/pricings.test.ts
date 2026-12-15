@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { applyPricings, readPricings } from "../src/calc/pricings.js";
 import { comparisonBases } from "../src/calc/nodes/comparison.js";
 import { modelNodes } from "../src/calc/registry.js";
-import { mixState } from "../src/calc/versions.js";
+import { mixState, withVersionPeriods } from "../src/calc/versions.js";
 import type { ModelState } from "../src/contracts/state.js";
 import type { Table } from "../src/contracts/table.js";
 import { Engine } from "../src/engine/engine.js";
@@ -100,6 +100,33 @@ describe("pricings", () => {
     });
     expect(m.settings.trafficVersion).toBe("Current");
   });
+
+  it("lets a pricing keep its own saved settings, after its parameters version's (covers CALC-PRICING-006)", () => {
+    const own = "PSE4: FY2028-FY2030; PSE5: FY2031-FY2032";
+    const s = { ...withPricings(), scenarios: { Base: { pricing: { priceEscalation: "Flat" as const } }, "Board on high pax": { pricing: { pricingPeriods: own } } } };
+    const m = applyPricings(s);
+    expect(m.scenarios!["Board on high pax"]).toEqual({ pricing: { priceEscalation: "Flat", pricingPeriods: own } });
+    expect(m.scenarios!.Current).toEqual({ pricing: { priceEscalation: "Flat" } });
+    // The main run prices the option over its own periods (CALC-PER-006).
+    const priced = withVersionPeriods(m);
+    const e = new Engine(modelNodes(priced.datasets));
+    e.run(priced);
+    const last = (v: string, period: string) => e.result("periods").rows.filter((r) => r.Version === v && r.Period === period).map((r) => String(r.FY)).at(-1);
+    expect(last("Board on high pax", "PSE4")).toBe("FY2030");
+    expect(last("Current", "PSE4")).not.toBe("FY2030");
+  }, 60_000);
+
+  it("gives a pricing its own price path from the Price path column (covers CALC-PRICING-007)", () => {
+    const cols = [...COLS, "Price path"];
+    const m = applyPricings(withPricings([[...ROWS[0]!, "Price_Real"], [...ROWS[1]!, ""], [...ROWS[2]!, null]], cols));
+    expect(m.datasets.price_paths!.rows.map((r) => [r.Version, r.Target])).toEqual([["Current", "price_real"]]);
+    const e = new Engine(modelNodes(m.datasets));
+    e.run(m);
+    const path = e.result("price_path").rows.filter((r) => r.Version === "Current");
+    expect(path.length).toBeGreaterThan(0);
+    expect(e.result("price_path").rows.some((r) => r.Version === "Board on high pax" && r.Target === "price_real")).toBe(false);
+    expect(() => applyPricings(withPricings([[...ROWS[0]!, "zigzag"], [...ROWS[1]!, ""], [...ROWS[2]!, ""]], cols))).toThrow(/price path "zigzag"/);
+  }, 60_000);
 
   it("compares each pricing with the pricing named in Compare with (covers CALC-PRICING-005)", () => {
     const m = applyPricings(withPricings());

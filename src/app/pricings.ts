@@ -3,7 +3,7 @@
  * and the edits that swap an input version, rename a pricing, make one the base case or start a pricings file. The
  * pricings themselves are read and priced by the Calculation module (`src/calc/pricings.ts`).
  */
-import { datasetOfColumn, inputVersionOf, PRICINGS, PRICING_META, readPricings, type Pricing } from "../calc/pricings.js";
+import { datasetOfColumn, inputVersionOf, PRICE_PATH_COLUMN, PRICINGS, PRICING_META, readPricings, type Pricing } from "../calc/pricings.js";
 import type { DatasetMarking } from "../contracts/marking.js";
 import type { ModelState } from "../contracts/state.js";
 import type { Table } from "../contracts/table.js";
@@ -105,26 +105,76 @@ export function freshName(state: AppState, name: string): string {
 }
 
 /**
- * Swap the version a pricing uses for one input (UI-PRICING-002). An option is changed in place. The base case and a
- * set pricing are kept as they are: the swap makes a new option, a copy of the pricing compared with it, named
- * "<pricing> option" (made unique). Returns the edits and the pricing to show.
+ * The option to change for `pricing` (UI-PRICING-002, UI-OPT-001): an option itself, with no edits; the base case or a
+ * set pricing is kept as it is and a new option is added, a copy compared with it, named "<pricing> option" (made
+ * unique), with `cell` able to change one of the copy's cells.
  */
-export function swapEdits(state: AppState, pricing: string, column: string, version: string): { edits: Edit[]; show: string } {
+function optionFor(state: AppState, pricing: string, description: string, cell?: { col: number; value: string }): { edits: Edit[]; name: string } {
   const { src, header, row } = locate(state, pricing);
-  const at = header.indexOf(column);
-  if (at < 0) throw new Error(`The pricings file has no ${column} column`);
   const status = (src.raw[row]![header.indexOf("Status")] ?? "").trim() || "Option";
-  if (status === "Option") return { edits: [{ kind: "setCell", dataset: PRICINGS, row, col: at, value: version }], show: pricing };
+  if (status === "Option") return { edits: cell ? [{ kind: "setCell", dataset: PRICINGS, row, col: cell.col, value: cell.value }] : [], name: pricing };
   const name = freshName(state, `${pricing} option`);
   const cells = header.map((h, i) => {
     if (h === "Pricing") return name;
     if (h === "Status") return "Option";
     if (h === "Set on") return "";
     if (h === "Compare with") return pricing;
-    if (h === "Description") return `${pricing} with ${column.toLowerCase()} from ${version}`;
-    return i === at ? version : (src.raw[row]![i] ?? "");
+    if (h === "Description") return description;
+    return cell && i === cell.col ? cell.value : (src.raw[row]![i] ?? "");
   });
-  return { edits: [{ kind: "addRow", dataset: PRICINGS, cells }], show: name };
+  const own = state.scenarios[pricing];
+  const copied = own && !versionNames(state).has(pricing) ? [{ kind: "setScenario" as const, version: name, scenario: own }] : [];
+  return { edits: [{ kind: "addRow", dataset: PRICINGS, cells }, ...copied], name };
+}
+
+/**
+ * Swap the version a pricing uses for one input (UI-PRICING-002). An option is changed in place. The base case and a
+ * set pricing are kept as they are: the swap makes a new option, a copy of the pricing compared with it, named
+ * "<pricing> option" (made unique). Returns the edits and the pricing to show.
+ */
+export function swapEdits(state: AppState, pricing: string, column: string, version: string): { edits: Edit[]; show: string } {
+  const { header } = locate(state, pricing);
+  const at = header.indexOf(column);
+  if (at < 0) throw new Error(`The pricings file has no ${column} column`);
+  const { edits, name } = optionFor(state, pricing, `${pricing} with ${column.toLowerCase()} from ${version}`, { col: at, value: version });
+  return { edits, show: name };
+}
+
+/**
+ * Give a pricing its own pricing periods (UI-OPT-001, CALC-PRICING-006), kept as the option's saved settings; a blank
+ * text goes back to the periods it would otherwise have. The base case or a set pricing gets a new option instead.
+ */
+export function periodsEdits(state: AppState, pricing: string, periods: string): { edits: Edit[]; show: string } {
+  const text = periods.trim();
+  const { edits, name } = optionFor(state, pricing, `${pricing} with pricing periods ${text || "as the model"}`);
+  const { pricingPeriods: _old, ...rest } = state.scenarios[pricing]?.pricing ?? {};
+  // A new option keeps the rest of what the pricing set for itself.
+  edits.push({ kind: "setScenario", version: name, scenario: { pricing: text ? { ...rest, pricingPeriods: text } : rest } });
+  return { edits, show: name };
+}
+
+/** A new option (UI-OPT-001): a copy of the base case compared with it, named "New option" (made unique). */
+export function newOptionEdits(state: AppState): { edits: Edit[]; show: string } {
+  const src = state.sources[PRICINGS];
+  if (!src) throw new Error("There is no pricings file");
+  const header = (src.raw[0] ?? []).map((h) => h.trim());
+  const st = header.indexOf("Status");
+  const base = src.raw.find((r, i) => i > 0 && (r[st] ?? "").trim() === "Base case") ?? src.raw[1];
+  if (!base) throw new Error("The pricings file lists no pricing");
+  const from = (base[header.indexOf("Pricing")] ?? "").trim();
+  const name = freshName(state, "New option");
+  const cells = header.map((h, i) => (h === "Pricing" ? name : h === "Status" ? "Option" : h === "Set on" ? "" : h === "Compare with" ? from : h === "Description" ? `A copy of ${from}` : (base[i] ?? "")));
+  const own = state.scenarios[from];
+  const copied = own && !versionNames(state).has(from) ? [{ kind: "setScenario" as const, version: name, scenario: own }] : [];
+  return { edits: [{ kind: "addRow", dataset: PRICINGS, cells }, ...copied], show: name };
+}
+
+/** Names in the versions list (a saved setting under one of them is that version's, not a pricing's own). */
+function versionNames(state: AppState): Set<string> {
+  const src = state.sources.versions;
+  if (!src) return new Set();
+  const col = (src.raw[0] ?? []).map((h) => h.trim()).indexOf("Version");
+  return new Set(src.raw.slice(1).map((r) => (r[col] ?? "").trim()));
 }
 
 /** Rename a pricing, and every Compare with that names it (UI-PRICING-002). A blank or taken name is an error. */
@@ -137,6 +187,9 @@ export function renameEdits(state: AppState, from: string, to: string): Edit[] {
   const edits: Edit[] = [{ kind: "setCell", dataset: PRICINGS, row, col: header.indexOf("Pricing"), value: name }];
   const cw = header.indexOf("Compare with");
   if (cw >= 0) src.raw.forEach((r, i) => { if (i > 0 && (r[cw] ?? "").trim() === from) edits.push({ kind: "setCell", dataset: PRICINGS, row: i, col: cw, value: name }); });
+  // The pricing's own saved settings follow its name (CALC-PRICING-006).
+  const own = state.scenarios[from];
+  if (own && !versionNames(state).has(from)) edits.push({ kind: "setScenario", version: name, scenario: own }, { kind: "setScenario", version: from, scenario: { pricing: {} } });
   return edits;
 }
 
@@ -245,4 +298,60 @@ export function inputChoices(raw: ModelState, priced: Table | undefined, shown: 
       members,
       show: members.find((m) => base && m === String(base.Version)) ?? members.find((m) => m === label) ?? members[0]!,
     }));
+}
+
+/** A pricing's WACC in words (UI-OPT-001): its undated rate, else its first year's, as "7.42%"; null when not priced. */
+export function waccText(params: Table | undefined, pricing: string): string | null {
+  const rows = (params?.rows ?? []).filter((r) => r.Version === pricing && r.Parameter === "WACC");
+  const r = rows.find((x) => !/^FY\d{4}$/.test(String(x.FY))) ?? [...rows].sort((a, b) => String(a.FY).localeCompare(String(b.FY)))[0];
+  if (!r || r.Value === null || r.Value === undefined) return null;
+  const pct = Number(String(r.Value)) * 100;
+  return `${Number(pct.toFixed(2))}%${rows.length > 1 ? " (varies)" : ""}`;
+}
+
+/** The price paths offered per option (UI-OPT-003), in plain words; "" takes the price_paths rows of its inputs. */
+export const PATH_CHOICES: readonly { value: string; label: string }[] = [
+  { value: "", label: "As its inputs" },
+  { value: "model", label: "Model price each year" },
+  { value: "price_nominal", label: "Level price" },
+  { value: "price_real", label: "Price rising with CPI" },
+  { value: "revenue_nominal", label: "Level revenue" },
+  { value: "revenue_real", label: "Revenue rising with CPI" },
+  { value: "agreed", label: "Agreed prices" },
+];
+
+/**
+ * Set a pricing's own price path (UI-OPT-003, CALC-PRICING-007): the pricings file gains a "Price path" column when it
+ * has none. An option changes in place; the base case or a set pricing gets a new option. The file is replaced in one undo step.
+ */
+export function pathEdits(state: AppState, pricing: string, target: string): { edits: Edit[]; show: string } {
+  const { src, header, row } = locate(state, pricing);
+  let at = header.indexOf(PRICE_PATH_COLUMN);
+  const raw = src.raw.map((r) => [...r]);
+  let marking = src.marking;
+  if (at < 0) {
+    at = header.length;
+    raw.forEach((r, i) => { while (r.length < at) r.push(""); r.push(i === 0 ? PRICE_PATH_COLUMN : ""); });
+    if (marking) marking = { ...marking, columns: [...marking.columns, { name: PRICE_PATH_COLUMN, role: "attribute", type: "string" }] };
+  }
+  const label = PATH_CHOICES.find((c) => c.value === target)?.label.toLowerCase() ?? target;
+  const status = (raw[row]![header.indexOf("Status")] ?? "").trim() || "Option";
+  let show = pricing;
+  const extra: Edit[] = [];
+  if (status === "Option") raw[row]![at] = target;
+  else {
+    show = freshName(state, `${pricing} option`);
+    raw.push(raw[0]!.map((h, i) => {
+      const c = h.trim();
+      if (c === "Pricing") return show;
+      if (c === "Status") return "Option";
+      if (c === "Set on") return "";
+      if (c === "Compare with") return pricing;
+      if (c === "Description") return `${pricing} with ${label}`;
+      return i === at ? target : (raw[row]![i] ?? "");
+    }));
+    const own = state.scenarios[pricing];
+    if (own && !versionNames(state).has(pricing)) extra.push({ kind: "setScenario", version: show, scenario: own });
+  }
+  return { edits: [{ kind: "removeSource", dataset: PRICINGS }, { kind: "addSource", dataset: PRICINGS, source: { ...src, raw, ...(marking ? { marking } : {}) } }, ...extra], show };
 }

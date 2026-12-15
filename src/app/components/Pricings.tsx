@@ -6,7 +6,9 @@ import { useEffect, useState } from "react";
 import { datasetOfColumn, inputVersionOf, PRICING_META, type Pricing } from "../../calc/pricings.js";
 import { versionChain } from "../../calc/versions.js";
 import type { ModelState } from "../../contracts/state.js";
-import type { MadeOfLine } from "../pricings.js";
+import { madeOf, PATH_CHOICES, type MadeOfLine } from "../pricings.js";
+import { flagsFrom, flagsText, type PeriodFlags } from "../periodFlags.js";
+import { PeriodStrip } from "./Sandbox.js";
 import { Glossed } from "./Glossary.js";
 
 const nice = (dataset: string) => dataset.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
@@ -62,6 +64,22 @@ export function MadeOf(props: {
   );
 }
 
+/** A pricing's periods as text, set on Enter or when the box is left (UI-OPT-001). */
+function PeriodsCell(props: { text: string; pricing: string; years?: number[] | undefined; onSet: (text: string) => void }) {
+  const [text, setText] = useState(props.text);
+  const [open, setOpen] = useState(false);
+  const commit = () => { if (text.trim() !== props.text.trim()) props.onSet(text); };
+  let flags: PeriodFlags | null = null;
+  try { flags = props.text.trim() ? flagsFrom(props.text) : null; } catch { flags = null; }
+  return (
+    <div className="periods-cell">
+      <input aria-label={`${props.pricing} pricing periods`} value={text} size={Math.max(16, text.length)} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") commit(); }} />
+      {flags && props.years && <button className="link" aria-expanded={open} onClick={() => setOpen(!open)} title="Set the periods by clicking years">{open ? "Close" : "Years…"}</button>}
+      {open && flags && props.years && <PeriodStrip flags={flags} years={props.years} onChange={(f) => props.onSet(flagsText(f))} />}
+    </div>
+  );
+}
+
 /** Rows of a dataset per version (own rows only, before inheritance). */
 function ownRows(raw: ModelState, dataset: string): Map<string, number> {
   const out = new Map<string, number>();
@@ -82,6 +100,16 @@ export function VersionsPage(props: {
   editable: boolean;
   onShow: (pricing: string) => void;
   onStart: () => string | null;
+  /** The switches each option sets (UI-OPT-001): swap an input version, set pricing periods, add an option. */
+  onSwap?: (pricing: string, column: string, version: string) => void;
+  onPeriods?: (pricing: string, periods: string) => void;
+  onNewOption?: () => void;
+  onPath?: (pricing: string, target: string) => void;
+  /** A pricing's pricing periods, and whether it sets them itself; its WACC in words, if priced. */
+  periodsOf?: (pricing: string) => { text: string; own: boolean };
+  /** The model years, for the clickable strip of years (UI-OPT-002). */
+  years?: number[];
+  waccOf?: (pricing: string) => string | null;
 }) {
   const { raw, pricings } = props;
   const [startError, setStartError] = useState<string | null>(null);
@@ -92,17 +120,30 @@ export function VersionsPage(props: {
   const order = (p: Pricing) => (p.status === "Base case" ? 0 : p.status === "Option" ? 1 : 2);
   const sorted = pricings ? [...pricings].sort((a, b) => order(a) - order(b) || (a.status === "Set" ? (b.setOn ?? "").localeCompare(a.setOn ?? "") : 0)) : [];
   const depth = (v: string) => { try { return versionChain(versions!, v).length - 1; } catch { return 0; } };
+  const lines = (pricing: string) => madeOf(raw, pricing);
+  // An input cell: a drop-down of the versions holding that input (UI-OPT-001), or the version as text.
+  const swapCell = (p: Pricing, column: string, v: string, made: MadeOfLine[]) => {
+    const line = made.find((l) => l.column === column);
+    if (!props.editable || !props.onSwap || !line) return v;
+    return (
+      <select aria-label={`${p.name} ${column}`} value={v} onChange={(e) => props.onSwap!(p.name, column, e.target.value)}>
+        {!v && <option value="">(none)</option>}
+        {line.choices.map((c) => <option key={c} value={c}>{c}</option>)}
+      </select>
+    );
+  };
   return (
     <section className="panel versions-page">
       <h2>Pricings and versions</h2>
       {props.error && <p className="error">The pricings file has an error, so the versions are priced as they are: {props.error}</p>}
       {pricings ? (
         <>
-          <p className="hint"><Glossed text="Each pricing names the version of each input it uses. Highlighted cells differ from the base case. A pricing is only a recipe: editing an input version changes every pricing that uses it." /></p>
+          <p className="hint"><Glossed text="Each row is a pricing: the base case, the options and past pricings. Change a cell to change an option; changing the base case or a past pricing makes a new option from it. Highlighted cells differ from the base case. A pricing is only a recipe: editing an input version changes every pricing that uses it." /></p>
+          {props.editable && props.onNewOption && <p><button onClick={props.onNewOption}>+ New option</button></p>}
           <div className="table-scroll">
             <table className="numbers pricings-grid">
               <thead>
-                <tr><th>Pricing</th><th>Status</th>{columns.map((c) => <th key={c}>{c}</th>)}{raw.datasets.pricings!.columns.some((c) => c.name === "Other inputs") && <th>Other inputs</th>}<th>Compared with</th></tr>
+                <tr><th>Pricing</th><th>Status</th>{columns.map((c) => <th key={c}>{c}</th>)}{raw.datasets.pricings!.columns.some((c) => c.name === "Other inputs") && <th>Other inputs</th>}{props.periodsOf && <th><Glossed text="Pricing periods" /></th>}{props.onPath && <th>Price path</th>}{props.waccOf && <th>WACC</th>}<th>Compared with</th></tr>
               </thead>
               <tbody>
                 {sorted.map((p) => (
@@ -113,9 +154,21 @@ export function VersionsPage(props: {
                       const d = datasetOfColumn(c);
                       const v = inputVersionOf(p, d) ?? "";
                       const differs = !!base && p !== base && v !== (inputVersionOf(base, d) ?? "");
-                      return <td key={c} className={differs ? "differs" : undefined}>{v}</td>;
+                      return <td key={c} className={differs ? "differs" : undefined}>{swapCell(p, c, v, lines(p.name))}</td>;
                     })}
-                    {raw.datasets.pricings!.columns.some((c) => c.name === "Other inputs") && <td className={base && p !== base && p.other !== base.other ? "differs" : undefined}>{p.other ?? ""}</td>}
+                    {raw.datasets.pricings!.columns.some((c) => c.name === "Other inputs") && <td className={base && p !== base && p.other !== base.other ? "differs" : undefined}>{swapCell(p, "Other inputs", p.other ?? "", lines(p.name))}</td>}
+                    {props.periodsOf && (() => {
+                      const own = props.periodsOf(p.name);
+                      const differs = !!base && p !== base && own.text !== props.periodsOf(base.name).text;
+                      return <td className={differs ? "differs" : undefined}>{props.editable && props.onPeriods ? <PeriodsCell key={own.text} text={own.text} pricing={p.name} years={props.years} onSet={(t) => props.onPeriods!(p.name, t)} /> : own.text}</td>;
+                    })()}
+                    {props.onPath && <td className={base && p !== base && p.path !== base.path ? "differs" : undefined}>{props.editable
+                      ? <select aria-label={`${p.name} price path`} value={p.path ?? ""} onChange={(e) => props.onPath!(p.name, e.target.value)}>
+                          {PATH_CHOICES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                          {p.path && !PATH_CHOICES.some((c) => c.value === p.path) && <option value={p.path}>{p.path}</option>}
+                        </select>
+                      : PATH_CHOICES.find((c) => c.value === (p.path ?? ""))?.label ?? p.path}</td>}
+                    {props.waccOf && <td className={base && p !== base && props.waccOf(p.name) !== props.waccOf(base.name) ? "differs" : undefined}>{props.waccOf(p.name) ?? ""}</td>}
                     <td>{p.compareWith ?? ""}</td>
                   </tr>
                 ))}
