@@ -46,7 +46,7 @@ function netValue(rows: Table["rows"], base: Table["rows"], params: ReturnType<t
   return value;
 }
 
-describe("price movement control (covers CALC-CAP-001, CALC-DEFER-001)", () => {
+describe("price movement control (covers CALC-CAP-001, CALC-DEFER-001, CALC-VALUE-001)", () => {
   it("keeps each rise within CPI + X and the yearly maximum, and recovers what it holds back at no loss of value", () => {
     const plain = run(bundledAppState("ridgeway"));
     const result = run(withCap(bundledAppState("ridgeway"), [["Price cap: X", "0"], ["Price cap: yearly maximum", "0.03"]]));
@@ -68,6 +68,13 @@ describe("price movement control (covers CALC-CAP-001, CALC-DEFER-001)", () => {
       expect(netValue(rows, base, params)).toBeCloseTo(0, 4);
     }
     expect(held).toBeGreaterThan(0);
+    // The value check page's figures agree (covers CALC-VALUE-001): what the cap moved is worth nothing once what is
+    // still owed is counted.
+    const checks = result("value_check").rows.filter((r) => r.Version === V);
+    expect(checks.length).toBeGreaterThan(0);
+    for (const c of checks) expect(n(c["Value left"])).toBeCloseTo(0, 4);
+    expect(checks.reduce((s, c) => s + n(c["Held back"]), 0)).toBeCloseTo(held, 6);
+    expect(plain("value_check").rows.every((c) => n(c["Held back"]) === 0 && n(c["Value left"]) === 0)).toBe(true);
     // A deferral holds back half of every rise, and also nets to zero in value.
     const deferred = run(withCap(bundledAppState("ridgeway"), [["Defer rise: share", "0.5"]]));
     const d = deferred("prices").rows.filter((r) => r.Version === V);

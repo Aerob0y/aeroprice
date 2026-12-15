@@ -330,3 +330,79 @@ export function makeChargedPricesNode(withCarry: boolean): CalcNode {
     },
   };
 }
+
+export const VALUE_CHECK = "value_check";
+
+/**
+ * Every mechanism's carried amount and the value check (CALC-VALUE-001), per priced version and charge: the wash-ups
+ * and opening position paid back through prices, what the price cap and deferral held back, the revenue they moved,
+ * what is still owed to the airport after the last year, and Value left: the after-tax value, at the start
+ * of the first year, of the change in revenue the cap and deferral made plus what is still owed, which is zero when
+ * they are neutral, so the price path is neutral if the closing balance is recovered.
+ */
+export const valueCheckNode: CalcNode = {
+  id: VALUE_CHECK,
+  version: 1,
+  reads: { datasets: [], settings: [], nodes: [PRICES, PARAMS] },
+  run({ nodes }) {
+    const prices = nodes[PRICES]!;
+    const params = parameterLookup(nodes[PARAMS]!);
+    const groups = new Map<string, Table["rows"]>();
+    for (const r of prices.rows) groups.set(key(r.Version, r.Charge), [...(groups.get(key(r.Version, r.Charge)) ?? []), r]);
+    const d = (v: unknown) => (has(v) ? new Decimal(String(v)) : ZERO);
+    const rows: Table["rows"] = [];
+    for (const g of groups.values()) {
+      const version = String(g[0]!.Version);
+      const sorted = [...g].sort((a, b) => String(a.FY).localeCompare(String(b.FY)));
+      const firstOf = new Map<string, string>();
+      for (const r of sorted) if (has(r.Period) && !firstOf.has(String(r.Period))) firstOf.set(String(r.Period), String(r.FY));
+      let carried = ZERO;
+      let held = ZERO;
+      let moved = ZERO;
+      let value = ZERO;
+      let df = ONE;
+      sorted.forEach((r, i) => {
+        const fy = String(r.FY);
+        if (i > 0) {
+          const prev = sorted[i - 1]!;
+          const wFy = has(prev.Period) ? firstOf.get(String(prev.Period))! : String(prev.FY);
+          df = df.times(ONE.minus(taxRateOf(params, version, fy))).dividedBy(ONE.plus(params.need(version, wFy, "WACC")).times(ONE.minus(taxRateOf(params, version, String(prev.FY)))));
+        }
+        const paid = d(r["Carried amount"]);
+        carried = carried.plus(paid);
+        held = held.plus(d(r["Held back"]));
+        // The change the cap and deferral made: (charged price - model price) x volume, plus the carried payment.
+        const model = d(r["Model price"]);
+        const vol = has(r.Volume) ? d(r.Volume) : null;
+        const capChange = vol && has(r["Held back"]) ? d(r.Price).minus(model).times(vol).dividedBy(THOUSAND).plus(paid) : ZERO;
+        moved = moved.plus(capChange);
+        value = value.plus(capChange.times(df));
+        if (i === sorted.length - 1) value = value.plus(d(r["Owed to the airport"]).times(df));
+      });
+      const last = sorted.at(-1)!;
+      rows.push({
+        Version: version,
+        Charge: String(last.Charge),
+        "Wash-ups and opening paid back": carried.toString(),
+        "Held back": held.toString(),
+        "Owed at the end": d(last["Owed to the airport"]).toString(),
+        "Revenue moved": moved.toString(),
+        "Value left": value.toString(),
+      });
+    }
+    const money = (name: string) => ({ name, role: "fact" as const, type: "decimal" as const, unit: "$000" });
+    return {
+      name: VALUE_CHECK,
+      columns: [
+        { name: "Version", role: "dimension", type: "string" },
+        { name: "Charge", role: "dimension", type: "string" },
+        money("Wash-ups and opening paid back"),
+        money("Held back"),
+        money("Owed at the end"),
+        money("Revenue moved"),
+        money("Value left"),
+      ],
+      rows,
+    };
+  },
+};

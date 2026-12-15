@@ -15,7 +15,7 @@ import { makeWashupsNode, washupPaymentsNode } from "./nodes/washups.js";
 import { averagePriceNode } from "./nodes/averagePrice.js";
 import { buildingBlocks } from "./nodes/buildingBlocks.js";
 import { INCENTIVES } from "./openingPosition.js";
-import { makeCarriedAmountNode, makeCarriedReconciliationNode, makeChargedPricesNode, OPENING_POSITION } from "./nodes/carriedAmount.js";
+import { makeCarriedAmountNode, makeCarriedReconciliationNode, makeChargedPricesNode, OPENING_POSITION, valueCheckNode } from "./nodes/carriedAmount.js";
 import { revenueSplitNode } from "./nodes/revenueSplit.js";
 import { cashFiguresNode } from "./nodes/cashFigures.js";
 import { chargeVolumesNode } from "./nodes/chargeVolumes.js";
@@ -126,7 +126,7 @@ export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[
       // The model prices, then the prices as charged, with the carried amount paid into them (CALC-CARRY-004).
       // Outturns: versions marked as what actually happened (CALC-OUT-001).
       const outturns = has(datasets.versions, "Version", "Status") && datasets.versions!.rows.some((r) => r.Status === "Outturn");
-      nodes.push(periodsNode, makePricesNode(past, outturns), makeChargedPricesNode(washups || opening), horizonChecksNode(opexSource, notForecast, withTraffic));
+      nodes.push(periodsNode, makePricesNode(past, outturns), makeChargedPricesNode(washups || opening), valueCheckNode, horizonChecksNode(opexSource, notForecast, withTraffic));
       if (has(datasets.published_charges, "Published charge", "Charge")) nodes.push(publishedChargesNode);
       nodes.push(priceBuildUpNode, confirmationNode, comcomChecksNode);
       // ComCom disclosure schedules S18 to S20 (#4); S18(xi) names capex projects when capex is allocated.
