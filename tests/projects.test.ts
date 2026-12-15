@@ -288,3 +288,35 @@ describe("test a project without a file (covers CALC-PROJ-007, CALC-SANDBOX-003,
     expect(testResult(V, "Nothing", own.result("average_price"), res)).toBeNull();
   });
 });
+
+describe("projects that differ by option (covers CALC-PROJ-008)", () => {
+  it("gives one option its own project life, leaving the others as they were", () => {
+    const app = bundledAppState("ridgeway");
+    const src = app.sources;
+    const addColumn = (raw: string[][], name: string, value: (r: string[], i: number) => string) => raw.map((r, i) => [...r, i === 0 ? name : value(r, i)]);
+    const projects = addColumn(src.projects!.raw, "Version", () => "Actuals");
+    projects.push(projects[0]!.map((h) => (h === "Project" ? "4.1.03 Parallel taxiway" : h === "Life years" ? "80" : h === "Version" ? "Long taxiway" : "")));
+    const pricingsRaw = src.pricings!.raw;
+    const nameCol = pricingsRaw[0]!.indexOf("Pricing");
+    const pricings = addColumn(pricingsRaw, "Projects", (r) => (r[nameCol] === "Major high growth" ? "Long taxiway" : ""));
+    const versions = [...src.versions!.raw, ["Long taxiway", "Actuals", "Parallel taxiway at 80 years", ""]];
+    const marked = (s: typeof src.projects, name: string, role: "version" | "attribute") => ({ ...s!.marking, columns: [...s!.marking.columns, { name, role, type: "string" as const }] });
+    const changed = { ...app, sources: { ...src,
+      projects: { ...src.projects!, raw: projects, marking: marked(src.projects, "Version", "version") },
+      pricings: { ...src.pricings!, raw: pricings, marking: marked(src.pricings, "Projects", "attribute") },
+      versions: { ...src.versions!, raw: versions },
+    } };
+    const { model, status } = toModelState(changed);
+    expect(Object.values(status).flatMap((x) => x.issues.filter((i) => i.level === "error"))).toEqual([]);
+    const capexClass = (v: string) => [...new Set(model.datasets.capex!.rows.filter((r) => r.Version === v && r.Project === "4.1.03 Parallel taxiway").map((r) => String(r["Asset class"])))];
+    expect(capexClass("Major high growth").length).toBeGreaterThan(0);
+    expect(capexClass("Major high growth").every((c) => c.endsWith("(80 years)"))).toBe(true);
+    expect(capexClass("Major redevelopment").every((c) => c.endsWith("(50 years)"))).toBe(true);
+    const e = new Engine(modelNodes(model.datasets));
+    e.run(model);
+    const dep = (v: string) => e.result(PROJECT_IMPACTS).rows.filter((r) => r.Version === v && r.Project === "4.1.03 Parallel taxiway").reduce((s, r) => s.plus(String(r.Depreciation ?? 0)), new Decimal(0));
+    expect(dep("Major high growth").lt(dep("Major redevelopment"))).toBe(true);
+    // Without a pricings file a Version column is an error.
+    expect(() => applyProjects({ datasets: { capex: model.datasets.capex!, projects: { ...model.datasets.projects! } }, settings: {} })).toThrow(/needs a pricings file/);
+  }, 120_000);
+});

@@ -3,6 +3,8 @@
  * row per project, matched to the capex file's rows by `Project` (not case sensitive):
  *
  *   Project             the capex project (required); every row must name a project the capex file has
+ *   Version             optional (CALC-PROJ-008): with a pricings file, a version's own assumptions, so options can
+ *                       differ in a project's life or commissioning; read with inheritance like any versioned input
  *   Description, Status free text carried to the project impacts (e.g. "Committed", "Proposed")
  *   Class group,        moves every capex row of the project to that asset class (Class group is needed only when two
  *   Asset class         groups hold a class of that name)
@@ -30,13 +32,15 @@ export const PROJECTS = "projects";
 /** The columns a projects file may have. */
 export const PROJECT_COLUMNS = [
   "Project", "Description", "Status", "Class group", "Asset class", "Pool", "Commissioning date", "Life years",
-  "Revaluation index", "Revaluation method", "Opex a year", "Opex pool", "Opex from", "Opex escalator", "Note",
+  "Revaluation index", "Revaluation method", "Opex a year", "Opex pool", "Opex from", "Opex escalator", "Note", "Version",
 ] as const;
 /** The first opex dimension of the rows `projectOpex` adds; the others hold the project's name. */
 export const PROJECT_OPEX_GROUP = "Capex projects";
 
 export interface ProjectAssumptions {
   project: string;
+  /** The version (pricing) these assumptions are for; null for every version (CALC-PROJ-008). */
+  version: string | null;
   description: string | null;
   status: string | null;
   classGroup: string | null;
@@ -82,8 +86,10 @@ export function readProjects(table: Table | undefined, capex: Table | undefined,
       if (!strict) return;
       throw new Error(`${where}: the capex has no project called "${name}"`);
     }
-    if (seen.has(project.toLowerCase())) throw new Error(`${where}: ${project} is listed twice`);
-    seen.add(project.toLowerCase());
+    const version = orNull(r.Version);
+    const key = `${version ?? ""}|${project.toLowerCase()}`;
+    if (seen.has(key)) throw new Error(`${where}: ${project} is listed twice${version ? ` for ${version}` : ""}`);
+    seen.add(key);
     const lifeText = text(r["Life years"]);
     const life = lifeText === "" ? null : Number(lifeText);
     if (life !== null && !(Number.isInteger(life) && life > 0)) throw new Error(`${where}: Life years ${lifeText} should be a whole number of years above 0`);
@@ -110,6 +116,7 @@ export function readProjects(table: Table | undefined, capex: Table | undefined,
     if (date !== null && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error(`${where}: Commissioning date ${date} should look like 2030-06-30`);
     out.push({
       project,
+      version,
       description: orNull(r.Description),
       status: orNull(r.Status),
       classGroup: orNull(r["Class group"]),
@@ -126,6 +133,12 @@ export function readProjects(table: Table | undefined, capex: Table | undefined,
     });
   });
   return out;
+}
+
+/** A project's assumptions for a version: the version's own row, else the row for every version (CALC-PROJ-008). */
+export function assumptionsFor(list: readonly ProjectAssumptions[], version: string, project: string): ProjectAssumptions | undefined {
+  const name = project.toLowerCase();
+  return list.find((p) => p.version === version && p.project.toLowerCase() === name) ?? list.find((p) => p.version === null && p.project.toLowerCase() === name);
 }
 
 /** How a project's own revaluation reads: "CPI, Opening", "None", or "As its class" when the file sets none. */
@@ -146,13 +159,15 @@ export function applyProjects(state: ModelState): ModelState {
   const capex = state.datasets.capex;
   const list = readProjects(state.datasets[PROJECTS], capex);
   if (!list || !capex) return state;
+  if (list.some((p) => p.version !== null) && !state.datasets.pricings) {
+    throw new Error("projects: a Version column needs a pricings file, so each option's capex is its own (Options > Pricings and versions > Start pricings)");
+  }
   const classes = state.datasets.asset_classes;
   const has = (c: string) => capex.columns.some((x) => x.name === c);
-  const byName = new Map(list.map((p) => [p.project.toLowerCase(), p]));
   const newClasses: Table["rows"] = [];
   const classRow = (group: string, cls: string) => [...(classes?.rows ?? []), ...newClasses].find((r) => text(r["Class group"]) === group && text(r["Asset class"]) === cls);
   const rows = capex.rows.map((r) => {
-    const p = byName.get(text(r.Project).toLowerCase());
+    const p = assumptionsFor(list, text(r.Version), text(r.Project));
     if (!p) return r;
     const out = { ...r };
     if (p.assetClass !== null) {
@@ -181,15 +196,21 @@ export function applyProjects(state: ModelState): ModelState {
   if (newClasses.length && classes) datasets.asset_classes = { ...classes, rows: [...classes.rows, ...newClasses] };
   const rules = list.filter((p) => p.revaluationIndex !== null || p.revaluationMethod !== null);
   if (rules.length) {
-    const reval = state.datasets[REVALUATIONS] ?? {
+    let reval: Table = state.datasets[REVALUATIONS] ?? {
       name: REVALUATIONS,
       columns: ["Dimension", "Value", "Index", "Method", "From", "To"].map((name) => ({ name, role: name === "Dimension" || name === "Value" ? ("dimension" as const) : ("attribute" as const), type: "string" as const })),
       rows: [],
     };
+    // A version's own rule needs a Version column: rows without one then apply to every version (CALC-PROJ-008).
+    const versioned = rules.some((p) => p.version !== null);
+    if (versioned && !reval.columns.some((c) => c.name === "Version")) {
+      const all = (state.datasets.versions?.rows ?? []).map((r) => text(r.Version));
+      reval = { ...reval, columns: [...reval.columns, { name: "Version", role: "dimension", type: "string" }], rows: reval.rows.flatMap((r) => all.map((v) => ({ ...r, Version: v }))) };
+    }
     const blank = Object.fromEntries(reval.columns.map((c) => [c.name, null])) as Record<string, Cell>;
     const added = rules.map((p) => {
       const none = p.revaluationIndex !== null && p.revaluationIndex.toLowerCase() === "none";
-      return { ...blank, Dimension: "Asset", Value: p.project, Index: none ? null : p.revaluationIndex, Method: none ? "None" : (p.revaluationMethod ?? "Opening") };
+      return { ...blank, Dimension: "Asset", Value: p.project, Index: none ? null : p.revaluationIndex, Method: none ? "None" : (p.revaluationMethod ?? "Opening"), ...(p.version !== null ? { Version: p.version } : {}) };
     });
     datasets[REVALUATIONS] = { ...reval, rows: [...reval.rows, ...added] };
   }
@@ -224,6 +245,8 @@ export function projectOpex(
   for (const p of list) {
     if (p.opexAYear === null) continue;
     for (const version of versions) {
+      // A version's own row wins over the row for every version (CALC-PROJ-008).
+      if (assumptionsFor(list, version, p.project) !== p) continue;
       const rows = capex.rows.filter((r) => text(r.Version) === version && text(r.Project).toLowerCase() === p.project.toLowerCase());
       const total = rows.reduce((s, r) => s.plus(text(r.Amount) || "0"), new Decimal(0));
       if (!rows.length || total.isZero()) continue;

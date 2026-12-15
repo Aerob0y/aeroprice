@@ -20,7 +20,7 @@ import type { CalcNode } from "../../contracts/node.js";
 import type { Column, Table } from "../../contracts/table.js";
 import { Decimal } from "../decimal.js";
 import { parameterLookup } from "../parameters.js";
-import { PROJECT_OPEX_GROUP, PROJECTS, readProjects, revaluationLabel } from "../projects.js";
+import { assumptionsFor, PROJECT_OPEX_GROUP, PROJECTS, readProjects, revaluationLabel } from "../projects.js";
 import { fyLabel } from "../time.js";
 import { ALLOCATION } from "./allocation.js";
 import { ASSET_ROLL } from "./assetRoll.js";
@@ -41,7 +41,7 @@ const fyNum = (fy: unknown) => Number(String(fy).slice(2));
 export function projectImpactsNode(withProjects: boolean, withOpex: boolean): CalcNode {
   return {
     id: PROJECT_IMPACTS,
-    version: 2,
+    version: 3,
     reads: {
       datasets: withProjects ? [PROJECTS] : [],
       settings: [],
@@ -50,7 +50,8 @@ export function projectImpactsNode(withProjects: boolean, withOpex: boolean): Ca
     run({ datasets, nodes }) {
       const params = parameterLookup(nodes[inputNodeId("parameters")]!);
       const capex = nodes[inputNodeId("capex")]!;
-      const assumptions = new Map((withProjects ? readProjects(datasets[PROJECTS], capex, false) ?? [] : []).map((p) => [p.project, p]));
+      const listed = withProjects ? readProjects(datasets[PROJECTS], capex, false) ?? [] : [];
+      const assumptionOf = (version: string, project: string) => assumptionsFor(listed, version, project);
       const fys = nodes.timegrid!.rows.map((r) => fyNum(r.fy)).sort((a, b) => a - b);
       const inModel = new Set(fys);
       const versions = new Set(params.versions);
@@ -101,7 +102,7 @@ export function projectImpactsNode(withProjects: boolean, withOpex: boolean): Ca
           for (const r of opex.rows) {
             if (dims.length > 1 && text(r[dims[0]!]) !== PROJECT_OPEX_GROUP) continue;
             const project = text(r[dims[dims.length - 1]!]);
-            if (!assumptions.get(project)?.opexAYear) continue;
+            if (!assumptionOf(text(r.Version), project)?.opexAYear) continue;
             add(text(r.Version), project, fyNum(r.FY), text(r.Pool) || null, "Opex", r[amount]);
           }
         }
@@ -154,7 +155,7 @@ export function projectImpactsNode(withProjects: boolean, withOpex: boolean): Ca
         // A project with nothing in the version (e.g. a renewal another plan sets to zero) has no rows.
         if (fys.every((fy) => [...(parts.get(keyOf(version, project, fy))?.values() ?? [])].every((s) => PARTS.every((x) => s[x].isZero())))) continue;
         const m = meta.get(vp) ?? { plan: null, group: null };
-        const a = assumptions.get(project);
+        const a = assumptionOf(version, project);
         const yearRows: { fy: number; charged: Decimal; row: Table["rows"][number] }[] = [];
         for (const fy of fys) {
           const byPool = parts.get(keyOf(version, project, fy));
