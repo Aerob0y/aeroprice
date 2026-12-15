@@ -1,5 +1,5 @@
 # aeroprice status
-_Last updated: 2026-12-14 by Claude_
+_Last updated: 2026-12-15 by Claude_
 
 Issue and PR numbers before 2026-12-11 refer to the archived `Aerob0y/aeroprice-sha256`; this repo's numbers restarted (see `docs/handover.md`).
 
@@ -20,6 +20,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - [ ] 10. First full run of the four protocols; independent check against the existing engines
 
 ## Done recently
+- 2026-12-15: plan to simplify the app, then support multi-year pricing frameworks ([plan](docs/plans/simplify-and-framework.md)): six screens, one place per job, carried amounts into next year's prices, past pricings reproduced. Step 1 issues #170, #174 to #178
 - 2026-12-14: average price per passenger counts each passenger once (CALC-AVG-002): passenger charges on the same traffic (same Market, Aircraft and other attributes, such as an airfield and a terminal charge on international passengers) share their passengers, so a model that splits airfield and terminal charges no longer shows half the true average. Models with one charge per market are unchanged. Next: the pack graphs (#164 Excel export of chart data, #165 aero-share capex, #166 price by category across runs, #167 required revenue split)
 - 2026-12-14: chart data to Excel (#164, GRA-XLSX-005 to 007): every chart offers "Download data (Excel)" beside Download image (on its toolbar, or "Chart data (Excel)" / "Data (Excel)" in the download menus of the three-panel pages and Explore): one sheet with the title in A1, subtitle in A2, source in A3, then the categories as rows and series as columns from row 5, numbers as Excel numbers and the unit in each header. Key charts adds "Download data (Excel)" for the whole pack: a contents sheet, then "1 <title>", "2 <title>"... in pack order, so a PowerPoint template can link to fixed cells (`src/graphing/chartExcel.ts`). Next: Michael to try linking a template
 - 2026-12-14: revenue requirement split (#167, CALC-RRS-001, 002, GRA-RRS-001, 002): a new node `revenue_split` splits each building blocks row into Opex, Existing assets (the asset register's depreciation, return and tax less revaluation), New capex (the capital plan's, as the rest) and Other revenue, adding to the requirement; tax is shared by each part's taxable base. A new last Revenue step "Opex, existing, new" stacks them for the chosen version with the baseline beside it, by pricing period or year (`src/calc/nodes/revenueSplit.ts`, `src/graphing/revenueSplit.ts`). Golden: `revenue_split` added only. Next: Michael to say whether "new capex" should instead start at a chosen year (today it is every capital plan line)
@@ -148,7 +149,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 
 ## Left to do
 - Next for real airports: to reproduce an earlier engine's prices exactly: how prices are set from the same building blocks (an earlier engine may price on free cash flow with past revenue locked), optionally no revaluation of additions in their first year. Large asset registers run: a generated 10,000-line register (about 1.4 million allocated asset roll rows) hashes in bounded pieces (ENG-025); a full model run at that size takes about a minute.
-- Next: pick from the ai:backlog issues.
+- Next: step 1 of the [simplify plan](docs/plans/simplify-and-framework.md): #170, #174 to #178 (tidy up, no new features)
 - Then: backlog #4 (ComCom disclosure schedules: needs the Commission's public pricing template saved where Claude can read it; comcom.govt.nz blocks the cloud)
 - Then: step 9 (licence server) and step 10 (protocol run and independent check)
 
