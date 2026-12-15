@@ -230,6 +230,8 @@ export function makeCarriedReconciliationNode(withWashups: boolean, withOpening:
 /** The price movement control's parameters (CALC-CAP-001). */
 export const CAP_X = "Price cap: X";
 export const CAP_MAX = "Price cap: yearly maximum";
+/** Deferral (CALC-DEFER-001): the share of a year's rise held back, dated to the years it applies. */
+export const DEFER = "Defer rise: share";
 
 /**
  * The prices as charged (CALC-CARRY-004): the model prices with each year's carried amount paid into them. A row with
@@ -240,11 +242,12 @@ export const CAP_MAX = "Price cap: yearly maximum";
  * the year before by at most CPI + X (and by at most `Price cap: yearly maximum` when set). What the cap holds back is
  * owed to the airport: it is carried after tax at the price solve's WACC (CALC-CARRY-001) and added to the next year's
  * revenue needed, again under the cap; what is still owed after the last year is the Closing balance.
+ * A deferral (CALC-DEFER-001) holds back `Defer rise: share` of a year's rise the same way.
  */
 export function makeChargedPricesNode(withCarry: boolean): CalcNode {
   return {
     id: PRICES,
-    version: 2,
+    version: 3,
     reads: { datasets: [], settings: [], nodes: [MODEL_PRICES, CHARGE_VOLUMES, PARAMS, ...(withCarry ? [CARRIED_AMOUNT] : [])] },
     run({ nodes }) {
       const model = nodes[MODEL_PRICES]!;
@@ -254,6 +257,7 @@ export function makeChargedPricesNode(withCarry: boolean): CalcNode {
       const carried = new Map<string, Table["rows"][number]>();
       for (const c of (withCarry ? nodes[CARRIED_AMOUNT]?.rows : undefined) ?? []) carried.set(key(c.Version, c.Charge, c.FY), c);
       const capped = (version: string, fy: string) => params.get(version, fy, CAP_X) !== undefined;
+      const deferred = (version: string, fy: string) => params.get(version, fy, DEFER);
       // Each period's first year, for the price solve's WACC.
       const firstOf = new Map<string, string>();
       for (const r of model.rows) {
@@ -271,7 +275,7 @@ export function makeChargedPricesNode(withCarry: boolean): CalcNode {
         let owed = ZERO; // held back by the cap, owed to the airport ($000, revenue terms of the year)
         let prevPrice: Decimal | null = null;
         let prevFy: string | null = null;
-        const anyCap = sorted.some((r) => capped(version, String(r.FY)));
+        const anyCap = sorted.some((r) => capped(version, String(r.FY)) || deferred(version, String(r.FY)) !== undefined);
         sorted.forEach((r, i) => {
           const fy = String(r.FY);
           const c = carried.get(key(r.Version, r.Charge, r.FY));
@@ -296,6 +300,12 @@ export function makeChargedPricesNode(withCarry: boolean): CalcNode {
                 const max = params.get(version, fy, CAP_MAX);
                 if (max !== undefined) cap = Decimal.min(cap, prevPrice.times(ONE.plus(max)));
                 charged = Decimal.min(want, cap);
+              }
+              // A deferral holds back its share of the rise on the year before (CALC-DEFER-001).
+              const defer = deferred(version, fy);
+              if (defer !== undefined && prevPrice !== null && has(r.Period) && charged.gt(prevPrice)) {
+                if (defer.lt(0) || defer.gt(1)) throw new Error(`parameters: ${DEFER} must be between 0 and 1, got ${defer.toString()} (${version}, ${fy})`);
+                charged = prevPrice.plus(charged.minus(prevPrice).times(ONE.minus(defer)));
               }
               heldBack = want.minus(charged).times(v).dividedBy(THOUSAND);
               const recovered = owed.minus(heldBack);
