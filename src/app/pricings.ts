@@ -153,6 +153,19 @@ export function periodsEdits(state: AppState, pricing: string, periods: string):
   return { edits, show: name };
 }
 
+/**
+ * Copy a pricing to change it (UI-PAST-002): a new option, a copy of it compared with it, named "<pricing> option"
+ * (made unique); the original is left as it was.
+ */
+export function copyEdits(state: AppState, pricing: string): { edits: Edit[]; show: string } {
+  const { src, header, row } = locate(state, pricing);
+  const name = freshName(state, `${pricing} option`);
+  const cells = header.map((h, i) => (h === "Pricing" ? name : h === "Status" ? "Option" : h === "Set on" ? "" : h === "Compare with" ? pricing : h === "Description" ? `A copy of ${pricing}, to change` : (src.raw[row]![i] ?? "")));
+  const own = state.scenarios[pricing];
+  const copied = own && !versionNames(state).has(pricing) ? [{ kind: "setScenario" as const, version: name, scenario: own }] : [];
+  return { edits: [{ kind: "addRow", dataset: PRICINGS, cells }, ...copied], show: name };
+}
+
 /** A new option (UI-OPT-001): a copy of the base case compared with it, named "New option" (made unique). */
 export function newOptionEdits(state: AppState): { edits: Edit[]; show: string } {
   const src = state.sources[PRICINGS];

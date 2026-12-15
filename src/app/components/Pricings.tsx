@@ -7,6 +7,7 @@ import { datasetOfColumn, inputVersionOf, PRICING_META, type Pricing } from "../
 import { versionChain } from "../../calc/versions.js";
 import type { ModelState } from "../../contracts/state.js";
 import { madeOf, PATH_CHOICES, type MadeOfLine } from "../pricings.js";
+import type { ReproduceResult } from "../reproduce.js";
 import { flagsFrom, flagsText, type PeriodFlags } from "../periodFlags.js";
 import { PeriodStrip } from "./Sandbox.js";
 import { Glossed } from "./Glossary.js";
@@ -110,6 +111,10 @@ export function VersionsPage(props: {
   /** The model years, for the clickable strip of years (UI-OPT-002). */
   years?: number[];
   waccOf?: (pricing: string) => string | null;
+  /** Past pricings (UI-PAST-001): the reproduce check of a set pricing (null with no record), record it, copy it. */
+  setCheck?: (pricing: string) => ReproduceResult | null;
+  onRecord?: (pricing: string) => void;
+  onCopy?: (pricing: string) => void;
 }) {
   const { raw, pricings } = props;
   const [startError, setStartError] = useState<string | null>(null);
@@ -175,6 +180,7 @@ export function VersionsPage(props: {
               </tbody>
             </table>
           </div>
+          <PastPricings pricings={sorted.filter((p) => p.status === "Set")} editable={props.editable} check={props.setCheck} onRecord={props.onRecord} onCopy={props.onCopy} />
         </>
       ) : (
         <>
@@ -211,5 +217,45 @@ export function VersionsPage(props: {
         </>
       )}
     </section>
+  );
+}
+
+const money = (n: number) => `$${n.toFixed(2)}`;
+
+/**
+ * Past pricings (UI-PAST-001): each set pricing with its reproduce check (CALC-SET-001), a button to record its set
+ * prices when none are, and "Copy and change" (UI-PAST-002), which adds a copy as an option compared with it.
+ */
+function PastPricings(props: { pricings: Pricing[]; editable: boolean; check: ((pricing: string) => ReproduceResult | null) | undefined; onRecord: ((pricing: string) => void) | undefined; onCopy: ((pricing: string) => void) | undefined }) {
+  if (!props.pricings.length || !props.check) return null;
+  return (
+    <div className="past-pricings">
+      <h3>Past pricings</h3>
+      <p className="hint">A set pricing is priced again from its inputs and checked against the prices recorded when it was set.</p>
+      <ul>
+        {props.pricings.map((p) => {
+          const r = props.check!(p.name);
+          const named = (d: string) => `${nice(d)}${inputVersionOf(p, d) ? ` (${inputVersionOf(p, d)})` : ""}`;
+          const edited = r ? [...r.edited.map(named), ...(r.settingsChanged ? ["its settings"] : [])] : [];
+          const top = r?.moved[0];
+          return (
+            <li key={p.name} className={r ? (r.reproduces ? "repro ok" : "repro moved") : "repro none"}>
+              <strong>{p.name}</strong>{" "}
+              {!r && <span>No set prices recorded yet, so it can't be checked.</span>}
+              {r && r.reproduces && <span>✓ Reproduces its set prices (recorded {r.on}).</span>}
+              {r && !r.reproduces && (
+                <span>
+                  ✗ Doesn't reproduce its set prices (recorded {r.on}): {r.moved.length} {r.moved.length === 1 ? "price has" : "prices have"} moved
+                  {top && <>, the most {top.charge} in {top.fy}, {money(top.recorded)} then, {top.now === null ? "not priced now" : `${money(top.now)} now`}</>}.{" "}
+                  {edited.length ? <>Edited since it was set: {edited.join(", ")}.</> : <>No input it uses has been edited, so a change in how the model works moved it.</>}
+                </span>
+              )}
+              {props.editable && props.onRecord && (!r || !r.reproduces) && <> <button onClick={() => props.onRecord!(p.name)}>{r ? "Record today's prices as set" : "Record set prices now"}</button></>}
+              {props.editable && props.onCopy && <> <button onClick={() => props.onCopy!(p.name)}>Copy and change</button></>}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
