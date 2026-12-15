@@ -13,13 +13,17 @@ import { Scenario } from "../contracts/scenario.js";
 import type { ModelState } from "../contracts/state.js";
 import type { Table } from "../contracts/table.js";
 import { resolveVersion, VERSION_COLUMN, versionChain } from "./versions.js";
+import { PATH_TARGETS, PRICE_PATHS } from "./nodes/pricePath.js";
 
 export const PRICINGS = "pricings";
 export const PRICING_STATUSES = ["Base case", "Option", "Set"] as const;
 export type PricingStatus = (typeof PRICING_STATUSES)[number];
 
 /** Columns of the pricings dataset that are not inputs. */
-export const PRICING_META = ["Pricing", "Status", "Set on", "Compare with", "Description", "Notes", "Other inputs"] as const;
+export const PRICING_META = ["Pricing", "Status", "Set on", "Compare with", "Description", "Notes", "Other inputs", "Price path"] as const;
+
+/** The column naming a pricing's own price path (CALC-PRICING-007). */
+export const PRICE_PATH_COLUMN = "Price path";
 
 export interface Pricing {
   name: string;
@@ -32,6 +36,8 @@ export interface Pricing {
   other: string | null;
   /** Dataset name to the input version named for it. */
   from: Record<string, string>;
+  /** Its own price path target (CALC-PRICING-007); null to take its inputs' price_paths rows. */
+  path: string | null;
 }
 
 /** The dataset a pricings column names: lower case, spaces as underscores ("Other revenue" is other_revenue). */
@@ -75,7 +81,9 @@ export function readPricings(state: ModelState): Pricing[] | null {
       const v = text(r[c]);
       if (v !== null) from[datasetOfColumn(c)] = v;
     }
-    out.push({ name, status: status as PricingStatus, setOn: text(r["Set on"]), compareWith: text(r["Compare with"]), description: text(r.Description), other: text(r["Other inputs"]), from });
+    const path = text(r[PRICE_PATH_COLUMN])?.toLowerCase() ?? null;
+    if (path !== null && !(PATH_TARGETS as readonly string[]).includes(path)) throw new Error(`pricings: "${name}" has price path "${String(r[PRICE_PATH_COLUMN])}"; use one of ${PATH_TARGETS.join(", ")}`);
+    out.push({ name, status: status as PricingStatus, setOn: text(r["Set on"]), compareWith: text(r["Compare with"]), description: text(r.Description), other: text(r["Other inputs"]), from, path });
   }
   if (out.filter((p) => p.status === "Base case").length > 1) throw new Error("pricings: more than one pricing is the Base case");
   for (const p of out) {
@@ -156,6 +164,14 @@ export function applyPricings(state: ModelState): ModelState {
       Description: p.description,
     })),
   };
+  // A pricing's own price path replaces the price_paths rows it would take from its inputs (CALC-PRICING-007).
+  const ownPaths = pricings.filter((p) => p.path !== null);
+  if (ownPaths.length) {
+    const t = datasets[PRICE_PATHS] ?? { name: PRICE_PATHS, columns: [{ name: VERSION_COLUMN, role: "dimension", type: "string" }, { name: "Target", role: "attribute", type: "string" }], rows: [] };
+    const named = new Set(ownPaths.map((p) => p.name));
+    const blank = Object.fromEntries(t.columns.map((c) => [c.name, null]));
+    datasets[PRICE_PATHS] = { ...t, rows: [...t.rows.filter((r) => !named.has(String(r[VERSION_COLUMN]))), ...ownPaths.map((p) => ({ ...blank, [VERSION_COLUMN]: p.name, Target: p.path }))] };
+  }
   // Saved pricing settings (CALC-VER-008) follow each pricing's parameters version, through its parents.
   const scenarios: Record<string, Scenario> = {};
   const names = new Set(pricings.map((p) => p.name));

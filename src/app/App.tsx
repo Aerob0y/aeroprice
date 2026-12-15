@@ -47,7 +47,7 @@ import { saveWhatIfEdits } from "./capexWhatIf.js";
 import { waccEdits } from "./wacc.js";
 import { inputVersionOf } from "../calc/pricings.js";
 import { modelYears } from "./periodFlags.js";
-import { madeOf, makeBaseEdits, newOptionEdits, PAGE_INPUT, periodsEdits, pricingsOf, renameEdits, startPricingsSource, swapEdits, waccText } from "./pricings.js";
+import { madeOf, makeBaseEdits, newOptionEdits, PAGE_INPUT, pathEdits, periodsEdits, pricingsOf, renameEdits, startPricingsSource, swapEdits, waccText } from "./pricings.js";
 import { MadeOf, VersionsPage } from "./components/Pricings.js";
 import { capexEditLabel } from "../contracts/run.js";
 import type { Table } from "../contracts/table.js";
@@ -455,6 +455,7 @@ export function App() {
             onSwap={(p, column, version) => optionChange(() => swapEdits(state, p, column, version), p)}
             onPeriods={(p, text) => optionChange(() => periodsEdits(state, p, text), p)}
             onNewOption={() => optionChange(() => newOptionEdits(state), null)}
+            onPath={(p, target) => optionChange(() => pathEdits(state, p, target), p)}
             periodsOf={(p) => ({ text: String(model.scenarios?.[p]?.pricing.pricingPeriods ?? model.settings.pricingPeriods ?? ""), own: state.scenarios[p]?.pricing.pricingPeriods !== undefined })}
             waccOf={(p) => waccText(results["input:parameters"], p)}
             years={modelYears(model.settings)}

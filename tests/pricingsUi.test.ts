@@ -5,7 +5,7 @@ import type { Table } from "../src/contracts/table.js";
 import { Engine } from "../src/engine/engine.js";
 import { applyEdit, toModelState, type AppState, type Edit } from "../src/state/app.js";
 import { bundledAppState } from "../src/app/southlake.js";
-import { freshName, inputChoices, madeOf, makeBaseEdits, newOptionEdits, periodsEdits, pricingGroups, pricingsOf, renameEdits, startPricingsSource, swapEdits, waccText } from "../src/app/pricings.js";
+import { freshName, inputChoices, madeOf, makeBaseEdits, newOptionEdits, pathEdits, periodsEdits, pricingGroups, pricingsOf, renameEdits, startPricingsSource, swapEdits, waccText } from "../src/app/pricings.js";
 import { saveWhatIfEdits } from "../src/app/capexWhatIf.js";
 import { reviewerModel } from "../src/app/share.js";
 import { createElement } from "react";
@@ -224,4 +224,25 @@ describe("pricing periods by clicking years (covers UI-OPT-002)", () => {
     expect(firstPeriod("Minimal high growth")).toEqual(["FY2028", "FY2029", "FY2030"]);
     expect(firstPeriod("Minimal capex")).toEqual(["FY2028", "FY2029", "FY2030", "FY2031", "FY2032"]);
   }, 120_000);
+});
+
+describe("price path per option (covers UI-OPT-003)", () => {
+  it("adds the Price path column when missing, changes an option in place and the base case by a new option", () => {
+    const ridgeway = bundledAppState("ridgeway");
+    expect(ridgeway.sources.pricings!.raw[0]).not.toContain("Price path");
+    const first = pathEdits(ridgeway, "Minimal high growth", "price_real");
+    expect(first.show).toBe("Minimal high growth");
+    let s = run(ridgeway, first.edits);
+    expect(pricingRow(s, "Minimal high growth")!["Price path"]).toBe("price_real");
+    expect(pricingRow(s, "Minimal capex")!["Price path"]).toBe("");
+    const fromBase = pathEdits(s, "Minimal capex", "revenue_nominal");
+    expect(fromBase.show).toBe("Minimal capex option");
+    s = run(s, fromBase.edits);
+    expect(pricingRow(s, "Minimal capex option")).toMatchObject({ "Price path": "revenue_nominal", Status: "Option", "Compare with": "Minimal capex" });
+    const { model, raw } = toModelState(s);
+    expect(model.datasets.price_paths!.rows.filter((r) => r.Target).map((r) => [r.Version, r.Target])).toEqual([["Minimal high growth", "price_real"], ["Minimal capex option", "revenue_nominal"]]);
+    const html = renderToStaticMarkup(createElement(VersionsPage, { raw, pricings: pricingsOf(raw), error: null, editable: true, onShow: () => {}, onStart: () => null, onPath: () => {} }));
+    expect(html).toContain('aria-label="Minimal high growth price path"');
+    expect(html).toContain("Price rising with CPI");
+  });
 });

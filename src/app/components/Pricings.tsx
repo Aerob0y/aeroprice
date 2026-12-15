@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { datasetOfColumn, inputVersionOf, PRICING_META, type Pricing } from "../../calc/pricings.js";
 import { versionChain } from "../../calc/versions.js";
 import type { ModelState } from "../../contracts/state.js";
-import { madeOf, type MadeOfLine } from "../pricings.js";
+import { madeOf, PATH_CHOICES, type MadeOfLine } from "../pricings.js";
 import { flagsFrom, flagsText, type PeriodFlags } from "../periodFlags.js";
 import { PeriodStrip } from "./Sandbox.js";
 import { Glossed } from "./Glossary.js";
@@ -104,6 +104,7 @@ export function VersionsPage(props: {
   onSwap?: (pricing: string, column: string, version: string) => void;
   onPeriods?: (pricing: string, periods: string) => void;
   onNewOption?: () => void;
+  onPath?: (pricing: string, target: string) => void;
   /** A pricing's pricing periods, and whether it sets them itself; its WACC in words, if priced. */
   periodsOf?: (pricing: string) => { text: string; own: boolean };
   /** The model years, for the clickable strip of years (UI-OPT-002). */
@@ -142,7 +143,7 @@ export function VersionsPage(props: {
           <div className="table-scroll">
             <table className="numbers pricings-grid">
               <thead>
-                <tr><th>Pricing</th><th>Status</th>{columns.map((c) => <th key={c}>{c}</th>)}{raw.datasets.pricings!.columns.some((c) => c.name === "Other inputs") && <th>Other inputs</th>}{props.periodsOf && <th><Glossed text="Pricing periods" /></th>}{props.waccOf && <th>WACC</th>}<th>Compared with</th></tr>
+                <tr><th>Pricing</th><th>Status</th>{columns.map((c) => <th key={c}>{c}</th>)}{raw.datasets.pricings!.columns.some((c) => c.name === "Other inputs") && <th>Other inputs</th>}{props.periodsOf && <th><Glossed text="Pricing periods" /></th>}{props.onPath && <th>Price path</th>}{props.waccOf && <th>WACC</th>}<th>Compared with</th></tr>
               </thead>
               <tbody>
                 {sorted.map((p) => (
@@ -161,6 +162,12 @@ export function VersionsPage(props: {
                       const differs = !!base && p !== base && own.text !== props.periodsOf(base.name).text;
                       return <td className={differs ? "differs" : undefined}>{props.editable && props.onPeriods ? <PeriodsCell key={own.text} text={own.text} pricing={p.name} years={props.years} onSet={(t) => props.onPeriods!(p.name, t)} /> : own.text}</td>;
                     })()}
+                    {props.onPath && <td className={base && p !== base && p.path !== base.path ? "differs" : undefined}>{props.editable
+                      ? <select aria-label={`${p.name} price path`} value={p.path ?? ""} onChange={(e) => props.onPath!(p.name, e.target.value)}>
+                          {PATH_CHOICES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                          {p.path && !PATH_CHOICES.some((c) => c.value === p.path) && <option value={p.path}>{p.path}</option>}
+                        </select>
+                      : PATH_CHOICES.find((c) => c.value === (p.path ?? ""))?.label ?? p.path}</td>}
                     {props.waccOf && <td className={base && p !== base && props.waccOf(p.name) !== props.waccOf(base.name) ? "differs" : undefined}>{props.waccOf(p.name) ?? ""}</td>}
                     <td>{p.compareWith ?? ""}</td>
                   </tr>

@@ -3,7 +3,7 @@
  * and the edits that swap an input version, rename a pricing, make one the base case or start a pricings file. The
  * pricings themselves are read and priced by the Calculation module (`src/calc/pricings.ts`).
  */
-import { datasetOfColumn, inputVersionOf, PRICINGS, PRICING_META, readPricings, type Pricing } from "../calc/pricings.js";
+import { datasetOfColumn, inputVersionOf, PRICE_PATH_COLUMN, PRICINGS, PRICING_META, readPricings, type Pricing } from "../calc/pricings.js";
 import type { DatasetMarking } from "../contracts/marking.js";
 import type { ModelState } from "../contracts/state.js";
 import type { Table } from "../contracts/table.js";
@@ -307,4 +307,51 @@ export function waccText(params: Table | undefined, pricing: string): string | n
   if (!r || r.Value === null || r.Value === undefined) return null;
   const pct = Number(String(r.Value)) * 100;
   return `${Number(pct.toFixed(2))}%${rows.length > 1 ? " (varies)" : ""}`;
+}
+
+/** The price paths offered per option (UI-OPT-003), in plain words; "" takes the price_paths rows of its inputs. */
+export const PATH_CHOICES: readonly { value: string; label: string }[] = [
+  { value: "", label: "As its inputs" },
+  { value: "model", label: "Model price each year" },
+  { value: "price_nominal", label: "Level price" },
+  { value: "price_real", label: "Price rising with CPI" },
+  { value: "revenue_nominal", label: "Level revenue" },
+  { value: "revenue_real", label: "Revenue rising with CPI" },
+  { value: "agreed", label: "Agreed prices" },
+];
+
+/**
+ * Set a pricing's own price path (UI-OPT-003, CALC-PRICING-007): the pricings file gains a "Price path" column when it
+ * has none. An option changes in place; the base case or a set pricing gets a new option. The file is replaced in one undo step.
+ */
+export function pathEdits(state: AppState, pricing: string, target: string): { edits: Edit[]; show: string } {
+  const { src, header, row } = locate(state, pricing);
+  let at = header.indexOf(PRICE_PATH_COLUMN);
+  const raw = src.raw.map((r) => [...r]);
+  let marking = src.marking;
+  if (at < 0) {
+    at = header.length;
+    raw.forEach((r, i) => { while (r.length < at) r.push(""); r.push(i === 0 ? PRICE_PATH_COLUMN : ""); });
+    if (marking) marking = { ...marking, columns: [...marking.columns, { name: PRICE_PATH_COLUMN, role: "attribute", type: "string" }] };
+  }
+  const label = PATH_CHOICES.find((c) => c.value === target)?.label.toLowerCase() ?? target;
+  const status = (raw[row]![header.indexOf("Status")] ?? "").trim() || "Option";
+  let show = pricing;
+  const extra: Edit[] = [];
+  if (status === "Option") raw[row]![at] = target;
+  else {
+    show = freshName(state, `${pricing} option`);
+    raw.push(raw[0]!.map((h, i) => {
+      const c = h.trim();
+      if (c === "Pricing") return show;
+      if (c === "Status") return "Option";
+      if (c === "Set on") return "";
+      if (c === "Compare with") return pricing;
+      if (c === "Description") return `${pricing} with ${label}`;
+      return i === at ? target : (raw[row]![i] ?? "");
+    }));
+    const own = state.scenarios[pricing];
+    if (own && !versionNames(state).has(pricing)) extra.push({ kind: "setScenario", version: show, scenario: own });
+  }
+  return { edits: [{ kind: "removeSource", dataset: PRICINGS }, { kind: "addSource", dataset: PRICINGS, source: { ...src, raw, ...(marking ? { marking } : {}) } }, ...extra], show };
 }

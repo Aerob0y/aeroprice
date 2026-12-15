@@ -116,6 +116,18 @@ describe("pricings", () => {
     expect(last("Current", "PSE4")).not.toBe("FY2030");
   }, 60_000);
 
+  it("gives a pricing its own price path from the Price path column (covers CALC-PRICING-007)", () => {
+    const cols = [...COLS, "Price path"];
+    const m = applyPricings(withPricings([[...ROWS[0]!, "Price_Real"], [...ROWS[1]!, ""], [...ROWS[2]!, null]], cols));
+    expect(m.datasets.price_paths!.rows.map((r) => [r.Version, r.Target])).toEqual([["Current", "price_real"]]);
+    const e = new Engine(modelNodes(m.datasets));
+    e.run(m);
+    const path = e.result("price_path").rows.filter((r) => r.Version === "Current");
+    expect(path.length).toBeGreaterThan(0);
+    expect(e.result("price_path").rows.some((r) => r.Version === "Board on high pax" && r.Target === "price_real")).toBe(false);
+    expect(() => applyPricings(withPricings([[...ROWS[0]!, "zigzag"], [...ROWS[1]!, ""], [...ROWS[2]!, ""]], cols))).toThrow(/price path "zigzag"/);
+  }, 60_000);
+
   it("compares each pricing with the pricing named in Compare with (covers CALC-PRICING-005)", () => {
     const m = applyPricings(withPricings());
     expect(comparisonBases(m.datasets.versions!, ["Current", "Board on high pax", "Old"])).toEqual([
