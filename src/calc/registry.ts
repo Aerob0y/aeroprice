@@ -14,6 +14,7 @@ import { WASHUPS } from "./washups.js";
 import { makeWashupsNode, washupPaymentsNode } from "./nodes/washups.js";
 import { averagePriceNode } from "./nodes/averagePrice.js";
 import { buildingBlocks } from "./nodes/buildingBlocks.js";
+import { INCENTIVES } from "./openingPosition.js";
 import { makeCarriedAmountNode, makeCarriedReconciliationNode, OPENING_POSITION } from "./nodes/carriedAmount.js";
 import { revenueSplitNode } from "./nodes/revenueSplit.js";
 import { cashFiguresNode } from "./nodes/cashFigures.js";
@@ -111,7 +112,9 @@ export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[
     const disposals = has(datasets[DISPOSALS], "Date");
     // The opening position: last period's carried amount and tax losses (CALC-OPEN-001).
     const opening = has(datasets[OPENING_POSITION], "Version") && nodes.some((n) => n.id === inputNodeId(OPENING_POSITION));
-    nodes.push(makeAssetRollNode(interest, escalators, revaluations, disposals), { ...allocatedNode(ASSET_ROLL, ASSET_ROLL), onDemand: true }, assetTotalsNode(ASSET_ROLL), buildingBlocks(otherRevenue, opening));
+    // Incentive costs by year and end point, recovered like opex (CALC-INC-001).
+    const incentives = has(datasets[INCENTIVES], "End point", "Amount") && nodes.some((n) => n.id === inputNodeId(INCENTIVES));
+    nodes.push(makeAssetRollNode(interest, escalators, revaluations, disposals), { ...allocatedNode(ASSET_ROLL, ASSET_ROLL), onDemand: true }, assetTotalsNode(ASSET_ROLL), buildingBlocks(otherRevenue, opening, incentives));
     // Revaluation, depreciation and lives by class, pool and source, for the Index tabs (CALC-LIFE-002).
     nodes.push(assetLivesNode);
     // The revenue requirement split into opex, existing assets and new capex (CALC-RRS-001, #167).
