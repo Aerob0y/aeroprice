@@ -120,7 +120,7 @@ describe("horizon warnings", () => {
       nodes: {
         [ASSET_ROLL]: t("a", [{ Version: "Base", FY: "FY2028" }]),
         [OPEX_FORECAST]: t("o", [{ Version: "Base", FY: "FY2032" }]),
-        [inputNodeId("parameters")]: t("p", [{ Version: "Base", FY: "All years", Parameter: "WACC", Value: "0.08" }]),
+        [inputNodeId("parameters")]: t("p", [{ Version: "Base", FY: "All years", Parameter: "WACC", Value: "0.08" }, { Version: "Base", FY: "All years", Parameter: "Tax rate", Value: "0" }]),
       },
     });
     expect(out.rows.map((r) => r.Warning)).toEqual(["The asset roll-forward for Base stops in FY2028, before the last priced year FY2032"]);
@@ -137,9 +137,31 @@ describe("horizon warnings", () => {
       nodes: {
         [ASSET_ROLL]: t("a", big),
         [OPEX_FORECAST]: t("o", big),
-        [inputNodeId("parameters")]: t("p", [{ Version: "Base", FY: "All years", Parameter: "WACC", Value: "0.08" }]),
+        [inputNodeId("parameters")]: t("p", [{ Version: "Base", FY: "All years", Parameter: "WACC", Value: "0.08" }, { Version: "Base", FY: "All years", Parameter: "Tax rate", Value: "0" }]),
       },
     });
     expect(out.rows).toEqual([]);
   });
+});
+
+describe("blanks that count as zero (covers CALC-BLANK-001)", () => {
+  it("warns once per version and parameter when tax rate, leverage or cost of debt is blank, and not when it does not matter", async () => {
+    const { southlakeState } = await import("./southlake.js");
+    const { modelNodes } = await import("../src/calc/registry.js");
+    const { Engine } = await import("../src/engine/engine.js");
+    const { HORIZON_CHECKS } = await import("../src/calc/nodes/horizonChecks.js");
+    const blanks = (drop: string[]) => {
+      const s = southlakeState();
+      s.datasets.parameters = { ...s.datasets.parameters!, rows: s.datasets.parameters!.rows.filter((r) => !drop.includes(String(r.Parameter))) };
+      const report = new Engine(modelNodes(s.datasets)).run(s);
+      return (report.warnings[HORIZON_CHECKS] ?? []).filter((w) => / is blank for /.test(w));
+    };
+    expect(blanks([])).toEqual([]);
+    const debt = blanks(["Cost of debt"]);
+    expect(debt.some((w) => w.startsWith("Cost of debt is blank for Base from FY"))).toBe(true);
+    expect(debt.every((w) => w.startsWith("Cost of debt"))).toBe(true);
+    expect(new Set(debt).size).toBe(debt.length);
+    // With no tax rate, leverage and cost of debt do not matter: only the tax rate is named.
+    expect(blanks(["Tax rate", "Leverage", "Cost of debt"]).every((w) => w.startsWith("Tax rate is blank"))).toBe(true);
+  }, 120_000);
 });
