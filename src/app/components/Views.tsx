@@ -370,13 +370,10 @@ export function useMixRuns(runMixes: RunMixes | undefined, channel: string, mixe
 const signedDollars = (v: number) => `${v > 0 ? "+" : v < 0 ? "-" : ""}$${Math.abs(v).toFixed(Math.abs(v) < 0.01 && v !== 0 ? 4 : 2)}`;
 
 /**
- * C05 drawing: a waterfall. The first and last bars (series "Price") are totals from zero in a dark colour; each step
- * floats on an invisible base from the level before it to the level after it, rises and falls in their own colours,
- * with signed labels and no legend.
+ * A waterfall drawing with its own label formats (GRA-WATERFALL-001). The first and last bars (series "Price") are
+ * totals from zero in a dark colour; each step floats on an invisible base from the level before it to the level
+ * after it, rises and falls in their own colours, with signed labels and no legend.
  */
-export const bridgeDecorate: Decorate = (option, data) => waterfallDecorate(dollars, signedDollars)(option, data);
-
-/** A waterfall drawing with its own label formats (the C05 price bridge in $, the requirement bridge in $m). */
 export const waterfallDecorate = (total: (v: number) => string, step: (v: number) => string): Decorate => (option, data) => {
   const valueOf = (name: string, i: number) => {
     const v = data.series.find((s) => s.name === name)?.values[i];

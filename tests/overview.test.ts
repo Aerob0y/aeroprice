@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { Table } from "../src/contracts/table.js";
 import { OverviewPage } from "../src/app/components/Overview.js";
 import { BIG_STEP, commissionedFY, overviewData, overviewNotes, TOP_PROJECTS, type OverviewPeriod } from "../src/app/overview.js";
+import { SCREENS } from "../src/app/story.js";
 import { southlakeResults } from "./pages.js";
 
 const results = southlakeResults();
@@ -15,8 +16,8 @@ describe("Overview tab", () => {
   it("is the first tab and fits the headline figures on one page, each opening its chart (covers UI-OVER-001)", () => {
     const app = readFileSync("src/app/App.tsx", "utf8");
     const nav = app.slice(app.indexOf('<nav className="tabs"'));
-    expect(nav.indexOf('tab="overview"')).toBeGreaterThan(-1);
-    expect(nav.indexOf('tab="overview"')).toBeLessThan(nav.indexOf("TOPICS.map"));
+    expect(nav).toContain("SCREENS.map");
+    expect(SCREENS[0]!.id).toBe("overview");
     const opened: string[] = [];
     const html = renderToStaticMarkup(createElement(OverviewPage, { results, pick: { version: "Base", baseline: "High pax" }, warnings: [], bar: null, go: (t: string) => opened.push(t) }));
     expect(html).toContain("PSE4");

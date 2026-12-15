@@ -78,7 +78,7 @@ describe("trial Traffic page", () => {
     const app = readFileSync("src/app/App.tsx", "utf8");
     expect(app).not.toContain("Traffic (trial)");
     expect(app).toContain("story && hasPage(story.topic) && <ChartPage");
-    expect(app).toContain("onClick={() => openTopic(t.id)}>{t.name}</button>");
+    expect(app).toContain("pick: () => openTopic(id)");
   });
 
   it("draws the chosen version in the middle and the compared-with forecast or the difference on the right (covers UI-LAB-002)", () => {
