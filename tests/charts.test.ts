@@ -399,6 +399,9 @@ describe("no zoom slider, one year slider (covers GRA-022)", () => {
     const data = aggregate(capexTable, capex());
     const base = chartOption(foldOther(data), "stacked", "Capex", undefined, false, []);
     expect(base.dataZoom).toEqual([{ type: "inside" }]);
+    // No Zoom, Undo zoom or Reset buttons; a double-click resets the zoom.
+    expect(base.toolbox.feature).toEqual({});
+    expect(readFileSync("src/app/components/Chart.tsx", "utf8")).toContain('getZr().on("dblclick"');
   });
   it("one slider with two handles: a handle stops at the other", () => {
     const ys = ["FY2026", "FY2027", "FY2028", "FY2029", "FY2030"];

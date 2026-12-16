@@ -60,14 +60,27 @@ describe("a chart's data as Excel", () => {
     const base = chartOption(data, "bar", "Capex", undefined, false);
     let excel = 0;
     const tools = withDownload(base, () => {}, () => excel++).toolbox.feature as unknown as Record<string, { title: string; onclick: () => void }>;
-    expect(Object.keys(tools)).toEqual(["dataZoom", "restore", "myDownload", "myExcel"]);
+    expect(Object.keys(tools)).toEqual(["myDownload", "myExcel"]);
     expect(tools.myExcel!.title).toBe("Download data (Excel)");
     tools.myExcel!.onclick();
     expect(excel).toBe(1);
     const chart = readFileSync("src/app/components/Chart.tsx", "utf8");
-    expect(chart).toContain("withDownload(option, () => openDownload.current(), () => saveExcel.current())");
-    expect(readFileSync("src/app/components/ChartPage.tsx", "utf8")).toContain(">Chart data (Excel)</button>");
+    expect(chart).toContain("withDownload(option, () => openDownload.current(), () => saveExcel.current(), () => saveCsv.current())");
+    // The first chart of a page with its own download menu gets the toolbar too.
+    expect(chart).toContain("const shownOption = phone ? option :");
+    expect(readFileSync("src/app/components/ChartPage.tsx", "utf8")).not.toContain("<summary>Download</summary>");
     expect(readFileSync("src/app/components/Explorer.tsx", "utf8")).toContain(">Data (Excel)</button>");
     expect(readFileSync("src/app/components/KeyCharts.tsx", "utf8")).toContain(">Download data (Excel)</button>");
+  });
+
+  it("offers Download data (CSV) beside Download image and data (Excel) on every chart (covers GRA-CSV-001)", () => {
+    const base = chartOption(data, "bar", "Capex", undefined, false);
+    let csv = 0;
+    const tools = withDownload(base, () => {}, () => {}, () => csv++).toolbox.feature as unknown as Record<string, { title: string; onclick: () => void }>;
+    expect(Object.keys(tools)).toEqual(["myDownload", "myExcel", "myCsv"]);
+    expect(tools.myCsv!.title).toBe("Download data (CSV)");
+    tools.myCsv!.onclick();
+    expect(csv).toBe(1);
+    expect(readFileSync("src/app/components/Chart.tsx", "utf8")).toContain("toCsv(data, categoryHeader(data))");
   });
 });

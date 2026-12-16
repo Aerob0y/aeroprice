@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { ChartData } from "../src/contracts/chart.js";
 import { parseCsv } from "../src/inputs/csv.js";
-import { chartOption, withDownload } from "../src/app/components/Chart.js";
+import { chartOption, fitTitle, withDownload } from "../src/app/components/Chart.js";
 import { chartStyleOf, HOUSE_COLOURS, inStyle } from "../src/app/chartStyle.js";
 import { DEFAULT_RATIOS, hexColour, parseRatio, readChartStyle, recolour, sizeForRatio, tintOf } from "../src/graphing/chartStyle.js";
 import { DEFAULT_WIDTH, IMAGE_SIZES, imageOption } from "../src/app/components/imageExport.js";
@@ -106,12 +106,12 @@ describe("chart style input file", () => {
     let clicked = 0;
     const withButton = withDownload(base, () => clicked++);
     const feature = withButton.toolbox.feature as unknown as Record<string, { title: string; onclick: () => void }>;
-    expect(Object.keys(feature)).toEqual(["dataZoom", "restore", "myDownload"]);
+    expect(Object.keys(feature)).toEqual(["myDownload"]);
     expect(feature.myDownload!.title).toBe("Download image");
     feature.myDownload!.onclick();
     expect(clicked).toBe(1);
     // The chart's own option is unchanged, and a hidden toolbar (phones) gets no button.
-    expect(Object.keys(base.toolbox.feature)).toEqual(["dataZoom", "restore"]);
+    expect(Object.keys(base.toolbox.feature)).toEqual([]);
     const hidden = { toolbox: { show: false } };
     expect(withDownload(hidden, () => {})).toBe(hidden);
     // The images never show the toolbar.
@@ -122,5 +122,14 @@ describe("chart style input file", () => {
     // The form offers PNG and SVG, the ratios, a custom ratio and the boxes, and the width.
     const form = readFileSync("src/app/components/DownloadImage.tsx", "utf8");
     for (const text of ['value="png"', 'value="svg"', "style.ratios.map", 'value="custom"', "PowerPoint chart boxes", "Width (px)"]) expect(form).toContain(text);
+  });
+
+  it("cuts a long title short of the toolbar's buttons (covers GRA-STYLE-005)", () => {
+    const base = withDownload(chartOption(data, "bar", "A long title that would run under the buttons", undefined, false), () => {}, () => {}, () => {});
+    const fitted = fitTitle(base, 400) as unknown as { title: { textStyle: { width: number; overflow: string } } };
+    expect(fitted.title.textStyle).toMatchObject({ width: 400 - 3 * 26 - 16, overflow: "truncate" });
+    // No buttons (a phone), no cut.
+    const plain = chartOption(data, "bar", "Capex", undefined, false);
+    expect(fitTitle({ ...plain, toolbox: { show: false } }, 400)).toEqual({ ...plain, toolbox: { show: false } });
   });
 });

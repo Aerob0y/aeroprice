@@ -5,12 +5,12 @@
  * compared-with version's own chart on the same scale, or the difference between the two.
  */
 import type * as echarts from "echarts";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { ChartData, ChartSpec, ChartView, KeyChart } from "../../contracts/chart.js";
 import type { Edit } from "../../state/app.js";
 import type { Table } from "../../contracts/table.js";
-import { aggregate, columnValues, drillState, toCsv } from "../../graphing/aggregate.js";
-import { chartContext, exportFileName, subtitleWords } from "../../graphing/context.js";
+import { aggregate, columnValues, drillState } from "../../graphing/aggregate.js";
+import { chartContext, subtitleWords } from "../../graphing/context.js";
 import { filterDefs } from "../../graphing/filters.js";
 import { applyView, updateView, viewOf, type Shown } from "../../graphing/options.js";
 import { isRate, unitWords } from "../../graphing/units.js";
@@ -19,9 +19,8 @@ import { isSavedView } from "../../contracts/chart.js";
 import { savedViewOf, topic, TOPICS, type TopicId } from "../story.js";
 import { nodeTitle } from "../names.js";
 import { isOnDemand, useDemand } from "../demand.js";
-import { Chart, downloadChartData, type ChartImageSource } from "./Chart.js";
+import { Chart } from "./Chart.js";
 import { viewDecorate } from "./ChartOptions.js";
-import { DownloadImage, today } from "./DownloadImage.js";
 import { airlinePeriods, type AirlinePeriodLine } from "../../graphing/airlines.js";
 import DecimalBase from "decimal.js";
 import { defaultSpec, fmtIn } from "./Explorer.js";
@@ -35,13 +34,37 @@ const CHART_HEIGHT = 540;
 
 type Decorate = (option: echarts.EChartsOption, data: ChartData) => echarts.EChartsOption;
 
-function download(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.click();
-  URL.revokeObjectURL(url);
+/**
+ * UI-LAB-008: line up the first chart and the comparison chart. Whatever sits above each (a breadcrumb, a note, the
+ * comparison's switches) the higher chart is pushed down so both plots start at the same height.
+ */
+export function useAlignedCharts(): [RefObject<HTMLDivElement | null>, RefObject<HTMLDivElement | null>] {
+  const left = useRef<HTMLDivElement | null>(null);
+  const right = useRef<HTMLDivElement | null>(null);
+  const align = () => {
+    const a = left.current, b = right.current;
+    if (a) a.style.paddingTop = "0px";
+    if (b) b.style.paddingTop = "0px";
+    if (!a || !b) return;
+    // Stacked panels (narrow screens) sit one under the other: nothing to line up.
+    const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+    if (ra.right > rb.left && rb.right > ra.left) return;
+    const gap = Math.round(ra.top - rb.top);
+    if (gap > 0) b.style.paddingTop = `${gap}px`;
+    else if (gap < 0) a.style.paddingTop = `${-gap}px`;
+  };
+  useLayoutEffect(align);
+  // A new width (window, panels opened or folded) can wrap the text above a chart: line them up again.
+  useEffect(() => {
+    let width = -1;
+    const ro = new ResizeObserver((entries) => {
+      const w = Math.round(entries[0]?.contentRect.width ?? 0);
+      if (w !== width) { width = w; align(); }
+    });
+    ro.observe(document.body);
+    return () => ro.disconnect();
+  }, []);
+  return [left, right];
 }
 
 /** Aggregate a spec, catching the errors a chart can meet (a missing column, the same version twice). */
@@ -101,6 +124,7 @@ export function ChartPage(props: {
   const [leftOpen, setLeftOpen] = useState(true);
   // A tab sent from the header opens the Compare panel on it (UI-NAV-003), here and on each tab opened after.
   const [rightOpen, setRightOpen] = useState(!!props.otherTab);
+  const [leftSlot, rightSlot] = useAlignedCharts();
   const [mode, setMode] = useState<CompareMode>("forecast");
   const [showTab, setShowTab] = useState(!!props.otherTab);
   const otherKey = props.otherTab ? `${props.otherTab.topic}` : "";
@@ -115,8 +139,6 @@ export function ChartPage(props: {
   const [missing, setMissing] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [numbers, setNumbers] = useState(false);
-  const [image, setImage] = useState(false);
-  const imageSource = useRef<ChartImageSource | null>(null);
 
   const item = pageChart(list, chartId);
   const chart: SpecChart | null = item?.kind === "spec" ? item : null;
@@ -205,7 +227,6 @@ export function ChartPage(props: {
   const titlePick = { version: named(ctx.pick.version), baseline: ctx.pick.baseline === null ? null : named(ctx.pick.baseline) };
   const titles = spec && chart ? panelTitles(spec, chart, titlePick, mode, hasVersions) : { main: "", other: "" };
   const otherContext = other ? chartContext(other, builtOther.data, valuesOf) : [];
-  const fileName = (s: ChartSpec, ctxWords: string[], ext: string) => exportFileName(s.title, ctxWords, today(), ext);
   const shownUnit = (sh: Shown) => (sh.unit && sh.unit.startsWith("index") ? sh.unit : undefined);
 
   const facts = table?.columns.filter((c) => c.role === "fact") ?? [];
@@ -404,11 +425,7 @@ export function ChartPage(props: {
           </div>
           <FilterBar table={table} defs={defs} filters={spec.filters} onFilter={setFilter} years={yearsCtl} onReset={() => setSpec(start ?? spec)} stacked />
           </>}
-        </details>
-
-        <details className="lab-section" name="lab-sections">
-          <summary>Options</summary>
-          {!chart && <p className="hint">{step ? "This chart's own choices sit above and below it." : "A table has no options."}</p>}
+          {/* Options sit at the foot of Edit (UI-LAB-004). */}
           {chart && <>
           {spec && <>
             <label className="lab-check"><input type="checkbox" checked={!!spec.cumulative} onChange={(e) => { const { cumulative: _c, ...rest } = spec; setSpec(e.target.checked ? { ...rest, cumulative: true } : rest); }} /> Cumulative</label>
@@ -416,20 +433,8 @@ export function ChartPage(props: {
             <label className="lab-check"><input type="checkbox" checked={view.axis === "auto"} onChange={(e) => onView({ axis: e.target.checked ? "auto" : undefined })} /> Fit the axis to the data</label>
             <label className="lab-check"><input type="checkbox" checked={sameScale} onChange={(e) => setSameScale(e.target.checked)} /> Same scale on both forecasts</label>
           </>}
-          {/* The numbers sit under Options, not a section of their own (UI-LAB-004). */}
           <label className="lab-check"><input type="checkbox" checked={numbers} onChange={(e) => setNumbers(e.target.checked)} /> Show the numbers under the charts</label>
           </>}
-        </details>
-
-        <details className="lab-section" name="lab-sections">
-          <summary>Download</summary>
-          {!chart && <p className="hint">{step ? "Use Export CSV under the chart, or the image and Excel buttons on its toolbar." : "Download a table with its CSV button."}</p>}
-          {chart && <div className="lab-buttons">
-            <button disabled={!shown} onClick={() => setImage(true)}>Chart image…</button>
-            <button disabled={!shown || !main} onClick={() => shown && main && download(fileName(main, context, "csv"), toCsv(shown.data, main.x))}>Chart data (CSV)</button>
-            <button disabled={!shown || !main} onClick={() => imageSource.current && main && void downloadChartData(imageSource.current, fileName(main, context, "x").replace(/\.x$/, ""), ctx.sourceNote)}>Chart data (Excel)</button>
-            {rightOpen && other && <button disabled={!shownOther} onClick={() => shownOther && download(fileName(other, otherContext, "csv"), toCsv(shownOther.data, other.x))}>Comparison data (CSV)</button>}
-          </div>}
         </details>
 
     </aside>
@@ -461,7 +466,7 @@ export function ChartPage(props: {
         {shown && main && (
           <>
             {shown.notes.map((n) => <div key={n} className="issue warning">{n}</div>)}
-            <Chart data={alignedMain ?? shown.data} type={main.type} title={titles.main} unit={shownUnit(shown)} context={context} imageSource={imageSource} decorate={decorate} height={CHART_HEIGHT} onPick={onDrill} />
+            <div ref={leftSlot} className="lab-chart-slot"><Chart data={alignedMain ?? shown.data} type={main.type} title={titles.main} unit={shownUnit(shown)} context={context} decorate={decorate} height={CHART_HEIGHT} onPick={onDrill} /></div>
             {numbers && <Numbers data={shown.data} />}
           </>
         )}
@@ -491,7 +496,7 @@ export function ChartPage(props: {
           {otherItem?.kind === "spec" && !ctx.results[otherItem.node] && <p className="hint">{isOnDemand(otherItem.node) ? "Building this table…" : "No results for this chart yet."}</p>}
           {otherBuilt?.error && <div className="issue error">{otherBuilt.error}</div>}
           {otherBuilt?.data && alignedOther && otherItem && (
-            <Chart data={alignedOther} type={otherBuilt.spec.type} title={`${otherItem.name}: ${otherVersion}`} context={chartContext(otherBuilt.spec, otherBuilt.data, () => [])} height={CHART_HEIGHT} />
+            <div ref={rightSlot} className="lab-chart-slot"><Chart data={alignedOther} type={otherBuilt.spec.type} title={`${otherItem.name}: ${otherVersion}`} context={chartContext(otherBuilt.spec, otherBuilt.data, () => [])} height={CHART_HEIGHT} /></div>
           )}
         </section>
       ) : rightOpen ? (
@@ -512,7 +517,7 @@ export function ChartPage(props: {
           {shownOther && other && (
             <>
               {shownOther.notes.map((n) => <div key={n} className="issue warning">{n}</div>)}
-              <Chart data={shownOther.data} type={other.type} title={titles.other} unit={shownUnit(shownOther)} context={otherContext} decorate={other.compare ? viewDecorate(view) : decorate} height={CHART_HEIGHT} />
+              <div ref={rightSlot} className="lab-chart-slot"><Chart data={shownOther.data} type={other.type} title={titles.other} unit={shownUnit(shownOther)} context={otherContext} decorate={other.compare ? viewDecorate(view) : decorate} height={CHART_HEIGHT} /></div>
               {numbers && <Numbers data={shownOther.data} />}
             </>
           )}
@@ -521,7 +526,6 @@ export function ChartPage(props: {
         <button className="lab-strip lab-strip-right" onClick={() => setRightOpen(true)} title="Open the comparison"><span>Compare</span></button>
       )}
 
-      {image && main && <DownloadImage source={imageSource} fileName={fileName(main, context, "x").replace(/\.x$/, "")} sourceNote={ctx.sourceNote} onClose={() => setImage(false)} />}
     </div>
   );
 }

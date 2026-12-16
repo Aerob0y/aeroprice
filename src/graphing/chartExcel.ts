@@ -20,7 +20,7 @@ export interface ChartSheet {
 }
 
 /** What the categories are, for the first column's header. */
-function categoryHeader(data: ChartData): string {
+export function categoryHeader(data: ChartData): string {
   if (data.categories.length && data.categories.every((c) => /^FY\d{4}$/.test(c))) return "Financial year";
   if (data.categories.length && data.categories.every((c) => /^PSE|^Period|\(FY\d{4}/.test(c))) return "Pricing period";
   return "Category";
