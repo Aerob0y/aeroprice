@@ -94,6 +94,8 @@ export const Edit = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("moveChart"), id: z.string(), to: z.number().int().min(0) }),
   /** Rename a Key charts entry, set its note (blank removes it), or a section's panel layout (UI-KEY-002, UI-KEY-003). */
   z.object({ kind: z.literal("editKeyChart"), id: z.string(), title: z.string().optional(), note: z.string().optional(), layout: PanelLayout.optional() }),
+  /** Pin a chart page's Main charts, in order (UI-LAB-007, STO-MAIN-001); null goes back to the page's own. */
+  z.object({ kind: z.literal("setMainCharts"), topic: z.string().min(1), ids: z.array(z.string()).nullable() }),
 ]);
 export type Edit = z.infer<typeof Edit>;
 
@@ -117,6 +119,8 @@ export const AppState = z.object({
   branding: Branding.optional(),
   /** The Isolate choices on Revenue and Prices (STO-ISO-001); older files have none. */
   isolate: IsolateChoice.optional(),
+  /** Each chart page's pinned Main charts, by tab, in order (UI-LAB-007, STO-MAIN-001); older files have none. */
+  mainCharts: z.record(z.string(), z.array(z.string())).optional(),
   /** What-if questions kept as options (CALC-KEEP-001, STO-KEEP-001); older files have none. */
   kept: z.array(KeptOptionSchema).optional(),
   /** What each set pricing was when it was set (CALC-SET-001, STO-SET-001); older files have none. */
@@ -259,6 +263,14 @@ export function applyEdit(state: AppState, edit: Edit, at: string): AppState {
       if (i < 0) throw new Error("That chart is not on Key charts");
       const [entry] = next.charts.splice(i, 1);
       next.charts.splice(Math.min(e.to, next.charts.length), 0, entry!);
+      break;
+    }
+    case "setMainCharts": {
+      const main = { ...(next.mainCharts ?? {}) };
+      if (e.ids) main[e.topic] = [...new Set(e.ids)];
+      else delete main[e.topic];
+      if (Object.keys(main).length) next.mainCharts = main;
+      else delete next.mainCharts;
       break;
     }
     case "editKeyChart": {

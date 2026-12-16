@@ -37,6 +37,7 @@ import { capexEditLabel, type CapexEdit } from "../../contracts/run.js";
 import { checksFor, checksSummary, settingFieldId, type CheckLink } from "../checks.js";
 import { SCHEDULES, scheduleCsv, scheduleFor, type ScheduleId } from "../schedules.js";
 import { inputChoices, pricingGroups, type PickGroup } from "../pricings.js";
+import { inputVersionList, pricingList, type VersionList } from "../versionList.js";
 
 type Results = Readonly<Record<string, Table>>;
 type Option = echarts.EChartsOption;
@@ -1693,7 +1694,7 @@ export function useVersionBar(
   versionsTable?: Table,
   modelKey = "",
   input?: { raw: ModelState; dataset: string; name: string } | null,
-): { pick: VersionPick; bar: ReactNode; setPick: (p: VersionPick) => void; label: (v: string) => string; scoped: boolean } {
+): { pick: VersionPick; bar: ReactNode; setPick: (p: VersionPick) => void; label: (v: string) => string; scoped: boolean; list: VersionListModel } {
   const versions = useMemo(() => {
     const t = results.prices ?? results.building_blocks ?? results["input:opex"];
     return t ? distinctValues(t, "Version") : [];
@@ -1730,8 +1731,22 @@ export function useVersionBar(
   // On an input page a compared-with version using the same input version compares nothing, so none is shown.
   const drop = scoped && theirs === mine && pick.baseline !== null;
   const shownPick = useMemo<VersionPick>(() => (drop ? { version: pick.version, baseline: null } : pick), [drop, pick]);
-  return { pick: shownPick, bar, setPick, label, scoped };
+  // The same choices as a list for the chart page's side panel (UI-LAB-009).
+  const listData = useMemo(
+    () => (scoped && input ? inputVersionList(input.raw, input.dataset, choices!, start.version, shownPick) : pricingList(groups, versions, versionsTable, shownPick)),
+    [scoped, input?.raw, input?.dataset, choices, start.version, shownPick, groups, versions, versionsTable], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const showOf = (label: string) => listData.items.find((i) => i.label === label)?.show ?? null;
+  const list: VersionListModel = {
+    ...listData,
+    choose: (label) => { const x = showOf(label); if (x) setChoice({ ...own, key: modelKey, version: x, baseline: b === x ? null : b }); },
+    compare: (label) => setChoice({ ...own, key: modelKey, baseline: label === null ? null : showOf(label) }),
+  };
+  return { pick: shownPick, bar, setPick, label, scoped, list };
 }
+
+/** The chart page's list of versions or pricings (UI-LAB-009), with how to show one and compare with another. */
+export type VersionListModel = VersionList & { choose: (label: string) => void; compare: (label: string | null) => void };
 
 /** One allocation view with its own year (the three shared one year on the old Key charts page). */
 function AllocationStep({ results, pick, which, only }: { results: Results; pick: VersionPick; which: "split" | "share" | "carries"; only?: typeof POOL_OPEX | typeof POOL_ASSETS | undefined }) {
