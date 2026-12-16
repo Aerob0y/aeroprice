@@ -67,6 +67,8 @@ export const ChartSpec = z.object({
   note: z.string().optional(),
   /** The reader's own subtitle, in place of the words built from the chart's state (GRA-SUB-001); the unit stays. */
   subtitle: z.string().optional(),
+  /** A view's own name in the Views list (UI-LAB-005); the chart's title when left out. */
+  view: z.string().optional(),
 });
 export type ChartSpec = z.infer<typeof ChartSpec>;
 
@@ -135,6 +137,8 @@ export const SavedView = z.object({
   options: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
   /** A short note shown under the view on Key charts (UI-KEY-002). */
   note: z.string().optional(),
+  /** A view's own name in the Views list (UI-LAB-005); the title when left out. */
+  view: z.string().optional(),
 });
 export type SavedView = z.infer<typeof SavedView>;
 
