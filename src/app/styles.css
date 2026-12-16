@@ -490,6 +490,7 @@ button.reason-chip { cursor: pointer; }
 .made-of ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .made-of li { display: grid; grid-template-columns: 84px 1fr; align-items: center; gap: 6px; }
 .made-of li select { width: 100%; min-width: 0; }
+.made-of-differs { display: table; margin-top: 2px; font-size: 11px; line-height: 1.4; padding: 0 6px; border-radius: 9px; background: #FBEFD0; color: #8A5A00; }
 .made-of-input { color: var(--quiet); }
 .made-of-name { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 6px 0; }
 .made-of-name input { flex: 1 1 120px; min-width: 0; }

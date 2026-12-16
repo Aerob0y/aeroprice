@@ -54,7 +54,7 @@ export interface MadeOfLine {
 }
 
 /** Versions that hold rows of their own in a dataset, in the versions list's order. */
-function owners(raw: ModelState, dataset: string): string[] {
+export function owners(raw: ModelState, dataset: string): string[] {
   const t = raw.datasets[dataset];
   const own = new Set(t ? t.rows.map((r) => String(r.Version)) : []);
   return (raw.datasets.versions?.rows ?? []).map((r) => String(r.Version)).filter((v) => own.has(v));

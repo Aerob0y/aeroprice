@@ -51,6 +51,7 @@ import { inputVersionOf } from "../calc/pricings.js";
 import { modelYears } from "./periodFlags.js";
 import { recordSet, reproduceCheck } from "./reproduce.js";
 import { copyEdits, madeOf, makeBaseEdits, newOptionEdits, PAGE_INPUT, pathEdits, periodsEdits, pricingsOf, renameEdits, startPricingsSource, swapEdits, waccText } from "./pricings.js";
+import { differingPicks } from "./versionList.js";
 import { MadeOf, VersionsPage } from "./components/Pricings.js";
 import { capexEditLabel } from "../contracts/run.js";
 import type { Table } from "../contracts/table.js";
@@ -211,7 +212,7 @@ export function App() {
   // Traffic, Opex and Capex offer only their own input's versions; later pages every pricing (UI-PRICING-005).
   const pageInput = currentTopic ? PAGE_INPUT[currentTopic] ?? null : null;
   const inputScope = useMemo(() => (pageInput ? { raw, ...pageInput } : null), [raw, pageInput?.dataset]);
-  const { pick, bar, setPick, label: versionLabel, scoped } = useVersionBar(results, model.datasets.versions, state.name, inputScope);
+  const { pick, bar, setPick, label: versionLabel, scoped, list: versionList } = useVersionBar(results, model.datasets.versions, state.name, inputScope);
   // What the chosen pricing is made of, under the picker on the chart pages (UI-PRICING-002).
   const shownPricing = pricingList?.find((p) => p.name === pick.version) ?? null;
   // A change on the Options table (UI-OPT-001): applied as one undo step; a new option is said and shown.
@@ -234,6 +235,7 @@ export function App() {
     <MadeOf
       pricing={shownPricing}
       lines={madeOf(raw, shownPricing.name)}
+      differs={differingPicks(raw, shownPricing.name, pick.baseline)}
       editable={!readOnly && !presenting}
       onSwap={(column, version) => {
         try {
@@ -414,7 +416,7 @@ export function App() {
         {tab === "flow" && <HowItWorks results={results} version={pick.version} setVersion={(v) => setPick({ version: v, baseline: pick.baseline })} go={(t) => open(t as Tab)} title={nodeTitle} />}
         {tab === "overview" && <OverviewPage results={results} pick={pick} warnings={result ? warningList(result.report.warnings, nodeTitle).map((w) => w.text) : []} yearEndMonth={yearEndMonth ?? 6} bar={bar} go={(t) => open(t as Tab)} model={model} />}
         {/* Tabs with a chart page open on it, at the step's chart (UI-LAB-001); the others keep the guided story. */}
-        {story && hasPage(story.topic) && <ChartPage key={story.topic} topic={story.topic} step={story.step} ctx={isoResults ? { ...ctx, results: isoResults, pick: isolate.full ? { version: pick.version, baseline: fullName(pick.version) } : pick } : ctx} bar={bar} madeOf={madeOfPanel} isolate={isolatePanel} note={isoResults ? `${pick.version} isolated: ${isolateNote(isolateParts, isolate)}${isolate.full ? `. Compare shows ${fullName(pick.version)}.` : "."}` : null} versionLabel={isoResults ? (v) => (v === pick.version ? `${versionLabel(v)} isolated` : versionLabel(v)) : versionLabel} setPick={setPick} keyCharts={{ list: state.charts, apply, editable: !readOnly && !presenting }} datasets={show.explore ? datasets[story.topic] : []} go={(t) => open(t as Tab)} otherTab={otherTab} setOtherTab={setOtherTab} />}
+        {story && hasPage(story.topic) && <ChartPage key={story.topic} topic={story.topic} step={story.step} ctx={isoResults ? { ...ctx, results: isoResults, pick: isolate.full ? { version: pick.version, baseline: fullName(pick.version) } : pick } : ctx} bar={bar} versionList={versionList} madeOf={madeOfPanel} mainCharts={state.mainCharts?.[story.topic]} isolate={isolatePanel} note={isoResults ? `${pick.version} isolated: ${isolateNote(isolateParts, isolate)}${isolate.full ? `. Compare shows ${fullName(pick.version)}.` : "."}` : null} versionLabel={isoResults ? (v) => (v === pick.version ? `${versionLabel(v)} isolated` : versionLabel(v)) : versionLabel} setPick={setPick} keyCharts={{ list: state.charts, apply, editable: !readOnly && !presenting }} datasets={show.explore ? datasets[story.topic] : []} go={(t) => open(t as Tab)} otherTab={otherTab} setOtherTab={setOtherTab} />}
         {story && !hasPage(story.topic) && <StoryPage key={tab} topic={story.topic} step={story.step} ctx={ctx} go={(t) => open(t as Tab)} nav={stepRow(story.topic, "guided")} />}
         {tab.startsWith("ds:") && stepRow(topicOf(tab.slice(3)), "explore")}
         {tab.startsWith("ds:") && (() => {
@@ -977,6 +979,7 @@ function describe(e: Edit): string {
     case "answerQuestion": return e.answer.trim() ? "Answered a question" : "Cleared an answer";
     case "removeQuestion": return "Removed a question";
     case "moveChart": return `Moved a Key chart to place ${e.to + 1}`;
+    case "setMainCharts": return e.ids ? `Pinned ${e.ids.length} main chart${e.ids.length === 1 ? "" : "s"}` : "Went back to the page's own main charts";
     case "editKeyChart": return `Changed a Key chart's ${[e.title !== undefined && "name", e.note !== undefined && "note", e.layout !== undefined && "slide layout"].filter(Boolean).join(" and ")}`;
   }
 }

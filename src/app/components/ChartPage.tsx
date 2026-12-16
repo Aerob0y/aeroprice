@@ -1,6 +1,6 @@
 /**
  * The chart page a story tab opens on (UI-LAB-001 to 006): three panels side by side. The left panel holds the page's settings
- * (versions, the chart list, the chart's own settings, then options, numbers and downloads) and hides with a button.
+ * (Key charts, the versions or pricings as a list, Main charts, All charts, then Change this chart) and hides with a button.
  * The middle panel draws the chosen version's chart. The right panel starts folded and opens to compare: the
  * compared-with version's own chart on the same scale, or the difference between the two.
  */
@@ -14,6 +14,7 @@ import { chartContext, subtitleWords } from "../../graphing/context.js";
 import { filterDefs } from "../../graphing/filters.js";
 import { applyView, updateView, viewOf, type Shown } from "../../graphing/options.js";
 import { isRate, unitWords } from "../../graphing/units.js";
+import { keyChartTag, mainCharts, searchCharts, togglePin } from "../chartPage.js";
 import { chartForStep, compareGap, compareSpec, entryChart, labKeyChart, labStartSpec, labStory, mainSpec, keyTitle, isOwnTitle, pageChart, pageCharts, panelTitles, openLabKeyChart, storyMove, sameColours, sharedAxis, type CompareMode, type PageChart, type SpecChart, type StepItem, type StoryEntry, type TableItem, alignYears, hasPage, type OtherTab } from "../chartPage.js";
 import { isSavedView } from "../../contracts/chart.js";
 import { savedViewOf, topic, TOPICS, type TopicId } from "../story.js";
@@ -26,6 +27,7 @@ import DecimalBase from "decimal.js";
 import { defaultSpec, fmtIn } from "./Explorer.js";
 import { FilterBar } from "./FilterBar.js";
 import { StepChartView, type StoryContext } from "./Story.js";
+import type { VersionListModel } from "./Views.js";
 import "./chartPage.css";
 import { Glossed } from "./Glossary.js";
 
@@ -94,8 +96,12 @@ export function ChartPage(props: {
   step: number;
   ctx: StoryContext;
   bar: ReactNode;
-  /** What the chosen pricing is made of, under the picker (UI-PRICING-002); absent without pricings. */
+  /** What the chosen pricing is made of, under it in the list (UI-PRICING-002); absent without pricings. */
   madeOf?: ReactNode;
+  /** The input's versions or the pricings as a list (UI-LAB-009); without it the drop-downs in `bar` show. */
+  versionList?: VersionListModel;
+  /** This page's pinned Main charts, as kept in the model; absent for the page's own (UI-LAB-007). */
+  mainCharts?: readonly string[] | undefined;
   /** The Isolate section after Versions, on Revenue and Prices (UI-ISO-001); absent elsewhere. */
   isolate?: ReactNode;
   /** A line over the chart saying what it shows, e.g. that the version is isolated (UI-ISO-002). */
@@ -221,7 +227,7 @@ export function ChartPage(props: {
     : undefined;
 
   const context = main ? subtitleWords(main, chartContext(main, built.data, valuesOf)) : [];
-  // What a ready-made chart or a table offers in place of Edit (UI-LAB-004).
+  // What a ready-made chart or a table offers in place of Change this chart (UI-LAB-004).
   const fixedHint = step ? "This is a ready-made chart: its own choices sit above it. Charts lower in the list can be edited here." : tableItem ? "A table can't be changed here." : chart ? "This chart's data isn't ready yet." : "Choose a chart from the list.";
   const named = (v: string) => props.versionLabel?.(v) ?? v;
   const titlePick = { version: named(ctx.pick.version), baseline: ctx.pick.baseline === null ? null : named(ctx.pick.baseline) };
@@ -236,6 +242,7 @@ export function ChartPage(props: {
 
   // The storyline (UI-LAB-005): this page's own Key charts, in order, each opening the page as it was kept.
   const story = labStory(props.keyCharts.list, props.topic, list);
+  const groups = [...new Set(list.map((c) => c.group))];
   const at = story.findIndex((c) => c.id === active);
   const openEntry = (entry: StoryEntry) => {
     setMissing(null);
@@ -278,27 +285,21 @@ export function ChartPage(props: {
     const to = storyMove(props.keyCharts.list, story, id, by);
     if (to !== null) props.keyCharts.apply({ kind: "moveChart", id, to });
   };
-  // Stars (UI-LAB-007): a chart is starred while a Starred entry opens on it; the star adds it as it starts (or as
-  // edited on this page), with the chosen version and no comparison, or takes every such entry off.
-  const starredBy = (c: PageChart) => story.filter((e) => entryChart(e, props.topic, list)?.id === c.id);
-  const star = (c: PageChart) => {
-    const on = starredBy(c);
-    if (on.length) {
-      for (const e of on) props.keyCharts.apply({ kind: "removeChart", id: e.id });
-      if (on.some((e) => e.id === active)) setActive(null);
-      return;
-    }
-    let entry: KeyChart | null = null;
-    if (c.kind === "step") entry = savedViewOf(props.topic, c.step, c.ownCompare ? ctx.pick : { version: ctx.pick.version, baseline: null });
-    else if (c.kind === "spec") {
-      const t2 = ctx.results[c.node];
-      if (!t2) return;
-      const s2 = edits[`${c.node}|${c.id}`] ?? labStartSpec(c, defaultSpec(t2, c.node, c.name), t2.columns.filter((x) => x.role === "fact").map((x) => x.name));
-      entry = labKeyChart(s2, c, ctx.pick, "none", t2.columns.some((x) => x.name === "Version"), String(Date.now()));
-    }
-    if (entry) props.keyCharts.apply({ kind: "saveChart", chart: entry });
-  };
-  const groups = [...new Set(list.map((c) => c.group))];
+  // Main charts (UI-LAB-007): the page's pinned charts, kept in the model; a pin adds or takes one off.
+  const mains = mainCharts(props.topic, list, props.mainCharts);
+  const pinned = (c: PageChart) => mains.some((m) => m.id === c.id);
+  const pin = (c: PageChart) => props.keyCharts.apply({ kind: "setMainCharts", topic: props.topic, ids: togglePin(props.topic, list, props.mainCharts, c.id) });
+  const [query, setQuery] = useState("");
+  const found = searchCharts(list, query);
+  const chartRow = (c: PageChart, where: "main" | "all") => (
+    <li key={`${where}|${c.id}`} className="lab-chart-row">
+      <button className={c.id === item?.id ? "on" : undefined} aria-current={c.id === item?.id ? "true" : undefined} disabled={c.kind === "spec" && !ctx.results[c.node] && !isOnDemand(c.node)} onClick={() => { setChartId(c.id); setMissing(null); }}>{c.name}</button>
+      {props.keyCharts.editable && (() => {
+        const on = pinned(c);
+        return <button className={on ? "lab-pin on" : "lab-pin"} aria-pressed={on} aria-label={`${on ? "Unpin" : "Pin"} ${c.name}`} title={on ? "Take off Main charts" : "Pin to Main charts"} onClick={() => pin(c)}>📌</button>;
+      })()}
+    </li>
+  );
   const placeholder = step ? step.name : spec && chart ? (isOwnTitle(spec, chart) ? spec.title : keyTitle(chart, ctx.pick, rightOpen && !tabView && ctx.pick.baseline ? mode : "none", hasVersions)) : "";
   const pickTo = (version: string) => ({ ...ctx, pick: { version, baseline: null } });
 
@@ -310,44 +311,27 @@ export function ChartPage(props: {
         <button className="link" onClick={() => setLeftOpen(false)} title="Hide the settings panel">◀ Hide</button>
       </div>
 
-      <details className="lab-section" name="lab-sections">
-        <summary>Versions</summary>
-        {props.bar}
-        {props.madeOf}
-        <div className="lab-field">
-          <span>Compare</span>
-          <div className="segmented" role="group" aria-label="Compare">
-            <button className={!rightOpen ? "on" : undefined} aria-pressed={!rightOpen} onClick={() => setRightOpen(false)}>None</button>
-            <button className={rightOpen && !tabView && mode === "forecast" ? "on" : undefined} aria-pressed={rightOpen && !tabView && mode === "forecast"} onClick={() => { setMode("forecast"); setShowTab(false); setRightOpen(true); }}>Forecast</button>
-            <button className={rightOpen && !tabView && mode === "difference" ? "on" : undefined} aria-pressed={rightOpen && !tabView && mode === "difference"} onClick={() => { setMode("difference"); setShowTab(false); setRightOpen(true); }}>Difference</button>
-            {props.otherTab && <button className={tabView ? "on" : undefined} aria-pressed={tabView} title={`Show ${topic(props.otherTab.topic).name} on the right`} onClick={() => { setShowTab(true); setRightOpen(true); }}>{topic(props.otherTab.topic).name}</button>}
-          </div>
-        </div>
-      </details>
-
-      {props.isolate && (
-        <details className="lab-section lab-isolate" name="lab-sections">
-          <summary>Isolate</summary>
-          {props.isolate}
-        </details>
-      )}
-
-      <details className="lab-section" name="lab-sections">
-        <summary>Starred</summary>
-        {!story.length && <p className="hint">Star a chart in the list below to keep it here, or set up a view and add it. Starred charts are the story you tell, one view at a time, and also show on Key charts.</p>}
+      {/* 1. Key charts: the views we talk to, each tagged with the pricing it speaks for (UI-LAB-005). */}
+      <details className="lab-section lab-key" open>
+        <summary>Key charts</summary>
+        {!story.length && <p className="hint">Set up a view and keep it here. Key charts are the story you tell, one view at a time, and also make the Key charts pack.</p>}
         <ol className="lab-story">
-          {story.map((c) => (
-            <li key={c.id} className={c.id === active ? "on" : undefined}>
-              <button className="lab-story-open" aria-current={c.id === active ? "true" : undefined} onClick={() => openEntry(c)} title="Open this view">{c.title}</button>
-              {props.keyCharts.editable && (
-                <span className="lab-story-tools">
-                  <button className="link" title="Move up" aria-label={`Move ${c.title} up`} disabled={storyMove(props.keyCharts.list, story, c.id, -1) === null} onClick={() => move(c.id, -1)}>↑</button>
-                  <button className="link" title="Move down" aria-label={`Move ${c.title} down`} disabled={storyMove(props.keyCharts.list, story, c.id, 1) === null} onClick={() => move(c.id, 1)}>↓</button>
-                  <button className="link" title="Remove" aria-label={`Remove ${c.title}`} onClick={() => { props.keyCharts.apply({ kind: "removeChart", id: c.id }); if (active === c.id) setActive(null); }}>×</button>
-                </span>
-              )}
-            </li>
-          ))}
+          {story.map((c) => {
+            const tag = keyChartTag(c, list);
+            return (
+              <li key={c.id} className={c.id === active ? "on" : undefined}>
+                <button className="lab-story-open" aria-current={c.id === active ? "true" : undefined} onClick={() => openEntry(c)} title="Open this view">{c.title}</button>
+                {tag && <span className="lab-tag" title="The pricing this chart speaks for">{tag}</span>}
+                {props.keyCharts.editable && (
+                  <span className="lab-story-tools">
+                    <button className="link" title="Move up" aria-label={`Move ${c.title} up`} disabled={storyMove(props.keyCharts.list, story, c.id, -1) === null} onClick={() => move(c.id, -1)}>↑</button>
+                    <button className="link" title="Move down" aria-label={`Move ${c.title} down`} disabled={storyMove(props.keyCharts.list, story, c.id, 1) === null} onClick={() => move(c.id, 1)}>↓</button>
+                    <button className="link" title="Remove" aria-label={`Remove ${c.title}`} onClick={() => { props.keyCharts.apply({ kind: "removeChart", id: c.id }); if (active === c.id) setActive(null); }}>×</button>
+                  </span>
+                )}
+              </li>
+            );
+          })}
         </ol>
         {story.length > 1 && (
           <div className="lab-story-nav">
@@ -362,35 +346,57 @@ export function ChartPage(props: {
               <span>Name</span>
               <input value={name} onChange={(e) => setName(e.target.value)} placeholder={placeholder} />
             </label>
-            <button type="submit" className="lab-story-add" disabled={!item || !!tableItem || (!!chart && (!spec || !table))}>+ Add this view</button>
+            <button type="submit" className="lab-story-add" disabled={!item || !!tableItem || (!!chart && (!spec || !table))}>+ Keep this view as a Key chart</button>
           </form>
         )}
       </details>
 
-      <details className="lab-section" name="lab-sections" open>
-        <summary>Charts</summary>
-        {groups.map((g) => (
+      {/* 2. The input's versions, or the pricings, as a list (UI-LAB-009), then how to compare. */}
+      <details className="lab-section lab-list" open>
+        <summary>{props.versionList?.heading ?? "Versions"}</summary>
+        {props.versionList ? <VersionListView list={props.versionList} madeOf={props.madeOf} /> : <>{props.bar}{props.madeOf}</>}
+        <div className="lab-field">
+          <span>Compare</span>
+          <div className="segmented" role="group" aria-label="Compare">
+            <button className={!rightOpen ? "on" : undefined} aria-pressed={!rightOpen} onClick={() => setRightOpen(false)}>None</button>
+            <button className={rightOpen && !tabView && mode === "forecast" ? "on" : undefined} aria-pressed={rightOpen && !tabView && mode === "forecast"} onClick={() => { setMode("forecast"); setShowTab(false); setRightOpen(true); }}>Side by side</button>
+            <button className={rightOpen && !tabView && mode === "difference" ? "on" : undefined} aria-pressed={rightOpen && !tabView && mode === "difference"} onClick={() => { setMode("difference"); setShowTab(false); setRightOpen(true); }}>Difference</button>
+            {props.otherTab && <button className={tabView ? "on" : undefined} aria-pressed={tabView} title={`Show ${topic(props.otherTab.topic).name} on the right`} onClick={() => { setShowTab(true); setRightOpen(true); }}>{topic(props.otherTab.topic).name}</button>}
+          </div>
+        </div>
+      </details>
+
+      {props.isolate && (
+        <details className="lab-section lab-isolate">
+          <summary>Isolate</summary>
+          {props.isolate}
+        </details>
+      )}
+
+      {/* 3. Main charts: a short pinned list, drawn for whatever is shown above (UI-LAB-007). */}
+      <details className="lab-section lab-main" open>
+        <summary>Main charts</summary>
+        <ul className="lab-charts">{mains.map((c) => chartRow(c, "main"))}</ul>
+        {!mains.length && <p className="hint">{list.length ? "Pin a chart under All charts to keep it here." : "No charts yet: load the data for this tab."}</p>}
+        {props.keyCharts.editable && props.mainCharts && <button className="link" onClick={() => props.keyCharts.apply({ kind: "setMainCharts", topic: props.topic, ids: null })}>Back to this page's own</button>}
+      </details>
+
+      {/* 4. All charts, folded, with a search box (UI-LAB-007). */}
+      <details className="lab-section lab-all">
+        <summary>All charts <span className="lab-count">{list.length}</span></summary>
+        <input className="lab-search" type="search" aria-label="Search charts" placeholder="Search charts…" value={query} onChange={(e) => setQuery(e.target.value)} />
+        {groups.filter((g) => found.some((c) => c.group === g)).map((g) => (
           <div key={g} className="lab-group">
             <h4 className="lab-group-name"><Glossed text={g} /></h4>
-            <ul className="lab-charts">
-              {list.filter((c) => c.group === g).map((c) => (
-                <li key={c.id} className="lab-chart-row">
-                  <button className={c.id === item?.id ? "on" : undefined} aria-current={c.id === item?.id ? "true" : undefined} disabled={c.kind === "spec" && !ctx.results[c.node] && !isOnDemand(c.node)} onClick={() => { setChartId(c.id); setMissing(null); }}>{c.name}</button>
-                  {c.kind !== "table" && props.keyCharts.editable && (() => {
-                    const on = starredBy(c).length > 0;
-                    return <button className={on ? "lab-star on" : "lab-star"} aria-pressed={on} aria-label={`${on ? "Unstar" : "Star"} ${c.name}`} title={on ? "Take off Starred" : "Add to Starred"} disabled={c.kind === "spec" && !ctx.results[c.node]} onClick={() => star(c)}>{on ? "★" : "☆"}</button>;
-                  })()}
-                </li>
-              ))}
-            </ul>
+            <ul className="lab-charts">{found.filter((c) => c.group === g).map((c) => chartRow(c, "all"))}</ul>
           </div>
         ))}
-        {!list.length && <p className="hint">No charts yet: load the data for this tab.</p>}
+        {!found.length && <p className="hint">{list.length ? "No chart matches." : "No charts yet: load the data for this tab."}</p>}
       </details>
 
       {/* Every page shows the same sections; a ready-made chart or table says where its own controls are (UI-LAB-004). */}
-      <details className="lab-section" name="lab-sections">
-          <summary>Edit</summary>
+      <details className="lab-section lab-change">
+          <summary>Change this chart</summary>
           {!(spec && table && chart) && <p className="hint">{fixedHint}</p>}
           {spec && table && chart && <>
           <label className="lab-field">
@@ -425,7 +431,7 @@ export function ChartPage(props: {
           </div>
           <FilterBar table={table} defs={defs} filters={spec.filters} onFilter={setFilter} years={yearsCtl} onReset={() => setSpec(start ?? spec)} stacked />
           </>}
-          {/* Options sit at the foot of Edit (UI-LAB-004). */}
+          {/* Options sit at the foot of Change this chart (UI-LAB-004). */}
           {chart && <>
           {spec && <>
             <label className="lab-check"><input type="checkbox" checked={!!spec.cumulative} onChange={(e) => { const { cumulative: _c, ...rest } = spec; setSpec(e.target.checked ? { ...rest, cumulative: true } : rest); }} /> Cumulative</label>
@@ -625,6 +631,44 @@ function Numbers({ data }: { data: ChartData }) {
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+/**
+ * The versions or pricings as a list (UI-LAB-009): a Show radio and a compare tick on each line; on an input page the
+ * pricings that use each version, on a results page the chosen pricing opening to its picks (`madeOf`).
+ */
+export function VersionListView({ list, madeOf }: { list: VersionListModel; madeOf?: ReactNode }) {
+  const group = `show-${list.heading}`;
+  return (
+    <div className="lab-versions" aria-label={list.heading}>
+      <div className="lab-versions-head"><span>Show</span><span>vs</span></div>
+      <ul>
+        {list.items.map((i) => {
+          const shown = i.label === list.shown;
+          const compared = i.label === list.compared;
+          return (
+            <li key={i.label} className={[shown ? "on" : "", i.show === null ? "off" : ""].filter(Boolean).join(" ") || undefined}>
+              <label className="lab-version">
+                <input type="radio" name={group} checked={shown} disabled={i.show === null} onChange={() => list.choose(i.label)} />
+                <span className="lab-version-name">{i.label}</span>
+              </label>
+              <input type="checkbox" className="lab-vs" aria-label={`Compare with ${i.label}`} title={compared ? "Stop comparing" : `Compare with ${i.label}`} checked={compared} disabled={i.show === null || shown} onChange={() => list.compare(compared ? null : i.label)} />
+              {(i.tags.length > 0 || i.base || i.note) && (
+                <div className="lab-version-tags">
+                  {i.tags.length > 0 && <span className="hint">in</span>}
+                  {i.tags.map((t) => <span key={t} className="lab-tag">{t}</span>)}
+                  {i.base && <span className="lab-tag base">Base case</span>}
+                  {i.note && <span className="hint">{i.note}</span>}
+                </div>
+              )}
+              {shown && list.kind === "pricing" && madeOf && <div className="lab-version-picks">{madeOf}</div>}
+            </li>
+          );
+        })}
+      </ul>
+      {list.kind === "input" && list.items.some((i) => i.show === null) && <p className="hint">A version not in a pricing can't be charted yet: add it to one under Options.</p>}
     </div>
   );
 }

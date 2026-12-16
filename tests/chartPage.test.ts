@@ -16,6 +16,16 @@ import { chartForStep, compareGap, compareSpec, extent, generatedId, labStartSpe
 import { generatedCharts, primaryDimensions, MAX_SPLIT } from "../src/graphing/generated.js";
 import { savedViewOf } from "../src/app/story.js";
 import { renderPage } from "./pages.js";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { applyEdit, openAppState, toModelState } from "../src/state/app.js";
+import { saveAero } from "../src/storage/aero.js";
+import { bundledAppState } from "../src/app/southlake.js";
+import { inputChoices, madeOf, pricingGroups, pricingsOf } from "../src/app/pricings.js";
+import { differingPicks, inputVersionList, pricingList } from "../src/app/versionList.js";
+import { keyChartTag, MAIN_DEFAULT, mainCharts, searchCharts, togglePin } from "../src/app/chartPage.js";
+import { VersionListView } from "../src/app/components/ChartPage.js";
+import { MadeOf } from "../src/app/components/Pricings.js";
 import { southlakeState } from "./southlake.js";
 
 const state = southlakeState();
@@ -138,22 +148,23 @@ describe("trial Traffic page", () => {
     const page = readFileSync("src/app/components/ChartPage.tsx", "utf8");
     expect(page).toContain("useState(true)"); // left open at first
     expect(page).toMatch(/\[rightOpen, setRightOpen\] = useState\(!!props\.otherTab\)/); // folded unless a tab was sent (UI-NAV-003)
-    const order = ["<summary>Versions</summary>", "<summary>Starred</summary>", "<summary>Charts</summary>", "<summary>Edit</summary>"].map((h) => page.indexOf(h));
+    const order = ["<summary>Key charts</summary>", "<summary>{props.versionList?.heading ?? \"Versions\"}</summary>", "<summary>Main charts</summary>", "<summary>All charts", "<summary>Change this chart</summary>"].map((h) => page.indexOf(h));
     expect(order.every((i, k) => i > 0 && (k === 0 || i > order[k - 1]!))).toBe(true);
-    // Every section folds, one open at a time (one accordion by name); Charts starts open.
-    const sections = [...page.matchAll(/<details className="lab-section" name="lab-sections"( open)?>\s*<summary>([^<]+)<\/summary>/g)].map((m) => [m[2], !!m[1]]);
-    expect(sections).toEqual([["Versions", false], ["Starred", false], ["Charts", true], ["Edit", false]]);
+    // Every section folds on its own (no accordion name); Key charts, the list and Main charts start open.
+    expect(page).not.toContain('name="lab-sections"');
+    const sections = [...page.matchAll(/<details className="lab-section (lab-[a-z]+)"( open)?>/g)].map((m) => [m[1], !!m[2]]);
+    expect(sections).toEqual([["lab-key", true], ["lab-list", true], ["lab-isolate", false], ["lab-main", true], ["lab-all", false], ["lab-change", false]]);
+    for (const c of ["lab-key", "lab-list", "lab-main", "lab-all", "lab-change"]) expect(css).toMatch(new RegExp(`\\.lab-section\\.${c} \\{ --lab-bg:`));
     // The numbers are an Options choice; the even-ruled switches; no Explore the data section.
     // Options sit at the foot of Edit; no Download section (each chart's toolbar downloads it).
     expect(page.indexOf("Fit the axis to the data")).toBeGreaterThan(page.indexOf("<FilterBar"));
-    expect(page.indexOf("Show the numbers under the charts")).toBeGreaterThan(page.indexOf("<summary>Edit</summary>"));
+    expect(page.indexOf("Show the numbers under the charts")).toBeGreaterThan(page.indexOf("<summary>Change this chart</summary>"));
     expect(page).not.toContain("<summary>Options</summary>");
     expect(page).not.toContain("<summary>Download</summary>");
     expect(css).toContain(".lab-field .segmented { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 1px; background: var(--edge);");
-    // The comparison is chosen with None, Forecast or Difference; no separate show or hide link.
-    expect(page).toMatch(/>None<\/button>[\s\S]*>Forecast<\/button>[\s\S]*>Difference<\/button>/);
+    // The comparison is chosen with None, Side by side or Difference; no separate show or hide link.
+    expect(page).toMatch(/>None<\/button>[\s\S]*>Side by side<\/button>[\s\S]*>Difference<\/button>/);
     expect(page).not.toContain("Hide the comparison");
-    expect(css).toMatch(/\.lab-section:nth-of-type\(1\) \{ --lab-bg:/);
     // Filter lists open in place inside the left panel, never over the chart.
     expect(css).toContain(".lab-left .pop, .lab-left .pop.wide { position: static; width: auto;");
   });
@@ -237,11 +248,11 @@ describe("trial Traffic page", () => {
     expect(openLabKeyChart(made, { version: "Base", baseline: null }, list).spec!.title).toBe("Passengers by Market");
 
     const page = readFileSync("src/app/components/ChartPage.tsx", "utf8");
-    const change = page.slice(page.indexOf("<summary>Edit</summary>"));
+    const change = page.slice(page.indexOf("<summary>Change this chart</summary>"));
     expect(change.indexOf("<span>Title</span>")).toBeGreaterThan(0);
     expect(change.indexOf("<span>Subtitle</span>")).toBeGreaterThan(change.indexOf("<span>Title</span>"));
     expect(change.indexOf("<span>Subtitle</span>")).toBeLessThan(change.indexOf("<span>Show</span>"));
-    expect(page).toMatch(/<span>Name<\/span>[\s\S]*\+ Add this view/);
+    expect(page).toMatch(/<span>Name<\/span>[\s\S]*\+ Keep this view as a Key chart/);
     const css = readFileSync("src/app/components/chartPage.css", "utf8");
     expect(css).toContain(".lab-left { position: sticky; top: 0; height: calc(100vh - 49px - 28px);");
     expect(css).toContain("main.lab-main { max-width: none; margin: 0; padding: 0; }");
@@ -321,7 +332,7 @@ describe("charts generated from column roles", () => {
 });
 
 describe("the Traffic page drawn", () => {
-  it("opens on the step's chart with the list grouped by fact (covers UI-LAB-001, UI-LAB-004, UI-LAB-007)", () => {
+  it("opens on the step's chart with the list grouped by fact (covers UI-LAB-001, UI-LAB-004, UI-LAB-005, UI-LAB-007)", () => {
     const html = renderPage("traffic", 1, results);
     expect(html).toContain("<strong>Traffic</strong>");
     expect(html).toContain('aria-current="true">Passengers by Market</button>');
@@ -331,13 +342,109 @@ describe("the Traffic page drawn", () => {
     expect(html).not.toContain("Explore the data");
     const movements = renderPage("traffic", 4, results);
     expect(movements).toContain('aria-current="true">Movements</button>');
-    // Each chart but a table has a star; one kept on Starred shows a full star (UI-LAB-007).
-    expect(html).toContain('aria-label="Star Passengers by Market"');
-    const starred = renderPage("traffic", 1, results, undefined, [savedViewOf("traffic", 4, { version: "Base", baseline: null })]);
-    expect(starred).toContain('aria-pressed="true" aria-label="Unstar Movements" title="Take off Starred">★</button>');
-    expect(starred).toContain('aria-label="Star Passengers by Market"');
+    // Main charts start on the page's first hand-picked charts, each with a pin; every chart has one under All charts (UI-LAB-007).
+    const mainPart = html.slice(html.indexOf("<summary>Main charts</summary>"), html.indexOf("<summary>All charts"));
+    expect(mainPart).toContain('aria-pressed="true" aria-label="Unpin Passengers by Market"');
+    expect(html).toMatch(/<summary>All charts <span class="lab-count">\d+<\/span><\/summary><input class="lab-search" type="search" aria-label="Search charts"/);
+    const pinnedOwn = renderPage("traffic", 1, results, undefined, [], { mainCharts: ["Movements|Market"] });
+    const ownPart = pinnedOwn.slice(pinnedOwn.indexOf("<summary>Main charts</summary>"), pinnedOwn.indexOf("<summary>All charts"));
+    expect(ownPart).toContain('aria-label="Unpin Movements by Market"');
+    expect(ownPart).not.toContain("Passengers by Market");
+    expect(ownPart).toContain("Back to this page&#x27;s own");
+    // Key charts carry the pricing they speak for (UI-LAB-005).
+    const kept = renderPage("traffic", 1, results, undefined, [savedViewOf("traffic", 4, { version: "Base", baseline: "High pax" })]);
+    expect(kept).toMatch(/class="lab-story-open"[^>]*>[^<]+<\/button><span class="lab-tag"[^>]*>Base vs High pax<\/span>/);
+    expect(kept).toContain("+ Keep this view as a Key chart");
     // A ready-made chart keeps the same sections, each saying where its own controls are (UI-LAB-004).
-    for (const h of ["Edit"]) expect(movements).toContain(`<summary>${h}</summary>`);
+    for (const h of ["Change this chart"]) expect(movements).toContain(`<summary>${h}</summary>`);
     expect(movements).toContain("This is a ready-made chart");
+  });
+});
+
+describe("the chart side panel", () => {
+  const AT = "2026-12-16T00:00:00Z";
+  const ridgeway = bundledAppState("ridgeway");
+  const { model, raw } = toModelState(ridgeway);
+  const shown = model.datasets.versions!.rows.map((r) => String(r.Version));
+
+  it("lists an input's versions with the pricings that use them, and the pricings with their picks (covers UI-LAB-009, UI-PRICING-001, UI-PRICING-005)", () => {
+    const choices = inputChoices(raw, model.datasets.versions, shown, "traffic")!;
+    const traffic = inputVersionList(raw, "traffic", choices, "Minimal capex", { version: "Major redevelopment", baseline: "Last plan" });
+    expect(traffic.heading).toBe("Passenger forecasts");
+    expect(traffic.items.find((i) => i.label === "Minimal capex")).toEqual({ label: "Minimal capex", show: "Minimal capex", tags: ["Minimal capex", "Major redevelopment", "Major tilted overall", "Major tilted per asset"], base: true, note: null });
+    // The shown pricing picks out its input version; the compared-with one too.
+    expect([traffic.shown, traffic.compared]).toEqual(["Minimal capex", "Last plan"]);
+    // Two pricings on the same forecast compare nothing.
+    expect(inputVersionList(raw, "traffic", choices, "Minimal capex", { version: "Major redevelopment", baseline: "Minimal capex" }).compared).toBeNull();
+    expect(inputVersionList(raw, "capex", inputChoices(raw, model.datasets.versions, shown, "capex")!, null, { version: "Minimal capex", baseline: null }).heading).toBe("Capital plans");
+    // An input version no pricing uses is listed, but can't be shown.
+    const unused = inputVersionList(raw, "traffic", choices.slice(1), null, { version: "Minimal capex", baseline: null });
+    expect(unused.items.find((i) => i.label === "Minimal capex")).toMatchObject({ show: null, note: "not in a pricing", tags: [] });
+    expect(unused.items.map((i) => i.label)).toEqual(traffic.items.map((i) => i.label));
+
+    // Results pages: the pricings, grouped, a past pricing with its set date.
+    const pricings = pricingList(pricingGroups(model.datasets.versions, shown), shown, model.datasets.versions, { version: "Major redevelopment", baseline: "Minimal capex" });
+    expect([pricings.kind, pricings.heading, pricings.shown, pricings.compared]).toEqual(["pricing", "Pricings", "Major redevelopment", "Minimal capex"]);
+    expect(pricings.items[0]).toMatchObject({ label: "Minimal capex", base: true, note: null });
+    expect(pricings.items[1]).toMatchObject({ label: "Minimal high growth", base: false, note: "option" });
+    expect(pricings.items.at(-1)!.note).toMatch(/^set |^past pricing$/);
+    expect(pricingList(null, ["Base", "High pax"], undefined, { version: "Base", baseline: null })).toMatchObject({ kind: "version", heading: "Versions" });
+
+    // The picks that differ from the compared-with pricing.
+    expect([...differingPicks(raw, "Major on last plan traffic", "Major redevelopment")]).toEqual(["Traffic", "Parameters"].filter((c) => madeOf(raw, "Major redevelopment").find((l) => l.column === c)!.version !== madeOf(raw, "Major on last plan traffic").find((l) => l.column === c)!.version));
+    expect(differingPicks(raw, "Major on last plan traffic", "Major on last plan traffic").size).toBe(0);
+    expect(differingPicks(raw, "Major on last plan traffic", null).size).toBe(0);
+
+    // Drawn: a Show radio and a vs tick per line, tags, and the shown pricing opening to its picks.
+    const draw = (l: typeof traffic, madeOfNode: ReturnType<typeof createElement> | null = null) => renderToStaticMarkup(createElement(VersionListView, { list: { ...l, choose: () => {}, compare: () => {} }, madeOf: madeOfNode }));
+    const html = draw(traffic);
+    expect(html).toContain('<div class="lab-versions-head"><span>Show</span><span>vs</span></div>');
+    expect(html).toMatch(/<input type="radio" name="show-Passenger forecasts" checked=""\/><span class="lab-version-name">Minimal capex<\/span>/);
+    expect(html).toContain('<span class="hint">in</span><span class="lab-tag">Minimal capex</span>');
+    expect(html).toContain('<span class="lab-tag base">Base case</span>');
+    expect(html).toMatch(/aria-label="Compare with Last plan"[^>]*checked=""/);
+    expect(draw(pricings, createElement("p", null, "PICKS"))).toMatch(/Major redevelopment<\/span><\/label>[\s\S]*?<div class="lab-version-picks"><p>PICKS<\/p><\/div>/);
+    expect(draw(traffic, createElement("p", null, "PICKS"))).not.toContain("PICKS");
+    // Made of marks the picks that differ.
+    const lines = madeOf(raw, "Major on last plan traffic");
+    const made = renderToStaticMarkup(createElement(MadeOf, { pricing: pricingsOf(raw)!.find((p) => p.name === "Major on last plan traffic")!, lines, editable: false, onSwap: () => {}, onRename: () => null, onMakeBase: () => {}, openVersions: () => {}, differs: new Set(["Traffic"]) }));
+    expect(made).toMatch(/Traffic<span class="made-of-differs"[^>]*>differs<\/span><\/span><span>Last plan<\/span>/);
+  });
+
+  it("pins Main charts per page and finds any chart by search (covers UI-LAB-007, STO-MAIN-001)", async () => {
+    // The page's own: the charts its steps open on, then its other hand-picked charts, no tables, up to four.
+    const own = mainCharts("traffic", list, undefined);
+    expect(own[0]!.id).toBe("Passengers|Market");
+    expect(own.length).toBeLessThanOrEqual(MAIN_DEFAULT);
+    expect(own.some((c) => c.kind === "table")).toBe(false);
+    // Pins: a new one goes last, an old one comes off; charts the page no longer lists are dropped.
+    const pins = togglePin("traffic", list, undefined, "Passengers|Airline");
+    expect(pins).toEqual([...own.map((c) => c.id), "Passengers|Airline"]);
+    expect(togglePin("traffic", list, pins, "Passengers|Market")).not.toContain("Passengers|Market");
+    expect(mainCharts("traffic", list, ["Gone|Chart", "Passengers|Airline"]).map((c) => c.id)).toEqual(["Passengers|Airline"]);
+    expect(mainCharts("traffic", list, [])).toEqual([]);
+    // Search keeps the charts holding every word, case ignored.
+    expect(searchCharts(list, "").length).toBe(list.length);
+    expect(searchCharts(list, "passengers AIRLINE").map((c) => c.id)).toContain("Passengers|Airline");
+    expect(searchCharts(list, "passengers airline").every((c) => /passengers/i.test(`${c.name} ${c.group} ${c.question}`))).toBe(true);
+    expect(searchCharts(list, "no such chart anywhere")).toEqual([]);
+
+    // Kept in the save file, one edit each; null goes back to the page's own.
+    expect(ridgeway.mainCharts).toBeUndefined();
+    const pinned = applyEdit(ridgeway, { kind: "setMainCharts", topic: "traffic", ids: ["Passengers|Airline", "Passengers|Airline"] }, AT);
+    expect(pinned.mainCharts).toEqual({ traffic: ["Passengers|Airline"] });
+    expect(pinned.log.at(-1)!.edit.kind).toBe("setMainCharts");
+    const reopened = (await openAppState(await saveAero(pinned, "password1", "test", 1000), "password1", AT)).state;
+    expect(reopened.mainCharts).toEqual(pinned.mainCharts);
+    expect(applyEdit(reopened, { kind: "setMainCharts", topic: "traffic", ids: null }, AT).mainCharts).toBeUndefined();
+  });
+
+  it("keeps the pricing a Key chart speaks for as its tag (covers UI-LAB-005)", () => {
+    const pax = startOf("pax");
+    expect(keyChartTag(labKeyChart(pax, labChart("pax"), pick, "none", true, "1"), list)).toBe("High pax");
+    expect(keyChartTag(labKeyChart(pax, labChart("pax"), pick, "forecast", true, "2"), list)).toBe("High pax vs Base");
+    expect(keyChartTag(labKeyChart({ ...startOf("aircraft") }, labChart("aircraft"), pick, "difference", true, "3"), list)).toBe("High pax vs Base");
+    expect(keyChartTag(savedViewOf("traffic", 4, { version: "Base", baseline: null }), list)).toBe("Base");
+    expect(keyChartTag(labKeyChart(startOf("forecasts"), labChart("forecasts"), pick, "none", true, "4"), list)).toBeNull();
   });
 });

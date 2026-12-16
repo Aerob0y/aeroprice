@@ -587,3 +587,54 @@ export function alignYears(a: ChartData, b: ChartData): [ChartData, ChartData] {
   };
   return [fit(a), fit(b)];
 }
+
+/**
+ * The tag beside a Key chart (UI-LAB-005): the pricing it speaks for ("RPP"), or both when it compares ("RPP vs IPP");
+ * a chart drawing every version has no tag. A Key chart keeps the pricing, not an input version, so it follows that
+ * pricing's picks when they change.
+ */
+export function keyChartTag(entry: StoryEntry, list: readonly PageChart[]): string | null {
+  if (isSavedView(entry)) return entry.baseline && entry.baseline !== entry.version ? `${entry.version} vs ${entry.baseline}` : entry.version || null;
+  const o = openLabKeyChart(entry, { version: "", baseline: null }, list);
+  if (o.missing) return null;
+  const chart = list.find((c) => c.id === o.chartId);
+  if (chart?.kind === "spec" && chart.allVersions) return null;
+  if (!o.pick.version) return null;
+  return o.compare !== "none" && o.pick.baseline ? `${o.pick.version} vs ${o.pick.baseline}` : o.pick.version;
+}
+
+/** How many charts a page pins as its Main charts before the reader pins their own (UI-LAB-007). */
+export const MAIN_DEFAULT = 4;
+
+/**
+ * A page's Main charts (UI-LAB-007): the reader's pins kept in the model for this page, in pin order, dropping charts
+ * the page no longer lists; with none kept, the charts the tab's story steps open on, in step order (a step that is a
+ * generated chart gives that chart), then the other hand-picked charts, never a table, up to MAIN_DEFAULT.
+ */
+export function mainCharts(id: TopicId, list: readonly PageChart[], pinned: readonly string[] | undefined): PageChart[] {
+  if (pinned) return pinned.flatMap((p) => list.filter((c) => c.id === p));
+  const ids = [...topic(id).steps.map((_, i) => chartForStep(id, i + 1, list)), ...list.filter((c) => c.group === SELECTED).map((c) => c.id)];
+  const out: PageChart[] = [];
+  for (const x of ids) {
+    const c = list.find((y) => y.id === x);
+    if (c && c.kind !== "table" && !out.includes(c)) out.push(c);
+    if (out.length === MAIN_DEFAULT) break;
+  }
+  return out;
+}
+
+/** The pins after pinning or unpinning a chart (UI-LAB-007): a new pin goes last. */
+export function togglePin(id: TopicId, list: readonly PageChart[], pinned: readonly string[] | undefined, chart: string): string[] {
+  const now = mainCharts(id, list, pinned).map((c) => c.id);
+  return now.includes(chart) ? now.filter((x) => x !== chart) : [...now, chart];
+}
+
+/** The charts whose name, group or question holds every word typed in the search box (UI-LAB-007), case ignored. */
+export function searchCharts(list: readonly PageChart[], query: string): PageChart[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return [...list];
+  return list.filter((c) => {
+    const text = `${c.name} ${c.group} ${c.question}`.toLowerCase();
+    return words.every((w) => text.includes(w));
+  });
+}

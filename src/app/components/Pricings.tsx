@@ -26,6 +26,8 @@ export function MadeOf(props: {
   onRename: (name: string) => string | null;
   onMakeBase: () => void;
   openVersions: () => void;
+  /** The pricings file columns whose pick differs from the compared-with pricing's, marked "differs" (UI-LAB-009). */
+  differs?: ReadonlySet<string>;
 }) {
   const { pricing, lines } = props;
   const [name, setName] = useState(pricing.name);
@@ -41,7 +43,7 @@ export function MadeOf(props: {
       <ul>
         {lines.map((l) => (
           <li key={l.column}>
-            <span className="made-of-input">{l.dataset ? nice(l.dataset) : "Other inputs"}</span>
+            <span className="made-of-input">{l.dataset ? nice(l.dataset) : "Other inputs"}{props.differs?.has(l.column) && <span className="made-of-differs" title="Not the same as the pricing compared with">differs</span>}</span>
             {props.editable
               ? <select aria-label={`${l.column} version`} value={l.version} onChange={(e) => props.onSwap(l.column, e.target.value)}>
                   {!l.version && <option value="">(none)</option>}
