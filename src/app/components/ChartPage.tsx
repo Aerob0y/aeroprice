@@ -228,7 +228,7 @@ export function ChartPage(props: {
 
   const context = main ? subtitleWords(main, chartContext(main, built.data, valuesOf)) : [];
   // What a ready-made chart or a table offers in place of Change this chart (UI-LAB-004).
-  const fixedHint = step ? "This is a ready-made chart: its own choices sit above it. Charts lower in the list can be edited here." : tableItem ? "A table can't be changed here." : chart ? "This chart's data isn't ready yet." : "Choose a chart from the list.";
+  const fixedHint = step ? "This chart is drawn its own way (a bridge, a second axis, a table or a calculator), so it can't be changed here: its own choices sit above it. Every other chart can be." : tableItem ? "A table can't be changed here." : chart ? "This chart's data isn't ready yet." : "Choose a chart from the list.";
   const named = (v: string) => props.versionLabel?.(v) ?? v;
   const titlePick = { version: named(ctx.pick.version), baseline: ctx.pick.baseline === null ? null : named(ctx.pick.baseline) };
   const titles = spec && chart ? panelTitles(spec, chart, titlePick, mode, hasVersions) : { main: "", other: "" };

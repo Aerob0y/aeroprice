@@ -15,7 +15,10 @@ import { defaultSpec } from "../src/app/components/Explorer.js";
 import { chartForStep, compareGap, compareSpec, extent, generatedId, labStartSpec, mainSpec, openLabKeyChart, pageChart, pageCharts, panelTitles, keyTitle, parseKeyId, roundUp, sameColours, sharedAxis, storyMove, labKeyChart, labStory, type PageChart, type SpecChart } from "../src/app/chartPage.js";
 import { generatedCharts, primaryDimensions, MAX_SPLIT } from "../src/graphing/generated.js";
 import { savedViewOf } from "../src/app/story.js";
-import { renderPage } from "./pages.js";
+import { renderPage, southlakeResults } from "./pages.js";
+import { TOPICS } from "../src/app/story.js";
+import { EDITABLE_VIEWS, entryChart, hasPage } from "../src/app/chartPage.js";
+import { assetLivesData } from "../src/graphing/indexViews.js";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { applyEdit, openAppState, toModelState } from "../src/state/app.js";
@@ -357,7 +360,7 @@ describe("the Traffic page drawn", () => {
     expect(kept).toContain("+ Keep this view as a Key chart");
     // A ready-made chart keeps the same sections, each saying where its own controls are (UI-LAB-004).
     for (const h of ["Change this chart"]) expect(movements).toContain(`<summary>${h}</summary>`);
-    expect(movements).toContain("This is a ready-made chart");
+    expect(movements).toContain("This chart is drawn its own way");
   });
 });
 
@@ -446,5 +449,45 @@ describe("the chart side panel", () => {
     expect(keyChartTag(labKeyChart({ ...startOf("aircraft") }, labChart("aircraft"), pick, "difference", true, "3"), list)).toBe("High pax vs Base");
     expect(keyChartTag(savedViewOf("traffic", 4, { version: "Base", baseline: null }), list)).toBe("Base");
     expect(keyChartTag(labKeyChart(startOf("forecasts"), labChart("forecasts"), pick, "none", true, "4"), list)).toBeNull();
+  });
+});
+
+describe("ready-made charts rebuilt as editable charts", () => {
+  it("lists plain-data story views as ordinary charts, drawing what the view drew (covers UI-LAB-010)", () => {
+    const all = southlakeResults();
+    const seen: string[] = [];
+    for (const t of TOPICS) {
+      if (!hasPage(t.id)) continue;
+      const charts = pageCharts(t.id, all);
+      t.steps.forEach((s) => {
+        if (s.chart.kind !== "view") return;
+        const fixed = EDITABLE_VIEWS[s.chart.name];
+        const c = charts.find((x) => x.id === `view:${s.chart.kind === "view" ? s.chart.name : ""}`);
+        if (!fixed || !all[fixed.node]) { if (c) expect(c.kind).not.toBe("spec"); return; }
+        seen.push(s.chart.name);
+        expect(c?.kind).toBe("spec");
+        const sc = c as SpecChart;
+        const table = all[sc.node]!;
+        // The measure is a fact, the split a column and the drill a hierarchy of the result.
+        expect(table.columns.find((x) => x.name === fixed.measure)?.role).toBe("fact");
+        if (fixed.series) expect(table.columns.some((x) => x.name === fixed.series)).toBe(true);
+        if (fixed.drill) expect(table.hierarchies?.some((h) => h.name === fixed.drill)).toBe(true);
+        const start = labStartSpec(sc, defaultSpec(table, sc.node, sc.name), table.columns.filter((x) => x.role === "fact").map((x) => x.name));
+        expect([start.measure, start.type]).toEqual([fixed.measure, fixed.type]);
+        const d = aggregate(table, mainSpec(start, sc, "Base", true), { yearEndMonth: 6 });
+        expect(d.series.length).toBeGreaterThan(0);
+        // A view kept from the step still opens the chart.
+        expect(entryChart(savedViewOf(t.id, t.steps.indexOf(s) + 1, { version: "Base", baseline: null }), t.id, charts)?.id).toBe(sc.id);
+      });
+    }
+    expect(seen).toEqual(expect.arrayContaining(["opexByDivision", "capexByGroup", "pricePath", "averagePrice", "revenueBilled", "chargeCosts"]));
+    // Drawn exactly as the Index views drew them.
+    const lives = all.asset_lives;
+    if (lives) {
+      const d = aggregate(lives, { id: "x", title: "x", node: "asset_lives", measure: "Depreciation", x: "FY", series: "Class group", filters: { Version: ["Base"] }, drill: null, type: "stacked" });
+      expect(d).toEqual(assetLivesData(lives, "Base", "Depreciation", "Class group"));
+    }
+    // The ones drawn their own way stay ready-made.
+    for (const v of ["movements", "opexBridge", "capexMoved", "waccCalculator", "comcomChecks"] as const) expect(EDITABLE_VIEWS[v]).toBeUndefined();
   });
 });

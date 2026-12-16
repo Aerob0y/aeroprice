@@ -9,7 +9,8 @@ import { isFreeChart, isSavedView, type ChartData, type ChartSpec, type KeyChart
 import type { Table } from "../contracts/table.js";
 import { generatedCharts, generatedKey } from "../graphing/generated.js";
 import { nodeTitle } from "./names.js";
-import { presetSpec, topic, type PresetName, type StepChart, type TopicId } from "./story.js";
+import { SENT_ON_DEMAND } from "../calc/registry.js";
+import { presetSpec, topic, type PresetName, type StepChart, type TopicId, type ViewName } from "./story.js";
 
 /** How the comparison panel shows the compared-with version (UI-LAB-002). */
 export type CompareMode = "forecast" | "difference";
@@ -221,6 +222,36 @@ export const PRESET_FACT: Partial<Record<PresetName, { node: string; fact: strin
 };
 
 /** Ready-made views that compare the versions themselves, so the comparison panel has nothing to add. */
+/** How a ready-made view that is plain data starts as an editable chart (UI-LAB-010). */
+type FixedStart = { node: string; measure: string; series: string | null; type: ChartSpec["type"]; filters?: Record<string, string[]>; drill?: string; x?: string };
+
+/**
+ * Story steps whose ready-made view is plain data, each as the chart it draws, so the page lists it as an ordinary
+ * chart that Change this chart can edit (UI-LAB-010). Views drawn their own way (bridges, two axes, combined measures,
+ * tables, calculators) stay ready-made.
+ */
+export const EDITABLE_VIEWS: Partial<Record<ViewName, FixedStart>> = {
+  opexByDivision: { node: "input:opex", measure: "Amount", series: null, type: "stacked", drill: "Cost structure" },
+  opexShare: { node: "opex_share", measure: "Priced share", series: "Division", type: "line" },
+  capexByGroup: { node: "input:capex", measure: "Amount", series: "Group", type: "stacked" },
+  assetClasses: { node: "asset_roll", measure: "Closing", series: null, type: "stacked", drill: "Asset classes" },
+  chargeCosts: { node: "charge_costs", measure: "Opex", series: "Charge", type: "stacked" },
+  assetsByCharge: { node: "charge_costs", measure: "Asset base", series: "Charge", type: "stacked" },
+  revenueBilled: { node: "prices", measure: "Revenue", series: "Charge", type: "stacked" },
+  pricePath: { node: "prices", measure: "Price", series: "Charge", type: "line", filters: { Basis: ["Passengers"] } },
+  averagePrice: { node: "average_price", measure: "Average price", series: null, type: "line" },
+  escalatorRates: { node: "escalator_rates", measure: "Rate", series: "Escalator", type: "line" },
+  revaluationByClass: { node: "asset_lives", measure: "Revaluation", series: "Class group", type: "stacked" },
+  revaluationRate: { node: "asset_lives", measure: "Revaluation rate", series: "Class group", type: "line" },
+  depreciationByClass: { node: "asset_lives", measure: "Depreciation", series: "Class group", type: "stacked" },
+  livesEnding: { node: "asset_lives", measure: "Gross value ending", series: "Class group", type: "stacked" },
+  disposalsByClass: { node: "asset_lives", measure: "Disposals", series: "Class group", type: "stacked" },
+  usefulLifeByClass: { node: "asset_lives", measure: "Average useful life", series: "Class group", type: "line" },
+  usefulLifeByPool: { node: "asset_lives", measure: "Average useful life", series: "Pool", type: "line" },
+  remainingLifeByClass: { node: "asset_lives", measure: "Average remaining life", series: "Class group", type: "line" },
+  remainingLifeByPool: { node: "asset_lives", measure: "Average remaining life", series: "Pool", type: "line" },
+};
+
 const OWN_COMPARE = new Set(["view:projectTest", "view:pricingPeriods", "view:trafficChange", "view:opexBridge", "view:capexMoved", "view:waccCalculator", "view:capexWhatIf", "view:revenueSplit", "view:categoryPrices"]);
 
 /** A story step's key: "view:<name>" or "preset:<name>". */
@@ -247,6 +278,14 @@ export function pageCharts(id: TopicId, results: Readonly<Record<string, Table>>
     if (s.chart.kind === "preset") {
       if (PRESET_FACT[s.chart.preset]) return;
       out.push({ kind: "spec", id: key, name: s.short, question: s.question, group: SELECTED, node: presetNode(s.chart.preset), start: { kind: "preset", preset: s.chart.preset } });
+      return;
+    }
+    const fixed = s.chart.kind === "view" ? EDITABLE_VIEWS[s.chart.name] : undefined;
+    // A plain-data view whose result is there is listed as an editable chart, under the step's own id (UI-LAB-010).
+    const sign = fixed ? (SENT_ON_DEMAND as Readonly<Record<string, string>>)[fixed.node] : undefined;
+    if (fixed && (results[fixed.node] || (sign && results[sign]))) {
+      const { node, ...start } = fixed;
+      out.push({ kind: "spec", id: key, name: s.short, question: s.question, group: SELECTED, node, start: { kind: "fixed", ...start } });
       return;
     }
     out.push({ kind: "step", id: key, name: s.short, question: s.question, group: SELECTED, step: i + 1, chart: s.chart, ownCompare: s.chart.kind !== "view" || OWN_COMPARE.has(key) });
@@ -508,7 +547,8 @@ export function entryChart(entry: KeyChart, id: TopicId, list: readonly PageChar
   if (isSavedView(entry)) {
     if (entry.topic !== id) return null;
     const key = entry.step.kind === "view" ? `view:${entry.step.name}` : entry.step.kind === "decision" ? `decision:${entry.step.decision}` : "summary";
-    return list.find((c) => c.kind === "step" && c.id === key) ?? null;
+    // A step rebuilt as an editable chart keeps the step's id, so views kept from it still open it (UI-LAB-010).
+    return list.find((c) => (c.kind === "step" || c.kind === "spec") && c.id === key) ?? null;
   }
   if (!isFreeChart(entry)) return null;
   const k = parseKeyId(entry.id);
