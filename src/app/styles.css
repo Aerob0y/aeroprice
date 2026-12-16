@@ -650,3 +650,9 @@ main.how-main { max-width: none; }
 .past-pricings li { margin: 0.4rem 0; }
 .past-pricings .repro.ok span { color: var(--teal, #1f7a6d); }
 .past-pricings .repro.moved span { color: var(--ochre, #9a6a00); }
+
+/* Prices actually charged (UI-PAST-003). */
+.charged-grid input { width: 5.5rem; text-align: right; font: inherit; }
+.charged-grid td.charged input { font-weight: 600; }
+.charged-grid input::placeholder { color: var(--muted, #8a8a8a); }
+.charged-grid td.model { color: var(--muted, #8a8a8a); }
