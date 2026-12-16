@@ -231,42 +231,17 @@ export function App() {
   };
   // The reproduce check of each recorded set pricing (CALC-SET-001), worked out once per run.
   const setChecks = useMemo(() => new Map((state.setRecords ?? []).map((r) => [r.pricing, reproduceCheck(r, model, results.prices)])), [state.setRecords, model, results.prices]);
+  // What the shown pricing is made of, under it in the chart page's list (UI-PRICING-002, UI-LAB-009): read only. A
+  // pricing's picks are changed in one place, Options > Pricings and versions, never from a chart page.
   const madeOfPanel = shownPricing && !scoped ? (
     <MadeOf
       pricing={shownPricing}
       lines={madeOf(raw, shownPricing.name)}
       differs={differingPicks(raw, shownPricing.name, pick.baseline)}
-      editable={!readOnly && !presenting}
-      onSwap={(column, version) => {
-        try {
-          const { edits, show: next } = swapEdits(state, shownPricing.name, column, version);
-          const err = applyAll(edits);
-          if (err) setError(err);
-          else {
-            setPick({ version: next, baseline: next === shownPricing.name ? pick.baseline : shownPricing.name });
-            if (next !== shownPricing.name) setNotice(`Made a new option, "${next}", from ${shownPricing.name}. Rename it under the picker.`);
-          }
-        } catch (err) {
-          setError(err instanceof Error ? err.message : String(err));
-        }
-      }}
-      onRename={(name) => {
-        try {
-          const err = applyAll(renameEdits(state, shownPricing.name, name));
-          if (!err) setPick({ version: name.trim(), baseline: pick.baseline });
-          return err;
-        } catch (err) {
-          return err instanceof Error ? err.message : String(err);
-        }
-      }}
-      onMakeBase={() => {
-        const today = new Date().toISOString().slice(0, 10);
-        // The old base case becomes a set pricing: its prices and inputs are recorded for the reproduce check (CALC-SET-001).
-        const was = pricingList?.find((p) => p.status === "Base case" && p.name !== shownPricing.name);
-        const record: Edit[] = was ? [{ kind: "recordSet", record: recordSet(model, results.prices, was.name, today) }] : [];
-        const err = applyAll([...makeBaseEdits(state, shownPricing.name, today), ...record]);
-        if (err) setError(err);
-      }}
+      editable={false}
+      onSwap={() => {}}
+      onRename={() => null}
+      onMakeBase={() => {}}
       openVersions={() => open("versions")}
     />
   ) : null;
@@ -482,6 +457,23 @@ export function App() {
             setCheck={(p) => setChecks.get(p) ?? null}
             onRecord={(p) => { const err = applyAll([{ kind: "recordSet", record: recordSet(model, results.prices, p, new Date().toISOString().slice(0, 10)) }]); if (err) setError(err); }}
             onCopy={(p) => optionChange(() => copyEdits(state, p), p)}
+            onRename={(p, name) => {
+              try {
+                const err = applyAll(renameEdits(state, p, name));
+                if (!err && pick.version === p) setPick({ version: name.trim(), baseline: pick.baseline });
+                return err;
+              } catch (err) {
+                return err instanceof Error ? err.message : String(err);
+              }
+            }}
+            onMakeBase={(p) => {
+              const today = new Date().toISOString().slice(0, 10);
+              // The old base case becomes a set pricing: its prices and inputs are recorded for the reproduce check (CALC-SET-001).
+              const was = pricingList?.find((x) => x.status === "Base case" && x.name !== p);
+              const record: Edit[] = was ? [{ kind: "recordSet", record: recordSet(model, results.prices, was.name, today) }] : [];
+              const err = applyAll([...makeBaseEdits(state, p, today), ...record]);
+              if (err) setError(err);
+            }}
             onStart={() => {
               try {
                 const priced = model.datasets.versions ? distinctPriced(results) : [];

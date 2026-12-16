@@ -495,6 +495,7 @@ button.reason-chip { cursor: pointer; }
 .made-of-name { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 6px 0; }
 .made-of-name input { flex: 1 1 120px; min-width: 0; }
 .made-of .hint { margin: 4px 0; }
+.option-tools { font-size: 12px; margin-top: 2px; white-space: nowrap; }
 .badge[class*="status-"] { padding: 1px 7px; border-radius: 10px; }
 .badge.status-base { background: var(--tab-on); color: var(--ink); }
 .badge.status-option { background: var(--soft); color: var(--ink-2); }

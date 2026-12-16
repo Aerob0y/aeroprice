@@ -1,4 +1,5 @@
 /** Pricings in the app: the grouped picker, Made of, swaps, renames, base case and starting a pricings file. */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { modelNodes } from "../src/calc/registry.js";
 import type { Table } from "../src/contracts/table.js";
@@ -59,6 +60,18 @@ describe("pricings in the app", () => {
     expect(freshName(after, "Minimal capex option")).toBe("Minimal capex option 2");
     // The new option is priced.
     expect(toModelState(after).model.datasets.versions!.rows.map((r) => r.Version)).toContain("Minimal capex option");
+  });
+
+  it("shows a pricing's picks read-only on chart pages and changes them on Pricings and versions (covers UI-PRICING-002)", () => {
+    const app = readFileSync("src/app/App.tsx", "utf8");
+    const panel = app.slice(app.indexOf("const madeOfPanel"), app.indexOf(") : null;", app.indexOf("const madeOfPanel")));
+    expect(panel).toContain("editable={false}");
+    expect(panel).not.toContain("swapEdits");
+    const pricings = pricingsOf(raw)!;
+    const page = (editable: boolean) => renderToStaticMarkup(createElement(VersionsPage, { raw, pricings, error: null, editable, onShow: () => {}, onStart: () => null, onRename: () => null, onMakeBase: () => {} }));
+    const options = pricings.filter((p) => p.status === "Option").length;
+    expect(page(true).match(/>Make base case<\/button>/g)).toHaveLength(options);
+    expect(page(false)).not.toContain("Make base case");
   });
 
   it("renames a pricing with what is compared with it, and makes an option the base case (covers UI-PRICING-002)", () => {

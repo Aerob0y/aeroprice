@@ -62,7 +62,26 @@ export function MadeOf(props: {
         </div>
       )}
       {error && <p className="error">{error}</p>}
-      <button className="link" onClick={props.openVersions}>All pricings and versions</button>
+      <button className="link" onClick={props.openVersions}>{props.editable ? "All pricings and versions" : "Change these on Options > Pricings and versions"}</button>
+    </div>
+  );
+}
+
+/** An option's Rename and Make base case, under its status on the Pricings and versions page (UI-PRICING-003). */
+function OptionTools(props: { pricing: string; onRename: (name: string) => string | null; onMakeBase: () => void }) {
+  const [name, setName] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const commit = () => { if (name === null) return; const err = props.onRename(name); setError(err); if (!err) setName(null); };
+  return (
+    <div className="option-tools">
+      {name === null
+        ? <><button className="link" onClick={() => setName(props.pricing)}>Rename</button> · <button className="link" onClick={props.onMakeBase} title="The current base case becomes a past pricing">Make base case</button></>
+        : <span className="made-of-name">
+            <input aria-label={`New name for ${props.pricing}`} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") commit(); if (e.key === "Escape") setName(null); }} />
+            <button disabled={!name.trim() || name.trim() === props.pricing} onClick={commit}>Rename</button>
+            <button className="link" onClick={() => { setName(null); setError(null); }}>Cancel</button>
+          </span>}
+      {error && <p className="error">{error}</p>}
     </div>
   );
 }
@@ -117,6 +136,9 @@ export function VersionsPage(props: {
   setCheck?: (pricing: string) => ReproduceResult | null;
   onRecord?: (pricing: string) => void;
   onCopy?: (pricing: string) => void;
+  /** An option's name and whether it becomes the base case (UI-PRICING-003): changed here, never from a chart page. */
+  onRename?: (pricing: string, name: string) => string | null;
+  onMakeBase?: (pricing: string) => void;
 }) {
   const { raw, pricings } = props;
   const [startError, setStartError] = useState<string | null>(null);
@@ -156,7 +178,7 @@ export function VersionsPage(props: {
                 {sorted.map((p) => (
                   <tr key={p.name} className={p.status === "Base case" ? "base" : undefined}>
                     <th scope="row"><button className="link" title={p.description ?? undefined} onClick={() => props.onShow(p.name)}>{p.name}</button></th>
-                    <td>{p.status === "Set" ? `Set${p.setOn ? ` ${p.setOn}` : ""}` : p.status}</td>
+                    <td>{p.status === "Set" ? `Set${p.setOn ? ` ${p.setOn}` : ""}` : p.status}{props.editable && p.status === "Option" && props.onRename && props.onMakeBase && <OptionTools pricing={p.name} onRename={(n) => props.onRename!(p.name, n)} onMakeBase={() => props.onMakeBase!(p.name)} />}</td>
                     {columns.map((c) => {
                       const d = datasetOfColumn(c);
                       const v = inputVersionOf(p, d) ?? "";
