@@ -138,14 +138,17 @@ describe("trial Traffic page", () => {
     const page = readFileSync("src/app/components/ChartPage.tsx", "utf8");
     expect(page).toContain("useState(true)"); // left open at first
     expect(page).toMatch(/\[rightOpen, setRightOpen\] = useState\(!!props\.otherTab\)/); // folded unless a tab was sent (UI-NAV-003)
-    const order = ["<summary>Versions</summary>", "<summary>Starred</summary>", "<summary>Charts</summary>", "<summary>Edit</summary>", "<summary>Options</summary>", "<summary>Download</summary>"].map((h) => page.indexOf(h));
+    const order = ["<summary>Versions</summary>", "<summary>Starred</summary>", "<summary>Charts</summary>", "<summary>Edit</summary>"].map((h) => page.indexOf(h));
     expect(order.every((i, k) => i > 0 && (k === 0 || i > order[k - 1]!))).toBe(true);
     // Every section folds, one open at a time (one accordion by name); Charts starts open.
     const sections = [...page.matchAll(/<details className="lab-section" name="lab-sections"( open)?>\s*<summary>([^<]+)<\/summary>/g)].map((m) => [m[2], !!m[1]]);
-    expect(sections).toEqual([["Versions", false], ["Starred", false], ["Charts", true], ["Edit", false], ["Options", false], ["Download", false]]);
+    expect(sections).toEqual([["Versions", false], ["Starred", false], ["Charts", true], ["Edit", false]]);
     // The numbers are an Options choice; the even-ruled switches; no Explore the data section.
-    expect(page.indexOf("Show the numbers under the charts")).toBeGreaterThan(page.indexOf("<summary>Options</summary>"));
-    expect(page.indexOf("Show the numbers under the charts")).toBeLessThan(page.indexOf("<summary>Download</summary>"));
+    // Options sit at the foot of Edit; no Download section (each chart's toolbar downloads it).
+    expect(page.indexOf("Fit the axis to the data")).toBeGreaterThan(page.indexOf("<FilterBar"));
+    expect(page.indexOf("Show the numbers under the charts")).toBeGreaterThan(page.indexOf("<summary>Edit</summary>"));
+    expect(page).not.toContain("<summary>Options</summary>");
+    expect(page).not.toContain("<summary>Download</summary>");
     expect(css).toContain(".lab-field .segmented { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 1px; background: var(--edge);");
     // The comparison is chosen with None, Forecast or Difference; no separate show or hide link.
     expect(page).toMatch(/>None<\/button>[\s\S]*>Forecast<\/button>[\s\S]*>Difference<\/button>/);
@@ -153,6 +156,16 @@ describe("trial Traffic page", () => {
     expect(css).toMatch(/\.lab-section:nth-of-type\(1\) \{ --lab-bg:/);
     // Filter lists open in place inside the left panel, never over the chart.
     expect(css).toContain(".lab-left .pop, .lab-left .pop.wide { position: static; width: auto;");
+  });
+
+  it("lines up the first chart and the comparison chart (covers UI-LAB-008)", () => {
+    const page = readFileSync("src/app/components/ChartPage.tsx", "utf8");
+    // Both charts sit in slots the page lines up; the higher one is pushed down by the gap.
+    expect(page.match(/ref=\{leftSlot\} className="lab-chart-slot"/g)).toHaveLength(1);
+    expect(page.match(/ref=\{rightSlot\} className="lab-chart-slot"/g)).toHaveLength(2);
+    expect(page).toContain("const gap = Math.round(ra.top - rb.top);");
+    // Stacked panels are left alone.
+    expect(page).toContain("if (ra.right > rb.left && rb.right > ra.left) return;");
   });
 
   it("keeps views as a storyline on Key charts and opens them as they were (covers UI-LAB-005)", () => {
@@ -324,7 +337,7 @@ describe("the Traffic page drawn", () => {
     expect(starred).toContain('aria-pressed="true" aria-label="Unstar Movements" title="Take off Starred">★</button>');
     expect(starred).toContain('aria-label="Star Passengers by Market"');
     // A ready-made chart keeps the same sections, each saying where its own controls are (UI-LAB-004).
-    for (const h of ["Edit", "Options", "Download"]) expect(movements).toContain(`<summary>${h}</summary>`);
+    for (const h of ["Edit"]) expect(movements).toContain(`<summary>${h}</summary>`);
     expect(movements).toContain("This is a ready-made chart");
   });
 });

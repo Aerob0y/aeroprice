@@ -15,12 +15,15 @@ import { DrillContext } from "../drill.js";
 import { ChartExportContext, inStyle } from "../chartStyle.js";
 import { exportFileName } from "../../graphing/context.js";
 import { DownloadImage, saveFile, today } from "./DownloadImage.js";
-import { chartExcelFileName, chartSheet, chartWorkbookPlan, writeChartWorkbook } from "../../graphing/chartExcel.js";
+import { categoryHeader, chartExcelFileName, chartSheet, chartWorkbookPlan, writeChartWorkbook } from "../../graphing/chartExcel.js";
+import { toCsv } from "../../graphing/aggregate.js";
 
 /** The toolbar's download arrow (a custom ECharts toolbox icon). */
 const DOWNLOAD_ICON = "path://M12 3v12M6 10l6 6 6-6M4 20h16";
 /** A small grid: the chart's numbers as a spreadsheet. */
 const SHEET_ICON = "path://M4 4h16v16H4zM4 10h16M4 15h16M10 4v16";
+/** A page with comma-separated lines: the chart's numbers as CSV. */
+const CSV_ICON = "path://M6 3h9l4 4v14H6zM15 3v4h4M9 11h7M9 14h7M9 17h7";
 
 /** Categorical colours in fixed order (house style, docs/style.md). A 9th series folds into "Other". */
 export const SERIES_COLOURS: string[] = Object.values(SERIES);
@@ -189,6 +192,17 @@ export function legendRows(names: readonly string[], width: number, fontSize = 1
  * The option with its wrapping legend given room (GRA-LEGEND-001): a plain legend, and the plot's bottom margin raised
  * to hold every row at the chart's width, so the legend never pages ("1/2") and never covers the plot.
  */
+/**
+ * GRA-STYLE-005: a title stops short of the toolbar's buttons, cut with "…" rather than drawn under them.
+ * Applied with fitLegend, so a new width fits it again.
+ */
+export function fitTitle<T>(option: T, width: number): T {
+  const o = option as { title?: { textStyle?: Record<string, unknown> }; toolbox?: { show?: boolean; feature?: Record<string, unknown> } };
+  const buttons = o.toolbox && o.toolbox.show !== false ? Object.keys(o.toolbox.feature ?? {}).length : 0;
+  if (!o.title || !buttons || !width) return option;
+  return { ...option, title: { ...o.title, textStyle: { ...(o.title.textStyle ?? {}), width: Math.max(80, width - buttons * 26 - 16), overflow: "truncate", ellipsis: "…" } } } as T;
+}
+
 export function fitLegend<T>(option: T, width: number): T {
   const o = option as { legend?: { show?: boolean; type?: string; data?: unknown[]; textStyle?: { fontSize?: number }; formatter?: unknown }; grid?: Record<string, unknown>; series?: { name?: string }[] };
   const legend = o.legend;
@@ -254,13 +268,11 @@ export function chartOption(data: ChartData, type: ChartType, title: string, uni
     toolbox: {
       right: 0,
       top: 0,
-      feature: {
-        dataZoom: { yAxisIndex: "none", title: { zoom: "Zoom", back: "Undo zoom" } },
-        restore: { title: "Reset" },
-      },
+      // Only the download buttons (added by withDownload); no Zoom, Undo zoom or Reset buttons (GRA-022).
+      feature: {},
     },
     grid: { left: 8, right: 16, top: 56, bottom: single ? 12 : 40, containLabel: true },
-    // Zoom by wheel or drag and reset with the toolbar; no slider under the chart (GRA-022).
+    // Zoom by wheel or drag and reset with a double-click; no slider under the chart (GRA-022).
     dataZoom: [{ type: "inside" }],
     xAxis: { type: "category", data: data.categories, axisTick: { show: false }, axisLine: { lineStyle: { color: INK.axis } }, axisLabel: { color: INK.muted }, splitLine: { show: false } },
     yAxis: {
@@ -414,10 +426,16 @@ export function Chart(props: {
   const source = props.imageSource ?? ownSource;
   const [download, setDownload] = useState(false);
   const openDownload = useRef(() => setDownload(true));
+  const fileBase = () => exportFileName(props.title || "chart", props.context ?? [], today(), "x").replace(/\.x$/, "");
   const saveExcel = useRef(() => {});
   saveExcel.current = () => {
     const src = source.current;
-    if (src) void downloadChartData(src, exportFileName(props.title || "chart", props.context ?? [], today(), "x").replace(/\.x$/, ""), sourceNote);
+    if (src) void downloadChartData(src, fileBase(), sourceNote);
+  };
+  const saveCsv = useRef(() => {});
+  saveCsv.current = () => {
+    const src = source.current;
+    if (src) downloadChartCsv(src, fileBase());
   };
 
   useEffect(() => {
@@ -425,6 +443,8 @@ export function Chart(props: {
     const c = echarts.init(el.current, undefined, { renderer: "canvas" });
     chart.current = c;
     chartSources.set(el.current, source);
+    // A double-click on the chart shows every category again after a wheel or drag zoom (GRA-022).
+    c.getZr().on("dblclick", () => c.dispatchAction({ type: "dataZoom", start: 0, end: 100 }));
     c.on("click", (p) => {
       const s = p.seriesIndex === undefined ? undefined : shown.current?.series[p.seriesIndex];
       if (s) pick.current?.(groupOf(s));
@@ -435,9 +455,10 @@ export function Chart(props: {
     // A new width can need more or fewer legend rows (GRA-LEGEND-001).
     const resize = new ResizeObserver(() => {
       if (drawn.current && el.current) {
-        const fitted = fitLegend(drawn.current, el.current.clientWidth) as { grid?: { bottom?: number } };
-        // Only the plot's bottom margin changes, merged in, so a zoom is kept.
+        const fitted = fitTitle(fitLegend(drawn.current, el.current.clientWidth), el.current.clientWidth) as { grid?: { bottom?: number }; title?: unknown };
+        // Only the plot's bottom margin and the title's width change, merged in, so a zoom is kept.
         if (fitted.grid?.bottom !== drawnBottom.current) { drawnBottom.current = fitted.grid?.bottom; c.setOption({ grid: fitted.grid ?? {} } as echarts.EChartsOption); }
+        if (fitted.title) c.setOption({ title: fitted.title } as echarts.EChartsOption);
       }
       c.resize();
     });
@@ -464,9 +485,9 @@ export function Chart(props: {
     const h = phone ? headline(data, props.type) : null;
     const scale = chartScale(data, props.type, splitUnit(props.unit ?? data.unit).unit);
     setHead(h ? { h, text: (v) => headlineText(scaled(v, { ...scale, fixed: true }), scale.label) } : null);
-    // A chart whose page has no download form of its own offers one from its toolbar (GRA-STYLE-004).
-    const shownOption = props.imageSource || phone ? option : withDownload(option, () => openDownload.current(), () => saveExcel.current());
-    const fitted = fitLegend(shownOption, el.current?.clientWidth ?? 0);
+    // Every chart offers Download image, data (Excel) and data (CSV) from its toolbar, off on a phone (GRA-STYLE-004, GRA-CSV-001).
+    const shownOption = phone ? option : withDownload(option, () => openDownload.current(), () => saveExcel.current(), () => saveCsv.current());
+    const fitted = fitTitle(fitLegend(shownOption, el.current?.clientWidth ?? 0), el.current?.clientWidth ?? 0);
     c.setOption(fitted, { notMerge: true });
     drawn.current = shownOption;
     drawnBottom.current = (fitted as { grid?: { bottom?: number } }).grid?.bottom;
@@ -489,8 +510,8 @@ export function Chart(props: {
     <>
       {head && <PhoneHeadline head={head.h} text={head.text} />}
       <div ref={el} className="chart" style={{ height: phone ? Math.min(props.height ?? 420, 340) : (props.height ?? 420) }} />
-      {download && !props.imageSource && (
-        <DownloadImage source={ownSource} fileName={exportFileName(props.title || "chart", props.context ?? [], today(), "x").replace(/\.x$/, "")} onClose={() => setDownload(false)} />
+      {download && (
+        <DownloadImage source={source} fileName={fileBase()} sourceNote={sourceNote} onClose={() => setDownload(false)} />
       )}
     </>
   );
@@ -509,14 +530,24 @@ export async function downloadChartData(src: ChartImageSource, fileBase: string,
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-/** The option with a Download image button at the end of the chart's toolbar (GRA-STYLE-004). */
-export function withDownload<T>(option: T, onClick: () => void, onExcel?: () => void): T {
+/** Save the numbers a chart draws as CSV (GRA-CSV-001), laid out as the page's Chart data (CSV) (GRA-003, GRA-011). */
+export function downloadChartCsv(src: ChartImageSource, fileBase: string): void {
+  const data = src.data();
+  const url = URL.createObjectURL(new Blob([toCsv(data, categoryHeader(data))], { type: "text/csv" }));
+  saveFile(`${fileBase}.csv`, url);
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/** The option with Download image, data (Excel) and data (CSV) buttons on the chart's toolbar (GRA-STYLE-004). */
+export function withDownload<T>(option: T, onClick: () => void, onExcel?: () => void, onCsv?: () => void): T {
   const o = option as { toolbox?: { show?: boolean; feature?: Record<string, unknown> } };
   if (!o.toolbox || o.toolbox.show === false) return option;
   // Beside it, Download data (Excel) (GRA-XLSX-005).
   const excel = onExcel ? { myExcel: { show: true, title: "Download data (Excel)", icon: SHEET_ICON, onclick: onExcel } } : {};
+  // And Download data (CSV) (GRA-CSV-001).
+  const csv = onCsv ? { myCsv: { show: true, title: "Download data (CSV)", icon: CSV_ICON, onclick: onCsv } } : {};
   // Titles show as a tooltip, so "Download image" is not cut off at the chart's right edge.
-  return { ...o, toolbox: { ...o.toolbox, showTitle: false, tooltip: { show: true, formatter: (p: { title?: string }) => p.title ?? "" }, feature: { ...(o.toolbox.feature ?? {}), myDownload: { show: true, title: "Download image", icon: DOWNLOAD_ICON, onclick: onClick }, ...excel } } } as T;
+  return { ...o, toolbox: { ...o.toolbox, showTitle: false, tooltip: { show: true, formatter: (p: { title?: string }) => p.title ?? "" }, feature: { ...(o.toolbox.feature ?? {}), myDownload: { show: true, title: "Download image", icon: DOWNLOAD_ICON, onclick: onClick }, ...excel, ...csv } } } as T;
 }
 
 /** Whether the screen is phone-sized (narrower than PHONE_WIDTH), following rotation and resizing. */
