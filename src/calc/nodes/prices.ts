@@ -48,6 +48,9 @@
  * so the remaining years recover whatever makes the whole period's PV zero:
  * an implicit wash-up of past over- or under-recovery. In a weighted group a
  * locked member drops out of that year's weighted units.
+ *
+ * A past_prices file with no Version column holds the prices actually charged
+ * (CALC-PAST-001): its years are locked in every version and pricing alike.
  */
 import type { CalcNode } from "../../contracts/node.js";
 import type { SettingValue } from "../../contracts/state.js";
@@ -245,7 +248,7 @@ export function priceIndex(
   return out;
 }
 
-/** The value an Asset growth price follows in a year (CALC-PRC-015). */
+/** The value an Asset growth price follows in a year (CALC-PAST-001). */
 export type AssetGrowthBasis = "opening" | "closing";
 
 /**
@@ -281,28 +284,42 @@ interface Locked {
   revenue: Decimal | null;
 }
 
-/** Locked years from `input:past_prices`, by version, year and charge. A row with neither price nor revenue locks nothing; undated rows and unknown charges are errors. */
+/** The version key of a past price that holds in every version: a row of a past_prices file with no Version column (CALC-PAST-001). */
+export const EVERY_VERSION = "*";
+
+/**
+ * Locked years from `input:past_prices`, by version, year and charge. A file with no Version column holds the prices
+ * actually charged, keyed under EVERY_VERSION (CALC-PAST-001). A row with neither price nor revenue locks nothing;
+ * undated rows and unknown charges are errors.
+ */
 export function lockedYears(table: Table | undefined, charges: ReadonlySet<string>): Map<string, Locked> {
   const out = new Map<string, Locked>();
   if (!table) return out;
+  const versioned = table.columns.some((c) => c.name === "Version");
   const num = (v: unknown) => (v === null || v === undefined || v === "" ? null : new Decimal(String(v)));
   for (const r of table.rows) {
     const charge = String(r.Charge ?? "");
     const price = num(r.Price);
     const revenue = num(r.Revenue);
     if (price === null && revenue === null) continue; // nothing to lock: a child version can blank a parent's row to unlock the year
-    if (!charges.has(charge)) throw new Error(`past_prices: "${charge}" (${String(r.Version)}) is not a charge in charges`);
-    if (r.FY === null || r.FY === undefined || r.FY === ALL_YEARS) throw new Error(`past_prices: the row for "${charge}" (${String(r.Version)}) has no date; a locked year needs one`);
-    out.set(JSON.stringify([String(r.Version), String(r.FY), charge]), { price, revenue });
+    const who = versioned ? ` (${String(r.Version)})` : "";
+    if (!charges.has(charge)) throw new Error(`past_prices: "${charge}"${who} is not a charge in charges`);
+    if (r.FY === null || r.FY === undefined || r.FY === ALL_YEARS) throw new Error(`past_prices: the row for "${charge}"${who} has no date; a locked year needs one`);
+    out.set(JSON.stringify([versioned ? String(r.Version) : EVERY_VERSION, String(r.FY), charge]), { price, revenue });
   }
   return out;
+}
+
+/** A version's lock for a year and charge: its own past price, else the price actually charged (CALC-PAST-001). */
+export function lockFor(locked: ReadonlyMap<string, Locked>, version: string, fy: string, charge: string): Locked | undefined {
+  return locked.get(JSON.stringify([version, fy, charge])) ?? locked.get(JSON.stringify([EVERY_VERSION, fy, charge]));
 }
 
 /** The prices node; with `pastPrices` it also reads `input:past_prices` and holds its years locked. */
 export function makePricesNode(pastPrices: boolean, outturns = false): CalcNode {
   return {
   id: MODEL_PRICES,
-  version: 15,
+  version: 16,
   reads: {
     datasets: ["charges", ...(outturns ? ["versions"] : [])],
     settings: ["priceEscalation", "firstFY", "lastFY", ...TIMING_SETTINGS],
@@ -379,7 +396,7 @@ export function makePricesNode(pastPrices: boolean, outturns = false): CalcNode 
         for (const r of own) {
           if (r.Period !== first || r.Price === null || r.Price === undefined) continue;
           const k = JSON.stringify([version, String(r.FY), String(r.Charge)]);
-          if (!locked.has(k)) locked.set(k, { price: new Decimal(String(r.Price)), revenue: null });
+          if (!lockFor(locked, version, String(r.FY), String(r.Charge))) locked.set(k, { price: new Decimal(String(r.Price)), revenue: null });
         }
       }
       const globalPeriods = globalPeriodsOf(version);
@@ -415,7 +432,7 @@ export function makePricesNode(pastPrices: boolean, outturns = false): CalcNode 
             const units = g.members.map((m, i) => (m.weight ? vols[i]!.times(m.weight) : vols[i]!));
             // Locked members (CALC-PRC-012): known revenue, and a set price (else the price that revenue implies).
             const locks = g.members.map((m, i) => {
-              const lock = locked.get(JSON.stringify([version, y.fy, m.charge]));
+              const lock = lockFor(locked, version, y.fy, m.charge);
               if (!lock) return null;
               const known = lock.revenue ?? lock.price!.times(vols[i]!).dividedBy(1000);
               return { known, price: lock.price ?? (vols[i]!.isZero() ? ZERO : known.times(1000).dividedBy(vols[i]!)) };
