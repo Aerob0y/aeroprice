@@ -32,6 +32,7 @@ export const INPUT_FILES: readonly InputFile[] = [
   { name: "chart_style", purpose: "Chart export sizes and colours.", required: false },
   { name: "wacc_scenarios", purpose: "Other WACC estimates to set beside the model's own (published or your own).", required: false },
   { name: "pricings", purpose: "Which opex, capex, traffic and parameters version each pricing uses, and its status.", required: false },
+  { name: "period_plans", purpose: "Named sets of pricing periods that each pricing can choose from.", required: false },
   { name: "revaluations", purpose: "How assets are revalued, by class, pool, source or asset, and from when.", required: false, without: "assets are revalued by their class's rate, else CPI" },
   { name: "projects", purpose: "Assumptions for each capex project: class, life, commissioning, opex it adds.", required: false },
   { name: "washups", purpose: "Wash-ups: what is washed up (volumes, capex), when, and how it is paid back.", required: false, without: "nothing is washed up between forecast and actual" },
@@ -53,6 +54,14 @@ export interface ExampleColumn {
 
 /** One example row each for files no bundled airport carries (fictional values). */
 export const EXAMPLES: Readonly<Record<string, { columns: readonly ExampleColumn[]; row: readonly string[] }>> = {
+  period_plans: {
+    columns: [
+      { name: "Plan", role: "dimension", type: "string" },
+      { name: "Periods", role: "attribute", type: "string" },
+      { name: "Description", role: "attribute", type: "string" },
+    ],
+    row: ["Five-year periods", "PSE4: FY2028-FY2032; PSE5: FY2033-FY2037", "Two five-year periods from FY2028"],
+  },
   escalators: {
     columns: [
       { name: "Escalator", role: "dimension", type: "string" },

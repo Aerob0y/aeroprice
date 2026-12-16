@@ -8,8 +8,7 @@ import { versionChain } from "../../calc/versions.js";
 import type { ModelState } from "../../contracts/state.js";
 import { madeOf, PATH_CHOICES, type MadeOfLine } from "../pricings.js";
 import type { ReproduceResult } from "../reproduce.js";
-import { flagsFrom, flagsText, type PeriodFlags } from "../periodFlags.js";
-import { PeriodStrip } from "./Sandbox.js";
+import { planSummary } from "../periodPlans.js";
 import { Glossed } from "./Glossary.js";
 
 const nice = (dataset: string) => dataset.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
@@ -67,18 +66,21 @@ export function MadeOf(props: {
   );
 }
 
-/** A pricing's periods as text, set on Enter or when the box is left (UI-OPT-001). */
-function PeriodsCell(props: { text: string; pricing: string; years?: number[] | undefined; onSet: (text: string) => void }) {
-  const [text, setText] = useState(props.text);
-  const [open, setOpen] = useState(false);
-  const commit = () => { if (text.trim() !== props.text.trim()) props.onSet(text); };
-  let flags: PeriodFlags | null = null;
-  try { flags = props.text.trim() ? flagsFrom(props.text) : null; } catch { flags = null; }
+/**
+ * A pricing's pricing periods (UI-OPT-001): a drop-down of the named plans (UI-OPT-002), with how long each period runs
+ * under it. A pricing that names no plan keeps its settings' periods, shown as "Not from a plan" until one is chosen.
+ */
+function PeriodsCell(props: { pricing: Pricing; text: string; plans: readonly { name: string }[]; onPlan: (plan: string) => void }) {
+  const { pricing, plans } = props;
+  const value = pricing.periods ?? "";
   return (
     <div className="periods-cell">
-      <input aria-label={`${props.pricing} pricing periods`} value={text} size={Math.max(16, text.length)} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") commit(); }} />
-      {flags && props.years && <button className="link" aria-expanded={open} onClick={() => setOpen(!open)} title="Set the periods by clicking years">{open ? "Close" : "Years…"}</button>}
-      {open && flags && props.years && <PeriodStrip flags={flags} years={props.years} onChange={(f) => props.onSet(flagsText(f))} />}
+      <select aria-label={`${pricing.name} pricing periods`} value={value} onChange={(e) => props.onPlan(e.target.value)}>
+        {!value && <option value="">Not from a plan</option>}
+        {plans.map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
+        {value && !plans.some((p) => p.name === value) && <option value={value}>{value}</option>}
+      </select>
+      <span className="hint">{planSummary(props.text)}</span>
     </div>
   );
 }
@@ -105,13 +107,15 @@ export function VersionsPage(props: {
   onStart: () => string | null;
   /** The switches each option sets (UI-OPT-001): swap an input version, set pricing periods, add an option. */
   onSwap?: (pricing: string, column: string, version: string) => void;
-  onPeriods?: (pricing: string, periods: string) => void;
+  /** Choose the named periods plan a pricing is priced over (UI-OPT-001); "" for its settings' periods. */
+  onPlan?: (pricing: string, plan: string) => void;
+  /** The named periods plans to choose from (UI-OPT-002), and the page that edits them. */
+  plans?: readonly { name: string }[];
+  openPlans?: () => void;
   onNewOption?: () => void;
   onPath?: (pricing: string, target: string) => void;
   /** A pricing's pricing periods, and whether it sets them itself; its WACC in words, if priced. */
   periodsOf?: (pricing: string) => { text: string; own: boolean };
-  /** The model years, for the clickable strip of years (UI-OPT-002). */
-  years?: number[];
   waccOf?: (pricing: string) => string | null;
   /** Past pricings (UI-PAST-001): the reproduce check of a set pricing (null with no record), record it, copy it. */
   setCheck?: (pricing: string) => ReproduceResult | null;
@@ -150,7 +154,7 @@ export function VersionsPage(props: {
           <div className="table-scroll">
             <table className="numbers pricings-grid">
               <thead>
-                <tr><th>Pricing</th><th>Status</th>{columns.map((c) => <th key={c}>{c}</th>)}{raw.datasets.pricings!.columns.some((c) => c.name === "Other inputs") && <th>Other inputs</th>}{props.periodsOf && <th><Glossed text="Pricing periods" /></th>}{props.onPath && <th>Price path</th>}{props.waccOf && <th>WACC</th>}<th>Compared with</th></tr>
+                <tr><th>Pricing</th><th>Status</th>{columns.map((c) => <th key={c}>{c}</th>)}{raw.datasets.pricings!.columns.some((c) => c.name === "Other inputs") && <th>Other inputs</th>}{props.periodsOf && <th><Glossed text="Pricing periods" />{props.editable && props.openPlans && <> <button className="link" onClick={props.openPlans} title="Name and edit the sets of pricing periods to choose from">Edit…</button></>}</th>}{props.onPath && <th>Price path</th>}{props.waccOf && <th>WACC</th>}<th>Compared with</th></tr>
               </thead>
               <tbody>
                 {sorted.map((p) => (
@@ -167,7 +171,7 @@ export function VersionsPage(props: {
                     {props.periodsOf && (() => {
                       const own = props.periodsOf(p.name);
                       const differs = !!base && p !== base && own.text !== props.periodsOf(base.name).text;
-                      return <td className={differs ? "differs" : undefined}>{props.editable && props.onPeriods ? <PeriodsCell key={own.text} text={own.text} pricing={p.name} years={props.years} onSet={(t) => props.onPeriods!(p.name, t)} /> : own.text}</td>;
+                      return <td className={differs ? "differs" : undefined}>{props.editable && props.onPlan ? <PeriodsCell pricing={p} text={own.text} plans={props.plans ?? []} onPlan={(plan) => props.onPlan!(p.name, plan)} /> : <>{p.periods ?? own.text}{p.periods && <span className="hint"> {planSummary(own.text)}</span>}</>}</td>;
                     })()}
                     {props.onPath && <td className={base && p !== base && p.path !== base.path ? "differs" : undefined}>{props.editable
                       ? <select aria-label={`${p.name} price path`} value={p.path ?? ""} onChange={(e) => props.onPath!(p.name, e.target.value)}>

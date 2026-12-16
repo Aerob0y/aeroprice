@@ -49,8 +49,10 @@ import { saveWhatIfEdits } from "./capexWhatIf.js";
 import { waccEdits } from "./wacc.js";
 import { inputVersionOf } from "../calc/pricings.js";
 import { modelYears } from "./periodFlags.js";
+import { addPlanEdits, deletePlanEdits, planLines, renamePlanEdits, setPlanEdits, startPlansEdits } from "./periodPlans.js";
+import { PeriodPlansPage } from "./components/PeriodPlans.js";
 import { recordSet, reproduceCheck } from "./reproduce.js";
-import { copyEdits, madeOf, makeBaseEdits, newOptionEdits, PAGE_INPUT, pathEdits, periodsEdits, pricingsOf, renameEdits, startPricingsSource, swapEdits, waccText } from "./pricings.js";
+import { copyEdits, madeOf, makeBaseEdits, newOptionEdits, PAGE_INPUT, pathEdits, planEdits, pricingsOf, renameEdits, startPricingsSource, swapEdits, waccText } from "./pricings.js";
 import { differingPicks } from "./versionList.js";
 import { MadeOf, VersionsPage } from "./components/Pricings.js";
 import { capexEditLabel } from "../contracts/run.js";
@@ -62,7 +64,7 @@ import { browserStore, canReload, pickWithHandles, recentLabel, recentRecord, re
 
 export const ENGINE_VERSION = "0.3.0";
 
-type Tab = "start" | "about" | "data" | "versions" | "overview" | "flow" | `st:${string}` | `ds:${string}` | "keycharts" | "whatif" | "airports" | "window" | "carried" | "settings" | "audit";
+type Tab = "start" | "about" | "data" | "versions" | "periods" | "overview" | "flow" | `st:${string}` | `ds:${string}` | "keycharts" | "whatif" | "airports" | "window" | "carried" | "settings" | "audit";
 
 export function App() {
   // The page address holds the tab and the chart shown on it (GRA-OPT-003), so a link or a reload opens it as it was.
@@ -101,6 +103,8 @@ export function App() {
   const { model, raw, status } = useMemo(() => toModelState(state), [state.sources, state.settings, state.scenarios]);
   // Pricings (CALC-PRICING-001): what each pricing is made of, and the pricings file's error, if any.
   const pricingList = useMemo(() => pricingsOf(raw), [raw]);
+  // The named pricing periods plans (UI-OPT-002) and the pricings that choose each.
+  const plans = useMemo(() => planLines(raw, pricingList), [raw, pricingList]);
   const pricingsError = status.pricings?.issues.find((i) => i.level === "error")?.message ?? null;
   const yearEndMonth = Number(state.settings.yearEndMonth) || undefined;
   const sourceNote = `aeroprice, ${state.name}, engine ${ENGINE_VERSION}`;
@@ -465,6 +469,26 @@ export function App() {
             ))}
           </section>
         )}
+        {tab === "periods" && (() => {
+          // Each change is one undo step; an error is shown on the plan it came from.
+          const tryEdits = (make: () => Edit[]): string | null => { try { return applyAll(make()); } catch (err) { return err instanceof Error ? err.message : String(err); } };
+          const periodsNow = (p: string) => String(model.scenarios?.[p]?.pricing.pricingPeriods ?? model.settings.pricingPeriods ?? "");
+          const basePricing = pricingList?.find((p) => p.status === "Base case") ?? pricingList?.[0];
+          return (
+            <PeriodPlansPage
+              plans={plans}
+              years={modelYears(model.settings)}
+              editable={!readOnly && !presenting}
+              hasPricings={!!pricingList?.length}
+              onAdd={(from) => tryEdits(() => addPlanEdits(state, from?.periods ?? (basePricing ? periodsNow(basePricing.name) : String(model.settings.pricingPeriods ?? "")), from ? `${from.name} copy` : "New plan").edits)}
+              onSet={(plan, text) => tryEdits(() => setPlanEdits(state, plan, text))}
+              onRename={(plan, to) => tryEdits(() => renamePlanEdits(state, plan, to))}
+              onDelete={(plan) => tryEdits(() => deletePlanEdits(state, plan, plans.find((x) => x.name === plan)?.usedBy ?? []))}
+              onStart={pricingList ? () => tryEdits(() => startPlansEdits(state, pricingList, periodsNow)) : undefined}
+              openPricings={() => open("versions")}
+            />
+          );
+        })()}
         {tab === "versions" && (
           <VersionsPage
             raw={raw}
@@ -473,12 +497,13 @@ export function App() {
             editable={!readOnly && !presenting}
             onShow={(p) => { setPick({ version: p, baseline: pick.baseline === p ? null : pick.baseline }); setNotice(`Showing ${p}.`); }}
             onSwap={(p, column, version) => optionChange(() => swapEdits(state, p, column, version), p)}
-            onPeriods={(p, text) => optionChange(() => periodsEdits(state, p, text), p)}
+            onPlan={(p, plan) => optionChange(() => planEdits(state, p, plan), p)}
+            plans={plans}
+            openPlans={() => open("periods")}
             onNewOption={() => optionChange(() => newOptionEdits(state), null)}
             onPath={(p, target) => optionChange(() => pathEdits(state, p, target), p)}
             periodsOf={(p) => ({ text: String(model.scenarios?.[p]?.pricing.pricingPeriods ?? model.settings.pricingPeriods ?? ""), own: state.scenarios[p]?.pricing.pricingPeriods !== undefined })}
             waccOf={(p) => waccText(results["input:parameters"], p)}
-            years={modelYears(model.settings)}
             setCheck={(p) => setChecks.get(p) ?? null}
             onRecord={(p) => { const err = applyAll([{ kind: "recordSet", record: recordSet(model, results.prices, p, new Date().toISOString().slice(0, 10)) }]); if (err) setError(err); }}
             onCopy={(p) => optionChange(() => copyEdits(state, p), p)}
