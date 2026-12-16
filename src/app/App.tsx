@@ -53,6 +53,8 @@ import { recordSet, reproduceCheck } from "./reproduce.js";
 import { copyEdits, madeOf, makeBaseEdits, newOptionEdits, PAGE_INPUT, pathEdits, periodsEdits, pricingsOf, renameEdits, startPricingsSource, swapEdits, waccText } from "./pricings.js";
 import { differingPicks } from "./versionList.js";
 import { MadeOf, VersionsPage } from "./components/Pricings.js";
+import { ChargedPrices } from "./components/ChargedPrices.js";
+import { chargedEdits, PAST_PRICES_SOURCE, unversionEdits } from "./chargedPrices.js";
 import { capexEditLabel } from "../contracts/run.js";
 import type { Table } from "../contracts/table.js";
 import { nodeTitle } from "./names.js";
@@ -489,6 +491,36 @@ export function App() {
               } catch (err) {
                 return err instanceof Error ? err.message : String(err);
               }
+            }}
+          />
+        )}
+        {/* Prices actually charged (UI-PAST-003): past years fixed at what was charged, in every pricing. */}
+        {tab === "versions" && model.datasets.charges && (
+          <ChargedPrices
+            source={state.sources[PAST_PRICES_SOURCE]}
+            charges={model.datasets.charges.rows.map((r) => String(r.Charge))}
+            firstFY={Number(model.settings.firstFY ?? 0)}
+            lastFY={Number(model.settings.lastFY ?? 0)}
+            yearEndMonth={yearEndMonth ?? 6}
+            today={new Date().toISOString().slice(0, 10)}
+            pricing={pick.version}
+            modelPrices={results.prices}
+            records={state.setRecords ?? []}
+            editable={!readOnly && !presenting}
+            onChange={(changes) => {
+              try {
+                return applyAll(chargedEdits(state.sources[PAST_PRICES_SOURCE], yearEndMonth ?? 6, changes));
+              } catch (err) {
+                return err instanceof Error ? err.message : String(err);
+              }
+            }}
+            onUnversion={() => {
+              const src = state.sources[PAST_PRICES_SOURCE];
+              if (!src) return null;
+              const { edits, dropped } = unversionEdits(src, yearEndMonth ?? 6);
+              const err = applyAll(edits);
+              if (!err && dropped) setNotice(`The past prices now hold in every pricing; ${dropped} ${dropped === 1 ? "row" : "rows"} for the same year and charge in another version ${dropped === 1 ? "was" : "were"} dropped.`);
+              return err;
             }}
           />
         )}

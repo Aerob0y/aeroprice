@@ -124,3 +124,40 @@ describe("the past_prices dataset", () => {
     expect(run(lockedState([{ Date: null, Charge: c, Price: "1" }])).report.errors[MODEL_PRICES]).toMatch(/no date; a locked year needs one/);
   });
 });
+
+describe("prices actually charged", () => {
+  /** Southlake with a past_prices file that has no Version column. */
+  function chargedState(rows: { Date: string; Charge: string; Price: string }[]): ModelState {
+    const state = southlakeState();
+    state.datasets[PAST_PRICES] = {
+      name: PAST_PRICES,
+      columns: [
+        { name: "Date", role: "date", type: "date" },
+        { name: "Charge", role: "dimension", type: "string" },
+        { name: "Price", role: "fact", type: "decimal", unit: "$ per unit of basis" },
+      ],
+      rows,
+    };
+    return state;
+  }
+
+  it("locks the year in every version alike, at the price charged, and the rest of the period recovers the difference (covers CALC-PAST-001)", () => {
+    const c = "International passenger";
+    const { engine, report } = run(chargedState([{ Date: "2027-07-01", Charge: c, Price: "7.5" }]));
+    expect(report.errors).toEqual({});
+    const prices = engine.result(MODEL_PRICES).rows;
+    const versions = [...new Set(prices.map((r) => String(r.Version)))];
+    expect(versions.length).toBeGreaterThan(1);
+    for (const v of versions) {
+      const row = at(prices, v, "FY2028", c);
+      expect(row.Price, v).toBe("7.5");
+      expect(row.Locked, v).toBe("Yes");
+      expect(at(prices, v, "FY2029", c).Locked, v).toBe("No");
+      // the period still recovers its requirement in present value
+      const own = prices.filter((r) => r.Version === v && r.Charge === c && r.Period === at(prices, v, "FY2028", c).Period);
+      expect(close(pv(own, "Revenue"), pv(own, "Revenue requirement"), "1e-18"), v).toBe(true);
+    }
+    // an unknown charge is named without a version
+    expect(run(chargedState([{ Date: "2027-07-01", Charge: "Nope", Price: "1" }])).report.errors[MODEL_PRICES]).toMatch(/"Nope" is not a charge/);
+  });
+});
