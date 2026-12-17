@@ -715,6 +715,25 @@ function Numbers({ data }: { data: ChartData }) {
   );
 }
 
+/** What a version is used in (UI-LAB-009): a small stacked-versions icon whose hover or focus lists the pricings using
+ * it, "Base case" and any note, so the list itself stays clean. A blank box keeps the columns lined up. */
+export function VersionUse({ tags, base, note }: { tags: string[]; base: boolean; note: string | null }) {
+  const lines = [...(tags.length > 0 ? [`In ${tags.join(", ")}`] : []), ...(base ? ["Base case"] : []), ...(note ? [note.charAt(0).toUpperCase() + note.slice(1)] : [])];
+  if (lines.length === 0) return <span className="lab-use" aria-hidden="true" />;
+  const text = lines.join(". ");
+  return (
+    <span className={`lab-use${tags.length > 0 || base ? " used" : ""}`} tabIndex={0} role="img" aria-label={text}>
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 1.5 1.5 5 8 8.5 14.5 5Z" fill="currentColor" opacity=".9" /><path d="M2.6 7.6 1.5 8.2 8 11.7l6.5-3.5-1.1-.6L8 10.5Z" fill="currentColor" opacity=".7" /><path d="M2.6 10.8 1.5 11.4 8 14.9l6.5-3.5-1.1-.6L8 13.7Z" fill="currentColor" opacity=".5" /></svg>
+      <span className="lab-use-pop" aria-hidden="true">
+        {tags.length > 0 && <b>Used in</b>}
+        {tags.map((t) => <span key={t}>{t}</span>)}
+        {base && <span className="base">Base case</span>}
+        {note && <span className="hint">{note.charAt(0).toUpperCase() + note.slice(1)}</span>}
+      </span>
+    </span>
+  );
+}
+
 /**
  * The versions or pricings as a list (UI-LAB-009): a Show radio and a compare tick on each line; on an input page the
  * pricings that use each version, on a results page the chosen pricing opening to its picks (`madeOf`).
@@ -734,15 +753,8 @@ export function VersionListView({ list, madeOf }: { list: VersionListModel; made
                 <input type="radio" name={group} checked={shown} disabled={i.show === null} onChange={() => list.choose(i.label)} />
                 <span className="lab-version-name">{i.label}</span>
               </label>
+              <VersionUse tags={i.tags} base={i.base} note={i.note} />
               <input type="checkbox" className="lab-vs" aria-label={`Compare with ${i.label}`} title={compared ? "Stop comparing" : `Compare with ${i.label}`} checked={compared} disabled={i.show === null || shown} onChange={() => list.compare(compared ? null : i.label)} />
-              {(i.tags.length > 0 || i.base || i.note) && (
-                <div className="lab-version-tags">
-                  {i.tags.length > 0 && <span className="hint">in</span>}
-                  {i.tags.map((t) => <span key={t} className="lab-tag">{t}</span>)}
-                  {i.base && <span className="lab-tag base">Base case</span>}
-                  {i.note && <span className="hint">{i.note}</span>}
-                </div>
-              )}
               {shown && list.kind === "pricing" && madeOf && <div className="lab-version-picks">{madeOf}</div>}
             </li>
           );

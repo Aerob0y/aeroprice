@@ -113,14 +113,20 @@ main.lab-main { max-width: none; margin: 0; padding: 0; }
 .lab-tag.base { background: var(--card); color: var(--accent); border: 1px solid var(--accent); }
 .lab-versions-head { display: flex; justify-content: space-between; font-size: 11px; color: var(--quiet); text-transform: uppercase; letter-spacing: .04em; padding: 0 4px 2px 6px; }
 .lab-versions ul { list-style: none; margin: 0 0 8px; padding: 0; }
-.lab-versions li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 6px; padding: 5px 6px; border: 1px solid transparent; border-radius: 6px; }
+.lab-versions li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 2px 6px; padding: 5px 6px; border: 1px solid transparent; border-radius: 6px; }
 .lab-versions li.on { background: var(--card); border-color: var(--accent); }
 .lab-versions li.off .lab-version-name { color: var(--quiet); }
 .lab-version { display: flex; align-items: center; gap: 6px; cursor: pointer; min-width: 0; }
 .lab-version-name { overflow-wrap: anywhere; line-height: 1.25; }
 .lab-versions li.on .lab-version-name { font-weight: 600; }
-.lab-version-tags { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 3px; align-items: center; padding-left: 22px; font-size: 12px; }
-.lab-version-tags .hint { margin: 0; font-size: 12px; }
+.lab-use { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 4px; color: var(--quiet); cursor: help; }
+.lab-use.used { color: var(--accent); }
+.lab-use:hover, .lab-use:focus-visible { background: var(--card); outline: 1px solid var(--line, #ccc); }
+.lab-use-pop { display: none; position: absolute; right: 0; top: 22px; z-index: 20; min-width: 180px; max-width: 260px; padding: 6px 8px; flex-direction: column; gap: 2px; background: var(--card, #fff); color: var(--ink, inherit); border: 1px solid var(--line, #ccc); border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.15); font-size: 12px; white-space: normal; }
+.lab-use-pop b { font-weight: 600; }
+.lab-use-pop .base { color: var(--accent); font-weight: 600; }
+.lab-use-pop .hint { margin: 0; font-size: 12px; }
+.lab-use:hover .lab-use-pop, .lab-use:focus .lab-use-pop { display: flex; }
 .lab-version-picks { grid-column: 1 / -1; margin-top: 4px; }
 .lab-version-picks .made-of { margin: 0; }
 .lab-version-picks .made-of-head .badge { display: none; }

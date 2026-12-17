@@ -415,8 +415,13 @@ describe("the chart side panel", () => {
     const html = draw(traffic);
     expect(html).toContain('<div class="lab-versions-head"><span>Show</span><span>vs</span></div>');
     expect(html).toMatch(/<input type="radio" name="show-Passenger forecasts" checked=""\/><span class="lab-version-name">Minimal capex<\/span>/);
-    expect(html).toContain('<span class="hint">in</span><span class="lab-tag">Minimal capex</span>');
-    expect(html).toContain('<span class="lab-tag base">Base case</span>');
+    // What each version is used in sits behind a small icon, shown on hover, not as tags on the line.
+    expect(html).not.toContain("lab-tag");
+    expect(html).toMatch(/class="lab-use used" tabindex="0" role="img" aria-label="In [^"]*Minimal capex[^"]*"/);
+    expect(html).toMatch(/aria-label="[^"]*Base case"/);
+    expect(html).toContain('aria-label="Not in a pricing"');
+    expect(html).toMatch(/<span class="lab-use-pop" aria-hidden="true"><b>Used in<\/b>(<span>[^<]+<\/span>)+<span class="base">Base case<\/span><\/span>/);
+    expect(html).toContain('<span class="lab-use-pop" aria-hidden="true"><span class="hint">Not in a pricing</span></span>');
     expect(html).toMatch(/aria-label="Compare with Last plan"[^>]*checked=""/);
     expect(draw(pricings, createElement("p", null, "PICKS"))).toMatch(/Major redevelopment<\/span><\/label>[\s\S]*?<div class="lab-version-picks"><p>PICKS<\/p><\/div>/);
     expect(draw(traffic, createElement("p", null, "PICKS"))).not.toContain("PICKS");
