@@ -21,6 +21,7 @@ main.lab-main { max-width: none; margin: 0; padding: 0; }
 .lab-section.lab-list { --lab-bg: #E4F0EF; --lab-edge: #C4DEDB; }
 .lab-section.lab-main { --lab-bg: #FBF1D9; --lab-edge: #EBD9A8; }
 .lab-section.lab-change { --lab-bg: #F3ECF4; --lab-edge: #DCCEE0; }
+.lab-section.lab-swap-section { --lab-bg: #EAF0F7; --lab-edge: #CBD8E8; }
 .lab-section select, .lab-section .segmented button { background: var(--card); }
 .lab-section .segmented button.on { background: var(--accent-tint); }
 .lab-charts button:hover:not(:disabled) { background: rgba(255,255,255,.6); }
@@ -151,3 +152,12 @@ main.lab-main { max-width: none; margin: 0; padding: 0; }
 .lab-buttons-row button.primary, .lab-story-form button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
 .lab-buttons-row button:disabled { opacity: .5; }
 .lab-change-buttons { border-top: 1px solid var(--lab-edge, var(--soft)); margin-top: 8px; padding-top: 6px; }
+
+/* The Versions box on a results page (UI-LAB-012): chips per input, the pricing's own light, the one looked at strong. */
+.lab-swap { display: flex; flex-direction: column; gap: 8px; }
+.lab-swap-name { font-size: 12px; font-weight: 600; color: var(--ink-2); margin-bottom: 3px; }
+.lab-swap-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.lab-swap-chips button { font: inherit; font-size: 12px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--edge); background: var(--card); color: var(--ink); cursor: pointer; }
+.lab-swap-chips button.own { background: var(--accent-tint); border-color: #9CC7C3; }
+.lab-swap-chips button.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.lab-swap-note { margin: 2px 0 0; font-size: 12px; }

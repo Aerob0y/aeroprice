@@ -60,11 +60,13 @@ describe("pricings in the app", () => {
     expect(freshName(ridgeway, "Minimal capex")).toBe("Minimal capex 2");
   });
 
-  it("shows a pricing's picks read-only on chart pages and changes them on Pricings and versions (covers UI-PRICING-002)", () => {
+  it("never changes a pricing's picks from a chart page and changes them on Pricings and versions (covers UI-PRICING-002)", () => {
     const app = readFileSync("src/app/App.tsx", "utf8");
-    const panel = app.slice(app.indexOf("const madeOfPanel"), app.indexOf(") : null;", app.indexOf("const madeOfPanel")));
-    expect(panel).toContain("editable={false}");
-    expect(panel).not.toContain("swapEdits");
+    // The chart page's Versions box only looks (UI-LAB-012): its picks are page state, never an edit.
+    const box = app.slice(app.indexOf("const [swapState"), app.indexOf("const ctx: StoryContext"));
+    expect(box).toContain("setSwapState");
+    expect(box).not.toMatch(/swapEdits|apply\(/);
+    expect(app).not.toContain("<MadeOf");
     const pricings = pricingsOf(raw)!;
     const page = (editable: boolean) => renderToStaticMarkup(createElement(VersionsPage, { raw, pricings, error: null, editable, onShow: () => {}, onStart: () => null, onRename: () => null, onMakeBase: () => {} }));
     const options = pricings.filter((p) => p.status === "Option").length;

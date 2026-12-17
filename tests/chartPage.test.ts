@@ -410,8 +410,8 @@ describe("the chart side panel", () => {
     expect(differingPicks(raw, "Major on last plan traffic", "Major on last plan traffic").size).toBe(0);
     expect(differingPicks(raw, "Major on last plan traffic", null).size).toBe(0);
 
-    // Drawn: a Show radio and a vs tick per line, tags, and the shown pricing opening to its picks.
-    const draw = (l: typeof traffic, madeOfNode: ReturnType<typeof createElement> | null = null) => renderToStaticMarkup(createElement(VersionListView, { list: { ...l, choose: () => {}, compare: () => {} }, madeOf: madeOfNode }));
+    // Drawn: a Show radio and a vs tick per line, and the pricings alone (no picks under the shown one).
+    const draw = (l: typeof traffic) => renderToStaticMarkup(createElement(VersionListView, { list: { ...l, choose: () => {}, compare: () => {} } }));
     const html = draw(traffic);
     expect(html).toContain('<div class="lab-versions-head"><span>Show</span><span>vs</span></div>');
     expect(html).toMatch(/<input type="radio" name="show-Passenger forecasts" checked=""\/><span class="lab-version-name">Minimal capex<\/span>/);
@@ -423,8 +423,8 @@ describe("the chart side panel", () => {
     expect(html).toMatch(/<span class="lab-use-pop" aria-hidden="true"><b>Used in<\/b>(<span>[^<]+<\/span>)+<span class="base">Base case<\/span><\/span>/);
     expect(html).toContain('<span class="lab-use-pop" aria-hidden="true"><span class="hint">Not in a pricing</span></span>');
     expect(html).toMatch(/aria-label="Compare with Last plan"[^>]*checked=""/);
-    expect(draw(pricings, createElement("p", null, "PICKS"))).toMatch(/Major redevelopment<\/span><\/label>[\s\S]*?<div class="lab-version-picks"><p>PICKS<\/p><\/div>/);
-    expect(draw(traffic, createElement("p", null, "PICKS"))).not.toContain("PICKS");
+    expect(draw(pricings)).toContain("Major redevelopment</span></label>");
+    expect(draw(pricings)).not.toContain("lab-version-picks");
     // Made of marks the picks that differ.
     const lines = madeOf(raw, "Major on last plan traffic");
     const made = renderToStaticMarkup(createElement(MadeOf, { pricing: pricingsOf(raw)!.find((p) => p.name === "Major on last plan traffic")!, lines, editable: false, onSwap: () => {}, onRename: () => null, onMakeBase: () => {}, openVersions: () => {}, differs: new Set(["Traffic"]) }));
