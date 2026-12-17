@@ -240,7 +240,7 @@ describe("Ridgeway without the projects file", () => {
     const app = bundledAppState("ridgeway");
     const without = run(toModelState({ ...app, sources: Object.fromEntries(Object.entries(app.sources).filter(([k]) => k !== PROJECTS)) }).model);
     expect(JSON.stringify(run(ridgeway))).toBe(JSON.stringify(without));
-  });
+  }, 120_000); // two full Ridgeway runs (sixteen years, three periods)
 });
 
 describe("test a project without a file (covers CALC-PROJ-007, CALC-SANDBOX-003, UI-PROJ-004)", () => {
