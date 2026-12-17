@@ -1,0 +1,25 @@
+Date,Charge,Price
+2025-07-01,Airfield international passenger,8.85
+2026-07-01,Airfield international passenger,9.03
+2027-07-01,Airfield international passenger,9.21
+2025-07-01,Terminal international passenger,9.70
+2026-07-01,Terminal international passenger,9.89
+2027-07-01,Terminal international passenger,10.09
+2025-07-01,Airfield domestic jet passenger,6.60
+2026-07-01,Airfield domestic jet passenger,6.73
+2027-07-01,Airfield domestic jet passenger,6.87
+2025-07-01,Terminal domestic jet passenger,7.45
+2026-07-01,Terminal domestic jet passenger,7.60
+2027-07-01,Terminal domestic jet passenger,7.75
+2025-07-01,Airfield turboprop passenger,4.95
+2026-07-01,Airfield turboprop passenger,5.05
+2027-07-01,Airfield turboprop passenger,5.15
+2025-07-01,Terminal turboprop passenger,7.10
+2026-07-01,Terminal turboprop passenger,7.24
+2027-07-01,Terminal turboprop passenger,7.39
+2025-07-01,GA fixed wing landing,54.00
+2026-07-01,GA fixed wing landing,55.08
+2027-07-01,GA fixed wing landing,56.18
+2025-07-01,Helicopter landing,34.50
+2026-07-01,Helicopter landing,35.19
+2027-07-01,Helicopter landing,35.89

@@ -908,5 +908,27 @@
         "type": "string"
       }
     ]
+  },
+  "past_prices": {
+    "dataset": "past_prices",
+    "file": "past_prices.csv",
+    "columns": [
+      {
+        "name": "Date",
+        "role": "date",
+        "type": "date"
+      },
+      {
+        "name": "Charge",
+        "role": "dimension",
+        "type": "string"
+      },
+      {
+        "name": "Price",
+        "role": "fact",
+        "type": "decimal",
+        "unit": "$ per unit of basis"
+      }
+    ]
   }
 }
