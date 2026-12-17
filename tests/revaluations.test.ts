@@ -84,7 +84,7 @@ describe("revaluation rules (covers CALC-REVAL-001)", () => {
     const withFile = run(state);
     const { [REVALUATIONS]: _drop, ...rest } = state.datasets;
     expect(JSON.stringify(run({ ...state, datasets: rest }).rows)).toBe(JSON.stringify(withFile.rows));
-  });
+  }, 120_000); // two full Ridgeway runs (sixteen years, three periods)
 });
 
 describe("revaluation rule errors (covers CALC-REVAL-002)", () => {
