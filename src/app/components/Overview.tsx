@@ -47,7 +47,7 @@ function PeriodCard(props: { p: OverviewPeriod; baseline: string | null; go: (ta
         <button className="ov-wacc" onClick={() => go(storyTab("wacc", 1))} title="Open the WACC charts"><Glossed text="WACC" /> <b>{wacc}</b></button>
       </header>
       <div className="ov-figures">
-        <Figure label={`Price per passenger, ${p.first}`} value={money(p.averageFirst)} sub={avgSub} opens={storyTab("prices", 2)} go={go} />
+        <Figure label={`Average price per passenger (all passengers), ${p.first}`} value={money(p.averageFirst)} sub={avgSub} opens={storyTab("prices", 2)} go={go} />
         <Figure label="Passengers a year" value={count(p.passengers)} sub={p.passengerChange !== null ? <span className={tone(p.passengerChange)}>{pct(p.passengerChange)} on the period before</span> : "average over the period"} opens={storyTab("traffic", 1)} go={go} />
         <Figure label="Revenue required" value={millions(p.required)} sub={p.revenue !== null ? `${millions(p.revenue)} from charges` : undefined} opens={storyTab("revenue", 1)} go={go} />
       </div>

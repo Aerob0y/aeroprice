@@ -30,6 +30,8 @@ describe("Overview tab", () => {
   });
 
   it("shows each period's length, average price, WACC, passengers, revenue and assets commissioned (covers UI-OVER-002)", () => {
+    const card = renderToStaticMarkup(createElement(OverviewPage, { results, pick: { version: "Base", baseline: null }, warnings: [], bar: null, go: () => {} }));
+    expect(card).toContain("Average price per passenger (all passengers), FY2028");
     const p = data.periods[0]!;
     expect([p.name, p.first, p.last, p.years]).toEqual(["PSE4", "FY2028", "FY2032", 5]);
     const avg = results.average_price!.rows.filter((r) => r.Version === "Base");

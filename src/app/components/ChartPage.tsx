@@ -14,8 +14,8 @@ import { chartContext, subtitleWords } from "../../graphing/context.js";
 import { filterDefs } from "../../graphing/filters.js";
 import { applyView, updateView, viewOf, type Shown } from "../../graphing/options.js";
 import { isRate, unitWords } from "../../graphing/units.js";
-import { CUSTOM, customChart, customCharts, keptKey, keyChartTag, mainCharts, searchCharts, togglePin, viewName } from "../chartPage.js";
-import { chartForStep, compareGap, compareSpec, entryChart, labKeyChart, labStartSpec, labStory, mainSpec, keyTitle, isOwnTitle, pageChart, pageCharts, panelTitles, openLabKeyChart, storyMove, sameColours, sharedAxis, type CompareMode, type PageChart, type SpecChart, type StepItem, type StoryEntry, type TableItem, alignYears, hasPage, type OtherTab } from "../chartPage.js";
+import { CUSTOM, customChart, customCharts, keptKey, keyChartTag, mainCharts, openingStep, searchCharts, togglePin, viewName } from "../chartPage.js";
+import { chartForStep, compareGap, compareSpec, everyVersionSpec, entryChart, labKeyChart, labStartSpec, labStory, mainSpec, keyTitle, isOwnTitle, pageChart, pageCharts, panelTitles, openLabKeyChart, storyMove, sameColours, sharedAxis, type CompareMode, type PageChart, type SpecChart, type StepItem, type StoryEntry, type TableItem, alignYears, hasPage, type OtherTab } from "../chartPage.js";
 import { isSavedView, isSection } from "../../contracts/chart.js";
 import { savedViewOf, topic, TOPICS, type TopicId } from "../story.js";
 import { nodeTitle } from "../names.js";
@@ -127,7 +127,7 @@ export function ChartPage(props: {
   const list = useMemo(() => [...pageCharts(props.topic, ctx.results), ...customCharts(props.customCharts, ctx.results)], [props.topic, ctx.results, props.customCharts]);
   const [chosen, setChosen] = useState<{ step: number; id: string } | null>(null);
   // A new step (from Overview or a story link) shows that step's chart; a pick from the list wins until then.
-  const chartId = chosen && chosen.step === props.step ? chosen.id : chartForStep(props.topic, props.step, list);
+  const chartId = chosen && chosen.step === props.step ? chosen.id : chartForStep(props.topic, props.step === 1 ? openingStep(props.topic) : props.step, list);
   const setChartId = (id: string) => setChosen({ step: props.step, id });
   const [edits, setEdits] = useState<Record<string, ChartSpec>>({});
   const [leftOpen, setLeftOpen] = useState(true);
@@ -190,7 +190,10 @@ export function ChartPage(props: {
     setEdits((e) => ({ ...e, [`${chart.node}|${chart.id}`]: next }));
   };
 
-  const main = spec && chart ? mainSpec(spec, chart, ctx.pick.version, hasVersions) : null;
+  // Every version on one chart (UI-LAB-011): the measure by version, no right panel.
+  const [every, setEvery] = useState(false);
+  const everyOn = every && !!chart && hasVersions && !chart.allVersions;
+  const main = spec && chart ? (everyOn ? everyVersionSpec(spec) : mainSpec(spec, chart, ctx.pick.version, hasVersions)) : null;
   const other = spec && chart ? compareSpec(spec, chart, ctx.pick, mode, hasVersions) : null;
   const gap = chart ? compareGap(chart, ctx.pick, hasVersions) : step ? stepGap(step, ctx.pick, mode) : tableItem ? tableGap(ctx.pick, mode, tableItem.view) : null;
   const built = useMemo(() => build(table, main, ym), [table, JSON.stringify(main), ym]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -426,10 +429,11 @@ export function ChartPage(props: {
         <div className="lab-field">
           <span>Compare</span>
           <div className="segmented" role="group" aria-label="Compare">
-            <button className={!rightOpen ? "on" : undefined} aria-pressed={!rightOpen} onClick={() => setRightOpen(false)}>None</button>
-            <button className={rightOpen && !tabView && mode === "forecast" ? "on" : undefined} aria-pressed={rightOpen && !tabView && mode === "forecast"} onClick={() => { setMode("forecast"); setShowTab(false); setRightOpen(true); }}>Side by side</button>
-            <button className={rightOpen && !tabView && mode === "difference" ? "on" : undefined} aria-pressed={rightOpen && !tabView && mode === "difference"} onClick={() => { setMode("difference"); setShowTab(false); setRightOpen(true); }}>Difference</button>
+            <button className={!rightOpen && !everyOn ? "on" : undefined} aria-pressed={!rightOpen && !everyOn} onClick={() => { setRightOpen(false); setEvery(false); }}>None</button>
+            <button className={rightOpen && !tabView && mode === "forecast" ? "on" : undefined} aria-pressed={rightOpen && !tabView && mode === "forecast"} onClick={() => { setMode("forecast"); setShowTab(false); setRightOpen(true); setEvery(false); }}>Side by side</button>
+            <button className={rightOpen && !tabView && mode === "difference" ? "on" : undefined} aria-pressed={rightOpen && !tabView && mode === "difference"} onClick={() => { setMode("difference"); setShowTab(false); setRightOpen(true); setEvery(false); }}>Difference</button>
             {props.otherTab && <button className={tabView ? "on" : undefined} aria-pressed={tabView} title={`Show ${topic(props.otherTab.topic).name} on the right`} onClick={() => { setShowTab(true); setRightOpen(true); }}>{topic(props.otherTab.topic).name}</button>}
+            {chart && hasVersions && !chart.allVersions && <button className={everyOn ? "on" : undefined} aria-pressed={everyOn} title="One line per version on this chart" onClick={() => { setEvery(!every); setRightOpen(false); }}>Every version</button>}
           </div>
         </div>
       </details>
