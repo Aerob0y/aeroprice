@@ -26,7 +26,7 @@ import { saveAero } from "../src/storage/aero.js";
 import { bundledAppState } from "../src/app/southlake.js";
 import { inputChoices, madeOf, pricingGroups, pricingsOf } from "../src/app/pricings.js";
 import { differingPicks, inputVersionList, pricingList } from "../src/app/versionList.js";
-import { everyVersionSpec, keyChartTag, MAIN_DEFAULT, mainCharts, searchCharts, togglePin } from "../src/app/chartPage.js";
+import { everyVersionSpec, keyChartTag, openingStep, MAIN_DEFAULT, mainCharts, searchCharts, togglePin } from "../src/app/chartPage.js";
 import { VersionListView } from "../src/app/components/ChartPage.js";
 import { MadeOf } from "../src/app/components/Pricings.js";
 import { southlakeState } from "./southlake.js";
@@ -428,7 +428,9 @@ describe("the chart side panel", () => {
     expect(mainCharts("traffic", list, [])).toEqual([]);
     // Prices leads with each charge, then each category of passenger's price, then the average (UI-LAB-007).
     const prices = mainCharts("prices", pageCharts("prices", southlakeResults()), undefined).map((c) => c.id);
-    expect(prices.indexOf("view:categoryPrices")).toBe(1);
+    expect(prices.indexOf("view:categoryPrices")).toBe(0);
+    expect(openingStep("prices")).toBe(7);
+    expect(openingStep("traffic")).toBe(1);
 
     // Search keeps the charts holding every word, case ignored.
     expect(searchCharts(list, "").length).toBe(list.length);

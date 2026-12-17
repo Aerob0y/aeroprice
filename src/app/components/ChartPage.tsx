@@ -14,7 +14,7 @@ import { chartContext, subtitleWords } from "../../graphing/context.js";
 import { filterDefs } from "../../graphing/filters.js";
 import { applyView, updateView, viewOf, type Shown } from "../../graphing/options.js";
 import { isRate, unitWords } from "../../graphing/units.js";
-import { keyChartTag, mainCharts, searchCharts, togglePin } from "../chartPage.js";
+import { keyChartTag, mainCharts, openingStep, searchCharts, togglePin } from "../chartPage.js";
 import { chartForStep, compareGap, compareSpec, everyVersionSpec, entryChart, labKeyChart, labStartSpec, labStory, mainSpec, keyTitle, isOwnTitle, pageChart, pageCharts, panelTitles, openLabKeyChart, storyMove, sameColours, sharedAxis, type CompareMode, type PageChart, type SpecChart, type StepItem, type StoryEntry, type TableItem, alignYears, hasPage, type OtherTab } from "../chartPage.js";
 import { isSavedView } from "../../contracts/chart.js";
 import { savedViewOf, topic, TOPICS, type TopicId } from "../story.js";
@@ -124,7 +124,7 @@ export function ChartPage(props: {
   const list = useMemo(() => pageCharts(props.topic, ctx.results), [props.topic, ctx.results]);
   const [chosen, setChosen] = useState<{ step: number; id: string } | null>(null);
   // A new step (from Overview or a story link) shows that step's chart; a pick from the list wins until then.
-  const chartId = chosen && chosen.step === props.step ? chosen.id : chartForStep(props.topic, props.step, list);
+  const chartId = chosen && chosen.step === props.step ? chosen.id : chartForStep(props.topic, props.step === 1 ? openingStep(props.topic) : props.step, list);
   const setChartId = (id: string) => setChosen({ step: props.step, id });
   const [edits, setEdits] = useState<Record<string, ChartSpec>>({});
   const [leftOpen, setLeftOpen] = useState(true);

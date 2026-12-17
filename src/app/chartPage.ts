@@ -653,10 +653,15 @@ export function keyChartTag(entry: StoryEntry, list: readonly PageChart[]): stri
 }
 
 /**
- * Pages whose Main charts start on story steps out of step order (UI-LAB-007, by step number): Prices leads with each
- * charge, then the price each category of passenger pays (airfield and terminal added), then the average.
+ * Pages whose Main charts start on story steps out of step order (UI-LAB-007, by step number): Prices leads with the price each
+ * category of passenger pays (airfield and terminal added), then each charge, then the average.
  */
-const MAIN_STEPS: Partial<Record<TopicId, number[]>> = { prices: [1, 7, 2, 3, 4, 5, 6] };
+const MAIN_STEPS: Partial<Record<TopicId, number[]>> = { prices: [7, 1, 2, 3, 4, 5, 6] };
+
+/** The step a page opens on when sent to its first step (UI-LAB-007): Prices opens on By category. */
+export function openingStep(id: TopicId): number {
+  return MAIN_STEPS[id]?.[0] ?? 1;
+}
 
 /** How many charts a page pins as its Main charts before the reader pins their own (UI-LAB-007). */
 export const MAIN_DEFAULT = 4;
