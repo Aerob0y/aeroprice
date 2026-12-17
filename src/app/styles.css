@@ -708,3 +708,9 @@ main.how-main { max-width: none; }
 .charged-grid td.charged input { font-weight: 600; }
 .charged-grid input::placeholder { color: var(--muted, #8a8a8a); }
 .charged-grid td.model { color: var(--muted, #8a8a8a); }
+
+/* Copy on every table (UI-COPY-001): a small button at the top right of the table the pointer or focus is in. */
+.table-copy { position: fixed; z-index: 30; transform: translateX(-100%); padding: 2px 8px; font-size: 12px; line-height: 18px; color: var(--ink, #222326); background: #fff; border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); cursor: pointer; opacity: 0.92; }
+.table-copy:hover, .table-copy:focus-visible { opacity: 1; border-color: #0e6b6b; color: #0e6b6b; }
+.chart-copied { margin: 2px 0 0; }
+@media print { .table-copy { display: none; } }

@@ -15,6 +15,7 @@ import { DrillContext } from "../drill.js";
 import { ChartExportContext, inStyle } from "../chartStyle.js";
 import { exportFileName } from "../../graphing/context.js";
 import { DownloadImage, saveFile, today } from "./DownloadImage.js";
+import { copyImage } from "./TableCopy.js";
 import { categoryHeader, chartExcelFileName, chartSheet, chartWorkbookPlan, writeChartWorkbook } from "../../graphing/chartExcel.js";
 import { toCsv } from "../../graphing/aggregate.js";
 
@@ -26,6 +27,8 @@ const SHEET_ICON = "path://M4 4h16v16H4zM4 10h16M4 15h16M10 4v16";
 const LOCK_ICON = "path://M8 11V7a4 4 0 0 1 8 0v4M5 11h14v10H5z";
 const UNLOCK_ICON = "path://M8 11V7a4 4 0 0 1 7.5-2M5 11h14v10H5z";
 /** A page with comma-separated lines: the chart's numbers as CSV. */
+/** Two sheets, one over the other: Copy image (UI-COPY-002). */
+const COPY_ICON = "path://M9 9h11v11H9zM5 15H4V4h11v1";
 const CSV_ICON = "path://M6 3h9l4 4v14H6zM15 3v4h4M9 11h7M9 14h7M9 17h7";
 
 /** Categorical colours in fixed order (house style, docs/style.md). A 9th series folds into "Other". */
@@ -452,6 +455,17 @@ export function Chart(props: {
     if (src) downloadChartCsv(src, fileBase());
   };
 
+  // Copy image (UI-COPY-002): the chart as drawn, without its buttons, on white at twice the screen's sharpness.
+  const [copied, setCopied] = useState<string | null>(null);
+  const copyPicture = useRef(() => {});
+  copyPicture.current = () => {
+    const c = chart.current;
+    if (!c) return;
+    const say = (text: string) => { setCopied(text); setTimeout(() => setCopied(null), 2500); };
+    copyImage(c.getDataURL({ type: "png", pixelRatio: 2, backgroundColor: INK.white, excludeComponents: ["toolbox", "dataZoom"] }))
+      .then(() => say("Copied the chart as a picture."), (e) => say(e instanceof Error && /cannot copy/.test(e.message) ? e.message : "The chart could not be copied: use Download image instead."));
+  };
+
   useEffect(() => {
     if (!el.current) return;
     const c = echarts.init(el.current, undefined, { renderer: "canvas" });
@@ -503,7 +517,7 @@ export function Chart(props: {
     setHead(h ? { h, text: (v) => headlineText(scaled(v, { ...scale, fixed: true }), scale.label) } : null);
     // Every chart offers Download image, data (Excel) and data (CSV) from its toolbar, off on a phone (GRA-STYLE-004, GRA-CSV-001).
     const kept = lock.current ? withAxes(option, lock.current) : option;
-    const shownOption = phone ? kept : withDownload(withLock(kept, !!lock.current, () => toggleLock.current()), () => openDownload.current(), () => saveExcel.current(), () => saveCsv.current());
+    const shownOption = phone ? kept : withDownload(withLock(kept, !!lock.current, () => toggleLock.current()), () => openDownload.current(), () => saveExcel.current(), () => saveCsv.current(), () => copyPicture.current());
     const fitted = fitTitle(fitLegend(shownOption, el.current?.clientWidth ?? 0), el.current?.clientWidth ?? 0);
     c.setOption(fitted, { notMerge: true });
     drawn.current = shownOption;
@@ -527,6 +541,7 @@ export function Chart(props: {
     <>
       {head && <PhoneHeadline head={head.h} text={head.text} />}
       <div ref={el} className="chart" style={{ height: phone ? Math.min(props.height ?? 420, 340) : (props.height ?? 420) }} />
+      {copied && <p className="hint chart-copied" role="status">{copied}</p>}
       {download && (
         <DownloadImage source={source} fileName={fileBase()} sourceNote={sourceNote} onClose={() => setDownload(false)} />
       )}
@@ -556,15 +571,17 @@ export function downloadChartCsv(src: ChartImageSource, fileBase: string): void 
 }
 
 /** The option with Download image, data (Excel) and data (CSV) buttons on the chart's toolbar (GRA-STYLE-004). */
-export function withDownload<T>(option: T, onClick: () => void, onExcel?: () => void, onCsv?: () => void): T {
+export function withDownload<T>(option: T, onClick: () => void, onExcel?: () => void, onCsv?: () => void, onCopy?: () => void): T {
   const o = option as { toolbox?: { show?: boolean; feature?: Record<string, unknown> } };
   if (!o.toolbox || o.toolbox.show === false) return option;
   // Beside it, Download data (Excel) (GRA-XLSX-005).
   const excel = onExcel ? { myExcel: { show: true, title: "Download data (Excel)", icon: SHEET_ICON, onclick: onExcel } } : {};
   // And Download data (CSV) (GRA-CSV-001).
   const csv = onCsv ? { myCsv: { show: true, title: "Download data (CSV)", icon: CSV_ICON, onclick: onCsv } } : {};
+  // Last, Copy image (UI-COPY-002).
+  const copy = onCopy ? { myCopy: { show: true, title: "Copy image", icon: COPY_ICON, onclick: onCopy } } : {};
   // Titles show as a tooltip, so "Download image" is not cut off at the chart's right edge.
-  return { ...o, toolbox: { ...o.toolbox, showTitle: false, tooltip: { show: true, formatter: (p: { title?: string }) => p.title ?? "" }, feature: { ...(o.toolbox.feature ?? {}), myDownload: { show: true, title: "Download image", icon: DOWNLOAD_ICON, onclick: onClick }, ...excel, ...csv } } } as T;
+  return { ...o, toolbox: { ...o.toolbox, showTitle: false, tooltip: { show: true, formatter: (p: { title?: string }) => p.title ?? "" }, feature: { ...(o.toolbox.feature ?? {}), myDownload: { show: true, title: "Download image", icon: DOWNLOAD_ICON, onclick: onClick }, ...excel, ...csv, ...copy } } } as T;
 }
 
 /** The axes as locked (GRA-LOCK-001): each value axis's range, the categories along x and the zoom shown. */

@@ -15,6 +15,7 @@ import { savedViewHeading } from "./Story.js";
 import { packFileName, packSlides, packTable, type PackTable } from "../../graphing/pack.js";
 import { chartExcelFileName, chartSheet, chartWorkbookPlan, tableSheet, writeChartWorkbook } from "../../graphing/chartExcel.js";
 import { chartSources } from "./Chart.js";
+import { readGrid } from "./TableCopy.js";
 import { buildPptx, type PackPicture } from "../../graphing/pptx.js";
 import { buildPdf, type PdfPicture } from "../../graphing/pdf.js";
 
@@ -328,26 +329,16 @@ async function slideImage(group: KeyGroup, index: number, el: HTMLElement): Prom
   return pngDataUrlWithDensity(canvas.toDataURL("image/png"), SLIDE_PPI * ratio);
 }
 
-/** A cell's text as shown: what is typed in its box when it holds one, else its text. */
-function cellText(cell: Element): string {
-  const input = cell.querySelector<HTMLInputElement | HTMLSelectElement>("input, select");
-  if (input) return input instanceof HTMLSelectElement ? (input.selectedOptions[0]?.textContent ?? "") : input.value;
-  return cell.textContent ?? "";
-}
-
 /**
  * The table a Key charts entry shows, read as drawn (GRA-PACK-004): the last header row as the header (the first row
- * when the table has no header), and every other row that has cells as the body.
+ * when the table has no header), and every other row as the body.
  */
 function tableOf(root: HTMLElement, id: string): PackTable | undefined {
   const el = root.querySelector<HTMLTableElement>(`[data-key-item="${CSS.escape(id)}"] table`);
   if (!el) return undefined;
-  const cells = (tr: HTMLTableRowElement) => [...tr.cells].flatMap((c) => [cellText(c), ...Array.from({ length: c.colSpan - 1 }, () => "")]);
-  const rows = [...el.rows].filter((r) => r.cells.length);
-  const head = el.tHead?.rows.length ? el.tHead.rows[el.tHead.rows.length - 1]! : rows[0];
-  if (!head) return undefined;
-  const body = rows.filter((r) => r !== head && r.parentElement !== el.tHead);
-  return body.length ? packTable(cells(head), body.map(cells)) : undefined;
+  const grid = readGrid(el);
+  const header = grid.head[grid.head.length - 1];
+  return header && grid.body.length ? packTable(header, grid.body) : undefined;
 }
 
 /** The bytes of a data URL. */
