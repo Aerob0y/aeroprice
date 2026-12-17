@@ -1,6 +1,6 @@
 /** Prices actually charged: the past_prices grid on the Pricings and versions page (spec UI-PAST-003). */
 import { describe, expect, it } from "vitest";
-import { chargedEdits, fillFromRecord, fyStart, pastYears, readCharged, unversionEdits } from "../src/app/chargedPrices.js";
+import { chargedEdits, currentPeriodEnd, fillFromRecord, fyStart, pastYears, readCharged, unversionEdits } from "../src/app/chargedPrices.js";
 import type { AppState, Edit, Source } from "../src/state/app.js";
 
 const marking = { dataset: "past_prices", columns: [{ name: "Date", role: "date", type: "date" }], hierarchies: [] } as unknown as Source["marking"];
@@ -16,6 +16,14 @@ describe("prices actually charged", () => {
     expect(pastYears(2027, 2040, "2026-12-16", 6, [2028])).toEqual([2027, 2028]);
     expect(pastYears(2028, 2040, "2026-12-16", 6, [])).toEqual([]);
     expect(pastYears(2019, 2020, "2026-12-16", 6, [])).toEqual([2019, 2020]);
+  });
+
+  it("runs on to the end of the pricing period this year falls in, whose prices are already set (covers UI-PAST-004)", () => {
+    const rows = [2026, 2027, 2028, 2029].map((fy) => ({ Version: "Set", Period: fy <= 2028 ? "P1" : "P2", FY: `FY${fy}` }));
+    expect(currentPeriodEnd(rows, "Set", "2026-12-16", 6)).toBe(2028);
+    expect(currentPeriodEnd(rows, "Other", "2026-12-16", 6)).toBeNull();
+    expect(pastYears(2026, 2040, "2026-12-16", 6, [], 2028)).toEqual([2026, 2027, 2028]);
+    expect(pastYears(2026, 2027, "2026-12-16", 6, [], 2028)).toEqual([2026, 2027]);
   });
 
   it("writes, changes and clears a price as one replacing step, keeping Revenue, and refuses text (covers UI-PAST-003)", () => {

@@ -26,7 +26,7 @@ import { saveAero } from "../src/storage/aero.js";
 import { bundledAppState } from "../src/app/southlake.js";
 import { inputChoices, madeOf, pricingGroups, pricingsOf } from "../src/app/pricings.js";
 import { differingPicks, inputVersionList, pricingList } from "../src/app/versionList.js";
-import { keyChartTag, MAIN_DEFAULT, mainCharts, searchCharts, togglePin } from "../src/app/chartPage.js";
+import { everyVersionSpec, keyChartTag, MAIN_DEFAULT, mainCharts, searchCharts, togglePin } from "../src/app/chartPage.js";
 import { VersionListView } from "../src/app/components/ChartPage.js";
 import { MadeOf } from "../src/app/components/Pricings.js";
 import { southlakeState } from "./southlake.js";
@@ -426,6 +426,10 @@ describe("the chart side panel", () => {
     expect(togglePin("traffic", list, pins, "Passengers|Market")).not.toContain("Passengers|Market");
     expect(mainCharts("traffic", list, ["Gone|Chart", "Passengers|Airline"]).map((c) => c.id)).toEqual(["Passengers|Airline"]);
     expect(mainCharts("traffic", list, [])).toEqual([]);
+    // Prices leads with each charge, then each category of passenger's price, then the average (UI-LAB-007).
+    const prices = mainCharts("prices", pageCharts("prices", southlakeResults()), undefined).map((c) => c.id);
+    expect(prices.indexOf("view:categoryPrices")).toBe(1);
+
     // Search keeps the charts holding every word, case ignored.
     expect(searchCharts(list, "").length).toBe(list.length);
     expect(searchCharts(list, "passengers AIRLINE").map((c) => c.id)).toContain("Passengers|Airline");
@@ -449,6 +453,13 @@ describe("the chart side panel", () => {
     expect(keyChartTag(labKeyChart({ ...startOf("aircraft") }, labChart("aircraft"), pick, "difference", true, "3"), list)).toBe("High pax vs Base");
     expect(keyChartTag(savedViewOf("traffic", 4, { version: "Base", baseline: null }), list)).toBe("Base");
     expect(keyChartTag(labKeyChart(startOf("forecasts"), labChart("forecasts"), pick, "none", true, "4"), list)).toBeNull();
+  });
+  it("draws every version on one chart, one line each (covers UI-LAB-011)", () => {
+    const spec = { id: "x", title: "Capex", measure: "Amount", series: "Group", drill: { hierarchy: "Plan", path: [] }, type: "stacked" as const, filters: { Group: ["Airfield"] }, baseline: "B" } as unknown as Parameters<typeof everyVersionSpec>[0];
+    const every = everyVersionSpec(spec);
+    expect(every).toMatchObject({ series: "Version", drill: null, type: "line", filters: { Group: ["Airfield"] } });
+    expect("baseline" in every).toBe(false);
+    expect(everyVersionSpec({ ...spec, type: "bar" }).type).toBe("bar");
   });
 });
 

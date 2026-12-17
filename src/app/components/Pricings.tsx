@@ -113,6 +113,9 @@ export function VersionsPage(props: {
   /** The model years, for the clickable strip of years (UI-OPT-002). */
   years?: number[];
   waccOf?: (pricing: string) => string | null;
+  /** Type a pricing's WACC from a chosen year on (UI-OPT-004); the parameters version it writes to, for the note. */
+  onWacc?: (pricing: string, rate: string, fromFY: number) => string | null;
+  paramsOf?: (pricing: string) => string;
   /** Past pricings (UI-PAST-001): the reproduce check of a set pricing (null with no record), record it, copy it. */
   setCheck?: (pricing: string) => ReproduceResult | null;
   onRecord?: (pricing: string) => void;
@@ -175,7 +178,7 @@ export function VersionsPage(props: {
                           {p.path && !PATH_CHOICES.some((c) => c.value === p.path) && <option value={p.path}>{p.path}</option>}
                         </select>
                       : PATH_CHOICES.find((c) => c.value === (p.path ?? ""))?.label ?? p.path}</td>}
-                    {props.waccOf && <td className={base && p !== base && props.waccOf(p.name) !== props.waccOf(base.name) ? "differs" : undefined}>{props.waccOf(p.name) ?? ""}</td>}
+                    {props.waccOf && <td className={base && p !== base && props.waccOf(p.name) !== props.waccOf(base.name) ? "differs" : undefined}>{props.editable && props.onWacc ? <WaccCell text={props.waccOf(p.name) ?? ""} pricing={p.name} params={props.paramsOf?.(p.name) ?? p.name} years={props.years ?? []} onSet={(r, fy) => props.onWacc!(p.name, r, fy)} /> : props.waccOf(p.name) ?? ""}</td>}
                     <td>{p.compareWith ?? ""}</td>
                   </tr>
                 ))}
@@ -259,5 +262,37 @@ function PastPricings(props: { pricings: Pricing[]; editable: boolean; check: ((
         })}
       </ul>
     </div>
+  );
+}
+
+/**
+ * A pricing's WACC cell (UI-OPT-004): the rate in words, and "Change…" opening a rate in % and a first year; the rate
+ * is written to the pricing's parameters version for that year and every later one.
+ */
+function WaccCell(props: { text: string; pricing: string; params: string; years?: number[]; onSet: (rate: string, fromFY: number) => string | null }) {
+  const [open, setOpen] = useState(false);
+  const years = props.years ?? [];
+  const [pct, setPct] = useState("");
+  const [from, setFrom] = useState<number>(years[0] ?? 0);
+  const [error, setError] = useState<string | null>(null);
+  if (!open) return <>{props.text} <button className="link" onClick={() => setOpen(true)}>Change…</button></>;
+  const apply = () => {
+    const n = Number(pct.trim().replace(/%$/, ""));
+    if (!pct.trim() || !Number.isFinite(n)) { setError("Type the WACC as a percentage, e.g. 8.29"); return; }
+    const err = props.onSet(String(Number((n / 100).toFixed(6))), from);
+    setError(err);
+    if (!err) { setOpen(false); setPct(""); }
+  };
+  return (
+    <span className="wacc-cell">
+      <input aria-label={`${props.pricing} WACC %`} inputMode="decimal" size={6} placeholder="%" value={pct} onChange={(e) => setPct(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") apply(); }} />
+      {" % from "}
+      <select aria-label={`${props.pricing} WACC from year`} value={from} onChange={(e) => setFrom(Number(e.target.value))}>
+        {years.map((y) => <option key={y} value={y}>FY{y}</option>)}
+      </select>{" "}
+      <button onClick={apply}>Set</button> <button className="link" onClick={() => { setOpen(false); setError(null); }}>Cancel</button>
+      <span className="hint"> Sets {props.params}&apos;s WACC, so every pricing using it moves.</span>
+      {error && <span className="error"> {error}</span>}
+    </span>
   );
 }

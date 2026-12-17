@@ -53,9 +53,12 @@ export function readCharged(source: Source | undefined, yearEndMonth: number): C
   return { prices, versioned, years: [...years].sort((a, b) => a - b) };
 }
 
-/** The years to show: the model's first year up to this year (by today's date), and any year the file holds. */
-export function pastYears(firstFY: number, lastFY: number, today: string, yearEndMonth: number, held: readonly number[]): number[] {
-  const now = Math.min(financialYearOf(today, yearEndMonth), lastFY);
+/**
+ * The years to show: the model's first year up to this year (by today's date), on to `through` when given (the end of
+ * the pricing period this year falls in, whose prices are already set), and any year the file holds.
+ */
+export function pastYears(firstFY: number, lastFY: number, today: string, yearEndMonth: number, held: readonly number[], through?: number): number[] {
+  const now = Math.min(Math.max(financialYearOf(today, yearEndMonth), through ?? 0), lastFY);
   const out = new Set<number>(held);
   for (let fy = firstFY; fy <= now; fy++) out.add(fy);
   return [...out].sort((a, b) => a - b);
@@ -151,4 +154,17 @@ function roundCents(price: string): string {
   if ((frac[2] ?? "0") >= "5") cents += 1n;
   const s = cents.toString().padStart(3, "0");
   return `${sign}${s.slice(0, -2)}.${s.slice(-2)}`;
+}
+
+/**
+ * The last year of the pricing period the current financial year falls in, for `pricing`, from rows with Version,
+ * Period and FY (e.g. `prices`); null when this year is not priced (UI-PAST-003).
+ */
+export function currentPeriodEnd(rows: readonly Record<string, unknown>[], pricing: string, today: string, yearEndMonth: number): number | null {
+  const now = financialYearOf(today, yearEndMonth);
+  const mine = rows.filter((r) => r.Version === pricing && r.Period !== null && r.Period !== undefined && String(r.Period) !== "");
+  const period = mine.find((r) => Number(String(r.FY).replace(/^FY/, "")) === now)?.Period;
+  if (period === undefined) return null;
+  const years = mine.filter((r) => r.Period === period).map((r) => Number(String(r.FY).replace(/^FY/, "")));
+  return years.length ? Math.max(...years) : null;
 }

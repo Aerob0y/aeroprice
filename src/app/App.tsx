@@ -46,7 +46,7 @@ import { reviewerModel, shareableCharts, withSigningKey } from "./share.js";
 import type { Audience } from "../storage/share.js";
 import { DemandContext, demandable, isOnDemand, slowestSteps } from "./demand.js";
 import { saveWhatIfEdits } from "./capexWhatIf.js";
-import { waccEdits } from "./wacc.js";
+import { waccEdits, waccFromEdits } from "./wacc.js";
 import { inputVersionOf } from "../calc/pricings.js";
 import { modelYears } from "./periodFlags.js";
 import { recordSet, reproduceCheck } from "./reproduce.js";
@@ -414,7 +414,7 @@ export function App() {
       <main className={story && hasPage(story.topic) ? "lab-main" : tab === "flow" ? "how-main" : undefined}><ChartExportContext.Provider value={chartExport}><DemandContext.Provider value={demand}><ReasonsContext.Provider value={reasonsCtx}>
         {(tab === "start" || (!loaded && tab !== "about")) && <Landing onAction={fileAction} onOpen={(f) => { setOpenFile(f); setDialog("open"); }} onAbout={() => setTab("about")} />}
         {tab === "about" && <About onAction={fileAction} onHome={() => setTab("start")} />}
-        {tab === "data" && !readOnly && <DataTab state={state} status={status} apply={apply} selected={selected} onSelect={setSelected} results={results} />}
+        {tab === "data" && !readOnly && <DataTab state={state} status={status} apply={apply} applyAll={applyAll} selected={selected} onSelect={setSelected} results={results} />}
         {tab === "flow" && <HowItWorks results={results} version={pick.version} setVersion={(v) => setPick({ version: v, baseline: pick.baseline })} go={(t) => open(t as Tab)} title={nodeTitle} />}
         {tab === "overview" && <OverviewPage results={results} pick={pick} warnings={result ? warningList(result.report.warnings, nodeTitle).map((w) => w.text) : []} yearEndMonth={yearEndMonth ?? 6} bar={bar} go={(t) => open(t as Tab)} model={model} />}
         {/* Tabs with a chart page open on it, at the step's chart (UI-LAB-001); the others keep the guided story. */}
@@ -480,6 +480,15 @@ export function App() {
             onPath={(p, target) => optionChange(() => pathEdits(state, p, target), p)}
             periodsOf={(p) => ({ text: String(model.scenarios?.[p]?.pricing.pricingPeriods ?? model.settings.pricingPeriods ?? ""), own: state.scenarios[p]?.pricing.pricingPeriods !== undefined })}
             waccOf={(p) => waccText(results["input:parameters"], p)}
+            paramsOf={(p) => { const row = pricingList?.find((x) => x.name === p); return (row && inputVersionOf(row, "parameters")) ?? p; }}
+            onWacc={(p, rate, fromFY) => {
+              try {
+                const row = pricingList?.find((x) => x.name === p);
+                return applyAll(waccFromEdits(state, (row && inputVersionOf(row, "parameters")) ?? p, rate, fromFY, Number(model.settings.lastFY ?? fromFY), yearEndMonth ?? 6));
+              } catch (err) {
+                return err instanceof Error ? err.message : String(err);
+              }
+            }}
             years={modelYears(model.settings)}
             setCheck={(p) => setChecks.get(p) ?? null}
             onRecord={(p) => { const err = applyAll([{ kind: "recordSet", record: recordSet(model, results.prices, p, new Date().toISOString().slice(0, 10)) }]); if (err) setError(err); }}

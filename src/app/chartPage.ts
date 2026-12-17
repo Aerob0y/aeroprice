@@ -386,6 +386,15 @@ export function mainSpec(spec: ChartSpec, chart: SpecChart, version: string, has
 }
 
 /**
+ * Every version on one chart (UI-LAB-011): the chart's measure, summed over its split, one line or bar per version,
+ * every version in the result (or those the chart's own Version filter keeps).
+ */
+export function everyVersionSpec(spec: ChartSpec): ChartSpec {
+  const { baseline: _b, compare: _c, ...rest } = spec;
+  return { ...rest, series: "Version", drill: null, type: rest.type === "stacked" || rest.type === "area" ? "line" : rest.type };
+}
+
+/**
  * The right panel's spec (UI-LAB-002): the same chart, with the same settings, for the compared-with version
  * ("forecast"), or the chosen version less the compared-with one ("difference"). Null when there is nothing to compare:
  * no compared-with version, the same version twice, no versions in the data, or a chart that already shows every version.
@@ -643,6 +652,12 @@ export function keyChartTag(entry: StoryEntry, list: readonly PageChart[]): stri
   return o.compare !== "none" && o.pick.baseline ? `${o.pick.version} vs ${o.pick.baseline}` : o.pick.version;
 }
 
+/**
+ * Pages whose Main charts start on story steps out of step order (UI-LAB-007, by step number): Prices leads with each
+ * charge, then the price each category of passenger pays (airfield and terminal added), then the average.
+ */
+const MAIN_STEPS: Partial<Record<TopicId, number[]>> = { prices: [1, 7, 2, 3, 4, 5, 6] };
+
 /** How many charts a page pins as its Main charts before the reader pins their own (UI-LAB-007). */
 export const MAIN_DEFAULT = 4;
 
@@ -653,7 +668,8 @@ export const MAIN_DEFAULT = 4;
  */
 export function mainCharts(id: TopicId, list: readonly PageChart[], pinned: readonly string[] | undefined): PageChart[] {
   if (pinned) return pinned.flatMap((p) => list.filter((c) => c.id === p));
-  const ids = [...topic(id).steps.map((_, i) => chartForStep(id, i + 1, list)), ...list.filter((c) => c.group === SELECTED).map((c) => c.id)];
+  const order = MAIN_STEPS[id] ?? topic(id).steps.map((_, i) => i + 1);
+  const ids = [...order.map((n) => chartForStep(id, n, list)), ...list.filter((c) => c.group === SELECTED).map((c) => c.id)];
   const out: PageChart[] = [];
   for (const x of ids) {
     const c = list.find((y) => y.id === x);
