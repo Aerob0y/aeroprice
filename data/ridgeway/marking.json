@@ -715,6 +715,11 @@
         "type": "string"
       },
       {
+        "name": "Show",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
         "name": "Set on",
         "role": "attribute",
         "type": "string"

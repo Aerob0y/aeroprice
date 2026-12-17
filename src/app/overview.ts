@@ -1,95 +1,17 @@
 /**
- * The Overview (UI-OVER-001 to 004): one screen that answers the questions asked first in a pricing meeting. For the
- * chosen pricing and each of its pricing periods: how long the period is, the average price per passenger and what it
- * steps by at the start of the period, the WACC, passengers a year and how that compares with the period before, the
- * revenue required, and the assets commissioned (with the largest projects); then every charge's price in the first
- * and last year of each period (a levy with its own period over the same years) with its step at the start; then points to note (engine warnings, return checks that
- * differ, a period that is not five years, a large price step, falling passengers). Everything is read from results
- * the engine already gives: nothing here is calculated afresh beyond sums and ratios of them.
+ * The Overview (UI-OVER-001 to 005): a quick read of pricing in three charts, with no text boxes. Passengers a year,
+ * the infrastructure commissioned each year (additions to the asset base), and the price path per passenger for each
+ * passenger category, with the years locked at the prices charged (CALC-PAST-001) drawn as one line and each
+ * pricing's future prices after them. The primary pricings show by default and the secondary scenarios only when asked
+ * for (CALC-PRICING-009). Everything is read from results the engine already gives: nothing is calculated afresh
+ * beyond sums of them.
  */
-import { Decimal } from "../calc/decimal.js";
-import { parameterLookup } from "../calc/parameters.js";
 import type { Table } from "../contracts/table.js";
-import { checksFor } from "./checks.js";
+import { categoryPriceData } from "../graphing/categoryPrices.js";
+import { BACKGROUND_GREYS, SERIES, WARM_GREY } from "./theme.js";
 
 type Results = Record<string, Table | undefined>;
 type Row = Table["rows"][number];
-
-/** A pricing period as the overview shows it. */
-export interface OverviewPeriod {
-  name: string;
-  first: string;
-  last: string;
-  years: number;
-  /** Average price per passenger in the first and last year ($), and its step from the year before the period. */
-  averageFirst: number | null;
-  averageLast: number | null;
-  averageStep: number | null;
-  /** The compared-with pricing's average price per passenger in the period's first year, when it has one. */
-  baselineFirst: number | null;
-  /** WACC: one value, or the lowest and highest across the period's years. */
-  wacc: { low: number; high: number } | null;
-  /** Passengers a year, on average over the period, and the change from the period before's average. */
-  passengers: number | null;
-  passengerChange: number | null;
-  /** Revenue required and revenue from charges over the period ($000). */
-  required: number | null;
-  revenue: number | null;
-  /** Additions to the asset base in the period ($000), and the capital projects commissioned in it, largest capex first. */
-  commissioned: number;
-  projects: { name: string; amount: number }[];
-  projectCount: number;
-}
-
-/** One charge's prices: per period, the first and last year's price and the step at the period's start. */
-export interface OverviewCharge {
-  charge: string;
-  basis: string;
-  periods: Record<string, { first: number | null; last: number | null; step: number | null }>;
-}
-
-export interface OverviewNote {
-  level: "red" | "amber" | "info";
-  text: string;
-  /** The tab that explains it, when there is one. */
-  opens?: string;
-}
-
-export interface OverviewData {
-  version: string;
-  periods: OverviewPeriod[];
-  charges: OverviewCharge[];
-  notes: OverviewNote[];
-}
-
-/** How many of a period's largest projects are named. */
-export const TOP_PROJECTS = 3;
-/** A step in the average price at a period's start of this size or more is a point to note. */
-export const BIG_STEP = 0.1;
-/** The usual length of a pricing period (ComCom's information disclosure assumes five years). */
-export const USUAL_YEARS = 5;
-
-const dec = (v: unknown) => new Decimal(v === null || v === undefined || String(v).trim() === "" ? "0" : String(v));
-const has = (v: unknown) => v !== null && v !== undefined && String(v).trim() !== "";
-const fyNum = (fy: unknown) => Number(String(fy).slice(2));
-
-/** Each period's years in order, from the chosen pricing's prices rows (a levy with its own period is left out). */
-function periodYears(rows: Row[]): Map<string, string[]> {
-  const out = new Map<string, Set<string>>();
-  for (const r of rows) {
-    if (!has(r.Period)) continue;
-    const p = String(r.Period);
-    if (!out.has(p)) out.set(p, new Set());
-    out.get(p)!.add(String(r.FY));
-  }
-  return new Map([...out.entries()].map(([p, s]) => [p, [...s].sort()] as [string, string[]]).sort((a, b) => fyNum(a[1][0]) - fyNum(b[1][0])));
-}
-
-/** The price in a year, the last priced year before `fy`, by a year-to-price map. */
-function before(prices: Map<string, number>, fy: string): number | null {
-  const earlier = [...prices.keys()].filter((y) => y < fy).sort();
-  return earlier.length ? prices.get(earlier.at(-1)!)! : null;
-}
 
 /** The financial year a capex row's project is commissioned in: its commissioning date's, else the year it is spent. */
 export function commissionedFY(r: Row, yearEndMonth: number): string {
@@ -97,92 +19,176 @@ export function commissionedFY(r: Row, yearEndMonth: number): string {
   return m ? `FY${Number(m[1]) + (Number(m[2]) > yearEndMonth ? 1 : 0)}` : String(r.FY);
 }
 
-const step = (to: number | null, from: number | null) => (to === null || from === null || from === 0 ? null : to / from - 1);
+const text = (v: unknown) => (v === null || v === undefined ? "" : String(v).trim());
+const num = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number(String(v)));
 
-/**
- * The overview for one pricing, compared with another when `baseline` is given. Null when the pricing has no prices.
- * `warnings` are the engine's warnings as shown on the flag (UI-WARN-001).
- */
-export function overviewData(results: Results, version: string, baseline: string | null, warnings: readonly string[] = [], yearEndMonth = 6): OverviewData | null {
-  const prices = (results.prices?.rows ?? []).filter((r) => r.Version === version);
-  if (!prices.length) return null;
-  const averages = (results.average_price?.rows ?? []).filter((r) => r.Version === version);
-  // The average price's periods when there are passenger charges, else every charge's.
-  const years = periodYears(averages.length ? averages : prices);
-  const avg = new Map(averages.filter((r) => has(r["Average price"])).map((r) => [String(r.FY), Number(String(r["Average price"]))]));
-  const pax = new Map(averages.map((r) => [String(r.FY), dec(r.Passengers)]));
-  const baseAvg = new Map((results.average_price?.rows ?? []).filter((r) => baseline && r.Version === baseline && has(r["Average price"])).map((r) => [String(r.FY), Number(String(r["Average price"]))]));
-  const params = results["input:parameters"] ? parameterLookup(results["input:parameters"]) : null;
-  const bb = (results.building_blocks?.rows ?? []).filter((r) => r.Version === version);
-  const totals = (results.asset_totals?.rows ?? []).filter((r) => r.Version === version);
-  // Projects by the year they are commissioned (the year of their commissioning date, else the year spent).
-  const capex = (results["input:capex"]?.rows ?? []).filter((r) => r.Version === version && has(r.Project));
-
-  const periods: OverviewPeriod[] = [];
-  let previousPax: number | null = null;
-  for (const [name, fys] of years) {
-    const first = fys[0]!, last = fys.at(-1)!;
-    const inPeriod = new Set(fys);
-    const waccs = params ? fys.map((fy) => params.get(version, fy, "WACC")).filter((w): w is Decimal => !!w).map((w) => w.toNumber()) : [];
-    const paxYears = fys.filter((fy) => pax.has(fy));
-    const paxAvg = paxYears.length ? paxYears.reduce((s, fy) => s.plus(pax.get(fy)!), new Decimal(0)).dividedBy(paxYears.length).toNumber() : null;
-    const sum = (rows: Row[], col: string) => (rows.length ? rows.reduce((s, r) => s.plus(dec(r[col])), new Decimal(0)).toNumber() : null);
-    const byProject = new Map<string, Decimal>();
-    for (const r of capex) if (inPeriod.has(commissionedFY(r, yearEndMonth))) byProject.set(String(r.Project), (byProject.get(String(r.Project)) ?? new Decimal(0)).plus(dec(r.Amount)));
-    const added = totals.filter((r) => inPeriod.has(String(r.FY)));
-    const projects = [...byProject.entries()].map(([n, a]) => ({ name: n, amount: a.toNumber() })).sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name));
-    periods.push({
-      name, first, last, years: fys.length,
-      averageFirst: avg.get(first) ?? null,
-      averageLast: avg.get(last) ?? null,
-      averageStep: step(avg.get(first) ?? null, before(avg, first)),
-      baselineFirst: baseline ? baseAvg.get(first) ?? null : null,
-      wacc: waccs.length ? { low: Math.min(...waccs), high: Math.max(...waccs) } : null,
-      passengers: paxAvg,
-      passengerChange: step(paxAvg, previousPax),
-      required: sum(bb.filter((r) => inPeriod.has(String(r.FY))), "Revenue requirement"),
-      revenue: sum(prices.filter((r) => inPeriod.has(String(r.FY))), "Revenue"),
-      commissioned: added.length ? sum(added, "Additions")! : projects.reduce((s, p) => s + p.amount, 0),
-      projects: projects.slice(0, TOP_PROJECTS),
-      projectCount: projects.length,
-    });
-    previousPax = paxAvg;
-  }
-
-  // Every charge's prices, in the order the prices list them.
-  const charges: OverviewCharge[] = [];
-  for (const charge of [...new Set(prices.map((r) => String(r.Charge)))]) {
-    const rows = prices.filter((r) => r.Charge === charge);
-    const byYear = new Map(rows.filter((r) => has(r.Price)).map((r) => [String(r.FY), Number(String(r.Price))]));
-    const out: OverviewCharge["periods"] = {};
-    for (const p of periods) {
-      // A levy with its own period is shown over the pricing period's years too.
-      const fys = [...byYear.keys()].filter((fy) => fy >= p.first && fy <= p.last).sort();
-      if (!fys.length) continue;
-      const first = byYear.get(fys[0]!) ?? null;
-      out[p.name] = { first, last: byYear.get(fys.at(-1)!) ?? null, step: step(first, before(byYear, fys[0]!)) };
-    }
-    charges.push({ charge, basis: String(rows[0]!.Basis ?? ""), periods: out });
-  }
-
-  return { version, periods, charges, notes: overviewNotes(results, version, periods, warnings) };
+/** A pricing (or, without a pricings file, a priced version) as the Overview draws it. */
+export interface ShownPricing {
+  name: string;
+  /** base: the base case; set: a past (set) pricing or outturn; option: anything else. */
+  kind: "base" | "option" | "set";
+  primary: boolean;
+  color: string;
+  /** SVG dash pattern; empty for a solid line. */
+  dash: string;
+  width: number;
 }
 
-const pct = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v * 100).toFixed(1)}%`;
+/** Colours for primary pricings that are not set, in order (navy first, the contrasting ochre second). */
+const PRIMARY_COLOURS = [SERIES.navy, SERIES.ochre, SERIES.teal, SERIES.slate, SERIES.olive, SERIES.mauve];
+const SECONDARY_COLOURS = [SERIES.slate, SERIES.lightTeal, SERIES.sand, SERIES.mauve, SERIES.olive, SERIES.teal];
+const SET_COLOURS = [WARM_GREY, BACKGROUND_GREYS[0]!];
 
-/** Points to note, most serious first: checks that differ, engine warnings, then the period and price notes. */
-export function overviewNotes(results: Results, version: string, periods: readonly OverviewPeriod[], warnings: readonly string[]): OverviewNote[] {
-  const red: OverviewNote[] = [], amber: OverviewNote[] = [], info: OverviewNote[] = [];
-  for (const pc of checksFor(results.comcom_checks, results.confirmation, version)) {
-    const differ = pc.rows.filter((r) => r.light === "red");
-    if (differ.length) red.push({ level: "red", text: `${pc.period}: ${differ.length} ComCom ${differ.length === 1 ? "check differs" : "checks differ"} (${differ.map((r) => r.topic).join(", ")})`, opens: "st:prices:5" });
+/**
+ * UI-OVER-002: the priced versions the Overview can draw, primary first. Each version's kind comes from the versions
+ * list's Status (pricings, CALC-PRICING-002) else its Role (Base case, Previous plan); whether it is primary from its
+ * Show column (Primary or Secondary, any case) else its kind: the base case and set pricings are primary, options
+ * secondary. With none primary, the first priced version is. Order: the base case, primary options, set pricings, then
+ * the secondary ones, each group in the versions list's order (priced versions the list does not hold last).
+ */
+export function shownPricings(versions: Table | undefined, priced: readonly string[]): ShownPricing[] {
+  const rows = versions?.rows ?? [];
+  const listed = rows.map((r) => text(r.Version)).filter((v) => priced.includes(v));
+  const order = [...listed, ...priced.filter((v) => !listed.includes(v))];
+  const kindOf = (r: Row | undefined): ShownPricing["kind"] => {
+    const status = text(r?.Status), role = text(r?.Role);
+    if (status === "Base case" || (!status && role === "Base case")) return "base";
+    if (status === "Set" || status === "Outturn" || (!status && role === "Previous plan")) return "set";
+    return "option";
+  };
+  const items = order.map((name) => {
+    const r = rows.find((x) => text(x.Version) === name);
+    const kind = kindOf(r);
+    const show = text(r?.Show).toLowerCase();
+    return { name, kind, primary: show === "primary" ? true : show === "secondary" ? false : kind !== "option" };
+  });
+  if (items.length && !items.some((i) => i.primary)) items[0]!.primary = true;
+  const rank = (i: (typeof items)[number]) => (!i.primary ? 3 : i.kind === "base" ? 0 : i.kind === "option" ? 1 : 2);
+  const sorted = items.map((i, at) => ({ i, at })).sort((a, b) => rank(a.i) - rank(b.i) || a.at - b.at).map((x) => x.i);
+  let p = 0, s = 0, g = 0;
+  return sorted.map((i) => {
+    if (!i.primary) return { ...i, color: SECONDARY_COLOURS[s++ % SECONDARY_COLOURS.length]!, dash: "3 3", width: 1.25 };
+    if (i.kind === "set") return { ...i, color: SET_COLOURS[g++ % SET_COLOURS.length]!, dash: "6 4", width: 2 };
+    return { ...i, color: PRIMARY_COLOURS[p++ % PRIMARY_COLOURS.length]!, dash: "", width: 2.5 };
+  });
+}
+
+/** One line or set of bars: a value per year of the Overview's years, null where there is none. */
+export interface OverviewSeries {
+  name: string;
+  values: (number | null)[];
+}
+
+export interface OverviewPeriod {
+  name: string;
+  first: string;
+  last: string;
+}
+
+export interface OverviewPricePanel {
+  category: string;
+  /** The price charged in each locked year (the first pricing's, the same in every pricing), null elsewhere. */
+  charged: (number | null)[];
+  /** Each pricing's price from the last locked year on (so its line joins the charged line), null before. */
+  series: OverviewSeries[];
+}
+
+export interface OverviewCharts {
+  years: string[];
+  periods: OverviewPeriod[];
+  /** Years locked at the prices charged (CALC-PRC-012), in the first pricing's prices. */
+  locked: string[];
+  passengers: OverviewSeries[];
+  /** Additions to the asset base a year, $000. */
+  commissioned: OverviewSeries[];
+  prices: OverviewPricePanel[];
+}
+
+/** Years shown before the first priced year, where passengers or additions are known. */
+export const HISTORY_YEARS = 5;
+
+const fyNumber = (fy: string) => {
+  const m = /^FY(\d{4})$/.exec(fy);
+  return m ? Number(m[1]) : null;
+};
+
+/** Sum a fact by version and FY. */
+function sumBy(table: Table | undefined, fact: string, names: readonly string[]): Map<string, Map<string, number>> {
+  const out = new Map<string, Map<string, number>>();
+  for (const r of table?.rows ?? []) {
+    const v = text(r.Version);
+    if (!names.includes(v)) continue;
+    const x = num(r[fact]);
+    if (x === null || Number.isNaN(x)) continue;
+    const fy = text(r.FY);
+    const m = out.get(v) ?? new Map<string, number>();
+    m.set(fy, (m.get(fy) ?? 0) + x);
+    out.set(v, m);
   }
-  for (const w of warnings) amber.push({ level: "amber", text: w });
-  for (const p of periods) {
-    if (p.years !== USUAL_YEARS) amber.push({ level: "amber", text: `${p.name} is ${p.years} ${p.years === 1 ? "year" : "years"} long (${p.first} to ${p.last}), not ${USUAL_YEARS}`, opens: "st:pricingPeriods:1" });
-    if (p.averageStep !== null && Math.abs(p.averageStep) >= BIG_STEP) amber.push({ level: "amber", text: `The average price per passenger ${p.averageStep > 0 ? "rises" : "falls"} ${pct(Math.abs(p.averageStep)).slice(1)} at the start of ${p.name}`, opens: "st:prices:2" });
-    if (p.passengerChange !== null && p.passengerChange < 0) amber.push({ level: "amber", text: `Passengers a year in ${p.name} are ${pct(-p.passengerChange).slice(1)} lower than in ${periods[periods.indexOf(p) - 1]?.name ?? "the period before"}`, opens: "st:traffic:1" });
+  return out;
+}
+
+/**
+ * UI-OVER-003 and 004: the three charts for the given pricings (the first gives the periods and locked years). The years
+ * run from up to HISTORY_YEARS before the first priced year (where passengers or additions are known) to the last priced
+ * year, every year between, with the first pricing's periods (those of its average price per passenger, so a levy's own
+ * periods are left out). Passengers are the traffic input's Passengers summed by year; commissioned is the asset
+ * base's Additions summed by year; the price panels are the passenger categories of GRA-CAT-001. Null when none of the
+ * pricings has prices.
+ */
+export function overviewCharts(results: Results, names: readonly string[]): OverviewCharts | null {
+  const prices = results.prices;
+  const priced = (prices?.rows ?? []).filter((r) => names.includes(text(r.Version)));
+  const pricedYears = priced.map((r) => fyNumber(text(r.FY))).filter((y): y is number => y !== null);
+  if (!pricedYears.length) return null;
+  const first = Math.min(...pricedYears), last = Math.max(...pricedYears);
+  const pax = sumBy(results["input:traffic"], "Passengers", names);
+  const adds = sumBy(results.asset_totals, "Additions", names);
+  const known = new Set([...pax.values(), ...adds.values()].flatMap((m) => [...m.keys()]).map(fyNumber).filter((y): y is number => y !== null));
+  let from = first;
+  while (from > first - HISTORY_YEARS && known.has(from - 1)) from--;
+  const years: string[] = [];
+  for (let y = from; y <= last; y++) years.push(`FY${y}`);
+  const series = (m: Map<string, Map<string, number>>) => names.filter((n) => m.has(n)).map((n) => ({ name: n, values: years.map((fy) => m.get(n)!.get(fy) ?? null) }));
+
+  // Periods and locked years from the first pricing that has prices.
+  const lead = names.find((n) => priced.some((r) => text(r.Version) === n))!;
+  const periods: OverviewPeriod[] = [];
+  const locked = new Set<string>();
+  const leadRows = priced.filter((x) => text(x.Version) === lead);
+  for (const r of leadRows) if (text(r.Locked) === "Yes") locked.add(text(r.FY));
+  // The average price's periods when there are passenger charges (a levy with its own periods is left out), else every charge's.
+  const averages = (results.average_price?.rows ?? []).filter((r) => text(r.Version) === lead);
+  for (const r of [...(averages.length ? averages : leadRows)].sort((a, b) => text(a.FY).localeCompare(text(b.FY)))) {
+    const fy = text(r.FY), p = text(r.Period);
+    if (!p) continue;
+    const at = periods.find((x) => x.name === p);
+    if (!at) periods.push({ name: p, first: fy, last: fy });
+    else if (fy > at.last) at.last = fy;
+    else if (fy < at.first) at.first = fy;
   }
-  if (!red.length && !amber.length) info.push({ level: "info", text: "No warnings, and no ComCom check differs." });
-  return [...red, ...amber, ...info];
+  periods.sort((a, b) => a.first.localeCompare(b.first));
+  // A year is locked only while every charge of the lead pricing is locked in it.
+  for (const r of priced) if (text(r.Version) === lead && text(r.Locked) !== "Yes") locked.delete(text(r.FY));
+
+  const cats = categoryPriceData(prices, results.published_charges, names);
+  const lastLocked = [...locked].sort().at(-1) ?? null;
+  const panels: OverviewPricePanel[] = (cats?.panels ?? []).map((p) => {
+    const at = (s: { values: readonly (string | number | null)[] }, fy: string) => {
+      const i = p.data.categories.indexOf(fy);
+      return i < 0 ? null : num(s.values[i]);
+    };
+    const leadSeries = p.data.series.find((s) => s.name === lead) ?? p.data.series[0];
+    return {
+      category: p.category,
+      charged: years.map((fy) => (leadSeries && locked.has(fy) ? at(leadSeries, fy) : null)),
+      series: p.data.series.map((s) => ({ name: s.name, values: years.map((fy) => (locked.has(fy) && fy !== lastLocked ? null : at(s, fy))) })),
+    };
+  });
+  return { years, periods, locked: years.filter((y) => locked.has(y)), passengers: series(pax), commissioned: series(adds), prices: panels };
+}
+
+/** Each period's total additions ($000) for one pricing's commissioned series. */
+export function periodTotal(charts: OverviewCharts, series: OverviewSeries, period: OverviewPeriod): number {
+  return charts.years.reduce((s, fy, i) => (fy >= period.first && fy <= period.last ? s + (series.values[i] ?? 0) : s), 0);
 }

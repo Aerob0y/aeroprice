@@ -9,7 +9,7 @@
 import { z } from "zod";
 import { Scenario } from "../contracts/scenario.js";
 import { Isolate, RunMix } from "../contracts/run.js";
-import { isFreeChart, isSection, KeyChart, PanelLayout } from "../contracts/chart.js";
+import { ChartSpec, isFreeChart, isSection, KeyChart, PanelLayout } from "../contracts/chart.js";
 import { Question } from "../contracts/questions.js";
 import { DatasetMarking } from "../contracts/marking.js";
 import { SettingValue, type ModelState } from "../contracts/state.js";
@@ -96,6 +96,11 @@ export const Edit = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("editKeyChart"), id: z.string(), title: z.string().optional(), note: z.string().optional(), layout: PanelLayout.optional() }),
   /** Pin a chart page's Main charts, in order (UI-LAB-007, STO-MAIN-001); null goes back to the page's own. */
   z.object({ kind: z.literal("setMainCharts"), topic: z.string().min(1), ids: z.array(z.string()).nullable() }),
+  /** Keep a chart page chart as changed, by "<tab>|<chart>" (UI-LAB-006, STO-MAIN-001); null reverts it to its defaults. */
+  z.object({ kind: z.literal("keepChart"), key: z.string().min(1), spec: ChartSpec.nullable() }),
+  /** Add a chart to a chart page's Custom charts, or take one off by id (UI-LAB-006, STO-MAIN-001). */
+  z.object({ kind: z.literal("addCustomChart"), topic: z.string().min(1), chart: ChartSpec }),
+  z.object({ kind: z.literal("removeCustomChart"), topic: z.string().min(1), id: z.string() }),
 ]);
 export type Edit = z.infer<typeof Edit>;
 
@@ -121,6 +126,10 @@ export const AppState = z.object({
   isolate: IsolateChoice.optional(),
   /** Each chart page's pinned Main charts, by tab, in order (UI-LAB-007, STO-MAIN-001); older files have none. */
   mainCharts: z.record(z.string(), z.array(z.string())).optional(),
+  /** Chart page charts kept as changed, by "<tab>|<chart>" (UI-LAB-006, STO-MAIN-001); older files have none. */
+  keptCharts: z.record(z.string(), ChartSpec).optional(),
+  /** Each chart page's own Custom charts, by tab, in order (UI-LAB-006, STO-MAIN-001); older files have none. */
+  customCharts: z.record(z.string(), z.array(ChartSpec)).optional(),
   /** What-if questions kept as options (CALC-KEEP-001, STO-KEEP-001); older files have none. */
   kept: z.array(KeptOptionSchema).optional(),
   /** What each set pricing was when it was set (CALC-SET-001, STO-SET-001); older files have none. */
@@ -271,6 +280,31 @@ export function applyEdit(state: AppState, edit: Edit, at: string): AppState {
       else delete main[e.topic];
       if (Object.keys(main).length) next.mainCharts = main;
       else delete next.mainCharts;
+      break;
+    }
+    case "keepChart": {
+      const kept = { ...(next.keptCharts ?? {}) };
+      if (e.spec) kept[e.key] = e.spec;
+      else delete kept[e.key];
+      if (Object.keys(kept).length) next.keptCharts = kept;
+      else delete next.keptCharts;
+      break;
+    }
+    case "addCustomChart": {
+      const all = { ...(next.customCharts ?? {}) };
+      const list = all[e.topic] ?? [];
+      if (list.some((c) => c.id === e.chart.id)) throw new Error("That chart is already in Custom");
+      all[e.topic] = [...list, e.chart];
+      next.customCharts = all;
+      break;
+    }
+    case "removeCustomChart": {
+      const all = { ...(next.customCharts ?? {}) };
+      const list = (all[e.topic] ?? []).filter((c) => c.id !== e.id);
+      if (list.length) all[e.topic] = list;
+      else delete all[e.topic];
+      if (Object.keys(all).length) next.customCharts = all;
+      else delete next.customCharts;
       break;
     }
     case "editKeyChart": {

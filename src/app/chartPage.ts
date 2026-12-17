@@ -33,7 +33,7 @@ export interface SpecChart extends ChartBase {
   /** Every version as its own line: the comparison panel has nothing to add (UI-LAB-002). */
   allVersions?: boolean;
   /** How it starts: a generated chart's spec, a story preset, or a measure and split of its own. */
-  start: { kind: "generated"; spec: ChartSpec; fact: string; levels: string[] } | { kind: "preset"; preset: PresetName } | { kind: "fixed"; measure: string; series: string | null; type: ChartSpec["type"]; filters?: Record<string, string[]>; drill?: string; x?: string };
+  start: { kind: "generated"; spec: ChartSpec; fact: string; levels: string[] } | { kind: "preset"; preset: PresetName } | { kind: "custom"; spec: ChartSpec } | { kind: "fixed"; measure: string; series: string | null; type: ChartSpec["type"]; filters?: Record<string, string[]>; drill?: string; x?: string };
 }
 
 /**
@@ -358,6 +358,7 @@ export function labStartSpec(chart: SpecChart, base: ChartSpec, measures: readon
   const { Version: _v, ...filters } = base.filters;
   const id = `${chart.node}:lab:${chart.id}`;
   if (chart.start.kind === "generated") return { ...chart.start.spec, id, title: chart.name };
+  if (chart.start.kind === "custom") return { ...chart.start.spec, id, title: chart.name };
   if (chart.start.kind === "preset") {
     const p = presetSpec(chart.start.preset, base, { version: "", baseline: null }, []);
     const { baseline: _pb, compare: _pc, ...prest } = p;
@@ -383,6 +384,15 @@ export function mainSpec(spec: ChartSpec, chart: SpecChart, version: string, has
   const { baseline: _b, compare: _c, ...rest } = spec;
   if (chart.allVersions || !hasVersions) return rest;
   return { ...rest, filters: { ...spec.filters, Version: [version] } };
+}
+
+/**
+ * Every version on one chart (UI-LAB-011): the chart's measure, summed over its split, one line or bar per version,
+ * every version in the result (or those the chart's own Version filter keeps).
+ */
+export function everyVersionSpec(spec: ChartSpec): ChartSpec {
+  const { baseline: _b, compare: _c, ...rest } = spec;
+  return { ...rest, series: "Version", drill: null, type: rest.type === "stacked" || rest.type === "area" ? "line" : rest.type };
 }
 
 /**
@@ -643,6 +653,17 @@ export function keyChartTag(entry: StoryEntry, list: readonly PageChart[]): stri
   return o.compare !== "none" && o.pick.baseline ? `${o.pick.version} vs ${o.pick.baseline}` : o.pick.version;
 }
 
+/**
+ * Pages whose Main charts start on story steps out of step order (UI-LAB-007, by step number): Prices leads with the price each
+ * category of passenger pays (airfield and terminal added), then each charge, then the average.
+ */
+const MAIN_STEPS: Partial<Record<TopicId, number[]>> = { prices: [7, 1, 2, 3, 4, 5, 6] };
+
+/** The step a page opens on when sent to its first step (UI-LAB-007): Prices opens on By category. */
+export function openingStep(id: TopicId): number {
+  return MAIN_STEPS[id]?.[0] ?? 1;
+}
+
 /** How many charts a page pins as its Main charts before the reader pins their own (UI-LAB-007). */
 export const MAIN_DEFAULT = 4;
 
@@ -653,7 +674,8 @@ export const MAIN_DEFAULT = 4;
  */
 export function mainCharts(id: TopicId, list: readonly PageChart[], pinned: readonly string[] | undefined): PageChart[] {
   if (pinned) return pinned.flatMap((p) => list.filter((c) => c.id === p));
-  const ids = [...topic(id).steps.map((_, i) => chartForStep(id, i + 1, list)), ...list.filter((c) => c.group === SELECTED).map((c) => c.id)];
+  const order = MAIN_STEPS[id] ?? topic(id).steps.map((_, i) => i + 1);
+  const ids = [...order.map((n) => chartForStep(id, n, list)), ...list.filter((c) => c.group === SELECTED).map((c) => c.id)];
   const out: PageChart[] = [];
   for (const x of ids) {
     const c = list.find((y) => y.id === x);
@@ -678,3 +700,30 @@ export function searchCharts(list: readonly PageChart[], query: string): PageCha
     return words.every((w) => text.includes(w));
   });
 }
+
+/** Heading for the reader's own charts, added from Change this chart (UI-LAB-006). */
+export const CUSTOM = "Custom";
+
+/**
+ * A page's Custom charts as list entries (UI-LAB-006): each kept chart under its own name and id, in the order added,
+ * left out when its result is not there.
+ */
+export function customCharts(custom: readonly ChartSpec[] | undefined, results: Readonly<Record<string, Table>>): SpecChart[] {
+  return (custom ?? []).filter((c) => results[c.node]).map((c) => ({ kind: "spec", id: c.id, name: c.title, question: c.title, group: CUSTOM, node: c.node, start: { kind: "custom", spec: c } }));
+}
+
+/** Where a chart's kept changes live in the model (UI-LAB-006): "<tab>|<chart>". */
+export const keptKey = (id: TopicId, chart: string) => `${id}|${chart}`;
+
+/**
+ * A chart's own spec for Add to charts (UI-LAB-006): the chart as changed, under a fresh id and the name given (else
+ * the chart's name), without the page's version filter or comparison, so it draws whatever the list shows.
+ */
+export function customChart(spec: ChartSpec, chart: SpecChart, stamp: string, name: string): ChartSpec {
+  const { baseline: _b, compare: _c, view: _v, note: _n, ...rest } = spec;
+  const { Version: _version, ...filters } = rest.filters;
+  return { ...rest, id: `custom:${stamp}`, title: name.trim() || (isOwnTitle(spec, chart) ? spec.title : chart.name), filters: chart.allVersions ? rest.filters : filters };
+}
+
+/** A view's name in the Views list (UI-LAB-005): its own name, else its title. */
+export const viewName = (entry: StoryEntry): string => entry.view?.trim() || entry.title;

@@ -39,7 +39,7 @@ describe("six screens on the top bar", () => {
     expect(SCREENS.map((g) => g.name)).toEqual(["Overview", "Inputs", "Options", "Results", "What-if", "Pack"]);
     const shown = (id: ScreenId) => SCREENS.find((g) => g.id === id)!.items.map((i) => (i.kind === "topic" ? topic(i.id).name : i.kind === "page" ? i.label : "downloads"));
     expect(shown("inputs")).toEqual(["Traffic", "Opex", "Capex", "Projects", "Asset base", "Opex allocation", "Capex allocation", "Input data", "Escalators", "Revaluation", "Depreciation", "Disposals", "Useful lives", "Remaining lives"]);
-    expect(shown("options")).toEqual(["Pricings and versions", "Settings", "WACC", "Pricing periods"]);
+    expect(shown("options")).toEqual(["Pricings and versions", "Edit pricing periods", "Settings", "WACC", "Pricing periods"]);
     expect(shown("results")).toEqual(["Revenue", "Prices", "Any years", "Money carried", "Other airports", "How it works", "Wash-ups"]);
     expect(shown("pack")).toEqual(["Key charts", "downloads"]);
     expect(packDownloads().map((d) => d.label)).toEqual(["Export results to Excel…", "Share with an airline…", "Published prices file…", "Reviewer file (read-only)…"]);
