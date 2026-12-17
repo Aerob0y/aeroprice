@@ -114,7 +114,8 @@ describe("Prices on the chart page", () => {
     }
     // Tables show the chosen version's rows in the middle and the compared-with version's under Forecast.
     const html = renderPage("prices", 1, results, { version: "Board", baseline: "Base" });
-    expect(html).toContain('aria-current="true">Each charge</button>');
+    // Prices opens on By category, the price each category of passenger pays (UI-LAB-007).
+    expect(html).toContain('aria-current="true">By category</button>');
     expect(html).toContain('<h4 class="lab-group-name">Tables and checks</h4>');
     expect(chartForStep("prices", 3, page)).toBe("preset:priceBuildUp");
     const src = readFileSync("src/app/components/ChartPage.tsx", "utf8");
