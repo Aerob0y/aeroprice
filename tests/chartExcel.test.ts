@@ -4,7 +4,8 @@ import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
 import type { ChartData } from "../src/contracts/chart.js";
 import { chartOption, withDownload } from "../src/app/components/Chart.js";
-import { CHART_SHEET_ROWS, chartExcelFileName, chartSheet, chartWorkbookPlan, writeChartWorkbook } from "../src/graphing/chartExcel.js";
+import { CHART_SHEET_ROWS, chartExcelFileName, chartSheet, chartWorkbookPlan, tableSheet, writeChartWorkbook } from "../src/graphing/chartExcel.js";
+import { packTable } from "../src/graphing/pack.js";
 
 const data: ChartData = {
   categories: ["FY2027", "FY2028", "FY2029"],
@@ -53,7 +54,25 @@ describe("a chart's data as Excel", () => {
     expect(chartExcelFileName("Southlake: Key charts data")).toBe("Southlake Key charts data.xlsx");
     const keys = readFileSync("src/app/components/KeyCharts.tsx", "utf8");
     expect(keys).toContain("chartWorkbookPlan(sheets, { name: `${name}: Key charts`");
-    expect(keys).toContain("Left out of the workbook (tables and checks, not charts)");
+    expect(keys).toContain("Left out of the workbook (no chart or table to take)");
+  });
+
+  it("gives a kept table a sheet of its own, plain numbers as numbers (covers GRA-XLSX-008)", async () => {
+    const table = packTable(["Project", "Opens", "Cost", "Share"], [["Terminal", "FY2028", "1,250.5", "62%"], ["Apron", "FY2027", "-8", ""]]);
+    const sheet = tableSheet(table, { title: "Project register", subtitle: "", source: "Source: aeroprice" });
+    expect(sheet.header).toEqual(["Project", "Opens", "Cost", "Share"]);
+    expect(sheet.rows).toEqual([["Terminal", "FY2028", 1250.5, "62%"], ["Apron", "FY2027", -8, null]]);
+    const plan = chartWorkbookPlan([chartSheet(data, opts), sheet], { name: "Southlake: Key charts", exportedAt: "2026-12-17 09:00" });
+    expect(plan.sheets.map((s) => s.name)).toEqual(["1 Capex by group", "2 Project register"]);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load((await writeChartWorkbook(plan)).buffer as ArrayBuffer);
+    const ws = wb.getWorksheet("2 Project register")!;
+    expect(ws.getCell(1, 1).value).toBe("Project register");
+    expect(ws.getCell(CHART_SHEET_ROWS.header, 3).value).toBe("Cost");
+    expect(ws.getCell(CHART_SHEET_ROWS.firstData, 3).value).toBe(1250.5);
+    expect(ws.getCell(CHART_SHEET_ROWS.firstData, 4).value).toBe("62%");
+    const keys = readFileSync("src/app/components/KeyCharts.tsx", "utf8");
+    expect(keys).toContain("tableSheet(whole,");
   });
 
   it("offers Download data (Excel) beside Download image on every chart (covers GRA-XLSX-007)", () => {

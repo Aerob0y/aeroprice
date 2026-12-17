@@ -1,11 +1,11 @@
 /**
  * The Key charts pack as a PowerPoint file (GRA-PACK-002): one 16:9 slide per pack slide, in order. A chart slide has
  * its takeaway title and subtitle as editable text boxes, the chart as a picture in the full-width chart box
- * (12.5 x 5.2 in, its shape kept), and the section and source in the footer; a section slide is a divider with the
- * section's name. House style: Inter Tight titles in off-black, Inter body text in grey, white slides. Pure: the
+ * (12.5 x 5.2 in, its shape kept), and the section and source in the footer; a table slide has a real, editable
+ * PowerPoint table in the same box (GRA-PACK-004); a section slide is a divider with the section's name. House style: Inter Tight titles in off-black, Inter body text in grey, white slides. Pure: the
  * pictures come in as PNG bytes, the file goes out as bytes.
  */
-import { fitBox, PACK_CHART_BOX, type PackSlide } from "./pack.js";
+import { fitBox, PACK_CHART_BOX, tableColumnShares, tableFontSize, type PackSlide, type PackTable } from "./pack.js";
 import { zip } from "./zip.js";
 
 export interface PackPicture {
@@ -41,6 +41,29 @@ function textBox(id: number, name: string, box: { x: number; y: number; w: numbe
     + `<a:p><a:r><a:rPr lang="en-NZ" sz="${o.size * 100}"${o.bold ? ' b="1"' : ""} dirty="0"><a:solidFill><a:srgbClr val="${o.color}"/></a:solidFill><a:latin typeface="${o.font}"/></a:rPr><a:t>${esc(text)}</a:t></a:r></a:p></p:txBody></p:sp>`;
 }
 
+const RULE = "D9D9D6";
+const TABLE_ROW_IN = 0.33;
+
+/**
+ * A real PowerPoint table (GRA-PACK-004): editable cells in the house fonts, the header in bold over an accent rule,
+ * a thin rule under each row, numbers set right, no fill.
+ */
+function tableXml(id: number, table: PackTable): string {
+  const size = tableFontSize(table.header.length) * 100;
+  const widths = tableColumnShares(table).map((sh) => emu(PACK_CHART_BOX.width * sh));
+  const rowH = emu(TABLE_ROW_IN);
+  const cell = (text: string, col: number, header: boolean) =>
+    `<a:tc><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:pPr algn="${table.numeric[col] ? "r" : "l"}"/><a:r><a:rPr lang="en-NZ" sz="${size}"${header ? ' b="1"' : ""} dirty="0"><a:solidFill><a:srgbClr val="${TITLE}"/></a:solidFill><a:latin typeface="${header ? "Inter Tight" : "Inter"}"/></a:rPr><a:t>${esc(text)}</a:t></a:r></a:p></a:txBody>`
+    + `<a:tcPr marL="45720" marR="45720" marT="27432" marB="27432" anchor="ctr"><a:lnL w="0"><a:noFill/></a:lnL><a:lnR w="0"><a:noFill/></a:lnR><a:lnT w="0"><a:noFill/></a:lnT>`
+    + `<a:lnB w="${header ? 19050 : 6350}"><a:solidFill><a:srgbClr val="${header ? ACCENT : RULE}"/></a:solidFill></a:lnB><a:noFill/></a:tcPr></a:tc>`;
+  const row = (cells: string[], header: boolean) => `<a:tr h="${rowH}">${cells.map((c, i) => cell(c, i, header)).join("")}</a:tr>`;
+  const height = rowH * (table.rows.length + 1);
+  return `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${id}" name="Table"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>`
+    + `<p:xfrm><a:off x="${emu(PACK_CHART_BOX.x)}" y="${emu(PACK_CHART_BOX.y)}"/><a:ext cx="${widths.reduce((a, b) => a + b, 0)}" cy="${height}"/></p:xfrm>`
+    + `<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr firstRow="1"/><a:tblGrid>${widths.map((w) => `<a:gridCol w="${w}"/>`).join("")}</a:tblGrid>`
+    + `${row(table.header, true)}${table.rows.map((r) => row(r, false)).join("")}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>`;
+}
+
 function slideXml(s: PackSlide, picture: PackPicture | undefined, source: string): string {
   const shapes: string[] = [];
   if (s.kind === "section") {
@@ -49,7 +72,9 @@ function slideXml(s: PackSlide, picture: PackPicture | undefined, source: string
     if (s.subtitle) shapes.push(textBox(4, "Subtitle", { x: 0.417, y: 4.45, w: 12.5, h: 0.8 }, s.subtitle, { size: 16, color: MUTED, font: "Inter" }));
   } else {
     shapes.push(textBox(2, "Title", { x: 0.417, y: 0.4, w: 12.5, h: 0.75 }, s.title, { size: 26, bold: true, color: TITLE, font: "Inter Tight", anchor: "b" }));
-    if (s.subtitle) shapes.push(textBox(3, "Subtitle", { x: 0.417, y: 1.15, w: 12.5, h: 0.35 }, s.subtitle, { size: 14, color: MUTED, font: "Inter" }));
+    const under = [s.subtitle, s.part ? `Table ${s.part}` : ""].filter(Boolean).join("  ·  ");
+    if (under) shapes.push(textBox(3, "Subtitle", { x: 0.417, y: 1.15, w: 12.5, h: 0.35 }, under, { size: 14, color: MUTED, font: "Inter" }));
+    if (s.kind === "table" && s.table) shapes.push(tableXml(4, s.table));
     if (picture) {
       const f = fitBox(PACK_CHART_BOX, picture.width, picture.height);
       shapes.push(`<p:pic><p:nvPicPr><p:cNvPr id="4" name="Chart" descr="${esc(s.subtitle || s.title)}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>`

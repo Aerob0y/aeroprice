@@ -1,12 +1,45 @@
 /**
  * The Key charts pack (GRA-PACK-001): the slides of one PowerPoint or PDF file, in Key charts page order. A section
  * heading becomes a divider slide; every chart or view drawn as a chart becomes one slide whose takeaway title is its
- * note, or its name when it has none. Pure, so the running order can be tested without a browser.
+ * note, or its name when it has none; a view shown as a table becomes a table slide, continued on further slides when
+ * it is long (GRA-PACK-004). Pure, so the running order can be tested without a browser.
  */
 import { isSection, type KeyChart } from "../contracts/chart.js";
 
+/** A table as shown on screen: its header and rows as text, and which columns hold numbers (set right). */
+export interface PackTable {
+  header: string[];
+  rows: string[][];
+  numeric: boolean[];
+}
+
+/** Body rows a table slide holds under its header; a longer table continues on the next slide. */
+export const PACK_TABLE_ROWS = 14;
+
+const NUMBER_CELL = /^[-+(]?[$]?\d[\d,]*(\.\d+)?\s?(%|pp|m|k|bn)?\)?$/i;
+
+/** A cell that reads as a number: digits with an optional sign, brackets, dollar sign, commas, decimals or a unit. */
+export function isNumberCell(text: string): boolean {
+  return NUMBER_CELL.test(text.trim());
+}
+
+/**
+ * A table for the pack from the text on screen. Every row is made as wide as the widest; a column is numeric when it
+ * has a number and every filled cell under the header is a number or a dash.
+ */
+export function packTable(header: readonly string[], rows: readonly (readonly string[])[]): PackTable {
+  const width = Math.max(header.length, ...rows.map((r) => r.length));
+  const pad = (r: readonly string[]) => Array.from({ length: width }, (_, i) => (r[i] ?? "").replace(/\s+/g, " ").trim());
+  const body = rows.map(pad);
+  const numeric = Array.from({ length: width }, (_, i) => {
+    const filled = body.map((r) => r[i]!).filter((c) => c !== "" && !/^[-–—]$/.test(c));
+    return filled.length > 0 && filled.every(isNumberCell);
+  });
+  return { header: pad(header), rows: body, numeric };
+}
+
 export interface PackSlide {
-  kind: "section" | "chart";
+  kind: "section" | "chart" | "table";
   /** The entry it comes from. */
   id: string;
   /** The slide's title: the section's name, or the chart's note (its takeaway), else its name. */
@@ -15,13 +48,23 @@ export interface PackSlide {
   subtitle: string;
   /** The section the slide is in, shown small in the footer; empty before any heading. */
   section: string;
+  /** A table slide's rows: the whole header and this slide's share of the body. */
+  table?: PackTable;
+  /** On a table that runs over several slides: this slide's place, as "2 of 3". */
+  part?: string;
 }
 
 /**
  * The pack's slides from Key charts in page order. `drawn` says whether an entry has a chart picture to put on its
- * slide; entries without one (tables, checks) are left out and listed by name.
+ * slide; `tableOf` gives the table an entry shows instead, cut into slides of `PACK_TABLE_ROWS` rows. Entries with
+ * neither are left out and listed by name.
  */
-export function packSlides(charts: readonly KeyChart[], drawn: (id: string) => boolean, nameOf: (c: KeyChart) => string = (c) => c.title): { slides: PackSlide[]; leftOut: string[] } {
+export function packSlides(
+  charts: readonly KeyChart[],
+  drawn: (id: string) => boolean,
+  nameOf: (c: KeyChart) => string = (c) => c.title,
+  tableOf: (id: string) => PackTable | undefined = () => undefined,
+): { slides: PackSlide[]; leftOut: string[] } {
   const slides: PackSlide[] = [];
   const leftOut: string[] = [];
   let section = "";
@@ -32,15 +75,25 @@ export function packSlides(charts: readonly KeyChart[], drawn: (id: string) => b
       continue;
     }
     const name = nameOf(c);
-    if (!drawn(c.id)) {
+    const note = c.note?.trim();
+    const head = { id: c.id, title: note || name, subtitle: note ? name : "", section };
+    if (drawn(c.id)) {
+      slides.push({ kind: "chart", ...head });
+      continue;
+    }
+    const table = tableOf(c.id);
+    if (!table || !table.rows.length) {
       leftOut.push(name);
       continue;
     }
-    const note = c.note?.trim();
-    slides.push({ kind: "chart", id: c.id, title: note || name, subtitle: note ? name : "", section });
+    const parts = Math.ceil(table.rows.length / PACK_TABLE_ROWS);
+    for (let p = 0; p < parts; p++) {
+      const rows = table.rows.slice(p * PACK_TABLE_ROWS, (p + 1) * PACK_TABLE_ROWS);
+      slides.push({ kind: "table", ...head, table: { ...table, rows }, ...(parts > 1 ? { part: `${p + 1} of ${parts}` } : {}) });
+    }
   }
-  // A divider with no chart after it before the next divider or the end is dropped.
-  const kept = slides.filter((s, i) => s.kind === "chart" || slides[i + 1]?.kind === "chart");
+  // A divider with no chart or table after it before the next divider or the end is dropped.
+  const kept = slides.filter((s, i) => s.kind !== "section" || (slides[i + 1] && slides[i + 1]!.kind !== "section"));
   return { slides: kept, leftOut };
 }
 
@@ -61,4 +114,16 @@ export function fitBox(box: { x: number; y: number; width: number; height: numbe
   const width = w * scale;
   const height = h * scale;
   return { x: box.x + (box.width - width) / 2, y: box.y + (box.height - height) / 2, width, height };
+}
+
+/** A table's column widths as shares of the box, from the longest text in each column (between 4 and 28 characters). */
+export function tableColumnShares(table: PackTable): number[] {
+  const lens = table.header.map((h, i) => Math.min(28, Math.max(4, h.length, ...table.rows.map((r) => (r[i] ?? "").length))));
+  const total = lens.reduce((a, b) => a + b, 0);
+  return lens.map((l) => l / total);
+}
+
+/** The text size for a table of this many columns, in points: smaller as the table gets wider. */
+export function tableFontSize(columns: number): number {
+  return columns <= 6 ? 12 : columns <= 9 ? 11 : columns <= 12 ? 10 : columns <= 16 ? 9 : 8;
 }

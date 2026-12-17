@@ -12,8 +12,8 @@ import { FONTS, INK } from "../theme.js";
 import { pngDataUrlWithDensity, SLIDE_PPI } from "./imageExport.js";
 import { saveFile } from "./DownloadImage.js";
 import { savedViewHeading } from "./Story.js";
-import { packFileName, packSlides } from "../../graphing/pack.js";
-import { chartExcelFileName, chartSheet, chartWorkbookPlan, writeChartWorkbook } from "../../graphing/chartExcel.js";
+import { packFileName, packSlides, packTable, type PackTable } from "../../graphing/pack.js";
+import { chartExcelFileName, chartSheet, chartWorkbookPlan, tableSheet, writeChartWorkbook } from "../../graphing/chartExcel.js";
 import { chartSources } from "./Chart.js";
 import { buildPptx, type PackPicture } from "../../graphing/pptx.js";
 import { buildPdf, type PdfPicture } from "../../graphing/pdf.js";
@@ -135,21 +135,26 @@ export function KeyChartsPage(props: KeyChartsProps) {
         const host = root.querySelector<HTMLElement>(`[data-key-item="${CSS.escape(id)}"] [_echarts_instance_]`);
         return host ? (chartSources.get(host)?.current ?? undefined) : undefined;
       };
-      const { slides, leftOut } = packSlides(charts, (id) => !!sourceOf(id), (c) => (isSavedView(c) ? savedViewHeading(c) : c.title));
+      // The workbook takes each table whole on one sheet, so only a table's first slide makes a sheet.
+      const { slides, leftOut } = packSlides(charts, (id) => !!sourceOf(id), (c) => (isSavedView(c) ? savedViewHeading(c) : c.title), (id) => tableOf(root, id));
       const source = `Source: ${props.sourceNote ?? "aeroprice"}`;
       const sheets = slides.flatMap((sl) => {
+        if (sl.kind === "table") {
+          const whole = sl.part && !sl.part.startsWith("1 of") ? undefined : tableOf(root, sl.id);
+          return whole ? [tableSheet(whole, { title: sl.subtitle || sl.title, subtitle: "", source })] : [];
+        }
         const src = sl.kind === "chart" ? sourceOf(sl.id) : undefined;
         if (!src) return [];
         const o = src.option() as { title?: { text?: string; subtext?: string } };
         return [chartSheet(src.data(), { title: o.title?.text || sl.title, subtitle: o.title?.subtext ?? "", source })];
       });
-      if (!sheets.length) throw new Error("No chart on this page has numbers to export yet: tables and checks are left out.");
+      if (!sheets.length) throw new Error("Nothing on this page has numbers to export yet.");
       const name = props.modelName ?? "aeroprice";
       const bytes = await writeChartWorkbook(chartWorkbookPlan(sheets, { name: `${name}: Key charts`, exportedAt: new Date().toISOString().slice(0, 16).replace("T", " ") }));
       const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
       saveFile(chartExcelFileName(`${name} Key charts data`), url);
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
-      if (leftOut.length) setPackNote(`Left out of the workbook (tables and checks, not charts): ${leftOut.join(", ")}.`);
+      if (leftOut.length) setPackNote(`Left out of the workbook (no chart or table to take): ${leftOut.join(", ")}.`);
     } catch (e) {
       setPackNote(e instanceof Error ? e.message : String(e));
     }
@@ -164,8 +169,8 @@ export function KeyChartsPage(props: KeyChartsProps) {
         const host = root.querySelector<HTMLElement>(`[data-key-item="${CSS.escape(id)}"] [_echarts_instance_]`);
         return host ? echarts.getInstanceByDom(host) : undefined;
       };
-      const { slides, leftOut } = packSlides(charts, (id) => !!chartOf(id), (c) => (isSavedView(c) ? savedViewHeading(c) : c.title));
-      if (!slides.some((sl) => sl.kind === "chart")) throw new Error("No chart on this page can be put in a pack yet: tables and checks are left out.");
+      const { slides, leftOut } = packSlides(charts, (id) => !!chartOf(id), (c) => (isSavedView(c) ? savedViewHeading(c) : c.title), (id) => tableOf(root, id));
+      if (!slides.some((sl) => sl.kind !== "section")) throw new Error("Nothing on this page can be put in a pack yet.");
       const name = props.modelName ?? "aeroprice";
       const source = props.sourceNote ? `Source: ${props.sourceNote}` : "Source: aeroprice";
       let bytes: Uint8Array;
@@ -187,7 +192,7 @@ export function KeyChartsPage(props: KeyChartsProps) {
       const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: format === "pptx" ? "application/vnd.openxmlformats-officedocument.presentationml.presentation" : "application/pdf" }));
       saveFile(packFileName(name, format), url);
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
-      if (leftOut.length) setPackNote(`Left out of the pack (tables and checks, not charts): ${leftOut.join(", ")}.`);
+      if (leftOut.length) setPackNote(`Left out of the pack (no chart or table to take): ${leftOut.join(", ")}.`);
     } catch (e) {
       setPackNote(e instanceof Error ? e.message : String(e));
     }
@@ -321,6 +326,28 @@ async function slideImage(group: KeyGroup, index: number, el: HTMLElement): Prom
     }
   }
   return pngDataUrlWithDensity(canvas.toDataURL("image/png"), SLIDE_PPI * ratio);
+}
+
+/** A cell's text as shown: what is typed in its box when it holds one, else its text. */
+function cellText(cell: Element): string {
+  const input = cell.querySelector<HTMLInputElement | HTMLSelectElement>("input, select");
+  if (input) return input instanceof HTMLSelectElement ? (input.selectedOptions[0]?.textContent ?? "") : input.value;
+  return cell.textContent ?? "";
+}
+
+/**
+ * The table a Key charts entry shows, read as drawn (GRA-PACK-004): the last header row as the header (the first row
+ * when the table has no header), and every other row that has cells as the body.
+ */
+function tableOf(root: HTMLElement, id: string): PackTable | undefined {
+  const el = root.querySelector<HTMLTableElement>(`[data-key-item="${CSS.escape(id)}"] table`);
+  if (!el) return undefined;
+  const cells = (tr: HTMLTableRowElement) => [...tr.cells].flatMap((c) => [cellText(c), ...Array.from({ length: c.colSpan - 1 }, () => "")]);
+  const rows = [...el.rows].filter((r) => r.cells.length);
+  const head = el.tHead?.rows.length ? el.tHead.rows[el.tHead.rows.length - 1]! : rows[0];
+  if (!head) return undefined;
+  const body = rows.filter((r) => r !== head && r.parentElement !== el.tHead);
+  return body.length ? packTable(cells(head), body.map(cells)) : undefined;
 }
 
 /** The bytes of a data URL. */
