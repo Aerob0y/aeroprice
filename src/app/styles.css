@@ -495,19 +495,64 @@ button.reason-chip { cursor: pointer; }
 .made-of-name { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 6px 0; }
 .made-of-name input { flex: 1 1 120px; min-width: 0; }
 .made-of .hint { margin: 4px 0; }
-.option-tools { font-size: 12px; margin-top: 2px; white-space: nowrap; }
+.option-tools { font-size: 12px; margin-top: 3px; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; font-weight: 400; }
 .badge[class*="status-"] { padding: 1px 7px; border-radius: 10px; }
 .badge.status-base { background: var(--tab-on); color: var(--ink); }
 .badge.status-option { background: var(--soft); color: var(--ink-2); }
 .badge.status-set { background: var(--tan); color: var(--warn); }
-.versions-page .pricings-grid td, .versions-page .pricings-grid th { text-align: left; white-space: nowrap; }
-.versions-page .pricings-grid tr.base th, .versions-page .pricings-grid tr.base td { font-weight: 600; }
-.versions-page .pricings-grid td.differs { background: #FFF3D6; }
-.versions-page .input-versions { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
-.versions-page .input-version-card { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; background: var(--card); }
-.versions-page .input-version-card h4 { margin: 0 0 6px; }
-.versions-page .input-version-card ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 13px; }
-.versions-page .used-by { color: var(--accent); }
+/* Pricings and versions (UI-PRICING-003): pricings as columns, values read down; grey = the base case's, marked = differs. */
+.versions-page .pricings-grid { border-collapse: separate; border-spacing: 0; table-layout: fixed; width: 100%; font-size: 13px; }
+.versions-page .pricings-grid th, .versions-page .pricings-grid td { text-align: left; vertical-align: top; padding: 6px 7px; border-bottom: 1px solid var(--soft); line-height: 1.3; overflow-wrap: anywhere; }
+.versions-page .pricings-grid tbody th, .versions-page .pricings-grid thead td:first-child { width: 8.5rem; position: sticky; left: 0; z-index: 1; background: var(--tan); font-weight: 600; }
+.versions-page .pricings-grid .row-hint { display: block; font-weight: 400; font-size: 11.5px; color: var(--quiet); }
+.versions-page .pricings-grid .row-link { display: block; font-size: 11.5px; font-weight: 400; }
+.versions-page .grid-groups td { border: none; padding: 0 2px; font-size: 11px; text-align: center; color: #fff; border-radius: 4px 4px 0 0; }
+.versions-page .grid-groups td:first-child { background: transparent; }
+.versions-page .grid-groups .group-base { background: var(--accent); }
+.versions-page .grid-groups .group-option { background: #93AAA7; }
+.versions-page .grid-groups .group-set { background: #8B6BBD; }
+.versions-page .grid-heads th { vertical-align: bottom; font-weight: 600; }
+.versions-page .grid-heads th.head-base { background: var(--tab-on); }
+.versions-page .grid-heads .status { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: .03em; color: var(--quiet); }
+.versions-page .grid-heads .head-base .status { color: var(--accent); }
+.versions-page .grid-heads .head-set .status { color: #6E4FA0; }
+.versions-page .grid-heads .pricing-name { display: block; text-align: left; font-weight: 600; }
+.versions-page .show-as { display: inline-block; margin-top: 4px; font: inherit; font-size: 11px; font-weight: 500; border-radius: 10px; padding: 1px 8px; border: 1px solid var(--accent-tint); cursor: default; }
+.versions-page button.show-as { cursor: pointer; }
+.versions-page .show-as.show-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.versions-page .show-as.show-secondary { background: var(--card); color: var(--quiet); }
+.versions-page .grid-section td { font-weight: 700; padding-top: 14px; color: var(--accent); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; border-bottom: 2px solid var(--accent); position: static; background: var(--card); }
+.versions-page .grid-section .row-hint { display: inline; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.versions-page .pricings-grid td.is-base { background: #EEF7F3; }
+.versions-page .pricings-grid td.same, .versions-page .pricings-grid td.same .cell-pick { color: #9AA2A1; }
+.versions-page .pricings-grid td.differs { background: #FDF0C8; font-weight: 600; }
+.versions-page .cell-pick { position: relative; display: block; border-radius: 4px; margin: -2px -3px; padding: 2px 3px; }
+.versions-page .cell-pick select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font: inherit; }
+.versions-page .cell-pick .caret { color: var(--quiet); font-size: 10px; margin-left: 4px; }
+.versions-page td.same .cell-pick .caret { visibility: hidden; }
+.versions-page .cell-pick:hover, .versions-page .cell-pick:focus-within { outline: 1px solid var(--edge); background: var(--card); color: var(--ink); }
+.versions-page .cell-pick:hover .caret, .versions-page .cell-pick:focus-within .caret { visibility: visible; }
+.versions-page td.check { font-size: 12px; }
+.versions-page td.check button { display: block; margin: 4px 0 0; font-size: 12px; }
+.versions-page td.check .none, .versions-page td.plain .none { color: #C3C8C7; }
+.versions-page .repro.ok span { color: var(--good); }
+.versions-page .repro.moved span, .versions-page .repro.none span { color: var(--warn); }
+.versions-page .wacc-cell { display: block; }
+.versions-page .wacc-cell .hint { display: block; font-size: 11.5px; }
+.period-bands { display: flex; gap: 1px; margin: 3px 0 1px; height: 16px; border-radius: 3px; overflow: hidden; font-size: 9.5px; color: #fff; }
+.period-bands .band { flex-basis: 0; padding: 1px 3px; white-space: nowrap; overflow: hidden; text-overflow: clip; }
+.period-bands .band-0 { background: #5A9C93; } .period-bands .band-1 { background: #2F6F8F; } .period-bands .band-2 { background: #7C6BB0; } .period-bands .band-3 { background: #B07A3A; }
+td.same .period-bands { opacity: .45; }
+/* Versions of each input: one row per input, a chip per version with how many pricings use it. */
+.versions-page .input-versions { border-collapse: collapse; width: 100%; font-size: 13px; }
+.versions-page .input-versions th { text-align: left; width: 14rem; padding: 8px; background: var(--tan); font-weight: 600; border-bottom: 1px solid var(--soft); vertical-align: top; }
+.versions-page .input-versions td { padding: 6px 8px; border-bottom: 1px solid var(--soft); }
+.version-chip { display: inline-block; border: 1px solid var(--accent-tint); background: #F1F8F5; border-radius: 14px; padding: 3px 10px; margin: 2px 6px 2px 0; }
+.version-chip b { font-weight: 500; color: var(--accent); margin-left: 6px; font-size: 11.5px; }
+.version-chip.under { background: var(--card); border-style: dotted; }
+.version-chip.under b { color: var(--quiet); }
+.version-chip.unused { background: #F4F4F2; border: 1px dashed var(--edge); color: var(--quiet); }
+.version-chip.unused b { color: var(--warn); }
 
 /* How it works (UI-FLOW-005 to 008): the airport drawing beside the model as spreadsheet rows. */
 /* How it works uses the full width of the screen (UI-FLOW-007). */
@@ -640,9 +685,9 @@ main.how-main { max-width: none; }
 .what-if .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: middle; }
 .what-if tr.group-start td { border-top: 2px solid var(--soft); }
 @media (max-width: 700px) { .what-if-questions { grid-template-columns: 1fr; } }
-/* Options table: a pricing's periods plan, with how long each period runs (UI-OPT-001). */
-.periods-cell { display: flex; flex-direction: column; gap: 2px; min-width: 12rem; }
-.periods-cell .hint { font-size: 12px; }
+/* Pricings grid: a pricing's periods plan, its bands and how long each period runs (UI-OPT-001). */
+.periods-cell { display: flex; flex-direction: column; gap: 2px; }
+.periods-cell .hint { font-size: 11.5px; }
 /* Edit pricing periods: one card per named plan, its strip of years always open (UI-OPT-002). */
 .period-plans .plan-top { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 .plan-card { border: 1px solid var(--soft); border-radius: 8px; padding: 10px 12px; margin: 12px 0; }
@@ -657,12 +702,6 @@ main.how-main { max-width: none; }
 .plan-text input { font: inherit; padding: 3px 6px; max-width: 100%; }
 .plan-used .badge { background: var(--accent-tint); color: var(--accent); padding: 1px 7px; border-radius: 10px; }
 .plan-actions { display: flex; gap: 12px; margin-top: 6px; }
-
-/* Past pricings under the Options table (UI-PAST-001). */
-.past-pricings ul { list-style: none; padding: 0; }
-.past-pricings li { margin: 0.4rem 0; }
-.past-pricings .repro.ok span { color: var(--teal, #1f7a6d); }
-.past-pricings .repro.moved span { color: var(--ochre, #9a6a00); }
 
 /* Prices actually charged (UI-PAST-003). */
 .charged-grid input { width: 5.5rem; text-align: right; font: inherit; }

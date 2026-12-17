@@ -52,7 +52,7 @@ import { modelYears } from "./periodFlags.js";
 import { addPlanEdits, deletePlanEdits, planLines, renamePlanEdits, setPlanEdits, startPlansEdits } from "./periodPlans.js";
 import { PeriodPlansPage } from "./components/PeriodPlans.js";
 import { recordSet, reproduceCheck } from "./reproduce.js";
-import { copyEdits, madeOf, makeBaseEdits, newOptionEdits, PAGE_INPUT, pathEdits, planEdits, pricingsOf, renameEdits, startPricingsSource, swapEdits, waccText } from "./pricings.js";
+import { compareEdits, copyEdits, madeOf, makeBaseEdits, newOptionEdits, PAGE_INPUT, pathEdits, planEdits, pricingsOf, renameEdits, showEdits, startPricingsSource, swapEdits, waccText } from "./pricings.js";
 import { differingPicks } from "./versionList.js";
 import { MadeOf, VersionsPage } from "./components/Pricings.js";
 import { ChargedPrices } from "./components/ChargedPrices.js";
@@ -221,7 +221,8 @@ export function App() {
   const { pick, bar, setPick, label: versionLabel, scoped, list: versionList } = useVersionBar(results, model.datasets.versions, state.name, inputScope);
   // What the chosen pricing is made of, under the picker on the chart pages (UI-PRICING-002).
   const shownPricing = pricingList?.find((p) => p.name === pick.version) ?? null;
-  // A change on the Options table (UI-OPT-001): applied as one undo step; a new option is said and shown.
+  // A change on the Pricings and versions page (UI-OPT-001): applied as one undo step to that pricing in place; only a
+  // new option or a copy (which the reader asked for) is said and shown.
   const optionChange = (make: () => { edits: Edit[]; show: string }, from: string | null) => {
     try {
       const { edits, show } = make();
@@ -229,7 +230,7 @@ export function App() {
       if (err) setError(err);
       else if (show !== from) {
         setPick({ version: show, baseline: from ?? pick.version });
-        setNotice(`Made a new option, "${show}"${from ? ` from ${from}` : ""}. Rename it under the picker.`);
+        setNotice(`Made a new option, "${show}"${from ? ` from ${from}` : ""}. Rename it at the top of its column.`);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -479,6 +480,8 @@ export function App() {
             openPlans={() => open("periods")}
             onNewOption={() => optionChange(() => newOptionEdits(state), null)}
             onPath={(p, target) => optionChange(() => pathEdits(state, p, target), p)}
+            onShowAs={(p, show) => optionChange(() => showEdits(state, p, show), p)}
+            onCompare={(p, other) => optionChange(() => compareEdits(state, p, other), p)}
             periodsOf={(p) => ({ text: String(model.scenarios?.[p]?.pricing.pricingPeriods ?? model.settings.pricingPeriods ?? ""), own: state.scenarios[p]?.pricing.pricingPeriods !== undefined })}
             waccOf={(p) => waccText(results["input:parameters"], p)}
             paramsOf={(p) => { const row = pricingList?.find((x) => x.name === p); return (row && inputVersionOf(row, "parameters")) ?? p; }}
