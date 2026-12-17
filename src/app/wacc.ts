@@ -72,6 +72,24 @@ function childrenOf(state: AppState): Map<string, string[]> {
 
 /** The edits that write the WACC into `version` for the financial years `fys` (in order, the period's first first). */
 export function waccEdits(state: AppState, version: string, fys: readonly number[], inputs: WaccInputs, result: WaccResult, basis: WaccBasis, yearEndMonth: number): Edit[] {
+  const { every, first } = waccRows(inputs, result, basis);
+  return parameterEdits(state, version, fys, every, first, yearEndMonth);
+}
+
+/**
+ * A WACC typed for a pricing on the Options page (UI-OPT-004): the edits that set `WACC` to `rate` (a decimal) in
+ * `version` for each financial year from `fromFY` to `lastFY`, as the calculator writes it (rows dated in those years
+ * changed in place, versions below that set their own undated WACC keeping it).
+ */
+export function waccFromEdits(state: AppState, version: string, rate: string, fromFY: number, lastFY: number, yearEndMonth: number): Edit[] {
+  if (!/^-?\d+(\.\d+)?$/.test(rate.trim())) throw new Error(`"${rate}" is not a rate`);
+  if (fromFY > lastFY) throw new Error(`FY${fromFY} is after the model's last year`);
+  const fys = Array.from({ length: lastFY - fromFY + 1 }, (_, i) => fromFY + i);
+  return parameterEdits(state, version, fys, [["WACC", rate.trim(), "rate"]], [], yearEndMonth);
+}
+
+/** Write rows `every` in each of `fys`, and `first` in the first of them, into `version` of the parameters source. */
+function parameterEdits(state: AppState, version: string, fys: readonly number[], every: readonly [string, string, string][], first: readonly [string, string, string][], yearEndMonth: number): Edit[] {
   const src = state.sources[PARAMETERS_SOURCE];
   if (!src) throw new Error("There is no parameters dataset to put the WACC in");
   if (!fys.length) throw new Error("Pick a pricing period for the WACC");
@@ -81,7 +99,6 @@ export function waccEdits(state: AppState, version: string, fys: readonly number
   const [v, d, p, val, u] = [col(versionColumnName(src.marking) ?? "Version"), col(dateName), col("Parameter"), col("Value"), col("Unit")];
   if (v < 0 || d < 0 || p < 0 || val < 0) throw new Error("The parameters dataset needs Version, a date, Parameter and Value columns");
   const fyOf = (cell: string) => (/^\d{4}-\d{2}-\d{2}/.test(cell.trim()) ? financialYearOf(cell.trim().slice(0, 10), yearEndMonth) : null);
-  const { every, first } = waccRows(inputs, result, basis);
   const edits: Edit[] = [];
   const added: string[][] = [];
   const write = (fy: number, [name, value, unit]: [string, string, string], who = version) => {

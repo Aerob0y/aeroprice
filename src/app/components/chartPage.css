@@ -20,7 +20,6 @@ main.lab-main { max-width: none; margin: 0; padding: 0; }
 .lab-section.lab-key { --lab-bg: #F6F0E6; --lab-edge: #E6DAC4; }
 .lab-section.lab-list { --lab-bg: #E4F0EF; --lab-edge: #C4DEDB; }
 .lab-section.lab-main { --lab-bg: #FBF1D9; --lab-edge: #EBD9A8; }
-.lab-section.lab-all { --lab-bg: #F4F2EE; --lab-edge: #DEDAD2; }
 .lab-section.lab-change { --lab-bg: #F3ECF4; --lab-edge: #DCCEE0; }
 .lab-section select, .lab-section .segmented button { background: var(--card); }
 .lab-section .segmented button.on { background: var(--accent-tint); }
@@ -137,3 +136,12 @@ main.lab-main { max-width: none; margin: 0; padding: 0; }
 .lab-note { margin: 0 0 8px; padding: 6px 10px; border-radius: 6px; background: #FBEDEA; border: 1px solid #EBCFC8; font-size: 13px; }
 .isolate .tree-row input { flex: none; }
 .isolate .tick-name { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; padding: 3px 0; }
+
+/* Charts: View all opens every chart under the pinned ones (UI-LAB-007); Change this chart's buttons (UI-LAB-006). */
+.lab-view-all { display: block; margin: 6px 0 2px; }
+.lab-all-list { border-top: 1px solid var(--lab-edge, var(--soft)); margin-top: 6px; padding-top: 6px; }
+.lab-charts button.lab-remove { filter: none; opacity: .6; font-size: 15px; }
+.lab-buttons-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+.lab-buttons-row button.primary, .lab-story-form button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.lab-buttons-row button:disabled { opacity: .5; }
+.lab-change-buttons { border-top: 1px solid var(--lab-edge, var(--soft)); margin-top: 8px; padding-top: 6px; }

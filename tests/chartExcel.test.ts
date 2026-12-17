@@ -65,9 +65,9 @@ describe("a chart's data as Excel", () => {
     tools.myExcel!.onclick();
     expect(excel).toBe(1);
     const chart = readFileSync("src/app/components/Chart.tsx", "utf8");
-    expect(chart).toContain("withDownload(option, () => openDownload.current(), () => saveExcel.current(), () => saveCsv.current())");
+    expect(chart).toContain("withDownload(withLock(kept, !!lock.current, () => toggleLock.current()), () => openDownload.current(), () => saveExcel.current(), () => saveCsv.current())");
     // The first chart of a page with its own download menu gets the toolbar too.
-    expect(chart).toContain("const shownOption = phone ? option :");
+    expect(chart).toContain("const shownOption = phone ? kept :");
     expect(readFileSync("src/app/components/ChartPage.tsx", "utf8")).not.toContain("<summary>Download</summary>");
     expect(readFileSync("src/app/components/Explorer.tsx", "utf8")).toContain(">Data (Excel)</button>");
     expect(readFileSync("src/app/components/KeyCharts.tsx", "utf8")).toContain(">Download data (Excel)</button>");

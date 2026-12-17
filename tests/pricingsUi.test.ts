@@ -1,17 +1,18 @@
 /** Pricings in the app: the grouped picker, Made of, swaps, renames, base case and starting a pricings file. */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { modelNodes } from "../src/calc/registry.js";
 import type { Table } from "../src/contracts/table.js";
 import { Engine } from "../src/engine/engine.js";
 import { applyEdit, toModelState, type AppState, type Edit } from "../src/state/app.js";
 import { bundledAppState } from "../src/app/southlake.js";
-import { freshName, inputChoices, madeOf, makeBaseEdits, newOptionEdits, pathEdits, periodsEdits, pricingGroups, pricingsOf, renameEdits, startPricingsSource, swapEdits, waccText } from "../src/app/pricings.js";
+import { copyEdits, freshName, inputChoices, madeOf, makeBaseEdits, newOptionEdits, pathEdits, planEdits, pricingGroups, pricingsOf, renameEdits, startPricingsSource, swapEdits, waccText } from "../src/app/pricings.js";
 import { saveWhatIfEdits } from "../src/app/capexWhatIf.js";
 import { reviewerModel } from "../src/app/share.js";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { VersionsPage } from "../src/app/components/Pricings.js";
-import { flagsFrom, flagsText, modelYears, toggleFlag } from "../src/app/periodFlags.js";
+import { addPlanEdits } from "../src/app/periodPlans.js";
 
 const AT = "2026-12-14T00:00:00Z";
 const run = (s: AppState, edits: Edit[]) => edits.reduce((x, e) => applyEdit(x, e, AT), s);
@@ -59,6 +60,18 @@ describe("pricings in the app", () => {
     expect(freshName(after, "Minimal capex option")).toBe("Minimal capex option 2");
     // The new option is priced.
     expect(toModelState(after).model.datasets.versions!.rows.map((r) => r.Version)).toContain("Minimal capex option");
+  });
+
+  it("shows a pricing's picks read-only on chart pages and changes them on Pricings and versions (covers UI-PRICING-002)", () => {
+    const app = readFileSync("src/app/App.tsx", "utf8");
+    const panel = app.slice(app.indexOf("const madeOfPanel"), app.indexOf(") : null;", app.indexOf("const madeOfPanel")));
+    expect(panel).toContain("editable={false}");
+    expect(panel).not.toContain("swapEdits");
+    const pricings = pricingsOf(raw)!;
+    const page = (editable: boolean) => renderToStaticMarkup(createElement(VersionsPage, { raw, pricings, error: null, editable, onShow: () => {}, onStart: () => null, onRename: () => null, onMakeBase: () => {} }));
+    const options = pricings.filter((p) => p.status === "Option").length;
+    expect(page(true).match(/>Make base case<\/button>/g)).toHaveLength(options);
+    expect(page(false)).not.toContain("Make base case");
   });
 
   it("renames a pricing with what is compared with it, and makes an option the base case (covers UI-PRICING-002)", () => {
@@ -155,75 +168,62 @@ describe("pricings in the app", () => {
 
 describe("options table (covers UI-OPT-001)", () => {
   const ridgeway = bundledAppState("ridgeway");
+  const short = "PSE4: FY2027-FY2029; PSE5: FY2030-FY2034";
 
-  it("makes a new option from the base case and gives it its own periods and traffic, without editing a file", () => {
+  it("makes a new option from the base case and gives it a periods plan and its own traffic, without editing a file", () => {
     const made = newOptionEdits(ridgeway);
     expect(made.show).toBe("New option");
     let s = run(ridgeway, made.edits);
     expect(pricingRow(s, "New option")).toMatchObject({ Status: "Option", "Compare with": "Minimal capex" });
-    // An option changes in place.
-    const own = "PSE4: FY2027-FY2029; PSE5: FY2030-FY2034";
-    const periods = periodsEdits(s, "New option", own);
+    // A copy starts with Show blank (CALC-PRICING-009): a new option is a secondary scenario.
+    expect(pricingRow(s, "New option")!.Show ?? "").toBe("");
+    const copy = copyEdits(ridgeway, "Major redevelopment");
+    expect(pricingRow(ridgeway, "Major redevelopment")!.Show).toBe("Primary");
+    expect(pricingRow(run(ridgeway, copy.edits), copy.show)!.Show).toBe("");
+    s = run(s, addPlanEdits(s, short, "Short first").edits);
+    // An option changes in place, and the Pricing periods column is added.
+    const periods = planEdits(s, "New option", "Short first");
     expect(periods.show).toBe("New option");
     s = run(s, periods.edits);
-    expect(s.scenarios["New option"]!.pricing.pricingPeriods).toBe(own);
-    const traffic = swapEdits(s, "New option", "Traffic", "High growth");
+    expect(pricingRow(s, "New option")!["Pricing periods"]).toBe("Short first");
+    expect(pricingRow(s, "Minimal capex")!["Pricing periods"]).toBe("");
+    const traffic = swapEdits(s, "New option", "Traffic", "Minimal high growth");
     s = run(s, traffic.edits);
-    expect(pricingRow(s, "New option")!.Traffic).toBe("High growth");
-    const { model } = toModelState(s);
-    expect(model.scenarios!["New option"]!.pricing.pricingPeriods).toBe(own);
-    // The base case is kept: its periods make a new option, and blank goes back to the model's.
-    const fromBase = periodsEdits(s, "Minimal capex", own);
+    expect(pricingRow(s, "New option")!.Traffic).toBe("Minimal high growth");
+    expect(toModelState(s).status.pricings!.issues).toEqual([]);
+    expect(toModelState(s).model.scenarios!["New option"]!.pricing.pricingPeriods).toBe(short);
+    // The base case is kept: choosing a plan for it makes a new option, and blank goes back to its settings' periods.
+    const fromBase = planEdits(s, "Minimal capex", "Short first");
     expect(fromBase.show).toBe("Minimal capex option");
     s = run(s, fromBase.edits);
-    expect(s.scenarios["Minimal capex"]).toBeUndefined();
-    s = run(s, periodsEdits(s, "New option", "").edits);
-    expect(s.scenarios["New option"]!.pricing.pricingPeriods).toBeUndefined();
-    // Renaming carries the pricing's own settings.
-    s = run(s, renameEdits(s, "Minimal capex option", "Short periods"));
-    expect(toModelState(s).model.scenarios!["Short periods"]!.pricing.pricingPeriods).toBe(own);
+    expect(pricingRow(s, "Minimal capex")!["Pricing periods"]).toBe("");
+    s = run(s, planEdits(s, "New option", "").edits);
+    expect(toModelState(s).model.scenarios?.["New option"]?.pricing.pricingPeriods).toBeUndefined();
+    expect(toModelState(s).model.scenarios!["Minimal capex option"]!.pricing.pricingPeriods).toBe(short);
   });
 
-  it("draws drop-downs, a periods box, the WACC and + New option when editable", () => {
-    const { model, raw } = toModelState(ridgeway);
+  it("draws drop-downs, a plan drop-down per pricing with no periods editor, the WACC and + New option when editable", () => {
+    let s = run(ridgeway, addPlanEdits(ridgeway, short, "Short first").edits);
+    s = run(s, planEdits(s, "Minimal high growth", "Short first").edits);
+    const { model, raw } = toModelState(s);
     const html = renderToStaticMarkup(createElement(VersionsPage, {
       raw, pricings: pricingsOf(raw), error: null, editable: true, onShow: () => {}, onStart: () => null,
-      onSwap: () => {}, onPeriods: () => {}, onNewOption: () => {},
+      onSwap: () => {}, onPlan: () => {}, onNewOption: () => {}, plans: [{ name: "Short first" }], openPlans: () => {},
       periodsOf: (p: string) => ({ text: String(model.scenarios?.[p]?.pricing.pricingPeriods ?? model.settings.pricingPeriods ?? ""), own: false }),
       waccOf: () => "7.4%",
     }));
     expect(html).toContain("+ New option");
     expect(html).toContain('aria-label="Minimal capex Traffic"');
     expect(html).toContain('aria-label="Minimal capex pricing periods"');
+    expect(html).toContain("Not from a plan");
+    expect(html).toContain('<option value="Short first" selected="">Short first</option>');
+    expect(html).toContain("PSE4 3 years, PSE5 5 years");
+    expect(html).toContain("Edit…");
+    expect(html).not.toContain("Years…");
+    expect(html).not.toContain("period-strip");
     expect(html).toContain("7.4%");
     expect(waccText({ name: "p", columns: [], rows: [{ Version: "A", FY: "All years", Parameter: "WACC", Value: "0.0742" }] } as unknown as Table, "A")).toBe("7.42%");
   });
-});
-
-describe("pricing periods by clicking years (covers UI-OPT-002)", () => {
-  it("offers the strip of years, and a click on a year gives a 3-year option beside the 5-year base case", () => {
-    const ridgeway = bundledAppState("ridgeway");
-    const { model, raw } = toModelState(ridgeway);
-    const base = String(model.settings.pricingPeriods);
-    const html = renderToStaticMarkup(createElement(VersionsPage, {
-      raw, pricings: pricingsOf(raw), error: null, editable: true, onShow: () => {}, onStart: () => null,
-      onSwap: () => {}, onPeriods: () => {}, onNewOption: () => {},
-      periodsOf: () => ({ text: base, own: false }), years: modelYears(model.settings),
-    }));
-    expect(html).toContain("Years…");
-    expect(modelYears(model.settings)).toEqual(Array.from({ length: 12 }, (_, i) => 2026 + i));
-    // A click on FY2031 starts a period there: PSE4 runs three years.
-    const clicked = flagsText(toggleFlag(flagsFrom(base), 2031));
-    expect(clicked.startsWith("PSE4: FY2028-FY2030; ")).toBe(true);
-    const made = periodsEdits(ridgeway, "Minimal high growth", clicked);
-    const s = run(ridgeway, made.edits);
-    const priced = toModelState(s).model;
-    const e = new Engine(modelNodes(priced.datasets));
-    e.run(priced);
-    const firstPeriod = (v: string) => e.result("periods").rows.filter((r) => r.Version === v && r.Period === "PSE4").map((r) => String(r.FY));
-    expect(firstPeriod("Minimal high growth")).toEqual(["FY2028", "FY2029", "FY2030"]);
-    expect(firstPeriod("Minimal capex")).toEqual(["FY2028", "FY2029", "FY2030", "FY2031", "FY2032"]);
-  }, 120_000);
 });
 
 describe("price path per option (covers UI-OPT-003)", () => {

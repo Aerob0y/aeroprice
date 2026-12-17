@@ -14,9 +14,9 @@ import { chartContext, subtitleWords } from "../../graphing/context.js";
 import { filterDefs } from "../../graphing/filters.js";
 import { applyView, updateView, viewOf, type Shown } from "../../graphing/options.js";
 import { isRate, unitWords } from "../../graphing/units.js";
-import { keyChartTag, mainCharts, searchCharts, togglePin } from "../chartPage.js";
-import { chartForStep, compareGap, compareSpec, entryChart, labKeyChart, labStartSpec, labStory, mainSpec, keyTitle, isOwnTitle, pageChart, pageCharts, panelTitles, openLabKeyChart, storyMove, sameColours, sharedAxis, type CompareMode, type PageChart, type SpecChart, type StepItem, type StoryEntry, type TableItem, alignYears, hasPage, type OtherTab } from "../chartPage.js";
-import { isSavedView } from "../../contracts/chart.js";
+import { CUSTOM, customChart, customCharts, keptKey, keyChartTag, mainCharts, openingStep, searchCharts, togglePin, viewName } from "../chartPage.js";
+import { chartForStep, compareGap, compareSpec, everyVersionSpec, entryChart, labKeyChart, labStartSpec, labStory, mainSpec, keyTitle, isOwnTitle, pageChart, pageCharts, panelTitles, openLabKeyChart, storyMove, sameColours, sharedAxis, type CompareMode, type PageChart, type SpecChart, type StepItem, type StoryEntry, type TableItem, alignYears, hasPage, type OtherTab } from "../chartPage.js";
+import { isSavedView, isSection } from "../../contracts/chart.js";
 import { savedViewOf, topic, TOPICS, type TopicId } from "../story.js";
 import { nodeTitle } from "../names.js";
 import { isOnDemand, useDemand } from "../demand.js";
@@ -100,8 +100,11 @@ export function ChartPage(props: {
   madeOf?: ReactNode;
   /** The input's versions or the pricings as a list (UI-LAB-009); without it the drop-downs in `bar` show. */
   versionList?: VersionListModel;
-  /** This page's pinned Main charts, as kept in the model; absent for the page's own (UI-LAB-007). */
+  /** This page's pinned charts, as kept in the model; absent for the page's own (UI-LAB-007). */
   mainCharts?: readonly string[] | undefined;
+  /** Charts kept as changed, by "<tab>|<chart>", and this page's Custom charts (UI-LAB-006). */
+  keptCharts?: Readonly<Record<string, ChartSpec>> | undefined;
+  customCharts?: readonly ChartSpec[] | undefined;
   /** The Isolate section after Versions, on Revenue and Prices (UI-ISO-001); absent elsewhere. */
   isolate?: ReactNode;
   /** A line over the chart saying what it shows, e.g. that the version is isolated (UI-ISO-002). */
@@ -121,10 +124,10 @@ export function ChartPage(props: {
 }) {
   const { ctx } = props;
   const t = topic(props.topic);
-  const list = useMemo(() => pageCharts(props.topic, ctx.results), [props.topic, ctx.results]);
+  const list = useMemo(() => [...pageCharts(props.topic, ctx.results), ...customCharts(props.customCharts, ctx.results)], [props.topic, ctx.results, props.customCharts]);
   const [chosen, setChosen] = useState<{ step: number; id: string } | null>(null);
   // A new step (from Overview or a story link) shows that step's chart; a pick from the list wins until then.
-  const chartId = chosen && chosen.step === props.step ? chosen.id : chartForStep(props.topic, props.step, list);
+  const chartId = chosen && chosen.step === props.step ? chosen.id : chartForStep(props.topic, props.step === 1 ? openingStep(props.topic) : props.step, list);
   const setChartId = (id: string) => setChosen({ step: props.step, id });
   const [edits, setEdits] = useState<Record<string, ChartSpec>>({});
   const [leftOpen, setLeftOpen] = useState(true);
@@ -142,9 +145,14 @@ export function ChartPage(props: {
   const tabView = rightOpen && showTab && !!props.otherTab;
   const [sameScale, setSameScale] = useState(true);
   const [active, setActive] = useState<string | null>(null);
+  // An open view's chart as it was kept: shown while the view is open, never written into the chart's own changes.
+  const [viewSpec, setViewSpec] = useState<{ id: string; chartId: string; spec: ChartSpec } | null>(null);
   const [missing, setMissing] = useState<string | null>(null);
-  const [name, setName] = useState("");
   const [numbers, setNumbers] = useState(false);
+  // The Create view / Edit view form (UI-LAB-005): null when closed, else the entry edited (null id for a new view).
+  const [viewForm, setViewForm] = useState<{ id: string | null; view: string; slide: string; title: string; subtitle: string } | null>(null);
+  const [allOpen, setAllOpen] = useState(false);
+  const [customName, setCustomName] = useState<string | null>(null);
 
   const item = pageChart(list, chartId);
   const chart: SpecChart | null = item?.kind === "spec" ? item : null;
@@ -155,15 +163,37 @@ export function ChartPage(props: {
   useDemand(chart?.node);
   const ym = ctx.yearEndMonth;
   const hasVersions = !!table?.columns.some((c) => c.name === "Version");
-  const start = useMemo(() => {
+  // The chart's defaults, and the chart as kept (Keep changes) in the model, which it starts on (UI-LAB-006).
+  const defaults = useMemo(() => {
     if (!table || !chart) return null;
     const measures = table.columns.filter((c) => c.role === "fact").map((c) => c.name);
     return labStartSpec(chart, defaultSpec(table, chart.node, chart.name), measures);
   }, [table, chart]);
-  const spec = (chart && edits[`${chart.node}|${chart.id}`]) ?? start;
-  const setSpec = (s: ChartSpec) => chart && setEdits((e) => ({ ...e, [`${chart.node}|${chart.id}`]: s }));
+  const keptHere = chart ? props.keptCharts?.[keptKey(props.topic, chart.id)] : undefined;
+  const start = keptHere ?? defaults;
+  const inView = !!chart && !!viewSpec && viewSpec.id === active && viewSpec.chartId === chart.id;
+  const own = (chart && edits[`${chart.node}|${chart.id}`]) ?? start;
+  const spec = inView ? viewSpec!.spec : own;
+  const same = (a: ChartSpec | null | undefined, b: ChartSpec | null | undefined) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  const unkept = !!chart && !!own && !same(own, start);
+  const changed = !!chart && !!own && !same(own, defaults);
+  // Changing the chart while a view is open leaves the view: the change is the chart's own, from the view's settings.
+  const setSpec = (s: ChartSpec) => {
+    if (!chart) return;
+    let next = s;
+    if (inView) {
+      setActive(null);
+      // The chart's own title and subtitle, not the view's.
+      const { subtitle: _s, ...rest } = s;
+      next = { ...rest, title: start?.title ?? chart.name, ...(start?.subtitle ? { subtitle: start.subtitle } : {}) };
+    }
+    setEdits((e) => ({ ...e, [`${chart.node}|${chart.id}`]: next }));
+  };
 
-  const main = spec && chart ? mainSpec(spec, chart, ctx.pick.version, hasVersions) : null;
+  // Every version on one chart (UI-LAB-011): the measure by version, no right panel.
+  const [every, setEvery] = useState(false);
+  const everyOn = every && !!chart && hasVersions && !chart.allVersions;
+  const main = spec && chart ? (everyOn ? everyVersionSpec(spec) : mainSpec(spec, chart, ctx.pick.version, hasVersions)) : null;
   const other = spec && chart ? compareSpec(spec, chart, ctx.pick, mode, hasVersions) : null;
   const gap = chart ? compareGap(chart, ctx.pick, hasVersions) : step ? stepGap(step, ctx.pick, mode) : tableItem ? tableGap(ctx.pick, mode, tableItem.view) : null;
   const built = useMemo(() => build(table, main, ym), [table, JSON.stringify(main), ym]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -262,24 +292,57 @@ export function ChartPage(props: {
       return;
     }
     const c = list.find((x) => x.id === o.chartId) as SpecChart;
-    setEdits((e) => ({ ...e, [`${c.node}|${c.id}`]: o.spec! }));
+    setViewSpec({ id: entry.id, chartId: c.id, spec: o.spec! });
     props.setPick(o.pick);
     setRightOpen(o.compare !== "none");
     if (o.compare !== "none") setMode(o.compare);
     setActive(entry.id);
   };
-  const addView = () => {
-    let entry: KeyChart | null = null;
-    if (step) {
-      const v = savedViewOf(props.topic, step.step, step.ownCompare ? ctx.pick : { version: ctx.pick.version, baseline: rightOpen && !tabView ? ctx.pick.baseline : null });
-      entry = name.trim() ? { ...v, title: name.trim() } : v;
-    } else if (spec && chart) {
-      entry = labKeyChart(spec, chart, ctx.pick, rightOpen && !tabView ? mode : "none", hasVersions, String(Date.now()), name);
+  // Create view (UI-LAB-005): the page as it stands, kept with the view name, slide title, chart name and subtitle typed.
+  const newEntry = (): KeyChart | null => {
+    if (step) return savedViewOf(props.topic, step.step, step.ownCompare ? ctx.pick : { version: ctx.pick.version, baseline: rightOpen && !tabView ? ctx.pick.baseline : null });
+    if (spec && chart) return labKeyChart(spec, chart, ctx.pick, rightOpen && !tabView ? mode : "none", hasVersions, String(Date.now()));
+    return null;
+  };
+  const openForm = (entry: StoryEntry | null) => {
+    if (entry) { setViewForm({ id: entry.id, view: entry.view ?? "", slide: entry.note ?? "", title: entry.title, subtitle: isSavedView(entry) ? "" : entry.subtitle ?? "" }); return; }
+    const made = newEntry();
+    if (!made || isSection(made)) return;
+    setViewForm({ id: null, view: "", slide: "", title: made.title, subtitle: spec && !step ? spec.subtitle ?? "" : "" });
+  };
+  const saveView = () => {
+    if (!viewForm) return;
+    const base = viewForm.id ? story.find((e) => e.id === viewForm.id) ?? null : newEntry();
+    if (!base || isSection(base)) return;
+    const { view: _v, note: _n, ...rest } = base as StoryEntry;
+    const entry = {
+      ...rest,
+      title: viewForm.title.trim() || base.title,
+      ...(viewForm.view.trim() ? { view: viewForm.view.trim() } : {}),
+      ...(viewForm.slide.trim() ? { note: viewForm.slide.trim() } : {}),
+    } as StoryEntry;
+    if (!isSavedView(entry)) {
+      if (viewForm.subtitle.trim()) entry.subtitle = viewForm.subtitle.trim();
+      else delete entry.subtitle;
     }
-    if (!entry) return;
     props.keyCharts.apply({ kind: "saveChart", chart: entry });
-    setActive(entry.id);
-    setName("");
+    setViewForm(null);
+    if (!viewForm.id) setActive(entry.id);
+  };
+  const activeEntry = story.find((e) => e.id === active) ?? null;
+  // Change this chart's buttons (UI-LAB-006): keep the chart as changed, put it back to its defaults, or add a copy to Custom.
+  const keepChanges = () => { if (chart && spec) props.keyCharts.apply({ kind: "keepChart", key: keptKey(props.topic, chart.id), spec }); };
+  const revert = () => {
+    if (!chart) return;
+    setEdits((e) => { const { [`${chart.node}|${chart.id}`]: _x, ...rest } = e; return rest; });
+    if (keptHere) props.keyCharts.apply({ kind: "keepChart", key: keptKey(props.topic, chart.id), spec: null });
+  };
+  const addCustom = () => {
+    if (!chart || !spec || customName === null) return;
+    const c = customChart(spec, chart, String(Date.now()), customName);
+    props.keyCharts.apply({ kind: "addCustomChart", topic: props.topic, chart: c });
+    setCustomName(null);
+    setChartId(c.id);
   };
   const move = (id: string, by: -1 | 1) => {
     const to = storyMove(props.keyCharts.list, story, id, by);
@@ -293,14 +356,14 @@ export function ChartPage(props: {
   const found = searchCharts(list, query);
   const chartRow = (c: PageChart, where: "main" | "all") => (
     <li key={`${where}|${c.id}`} className="lab-chart-row">
-      <button className={c.id === item?.id ? "on" : undefined} aria-current={c.id === item?.id ? "true" : undefined} disabled={c.kind === "spec" && !ctx.results[c.node] && !isOnDemand(c.node)} onClick={() => { setChartId(c.id); setMissing(null); }}>{c.name}</button>
+      <button className={c.id === item?.id ? "on" : undefined} aria-current={c.id === item?.id ? "true" : undefined} disabled={c.kind === "spec" && !ctx.results[c.node] && !isOnDemand(c.node)} onClick={() => { setChartId(c.id); setMissing(null); setActive(null); }}>{c.name}</button>
       {props.keyCharts.editable && (() => {
         const on = pinned(c);
-        return <button className={on ? "lab-pin on" : "lab-pin"} aria-pressed={on} aria-label={`${on ? "Unpin" : "Pin"} ${c.name}`} title={on ? "Take off Main charts" : "Pin to Main charts"} onClick={() => pin(c)}>📌</button>;
+        return <button className={on ? "lab-pin on" : "lab-pin"} aria-pressed={on} aria-label={`${on ? "Unpin" : "Pin"} ${c.name}`} title={on ? "Unpin: show it only under View all" : "Pin to the top of Charts"} onClick={() => pin(c)}>📌</button>;
       })()}
+      {props.keyCharts.editable && where === "all" && c.group === CUSTOM && <button className="lab-pin lab-remove" aria-label={`Remove ${c.name}`} title="Remove this custom chart" onClick={() => props.keyCharts.apply({ kind: "removeCustomChart", topic: props.topic, id: c.id })}>×</button>}
     </li>
   );
-  const placeholder = step ? step.name : spec && chart ? (isOwnTitle(spec, chart) ? spec.title : keyTitle(chart, ctx.pick, rightOpen && !tabView && ctx.pick.baseline ? mode : "none", hasVersions)) : "";
   const pickTo = (version: string) => ({ ...ctx, pick: { version, baseline: null } });
 
   const left = (
@@ -311,22 +374,24 @@ export function ChartPage(props: {
         <button className="link" onClick={() => setLeftOpen(false)} title="Hide the settings panel">◀ Hide</button>
       </div>
 
-      {/* 1. Key charts: the views we talk to, each tagged with the pricing it speaks for (UI-LAB-005). */}
+      {/* 1. Views: the views we talk to, each tagged with the pricing it speaks for; made only by Create view (UI-LAB-005). */}
       <details className="lab-section lab-key" open>
-        <summary>Key charts</summary>
-        {!story.length && <p className="hint">Set up a view and keep it here. Key charts are the story you tell, one view at a time, and also make the Key charts pack.</p>}
+        <summary>Views</summary>
+        {!story.length && <p className="hint">Set up a chart, then Create view to keep it here as a slide. Views are the story you tell, one at a time, and make the Key charts pack.</p>}
         <ol className="lab-story">
           {story.map((c) => {
             const tag = keyChartTag(c, list);
+            const nm = viewName(c);
             return (
               <li key={c.id} className={c.id === active ? "on" : undefined}>
-                <button className="lab-story-open" aria-current={c.id === active ? "true" : undefined} onClick={() => openEntry(c)} title="Open this view">{c.title}</button>
-                {tag && <span className="lab-tag" title="The pricing this chart speaks for">{tag}</span>}
+                <button className="lab-story-open" aria-current={c.id === active ? "true" : undefined} onClick={() => openEntry(c)} title="Open this view">{nm}</button>
+                {tag && <span className="lab-tag" title="The pricing this view speaks for">{tag}</span>}
                 {props.keyCharts.editable && (
                   <span className="lab-story-tools">
-                    <button className="link" title="Move up" aria-label={`Move ${c.title} up`} disabled={storyMove(props.keyCharts.list, story, c.id, -1) === null} onClick={() => move(c.id, -1)}>↑</button>
-                    <button className="link" title="Move down" aria-label={`Move ${c.title} down`} disabled={storyMove(props.keyCharts.list, story, c.id, 1) === null} onClick={() => move(c.id, 1)}>↓</button>
-                    <button className="link" title="Remove" aria-label={`Remove ${c.title}`} onClick={() => { props.keyCharts.apply({ kind: "removeChart", id: c.id }); if (active === c.id) setActive(null); }}>×</button>
+                    <button className="link" title="Move up" aria-label={`Move ${nm} up`} disabled={storyMove(props.keyCharts.list, story, c.id, -1) === null} onClick={() => move(c.id, -1)}>↑</button>
+                    <button className="link" title="Move down" aria-label={`Move ${nm} down`} disabled={storyMove(props.keyCharts.list, story, c.id, 1) === null} onClick={() => move(c.id, 1)}>↓</button>
+                    <button className="link" title="Edit this view" aria-label={`Edit ${nm}`} onClick={() => openForm(c)}>✎</button>
+                    <button className="link" title="Remove" aria-label={`Remove ${nm}`} onClick={() => { props.keyCharts.apply({ kind: "removeChart", id: c.id }); if (active === c.id) setActive(null); }}>×</button>
                   </span>
                 )}
               </li>
@@ -340,15 +405,21 @@ export function ChartPage(props: {
             <button disabled={at >= story.length - 1} onClick={() => openEntry(story[at + 1]!)}>{at < 0 ? "Start ▶" : "Next ▶"}</button>
           </div>
         )}
-        {props.keyCharts.editable && (
-          <form className="lab-story-form" onSubmit={(e) => { e.preventDefault(); addView(); }}>
-            <label className="lab-field">
-              <span>Name</span>
-              <input value={name} onChange={(e) => setName(e.target.value)} placeholder={placeholder} />
-            </label>
-            <button type="submit" className="lab-story-add" disabled={!item || !!tableItem || (!!chart && (!spec || !table))}>+ Keep this view as a Key chart</button>
+        {props.keyCharts.editable && viewForm && (
+          <form className="lab-story-form" onSubmit={(e) => { e.preventDefault(); saveView(); }} aria-label={viewForm.id ? "Edit view" : "Create view"}>
+            <label className="lab-field"><span>View name</span><input value={viewForm.view} placeholder={viewForm.title} onChange={(e) => setViewForm({ ...viewForm, view: e.target.value })} /></label>
+            <label className="lab-field"><span>Slide title</span><input value={viewForm.slide} placeholder="The point this slide makes" onChange={(e) => setViewForm({ ...viewForm, slide: e.target.value })} /></label>
+            <label className="lab-field"><span>Chart name</span><input value={viewForm.title} onChange={(e) => setViewForm({ ...viewForm, title: e.target.value })} /></label>
+            {(viewForm.id ? !isSavedView(story.find((x) => x.id === viewForm.id) ?? ({} as StoryEntry)) : !step) && (
+              <label className="lab-field"><span>Subtitle</span><input value={viewForm.subtitle} placeholder={main ? chartContext(main, built.data, valuesOf).join(" · ") : ""} onChange={(e) => setViewForm({ ...viewForm, subtitle: e.target.value })} /></label>
+            )}
+            <div className="lab-buttons-row">
+              <button type="submit" className="primary">{viewForm.id ? "Save view" : "Create view"}</button>
+              <button type="button" className="link" onClick={() => setViewForm(null)}>Cancel</button>
+            </div>
           </form>
         )}
+        {props.keyCharts.editable && !viewForm && <button className="lab-story-add" disabled={!item || !!tableItem || (!!chart && (!spec || !table))} onClick={() => openForm(null)}>+ Create view</button>}
       </details>
 
       {/* 2. The input's versions, or the pricings, as a list (UI-LAB-009), then how to compare. */}
@@ -358,10 +429,11 @@ export function ChartPage(props: {
         <div className="lab-field">
           <span>Compare</span>
           <div className="segmented" role="group" aria-label="Compare">
-            <button className={!rightOpen ? "on" : undefined} aria-pressed={!rightOpen} onClick={() => setRightOpen(false)}>None</button>
-            <button className={rightOpen && !tabView && mode === "forecast" ? "on" : undefined} aria-pressed={rightOpen && !tabView && mode === "forecast"} onClick={() => { setMode("forecast"); setShowTab(false); setRightOpen(true); }}>Side by side</button>
-            <button className={rightOpen && !tabView && mode === "difference" ? "on" : undefined} aria-pressed={rightOpen && !tabView && mode === "difference"} onClick={() => { setMode("difference"); setShowTab(false); setRightOpen(true); }}>Difference</button>
+            <button className={!rightOpen && !everyOn ? "on" : undefined} aria-pressed={!rightOpen && !everyOn} onClick={() => { setRightOpen(false); setEvery(false); }}>None</button>
+            <button className={rightOpen && !tabView && mode === "forecast" ? "on" : undefined} aria-pressed={rightOpen && !tabView && mode === "forecast"} onClick={() => { setMode("forecast"); setShowTab(false); setRightOpen(true); setEvery(false); }}>Side by side</button>
+            <button className={rightOpen && !tabView && mode === "difference" ? "on" : undefined} aria-pressed={rightOpen && !tabView && mode === "difference"} onClick={() => { setMode("difference"); setShowTab(false); setRightOpen(true); setEvery(false); }}>Difference</button>
             {props.otherTab && <button className={tabView ? "on" : undefined} aria-pressed={tabView} title={`Show ${topic(props.otherTab.topic).name} on the right`} onClick={() => { setShowTab(true); setRightOpen(true); }}>{topic(props.otherTab.topic).name}</button>}
+            {chart && hasVersions && !chart.allVersions && <button className={everyOn ? "on" : undefined} aria-pressed={everyOn} title="One line per version on this chart" onClick={() => { setEvery(!every); setRightOpen(false); }}>Every version</button>}
           </div>
         </div>
       </details>
@@ -373,25 +445,25 @@ export function ChartPage(props: {
         </details>
       )}
 
-      {/* 3. Main charts: a short pinned list, drawn for whatever is shown above (UI-LAB-007). */}
+      {/* 3. Charts: the pinned charts, then View all for every chart, with search (UI-LAB-007). */}
       <details className="lab-section lab-main" open>
-        <summary>Main charts</summary>
+        <summary>Charts</summary>
         <ul className="lab-charts">{mains.map((c) => chartRow(c, "main"))}</ul>
-        {!mains.length && <p className="hint">{list.length ? "Pin a chart under All charts to keep it here." : "No charts yet: load the data for this tab."}</p>}
-        {props.keyCharts.editable && props.mainCharts && <button className="link" onClick={() => props.keyCharts.apply({ kind: "setMainCharts", topic: props.topic, ids: null })}>Back to this page's own</button>}
-      </details>
-
-      {/* 4. All charts, folded, with a search box (UI-LAB-007). */}
-      <details className="lab-section lab-all">
-        <summary>All charts <span className="lab-count">{list.length}</span></summary>
-        <input className="lab-search" type="search" aria-label="Search charts" placeholder="Search charts…" value={query} onChange={(e) => setQuery(e.target.value)} />
-        {groups.filter((g) => found.some((c) => c.group === g)).map((g) => (
-          <div key={g} className="lab-group">
-            <h4 className="lab-group-name"><Glossed text={g} /></h4>
-            <ul className="lab-charts">{found.filter((c) => c.group === g).map((c) => chartRow(c, "all"))}</ul>
+        {!mains.length && <p className="hint">{list.length ? "Pin charts under View all to keep them here." : "No charts yet: load the data for this tab."}</p>}
+        {list.length > 0 && <button className="link lab-view-all" aria-expanded={allOpen} onClick={() => setAllOpen(!allOpen)}>{allOpen ? "Show pinned only" : `View all (${list.length})`}</button>}
+        {list.length > 0 && (
+          <div className="lab-all-list" hidden={!allOpen}>
+            <input className="lab-search" type="search" aria-label="Search charts" placeholder="Search charts…" value={query} onChange={(e) => setQuery(e.target.value)} />
+            {groups.filter((g) => found.some((c) => c.group === g)).map((g) => (
+              <div key={g} className="lab-group">
+                <h4 className="lab-group-name"><Glossed text={g} /></h4>
+                <ul className="lab-charts">{found.filter((c) => c.group === g).map((c) => chartRow(c, "all"))}</ul>
+              </div>
+            ))}
+            {!found.length && <p className="hint">No chart matches.</p>}
+            {props.keyCharts.editable && props.mainCharts && <button className="link" onClick={() => props.keyCharts.apply({ kind: "setMainCharts", topic: props.topic, ids: null })}>Pin this page's own again</button>}
           </div>
-        ))}
-        {!found.length && <p className="hint">{list.length ? "No chart matches." : "No charts yet: load the data for this tab."}</p>}
+        )}
       </details>
 
       {/* Every page shows the same sections; a ready-made chart or table says where its own controls are (UI-LAB-004). */}
@@ -399,14 +471,6 @@ export function ChartPage(props: {
           <summary>Change this chart</summary>
           {!(spec && table && chart) && <p className="hint">{fixedHint}</p>}
           {spec && table && chart && <>
-          <label className="lab-field">
-            <span>Title</span>
-            <input value={isOwnTitle(spec, chart) ? spec.title : ""} placeholder={titles.main} onChange={(e) => set({ title: e.target.value.trim() ? e.target.value : chart.name })} />
-          </label>
-          <label className="lab-field">
-            <span>Subtitle</span>
-            <input value={spec.subtitle ?? ""} placeholder={main ? chartContext(main, built.data, valuesOf).join(" · ") : ""} onChange={(e) => { const { subtitle: _s, ...rest } = spec; setSpec(e.target.value ? { ...rest, subtitle: e.target.value } : rest); }} />
-          </label>
           <label className="lab-field">
             <span>Show</span>
             <select value={spec.measure} onChange={(e) => set({ measure: e.target.value })}>
@@ -441,6 +505,21 @@ export function ChartPage(props: {
           </>}
           <label className="lab-check"><input type="checkbox" checked={numbers} onChange={(e) => setNumbers(e.target.checked)} /> Show the numbers under the charts</label>
           </>}
+          {chart && spec && props.keyCharts.editable && (
+            <div className="lab-change-buttons">
+              {unkept && <p className="hint">Changed: Keep changes to keep it this way.</p>}
+              <div className="lab-buttons-row">
+                <button className="primary" disabled={!unkept} onClick={keepChanges} title="Keep this chart as it is now, in the model">Keep changes</button>
+                <button disabled={!changed && !keptHere} onClick={revert} title="Put this chart back to its defaults">Revert</button>
+              </div>
+              {customName === null
+                ? <button className="lab-story-add" onClick={() => setCustomName("")} title="Add this chart as it is now to the list, under Custom">+ Add to charts</button>
+                : <form className="lab-story-form" onSubmit={(e) => { e.preventDefault(); addCustom(); }}>
+                    <label className="lab-field"><span>Name in the list</span><input autoFocus value={customName} placeholder={chart.name} onChange={(e) => setCustomName(e.target.value)} /></label>
+                    <div className="lab-buttons-row"><button type="submit" className="primary">Add to charts</button><button type="button" className="link" onClick={() => setCustomName(null)}>Cancel</button></div>
+                  </form>}
+            </div>
+          )}
         </details>
 
     </aside>
@@ -454,7 +533,8 @@ export function ChartPage(props: {
       )}
 
       <div className="lab-panel lab-middle">
-        <h2 className="story-question"><Glossed text={item?.question ?? t.name} /></h2>
+        {/* No heading over a chart; an open view shows its slide title (UI-LAB-005, UI-LAB-006). */}
+        {activeEntry?.note && <h2 className="story-question">{activeEntry.note}</h2>}
         {props.note && <p className="lab-note">{props.note}</p>}
         {missing && <div className="issue warning">{missing}</div>}
         {!item && <p className="hint">No charts for this tab yet.</p>}

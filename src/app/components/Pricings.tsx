@@ -8,8 +8,7 @@ import { versionChain } from "../../calc/versions.js";
 import type { ModelState } from "../../contracts/state.js";
 import { madeOf, PATH_CHOICES, type MadeOfLine } from "../pricings.js";
 import type { ReproduceResult } from "../reproduce.js";
-import { flagsFrom, flagsText, type PeriodFlags } from "../periodFlags.js";
-import { PeriodStrip } from "./Sandbox.js";
+import { planSummary } from "../periodPlans.js";
 import { Glossed } from "./Glossary.js";
 
 const nice = (dataset: string) => dataset.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
@@ -62,23 +61,45 @@ export function MadeOf(props: {
         </div>
       )}
       {error && <p className="error">{error}</p>}
-      <button className="link" onClick={props.openVersions}>All pricings and versions</button>
+      <button className="link" onClick={props.openVersions}>{props.editable ? "All pricings and versions" : "Change these on Options > Pricings and versions"}</button>
     </div>
   );
 }
 
-/** A pricing's periods as text, set on Enter or when the box is left (UI-OPT-001). */
-function PeriodsCell(props: { text: string; pricing: string; years?: number[] | undefined; onSet: (text: string) => void }) {
-  const [text, setText] = useState(props.text);
-  const [open, setOpen] = useState(false);
-  const commit = () => { if (text.trim() !== props.text.trim()) props.onSet(text); };
-  let flags: PeriodFlags | null = null;
-  try { flags = props.text.trim() ? flagsFrom(props.text) : null; } catch { flags = null; }
+/** An option's Rename and Make base case, under its status on the Pricings and versions page (UI-PRICING-003). */
+function OptionTools(props: { pricing: string; onRename: (name: string) => string | null; onMakeBase: () => void }) {
+  const [name, setName] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const commit = () => { if (name === null) return; const err = props.onRename(name); setError(err); if (!err) setName(null); };
+  return (
+    <div className="option-tools">
+      {name === null
+        ? <><button className="link" onClick={() => setName(props.pricing)}>Rename</button> · <button className="link" onClick={props.onMakeBase} title="The current base case becomes a past pricing">Make base case</button></>
+        : <span className="made-of-name">
+            <input aria-label={`New name for ${props.pricing}`} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") commit(); if (e.key === "Escape") setName(null); }} />
+            <button disabled={!name.trim() || name.trim() === props.pricing} onClick={commit}>Rename</button>
+            <button className="link" onClick={() => { setName(null); setError(null); }}>Cancel</button>
+          </span>}
+      {error && <p className="error">{error}</p>}
+    </div>
+  );
+}
+
+/**
+ * A pricing's pricing periods (UI-OPT-001): a drop-down of the named plans (UI-OPT-002), with how long each period runs
+ * under it. A pricing that names no plan keeps its settings' periods, shown as "Not from a plan" until one is chosen.
+ */
+function PeriodsCell(props: { pricing: Pricing; text: string; plans: readonly { name: string }[]; onPlan: (plan: string) => void }) {
+  const { pricing, plans } = props;
+  const value = pricing.periods ?? "";
   return (
     <div className="periods-cell">
-      <input aria-label={`${props.pricing} pricing periods`} value={text} size={Math.max(16, text.length)} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") commit(); }} />
-      {flags && props.years && <button className="link" aria-expanded={open} onClick={() => setOpen(!open)} title="Set the periods by clicking years">{open ? "Close" : "Years…"}</button>}
-      {open && flags && props.years && <PeriodStrip flags={flags} years={props.years} onChange={(f) => props.onSet(flagsText(f))} />}
+      <select aria-label={`${pricing.name} pricing periods`} value={value} onChange={(e) => props.onPlan(e.target.value)}>
+        {!value && <option value="">Not from a plan</option>}
+        {plans.map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
+        {value && !plans.some((p) => p.name === value) && <option value={value}>{value}</option>}
+      </select>
+      <span className="hint">{planSummary(props.text)}</span>
     </div>
   );
 }
@@ -105,18 +126,28 @@ export function VersionsPage(props: {
   onStart: () => string | null;
   /** The switches each option sets (UI-OPT-001): swap an input version, set pricing periods, add an option. */
   onSwap?: (pricing: string, column: string, version: string) => void;
-  onPeriods?: (pricing: string, periods: string) => void;
+  /** Choose the named periods plan a pricing is priced over (UI-OPT-001); "" for its settings' periods. */
+  onPlan?: (pricing: string, plan: string) => void;
+  /** The named periods plans to choose from (UI-OPT-002), and the page that edits them. */
+  plans?: readonly { name: string }[];
+  openPlans?: () => void;
   onNewOption?: () => void;
   onPath?: (pricing: string, target: string) => void;
   /** A pricing's pricing periods, and whether it sets them itself; its WACC in words, if priced. */
   periodsOf?: (pricing: string) => { text: string; own: boolean };
-  /** The model years, for the clickable strip of years (UI-OPT-002). */
-  years?: number[];
   waccOf?: (pricing: string) => string | null;
+  /** The model years, for the WACC cell's "from" year. */
+  years?: number[];
+  /** Type a pricing's WACC from a chosen year on (UI-OPT-004); the parameters version it writes to, for the note. */
+  onWacc?: (pricing: string, rate: string, fromFY: number) => string | null;
+  paramsOf?: (pricing: string) => string;
   /** Past pricings (UI-PAST-001): the reproduce check of a set pricing (null with no record), record it, copy it. */
   setCheck?: (pricing: string) => ReproduceResult | null;
   onRecord?: (pricing: string) => void;
   onCopy?: (pricing: string) => void;
+  /** An option's name and whether it becomes the base case (UI-PRICING-003): changed here, never from a chart page. */
+  onRename?: (pricing: string, name: string) => string | null;
+  onMakeBase?: (pricing: string) => void;
 }) {
   const { raw, pricings } = props;
   const [startError, setStartError] = useState<string | null>(null);
@@ -150,13 +181,13 @@ export function VersionsPage(props: {
           <div className="table-scroll">
             <table className="numbers pricings-grid">
               <thead>
-                <tr><th>Pricing</th><th>Status</th>{columns.map((c) => <th key={c}>{c}</th>)}{raw.datasets.pricings!.columns.some((c) => c.name === "Other inputs") && <th>Other inputs</th>}{props.periodsOf && <th><Glossed text="Pricing periods" /></th>}{props.onPath && <th>Price path</th>}{props.waccOf && <th>WACC</th>}<th>Compared with</th></tr>
+                <tr><th>Pricing</th><th>Status</th>{columns.map((c) => <th key={c}>{c}</th>)}{raw.datasets.pricings!.columns.some((c) => c.name === "Other inputs") && <th>Other inputs</th>}{props.periodsOf && <th><Glossed text="Pricing periods" />{props.editable && props.openPlans && <> <button className="link" onClick={props.openPlans} title="Name and edit the sets of pricing periods to choose from">Edit…</button></>}</th>}{props.onPath && <th>Price path</th>}{props.waccOf && <th>WACC</th>}<th>Compared with</th></tr>
               </thead>
               <tbody>
                 {sorted.map((p) => (
                   <tr key={p.name} className={p.status === "Base case" ? "base" : undefined}>
                     <th scope="row"><button className="link" title={p.description ?? undefined} onClick={() => props.onShow(p.name)}>{p.name}</button></th>
-                    <td>{p.status === "Set" ? `Set${p.setOn ? ` ${p.setOn}` : ""}` : p.status}</td>
+                    <td>{p.status === "Set" ? `Set${p.setOn ? ` ${p.setOn}` : ""}` : p.status}{props.editable && p.status === "Option" && props.onRename && props.onMakeBase && <OptionTools pricing={p.name} onRename={(n) => props.onRename!(p.name, n)} onMakeBase={() => props.onMakeBase!(p.name)} />}</td>
                     {columns.map((c) => {
                       const d = datasetOfColumn(c);
                       const v = inputVersionOf(p, d) ?? "";
@@ -167,7 +198,7 @@ export function VersionsPage(props: {
                     {props.periodsOf && (() => {
                       const own = props.periodsOf(p.name);
                       const differs = !!base && p !== base && own.text !== props.periodsOf(base.name).text;
-                      return <td className={differs ? "differs" : undefined}>{props.editable && props.onPeriods ? <PeriodsCell key={own.text} text={own.text} pricing={p.name} years={props.years} onSet={(t) => props.onPeriods!(p.name, t)} /> : own.text}</td>;
+                      return <td className={differs ? "differs" : undefined}>{props.editable && props.onPlan ? <PeriodsCell pricing={p} text={own.text} plans={props.plans ?? []} onPlan={(plan) => props.onPlan!(p.name, plan)} /> : <>{p.periods ?? own.text}{p.periods && <span className="hint"> {planSummary(own.text)}</span>}</>}</td>;
                     })()}
                     {props.onPath && <td className={base && p !== base && p.path !== base.path ? "differs" : undefined}>{props.editable
                       ? <select aria-label={`${p.name} price path`} value={p.path ?? ""} onChange={(e) => props.onPath!(p.name, e.target.value)}>
@@ -175,7 +206,7 @@ export function VersionsPage(props: {
                           {p.path && !PATH_CHOICES.some((c) => c.value === p.path) && <option value={p.path}>{p.path}</option>}
                         </select>
                       : PATH_CHOICES.find((c) => c.value === (p.path ?? ""))?.label ?? p.path}</td>}
-                    {props.waccOf && <td className={base && p !== base && props.waccOf(p.name) !== props.waccOf(base.name) ? "differs" : undefined}>{props.waccOf(p.name) ?? ""}</td>}
+                    {props.waccOf && <td className={base && p !== base && props.waccOf(p.name) !== props.waccOf(base.name) ? "differs" : undefined}>{props.editable && props.onWacc ? <WaccCell text={props.waccOf(p.name) ?? ""} pricing={p.name} params={props.paramsOf?.(p.name) ?? p.name} years={props.years ?? []} onSet={(r, fy) => props.onWacc!(p.name, r, fy)} /> : props.waccOf(p.name) ?? ""}</td>}
                     <td>{p.compareWith ?? ""}</td>
                   </tr>
                 ))}
@@ -259,5 +290,37 @@ function PastPricings(props: { pricings: Pricing[]; editable: boolean; check: ((
         })}
       </ul>
     </div>
+  );
+}
+
+/**
+ * A pricing's WACC cell (UI-OPT-004): the rate in words, and "Change…" opening a rate in % and a first year; the rate
+ * is written to the pricing's parameters version for that year and every later one.
+ */
+function WaccCell(props: { text: string; pricing: string; params: string; years?: number[]; onSet: (rate: string, fromFY: number) => string | null }) {
+  const [open, setOpen] = useState(false);
+  const years = props.years ?? [];
+  const [pct, setPct] = useState("");
+  const [from, setFrom] = useState<number>(years[0] ?? 0);
+  const [error, setError] = useState<string | null>(null);
+  if (!open) return <>{props.text} <button className="link" onClick={() => setOpen(true)}>Change…</button></>;
+  const apply = () => {
+    const n = Number(pct.trim().replace(/%$/, ""));
+    if (!pct.trim() || !Number.isFinite(n)) { setError("Type the WACC as a percentage, e.g. 8.29"); return; }
+    const err = props.onSet(String(Number((n / 100).toFixed(6))), from);
+    setError(err);
+    if (!err) { setOpen(false); setPct(""); }
+  };
+  return (
+    <span className="wacc-cell">
+      <input aria-label={`${props.pricing} WACC %`} inputMode="decimal" size={6} placeholder="%" value={pct} onChange={(e) => setPct(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") apply(); }} />
+      {" % from "}
+      <select aria-label={`${props.pricing} WACC from year`} value={from} onChange={(e) => setFrom(Number(e.target.value))}>
+        {years.map((y) => <option key={y} value={y}>FY{y}</option>)}
+      </select>{" "}
+      <button onClick={apply}>Set</button> <button className="link" onClick={() => { setOpen(false); setError(null); }}>Cancel</button>
+      <span className="hint"> Sets {props.params}&apos;s WACC, so every pricing using it moves.</span>
+      {error && <span className="error"> {error}</span>}
+    </span>
   );
 }

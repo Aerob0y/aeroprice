@@ -6,7 +6,7 @@
 import { useState } from "react";
 import type { Table } from "../../contracts/table.js";
 import type { SetRecord, Source } from "../../state/app.js";
-import { fillFromRecord, pastYears, readCharged } from "../chargedPrices.js";
+import { currentPeriodEnd, fillFromRecord, pastYears, readCharged } from "../chargedPrices.js";
 
 type Change = { fy: number; charge: string; price: string };
 
@@ -32,7 +32,9 @@ export function ChargedPrices(props: {
   const model = new Map((props.modelPrices?.rows ?? []).map((r) => [r, r["Model price"] ?? r.Price] as const).filter(([r, p]) => r.Version === props.pricing && p !== null && p !== undefined).map(([r, p]) => [`${String(r.FY)}|${String(r.Charge)}`, Number(String(p))]));
   // Only a priced year can be fixed: years to now that the shown pricing prices, and any year the file holds.
   const priced = new Set([...model.keys()].map((k) => Number(k.slice(2, 6))));
-  const years = pastYears(props.firstFY, props.lastFY, props.today, props.yearEndMonth, grid.years).filter((y) => priced.has(y) || grid.years.includes(y));
+  // Through the end of the pricing period this year is in: its later years' prices are already set.
+  const through = currentPeriodEnd(props.modelPrices?.rows ?? [], props.pricing, props.today, props.yearEndMonth) ?? undefined;
+  const years = pastYears(props.firstFY, props.lastFY, props.today, props.yearEndMonth, grid.years, through).filter((y) => priced.has(y) || grid.years.includes(y));
   const commit = (changes: Change[]) => {
     const err = props.onChange(changes);
     setError(err);

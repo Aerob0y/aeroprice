@@ -26,7 +26,7 @@ import { saveAero } from "../src/storage/aero.js";
 import { bundledAppState } from "../src/app/southlake.js";
 import { inputChoices, madeOf, pricingGroups, pricingsOf } from "../src/app/pricings.js";
 import { differingPicks, inputVersionList, pricingList } from "../src/app/versionList.js";
-import { keyChartTag, MAIN_DEFAULT, mainCharts, searchCharts, togglePin } from "../src/app/chartPage.js";
+import { customChart, customCharts, everyVersionSpec, keptKey, keyChartTag, MAIN_DEFAULT, mainCharts, openingStep, searchCharts, togglePin, viewName } from "../src/app/chartPage.js";
 import { VersionListView } from "../src/app/components/ChartPage.js";
 import { MadeOf } from "../src/app/components/Pricings.js";
 import { southlakeState } from "./southlake.js";
@@ -151,13 +151,15 @@ describe("trial Traffic page", () => {
     const page = readFileSync("src/app/components/ChartPage.tsx", "utf8");
     expect(page).toContain("useState(true)"); // left open at first
     expect(page).toMatch(/\[rightOpen, setRightOpen\] = useState\(!!props\.otherTab\)/); // folded unless a tab was sent (UI-NAV-003)
-    const order = ["<summary>Key charts</summary>", "<summary>{props.versionList?.heading ?? \"Versions\"}</summary>", "<summary>Main charts</summary>", "<summary>All charts", "<summary>Change this chart</summary>"].map((h) => page.indexOf(h));
+    const order = ["<summary>Views</summary>", "<summary>{props.versionList?.heading ?? \"Versions\"}</summary>", "<summary>Charts</summary>", "<summary>Change this chart</summary>"].map((h) => page.indexOf(h));
     expect(order.every((i, k) => i > 0 && (k === 0 || i > order[k - 1]!))).toBe(true);
-    // Every section folds on its own (no accordion name); Key charts, the list and Main charts start open.
+    // Every section folds on its own (no accordion name); Views, the list and Charts start open.
     expect(page).not.toContain('name="lab-sections"');
     const sections = [...page.matchAll(/<details className="lab-section (lab-[a-z]+)"( open)?>/g)].map((m) => [m[1], !!m[2]]);
-    expect(sections).toEqual([["lab-key", true], ["lab-list", true], ["lab-isolate", false], ["lab-main", true], ["lab-all", false], ["lab-change", false]]);
-    for (const c of ["lab-key", "lab-list", "lab-main", "lab-all", "lab-change"]) expect(css).toMatch(new RegExp(`\\.lab-section\\.${c} \\{ --lab-bg:`));
+    expect(sections).toEqual([["lab-key", true], ["lab-list", true], ["lab-isolate", false], ["lab-main", true], ["lab-change", false]]);
+    // No heading over a chart: only an open view's slide title (UI-LAB-004).
+    expect(page).toContain('{activeEntry?.note && <h2 className="story-question">{activeEntry.note}</h2>}');
+    for (const c of ["lab-key", "lab-list", "lab-main", "lab-change"]) expect(css).toMatch(new RegExp(`\\.lab-section\\.${c} \\{ --lab-bg:`));
     // The numbers are an Options choice; the even-ruled switches; no Explore the data section.
     // Options sit at the foot of Edit; no Download section (each chart's toolbar downloads it).
     expect(page.indexOf("Fit the axis to the data")).toBeGreaterThan(page.indexOf("<FilterBar"));
@@ -218,7 +220,8 @@ describe("trial Traffic page", () => {
     // Read-only readers see the list without the buttons that change it.
     const page = readFileSync("src/app/components/ChartPage.tsx", "utf8");
     expect(page).toMatch(/props\.keyCharts\.editable && \(\s*<span className="lab-story-tools">/);
-    expect(page).toMatch(/props\.keyCharts\.editable && \(\s*<form className="lab-story-form"/);
+    expect(page).toMatch(/props\.keyCharts\.editable && viewForm && \(\s*<form className="lab-story-form"/);
+    expect(page).toMatch(/props\.keyCharts\.editable && !viewForm && <button className="lab-story-add"[\s\S]*?>\+ Create view<\/button>/);
     expect(readFileSync("src/app/App.tsx", "utf8")).toContain("editable: !readOnly && !presenting");
   });
 
@@ -251,11 +254,15 @@ describe("trial Traffic page", () => {
     expect(openLabKeyChart(made, { version: "Base", baseline: null }, list).spec!.title).toBe("Passengers by Market");
 
     const page = readFileSync("src/app/components/ChartPage.tsx", "utf8");
+    // Charts don't take a typed title or subtitle; Change this chart ends with Keep changes, Revert and Add to charts (UI-LAB-006).
     const change = page.slice(page.indexOf("<summary>Change this chart</summary>"));
-    expect(change.indexOf("<span>Title</span>")).toBeGreaterThan(0);
-    expect(change.indexOf("<span>Subtitle</span>")).toBeGreaterThan(change.indexOf("<span>Title</span>"));
-    expect(change.indexOf("<span>Subtitle</span>")).toBeLessThan(change.indexOf("<span>Show</span>"));
-    expect(page).toMatch(/<span>Name<\/span>[\s\S]*\+ Keep this view as a Key chart/);
+    expect(change).not.toContain("<span>Title</span>");
+    expect(change).not.toContain("<span>Subtitle</span>");
+    expect(change.indexOf(">Keep changes</button>")).toBeGreaterThan(change.indexOf("Show the numbers under the charts"));
+    expect(change.indexOf(">Revert</button>")).toBeGreaterThan(change.indexOf(">Keep changes</button>"));
+    expect(change.indexOf("+ Add to charts")).toBeGreaterThan(change.indexOf(">Revert</button>"));
+    // Create view asks for a view name, slide title, chart name and subtitle (UI-LAB-005).
+    expect(page).toMatch(/<span>View name<\/span>[\s\S]*<span>Slide title<\/span>[\s\S]*<span>Chart name<\/span>[\s\S]*<span>Subtitle<\/span>/);
     const css = readFileSync("src/app/components/chartPage.css", "utf8");
     expect(css).toContain(".lab-left { position: sticky; top: 0; height: calc(100vh - 49px - 28px);");
     expect(css).toContain("main.lab-main { max-width: none; margin: 0; padding: 0; }");
@@ -339,25 +346,30 @@ describe("the Traffic page drawn", () => {
     const html = renderPage("traffic", 1, results);
     expect(html).toContain("<strong>Traffic</strong>");
     expect(html).toContain('aria-current="true">Passengers by Market</button>');
+    // Every chart, grouped, sits under View all (UI-LAB-007), its group names glossed.
+    expect(html).toMatch(/aria-expanded="false">View all \(\d+\)<\/button><div class="lab-all-list" hidden="">/);
     expect(html).toContain('<h4 class="lab-group-name">Selected charts</h4>');
-    expect(html).toMatch(/<h4 class="lab-group-name"><span class="term"[^>]*data-term="MCTOW"[^>]*>MCTOW<\/span><\/h4>/);
+    expect(readFileSync("src/app/components/ChartPage.tsx", "utf8")).toContain('<h4 className="lab-group-name"><Glossed text={g} /></h4>');
     expect(html).toContain("click a bar to drill down");
     expect(html).not.toContain("Explore the data");
     const movements = renderPage("traffic", 4, results);
     expect(movements).toContain('aria-current="true">Movements</button>');
-    // Main charts start on the page's first hand-picked charts, each with a pin; every chart has one under All charts (UI-LAB-007).
-    const mainPart = html.slice(html.indexOf("<summary>Main charts</summary>"), html.indexOf("<summary>All charts"));
-    expect(mainPart).toContain('aria-pressed="true" aria-label="Unpin Passengers by Market"');
-    expect(html).toMatch(/<summary>All charts <span class="lab-count">\d+<\/span><\/summary><input class="lab-search" type="search" aria-label="Search charts"/);
+    // Charts starts on the page's first hand-picked charts, each with a pin (UI-LAB-007).
+    // The pinned part: up to View all, under which every chart sits (hidden until opened).
+    const part = (h: string) => h.slice(h.indexOf("<summary>Charts</summary>"), h.indexOf(">View all ("));
+    expect(part(html)).toContain('aria-pressed="true" aria-label="Unpin Passengers by Market"');
     const pinnedOwn = renderPage("traffic", 1, results, undefined, [], { mainCharts: ["Movements|Market"] });
-    const ownPart = pinnedOwn.slice(pinnedOwn.indexOf("<summary>Main charts</summary>"), pinnedOwn.indexOf("<summary>All charts"));
-    expect(ownPart).toContain('aria-label="Unpin Movements by Market"');
-    expect(ownPart).not.toContain("Passengers by Market");
-    expect(ownPart).toContain("Back to this page&#x27;s own");
-    // Key charts carry the pricing they speak for (UI-LAB-005).
-    const kept = renderPage("traffic", 1, results, undefined, [savedViewOf("traffic", 4, { version: "Base", baseline: "High pax" })]);
-    expect(kept).toMatch(/class="lab-story-open"[^>]*>[^<]+<\/button><span class="lab-tag"[^>]*>Base vs High pax<\/span>/);
-    expect(kept).toContain("+ Keep this view as a Key chart");
+    expect(part(pinnedOwn)).toContain('aria-label="Unpin Movements by Market"');
+    expect(part(pinnedOwn)).not.toContain("Passengers by Market");
+    // Custom charts are listed with the others, under Custom (UI-LAB-006).
+    const custom = { ...startOf("pax"), id: "custom:1", title: "My passengers" };
+    const withCustom = renderPage("traffic", 1, results, undefined, [], { mainCharts: ["custom:1"], customCharts: [custom] });
+    expect(part(withCustom)).toContain('aria-label="Unpin My passengers"');
+    // Views carry the pricing they speak for, and are listed by their view name (UI-LAB-005).
+    const kept = renderPage("traffic", 1, results, undefined, [{ ...savedViewOf("traffic", 4, { version: "Base", baseline: "High pax" }), view: "Movements story" }]);
+    expect(kept).toMatch(/class="lab-story-open"[^>]*>Movements story<\/button><span class="lab-tag"[^>]*>Base vs High pax<\/span>/);
+    expect(kept).toContain('aria-label="Edit Movements story"');
+    expect(kept).toContain("+ Create view");
     // A ready-made chart keeps the same sections, each saying where its own controls are (UI-LAB-004).
     for (const h of ["Change this chart"]) expect(movements).toContain(`<summary>${h}</summary>`);
     expect(movements).toContain("This chart is drawn its own way");
@@ -426,6 +438,12 @@ describe("the chart side panel", () => {
     expect(togglePin("traffic", list, pins, "Passengers|Market")).not.toContain("Passengers|Market");
     expect(mainCharts("traffic", list, ["Gone|Chart", "Passengers|Airline"]).map((c) => c.id)).toEqual(["Passengers|Airline"]);
     expect(mainCharts("traffic", list, [])).toEqual([]);
+    // Prices leads with each charge, then each category of passenger's price, then the average (UI-LAB-007).
+    const prices = mainCharts("prices", pageCharts("prices", southlakeResults()), undefined).map((c) => c.id);
+    expect(prices.indexOf("view:categoryPrices")).toBe(0);
+    expect(openingStep("prices")).toBe(7);
+    expect(openingStep("traffic")).toBe(1);
+
     // Search keeps the charts holding every word, case ignored.
     expect(searchCharts(list, "").length).toBe(list.length);
     expect(searchCharts(list, "passengers AIRLINE").map((c) => c.id)).toContain("Passengers|Airline");
@@ -449,6 +467,13 @@ describe("the chart side panel", () => {
     expect(keyChartTag(labKeyChart({ ...startOf("aircraft") }, labChart("aircraft"), pick, "difference", true, "3"), list)).toBe("High pax vs Base");
     expect(keyChartTag(savedViewOf("traffic", 4, { version: "Base", baseline: null }), list)).toBe("Base");
     expect(keyChartTag(labKeyChart(startOf("forecasts"), labChart("forecasts"), pick, "none", true, "4"), list)).toBeNull();
+  });
+  it("draws every version on one chart, one line each (covers UI-LAB-011)", () => {
+    const spec = { id: "x", title: "Capex", measure: "Amount", series: "Group", drill: { hierarchy: "Plan", path: [] }, type: "stacked" as const, filters: { Group: ["Airfield"] }, baseline: "B" } as unknown as Parameters<typeof everyVersionSpec>[0];
+    const every = everyVersionSpec(spec);
+    expect(every).toMatchObject({ series: "Version", drill: null, type: "line", filters: { Group: ["Airfield"] } });
+    expect("baseline" in every).toBe(false);
+    expect(everyVersionSpec({ ...spec, type: "bar" }).type).toBe("bar");
   });
 });
 
@@ -489,5 +514,36 @@ describe("ready-made charts rebuilt as editable charts", () => {
     }
     // The ones drawn their own way stay ready-made.
     for (const v of ["movements", "opexBridge", "capexMoved", "waccCalculator", "comcomChecks"] as const) expect(EDITABLE_VIEWS[v]).toBeUndefined();
+  });
+});
+
+describe("keeping, reverting and adding charts", () => {
+  it("keeps a chart as changed, reverts it and adds it to Custom, all in the save file (covers UI-LAB-006, STO-MAIN-001)", async () => {
+    const AT = "2026-12-16T00:00:00Z";
+    const base = bundledAppState("ridgeway");
+    const pax = startOf("pax");
+    const c = labChart("pax");
+    // Keep changes puts the chart into the model under "<tab>|<chart>"; Revert (null) drops it.
+    const changed = { ...pax, type: "line" as const };
+    const kept = applyEdit(base, { kind: "keepChart", key: keptKey("traffic", c.id), spec: changed }, AT);
+    expect(kept.keptCharts).toEqual({ "traffic|Passengers|Market": changed });
+    expect(applyEdit(kept, { kind: "keepChart", key: keptKey("traffic", c.id), spec: null }, AT).keptCharts).toBeUndefined();
+    // Add to charts: the chart as changed, under its own name and a fresh id, without the page's version.
+    const own = customChart({ ...changed, filters: { ...changed.filters, Version: ["High pax"] }, baseline: "Base" }, c, "7", "  International growth ");
+    expect([own.id, own.title, own.type, own.filters.Version, own.baseline]).toEqual(["custom:7", "International growth", "line", undefined, undefined]);
+    expect(customChart(pax, c, "8", "").title).toBe("Passengers by Market");
+    const added = applyEdit(kept, { kind: "addCustomChart", topic: "traffic", chart: own }, AT);
+    expect(() => applyEdit(added, { kind: "addCustomChart", topic: "traffic", chart: own }, AT)).toThrow();
+    // Listed under Custom, starting as it was added.
+    const listed = customCharts(added.customCharts!.traffic, results);
+    expect(listed.map((x) => [x.id, x.name, x.group])).toEqual([["custom:7", "International growth", "Custom"]]);
+    const t = results[listed[0]!.node]!;
+    expect(labStartSpec(listed[0]!, defaultSpec(t, listed[0]!.node, "x"), []).type).toBe("line");
+    const reopened = (await openAppState(await saveAero(added, "password1", "test", 1000), "password1", AT)).state;
+    expect([reopened.keptCharts, reopened.customCharts]).toEqual([added.keptCharts, added.customCharts]);
+    expect(applyEdit(reopened, { kind: "removeCustomChart", topic: "traffic", id: "custom:7" }, AT).customCharts).toBeUndefined();
+    // A view's own name shows in the list, else its chart name.
+    expect(viewName({ ...pax, view: " Growth story " })).toBe("Growth story");
+    expect(viewName(pax)).toBe(pax.title);
   });
 });

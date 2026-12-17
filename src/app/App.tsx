@@ -46,11 +46,13 @@ import { reviewerModel, shareableCharts, withSigningKey } from "./share.js";
 import type { Audience } from "../storage/share.js";
 import { DemandContext, demandable, isOnDemand, slowestSteps } from "./demand.js";
 import { saveWhatIfEdits } from "./capexWhatIf.js";
-import { waccEdits } from "./wacc.js";
+import { waccEdits, waccFromEdits } from "./wacc.js";
 import { inputVersionOf } from "../calc/pricings.js";
 import { modelYears } from "./periodFlags.js";
+import { addPlanEdits, deletePlanEdits, planLines, renamePlanEdits, setPlanEdits, startPlansEdits } from "./periodPlans.js";
+import { PeriodPlansPage } from "./components/PeriodPlans.js";
 import { recordSet, reproduceCheck } from "./reproduce.js";
-import { copyEdits, madeOf, makeBaseEdits, newOptionEdits, PAGE_INPUT, pathEdits, periodsEdits, pricingsOf, renameEdits, startPricingsSource, swapEdits, waccText } from "./pricings.js";
+import { copyEdits, madeOf, makeBaseEdits, newOptionEdits, PAGE_INPUT, pathEdits, planEdits, pricingsOf, renameEdits, startPricingsSource, swapEdits, waccText } from "./pricings.js";
 import { differingPicks } from "./versionList.js";
 import { MadeOf, VersionsPage } from "./components/Pricings.js";
 import { ChargedPrices } from "./components/ChargedPrices.js";
@@ -64,7 +66,7 @@ import { browserStore, canReload, pickWithHandles, recentLabel, recentRecord, re
 
 export const ENGINE_VERSION = "0.3.0";
 
-type Tab = "start" | "about" | "data" | "versions" | "overview" | "flow" | `st:${string}` | `ds:${string}` | "keycharts" | "whatif" | "airports" | "window" | "carried" | "settings" | "audit";
+type Tab = "start" | "about" | "data" | "versions" | "periods" | "overview" | "flow" | `st:${string}` | `ds:${string}` | "keycharts" | "whatif" | "airports" | "window" | "carried" | "settings" | "audit";
 
 export function App() {
   // The page address holds the tab and the chart shown on it (GRA-OPT-003), so a link or a reload opens it as it was.
@@ -103,6 +105,8 @@ export function App() {
   const { model, raw, status } = useMemo(() => toModelState(state), [state.sources, state.settings, state.scenarios]);
   // Pricings (CALC-PRICING-001): what each pricing is made of, and the pricings file's error, if any.
   const pricingList = useMemo(() => pricingsOf(raw), [raw]);
+  // The named pricing periods plans (UI-OPT-002) and the pricings that choose each.
+  const plans = useMemo(() => planLines(raw, pricingList), [raw, pricingList]);
   const pricingsError = status.pricings?.issues.find((i) => i.level === "error")?.message ?? null;
   const yearEndMonth = Number(state.settings.yearEndMonth) || undefined;
   const sourceNote = `aeroprice, ${state.name}, engine ${ENGINE_VERSION}`;
@@ -233,42 +237,17 @@ export function App() {
   };
   // The reproduce check of each recorded set pricing (CALC-SET-001), worked out once per run.
   const setChecks = useMemo(() => new Map((state.setRecords ?? []).map((r) => [r.pricing, reproduceCheck(r, model, results.prices)])), [state.setRecords, model, results.prices]);
+  // What the shown pricing is made of, under it in the chart page's list (UI-PRICING-002, UI-LAB-009): read only. A
+  // pricing's picks are changed in one place, Options > Pricings and versions, never from a chart page.
   const madeOfPanel = shownPricing && !scoped ? (
     <MadeOf
       pricing={shownPricing}
       lines={madeOf(raw, shownPricing.name)}
       differs={differingPicks(raw, shownPricing.name, pick.baseline)}
-      editable={!readOnly && !presenting}
-      onSwap={(column, version) => {
-        try {
-          const { edits, show: next } = swapEdits(state, shownPricing.name, column, version);
-          const err = applyAll(edits);
-          if (err) setError(err);
-          else {
-            setPick({ version: next, baseline: next === shownPricing.name ? pick.baseline : shownPricing.name });
-            if (next !== shownPricing.name) setNotice(`Made a new option, "${next}", from ${shownPricing.name}. Rename it under the picker.`);
-          }
-        } catch (err) {
-          setError(err instanceof Error ? err.message : String(err));
-        }
-      }}
-      onRename={(name) => {
-        try {
-          const err = applyAll(renameEdits(state, shownPricing.name, name));
-          if (!err) setPick({ version: name.trim(), baseline: pick.baseline });
-          return err;
-        } catch (err) {
-          return err instanceof Error ? err.message : String(err);
-        }
-      }}
-      onMakeBase={() => {
-        const today = new Date().toISOString().slice(0, 10);
-        // The old base case becomes a set pricing: its prices and inputs are recorded for the reproduce check (CALC-SET-001).
-        const was = pricingList?.find((p) => p.status === "Base case" && p.name !== shownPricing.name);
-        const record: Edit[] = was ? [{ kind: "recordSet", record: recordSet(model, results.prices, was.name, today) }] : [];
-        const err = applyAll([...makeBaseEdits(state, shownPricing.name, today), ...record]);
-        if (err) setError(err);
-      }}
+      editable={false}
+      onSwap={() => {}}
+      onRename={() => null}
+      onMakeBase={() => {}}
       openVersions={() => open("versions")}
     />
   ) : null;
@@ -414,11 +393,11 @@ export function App() {
       <main className={story && hasPage(story.topic) ? "lab-main" : tab === "flow" ? "how-main" : undefined}><ChartExportContext.Provider value={chartExport}><DemandContext.Provider value={demand}><ReasonsContext.Provider value={reasonsCtx}>
         {(tab === "start" || (!loaded && tab !== "about")) && <Landing onAction={fileAction} onOpen={(f) => { setOpenFile(f); setDialog("open"); }} onAbout={() => setTab("about")} />}
         {tab === "about" && <About onAction={fileAction} onHome={() => setTab("start")} />}
-        {tab === "data" && !readOnly && <DataTab state={state} status={status} apply={apply} selected={selected} onSelect={setSelected} results={results} />}
+        {tab === "data" && !readOnly && <DataTab state={state} status={status} apply={apply} applyAll={applyAll} selected={selected} onSelect={setSelected} results={results} />}
         {tab === "flow" && <HowItWorks results={results} version={pick.version} setVersion={(v) => setPick({ version: v, baseline: pick.baseline })} go={(t) => open(t as Tab)} title={nodeTitle} />}
-        {tab === "overview" && <OverviewPage results={results} pick={pick} warnings={result ? warningList(result.report.warnings, nodeTitle).map((w) => w.text) : []} yearEndMonth={yearEndMonth ?? 6} bar={bar} go={(t) => open(t as Tab)} model={model} />}
+        {tab === "overview" && <OverviewPage results={results} version={pick.version} go={(t) => open(t as Tab)} model={model} />}
         {/* Tabs with a chart page open on it, at the step's chart (UI-LAB-001); the others keep the guided story. */}
-        {story && hasPage(story.topic) && <ChartPage key={story.topic} topic={story.topic} step={story.step} ctx={isoResults ? { ...ctx, results: isoResults, pick: isolate.full ? { version: pick.version, baseline: fullName(pick.version) } : pick } : ctx} bar={bar} versionList={versionList} madeOf={madeOfPanel} mainCharts={state.mainCharts?.[story.topic]} isolate={isolatePanel} note={isoResults ? `${pick.version} isolated: ${isolateNote(isolateParts, isolate)}${isolate.full ? `. Compare shows ${fullName(pick.version)}.` : "."}` : null} versionLabel={isoResults ? (v) => (v === pick.version ? `${versionLabel(v)} isolated` : versionLabel(v)) : versionLabel} setPick={setPick} keyCharts={{ list: state.charts, apply, editable: !readOnly && !presenting }} datasets={show.explore ? datasets[story.topic] : []} go={(t) => open(t as Tab)} otherTab={otherTab} setOtherTab={setOtherTab} />}
+        {story && hasPage(story.topic) && <ChartPage key={story.topic} topic={story.topic} step={story.step} ctx={isoResults ? { ...ctx, results: isoResults, pick: isolate.full ? { version: pick.version, baseline: fullName(pick.version) } : pick } : ctx} bar={bar} versionList={versionList} madeOf={madeOfPanel} mainCharts={state.mainCharts?.[story.topic]} keptCharts={state.keptCharts} customCharts={state.customCharts?.[story.topic]} isolate={isolatePanel} note={isoResults ? `${pick.version} isolated: ${isolateNote(isolateParts, isolate)}${isolate.full ? `. Compare shows ${fullName(pick.version)}.` : "."}` : null} versionLabel={isoResults ? (v) => (v === pick.version ? `${versionLabel(v)} isolated` : versionLabel(v)) : versionLabel} setPick={setPick} keyCharts={{ list: state.charts, apply, editable: !readOnly && !presenting }} datasets={show.explore ? datasets[story.topic] : []} go={(t) => open(t as Tab)} otherTab={otherTab} setOtherTab={setOtherTab} />}
         {story && !hasPage(story.topic) && <StoryPage key={tab} topic={story.topic} step={story.step} ctx={ctx} go={(t) => open(t as Tab)} nav={stepRow(story.topic, "guided")} />}
         {tab.startsWith("ds:") && stepRow(topicOf(tab.slice(3)), "explore")}
         {tab.startsWith("ds:") && (() => {
@@ -467,6 +446,26 @@ export function App() {
             ))}
           </section>
         )}
+        {tab === "periods" && (() => {
+          // Each change is one undo step; an error is shown on the plan it came from.
+          const tryEdits = (make: () => Edit[]): string | null => { try { return applyAll(make()); } catch (err) { return err instanceof Error ? err.message : String(err); } };
+          const periodsNow = (p: string) => String(model.scenarios?.[p]?.pricing.pricingPeriods ?? model.settings.pricingPeriods ?? "");
+          const basePricing = pricingList?.find((p) => p.status === "Base case") ?? pricingList?.[0];
+          return (
+            <PeriodPlansPage
+              plans={plans}
+              years={modelYears(model.settings)}
+              editable={!readOnly && !presenting}
+              hasPricings={!!pricingList?.length}
+              onAdd={(from) => tryEdits(() => addPlanEdits(state, from?.periods ?? (basePricing ? periodsNow(basePricing.name) : String(model.settings.pricingPeriods ?? "")), from ? `${from.name} copy` : "New plan").edits)}
+              onSet={(plan, text) => tryEdits(() => setPlanEdits(state, plan, text))}
+              onRename={(plan, to) => tryEdits(() => renamePlanEdits(state, plan, to))}
+              onDelete={(plan) => tryEdits(() => deletePlanEdits(state, plan, plans.find((x) => x.name === plan)?.usedBy ?? []))}
+              onStart={pricingList ? () => tryEdits(() => startPlansEdits(state, pricingList, periodsNow)) : undefined}
+              openPricings={() => open("versions")}
+            />
+          );
+        })()}
         {tab === "versions" && (
           <VersionsPage
             raw={raw}
@@ -475,15 +474,43 @@ export function App() {
             editable={!readOnly && !presenting}
             onShow={(p) => { setPick({ version: p, baseline: pick.baseline === p ? null : pick.baseline }); setNotice(`Showing ${p}.`); }}
             onSwap={(p, column, version) => optionChange(() => swapEdits(state, p, column, version), p)}
-            onPeriods={(p, text) => optionChange(() => periodsEdits(state, p, text), p)}
+            onPlan={(p, plan) => optionChange(() => planEdits(state, p, plan), p)}
+            plans={plans}
+            openPlans={() => open("periods")}
             onNewOption={() => optionChange(() => newOptionEdits(state), null)}
             onPath={(p, target) => optionChange(() => pathEdits(state, p, target), p)}
             periodsOf={(p) => ({ text: String(model.scenarios?.[p]?.pricing.pricingPeriods ?? model.settings.pricingPeriods ?? ""), own: state.scenarios[p]?.pricing.pricingPeriods !== undefined })}
             waccOf={(p) => waccText(results["input:parameters"], p)}
+            paramsOf={(p) => { const row = pricingList?.find((x) => x.name === p); return (row && inputVersionOf(row, "parameters")) ?? p; }}
+            onWacc={(p, rate, fromFY) => {
+              try {
+                const row = pricingList?.find((x) => x.name === p);
+                return applyAll(waccFromEdits(state, (row && inputVersionOf(row, "parameters")) ?? p, rate, fromFY, Number(model.settings.lastFY ?? fromFY), yearEndMonth ?? 6));
+              } catch (err) {
+                return err instanceof Error ? err.message : String(err);
+              }
+            }}
             years={modelYears(model.settings)}
             setCheck={(p) => setChecks.get(p) ?? null}
             onRecord={(p) => { const err = applyAll([{ kind: "recordSet", record: recordSet(model, results.prices, p, new Date().toISOString().slice(0, 10)) }]); if (err) setError(err); }}
             onCopy={(p) => optionChange(() => copyEdits(state, p), p)}
+            onRename={(p, name) => {
+              try {
+                const err = applyAll(renameEdits(state, p, name));
+                if (!err && pick.version === p) setPick({ version: name.trim(), baseline: pick.baseline });
+                return err;
+              } catch (err) {
+                return err instanceof Error ? err.message : String(err);
+              }
+            }}
+            onMakeBase={(p) => {
+              const today = new Date().toISOString().slice(0, 10);
+              // The old base case becomes a set pricing: its prices and inputs are recorded for the reproduce check (CALC-SET-001).
+              const was = pricingList?.find((x) => x.status === "Base case" && x.name !== p);
+              const record: Edit[] = was ? [{ kind: "recordSet", record: recordSet(model, results.prices, was.name, today) }] : [];
+              const err = applyAll([...makeBaseEdits(state, p, today), ...record]);
+              if (err) setError(err);
+            }}
             onStart={() => {
               try {
                 const priced = model.datasets.versions ? distinctPriced(results) : [];
@@ -1011,6 +1038,9 @@ function describe(e: Edit): string {
     case "answerQuestion": return e.answer.trim() ? "Answered a question" : "Cleared an answer";
     case "removeQuestion": return "Removed a question";
     case "moveChart": return `Moved a Key chart to place ${e.to + 1}`;
+    case "keepChart": return e.spec ? `Kept the changes to "${e.spec.title}"` : "Put a chart back to its defaults";
+    case "addCustomChart": return `Added "${e.chart.title}" to Custom charts`;
+    case "removeCustomChart": return "Took a chart off Custom charts";
     case "setMainCharts": return e.ids ? `Pinned ${e.ids.length} main chart${e.ids.length === 1 ? "" : "s"}` : "Went back to the page's own main charts";
     case "editKeyChart": return `Changed a Key chart's ${[e.title !== undefined && "name", e.note !== undefined && "note", e.layout !== undefined && "slide layout"].filter(Boolean).join(" and ")}`;
   }
