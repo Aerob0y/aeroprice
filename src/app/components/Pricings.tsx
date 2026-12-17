@@ -136,6 +136,8 @@ export function VersionsPage(props: {
   /** A pricing's pricing periods, and whether it sets them itself; its WACC in words, if priced. */
   periodsOf?: (pricing: string) => { text: string; own: boolean };
   waccOf?: (pricing: string) => string | null;
+  /** The model years, for the WACC cell's "from" year. */
+  years?: number[];
   /** Type a pricing's WACC from a chosen year on (UI-OPT-004); the parameters version it writes to, for the note. */
   onWacc?: (pricing: string, rate: string, fromFY: number) => string | null;
   paramsOf?: (pricing: string) => string;
