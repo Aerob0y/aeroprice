@@ -78,9 +78,9 @@ describe("pricings in the app", () => {
     const html = renderToStaticMarkup(createElement(VersionsPage, { raw, pricings: pricingsOf(raw), error: null, editable: true, onShow: () => {}, onStart: () => null }));
     const rows = [...html.matchAll(/<tr( class="base")?><th scope="row"><button[^>]*>([^<]+)<\/button>/g)].map((m) => m[2]);
     expect(rows).toEqual(["Minimal capex", "Minimal high growth", "Minimal negative growth", "Major redevelopment", "Major high growth", "Major negative growth", "Major on last plan traffic", "Major tilted overall", "Major tilted per asset", "Last plan"]);
-    expect(html).toContain("<td>Set 2022-12-01</td>");
+    expect(html).toContain("<td>Set 2025-05-01</td>");
     // Last plan's traffic differs from the base case; its opex does not.
-    expect(html).toMatch(/Last plan<\/button><\/th><td>Set 2022-12-01<\/td><td>Minimal capex<\/td><td class="differs">Last plan<\/td>/);
+    expect(html).toMatch(/Last plan<\/button><\/th><td>Set 2025-05-01<\/td><td>Minimal capex<\/td><td class="differs">Last plan<\/td>/);
     expect(html).toContain("<h4>Traffic</h4>");
     expect(html).toMatch(/Last plan<\/span> <span class="hint">\d+ rows<\/span><span class="used-by"> used by Major on last plan traffic, Last plan<\/span>/);
     expect(html).not.toContain("Start pricings");
@@ -211,18 +211,18 @@ describe("pricing periods by clicking years (covers UI-OPT-002)", () => {
       periodsOf: () => ({ text: base, own: false }), years: modelYears(model.settings),
     }));
     expect(html).toContain("Years…");
-    expect(modelYears(model.settings)).toEqual(Array.from({ length: 12 }, (_, i) => 2026 + i));
-    // A click on FY2031 starts a period there: PSE4 runs three years.
-    const clicked = flagsText(toggleFlag(flagsFrom(base), 2031));
-    expect(clicked.startsWith("PSE4: FY2028-FY2030; ")).toBe(true);
+    expect(modelYears(model.settings)).toEqual(Array.from({ length: 16 }, (_, i) => 2025 + i));
+    // A click on FY2032 starts a period there: PSE5 runs three years.
+    const clicked = flagsText(toggleFlag(flagsFrom(base), 2032));
+    expect(clicked.startsWith("PSE4: FY2026-FY2028; PSE5: FY2029-FY2031; ")).toBe(true);
     const made = periodsEdits(ridgeway, "Minimal high growth", clicked);
     const s = run(ridgeway, made.edits);
     const priced = toModelState(s).model;
     const e = new Engine(modelNodes(priced.datasets));
     e.run(priced);
-    const firstPeriod = (v: string) => e.result("periods").rows.filter((r) => r.Version === v && r.Period === "PSE4").map((r) => String(r.FY));
-    expect(firstPeriod("Minimal high growth")).toEqual(["FY2028", "FY2029", "FY2030"]);
-    expect(firstPeriod("Minimal capex")).toEqual(["FY2028", "FY2029", "FY2030", "FY2031", "FY2032"]);
+    const nextPeriod = (v: string) => e.result("periods").rows.filter((r) => r.Version === v && r.Period === "PSE5").map((r) => String(r.FY));
+    expect(nextPeriod("Minimal high growth")).toEqual(["FY2029", "FY2030", "FY2031"]);
+    expect(nextPeriod("Minimal capex")).toEqual(["FY2029", "FY2030", "FY2031", "FY2032", "FY2033"]);
   }, 120_000);
 });
 

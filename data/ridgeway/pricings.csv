@@ -8,4 +8,4 @@ Major negative growth,Option,,Major redevelopment,"Major redevelopment, passenge
 Major on last plan traffic,Option,,Major redevelopment,Major redevelopment priced on the last plan's passenger forecast,Major redevelopment,Major redevelopment,Major redevelopment,Last plan,Minimal capex
 Major tilted overall,Option,,Major redevelopment,Major redevelopment with the real price held steady across every pricing period (a tilt balance),Major redevelopment,Major redevelopment,Major redevelopment,Minimal capex,Tilted overall to real price
 Major tilted per asset,Option,,Major redevelopment,Major redevelopment with each asset's charge rising with CPI and passengers,Major redevelopment,Major redevelopment,Major redevelopment,Minimal capex,Tilted per asset to real price
-Last plan,Set,2022-12-01,,"Prices set for PSE3, on the last plan's capex and traffic",Minimal capex,Minimal capex,Last plan,Last plan,Minimal capex
+Last plan,Set,2025-05-01,,"Prices set for PSE4 (FY2026-FY2028), on the last plan's capex and traffic",Minimal capex,Minimal capex,Last plan,Last plan,Minimal capex

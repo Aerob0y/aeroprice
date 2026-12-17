@@ -88,7 +88,10 @@ describe("the washups file (covers CALC-WASHUPS-001)", () => {
     // Minimal capex costs its development projects more than the last plan did: the envelope recovers, the refund-only wash-up does not.
     expect(sum(of(rows, "Capex envelope by group", "Minimal capex"), "Carried to next period").isNegative()).toBe(true);
     expect(sum(of(rows, "Capex delivery refund", "Minimal capex"), "Carried to next period").isZero()).toBe(true);
-    expect(of(rows, "Airfield volumes shared", "Minimal high growth").every((r) => r.Limit === "Capped")).toBe(true);
+    // every year that moved hits the $1m cap (Ridgeway's turboprop passengers do not move)
+    const moved = of(rows, "Airfield volumes shared", "Minimal high growth").filter((r) => Number(r.Difference) !== 0);
+    expect(moved.length).toBeGreaterThan(0);
+    expect(moved.every((r) => r.Limit === "Capped")).toBe(true);
     expect(engine.result(WASHUP_PAYMENTS).rows.length).toBeGreaterThan(0);
   });
 });
