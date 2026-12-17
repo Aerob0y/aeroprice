@@ -5,12 +5,16 @@ Actuals,,Corporate,Terminal Services,0.08
 Actuals,,Corporate,Commercial,0.32
 Actuals,,Airfield,Airfield till,0.94
 Actuals,,Airfield,Commercial,0.06
-Actuals,,Airfield till,Scheduled airfield,0.86
-Actuals,,Airfield till,General aviation,0.14
-Actuals,,General aviation,Fixed wing,0.35
-Actuals,,General aviation,Helicopters,0.65
+Actuals,,Airfield till,Scheduled airfield,0.9
+Actuals,,Airfield till,General aviation,0.1
+Actuals,,Scheduled airfield,Airfield international,0.41
+Actuals,,Scheduled airfield,Airfield domestic jet,0.57
+Actuals,,Scheduled airfield,Airfield turboprop,0.02
+Actuals,,General aviation,Fixed wing,0.45
+Actuals,,General aviation,Helicopters,0.55
 Actuals,,Floorplate,Specified Terminal,0.8
 Actuals,,Floorplate,Commercial,0.2
 Actuals,,Terminal Services,Specified Terminal,1
-Actuals,,Specified Terminal,Domestic,0.6
-Actuals,,Specified Terminal,International,0.4
+Actuals,,Specified Terminal,Terminal international,0.47
+Actuals,,Specified Terminal,Terminal domestic jet,0.5
+Actuals,,Specified Terminal,Terminal turboprop,0.03

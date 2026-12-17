@@ -11,7 +11,7 @@ import { applyEdit, toModelState, type AppState } from "../src/state/app.js";
 const AT = "2026-12-15T00:00:00Z";
 const TILTED = "Major tilted per asset";
 const PLAIN = "Major redevelopment";
-const CHOSEN = "4.2.01 New terminal stage 1";
+const CHOSEN = "4.2.02 Terminal extension";
 
 function roll(app: AppState): Table {
   const { model } = toModelState(app);

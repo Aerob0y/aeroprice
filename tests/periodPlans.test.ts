@@ -18,9 +18,11 @@ const none = () => null;
 describe("Edit pricing periods (covers UI-OPT-002)", () => {
   const ridgeway = bundledAppState("ridgeway");
   const base = String(toModelState(ridgeway).model.settings.pricingPeriods);
+  // Ridgeway's periods: a three-year period already set, then two five-year periods
+  const BASE_PLAN = "3, 5 then 5-year periods";
 
   it("names plans by their lengths and says how long each period runs", () => {
-    expect(planNameFor(base)).toBe("5-year periods");
+    expect(planNameFor(base)).toBe(BASE_PLAN);
     expect(planNameFor("PSE4: FY2028-FY2030; PSE5: FY2031-FY2035")).toBe("3 then 5-year periods");
     expect(planSummary("PSE4: FY2028-FY2030; PSE5: FY2031-FY2031")).toBe("PSE4 3 years, PSE5 1 year");
   });
@@ -31,38 +33,38 @@ describe("Edit pricing periods (covers UI-OPT-002)", () => {
     let s = run(ridgeway, startPlansEdits(ridgeway, pricingsOf(raw)!, periodsOf));
     let after = toModelState(s);
     const lines = planLines(after.raw, pricingsOf(after.raw));
-    expect(lines.map((l) => l.name)).toEqual(["5-year periods"]);
+    expect(lines.map((l) => l.name)).toEqual([BASE_PLAN]);
     expect(lines[0]!.usedBy).toEqual(pricingsOf(raw)!.map((p) => p.name));
     for (const p of pricingsOf(raw)!) expect(after.model.scenarios?.[p.name]?.pricing.pricingPeriods ?? after.model.settings.pricingPeriods).toBe(periodsOf(p.name));
-    // A new plan, a click on FY2031 giving a three-year first period, and an option priced over it.
+    // A new plan, a click on FY2032 giving a three-year second period, and an option priced over it.
     const added = addPlanEdits(s, base, "Short first");
     s = run(s, added.edits);
-    const clicked = flagsText(toggleFlag(flagsFrom(base), 2031));
-    expect(clicked.startsWith("PSE4: FY2028-FY2030; ")).toBe(true);
+    const clicked = flagsText(toggleFlag(flagsFrom(base), 2032));
+    expect(clicked.startsWith("PSE4: FY2026-FY2028; PSE5: FY2029-FY2031; ")).toBe(true);
     s = run(s, setPlanEdits(s, "Short first", clicked));
     s = run(s, planEdits(s, "Minimal high growth", "Short first").edits);
     after = toModelState(s);
     const e = new Engine(modelNodes(after.model.datasets));
     e.run(after.model);
-    const firstPeriod = (v: string) => e.result("periods").rows.filter((r) => r.Version === v && r.Period === "PSE4").map((r) => String(r.FY));
-    expect(firstPeriod("Minimal high growth")).toEqual(["FY2028", "FY2029", "FY2030"]);
-    expect(firstPeriod("Minimal capex")).toEqual(["FY2028", "FY2029", "FY2030", "FY2031", "FY2032"]);
+    const nextPeriod = (v: string) => e.result("periods").rows.filter((r) => r.Version === v && r.Period === "PSE5").map((r) => String(r.FY));
+    expect(nextPeriod("Minimal high growth")).toEqual(["FY2029", "FY2030", "FY2031"]);
+    expect(nextPeriod("Minimal capex")).toEqual(["FY2029", "FY2030", "FY2031", "FY2032", "FY2033"]);
     // Copy, rename (the pricing follows), and delete only a plan no pricing uses.
     s = run(s, addPlanEdits(s, clicked, "Short first copy").edits);
     s = run(s, renamePlanEdits(s, "Short first", "Three then five"));
     after = toModelState(s);
     const named = planLines(after.raw, pricingsOf(after.raw));
-    expect(named.map((l) => [l.name, l.usedBy])).toEqual([["5-year periods", pricingsOf(raw)!.map((p) => p.name).filter((p) => p !== "Minimal high growth")], ["Three then five", ["Minimal high growth"]], ["Short first copy", []]]);
-    expect(() => renamePlanEdits(s, "Three then five", "5-year periods")).toThrow(/already a plan/);
+    expect(named.map((l) => [l.name, l.usedBy])).toEqual([[BASE_PLAN, pricingsOf(raw)!.map((p) => p.name).filter((p) => p !== "Minimal high growth")], ["Three then five", ["Minimal high growth"]], ["Short first copy", []]]);
+    expect(() => renamePlanEdits(s, "Three then five", BASE_PLAN)).toThrow(/already a plan/);
     expect(() => deletePlanEdits(s, "Three then five", named[1]!.usedBy)).toThrow(/used by Minimal high growth/);
     s = run(s, deletePlanEdits(s, "Short first copy", []));
-    expect(planLines(toModelState(s).raw, null).map((l) => l.name)).toEqual(["5-year periods", "Three then five"]);
+    expect(planLines(toModelState(s).raw, null).map((l) => l.name)).toEqual([BASE_PLAN, "Three then five"]);
     expect(() => setPlanEdits(s, "Three then five", "five years")).toThrow(/should look like/);
   }, 120_000);
 
   it("adds the first plan as a new file when there is none", () => {
     const made = addPlanEdits(ridgeway, base);
-    expect(made.name).toBe("5-year periods");
+    expect(made.name).toBe(BASE_PLAN);
     expect(made.edits[0]).toMatchObject({ kind: "addSource", dataset: "period_plans" });
   });
 

@@ -110,7 +110,7 @@ describe("glossary", () => {
       ["src/app/components/WaccCalculator.tsx", "<Glossed text={r.name} />"],
       ["src/app/components/WaccCalculator.tsx", "<Glossed text={r.key === \"percentile\""],
       ["src/app/components/Assumptions.tsx", "<Glossed text={title} />"],
-      ["src/app/components/Pricings.tsx", "<Glossed text=\"Each row is a pricing"],
+      ["src/app/components/Pricings.tsx", "<Glossed text=\"Each column is a pricing"],
       ["src/app/components/Isolate.tsx", "<Glossed text={`${rule.mode"],
     ];
     for (const [f, use] of uses) expect(readFileSync(f, "utf8"), f).toContain(use);
