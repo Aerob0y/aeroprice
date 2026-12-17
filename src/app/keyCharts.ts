@@ -3,7 +3,7 @@
  * each section's charts laid out on slides of its panel layout. Pure, so the grouping and the slide boxes can be
  * tested without a browser; `KeyChartsPage` draws them and `slideImage` composes the downloaded pictures.
  */
-import { isSection, type ChartSpec, type KeyChart, type KeySection, type PanelLayout, type SavedView } from "../contracts/chart.js";
+import { isSection, type ChartSpec, type KeyChart, type KeySection, type KeyText, type PanelLayout, type SavedView } from "../contracts/chart.js";
 
 /** Columns and rows of each panel layout. */
 export const LAYOUTS: Record<PanelLayout, { cols: number; rows: number; label: string }> = {
@@ -13,7 +13,7 @@ export const LAYOUTS: Record<PanelLayout, { cols: number; rows: number; label: s
   "3x1": { cols: 3, rows: 1, label: "Three side by side" },
 };
 
-export type KeyEntry = ChartSpec | SavedView;
+export type KeyEntry = ChartSpec | SavedView | KeyText;
 
 export interface KeyGroup {
   /** The heading, or null for charts placed before any heading (laid out one a slide). */

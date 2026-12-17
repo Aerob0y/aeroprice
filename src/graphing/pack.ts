@@ -4,7 +4,8 @@
  * note, or its name when it has none; a view shown as a table becomes a table slide, continued on further slides when
  * it is long (GRA-PACK-004). Pure, so the running order can be tested without a browser.
  */
-import { isSection, type KeyChart } from "../contracts/chart.js";
+import { isSavedView, isSection, isText, type KeyChart } from "../contracts/chart.js";
+import { numberedPoints, type ShownPoint } from "./points.js";
 
 /** A table as shown on screen: its header and rows as text, and which columns hold numbers (set right). */
 export interface PackTable {
@@ -39,7 +40,7 @@ export function packTable(header: readonly string[], rows: readonly (readonly st
 }
 
 export interface PackSlide {
-  kind: "section" | "chart" | "table";
+  kind: "section" | "chart" | "table" | "text";
   /** The entry it comes from. */
   id: string;
   /** The slide's title: the section's name, or the chart's note (its takeaway), else its name. */
@@ -52,6 +53,8 @@ export interface PackSlide {
   table?: PackTable;
   /** On a table that runs over several slides: this slide's place, as "2 of 3". */
   part?: string;
+  /** Bullet points: beside the exhibit on a chart or table slide (GRA-PACK-006), the body of a text slide. */
+  points?: ShownPoint[];
 }
 
 /**
@@ -74,11 +77,19 @@ export function packSlides(
       slides.push({ kind: "section", id: c.id, title: c.title, subtitle: c.note ?? "", section: c.title });
       continue;
     }
+    if (isText(c)) {
+      // A text slide: its name as the title and its points as the body, a chart or not.
+      slides.push({ kind: "text", id: c.id, title: c.title, subtitle: "", section, points: numberedPoints(c.points, false) });
+      continue;
+    }
     const name = nameOf(c);
     const note = c.note?.trim();
     const head = { id: c.id, title: note || name, subtitle: note ? name : "", section };
+    // Only a free chart can carry numbered marks; a ready-made view's points are plain bullets.
+    const shown = numberedPoints(c.points, !isSavedView(c));
+    const points = shown.length ? { points: shown } : {};
     if (drawn(c.id)) {
-      slides.push({ kind: "chart", ...head });
+      slides.push({ kind: "chart", ...head, ...points });
       continue;
     }
     const table = tableOf(c.id);
@@ -89,7 +100,8 @@ export function packSlides(
     const parts = Math.ceil(table.rows.length / PACK_TABLE_ROWS);
     for (let p = 0; p < parts; p++) {
       const rows = table.rows.slice(p * PACK_TABLE_ROWS, (p + 1) * PACK_TABLE_ROWS);
-      slides.push({ kind: "table", ...head, table: { ...table, rows }, ...(parts > 1 ? { part: `${p + 1} of ${parts}` } : {}) });
+      // The points sit beside the first slide of a table that runs on.
+      slides.push({ kind: "table", ...head, table: { ...table, rows }, ...(parts > 1 ? { part: `${p + 1} of ${parts}` } : {}), ...(p === 0 ? points : {}) });
     }
   }
   // A divider with no chart or table after it before the next divider or the end is dropped.
@@ -107,6 +119,25 @@ export function packFileName(model: string, ext: "pptx" | "pdf"): string {
 export const PACK_SLIDE = { widthIn: 13.333, heightIn: 7.5 } as const;
 /** The chart's box on a chart slide, in inches from the top left: the full-width preset of GRA-021 (12.5 x 5.2 in). */
 export const PACK_CHART_BOX = { x: 0.417, y: 1.6, width: 12.5, height: 5.2 } as const;
+
+/**
+ * With bullet points (GRA-PACK-006) the exhibit keeps the left 8.3 in of the chart box and the points take a 3.9 in
+ * column on its right, 0.3 in apart.
+ */
+export const PACK_SIDE = {
+  exhibit: { x: PACK_CHART_BOX.x, y: PACK_CHART_BOX.y, width: 8.3, height: PACK_CHART_BOX.height },
+  points: { x: PACK_CHART_BOX.x + 8.6, y: PACK_CHART_BOX.y, width: 3.9, height: PACK_CHART_BOX.height },
+} as const;
+
+/** Where a slide's exhibit goes: the whole chart box, or its left part when points sit beside it. */
+export function exhibitBox(slide: PackSlide): { x: number; y: number; width: number; height: number } {
+  return slide.points?.length && slide.kind !== "text" ? PACK_SIDE.exhibit : PACK_CHART_BOX;
+}
+
+/** Where a slide's points go and their text size in points: the side column at 14 pt, or the whole box at 20 pt on a text slide. */
+export function pointsBox(slide: PackSlide): { x: number; y: number; width: number; height: number; size: number } {
+  return slide.kind === "text" ? { ...PACK_CHART_BOX, size: 20 } : { ...PACK_SIDE.points, size: 14 };
+}
 
 /** Fit a picture of this size into a box, keeping its shape and centring it. Units are the box's. */
 export function fitBox(box: { x: number; y: number; width: number; height: number }, w: number, h: number): { x: number; y: number; width: number; height: number } {

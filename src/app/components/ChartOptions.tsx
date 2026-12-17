@@ -6,12 +6,13 @@
  */
 import type * as echarts from "echarts";
 import { useMemo, type ReactNode } from "react";
-import type { ChartData, ChartView } from "../../contracts/chart.js";
+import type { ChartData, ChartView, KeyPoint } from "../../contracts/chart.js";
 import { MAX_PICK, optionsSummary, pickedSeries, seriesGroups, toggleSeries, type Shown } from "../../graphing/options.js";
 import { Chart, chartScale, scaled, type ChartImageSource } from "./Chart.js";
 import { ChartTableView, TableChoices } from "./ChartTable.js";
 import { LABEL_MODES, withValueLabels, type LabelMode } from "../../graphing/labels.js";
 import { splitUnit } from "../../graphing/units.js";
+import { withMarkers } from "../../graphing/points.js";
 import { Popover, YearSlider } from "./FilterBar.js";
 
 type Decorate = (option: echarts.EChartsOption, data: ChartData) => echarts.EChartsOption;
@@ -21,15 +22,18 @@ type Decorate = (option: echarts.EChartsOption, data: ChartData) => echarts.ECha
  * all are at their defaults. Labels are written in the axis' own scale; `labels` gives the unit when the chart was
  * given one and the first year of each pricing period for the "periods" choice.
  */
-export function viewDecorate(view: ChartView, labels: { unit?: string | undefined; periodStarts?: readonly string[] } = {}): Decorate | undefined {
-  if (view.legend !== false && view.axis !== "auto" && !view.labels) return undefined;
+export function viewDecorate(view: ChartView, labels: { unit?: string | undefined; periodStarts?: readonly string[]; points?: readonly KeyPoint[] | undefined } = {}): Decorate | undefined {
+  const marked = !!labels.points?.some((p) => p.at);
+  if (view.legend !== false && view.axis !== "auto" && !view.labels && !marked) return undefined;
   return (option, data) => {
     const out = { ...option };
+    // The numbers of the chart's marked points (GRA-POINT-002), over everything else.
+    if (marked) out.series = withMarkers(option, data, labels.points).series as NonNullable<echarts.EChartsOption["series"]>;
     if (view.labels) {
       const first = (Array.isArray(option.series) ? option.series[0] : undefined) as { type?: string; stack?: unknown; areaStyle?: unknown } | undefined;
       const type = first?.type === "bar" ? (first.stack !== undefined ? "stacked" : "bar") : first?.areaStyle ? "area" : "line";
       const scale = { ...chartScale(data, type, splitUnit(labels.unit ?? data.unit).unit), fixed: true };
-      out.series = withValueLabels(option, data, view.labels, (v) => scaled(v, scale), labels.periodStarts ?? []).series as NonNullable<echarts.EChartsOption["series"]>;
+      out.series = withValueLabels({ series: out.series }, data, view.labels, (v) => scaled(v, scale), labels.periodStarts ?? []).series as NonNullable<echarts.EChartsOption["series"]>;
     }
     if (view.legend === false) out.legend = { show: false };
     if (view.axis === "auto") {
@@ -103,6 +107,8 @@ export function ChartPane(props: {
   context?: string[] | undefined;
   /** Filled with a way to read the chart for the Download image form (GRA-016). */
   imageSource?: { current: ChartImageSource | null } | undefined;
+  /** The chart's bullet points; the marked ones are numbered on the chart (GRA-POINT-002). */
+  points?: readonly KeyPoint[] | undefined;
 }) {
   const { raw, shown, view, onView, versions, isYears } = props;
   const groups = seriesGroups(raw);
@@ -110,7 +116,7 @@ export function ChartPane(props: {
   const from = view.years?.from ?? years[0] ?? "";
   const to = view.years?.to ?? years[years.length - 1] ?? "";
   const setYears = (f: string, t: string) => onView({ years: f === years[0] && t === years[years.length - 1] ? null : { from: f, to: t } });
-  const decorate = useMemo(() => viewDecorate(view, { unit: shown.unit ?? undefined }), [view.legend, view.axis, view.labels, shown.unit]); // eslint-disable-line react-hooks/exhaustive-deps
+  const decorate = useMemo(() => viewDecorate(view, { unit: shown.unit ?? undefined, points: props.points }), [view.legend, view.axis, view.labels, shown.unit, JSON.stringify(props.points ?? [])]); // eslint-disable-line react-hooks/exhaustive-deps
   // The axis keeps the data's own unit (scaled by the house rules, GRA-009) unless the values became an index;
   // today's dollars and a difference are said in the subtitle.
   const indexed = !!shown.unit && shown.unit.startsWith("index");

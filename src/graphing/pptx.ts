@@ -5,7 +5,7 @@
  * PowerPoint table in the same box (GRA-PACK-004); a section slide is a divider with the section's name. House style: Inter Tight titles in off-black, Inter body text in grey, white slides. Pure: the
  * pictures come in as PNG bytes, the file goes out as bytes.
  */
-import { fitBox, PACK_CHART_BOX, tableColumnShares, tableFontSize, type PackSlide, type PackTable } from "./pack.js";
+import { exhibitBox, fitBox, pointsBox, tableColumnShares, tableFontSize, type PackSlide, type PackTable } from "./pack.js";
 import { zip } from "./zip.js";
 
 export interface PackPicture {
@@ -48,9 +48,9 @@ const TABLE_ROW_IN = 0.33;
  * A real PowerPoint table (GRA-PACK-004): editable cells in the house fonts, the header in bold over an accent rule,
  * a thin rule under each row, numbers set right, no fill.
  */
-function tableXml(id: number, table: PackTable): string {
+function tableXml(id: number, table: PackTable, box: { x: number; y: number; width: number }): string {
   const size = tableFontSize(table.header.length) * 100;
-  const widths = tableColumnShares(table).map((sh) => emu(PACK_CHART_BOX.width * sh));
+  const widths = tableColumnShares(table).map((sh) => emu(box.width * sh));
   const rowH = emu(TABLE_ROW_IN);
   const cell = (text: string, col: number, header: boolean) =>
     `<a:tc><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:pPr algn="${table.numeric[col] ? "r" : "l"}"/><a:r><a:rPr lang="en-NZ" sz="${size}"${header ? ' b="1"' : ""} dirty="0"><a:solidFill><a:srgbClr val="${TITLE}"/></a:solidFill><a:latin typeface="${header ? "Inter Tight" : "Inter"}"/></a:rPr><a:t>${esc(text)}</a:t></a:r></a:p></a:txBody>`
@@ -59,9 +59,25 @@ function tableXml(id: number, table: PackTable): string {
   const row = (cells: string[], header: boolean) => `<a:tr h="${rowH}">${cells.map((c, i) => cell(c, i, header)).join("")}</a:tr>`;
   const height = rowH * (table.rows.length + 1);
   return `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${id}" name="Table"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>`
-    + `<p:xfrm><a:off x="${emu(PACK_CHART_BOX.x)}" y="${emu(PACK_CHART_BOX.y)}"/><a:ext cx="${widths.reduce((a, b) => a + b, 0)}" cy="${height}"/></p:xfrm>`
+    + `<p:xfrm><a:off x="${emu(box.x)}" y="${emu(box.y)}"/><a:ext cx="${widths.reduce((a, b) => a + b, 0)}" cy="${height}"/></p:xfrm>`
     + `<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr firstRow="1"/><a:tblGrid>${widths.map((w) => `<a:gridCol w="${w}"/>`).join("")}</a:tblGrid>`
     + `${row(table.header, true)}${table.rows.map((r) => row(r, false)).join("")}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>`;
+}
+
+/**
+ * The slide's bullet points as one editable text box (GRA-PACK-006): a paragraph a point with a hanging indent, a
+ * bullet for a plain point and its bold number for a point marked on the chart.
+ */
+function pointsXml(id: number, s: PackSlide): string {
+  const box = pointsBox(s);
+  const sz = box.size * 100;
+  const run = (text: string, o: { bold?: boolean; color: string }) => `<a:r><a:rPr lang="en-NZ" sz="${sz}"${o.bold ? ' b="1"' : ""} dirty="0"><a:solidFill><a:srgbClr val="${o.color}"/></a:solidFill><a:latin typeface="Inter"/></a:rPr><a:t xml:space="preserve">${esc(text)}</a:t></a:r>`;
+  const paras = (s.points ?? []).map((p) =>
+    `<a:p><a:pPr marL="285750" indent="-285750"><a:spcAft><a:spcPts val="900"/></a:spcAft>${p.n === null ? `<a:buClr><a:srgbClr val="${ACCENT}"/></a:buClr><a:buFont typeface="Arial"/><a:buChar char="&#8226;"/>` : "<a:buNone/>"}</a:pPr>`
+    + `${p.n === null ? "" : run(`${p.n}  `, { bold: true, color: ACCENT })}${run(p.text, { color: TITLE })}</a:p>`).join("");
+  return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Points"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>`
+    + `<p:spPr><a:xfrm><a:off x="${emu(box.x)}" y="${emu(box.y)}"/><a:ext cx="${emu(box.width)}" cy="${emu(box.height)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>`
+    + `<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t"><a:normAutofit/></a:bodyPr><a:lstStyle/>${paras}</p:txBody></p:sp>`;
 }
 
 function slideXml(s: PackSlide, picture: PackPicture | undefined, source: string): string {
@@ -74,9 +90,11 @@ function slideXml(s: PackSlide, picture: PackPicture | undefined, source: string
     shapes.push(textBox(2, "Title", { x: 0.417, y: 0.4, w: 12.5, h: 0.75 }, s.title, { size: 26, bold: true, color: TITLE, font: "Inter Tight", anchor: "b" }));
     const under = [s.subtitle, s.part ? `Table ${s.part}` : ""].filter(Boolean).join("  ·  ");
     if (under) shapes.push(textBox(3, "Subtitle", { x: 0.417, y: 1.15, w: 12.5, h: 0.35 }, under, { size: 14, color: MUTED, font: "Inter" }));
-    if (s.kind === "table" && s.table) shapes.push(tableXml(4, s.table));
+    const box = exhibitBox(s);
+    if (s.kind === "table" && s.table) shapes.push(tableXml(4, s.table, box));
+    if (s.points?.length) shapes.push(pointsXml(6, s));
     if (picture) {
-      const f = fitBox(PACK_CHART_BOX, picture.width, picture.height);
+      const f = fitBox(box, picture.width, picture.height);
       shapes.push(`<p:pic><p:nvPicPr><p:cNvPr id="4" name="Chart" descr="${esc(s.subtitle || s.title)}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>`
         + `<p:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>`
         + `<p:spPr><a:xfrm><a:off x="${emu(f.x)}" y="${emu(f.y)}"/><a:ext cx="${emu(f.width)}" cy="${emu(f.height)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`);

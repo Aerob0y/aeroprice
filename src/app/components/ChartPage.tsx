@@ -82,7 +82,7 @@ function build(table: Table | undefined, spec: ChartSpec | null, yearEndMonth: n
 }
 
 /** The view's legend and axis settings, then the shared value axis when there is one. */
-function decorateWith(view: ChartView, axis: { min: number; max: number } | null, labels: { unit?: string | undefined; periodStarts?: readonly string[] } = {}): Decorate | undefined {
+function decorateWith(view: ChartView, axis: { min: number; max: number } | null, labels: Parameters<typeof viewDecorate>[1] = {}): Decorate | undefined {
   const own = viewDecorate(view, labels);
   if (!axis) return own;
   return (option, data) => {
@@ -211,7 +211,7 @@ export function ChartPage(props: {
   // The first year of each pricing period of the chosen pricing, for the "Start of each pricing period" labels.
   const periodStarts = useMemo(() => periodFirstYears(ctx.results.prices, ctx.pick.version).map((p) => p.at), [ctx.results.prices, ctx.pick.version]);
   const labelUnit = shown?.unit && shown.unit.startsWith("index") ? shown.unit : undefined;
-  const decorate = useMemo(() => decorateWith(view, axis, { unit: labelUnit, periodStarts }), [view.legend, view.axis, view.labels, axis?.min, axis?.max, labelUnit, periodStarts]); // eslint-disable-line react-hooks/exhaustive-deps
+  const decorate = useMemo(() => decorateWith(view, axis, { unit: labelUnit, periodStarts, points: spec?.points }), [view.legend, view.axis, view.labels, axis?.min, axis?.max, labelUnit, periodStarts, JSON.stringify(spec?.points ?? [])]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The other tab's chart (UI-NAV-003): built here so both charts can share the same years.
   const otherList = useMemo(() => (props.otherTab ? pageCharts(props.otherTab.topic, ctx.results) : []), [props.otherTab?.topic, ctx.results]); // eslint-disable-line react-hooks/exhaustive-deps

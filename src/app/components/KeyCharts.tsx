@@ -5,7 +5,8 @@
  */
 import * as echarts from "echarts";
 import { useRef, useState, type ReactNode } from "react";
-import { isSavedView, type ChartSpec, type KeyChart, type KeySection, type PanelLayout, type SavedView } from "../../contracts/chart.js";
+import { isSavedView, isText, type ChartSpec, type KeyChart, type KeySection, type KeyText, type PanelLayout, type SavedView } from "../../contracts/chart.js";
+import { numberedPoints, parsePoints, pointsText } from "../../graphing/points.js";
 import type { Edit } from "../../state/app.js";
 import { keyGroups, LAYOUTS, SLIDE, slideBoxes, slideFileName, type KeyEntry, type KeyGroup } from "../keyCharts.js";
 import { FONTS, INK } from "../theme.js";
@@ -86,6 +87,38 @@ function NoteBox(props: { entry: KeyChart; apply: (e: Edit) => void }) {
   );
 }
 
+/**
+ * The entry's bullet points for its slide (UI-KEY-005), typed one a line and kept when the box is left. On a free
+ * chart a line starting with a place in square brackets is numbered and marked on the chart.
+ */
+function PointsBox(props: { entry: ChartSpec | SavedView | KeyText; apply: (e: Edit) => void }) {
+  const { entry } = props;
+  const markers = !isSavedView(entry) && !isText(entry);
+  const saved = pointsText(entry.points);
+  const [text, setText] = useState(saved);
+  return (
+    <textarea
+      className="key-note key-points-box"
+      rows={isText(entry) ? 5 : 3}
+      aria-label="Points"
+      placeholder={isText(entry) ? "The slide's points, one a line" : markers ? "Points beside the chart on its slide, one a line. Start a line with [FY2028] to number it and mark that year on the chart." : "Points beside the chart on its slide, one a line"}
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={() => {
+        const points = parsePoints(text, markers);
+        if (pointsText(points) !== saved) props.apply({ kind: "editKeyChart", id: entry.id, points });
+      }}
+    />
+  );
+}
+
+/** The entry's points as its slide lists them: a number for a marked point, a bullet for the rest. */
+function PointsList(props: { entry: ChartSpec | SavedView | KeyText }) {
+  const shown = numberedPoints(props.entry.points, !isSavedView(props.entry) && !isText(props.entry));
+  if (!shown.length) return null;
+  return <ul className="key-points">{shown.map((p, i) => <li key={i} className={p.n === null ? undefined : "numbered"}>{p.n !== null && <b>{p.n}</b>}{p.text}</li>)}</ul>;
+}
+
 export function KeyChartsPage(props: KeyChartsProps) {
   const { charts, apply } = props;
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -103,8 +136,25 @@ export function KeyChartsPage(props: KeyChartsProps) {
     setRenaming(id);
   };
 
+  const addText = () => {
+    const id = props.newId ? props.newId() : `text:${Date.now()}`;
+    apply({ kind: "saveChart", chart: { kind: "text", id, title: "New text slide", points: [] } });
+    setRenaming(id);
+  };
+
   const entry = (c: KeyEntry) => {
     const naming = renaming === c.id ? <RenameBox value={c.title} onDone={rename(c)} /> : null;
+    // A text slide (UI-KEY-005): its title, then its points to type; no chart and no takeaway note.
+    if (isText(c)) {
+      return (
+        <div key={c.id} className="key-item key-text" data-key-item={c.id}>
+          <section className="panel">
+            <div className="row">{naming ?? <><h2 className="story-question">{c.title}</h2><span className="spacer" />{controls(c)}</>}</div>
+            {editable ? <PointsBox key={`${c.id}:${pointsText(c.points)}`} entry={c} apply={apply} /> : <PointsList entry={c} />}
+          </section>
+        </div>
+      );
+    }
     const body = isSavedView(c)
       ? props.drawView(c, naming ?? controls(c))
       : (
@@ -117,6 +167,7 @@ export function KeyChartsPage(props: KeyChartsProps) {
       <div key={c.id} className="key-item" data-key-item={c.id}>
         {body}
         {editable ? <NoteBox key={`${c.id}:${c.note ?? ""}`} entry={c} apply={apply} /> : c.note && <p className="hint">{c.note}</p>}
+        {editable ? <PointsBox key={`${c.id}:points:${pointsText(c.points)}`} entry={c} apply={apply} /> : <PointsList entry={c} />}
       </div>
     );
   };
@@ -205,6 +256,7 @@ export function KeyChartsPage(props: KeyChartsProps) {
         {!charts.length && <p className="hint">Your airport's own page of charts. Use "Add to Key charts" on a story step, or Save on any chart under Explore, and it appears here and in the saved file.</p>}
         <span className="spacer" />
         {editable && <button className="link" onClick={addSection}>＋ Section heading</button>}
+        {editable && <button className="link" onClick={addText}>＋ Text slide</button>}
         <button disabled={!charts.length} onClick={() => void downloadPack("pptx")}>Download PowerPoint</button>
         <button disabled={!charts.length} onClick={() => void downloadPack("pdf")}>Download PDF</button>
         <button disabled={!charts.length} onClick={() => void downloadPackData()}>Download data (Excel)</button>

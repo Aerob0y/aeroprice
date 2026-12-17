@@ -719,3 +719,9 @@ main.how-main { max-width: none; }
 .chart-table { max-height: none; }
 .chart-table tr.derived th, .chart-table tr.derived td { color: var(--muted, #64676c); font-style: italic; }
 .chart-table caption { text-align: left; font-weight: 600; padding: 6px 8px; }
+
+/* Bullet points on a Key charts entry (UI-KEY-005). */
+.key-points { margin: 6px 0 0; padding-left: 20px; }
+.key-points li { margin: 2px 0; }
+.key-points li.numbered { list-style: none; margin-left: -20px; }
+.key-points li.numbered b { display: inline-block; width: 20px; color: #0e6b6b; }

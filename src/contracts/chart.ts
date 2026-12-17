@@ -40,6 +40,13 @@ export const ChartOptions = ChartView.extend({
 });
 export type ChartOptions = z.infer<typeof ChartOptions>;
 
+/**
+ * A point of body text on a Key charts entry (UI-KEY-005): a bullet beside the exhibit on its slide. With `at` (a
+ * category along the chart's x axis, such as "FY2028") the point is numbered, and its number is marked on the chart.
+ */
+export const KeyPoint = z.object({ text: z.string().min(1), at: z.string().min(1).optional() });
+export type KeyPoint = z.infer<typeof KeyPoint>;
+
 export const ChartSpec = z.object({
   id: z.string().min(1),
   title: z.string(),
@@ -73,6 +80,8 @@ export const ChartSpec = z.object({
   subtitle: z.string().optional(),
   /** A view's own name in the Views list (UI-LAB-005); the chart's title when left out. */
   view: z.string().optional(),
+  /** Bullet points beside the chart on its slide (UI-KEY-005). */
+  points: z.array(KeyPoint).optional(),
 });
 export type ChartSpec = z.infer<typeof ChartSpec>;
 
@@ -143,6 +152,8 @@ export const SavedView = z.object({
   note: z.string().optional(),
   /** A view's own name in the Views list (UI-LAB-005); the title when left out. */
   view: z.string().optional(),
+  /** Bullet points beside the view on its slide (UI-KEY-005); never marked on the view. */
+  points: z.array(KeyPoint).optional(),
 });
 export type SavedView = z.infer<typeof SavedView>;
 
@@ -163,8 +174,18 @@ export const KeySection = z.object({
 });
 export type KeySection = z.infer<typeof KeySection>;
 
-/** One entry on Key charts, in page order: a free chart (ChartSpec), a ready-made story view (SavedView) or a section heading. */
-export const KeyChart = z.union([SavedView, KeySection, ChartSpec]);
+/** A text slide on Key charts (UI-KEY-005): a title and bullet points, with no chart. */
+export const KeyText = z.object({
+  kind: z.literal("text"),
+  id: z.string().min(1),
+  title: z.string(),
+  points: z.array(KeyPoint).default([]),
+  note: z.string().optional(),
+});
+export type KeyText = z.infer<typeof KeyText>;
+
+/** One entry on Key charts, in page order: a free chart (ChartSpec), a ready-made story view (SavedView), a section heading or a text slide. */
+export const KeyChart = z.union([SavedView, KeySection, KeyText, ChartSpec]);
 export type KeyChart = z.infer<typeof KeyChart>;
 
 /** Whether a Key charts entry is a ready-made story view rather than a free chart. */
@@ -177,7 +198,12 @@ export function isSection(c: KeyChart): c is KeySection {
   return (c as { kind?: unknown }).kind === "section";
 }
 
+/** Whether a Key charts entry is a text slide. */
+export function isText(c: KeyChart): c is KeyText {
+  return (c as { kind?: unknown }).kind === "text";
+}
+
 /** Whether a Key charts entry is a free chart. */
 export function isFreeChart(c: KeyChart): c is ChartSpec {
-  return !isSavedView(c) && !isSection(c);
+  return !isSavedView(c) && !isSection(c) && !isText(c);
 }

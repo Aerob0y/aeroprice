@@ -4,7 +4,7 @@
  * chart as a JPEG picture in the full-width chart box; a table slide's rows are real text too (GRA-PACK-005). Pure: pictures come in as JPEG bytes, the file goes out as
  * bytes; no dates are written, so the same pack gives the same file.
  */
-import { fitBox, PACK_CHART_BOX, PACK_SLIDE, tableColumnShares, tableFontSize, type PackSlide, type PackTable } from "./pack.js";
+import { exhibitBox, fitBox, PACK_SLIDE, pointsBox, tableColumnShares, tableFontSize, type PackSlide, type PackTable } from "./pack.js";
 
 export interface PdfPicture {
   jpeg: Uint8Array;
@@ -83,15 +83,15 @@ const TABLE_ROW_PT = 0.33 * PT;
 const RULE = rgb("D9D9D6");
 
 /** A table page's rows as real text (GRA-PACK-005): the header in bold over an accent rule, numbers set right. */
-function tableContent(table: PackTable): string {
+function tableContent(table: PackTable, box: { x: number; y: number; width: number }): string {
   const size = tableFontSize(table.header.length);
-  const left = PACK_CHART_BOX.x * PT;
-  const full = PACK_CHART_BOX.width * PT;
+  const left = box.x * PT;
+  const full = box.width * PT;
   const widths = tableColumnShares(table).map((sh) => sh * full);
   const pad = 4;
   let out = "";
   [table.header, ...table.rows].forEach((cells, r) => {
-    const top = H - PACK_CHART_BOX.y * PT - r * TABLE_ROW_PT;
+    const top = H - box.y * PT - r * TABLE_ROW_PT;
     const base = top - TABLE_ROW_PT / 2 - size * 0.35;
     let x = left;
     cells.forEach((c, i) => {
@@ -104,6 +104,31 @@ function tableContent(table: PackTable): string {
     const y = (top - TABLE_ROW_PT).toFixed(2);
     out += `${r === 0 ? ACCENT : RULE} RG ${r === 0 ? 1.5 : 0.5} w ${left.toFixed(2)} ${y} m ${(left + full).toFixed(2)} ${y} l S\n`;
   });
+  return out;
+}
+
+/**
+ * A slide's bullet points as real text (GRA-PACK-006): each point wrapped to its column with a hanging indent, a
+ * small accent square for a plain point and its bold number for a point marked on the chart; points that would run
+ * past the foot of the box are left off.
+ */
+function pointsContent(s: PackSlide): string {
+  const box = pointsBox(s);
+  const size = box.size;
+  const indent = size * 1.3;
+  const lead = size * 1.35;
+  const chars = Math.max(8, Math.floor((box.width * PT - indent) / (size * 0.5)));
+  let y = H - box.y * PT - size;
+  const foot = H - (box.y + box.height) * PT;
+  let out = "";
+  for (const p of s.points ?? []) {
+    const lines = wrapText(p.text, chars);
+    if (y - (lines.length - 1) * lead < foot) break;
+    if (p.n === null) out += `${ACCENT} rg ${(box.x * PT).toFixed(2)} ${(y + size * 0.22).toFixed(2)} ${(size * 0.28).toFixed(2)} ${(size * 0.28).toFixed(2)} re f\n`;
+    else out += text(box.x * PT, y, size, "F2", ACCENT, String(p.n));
+    lines.forEach((l, i) => { out += text(box.x * PT + indent, y - i * lead, size, "F1", TITLE, l); });
+    y -= lines.length * lead + size * 0.6;
+  }
   return out;
 }
 
@@ -132,9 +157,11 @@ export function buildPdf(slides: readonly PackSlide[], pictures: ReadonlyMap<str
       lines.forEach((l, i) => { content += text(inch(0.417), H - inch(1.15) - (lines.length - 1 - i) * 30 + 4, 26, "F2", TITLE, l); });
       const under = [s.subtitle, s.part ? `Table ${s.part}` : ""].filter(Boolean).join("  ·  ");
       if (under) content += text(inch(0.417), H - inch(1.15) - 22, 14, "F1", MUTED, wrapText(under, 120)[0] ?? "");
-      if (s.kind === "table" && s.table) content += tableContent(s.table);
+      const box = exhibitBox(s);
+      if (s.kind === "table" && s.table) content += tableContent(s.table, box);
+      if (s.points?.length) content += pointsContent(s);
       if (pic) {
-        const f = fitBox(PACK_CHART_BOX, pic.width, pic.height);
+        const f = fitBox(box, pic.width, pic.height);
         content += `q ${inch(f.width).toFixed(2)} 0 0 ${inch(f.height).toFixed(2)} ${inch(f.x).toFixed(2)} ${(H - inch(f.y + f.height)).toFixed(2)} cm /Im1 Do Q\n`;
       }
       const foot = [s.section, o.source].filter(Boolean).join("  ·  ");
