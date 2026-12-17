@@ -5,7 +5,7 @@ import type { Table } from "../src/contracts/table.js";
 import { Engine } from "../src/engine/engine.js";
 import { applyEdit, toModelState, type AppState, type Edit } from "../src/state/app.js";
 import { bundledAppState } from "../src/app/southlake.js";
-import { freshName, inputChoices, madeOf, makeBaseEdits, newOptionEdits, pathEdits, periodsEdits, pricingGroups, pricingsOf, renameEdits, startPricingsSource, swapEdits, waccText } from "../src/app/pricings.js";
+import { copyEdits, freshName, inputChoices, madeOf, makeBaseEdits, newOptionEdits, pathEdits, periodsEdits, pricingGroups, pricingsOf, renameEdits, startPricingsSource, swapEdits, waccText } from "../src/app/pricings.js";
 import { saveWhatIfEdits } from "../src/app/capexWhatIf.js";
 import { reviewerModel } from "../src/app/share.js";
 import { createElement } from "react";
@@ -161,6 +161,11 @@ describe("options table (covers UI-OPT-001)", () => {
     expect(made.show).toBe("New option");
     let s = run(ridgeway, made.edits);
     expect(pricingRow(s, "New option")).toMatchObject({ Status: "Option", "Compare with": "Minimal capex" });
+    // A copy starts with Show blank (CALC-PRICING-009): a new option is a secondary scenario.
+    expect(pricingRow(s, "New option")!.Show ?? "").toBe("");
+    const copy = copyEdits(ridgeway, "Major redevelopment");
+    expect(pricingRow(ridgeway, "Major redevelopment")!.Show).toBe("Primary");
+    expect(pricingRow(run(ridgeway, copy.edits), copy.show)!.Show).toBe("");
     // An option changes in place.
     const own = "PSE4: FY2027-FY2029; PSE5: FY2030-FY2034";
     const periods = periodsEdits(s, "New option", own);

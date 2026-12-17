@@ -128,6 +128,26 @@ describe("pricings", () => {
     expect(() => applyPricings(withPricings([[...ROWS[0]!, "zigzag"], [...ROWS[1]!, ""], [...ROWS[2]!, ""]], cols))).toThrow(/price path "zigzag"/);
   }, 60_000);
 
+  it("marks each pricing Primary or Secondary, blank by its status, changing no result (covers CALC-PRICING-009)", () => {
+    const cols = [...COLS, "Show"];
+    const p = readPricings(withPricings([[...ROWS[0]!, null], [...ROWS[1]!, "primary"], [...ROWS[2]!, "Secondary"]], cols))!;
+    expect(p.map((x) => x.show)).toEqual(["Primary", "Primary", "Secondary"]);
+    // Blank: base case and set pricings primary, options secondary.
+    expect(readPricings(withPricings())!.map((x) => x.show)).toEqual(["Primary", "Secondary", "Primary"]);
+    expect(() => readPricings(withPricings([[...ROWS[0]!, "Maybe"]], cols))).toThrow(/Show "Maybe"/);
+    // The versions list carries it; nothing else changes.
+    const marked = applyPricings(withPricings([[...ROWS[0]!, ""], [...ROWS[1]!, "Primary"], [...ROWS[2]!, ""]], cols));
+    const plain = applyPricings(withPricings());
+    expect(marked.datasets.versions!.rows.map((r) => [r.Version, r.Show])).toEqual([["Current", "Primary"], ["Board on high pax", "Primary"], ["Old", "Primary"]]);
+    for (const name of Object.keys(plain.datasets).filter((d) => d !== "versions" && d !== "pricings")) expect(marked.datasets[name]).toEqual(plain.datasets[name]);
+    expect(marked.settings).toEqual(plain.settings);
+    // A copy starts with Show blank, so a new option is secondary.
+    const app = bundledAppState("ridgeway");
+    const header = app.sources.pricings!.raw[0]!;
+    const major = app.sources.pricings!.raw.find((r) => r[0] === "Major redevelopment")!;
+    expect(major[header.indexOf("Show")]).toBe("Primary");
+  });
+
   it("compares each pricing with the pricing named in Compare with (covers CALC-PRICING-005)", () => {
     const m = applyPricings(withPricings());
     expect(comparisonBases(m.datasets.versions!, ["Current", "Board on high pax", "Old"])).toEqual([

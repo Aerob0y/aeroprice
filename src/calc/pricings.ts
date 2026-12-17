@@ -21,7 +21,13 @@ export const PRICING_STATUSES = ["Base case", "Option", "Set", "Outturn"] as con
 export type PricingStatus = (typeof PRICING_STATUSES)[number];
 
 /** Columns of the pricings dataset that are not inputs. */
-export const PRICING_META = ["Pricing", "Status", "Set on", "Compare with", "Description", "Notes", "Other inputs", "Price path"] as const;
+export const PRICING_META = ["Pricing", "Status", "Show", "Set on", "Compare with", "Description", "Notes", "Other inputs", "Price path"] as const;
+
+/** Whether a pricing is shown by default (Primary) or only when scenarios are asked for (Secondary), CALC-PRICING-009. */
+export const SHOW_VALUES = ["Primary", "Secondary"] as const;
+export type PricingShow = (typeof SHOW_VALUES)[number];
+/** A blank Show: the base case and past pricings are primary, options secondary. */
+export const defaultShow = (status: PricingStatus): PricingShow => (status === "Option" ? "Secondary" : "Primary");
 
 /** The column naming a pricing's own price path (CALC-PRICING-007). */
 export const PRICE_PATH_COLUMN = "Price path";
@@ -29,6 +35,8 @@ export const PRICE_PATH_COLUMN = "Price path";
 export interface Pricing {
   name: string;
   status: PricingStatus;
+  /** Shown by default or only with the scenarios (CALC-PRICING-009). */
+  show: PricingShow;
   /** When the pricing was set, as written (e.g. 2024-07-01); null when not given. */
   setOn: string | null;
   compareWith: string | null;
@@ -82,9 +90,12 @@ export function readPricings(state: ModelState): Pricing[] | null {
       const v = text(r[c]);
       if (v !== null) from[datasetOfColumn(c)] = v;
     }
+    const showText = text(r.Show);
+    const show = showText === null ? defaultShow(status as PricingStatus) : SHOW_VALUES.find((v) => v.toLowerCase() === showText.toLowerCase());
+    if (!show) throw new Error(`pricings: "${name}" has Show "${showText}"; use Primary or Secondary`);
     const path = text(r[PRICE_PATH_COLUMN])?.toLowerCase() ?? null;
     if (path !== null && !(PATH_TARGETS as readonly string[]).includes(path)) throw new Error(`pricings: "${name}" has price path "${String(r[PRICE_PATH_COLUMN])}"; use one of ${PATH_TARGETS.join(", ")}`);
-    out.push({ name, status: status as PricingStatus, setOn: text(r["Set on"]), compareWith: text(r["Compare with"]), description: text(r.Description), other: text(r["Other inputs"]), from, path });
+    out.push({ name, status: status as PricingStatus, show, setOn: text(r["Set on"]), compareWith: text(r["Compare with"]), description: text(r.Description), other: text(r["Other inputs"]), from, path });
   }
   if (out.filter((p) => p.status === "Base case").length > 1) throw new Error("pricings: more than one pricing is the Base case");
   for (const p of out) {
@@ -152,6 +163,7 @@ export function applyPricings(state: ModelState): ModelState {
       { ...s, name: "Compare with" },
       { ...s, name: "Role" },
       { ...s, name: "Status" },
+      { ...s, name: "Show" },
       { ...s, name: "Set on" },
       { ...s, name: "Description" },
     ],
@@ -161,6 +173,7 @@ export function applyPricings(state: ModelState): ModelState {
       "Compare with": p.compareWith,
       Role: p.status === "Base case" ? "Base case" : p === previous ? "Previous plan" : null,
       Status: p.status,
+      Show: p.show,
       "Set on": p.setOn,
       Description: p.description,
     })),
