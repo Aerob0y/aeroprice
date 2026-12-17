@@ -117,7 +117,7 @@ function optionFor(state: AppState, pricing: string, description: string, cell?:
   const cells = header.map((h, i) => {
     if (h === "Pricing") return name;
     if (h === "Status") return "Option";
-    if (h === "Set on") return "";
+    if (h === "Set on" || h === "Show") return "";
     if (h === "Compare with") return pricing;
     if (h === "Description") return description;
     return cell && i === cell.col ? cell.value : (src.raw[row]![i] ?? "");
@@ -147,7 +147,7 @@ export function swapEdits(state: AppState, pricing: string, column: string, vers
 export function copyEdits(state: AppState, pricing: string): { edits: Edit[]; show: string } {
   const { src, header, row } = locate(state, pricing);
   const name = freshName(state, `${pricing} option`);
-  const cells = header.map((h, i) => (h === "Pricing" ? name : h === "Status" ? "Option" : h === "Set on" ? "" : h === "Compare with" ? pricing : h === "Description" ? `A copy of ${pricing}, to change` : (src.raw[row]![i] ?? "")));
+  const cells = header.map((h, i) => (h === "Pricing" ? name : h === "Status" ? "Option" : h === "Set on" || h === "Show" ? "" : h === "Compare with" ? pricing : h === "Description" ? `A copy of ${pricing}, to change` : (src.raw[row]![i] ?? "")));
   const own = state.scenarios[pricing];
   const copied = own && !versionNames(state).has(pricing) ? [{ kind: "setScenario" as const, version: name, scenario: own }] : [];
   return { edits: [{ kind: "addRow", dataset: PRICINGS, cells }, ...copied], show: name };
@@ -163,7 +163,7 @@ export function newOptionEdits(state: AppState): { edits: Edit[]; show: string }
   if (!base) throw new Error("The pricings file lists no pricing");
   const from = (base[header.indexOf("Pricing")] ?? "").trim();
   const name = freshName(state, "New option");
-  const cells = header.map((h, i) => (h === "Pricing" ? name : h === "Status" ? "Option" : h === "Set on" ? "" : h === "Compare with" ? from : h === "Description" ? `A copy of ${from}` : (base[i] ?? "")));
+  const cells = header.map((h, i) => (h === "Pricing" ? name : h === "Status" ? "Option" : h === "Set on" || h === "Show" ? "" : h === "Compare with" ? from : h === "Description" ? `A copy of ${from}` : (base[i] ?? "")));
   const own = state.scenarios[from];
   const copied = own && !versionNames(state).has(from) ? [{ kind: "setScenario" as const, version: name, scenario: own }] : [];
   return { edits: [{ kind: "addRow", dataset: PRICINGS, cells }, ...copied], show: name };
@@ -359,7 +359,7 @@ function columnEdits(state: AppState, pricing: string, column: string, value: st
       const c = h.trim();
       if (c === "Pricing") return show;
       if (c === "Status") return "Option";
-      if (c === "Set on") return "";
+      if (c === "Set on" || c === "Show") return "";
       if (c === "Compare with") return pricing;
       if (c === "Description") return description;
       return i === at ? value : (raw[row]![i] ?? "");

@@ -1,11 +1,11 @@
-Pricing,Status,Set on,Compare with,Description,Other inputs,Opex,Capex,Traffic,Parameters
-Minimal capex,Base case,,Last plan,"Current base: minimal capital plan, slow passenger growth",Minimal capex,Minimal capex,Minimal capex,Minimal capex,Minimal capex
-Minimal high growth,Option,,Minimal capex,"Minimal capital plan, high passenger growth",Minimal capex,Minimal capex,Minimal capex,Minimal high growth,Minimal capex
-Minimal negative growth,Option,,Minimal capex,"Minimal capital plan, passengers falling then flat",Minimal capex,Minimal capex,Minimal capex,Minimal negative growth,Minimal capex
-Major redevelopment,Option,,Minimal capex,"Major redevelopment, slow passenger growth",Major redevelopment,Major redevelopment,Major redevelopment,Minimal capex,Minimal capex
-Major high growth,Option,,Major redevelopment,"Major redevelopment, high passenger growth",Major redevelopment,Major redevelopment,Major redevelopment,Minimal high growth,Minimal capex
-Major negative growth,Option,,Major redevelopment,"Major redevelopment, passengers falling then flat",Major redevelopment,Major redevelopment,Major redevelopment,Minimal negative growth,Minimal capex
-Major on last plan traffic,Option,,Major redevelopment,Major redevelopment priced on the last plan's passenger forecast,Major redevelopment,Major redevelopment,Major redevelopment,Last plan,Minimal capex
-Major tilted overall,Option,,Major redevelopment,Major redevelopment with the real price held steady across every pricing period (a tilt balance),Major redevelopment,Major redevelopment,Major redevelopment,Minimal capex,Tilted overall to real price
-Major tilted per asset,Option,,Major redevelopment,Major redevelopment with each asset's charge rising with CPI and passengers,Major redevelopment,Major redevelopment,Major redevelopment,Minimal capex,Tilted per asset to real price
-Last plan,Set,2022-12-01,,"Prices set for PSE3, on the last plan's capex and traffic",Minimal capex,Minimal capex,Last plan,Last plan,Minimal capex
+Pricing,Status,Show,Set on,Compare with,Description,Other inputs,Opex,Capex,Traffic,Parameters
+Minimal capex,Base case,,,Last plan,"Current base: minimal capital plan, slow passenger growth",Minimal capex,Minimal capex,Minimal capex,Minimal capex,Minimal capex
+Minimal high growth,Option,,,Minimal capex,"Minimal capital plan, high passenger growth",Minimal capex,Minimal capex,Minimal capex,Minimal high growth,Minimal capex
+Minimal negative growth,Option,,,Minimal capex,"Minimal capital plan, passengers falling then flat",Minimal capex,Minimal capex,Minimal capex,Minimal negative growth,Minimal capex
+Major redevelopment,Option,Primary,,Minimal capex,"Major redevelopment, slow passenger growth",Major redevelopment,Major redevelopment,Major redevelopment,Minimal capex,Minimal capex
+Major high growth,Option,,,Major redevelopment,"Major redevelopment, high passenger growth",Major redevelopment,Major redevelopment,Major redevelopment,Minimal high growth,Minimal capex
+Major negative growth,Option,,,Major redevelopment,"Major redevelopment, passengers falling then flat",Major redevelopment,Major redevelopment,Major redevelopment,Minimal negative growth,Minimal capex
+Major on last plan traffic,Option,,,Major redevelopment,Major redevelopment priced on the last plan's passenger forecast,Major redevelopment,Major redevelopment,Major redevelopment,Last plan,Minimal capex
+Major tilted overall,Option,,,Major redevelopment,Major redevelopment with the real price held steady across every pricing period (a tilt balance),Major redevelopment,Major redevelopment,Major redevelopment,Minimal capex,Tilted overall to real price
+Major tilted per asset,Option,,,Major redevelopment,Major redevelopment with each asset's charge rising with CPI and passengers,Major redevelopment,Major redevelopment,Major redevelopment,Minimal capex,Tilted per asset to real price
+Last plan,Set,,2022-12-01,,"Prices set for PSE3, on the last plan's capex and traffic",Minimal capex,Minimal capex,Last plan,Last plan,Minimal capex
