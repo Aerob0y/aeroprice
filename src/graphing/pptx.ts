@@ -66,7 +66,8 @@ function tableXml(id: number, table: PackTable, box: { x: number; y: number; wid
 
 /**
  * The slide's bullet points as one editable text box (GRA-PACK-006): a paragraph a point with a hanging indent, a
- * bullet for a plain point and its bold number for a point marked on the chart.
+ * bullet for a plain point and its bold number (then a tab, so its text lines up with the rest) for a point marked on
+ * the chart.
  */
 function pointsXml(id: number, s: PackSlide): string {
   const box = pointsBox(s);
@@ -74,7 +75,7 @@ function pointsXml(id: number, s: PackSlide): string {
   const run = (text: string, o: { bold?: boolean; color: string }) => `<a:r><a:rPr lang="en-NZ" sz="${sz}"${o.bold ? ' b="1"' : ""} dirty="0"><a:solidFill><a:srgbClr val="${o.color}"/></a:solidFill><a:latin typeface="Inter"/></a:rPr><a:t xml:space="preserve">${esc(text)}</a:t></a:r>`;
   const paras = (s.points ?? []).map((p) =>
     `<a:p><a:pPr marL="285750" indent="-285750"><a:spcAft><a:spcPts val="900"/></a:spcAft>${p.n === null ? `<a:buClr><a:srgbClr val="${ACCENT}"/></a:buClr><a:buFont typeface="Arial"/><a:buChar char="&#8226;"/>` : "<a:buNone/>"}</a:pPr>`
-    + `${p.n === null ? "" : run(`${p.n}  `, { bold: true, color: ACCENT })}${run(p.text, { color: TITLE })}</a:p>`).join("");
+    + `${p.n === null ? "" : run(`${p.n}\t`, { bold: true, color: ACCENT })}${run(p.text, { color: TITLE })}</a:p>`).join("");
   return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Points"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>`
     + `<p:spPr><a:xfrm><a:off x="${emu(box.x)}" y="${emu(box.y)}"/><a:ext cx="${emu(box.width)}" cy="${emu(box.height)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>`
     + `<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t"><a:normAutofit/></a:bodyPr><a:lstStyle/>${paras}</p:txBody></p:sp>`;

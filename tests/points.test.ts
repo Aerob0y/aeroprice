@@ -107,7 +107,7 @@ describe("bullet points and text slides", () => {
     expect(xml[0]).toContain(`<p:cNvPr id="6" name="Points"/><p:cNvSpPr txBox="1"/>`);
     expect(xml[0]).toContain(`<a:off x="${Math.round((0.417 + 8.6) * 914400)}" y="${Math.round(1.6 * 914400)}"/><a:ext cx="${Math.round(3.9 * 914400)}"`);
     expect(xml[0]!.match(/<a:buChar char="&#8226;"\/>/g)).toHaveLength(3);
-    expect(xml[0]).toMatch(/<a:buNone\/><\/a:pPr><a:r><a:rPr lang="en-NZ" sz="1400" b="1" dirty="0">.*?<a:t xml:space="preserve">1 {2}<\/a:t><\/a:r><a:r>.*?<a:t xml:space="preserve">Stage one opens<\/a:t>/);
+    expect(xml[0]).toMatch(/<a:buNone\/><\/a:pPr><a:r><a:rPr lang="en-NZ" sz="1400" b="1" dirty="0">.*?<a:t xml:space="preserve">1\t<\/a:t><\/a:r><a:r>.*?<a:t xml:space="preserve">Stage one opens<\/a:t>/);
     // The table shares the narrower box; its text is escaped in the points too.
     const widths = [...xml[1]!.matchAll(/<a:gridCol w="(\d+)"\/>/g)].map((m) => Number(m[1]));
     expect(Math.abs(widths.reduce((a, b) => a + b, 0) - 8.3 * 914400)).toBeLessThan(3);

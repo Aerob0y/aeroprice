@@ -53,13 +53,14 @@ export function TableCopyLayer() {
     const place = () => {
       const t = table.current;
       if (!t || !t.isConnected) return setAt(null);
-      // Sit inside the table's top right corner, kept on screen when the table scrolls under a header or off the side.
+      // Sit across the top edge at the right of the table's frame (its scrolling box when it has one), so it covers as
+      // little of the table as it can, and stay on screen when the table scrolls under a header or off the side.
       const box = t.getBoundingClientRect();
       const frame = t.closest(".table-wrap")?.getBoundingClientRect() ?? box;
-      const right = Math.min(box.right, frame.right, window.innerWidth);
-      const top = Math.max(box.top, frame.top, 0);
+      const right = Math.min(frame.right, window.innerWidth);
+      const top = Math.max(box.top, frame.top, 12);
       if (box.bottom < 0 || top > window.innerHeight) return setAt(null);
-      setAt({ top: top + 4, left: right - 4 });
+      setAt({ top: top - 11, left: right - 6 });
     };
     const over = (e: Event) => {
       const target = e.target as Element | null;
