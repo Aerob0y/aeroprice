@@ -11,6 +11,7 @@ import { Glossed } from "./Glossary.js";
 import { revenueSplitData } from "../../graphing/revenueSplit.js";
 import { ALL_CAPEX, capexPeriodTotals, PRICED_CAPEX, scopedCapex, type CapexPeriodTotals, type CapexScope } from "../../graphing/capexScope.js";
 import { categoryFirstYears, categoryPriceData, periodFirstYears } from "../../graphing/categoryPrices.js";
+import { LABEL_STYLE, labelSide } from "../../graphing/labels.js";
 import { washupPaymentData, washupPeriodData, washupPriceData, washupYearData } from "../../graphing/washupViews.js";
 import type * as echarts from "echarts";
 import DecimalBase from "decimal.js";
@@ -94,9 +95,12 @@ export function withPeriodLabels(starts: { period: string; at: string }[], money
       const own = data.series[i];
       if (!own || (own.version !== undefined && own.version !== primary)) return s;
       const values = s.data as (number | null)[];
-      const label = (v: number, year: string) => {
+      // A plain label sits clear of the other versions' lines (GRA-LABEL-002): above its point when this line is the
+      // upper one there, below when another line runs above it; labels that would still overlap are hidden.
+      const others = seriesList(marked).map((o, k) => (k < data.series.length && o.type !== "bar" && Array.isArray(o.data) ? (o.data as unknown[]) : null));
+      const label = (v: number, year: string, j: number) => {
         const lines = said.get(year);
-        if (!lines) return { show: true, position: "top", formatter: () => money(v) };
+        if (!lines) return { show: true, position: labelSide(i, others.map((o, k) => (k === i ? v : typeof o?.[j] === "number" ? (o[j] as number) : null))), formatter: () => money(v), ...LABEL_STYLE };
         return {
           show: true, position: "top", distance: 8, align: "center", lineHeight: 15,
           backgroundColor: "#ffffff", borderColor: INK.muted, borderWidth: 1, borderRadius: 3, padding: [4, 6],
@@ -105,7 +109,8 @@ export function withPeriodLabels(starts: { period: string; at: string }[], money
       };
       return {
         ...s,
-        data: values.map((v, j) => (v !== null && (at.has(data.categories[j]!) || said.has(data.categories[j]!)) ? { value: v, label: label(v, data.categories[j]!) } : v)),
+        labelLayout: { hideOverlap: true },
+        data: values.map((v, j) => (v !== null && (at.has(data.categories[j]!) || said.has(data.categories[j]!)) ? { value: v, label: label(v, data.categories[j]!, j) } : v)),
       };
     });
     return { ...marked, series } as Option;

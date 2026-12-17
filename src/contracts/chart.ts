@@ -18,6 +18,8 @@ export const ChartView = z.object({
   axis: z.enum(["auto", "zero"]).optional(),
   /** Show the legend (default true). */
   legend: z.boolean().optional(),
+  /** Value labels (GRA-LABEL-001): every value, each series' first and last, or the start of each pricing period; none when left out. */
+  labels: z.enum(["all", "ends", "periods"]).optional(),
 });
 export type ChartView = z.infer<typeof ChartView>;
 

@@ -21,7 +21,8 @@ import { savedViewOf, topic, TOPICS, type TopicId } from "../story.js";
 import { nodeTitle } from "../names.js";
 import { isOnDemand, useDemand } from "../demand.js";
 import { Chart } from "./Chart.js";
-import { viewDecorate } from "./ChartOptions.js";
+import { LabelsPick, viewDecorate } from "./ChartOptions.js";
+import { periodFirstYears } from "../../graphing/categoryPrices.js";
 import { airlinePeriods, type AirlinePeriodLine } from "../../graphing/airlines.js";
 import DecimalBase from "decimal.js";
 import { defaultSpec, fmtIn } from "./Explorer.js";
@@ -80,8 +81,8 @@ function build(table: Table | undefined, spec: ChartSpec | null, yearEndMonth: n
 }
 
 /** The view's legend and axis settings, then the shared value axis when there is one. */
-function decorateWith(view: ChartView, axis: { min: number; max: number } | null): Decorate | undefined {
-  const own = viewDecorate(view);
+function decorateWith(view: ChartView, axis: { min: number; max: number } | null, labels: { unit?: string | undefined; periodStarts?: readonly string[] } = {}): Decorate | undefined {
+  const own = viewDecorate(view, labels);
   if (!axis) return own;
   return (option, data) => {
     const o = own ? own(option, data) : option;
@@ -206,7 +207,10 @@ export function ChartPage(props: {
   const shownOtherRaw = show(builtOther.data, mode === "forecast" ? (ctx.pick.baseline ?? ctx.pick.version) : ctx.pick.version);
   const shownOther = shownOtherRaw && { ...shownOtherRaw, data: sameColours(shownOtherRaw.data, shown?.data ?? null) };
   const axis = rightOpen && !tabView && mode === "forecast" && sameScale && view.axis !== "auto" && spec ? sharedAxis(shown?.data ?? null, shownOther?.data ?? null, spec.type) : null;
-  const decorate = useMemo(() => decorateWith(view, axis), [view.legend, view.axis, axis?.min, axis?.max]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The first year of each pricing period of the chosen pricing, for the "Start of each pricing period" labels.
+  const periodStarts = useMemo(() => periodFirstYears(ctx.results.prices, ctx.pick.version).map((p) => p.at), [ctx.results.prices, ctx.pick.version]);
+  const labelUnit = shown?.unit && shown.unit.startsWith("index") ? shown.unit : undefined;
+  const decorate = useMemo(() => decorateWith(view, axis, { unit: labelUnit, periodStarts }), [view.legend, view.axis, view.labels, axis?.min, axis?.max, labelUnit, periodStarts]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The other tab's chart (UI-NAV-003): built here so both charts can share the same years.
   const otherList = useMemo(() => (props.otherTab ? pageCharts(props.otherTab.topic, ctx.results) : []), [props.otherTab?.topic, ctx.results]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -501,6 +505,7 @@ export function ChartPage(props: {
             <label className="lab-check"><input type="checkbox" checked={!!spec.cumulative} onChange={(e) => { const { cumulative: _c, ...rest } = spec; setSpec(e.target.checked ? { ...rest, cumulative: true } : rest); }} /> Cumulative</label>
             <label className="lab-check"><input type="checkbox" checked={view.legend !== false} onChange={(e) => onView({ legend: e.target.checked ? undefined : false })} /> Show legend</label>
             <label className="lab-check"><input type="checkbox" checked={view.axis === "auto"} onChange={(e) => onView({ axis: e.target.checked ? "auto" : undefined })} /> Fit the axis to the data</label>
+            <LabelsPick className="lab-check" value={view.labels} onChange={(labels) => onView({ labels })} periods={spec.x === "FY" && periodStarts.length > 0} />
             <label className="lab-check"><input type="checkbox" checked={sameScale} onChange={(e) => setSameScale(e.target.checked)} /> Same scale on both forecasts</label>
           </>}
           <label className="lab-check"><input type="checkbox" checked={numbers} onChange={(e) => setNumbers(e.target.checked)} /> Show the numbers under the charts</label>
