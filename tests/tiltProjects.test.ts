@@ -21,6 +21,16 @@ function roll(app: AppState): Table {
   return e.result("asset_roll") as Table;
 }
 
+/** Ridgeway's pricings plus the major redevelopment on the per-asset tilt parameters (the demo no longer lists it). */
+function withTilted(app: AppState): AppState {
+  const src = app.sources.pricings!;
+  const h = src.raw[0]!;
+  const major = src.raw.find((r) => r[h.indexOf("Pricing")] === PLAIN)!;
+  const row = h.map((c, i) => (c === "Pricing" ? TILTED : c === "Show" ? "" : c === "Compare with" ? PLAIN : c === "Parameters" ? "Tilted per asset to real price" : major[i] ?? ""));
+  const gone = applyEdit(app, { kind: "removeSource", dataset: "pricings" }, AT);
+  return applyEdit(gone, { kind: "addSource", dataset: "pricings", source: { ...src, raw: [...src.raw, row] } }, AT);
+}
+
 function choose(app: AppState, project: string): AppState {
   const raw = app.sources.projects!.raw.map((r, i) => [...r, i === 0 ? "Tilt" : r[0] === project ? "Yes" : ""]);
   const gone = applyEdit(app, { kind: "removeSource", dataset: "projects" }, AT);
@@ -29,7 +39,7 @@ function choose(app: AppState, project: string): AppState {
 
 describe("asset tilt limited to chosen projects (covers CALC-TILT-005)", () => {
   it("tilts only the projects with Tilt Yes, leaving other projects and existing assets straight", () => {
-    const app = bundledAppState("ridgeway");
+    const app = withTilted(bundledAppState("ridgeway"));
     const all = roll(app);
     const picked = roll(choose(app, CHOSEN));
     const dep = (t: Table, v: string, pick: (r: Table["rows"][number]) => boolean) =>

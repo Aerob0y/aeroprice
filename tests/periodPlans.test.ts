@@ -42,21 +42,21 @@ describe("Edit pricing periods (covers UI-OPT-002)", () => {
     const clicked = flagsText(toggleFlag(flagsFrom(base), 2032));
     expect(clicked.startsWith("PSE4: FY2026-FY2028; PSE5: FY2029-FY2031; ")).toBe(true);
     s = run(s, setPlanEdits(s, "Short first", clicked));
-    s = run(s, planEdits(s, "Minimal high growth", "Short first").edits);
+    s = run(s, planEdits(s, "Major high growth", "Short first").edits);
     after = toModelState(s);
     const e = new Engine(modelNodes(after.model.datasets));
     e.run(after.model);
     const nextPeriod = (v: string) => e.result("periods").rows.filter((r) => r.Version === v && r.Period === "PSE5").map((r) => String(r.FY));
-    expect(nextPeriod("Minimal high growth")).toEqual(["FY2029", "FY2030", "FY2031"]);
+    expect(nextPeriod("Major high growth")).toEqual(["FY2029", "FY2030", "FY2031"]);
     expect(nextPeriod("Minimal capex")).toEqual(["FY2029", "FY2030", "FY2031", "FY2032", "FY2033"]);
     // Copy, rename (the pricing follows), and delete only a plan no pricing uses.
     s = run(s, addPlanEdits(s, clicked, "Short first copy").edits);
     s = run(s, renamePlanEdits(s, "Short first", "Three then five"));
     after = toModelState(s);
     const named = planLines(after.raw, pricingsOf(after.raw));
-    expect(named.map((l) => [l.name, l.usedBy])).toEqual([[BASE_PLAN, pricingsOf(raw)!.map((p) => p.name).filter((p) => p !== "Minimal high growth")], ["Three then five", ["Minimal high growth"]], ["Short first copy", []]]);
+    expect(named.map((l) => [l.name, l.usedBy])).toEqual([[BASE_PLAN, pricingsOf(raw)!.map((p) => p.name).filter((p) => p !== "Major high growth")], ["Three then five", ["Major high growth"]], ["Short first copy", []]]);
     expect(() => renamePlanEdits(s, "Three then five", BASE_PLAN)).toThrow(/already a plan/);
-    expect(() => deletePlanEdits(s, "Three then five", named[1]!.usedBy)).toThrow(/used by Minimal high growth/);
+    expect(() => deletePlanEdits(s, "Three then five", named[1]!.usedBy)).toThrow(/used by Major high growth/);
     s = run(s, deletePlanEdits(s, "Short first copy", []));
     expect(planLines(toModelState(s).raw, null).map((l) => l.name)).toEqual([BASE_PLAN, "Three then five"]);
     expect(() => setPlanEdits(s, "Three then five", "five years")).toThrow(/should look like/);

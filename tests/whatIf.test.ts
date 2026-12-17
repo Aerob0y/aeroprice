@@ -50,8 +50,8 @@ describe("what-if inputs on a mix", () => {
 describe("what-if questions as typed", () => {
   it("lists input versions, finds the version's own, and turns questions into named mixes (covers UI-SANDBOX-003)", () => {
     expect(inputVersions(raw, "capex")).toEqual(["Minimal capex", "Major redevelopment", "Last plan"]);
-    expect(ownInputVersion(raw, "Minimal high growth", "traffic")).toBe("Minimal high growth");
-    expect(ownInputVersion(raw, "Minimal high growth", "capex")).toBe("Minimal capex");
+    expect(ownInputVersion(raw, "Major high growth", "traffic")).toBe("Minimal high growth");
+    expect(ownInputVersion(raw, "Major high growth", "capex")).toBe("Major redevelopment");
     const others = everyVersion(raw, "Minimal capex", "traffic", 1);
     expect(others.map((q) => q.from.traffic)).toEqual(["Actuals", "Minimal high growth", "Minimal negative growth", "Major high growth", "Major negative growth", "Last plan"].filter((v) => inputVersions(raw, "traffic").includes(v)));
     expect(others.map((q) => q.id)).toEqual(others.map((_, i) => i + 1));
