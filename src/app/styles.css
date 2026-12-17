@@ -640,10 +640,23 @@ main.how-main { max-width: none; }
 .what-if .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: middle; }
 .what-if tr.group-start td { border-top: 2px solid var(--soft); }
 @media (max-width: 700px) { .what-if-questions { grid-template-columns: 1fr; } }
-/* Options table: a pricing's periods as text, with the strip of years under it (UI-OPT-002). */
-.periods-cell { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; min-width: 16rem; }
-.periods-cell .period-strip { flex-basis: 100%; display: flex; max-width: 36rem; overflow-x: auto; }
-.periods-cell .period-year { flex: 0 0 64px; }
+/* Options table: a pricing's periods plan, with how long each period runs (UI-OPT-001). */
+.periods-cell { display: flex; flex-direction: column; gap: 2px; min-width: 12rem; }
+.periods-cell .hint { font-size: 12px; }
+/* Edit pricing periods: one card per named plan, its strip of years always open (UI-OPT-002). */
+.period-plans .plan-top { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.plan-card { border: 1px solid var(--soft); border-radius: 8px; padding: 10px 12px; margin: 12px 0; }
+.plan-head { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.plan-head h3 { margin: 0; }
+.plan-name { display: flex; gap: 6px; }
+.plan-name input { font: inherit; font-weight: 600; padding: 3px 6px; min-width: 14rem; }
+.plan-used { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 13px; }
+.plan-card .period-strip { display: flex; overflow-x: auto; gap: 2px; padding: 6px 0 10px; }
+.plan-card .period-year { flex: 1 0 64px; }
+.plan-text { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--quiet); flex-wrap: wrap; }
+.plan-text input { font: inherit; padding: 3px 6px; max-width: 100%; }
+.plan-used .badge { background: var(--accent-tint); color: var(--accent); padding: 1px 7px; border-radius: 10px; }
+.plan-actions { display: flex; gap: 12px; margin-top: 6px; }
 
 /* Past pricings under the Options table (UI-PAST-001). */
 .past-pricings ul { list-style: none; padding: 0; }

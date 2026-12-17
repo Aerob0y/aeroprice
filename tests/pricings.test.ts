@@ -128,6 +128,35 @@ describe("pricings", () => {
     expect(() => applyPricings(withPricings([[...ROWS[0]!, "zigzag"], [...ROWS[1]!, ""], [...ROWS[2]!, ""]], cols))).toThrow(/price path "zigzag"/);
   }, 60_000);
 
+  it("prices a pricing over the named periods plan in its Pricing periods column (covers CALC-PRICING-008)", () => {
+    const short = "PSE4: FY2028-FY2030; PSE5: FY2031-FY2032";
+    const own = "PSE4: FY2028-FY2029; PSE5: FY2030-FY2032";
+    const plans = (rows: (string | null)[][]): Table => ({
+      name: "period_plans",
+      columns: ["Plan", "Periods", "Description"].map((name) => ({ name, role: name === "Plan" ? "dimension" : "attribute", type: "string" })),
+      rows: rows.map((r) => ({ Plan: r[0] ?? null, Periods: r[1] ?? null, Description: r[2] ?? null })),
+    });
+    const cols = [...COLS, "Pricing periods"];
+    const make = (planRows: (string | null)[][], cells = ["", "Three-year", ""]): ModelState => {
+      const s = withPricings(ROWS.map((r, i) => [...r, cells[i] ?? ""]), cols);
+      // The plan wins over the pricing's own saved periods.
+      return { ...s, datasets: { ...s.datasets, period_plans: plans(planRows) }, scenarios: { "Board on high pax": { pricing: { pricingPeriods: own } } } };
+    };
+    const m = applyPricings(make([["Three-year", short, "Short first period"]]));
+    expect(m.scenarios!["Board on high pax"]!.pricing.pricingPeriods).toBe(short);
+    expect(m.scenarios?.Current?.pricing.pricingPeriods).toBeUndefined();
+    const priced = withVersionPeriods(m);
+    const e = new Engine(modelNodes(priced.datasets));
+    e.run(priced);
+    const last = (v: string) => e.result("periods").rows.filter((r) => r.Version === v && r.Period === "PSE4").map((r) => String(r.FY)).at(-1);
+    expect(last("Board on high pax")).toBe("FY2030");
+    expect(last("Current")).not.toBe("FY2030");
+    expect(() => applyPricings(make([["Three-year", short], ["Three-year", short]]))).toThrow(/"Three-year" is listed twice/);
+    expect(() => applyPricings(make([["Three-year", null]]))).toThrow(/"Three-year" has no Periods/);
+    expect(() => applyPricings(make([[null, short]]))).toThrow(/no Plan name/);
+    expect(() => applyPricings(make([["Five-year", short]]))).toThrow(/"Board on high pax" is priced over the periods plan "Three-year"/);
+  }, 60_000);
+
   it("compares each pricing with the pricing named in Compare with (covers CALC-PRICING-005)", () => {
     const m = applyPricings(withPricings());
     expect(comparisonBases(m.datasets.versions!, ["Current", "Board on high pax", "Old"])).toEqual([

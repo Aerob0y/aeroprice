@@ -114,7 +114,7 @@ const preset = (name: PresetName): StepChart => ({ kind: "preset", preset: name 
 
 
 /** A page of the app that is not a story tab, as the top bar names it (UI-NAV-001). */
-export type ScreenPage = "overview" | "data" | "versions" | "settings" | "flow" | "airports" | "window" | "carried" | "whatif" | "keycharts";
+export type ScreenPage = "overview" | "data" | "versions" | "periods" | "settings" | "flow" | "airports" | "window" | "carried" | "whatif" | "keycharts";
 
 /** One entry of a top-bar screen's list: a story tab, another page, or the Pack downloads (UI-NAV-001, UI-NAV-004). */
 export type ScreenItem =
@@ -146,6 +146,8 @@ export const SCREENS: readonly { id: "overview" | "inputs" | "options" | "result
     items: [
       // The options priced side by side and the switches each one sets (UI-PRICING-003): the return and the periods.
       { kind: "page", page: "versions", label: "Pricings and versions" },
+      // Named sets of pricing periods each pricing chooses from (UI-OPT-002).
+      { kind: "page", page: "periods", label: "Edit pricing periods" },
       { kind: "page", page: "settings", label: "Settings" },
       { kind: "topic", id: "wacc" },
       { kind: "topic", id: "pricingPeriods" },

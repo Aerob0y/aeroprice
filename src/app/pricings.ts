@@ -3,7 +3,7 @@
  * and the edits that swap an input version, rename a pricing, make one the base case or start a pricings file. The
  * pricings themselves are read and priced by the Calculation module (`src/calc/pricings.ts`).
  */
-import { datasetOfColumn, inputVersionOf, PRICE_PATH_COLUMN, PRICINGS, PRICING_META, readPricings, type Pricing } from "../calc/pricings.js";
+import { datasetOfColumn, inputVersionOf, PERIODS_COLUMN, PRICE_PATH_COLUMN, PRICINGS, PRICING_META, readPricings, type Pricing } from "../calc/pricings.js";
 import type { DatasetMarking } from "../contracts/marking.js";
 import type { ModelState } from "../contracts/state.js";
 import type { Table } from "../contracts/table.js";
@@ -137,19 +137,6 @@ export function swapEdits(state: AppState, pricing: string, column: string, vers
   const at = header.indexOf(column);
   if (at < 0) throw new Error(`The pricings file has no ${column} column`);
   const { edits, name } = optionFor(state, pricing, `${pricing} with ${column.toLowerCase()} from ${version}`, { col: at, value: version });
-  return { edits, show: name };
-}
-
-/**
- * Give a pricing its own pricing periods (UI-OPT-001, CALC-PRICING-006), kept as the option's saved settings; a blank
- * text goes back to the periods it would otherwise have. The base case or a set pricing gets a new option instead.
- */
-export function periodsEdits(state: AppState, pricing: string, periods: string): { edits: Edit[]; show: string } {
-  const text = periods.trim();
-  const { edits, name } = optionFor(state, pricing, `${pricing} with pricing periods ${text || "as the model"}`);
-  const { pricingPeriods: _old, ...rest } = state.scenarios[pricing]?.pricing ?? {};
-  // A new option keeps the rest of what the pricing set for itself.
-  edits.push({ kind: "setScenario", version: name, scenario: { pricing: text ? { ...rest, pricingPeriods: text } : rest } });
   return { edits, show: name };
 }
 
@@ -338,20 +325,34 @@ export const PATH_CHOICES: readonly { value: string; label: string }[] = [
  * has none. An option changes in place; the base case or a set pricing gets a new option. The file is replaced in one undo step.
  */
 export function pathEdits(state: AppState, pricing: string, target: string): { edits: Edit[]; show: string } {
+  const label = PATH_CHOICES.find((c) => c.value === target)?.label.toLowerCase() ?? target;
+  return columnEdits(state, pricing, PRICE_PATH_COLUMN, target, `${pricing} with ${label}`);
+}
+
+/**
+ * Price a pricing over a named periods plan (UI-OPT-001, CALC-PRICING-008), kept in the pricings file's Pricing
+ * periods column (added when missing); blank goes back to its settings' periods. An option changes in place; the
+ * base case or a set pricing gets a new option instead.
+ */
+export function planEdits(state: AppState, pricing: string, plan: string): { edits: Edit[]; show: string } {
+  return columnEdits(state, pricing, PERIODS_COLUMN, plan, `${pricing} over ${plan || "its own pricing periods"}`);
+}
+
+/** Set one of a pricing's meta columns, adding the column when missing; the base case or a set pricing gets a new option. */
+function columnEdits(state: AppState, pricing: string, column: string, value: string, description: string): { edits: Edit[]; show: string } {
   const { src, header, row } = locate(state, pricing);
-  let at = header.indexOf(PRICE_PATH_COLUMN);
+  let at = header.indexOf(column);
   const raw = src.raw.map((r) => [...r]);
   let marking = src.marking;
   if (at < 0) {
     at = header.length;
-    raw.forEach((r, i) => { while (r.length < at) r.push(""); r.push(i === 0 ? PRICE_PATH_COLUMN : ""); });
-    if (marking) marking = { ...marking, columns: [...marking.columns, { name: PRICE_PATH_COLUMN, role: "attribute", type: "string" }] };
+    raw.forEach((r, i) => { while (r.length < at) r.push(""); r.push(i === 0 ? column : ""); });
+    if (marking) marking = { ...marking, columns: [...marking.columns, { name: column, role: "attribute", type: "string" }] };
   }
-  const label = PATH_CHOICES.find((c) => c.value === target)?.label.toLowerCase() ?? target;
   const status = (raw[row]![header.indexOf("Status")] ?? "").trim() || "Option";
   let show = pricing;
   const extra: Edit[] = [];
-  if (status === "Option") raw[row]![at] = target;
+  if (status === "Option") raw[row]![at] = value;
   else {
     show = freshName(state, `${pricing} option`);
     raw.push(raw[0]!.map((h, i) => {
@@ -360,8 +361,8 @@ export function pathEdits(state: AppState, pricing: string, target: string): { e
       if (c === "Status") return "Option";
       if (c === "Set on") return "";
       if (c === "Compare with") return pricing;
-      if (c === "Description") return `${pricing} with ${label}`;
-      return i === at ? target : (raw[row]![i] ?? "");
+      if (c === "Description") return description;
+      return i === at ? value : (raw[row]![i] ?? "");
     }));
     const own = state.scenarios[pricing];
     if (own && !versionNames(state).has(pricing)) extra.push({ kind: "setScenario", version: show, scenario: own });

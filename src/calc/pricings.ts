@@ -21,10 +21,23 @@ export const PRICING_STATUSES = ["Base case", "Option", "Set", "Outturn"] as con
 export type PricingStatus = (typeof PRICING_STATUSES)[number];
 
 /** Columns of the pricings dataset that are not inputs. */
-export const PRICING_META = ["Pricing", "Status", "Set on", "Compare with", "Description", "Notes", "Other inputs", "Price path"] as const;
+export const PRICING_META = ["Pricing", "Status", "Set on", "Compare with", "Description", "Notes", "Other inputs", "Price path", "Pricing periods"] as const;
 
 /** The column naming a pricing's own price path (CALC-PRICING-007). */
 export const PRICE_PATH_COLUMN = "Price path";
+
+/** The column naming the periods plan a pricing is priced over (CALC-PRICING-008). */
+export const PERIODS_COLUMN = "Pricing periods";
+
+/** The optional dataset of named pricing periods plans (CALC-PRICING-008): Plan, Periods, Description. */
+export const PERIOD_PLANS = "period_plans";
+
+export interface PeriodPlan {
+  name: string;
+  /** The periods, written as `pricingPeriods` ("PSE4: FY2028-FY2032; PSE5: FY2033-FY2037"). */
+  periods: string;
+  description: string | null;
+}
 
 export interface Pricing {
   name: string;
@@ -39,6 +52,8 @@ export interface Pricing {
   from: Record<string, string>;
   /** Its own price path target (CALC-PRICING-007); null to take its inputs' price_paths rows. */
   path: string | null;
+  /** The periods plan it is priced over (CALC-PRICING-008); null to take its settings' periods. */
+  periods: string | null;
 }
 
 /** The dataset a pricings column names: lower case, spaces as underscores ("Other revenue" is other_revenue). */
@@ -51,6 +66,26 @@ export function versionedDatasets(datasets: Readonly<Record<string, Table>>): st
   return Object.keys(datasets)
     .filter((d) => d !== "versions" && d !== PRICINGS && datasets[d]!.columns.some((c) => c.name === VERSION_COLUMN))
     .sort();
+}
+
+/**
+ * The named periods plans of a model, in file order (CALC-PRICING-008): each named once and with periods. Empty without
+ * a period_plans dataset.
+ */
+export function readPeriodPlans(datasets: Readonly<Record<string, Table>>): PeriodPlan[] {
+  const t = datasets[PERIOD_PLANS];
+  if (!t) return [];
+  for (const c of ["Plan", "Periods"]) if (!t.columns.some((x) => x.name === c)) throw new Error(`period_plans: there is no ${c} column`);
+  const out: PeriodPlan[] = [];
+  for (const r of t.rows) {
+    const name = text(r.Plan);
+    if (name === null) throw new Error("period_plans: a row has no Plan name");
+    if (out.some((p) => p.name === name)) throw new Error(`period_plans: "${name}" is listed twice`);
+    const periods = text(r.Periods);
+    if (periods === null) throw new Error(`period_plans: "${name}" has no Periods`);
+    out.push({ name, periods, description: text(r.Description) });
+  }
+  return out;
 }
 
 /**
@@ -70,6 +105,7 @@ export function readPricings(state: ModelState): Pricing[] | null {
     if (!versioned.has(d)) throw new Error(`pricings: column "${c.name}" is not an input with versions`);
     inputs.push(c.name);
   }
+  const plans = new Set(readPeriodPlans(state.datasets).map((p) => p.name));
   const out: Pricing[] = [];
   for (const r of t.rows) {
     const name = text(r.Pricing);
@@ -84,7 +120,9 @@ export function readPricings(state: ModelState): Pricing[] | null {
     }
     const path = text(r[PRICE_PATH_COLUMN])?.toLowerCase() ?? null;
     if (path !== null && !(PATH_TARGETS as readonly string[]).includes(path)) throw new Error(`pricings: "${name}" has price path "${String(r[PRICE_PATH_COLUMN])}"; use one of ${PATH_TARGETS.join(", ")}`);
-    out.push({ name, status: status as PricingStatus, setOn: text(r["Set on"]), compareWith: text(r["Compare with"]), description: text(r.Description), other: text(r["Other inputs"]), from, path });
+    const periods = text(r[PERIODS_COLUMN]);
+    if (periods !== null && !plans.has(periods)) throw new Error(`pricings: "${name}" is priced over the periods plan "${periods}", which period_plans does not list`);
+    out.push({ name, status: status as PricingStatus, setOn: text(r["Set on"]), compareWith: text(r["Compare with"]), description: text(r.Description), other: text(r["Other inputs"]), from, path, periods });
   }
   if (out.filter((p) => p.status === "Base case").length > 1) throw new Error("pricings: more than one pricing is the Base case");
   for (const p of out) {
@@ -142,6 +180,7 @@ export function applyPricings(state: ModelState): ModelState {
     }
     datasets[name] = { ...t, rows };
   }
+  const plans = readPeriodPlans(state.datasets);
   const previous = latestSet(pricings);
   const s = { name: "", role: "attribute" as const, type: "string" as const };
   datasets.versions = {
@@ -190,11 +229,13 @@ export function applyPricings(state: ModelState): ModelState {
         if (value !== undefined) (pricing as Record<string, unknown>)[key] = value;
       }
     }
-    // The pricing's own settings come last (CALC-PRICING-006).
+    // The pricing's own settings come next (CALC-PRICING-006), then the periods plan it names (CALC-PRICING-008).
     for (const key of PRICING_KEYS) {
       const value = state.scenarios?.[p.name]?.pricing[key];
       if (value !== undefined) (pricing as Record<string, unknown>)[key] = value;
     }
+    const plan = p.periods === null ? undefined : plans.find((x) => x.name === p.periods);
+    if (plan) pricing.pricingPeriods = plan.periods;
     if (Object.keys(pricing).length) scenarios[p.name] = { pricing };
   }
   const settings = { ...state.settings };
