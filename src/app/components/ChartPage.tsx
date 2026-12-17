@@ -22,6 +22,7 @@ import { nodeTitle } from "../names.js";
 import { isOnDemand, useDemand } from "../demand.js";
 import { Chart } from "./Chart.js";
 import { LabelsPick, viewDecorate } from "./ChartOptions.js";
+import { ChartTableView, TableChoices } from "./ChartTable.js";
 import { periodFirstYears } from "../../graphing/categoryPrices.js";
 import { airlinePeriods, type AirlinePeriodLine } from "../../graphing/airlines.js";
 import DecimalBase from "decimal.js";
@@ -506,6 +507,7 @@ export function ChartPage(props: {
             <label className="lab-check"><input type="checkbox" checked={view.legend !== false} onChange={(e) => onView({ legend: e.target.checked ? undefined : false })} /> Show legend</label>
             <label className="lab-check"><input type="checkbox" checked={view.axis === "auto"} onChange={(e) => onView({ axis: e.target.checked ? "auto" : undefined })} /> Fit the axis to the data</label>
             <LabelsPick className="lab-check" value={view.labels} onChange={(labels) => onView({ labels })} periods={spec.x === "FY" && periodStarts.length > 0} />
+            <TableChoices className="lab-check" value={view.table} unit={shown?.data.unit} onChange={(table) => onView({ table })} />
             <label className="lab-check"><input type="checkbox" checked={sameScale} onChange={(e) => setSameScale(e.target.checked)} /> Same scale on both forecasts</label>
           </>}
           <label className="lab-check"><input type="checkbox" checked={numbers} onChange={(e) => setNumbers(e.target.checked)} /> Show the numbers under the charts</label>
@@ -557,7 +559,10 @@ export function ChartPage(props: {
         {shown && main && (
           <>
             {shown.notes.map((n) => <div key={n} className="issue warning">{n}</div>)}
-            <div ref={leftSlot} className="lab-chart-slot"><Chart data={alignedMain ?? shown.data} type={main.type} title={titles.main} unit={shownUnit(shown)} context={context} decorate={decorate} height={CHART_HEIGHT} onPick={onDrill} /></div>
+            {/* Show as a table (UI-TABLE-001): the same numbers, with the compared pricing's change when it is side by side. */}
+            {view.table
+              ? <ChartTableView data={shown.data} compared={rightOpen && !tabView && mode === "forecast" ? (shownOther?.data ?? null) : null} comparedName={ctx.pick.baseline} title={titles.main} options={view.table} />
+              : <div ref={leftSlot} className="lab-chart-slot"><Chart data={alignedMain ?? shown.data} type={main.type} title={titles.main} unit={shownUnit(shown)} context={context} decorate={decorate} height={CHART_HEIGHT} onPick={onDrill} /></div>}
             {numbers && <Numbers data={shown.data} />}
           </>
         )}
@@ -608,7 +613,9 @@ export function ChartPage(props: {
           {shownOther && other && (
             <>
               {shownOther.notes.map((n) => <div key={n} className="issue warning">{n}</div>)}
-              <div ref={rightSlot} className="lab-chart-slot"><Chart data={shownOther.data} type={other.type} title={titles.other} unit={shownUnit(shownOther)} context={otherContext} decorate={other.compare ? viewDecorate(view) : decorate} height={CHART_HEIGHT} /></div>
+              {view.table
+                ? <ChartTableView data={shownOther.data} title={titles.other} options={view.table} />
+                : <div ref={rightSlot} className="lab-chart-slot"><Chart data={shownOther.data} type={other.type} title={titles.other} unit={shownUnit(shownOther)} context={otherContext} decorate={other.compare ? viewDecorate(view) : decorate} height={CHART_HEIGHT} /></div>}
               {numbers && <Numbers data={shownOther.data} />}
             </>
           )}

@@ -20,6 +20,8 @@ export const ChartView = z.object({
   legend: z.boolean().optional(),
   /** Value labels (GRA-LABEL-001): every value, each series' first and last, or the start of each pricing period; none when left out. */
   labels: z.enum(["all", "ends", "periods"]).optional(),
+  /** Show the chart as a table (GRA-TABLE-001): cells shaded by size, and money in $000 or $m; a chart when left out. */
+  table: z.object({ shade: z.boolean().optional(), scale: z.enum(["thousands", "millions"]).optional() }).optional(),
 });
 export type ChartView = z.infer<typeof ChartView>;
 

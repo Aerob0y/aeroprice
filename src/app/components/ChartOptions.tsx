@@ -9,6 +9,7 @@ import { useMemo, type ReactNode } from "react";
 import type { ChartData, ChartView } from "../../contracts/chart.js";
 import { MAX_PICK, optionsSummary, pickedSeries, seriesGroups, toggleSeries, type Shown } from "../../graphing/options.js";
 import { Chart, chartScale, scaled, type ChartImageSource } from "./Chart.js";
+import { ChartTableView, TableChoices } from "./ChartTable.js";
 import { LABEL_MODES, withValueLabels, type LabelMode } from "../../graphing/labels.js";
 import { splitUnit } from "../../graphing/units.js";
 import { Popover, YearSlider } from "./FilterBar.js";
@@ -163,6 +164,7 @@ export function ChartPane(props: {
             Show legend
           </label>
           <LabelsPick value={view.labels} onChange={(labels) => onView({ labels })} periods={false} />
+          <TableChoices value={view.table} unit={shown.data.unit} onChange={(table) => onView({ table })} />
           {props.extra}
         </div>
             </>
@@ -171,7 +173,10 @@ export function ChartPane(props: {
         {props.tools}
       </div>
       {shown.notes.map((n) => <div key={n} className="issue warning">{n}</div>)}
-      <Chart data={shown.data} type={props.type} title={props.title} unit={unit} context={context} imageSource={props.imageSource} onPick={props.onPick} decorate={decorate} />
+      {/* A chart kept as a table (GRA-TABLE-001) is drawn as one here too, so Key charts and the pack take the table. */}
+      {view.table
+        ? <ChartTableView data={shown.data} title={props.title} options={view.table} />
+        : <Chart data={shown.data} type={props.type} title={props.title} unit={unit} context={context} imageSource={props.imageSource} onPick={props.onPick} decorate={decorate} />}
     </div>
   );
 }

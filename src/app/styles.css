@@ -714,3 +714,8 @@ main.how-main { max-width: none; }
 .table-copy:hover, .table-copy:focus-visible { opacity: 1; border-color: #0e6b6b; color: #0e6b6b; }
 .chart-copied { margin: 2px 0 0; }
 @media print { .table-copy { display: none; } }
+
+/* A chart shown as a table (UI-TABLE-001): growth and change rows read as worked-out lines under the numbers. */
+.chart-table { max-height: none; }
+.chart-table tr.derived th, .chart-table tr.derived td { color: var(--muted, #64676c); font-style: italic; }
+.chart-table caption { text-align: left; font-weight: 600; padding: 6px 8px; }
