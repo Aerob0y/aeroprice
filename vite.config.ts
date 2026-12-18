@@ -23,5 +23,7 @@ export default defineConfig({
   build: { sourcemap: false, chunkSizeWarningLimit: 3000 },
   worker: { format: "es" },
   // Several tests run the whole Southlake chain more than once; CI runners are slower than a laptop.
-  test: { testTimeout: 30_000 },
+  // The engine-heavy tests (every version of a demo, mixed runs) can take over 30 s on the Windows CI runner when
+  // the whole suite runs at once, so tests and their setup get 90 s.
+  test: { testTimeout: 90_000, hookTimeout: 90_000 },
 });
