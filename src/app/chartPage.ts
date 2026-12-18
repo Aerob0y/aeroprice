@@ -53,7 +53,7 @@ export interface TableItem extends ChartBase {
   kind: "table";
   node: string;
   /** A table drawn its own way: "airlinePeriods" is what each airline pays by pricing period (GRA-AIR-003); "airlineAgreements" the prices agreed below the published price (GRA-AGREE-001). */
-  view?: "airlinePeriods" | "airlineAgreements";
+  view?: "airlinePeriods" | "airlineAgreements" | "priceSolve";
 }
 
 export type PageChart = SpecChart | StepItem | TableItem;
@@ -216,6 +216,7 @@ export const PAGES: Partial<Record<TopicId, PageConfig>> = {
     tables: [
       { id: "table:airlinePeriods", name: "Airlines by pricing period", question: "What does each airline pay in each pricing period, and how does it change?", node: "airline_charges", view: "airlinePeriods" },
       { id: "table:airlineAgreements", name: "Airline agreements", question: "Which airlines pay less than the published price, and what does it give up?", node: "airline_agreements", view: "airlineAgreements", optional: true },
+      { id: "table:priceSolve", name: "How the price is solved", question: "How does the revenue needed become each year's price?", node: "prices", view: "priceSolve" },
       { id: "table:horizon_checks", name: "Horizon checks", question: "Does anything in the forecast horizon need a look?", node: "horizon_checks" },
       { id: "table:confirmation", name: "Return confirmation", question: "Does each period's price give back exactly the return allowed?", node: "confirmation" },
     ],
