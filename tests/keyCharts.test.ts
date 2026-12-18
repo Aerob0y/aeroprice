@@ -183,7 +183,7 @@ describe("Key charts order, notes, sections and slides", () => {
   it("keeps headings, layouts and notes in the save file (covers STO-009)", async () => {
     const s = applyEdit(build([section("Prices", "3x1"), free("a")]), { kind: "editKeyChart", id: "a", note: "The point" }, T);
     const env = JSON.parse(await saveAero(s, "password1", "0.2.0", 1000));
-    expect(env.formatVersion).toBe(5);
+    expect(env.formatVersion).toBe(FORMAT_VERSION);
     const opened = await openAppState(JSON.stringify(env), "password1", T);
     expect(opened.state.charts).toEqual(s.charts);
   });

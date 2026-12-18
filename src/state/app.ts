@@ -9,7 +9,7 @@
 import { z } from "zod";
 import { Scenario } from "../contracts/scenario.js";
 import { Isolate, RunMix } from "../contracts/run.js";
-import { ChartSpec, isFreeChart, isSection, KeyChart, PanelLayout } from "../contracts/chart.js";
+import { ChartSpec, isFreeChart, isSection, isText, KeyChart, KeyPoint, PanelLayout } from "../contracts/chart.js";
 import { Question } from "../contracts/questions.js";
 import { DatasetMarking } from "../contracts/marking.js";
 import { SettingValue, type ModelState } from "../contracts/state.js";
@@ -93,7 +93,7 @@ export const Edit = z.discriminatedUnion("kind", [
   /** Move a Key charts entry to a place in the page order, counted from 0 (UI-KEY-002). */
   z.object({ kind: z.literal("moveChart"), id: z.string(), to: z.number().int().min(0) }),
   /** Rename a Key charts entry, set its note (blank removes it), or a section's panel layout (UI-KEY-002, UI-KEY-003). */
-  z.object({ kind: z.literal("editKeyChart"), id: z.string(), title: z.string().optional(), note: z.string().optional(), layout: PanelLayout.optional() }),
+  z.object({ kind: z.literal("editKeyChart"), id: z.string(), title: z.string().optional(), note: z.string().optional(), layout: PanelLayout.optional(), points: z.array(KeyPoint).optional() }),
   /** Pin a chart page's Main charts, in order (UI-LAB-007, STO-MAIN-001); null goes back to the page's own. */
   z.object({ kind: z.literal("setMainCharts"), topic: z.string().min(1), ids: z.array(z.string()).nullable() }),
   /** Keep a chart page chart as changed, by "<tab>|<chart>" (UI-LAB-006, STO-MAIN-001); null reverts it to its defaults. */
@@ -322,6 +322,12 @@ export function applyEdit(state: AppState, edit: Edit, at: string): AppState {
         if (!isSection(c)) throw new Error("Only a section has a panel layout");
         c.layout = e.layout;
       }
+      if (e.points !== undefined) {
+        // Bullet points for the entry's slide (UI-KEY-005): none removes them; a text slide always keeps its list.
+        if (isSection(c)) throw new Error("A section heading has no points");
+        if (e.points.length || isText(c)) c.points = e.points;
+        else delete c.points;
+      }
       break;
     }
   }
@@ -351,6 +357,8 @@ const MIGRATIONS: Record<number, (raw: unknown) => unknown> = {
   3: (raw) => raw,
   // 4 -> 5: Key charts can hold section headings and notes; older entries keep their shape.
   4: (raw) => raw,
+  // 5 -> 6: Key charts entries can carry bullet points, and Key charts can hold text slides; older entries keep their shape.
+  5: (raw) => raw,
 };
 
 /**
