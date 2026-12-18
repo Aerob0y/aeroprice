@@ -2,7 +2,8 @@
  * Pricings in the app: the "Made of" list under the version picker (UI-PRICING-002) and the Pricings and versions
  * page (UI-PRICING-003, UI-PRICING-004, UI-PRICING-006).
  */
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import type { ResetAsk } from "../reset.js";
 import { datasetOfColumn, inputVersionOf, PRICING_META, type Pricing, type PricingShow } from "../../calc/pricings.js";
 import { versionChain } from "../../calc/versions.js";
 import type { ModelState } from "../../contracts/state.js";
@@ -189,6 +190,12 @@ export function VersionsPage(props: {
   /** A pricing's name and whether an option becomes the base case (UI-PRICING-003): changed here, never from a chart page. */
   onRename?: (pricing: string, name: string) => string | null;
   onMakeBase?: (pricing: string) => void;
+  /** Annual reset (UI-RESET-001): make the reset option; the traffic versions to pick from; set Charged to in place. */
+  onReset?: (pricing: string, ask: ResetAsk) => string | null;
+  trafficVersions?: readonly string[];
+  onChargedTo?: (pricing: string, fy: string) => void;
+  /** What moved next year's price for a pricing charged to a year (UI-RESET-001), drawn by the app. */
+  resetSummary?: (pricing: Pricing) => ReactNode;
 }) {
   const { raw, pricings } = props;
   const [startError, setStartError] = useState<string | null>(null);
@@ -250,6 +257,7 @@ export function VersionsPage(props: {
                         ? <button className={`show-as show-${p.show.toLowerCase()}`} aria-label={`${p.name} is ${p.show}; switch`} title={p.show === "Primary" ? "Shown on the Overview and charts at first. Click to make it Secondary." : "Hidden at first. Click to make it Primary."} onClick={() => props.onShowAs!(p.name, p.show === "Primary" ? "Secondary" : "Primary")}>{p.show === "Primary" ? "★ Primary" : "☆ Secondary"}</button>
                         : <span className={`show-as show-${p.show.toLowerCase()}`}>{p.show === "Primary" ? "★ Primary" : "☆ Secondary"}</span>}
                       {edit && props.onRename && props.onMakeBase && <PricingTools pricing={p.name} option={p.status === "Option"} onRename={(n) => props.onRename!(p.name, n)} onMakeBase={() => props.onMakeBase!(p.name)} />}
+                      {edit && props.onReset && p.status !== "Set" && <ResetTool pricing={p} years={props.years ?? []} traffic={props.trafficVersions ?? []} onReset={(ask) => props.onReset!(p.name, ask)} />}
                     </th>
                   ))}
                 </tr>
@@ -291,6 +299,18 @@ export function VersionsPage(props: {
                     ))}
                   </tr>
                 )}
+                {(props.onChargedTo || sorted.some((p) => p.chargedTo)) && (
+                  <tr>
+                    <th scope="row">Charged to<span className="row-hint">years kept at the compared pricing&apos;s prices</span></th>
+                    {sorted.map((p) => (
+                      <td key={p.name} className={tone(p, !!base && (p.chargedTo ?? "") === (base.chargedTo ?? ""))}>
+                        {edit && props.onChargedTo && p.compareWith
+                          ? <Pick label={`${p.name} charged to`} value={p.chargedTo ?? ""} choices={[{ value: "", label: "Not reset" }, ...(props.years ?? []).map((y) => ({ value: `FY${y}`, label: `FY${y}` }))]} onChange={(v) => props.onChargedTo!(p.name, v)} />
+                          : p.chargedTo ?? <span className="none">–</span>}
+                      </td>
+                    ))}
+                  </tr>
+                )}
                 {props.waccOf && (
                   <tr>
                     <th scope="row">WACC</th>
@@ -322,6 +342,7 @@ export function VersionsPage(props: {
               </tbody>
             </table>
           </div>
+          {props.resetSummary && sorted.filter((p) => p.chargedTo && p.compareWith).map((p) => <div key={p.name} className="reset-summary">{props.resetSummary!(p)}</div>)}
         </>
       ) : (
         <>
@@ -420,5 +441,42 @@ function WaccCell(props: { text: string; pricing: string; params: string; years?
       <span className="hint"> Sets {props.params}&apos;s WACC, so every pricing using it moves.</span>
       {error && <span className="error"> {error}</span>}
     </span>
+  );
+}
+
+/**
+ * "Reset for next year…" under a pricing's name (UI-RESET-001): the last year charged, a traffic version and a new WACC
+ * or risk-free rate from the next year; Make the reset adds the option in one step.
+ */
+function ResetTool(props: { pricing: Pricing; years: readonly number[]; traffic: readonly string[]; onReset: (ask: ResetAsk) => string | null }) {
+  const p = props.pricing;
+  const [open, setOpen] = useState(false);
+  const thisYear = new Date().getFullYear();
+  const [charged, setCharged] = useState<number>(() => props.years.includes(thisYear) ? thisYear : (props.years[0] ?? thisYear));
+  const [traffic, setTraffic] = useState(p.from.traffic ?? p.other ?? "");
+  const [rateKind, setRateKind] = useState<"wacc" | "riskFree">("riskFree");
+  const [pct, setPct] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  if (!open) return <div className="option-tools"><button className="link" onClick={() => setOpen(true)} title="Keep the prices charged so far, take new passengers and WACC, and price the rest of the period again">Reset for next year…</button></div>;
+  const make = () => {
+    const t = pct.trim().replace(/%$/, "");
+    if (t && !Number.isFinite(Number(t))) { setError("Type the rate as a percentage, e.g. 4.5"); return; }
+    const rate = t ? String(Number((Number(t) / 100).toFixed(6))) : "";
+    const err = props.onReset({ chargedTo: charged, ...(traffic ? { traffic } : {}), ...(rate ? (rateKind === "wacc" ? { wacc: rate } : { riskFree: rate }) : {}) });
+    setError(err);
+    if (!err) { setOpen(false); setPct(""); }
+  };
+  return (
+    <div className="reset-tool">
+      <label>Charged to <select aria-label={`${p.name} reset charged to`} value={charged} onChange={(e) => setCharged(Number(e.target.value))}>{props.years.map((y) => <option key={y} value={y}>FY{y}</option>)}</select></label>
+      {props.traffic.length > 0 && <label>Traffic <select aria-label={`${p.name} reset traffic`} value={traffic} onChange={(e) => setTraffic(e.target.value)}>{[...new Set([traffic, ...props.traffic])].filter(Boolean).map((v) => <option key={v} value={v}>{v}</option>)}</select></label>}
+      <label>
+        <select aria-label={`${p.name} reset rate`} value={rateKind} onChange={(e) => setRateKind(e.target.value as "wacc" | "riskFree")}><option value="riskFree">Risk-free rate</option><option value="wacc">WACC</option></select>{" "}
+        <input aria-label={`${p.name} reset rate %`} inputMode="decimal" size={5} placeholder="% (blank: same)" value={pct} onChange={(e) => setPct(e.target.value)} />
+      </label>
+      <span className="hint">From FY{charged + 1}. Makes an option compared with {p.name}; {p.name} is not changed.</span>
+      <span><button onClick={make}>Make the reset</button> <button className="link" onClick={() => { setOpen(false); setError(null); }}>Cancel</button></span>
+      {error && <p className="error">{error}</p>}
+    </div>
   );
 }

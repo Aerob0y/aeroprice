@@ -3,7 +3,7 @@
  * and the edits that swap an input version, rename a pricing, make one the base case or start a pricings file. The
  * pricings themselves are read and priced by the Calculation module (`src/calc/pricings.ts`).
  */
-import { datasetOfColumn, defaultShow, inputVersionOf, PERIODS_COLUMN, PRICE_PATH_COLUMN, PRICINGS, PRICING_META, readPricings, type Pricing, type PricingShow, type PricingStatus } from "../calc/pricings.js";
+import { CHARGED_TO_COLUMN, datasetOfColumn, defaultShow, inputVersionOf, PERIODS_COLUMN, PRICE_PATH_COLUMN, PRICINGS, PRICING_META, readPricings, type Pricing, type PricingShow, type PricingStatus } from "../calc/pricings.js";
 import type { DatasetMarking } from "../contracts/marking.js";
 import type { ModelState } from "../contracts/state.js";
 import type { Table } from "../contracts/table.js";
@@ -325,6 +325,11 @@ function columnEdits(state: AppState, pricing: string, column: string, value: st
   while (raw[row]!.length <= at) raw[row]!.push("");
   raw[row]![at] = value;
   return { edits: [{ kind: "removeSource", dataset: PRICINGS }, { kind: "addSource", dataset: PRICINGS, source: { ...src, raw, ...(marking ? { marking } : {}) } }], show: pricing };
+}
+
+/** Set the last year a pricing charged its compared pricing's prices (UI-RESET-001, CALC-PRICING-010), in place; blank for none. */
+export function chargedToEdits(state: AppState, pricing: string, fy: string): { edits: Edit[]; show: string } {
+  return columnEdits(state, pricing, CHARGED_TO_COLUMN, fy);
 }
 
 /** Choose what a pricing is compared with (UI-PRICING-003), in place; blank compares it with nothing. */

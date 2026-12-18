@@ -59,6 +59,7 @@ import { Decimal } from "../decimal.js";
 import { parameterLookup, type Parameters } from "../parameters.js";
 import { intSetting, parseEarlier, stringSetting } from "../settings.js";
 import { fyLabel } from "../time.js";
+import { chargedToLabel } from "../pricings.js";
 import { BUILDING_BLOCKS } from "./buildingBlocks.js";
 import { CHARGE_VOLUMES } from "./chargeVolumes.js";
 import { ALL_YEARS, inputNodeId } from "./inputs.js";
@@ -319,7 +320,7 @@ export function lockFor(locked: ReadonlyMap<string, Locked>, version: string, fy
 export function makePricesNode(pastPrices: boolean, outturns = false): CalcNode {
   return {
   id: MODEL_PRICES,
-  version: 16,
+  version: 17,
   reads: {
     datasets: ["charges", ...(outturns ? ["versions"] : [])],
     settings: ["priceEscalation", "firstFY", "lastFY", ...TIMING_SETTINGS],
@@ -374,8 +375,18 @@ export function makePricesNode(pastPrices: boolean, outturns = false): CalcNode 
     // Outturns (CALC-OUT-001) charge the set prices of the pricing they are compared with in its first pricing period,
     // so they are priced after it.
     const outturnOf = new Map<string, string>();
+    // Pricings charged at the compared pricing's prices up to a year (CALC-PRICING-010, an annual reset): the
+    // version's Charged to year, and the pricing whose prices it charged.
+    const chargedTo = new Map<string, { base: string; to: string }>();
     if (outturns) {
       for (const r of datasets.versions!.rows) {
+        const to = chargedToLabel(r["Charged to"]);
+        if (to !== null && params.versions.includes(String(r.Version))) {
+          const base = r["Compare with"];
+          if (base === null || base === undefined || String(base).trim() === "") throw new Error(`versions: "${String(r.Version)}" is charged to ${to} but has no Compare with (the pricing whose prices it charged)`);
+          if (!params.versions.includes(String(base))) throw new Error(`versions: "${String(r.Version)}" is charged to ${to} at the prices of "${String(base)}", which is not priced`);
+          chargedTo.set(String(r.Version), { base: String(base), to });
+        }
         if (String(r.Status ?? "") !== "Outturn") continue;
         const base = r["Compare with"];
         if (base === null || base === undefined || String(base).trim() === "") throw new Error(`versions: the outturn "${String(r.Version)}" needs a Compare with (the pricing whose prices it charged)`);
@@ -385,7 +396,19 @@ export function makePricesNode(pastPrices: boolean, outturns = false): CalcNode 
       }
       for (const [o, base] of outturnOf) if (outturnOf.has(base)) throw new Error(`versions: the outturn "${o}" is compared with another outturn, "${base}"`);
     }
-    const order = [...params.versions.filter((v) => !outturnOf.has(v)), ...params.versions.filter((v) => outturnOf.has(v))];
+    // Every version is priced after the pricing whose prices it charges (outturns and Charged to); others keep their order.
+    const before = (v: string) => [outturnOf.get(v), chargedTo.get(v)?.base].filter((b): b is string => b !== undefined);
+    const order: string[] = [];
+    const placing = new Set<string>();
+    const place = (v: string) => {
+      if (order.includes(v)) return;
+      if (placing.has(v)) throw new Error(`versions: "${v}" charges the prices of a pricing that charges its own prices (a loop of Compare with)`);
+      placing.add(v);
+      for (const b of before(v)) place(b);
+      order.push(v);
+    };
+    for (const v of params.versions.filter((x) => !outturnOf.has(x))) place(v);
+    for (const v of params.versions.filter((x) => outturnOf.has(x))) place(v);
     for (const version of order) {
       const setBy = outturnOf.get(version);
       if (setBy) {
@@ -395,6 +418,16 @@ export function makePricesNode(pastPrices: boolean, outturns = false): CalcNode 
         const first = own.find((r) => String(r.FY) === firstFy)?.Period;
         for (const r of own) {
           if (r.Period !== first || r.Price === null || r.Price === undefined) continue;
+          const k = JSON.stringify([version, String(r.FY), String(r.Charge)]);
+          if (!lockFor(locked, version, String(r.FY), String(r.Charge))) locked.set(k, { price: new Decimal(String(r.Price)), revenue: null });
+        }
+      }
+      const reset = chargedTo.get(version);
+      if (reset) {
+        // Years up to Charged to keep the compared pricing's prices (as charged), unless the version's own past prices lock them.
+        for (const r of rows) {
+          if (r.Version !== reset.base || r.Price === null || r.Price === undefined || String(r.FY) > reset.to) continue;
+          if (r.Period === null || r.Period === undefined) continue;
           const k = JSON.stringify([version, String(r.FY), String(r.Charge)]);
           if (!lockFor(locked, version, String(r.FY), String(r.Charge))) locked.set(k, { price: new Decimal(String(r.Price)), revenue: null });
         }

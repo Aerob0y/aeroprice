@@ -506,6 +506,10 @@ button.reason-chip { cursor: pointer; }
 .made-of-name input { flex: 1 1 120px; min-width: 0; }
 .made-of .hint { margin: 4px 0; }
 .option-tools { font-size: 12px; margin-top: 3px; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; font-weight: 400; }
+.reset-tool { font-size: 12px; font-weight: 400; margin-top: 6px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; max-width: 15rem; }
+.reset-tool label { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.reset-tool select, .reset-tool input { font-size: 12px; max-width: 13rem; }
+.reset-summary { margin-top: 1rem; }
 .badge[class*="status-"] { padding: 1px 7px; border-radius: 10px; }
 .badge.status-base { background: var(--tab-on); color: var(--ink); }
 .badge.status-option { background: var(--soft); color: var(--ink-2); }

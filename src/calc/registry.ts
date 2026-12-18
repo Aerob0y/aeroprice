@@ -127,7 +127,8 @@ export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[
       const washups = has(datasets.versions, "Version", "Parent") && has(datasets[WASHUPS], "Wash-up", "Input");
       // The model prices, then the prices as charged, with the carried amount paid into them (CALC-CARRY-004).
       // Outturns: versions marked as what actually happened (CALC-OUT-001).
-      const outturns = has(datasets.versions, "Version", "Status") && datasets.versions!.rows.some((r) => r.Status === "Outturn");
+      // Pricings charged at another's prices to a year (CALC-PRICING-010) are read the same way.
+      const outturns = (has(datasets.versions, "Version", "Status") && datasets.versions!.rows.some((r) => r.Status === "Outturn")) || (has(datasets.versions, "Version", "Charged to") && datasets.versions!.rows.some((r) => r["Charged to"] !== null && r["Charged to"] !== undefined && r["Charged to"] !== ""));
       nodes.push(periodsNode, makePricesNode(past, outturns), makeChargedPricesNode(washups || opening), valueCheckNode, horizonChecksNode(opexSource, notForecast, withTraffic));
       if (has(datasets.published_charges, "Published charge", "Charge")) nodes.push(publishedChargesNode);
       // Each charge's Group, for the stacked and grouped price views (CALC-GRP-001).

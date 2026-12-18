@@ -19,7 +19,7 @@ const MEASURES = ["Revenue over a pricing period", "Average price per passenger"
 const money = (unit: "$000" | "$") => (unit === "$000" ? (v: string) => millions(Number(v)) : (v: string) => dollars(Number(v)));
 const signed = (unit: "$000" | "$") => (v: string) => (Number(v) === 0 ? "–" : unit === "$000" ? signedMillions(Number(v)) : signedDollars(Number(v)));
 
-export function PricingBridgeView(props: { results: Results; pick: VersionPick; runMixes?: RunMixes | undefined; versioned: string[]; options?: ViewOptions | undefined; onOptions?: ((o: ViewOptions) => void) | undefined }) {
+export function PricingBridgeView(props: { results: Results; pick: VersionPick; runMixes?: RunMixes | undefined; versioned: string[]; options?: ViewOptions | undefined; onOptions?: ((o: ViewOptions) => void) | undefined; lastStepName?: string; title?: string; fixed?: boolean; channel?: string }) {
   const { results, pick } = props;
   const chosen = pick.version;
   const compared = pick.baseline && pick.baseline !== chosen ? pick.baseline : null;
@@ -29,9 +29,9 @@ export function PricingBridgeView(props: { results: Results; pick: VersionPick; 
   const setOpts = (o: ViewOptions) => (props.onOptions ? props.onOptions({ ...opts, ...o }) : setOwn({ ...opts, ...o }));
 
   const versioned = useMemo(() => props.versioned.filter((d) => d !== "pricings"), [props.versioned]);
-  const steps = useMemo(() => bridgeSteps(versioned, orderFrom(opts.bridgeOrder)), [versioned, opts.bridgeOrder]);
+  const steps = useMemo(() => bridgeSteps(versioned, orderFrom(opts.bridgeOrder)).map((s) => (s.id === "settings" && props.lastStepName ? { ...s, name: props.lastStepName } : s)), [versioned, opts.bridgeOrder, props.lastStepName]);
   const mixes = useMemo(() => (compared ? bridgeMixes(compared, chosen, steps) : null), [compared, chosen, steps]);
-  const asked = useMixRuns(props.runMixes, "pricing-bridge", mixes, [...BRIDGE_NODES]);
+  const asked = useMixRuns(props.runMixes, props.channel ?? "pricing-bridge", mixes, [...BRIDGE_NODES]);
 
   const periods = useMemo(() => periodYears(results.prices, chosen), [results.prices, chosen]);
   const years = useMemo(() => [...new Set((results.average_price?.rows ?? []).filter((r) => String(r.Version) === chosen).map((r) => String(r.FY)))], [results.average_price, chosen]);
@@ -72,21 +72,21 @@ export function PricingBridgeView(props: { results: Results; pick: VersionPick; 
   const movable = steps.filter((s) => s.id !== "settings");
 
   const hint = !props.runMixes ? "Mixed runs are not available here." : !compared ? "Choose a pricing to compare with to see the steps from it to the chosen pricing." : asked.busy ? `Running the model ${mixes?.length ?? 0} times in the background…` : "";
-  const title = compared && measure ? `${measureText(measure, measure.kind === "revenue" ? (period?.period ?? null) : null)}: ${compared} to ${chosen}` : "Bridge between two pricings";
+  const title = props.title ?? (compared && measure ? `${measureText(measure, measure.kind === "revenue" ? (period?.period ?? null) : null)}: ${compared} to ${chosen}` : "Bridge between two pricings");
   const fmt = money(unit);
   const fmtStep = signed(unit);
   const rows = built.bridge ? bridgeRows(built.bridge) : [];
   return (
     <ViewCard
       title={title}
-      controls={
+      controls={props.fixed ? undefined : (
         <>
           <Pick label="Measure" value={measureName} options={MEASURES.filter((m) => m !== MEASURES[2] || categories.length)} onChange={(v) => setOpts({ measure: v })} />
           {measureName === MEASURES[0] && period && <Pick label="Pricing period" value={period.period} options={periods.map((p) => p.period)} onChange={(v) => setOpts({ period: v })} />}
           {measureName !== MEASURES[0] && <Pick label="Year" value={fy} options={years} onChange={(v) => setOpts({ fy: v })} />}
           {measureName === MEASURES[2] && <Pick label="Category" value={category} options={categories} onChange={(v) => setOpts({ category: v })} />}
         </>
-      }
+      )}
       data={data}
       error={built.error ?? asked.error}
       type="stacked"
@@ -110,7 +110,7 @@ export function PricingBridgeView(props: { results: Results; pick: VersionPick; 
               </tbody>
             </table>
           </div>
-          <div className="bridge-order">
+          {!props.fixed && <div className="bridge-order">
             <p className="hint">Order of the steps (drag a step, or use the arrows). Each step swaps that input from {compared ?? "the compared pricing"} to {chosen}'s and prices again, so a step's size depends on where it comes. Pricing periods and price path always come last.</p>
             <ol>
               {movable.map((s, i) => (
@@ -123,7 +123,7 @@ export function PricingBridgeView(props: { results: Results; pick: VersionPick; 
               <li className="hint">Pricing periods and price path</li>
             </ol>
             {opts.bridgeOrder ? <button className="link" onClick={() => setOpts({ bridgeOrder: "" })}>Back to the starting order</button> : null}
-          </div>
+          </div>}
         </>
       }
       note={built.bridge ? `The steps add exactly from ${compared}'s figure to ${chosen}'s. Steps that change nothing are left off the chart and shown in the table.` : hint}
