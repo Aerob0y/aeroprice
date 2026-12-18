@@ -8,7 +8,9 @@
 import DecimalBase from "decimal.js";
 import { inputVersionOf, readPricings } from "../calc/pricings.js";
 import { resolveVersion, VERSION_COLUMN, versionChain } from "../calc/versions.js";
-import type { RunMix } from "../contracts/run.js";
+import { namedChangeLabel, type NamedChange, type RunMix } from "../contracts/run.js";
+import { COMCOM_AIRPORTS, impliedRiskFree, waccChange, type WaccInputs } from "../calc/wacc.js";
+import { RECORD } from "./wacc.js";
 import type { ModelState } from "../contracts/state.js";
 import type { AskedQuestion } from "../graphing/whatIf.js";
 import { draftChanges, emptyDraft, type SandboxDraft } from "./sandboxDraft.js";
@@ -39,16 +41,115 @@ export interface Question {
   cpi: string;
   /** The finer changes: pricing periods, growth by year, capex edits, test projects. */
   more: SandboxDraft;
+  /** Named inputs set by value (UI-SANDBOX-009); absent in questions made before them. */
+  named?: NamedInput[];
+}
+
+/** The named inputs a question can set by value (UI-SANDBOX-009). */
+export const NAMED_KINDS = [
+  { kind: "assetBeta", name: "Asset beta", unit: "" },
+  { kind: "leverage", name: "Leverage", unit: "%" },
+  { kind: "riskFree", name: "Risk-free rate", unit: "%" },
+  { kind: "tamrp", name: "TAMRP", unit: "%" },
+  { kind: "debtPremium", name: "Debt premium", unit: "%" },
+  { kind: "classLife", name: "Asset class life", unit: "years" },
+  { kind: "projectLife", name: "Project life", unit: "years" },
+  { kind: "commissioning", name: "Project commissioned in", unit: "FY" },
+] as const;
+export type NamedKind = (typeof NAMED_KINDS)[number]["kind"];
+const WACC_KINDS: Partial<Record<NamedKind, keyof Omit<WaccInputs, "percentile">>> = { assetBeta: "assetBeta", leverage: "leverage", riskFree: "riskFree", tamrp: "tamrp", debtPremium: "debtPremium" };
+export const isWaccKind = (k: NamedKind) => k in WACC_KINDS;
+
+/** One named input as typed: what, which class or project (blank for a WACC input), and the value. */
+export interface NamedInput {
+  kind: NamedKind;
+  target: string;
+  value: string;
+}
+
+/** A named input in words: "Asset beta 0.60", "Leverage 30%", "Terminal over 30 years"; null until it is complete. */
+export function namedWords(n: NamedInput): string | null {
+  const v = clean(n.value).replace(/^FY/i, "");
+  if (!v || !NUMBER.test(v)) return null;
+  if (isWaccKind(n.kind)) {
+    const k = NAMED_KINDS.find((x) => x.kind === n.kind)!;
+    return `${k.name} ${v}${k.unit}`;
+  }
+  if (!n.target) return null;
+  const c = namedChange(n);
+  return c ? namedChangeLabel(c) : null;
+}
+
+/** A class life, project life or commissioning year as the run's change (CALC-NAMED-001); null for a WACC input or an unreadable one. */
+function namedChange(n: NamedInput): NamedChange | null {
+  const v = Number(clean(n.value).replace(/^FY/i, ""));
+  if (!Number.isInteger(v) || v <= 0 || !n.target) return null;
+  if (n.kind === "classLife") {
+    const [group, cls] = n.target.includes(" / ") ? n.target.split(" / ") as [string, string] : [undefined, n.target];
+    return { kind: "classLife", assetClass: cls, ...(group ? { classGroup: group } : {}), years: v };
+  }
+  if (n.kind === "projectLife") return { kind: "projectLife", project: n.target, years: v };
+  if (n.kind === "commissioning") return { kind: "commissioning", project: n.target, fy: v };
+  return null;
+}
+
+/**
+ * The WACC build-up of a version as its parameters give it (CALC-NAMED-002): the calculator's record rows where kept,
+ * else the Commission's airport inputs, its own Leverage and Tax rate, and, without a recorded risk-free rate, the
+ * one its WACC implies. Rates are decimals. Null without a WACC.
+ */
+export function versionWaccInputs(raw: ModelState, version: string): { inputs: WaccInputs; basis: "post-tax" | "vanilla"; implied: boolean } | null {
+  const t = raw.datasets.parameters;
+  if (!t) return null;
+  const pv = ownInputVersion(raw, version, "parameters") ?? version;
+  let rows: ModelState["datasets"][string]["rows"];
+  try {
+    rows = raw.datasets.versions ? resolveVersion(t, raw.datasets.versions, pv).rows : t.rows.filter((r) => String(r[VERSION_COLUMN]) === pv);
+  } catch {
+    return null;
+  }
+  // Each parameter's undated row, else its earliest.
+  const value = (name: string) => {
+    const mine = rows.filter((r) => String(r.Parameter) === name && r.Value !== null && r.Value !== undefined && String(r.Value).trim() !== "");
+    const undated = mine.find((r) => !r.Date);
+    const first = [...mine].sort((a, b) => String(a.Date ?? "").localeCompare(String(b.Date ?? "")))[0];
+    const r = undated ?? first;
+    return r ? String(r.Value) : undefined;
+  };
+  const wacc = value("WACC");
+  if (wacc === undefined) return null;
+  const c = COMCOM_AIRPORTS;
+  const rest = {
+    debtPremium: value(RECORD.debtPremium) ?? c.debtPremium,
+    debtIssuance: value(RECORD.debtIssuance) ?? c.debtIssuance,
+    leverage: value("Leverage") ?? c.leverage,
+    assetBeta: value(RECORD.assetBeta) ?? c.assetBeta,
+    tamrp: value(RECORD.tamrp) ?? c.tamrp,
+    corporateTax: value("Tax rate") ?? c.corporateTax,
+    investorTax: value(RECORD.investorTax) ?? c.investorTax,
+    standardError: value(RECORD.standardError) ?? c.standardError,
+    percentile: Number(value(RECORD.percentile) ?? c.percentile),
+  };
+  const basis = value("Notional interest") === "1" ? "vanilla" : "post-tax";
+  const recorded = value(RECORD.riskFree);
+  try {
+    const riskFree = recorded ?? impliedRiskFree(rest, wacc, basis).toString();
+    return { inputs: { ...rest, riskFree }, basis, implied: recorded === undefined };
+  } catch {
+    return null;
+  }
 }
 
 export interface WhatIfDraft {
   questions: Question[];
   nextId: number;
+  /** Each question starts from the one before (UI-SANDBOX-008); off asks each of the version alone. */
+  cumulative?: boolean;
 }
 
 export const emptyWhatIf = (): WhatIfDraft => ({ questions: [], nextId: 1 });
 
-export const blankQuestion = (id: number): Question => ({ id, name: "", from: {}, scale: {}, wacc: "", cpi: "", more: emptyDraft() });
+export const blankQuestion = (id: number): Question => ({ id, name: "", from: {}, scale: {}, wacc: "", cpi: "", more: emptyDraft(), named: [] });
 
 const NUMBER = /^[+-]?\d+(\.\d+)?$/;
 const clean = (t: string | undefined) => (t ?? "").trim().replace(/%$/, "").replace(/\s*(pts?|points?)$/i, "").trim();
@@ -99,6 +200,10 @@ export function describeQuestion(q: Question, own: Partial<Record<SwapInput, str
   for (const [k, w] of [["wacc", "WACC"], ["cpi", "CPI"]] as const) {
     const t = clean(q[k]);
     if (t && NUMBER.test(t) && !new DecimalBase(t).isZero()) parts.push(`${w} ${signed(t)} pt`);
+  }
+  for (const n of q.named ?? []) {
+    const w = namedWords(n);
+    if (w) parts.push(w);
   }
   const m = q.more;
   if (m.periods) parts.push("periods moved");
@@ -156,6 +261,35 @@ export function askedQuestions(raw: ModelState, version: string, ownPeriods: str
       const f = new DecimalBase(t).dividedBy(100);
       if (!f.isZero()) shift[k] = f.toString();
     }
+    // Named inputs by value (UI-SANDBOX-009): a WACC build-up input moves the WACC by what the build-up says; leverage
+    // is also set as the version's Leverage; lives and commissioning years go to the run as named changes.
+    const named: NamedChange[] = [];
+    let waccBase: ReturnType<typeof versionWaccInputs> | undefined;
+    for (const n of q.named ?? []) {
+      const kind = NAMED_KINDS.find((k) => k.kind === n.kind)!;
+      const t = clean(n.value).replace(/^FY/i, "");
+      if (!t) continue;
+      if (!NUMBER.test(t)) { problems.push(`${name}: ${kind.name.toLowerCase()} "${n.value}" is not a number`); continue; }
+      const input = WACC_KINDS[n.kind];
+      if (input) {
+        waccBase = waccBase === undefined ? versionWaccInputs(raw, version) : waccBase;
+        if (!waccBase) { problems.push(`${name}: ${version} has no WACC in its parameters to change`); continue; }
+        const v = kind.unit === "%" ? new DecimalBase(t).dividedBy(100).toString() : t;
+        try {
+          const d = waccChange(waccBase.inputs, input, v, waccBase.basis);
+          if (!d.isZero()) shift.wacc = new DecimalBase(shift.wacc ?? "0").plus(d.toString()).toString();
+          if (n.kind === "leverage") mix.switch = { names: ["Leverage"], values: { Leverage: v } };
+        } catch (e) {
+          problems.push(`${name}: ${e instanceof Error ? e.message : String(e)}`);
+        }
+        continue;
+      }
+      if (!n.target) { problems.push(`${name}: pick the ${n.kind === "classLife" ? "asset class" : "project"} for ${kind.name.toLowerCase()}`); continue; }
+      const c = namedChange(n);
+      if (!c) { problems.push(`${name}: ${kind.name.toLowerCase()} "${n.value}" must be a whole number${n.kind === "commissioning" ? " year, e.g. 2031" : " of years"}`); continue; }
+      named.push(c);
+    }
+    if (named.length) mix.named = named;
     if (Object.keys(shift).length) mix.shift = shift;
     const { changes, problems: more } = draftChanges(q.more, ownPeriods);
     problems.push(...more.map((p) => `${name}: ${p}`));
@@ -227,4 +361,47 @@ export function sensitivityQuestions(draft: WhatIfDraft, id: number): Question[]
 export function everyVersion(raw: ModelState, version: string, dataset: SwapInput, id: number): Question[] {
   const own = ownInputVersion(raw, version, dataset);
   return inputVersions(raw, dataset).filter((v) => v !== own).map((v, i) => ({ ...blankQuestion(id + i), from: { [dataset]: v } }));
+}
+
+/**
+ * UI-SANDBOX-008: the questions run cumulatively, each starting from the one before: question k's mix holds the
+ * changes of questions 1 to k. A later question's input version replaces an earlier one's (and the % or points an
+ * earlier question moved that input by, since they applied to the input it replaces); % changes of the same input
+ * compound ((1 + a) x (1 + b) - 1), WACC and CPI points add, a later pricing periods choice wins, and growth rates,
+ * capex edits and test projects follow on in order. Names are kept.
+ */
+export function cumulativeQuestions(asked: readonly AskedQuestion[]): AskedQuestion[] {
+  const out: AskedQuestion[] = [];
+  let acc: RunMix = { base: asked[0]?.mix.base ?? "" };
+  for (const q of asked) {
+    const m = q.mix;
+    const tables = { ...(acc.tables ?? {}), ...(m.tables ?? {}) };
+    const shift: NonNullable<RunMix["shift"]> = { ...(acc.shift ?? {}) };
+    // A swapped input drops the earlier moves of it.
+    for (const d of Object.keys(m.tables ?? {})) {
+      if (d === "parameters") { delete shift.wacc; delete shift.cpi; }
+      else delete shift[d as ScaleInput];
+    }
+    for (const [k, v] of Object.entries(m.shift ?? {}) as [keyof NonNullable<RunMix["shift"]>, string][]) {
+      const before = shift[k];
+      if (before === undefined) shift[k] = v;
+      else if (k === "wacc" || k === "cpi") shift[k] = new DecimalBase(before).plus(v).toString();
+      else shift[k] = new DecimalBase(before).plus(1).times(new DecimalBase(v).plus(1)).minus(1).toString();
+    }
+    const next: RunMix = { base: m.base };
+    if (Object.keys(tables).length) next.tables = tables;
+    if (Object.keys(shift).length) next.shift = shift;
+    const pricing = m.pricing ?? acc.pricing;
+    if (pricing) next.pricing = pricing;
+    // A later leverage replaces an earlier one.
+    const sw = m.switch ?? acc.switch;
+    if (sw) next.switch = sw;
+    for (const k of ["growth", "capex", "testProjects", "named"] as const) {
+      const list = [...((acc[k] as unknown[] | undefined) ?? []), ...((m[k] as unknown[] | undefined) ?? [])];
+      if (list.length) (next as Record<string, unknown>)[k] = list;
+    }
+    acc = next;
+    out.push({ ...q, mix: next });
+  }
+  return out;
 }

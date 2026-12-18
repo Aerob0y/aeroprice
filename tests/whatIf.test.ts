@@ -3,14 +3,15 @@ import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { mixState, shiftInputs } from "../src/calc/versions.js";
+import { applyNamed } from "../src/calc/named.js";
 import { mixLabel, type RunMix } from "../src/contracts/run.js";
 import type { ModelState } from "../src/contracts/state.js";
 import type { Table } from "../src/contracts/table.js";
 import { createEngineHost, type MixesMessage, type WorkerMessage } from "../src/app/engineHost.js";
 import { bundledAppState } from "../src/app/southlake.js";
 import { toModelState } from "../src/state/app.js";
-import { askedQuestions, blankQuestion, describeQuestion, emptyWhatIf, everyVersion, inputVersions, ownInputVersion, newQuestions, PRESETS, SENSITIVITIES, sensitivityQuestions, type WhatIfDraft } from "../src/app/whatIf.js";
-import { change, chargePrices, commissionedTable, impactData, periodSummary, runPeriods, WHAT_IF_NODES, whatIfLines, whatIfRuns } from "../src/graphing/whatIf.js";
+import { askedQuestions, blankQuestion, cumulativeQuestions, versionWaccInputs, describeQuestion, emptyWhatIf, everyVersion, inputVersions, ownInputVersion, newQuestions, PRESETS, SENSITIVITIES, sensitivityQuestions, type WhatIfDraft } from "../src/app/whatIf.js";
+import { change, chargePrices, chargeYearGrid, commissionedTable, cumulativeSteps, impactData, periodSummary, runPeriods, WHAT_IF_NODES, whatIfLines, whatIfRuns } from "../src/graphing/whatIf.js";
 import { WhatIf } from "../src/app/components/Sandbox.js";
 
 async function runMixes(model: ModelState, mixes: RunMix[]) {
@@ -175,6 +176,107 @@ describe("what-if results", () => {
     for (const row of [1, 2, 3]) expect(per(row)[last]!).toBeGreaterThan(per(0)[last]!);
     const built = (row: number) => Number(commissionedTable(res[row], 6).rows.at(-1)!.values.reduce((a, v) => a + Number(v), 0));
     expect(built(2)).toBeGreaterThan(built(0));
+  }, 60000);
+});
+
+describe("questions that build on each other", () => {
+  it("merges each question's changes with every earlier one's: % compound, points add, a later swap replaces (covers UI-SANDBOX-008)", () => {
+    const q = (name: string, mix: RunMix) => ({ name, mix });
+    const out = cumulativeQuestions([
+      q("a", { base: "V", shift: { traffic: "-0.1", wacc: "0.01" } }),
+      q("b", { base: "V", shift: { traffic: "0.1", wacc: "0.005" }, capex: [{ column: "Group", name: "Terminal", remove: true }] }),
+      q("c", { base: "V", tables: { traffic: { version: "High", rows: [] } }, pricing: { pricingPeriods: "2027-2031" } }),
+    ]);
+    expect(out.map((x) => x.name)).toEqual(["a", "b", "c"]);
+    expect(out[0]!.mix).toEqual({ base: "V", shift: { traffic: "-0.1", wacc: "0.01" } });
+    expect(out[1]!.mix.shift).toEqual({ traffic: "-0.01", wacc: "0.015" });
+    expect(out[1]!.mix.capex).toHaveLength(1);
+    expect(out[2]!.mix.shift).toEqual({ wacc: "0.015" });
+    expect(out[2]!.mix.tables!.traffic!.version).toBe("High");
+    expect(out[2]!.mix.capex).toHaveLength(1);
+    expect(out[2]!.mix.pricing).toEqual({ pricingPeriods: "2027-2031" });
+  });
+
+  it("on Ridgeway, three cumulative questions give a price grid with steps and a waterfall that adds to the last question (covers GRA-SANDBOX-006, GRA-SANDBOX-007)", async () => {
+    const draft: WhatIfDraft = {
+      questions: [
+        { ...blankQuestion(1), scale: { traffic: "-10" } },
+        { ...blankQuestion(2), from: { capex: "Major redevelopment" } },
+        { ...blankQuestion(3), wacc: "1" },
+      ],
+      nextId: 4,
+      cumulative: true,
+    };
+    const { asked } = askedQuestions(raw, "Minimal capex", "", draft);
+    const runs = whatIfRuns("Minimal capex", cumulativeQuestions(asked))!;
+    const res = await runMixes(model, runs);
+    const labels = runs.map((r) => String(r.label));
+    const grid = chargeYearGrid(labels, res, true);
+    const charge = grid.lines[0]!.charge;
+    const at = grid.years.length - 1;
+    const price = (name: string) => Number(grid.lines.find((l) => l.charge === charge && l.name === name && l.kind === "price")!.values[at]);
+    const step = (name: string) => Number(grid.lines.find((l) => l.charge === charge && l.name === name && l.kind === "difference")!.values[at]);
+    expect(price(labels[3]!)).toBeCloseTo(price(labels[0]!) + step(labels[1]!) + step(labels[2]!) + step(labels[3]!), 9);
+    // Against the version (not cumulative) the difference row is the question less the version.
+    const flat = chargeYearGrid(labels, res, false);
+    expect(Number(flat.lines.find((l) => l.charge === charge && l.name === labels[2] && l.kind === "difference")!.values[at])).toBeCloseTo(price(labels[2]!) - price(labels[0]!), 9);
+    const s = periodSummary(labels, res, 6);
+    const period = s.periods.at(-1)!;
+    const w = cumulativeSteps(s, period, "revenue", "$000")!;
+    expect(w.categories).toHaveLength(5);
+    const total = (j: number) => Number(w.series[0]!.values[j]);
+    const steps = [1, 2, 3].reduce((t, j) => t + Number(w.series[1]!.values[j] ?? w.series[2]!.values[j]), 0);
+    expect(total(0) + steps).toBeCloseTo(total(4), 6);
+    expect(total(4)).toBeCloseTo(Number(s.rows[3]!.cells[s.periods.indexOf(period)]!.revenue), 9);
+  }, 60000);
+});
+
+describe("what-if on a named input", () => {
+  it("sets a class life, a project's own life and a commissioning year on the run's inputs (covers CALC-NAMED-001)", () => {
+    const mixed = mixState(model, { base: "Major redevelopment" }, "Q");
+    const ds = mixed.datasets;
+    const project = String(ds.capex!.rows.find((r) => r.Project && String(r["Asset class"]) === "Runway")!.Project);
+    const out = applyNamed(ds, [
+      { kind: "classLife", assetClass: "Buildings", years: 30 },
+      { kind: "projectLife", project, years: 45 },
+      { kind: "commissioning", project, fy: 2040 },
+    ], 6);
+    expect(out.asset_classes!.rows.find((r) => r["Asset class"] === "Buildings")!["Life years"]).toBe(30);
+    expect(out.asset_classes!.rows.some((r) => r["Asset class"] === "Runway (45 years)" && Number(r["Life years"]) === 45)).toBe(true);
+    const before = ds.capex!.rows.filter((x) => x.Project === project);
+    out.capex!.rows.filter((x) => x.Project === project).forEach((r, i) => {
+      expect(r["Asset class"]).toBe(`${String(before[i]!["Asset class"])} (45 years)`);
+      expect(r["Commissioning date"]).toBe("2040-06-30");
+    });
+    expect(() => applyNamed(ds, [{ kind: "classLife", assetClass: "Moon base", years: 30 }], 6)).toThrow(/no asset class called "Moon base"/);
+    expect(() => applyNamed(ds, [{ kind: "commissioning", project, fy: 2000 }], 6)).toThrow(/spends in FY/);
+    expect(mixLabel({ base: "V", named: [{ kind: "classLife", assetClass: "Buildings", years: 30 }] })).toBe("V + Buildings over 30 years");
+  });
+
+  it("on Ridgeway, \"Asset beta 0.60\" and \"Buildings over 30 years\" run as questions and name themselves (covers UI-SANDBOX-009)", async () => {
+    const w = versionWaccInputs(raw, "Minimal capex")!;
+    expect(w.implied).toBe(true);
+    expect(Number(w.inputs.leverage)).toBe(0.4);
+    const draft: WhatIfDraft = {
+      questions: [
+        { ...blankQuestion(1), named: [{ kind: "assetBeta", target: "", value: "0.60" }] },
+        { ...blankQuestion(2), named: [{ kind: "classLife", target: "Buildings / Buildings", value: "30" }] },
+        { ...blankQuestion(3), named: [{ kind: "leverage", target: "", value: "30%" }] },
+      ],
+      nextId: 4,
+    };
+    const { asked, problems } = askedQuestions(raw, "Minimal capex", "", draft);
+    expect(problems).toEqual([]);
+    expect(asked.map((a) => a.name)).toEqual(["Asset beta 0.60", "Buildings over 30 years", "Leverage 30%"]);
+    expect(Number(asked[0]!.mix.shift!.wacc)).toBeLessThan(0);
+    expect(asked[1]!.mix.named).toEqual([{ kind: "classLife", assetClass: "Buildings", classGroup: "Buildings", years: 30 }]);
+    expect(asked[2]!.mix.switch).toEqual({ names: ["Leverage"], values: { Leverage: "0.3" } });
+    const res = await runMixes(model, whatIfRuns("Minimal capex", asked)!);
+    const avg = (i: number) => Number(res[i]!.average_price!.rows.at(-1)!["Average price"]);
+    expect(avg(1)).toBeLessThan(avg(0));
+    expect(avg(2)).not.toBe(avg(0));
+    const bad = askedQuestions(raw, "Minimal capex", "", { questions: [{ ...blankQuestion(1), named: [{ kind: "projectLife", target: "", value: "30" }] }], nextId: 2 });
+    expect(bad.problems[0]).toMatch(/pick the project/);
   }, 60000);
 });
 

@@ -260,3 +260,76 @@ export function impactData(summary: PeriodSummary, period: string, measure: Impa
     unit,
   };
 }
+
+/** One line of the price grid: a run's price for a charge each year, or its difference from the line it is compared with. */
+export interface GridLine {
+  charge: string;
+  basis: string;
+  name: string;
+  kind: "price" | "difference";
+  values: (string | null)[];
+}
+
+/**
+ * GRA-SANDBOX-006: each charge's price in every year for every run, and under each question a difference row: the
+ * question less the version, or, when the questions build on each other, less the question before (so each row is
+ * that question's own step). Exact; blank where a run has no price that year.
+ */
+export function chargeYearGrid(labels: readonly string[], results: readonly (Results | undefined)[], cumulative: boolean): { years: string[]; lines: GridLine[] } {
+  const prices = results.map((res) => {
+    const m = new Map<string, string>();
+    for (const r of res?.prices?.rows ?? []) if (!blank(r.Price)) m.set(`${String(r.Charge)}|${String(r.FY)}`, String(r.Price));
+    return m;
+  });
+  const years = [...new Set(results.flatMap((res) => (res?.prices?.rows ?? []).filter((r) => !blank(r.Price)).map((r) => String(r.FY))))].sort((a, b) => fyNumber(a) - fyNumber(b));
+  const charges: { charge: string; basis: string }[] = [];
+  for (const res of results) for (const r of res?.prices?.rows ?? []) if (!charges.some((c) => c.charge === String(r.Charge))) charges.push({ charge: String(r.Charge), basis: blank(r.Basis) ? "" : String(r.Basis) });
+  const lines: GridLine[] = [];
+  for (const c of charges) {
+    labels.forEach((name, i) => {
+      const own = years.map((y) => prices[i]!.get(`${c.charge}|${y}`) ?? null);
+      lines.push({ ...c, name, kind: "price", values: own });
+      if (i === 0) return;
+      const ref = cumulative ? i - 1 : 0;
+      lines.push({
+        ...c,
+        name,
+        kind: "difference",
+        values: years.map((y, j) => {
+          const a = prices[ref]!.get(`${c.charge}|${y}`);
+          const b = own[j];
+          return a === undefined || b === null || b === undefined ? null : new Exact(b).minus(a).toString();
+        }),
+      });
+    });
+  }
+  return { years, lines };
+}
+
+/**
+ * GRA-SANDBOX-007: questions that build on each other as a waterfall for one pricing period and measure: the version's
+ * figure, each question's step (its figure less the one before), then the last question's figure, so the steps add
+ * exactly to the last question's total. A missing figure leaves the chart empty.
+ */
+export function cumulativeSteps(summary: PeriodSummary, period: string, measure: ImpactMeasure, unit: string): ChartData | null {
+  const at = summary.periods.indexOf(period);
+  if (at < 0 || summary.rows.length < 2) return null;
+  const vals = summary.rows.map((r) => r.cells[at]?.[measure] ?? null);
+  if (vals.some((v) => v === null)) return null;
+  const v = vals.map((x) => new Exact(x!));
+  const names = summary.rows.map((r) => r.name);
+  const n = names.length;
+  const categories = [names[0]!, ...names.slice(1).map((x) => `+ ${x}`), `${names[n - 1]!} (all)`];
+  const step = (j: number) => v[j]!.minus(v[j - 1]!);
+  return {
+    categories,
+    series: [
+      { name: "Price", values: categories.map((_, j) => (j === 0 ? v[0]!.toString() : j === n ? v[n - 1]!.toString() : null)) },
+      { name: "Rise", values: categories.map((_, j) => (j > 0 && j < n && !step(j).isNegative() ? step(j).toString() : null)) },
+      { name: "Fall", values: categories.map((_, j) => (j > 0 && j < n && step(j).isNegative() ? step(j).toString() : null)) },
+    ],
+    seriesColumn: "Step",
+    versions: null,
+    unit,
+  };
+}

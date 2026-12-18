@@ -157,14 +157,14 @@ describe("Capex on the chart page", () => {
   it("lists its steps, then the capital plan by plan and by asset class with drill-down and compare (covers UI-PAGE-005)", () => {
     expect(hasPage("capex")).toBe(true);
     const list = names("capex");
-    expect(list.slice(0, 4)).toEqual(["Investment", "Big projects", "Against traffic", "Since last plan"].map((n) => `Selected charts: ${n}`));
-    expect(list.slice(4)).toEqual(["Amount: Amount by Plan", "Amount: Amount by Class group", "Amount: Amount by Version"]);
+    expect(list.slice(0, 5)).toEqual(["Investment", "Big projects", "Against traffic", "Since last plan", "Change table"].map((n) => `Selected charts: ${n}`));
+    expect(list.slice(5)).toEqual(["Amount: Amount by Plan", "Amount: Amount by Class group", "Amount: Amount by Version"]);
     const plan = pageCharts("capex", results).find((c) => c.id === "Amount|Plan") as SpecChart;
     expect(plan.start.kind === "generated" && plan.start.spec.drill).toEqual({ hierarchy: "Capital plan", path: [] });
     const { diff } = compared(plan, { version: "Board", baseline: "Base" });
     expect(diff.difference).toEqual({ version: "Board", baseline: "Base" });
     const own = pageCharts("capex", results).filter((c) => c.kind === "step" && c.ownCompare).map((c) => c.name);
-    expect(own).toEqual(["Since last plan"]);
+    expect(own).toEqual(["Since last plan", "Change table"]);
     expect(renderPage("capex", 1, results)).toContain('aria-current="true">Investment</button>');
   });
 });
@@ -176,7 +176,7 @@ describe("Allocation on the chart page", () => {
     expect(topic("capexAllocation").name).toBe("Capex allocation");
     expect(groupOf("capexAllocation").id).toBe("inputs");
     const list = names("allocation");
-    expect(list).toEqual(["Aeronautical share", "Pool split", "Priced share", "Pool size", "By charge", "Opex by end point"].map((n) => `Selected charts: ${n}`));
+    expect(list).toEqual(["Aeronautical share", "Pool split", "Priced share", "Pool size", "By charge", "Change table", "Opex by end point"].map((n) => `Selected charts: ${n}`));
     const capex = names("capexAllocation");
     expect(capex).toEqual(["Aeronautical share", "Pool split", "Pool size", "By charge", "Capex by end point", "Asset base by end point", "Depreciation by end point"].map((n) => `Selected charts: ${n}`));
     expect(topic("allocation").steps.find((s) => s.short === "Pool size")!.chart).toMatchObject({ name: "poolCarries" });
