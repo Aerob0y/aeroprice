@@ -21,7 +21,9 @@ import { WhatIf } from "./components/Sandbox.js";
 import { WindowReportPage } from "./components/WindowReport.js";
 import { MoneyCarriedPage } from "./components/MoneyCarried.js";
 import { ReferenceAirportsPage } from "./components/ReferenceAirports.js";
-import { emptyWhatIf, type WhatIfDraft } from "./whatIf.js";
+import { emptyWhatIf, inputVersions, type WhatIfDraft } from "./whatIf.js";
+import { resetEdits } from "./reset.js";
+import { PricingBridgeView } from "./components/PricingBridge.js";
 import { defaultSpec, Explorer } from "./components/Explorer.js";
 import { ParametersView } from "./components/ParametersView.js";
 import { useVersionBar } from "./components/Views.js";
@@ -54,7 +56,7 @@ import { modelYears } from "./periodFlags.js";
 import { addPlanEdits, deletePlanEdits, planLines, renamePlanEdits, setPlanEdits, startPlansEdits } from "./periodPlans.js";
 import { PeriodPlansPage } from "./components/PeriodPlans.js";
 import { recordSet, reproduceCheck } from "./reproduce.js";
-import { compareEdits, copyEdits, makeBaseEdits, newOptionEdits, PAGE_INPUT, pathEdits, planEdits, pricingsOf, renameEdits, showEdits, startPricingsSource, swapEdits, waccText } from "./pricings.js";
+import { chargedToEdits, compareEdits, copyEdits, makeBaseEdits, newOptionEdits, PAGE_INPUT, pathEdits, planEdits, pricingsOf, renameEdits, showEdits, startPricingsSource, swapEdits, waccText } from "./pricings.js";
 import { mergeSwapped, swapLines, swapMix } from "./versionSwap.js";
 import { VersionsPage } from "./components/Pricings.js";
 import { ChargedPrices } from "./components/ChargedPrices.js";
@@ -554,6 +556,34 @@ export function App() {
               const record: Edit[] = was ? [{ kind: "recordSet", record: recordSet(model, results.prices, was.name, today) }] : [];
               const err = applyAll([...makeBaseEdits(state, p, today), ...record]);
               if (err) setError(err);
+            }}
+            onReset={(p, ask) => {
+              try {
+                const { edits, show } = resetEdits(state, raw, p, ask, Number(model.settings.lastFY ?? ask.chargedTo), yearEndMonth ?? 6);
+                const err = applyAll(edits);
+                if (!err) { setPick({ version: show, baseline: p }); setNotice(`Made "${show}": charged to FY${ask.chargedTo} at ${p}'s prices, priced again from FY${ask.chargedTo + 1}. What moved the price is under the table.`); }
+                return err;
+              } catch (err) {
+                return err instanceof Error ? err.message : String(err);
+              }
+            }}
+            trafficVersions={inputVersions(raw, "traffic")}
+            onChargedTo={(p, fy) => optionChange(() => chargedToEdits(state, p, fy), p)}
+            resetSummary={(p) => {
+              const next = `FY${Number(p.chargedTo!.slice(2)) + 1}`;
+              return (
+                <PricingBridgeView
+                  results={results}
+                  pick={{ version: p.name, baseline: p.compareWith }}
+                  runMixes={runMixes}
+                  versioned={versioned}
+                  options={{ measure: "Average price per passenger", fy: next, bridgeOrder: "traffic,parameters" }}
+                  lastStepName={`Catch-up of the years charged (to ${p.chargedTo})`}
+                  title={`What moved ${p.name}'s ${next} price per passenger from ${p.compareWith}'s`}
+                  fixed
+                  channel={`reset:${p.name}`}
+                />
+              );
             }}
             onStart={() => {
               try {

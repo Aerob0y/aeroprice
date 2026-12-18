@@ -21,7 +21,17 @@ export const PRICING_STATUSES = ["Base case", "Option", "Set", "Outturn"] as con
 export type PricingStatus = (typeof PRICING_STATUSES)[number];
 
 /** Columns of the pricings dataset that are not inputs. */
-export const PRICING_META = ["Pricing", "Status", "Show", "Set on", "Compare with", "Description", "Notes", "Other inputs", "Price path", "Pricing periods"] as const;
+export const PRICING_META = ["Pricing", "Status", "Show", "Set on", "Compare with", "Description", "Notes", "Other inputs", "Price path", "Pricing periods", "Charged to"] as const;
+
+/** The column naming the last year a pricing charged its compared pricing's prices (CALC-PRICING-010). */
+export const CHARGED_TO_COLUMN = "Charged to";
+
+/** A Charged to cell as a financial year label ("FY2027"), from "FY2027", "fy2027" or 2027; null when blank or not a year. */
+export function chargedToLabel(v: unknown): string | null {
+  if (v === null || v === undefined) return null;
+  const m = /^\s*(?:FY)?\s*(\d{4})\s*$/i.exec(String(v));
+  return m ? `FY${m[1]}` : null;
+}
 
 /** Whether a pricing is shown by default (Primary) or only when scenarios are asked for (Secondary), CALC-PRICING-009. */
 export const SHOW_VALUES = ["Primary", "Secondary"] as const;
@@ -58,6 +68,8 @@ export interface Pricing {
   other: string | null;
   /** Dataset name to the input version named for it. */
   from: Record<string, string>;
+  /** The last year charged at the compared pricing's prices ("FY2027"), CALC-PRICING-010; null when not given. */
+  chargedTo?: string | null;
   /** Its own price path target (CALC-PRICING-007); null to take its inputs' price_paths rows. */
   path: string | null;
   /** The periods plan it is priced over (CALC-PRICING-008); null to take its settings' periods. */
@@ -133,7 +145,11 @@ export function readPricings(state: ModelState): Pricing[] | null {
     if (path !== null && !(PATH_TARGETS as readonly string[]).includes(path)) throw new Error(`pricings: "${name}" has price path "${String(r[PRICE_PATH_COLUMN])}"; use one of ${PATH_TARGETS.join(", ")}`);
     const periods = text(r[PERIODS_COLUMN]);
     if (periods !== null && !plans.has(periods)) throw new Error(`pricings: "${name}" is priced over the periods plan "${periods}", which period_plans does not list`);
-    out.push({ name, status: status as PricingStatus, show, setOn: text(r["Set on"]), compareWith: text(r["Compare with"]), description: text(r.Description), other: text(r["Other inputs"]), from, path, periods });
+    const chargedText = text(r[CHARGED_TO_COLUMN]);
+    const chargedTo = chargedText === null ? null : chargedToLabel(chargedText);
+    if (chargedText !== null && chargedTo === null) throw new Error(`pricings: "${name}" has Charged to "${chargedText}"; use a financial year such as FY2027`);
+    if (chargedTo !== null && text(r["Compare with"]) === null) throw new Error(`pricings: "${name}" is charged to ${chargedTo} but has no Compare with (the pricing whose prices it charged)`);
+    out.push({ name, status: status as PricingStatus, show, setOn: text(r["Set on"]), compareWith: text(r["Compare with"]), description: text(r.Description), other: text(r["Other inputs"]), from, path, periods, chargedTo });
   }
   if (out.filter((p) => p.status === "Base case").length > 1) throw new Error("pricings: more than one pricing is the Base case");
   for (const p of out) {
@@ -193,6 +209,7 @@ export function applyPricings(state: ModelState): ModelState {
   }
   const plans = readPeriodPlans(state.datasets);
   const previous = latestSet(pricings);
+  const charged = pricings.some((p) => p.chargedTo);
   const s = { name: "", role: "attribute" as const, type: "string" as const };
   datasets.versions = {
     name: "versions",
@@ -205,6 +222,7 @@ export function applyPricings(state: ModelState): ModelState {
       { ...s, name: "Show" },
       { ...s, name: "Set on" },
       { ...s, name: "Description" },
+      ...(charged ? [{ ...s, name: CHARGED_TO_COLUMN }] : []),
     ],
     rows: pricings.map((p) => ({
       [VERSION_COLUMN]: p.name,
@@ -215,6 +233,7 @@ export function applyPricings(state: ModelState): ModelState {
       Show: p.show,
       "Set on": p.setOn,
       Description: p.description,
+      ...(charged ? { [CHARGED_TO_COLUMN]: p.chargedTo ?? null } : {}),
     })),
   };
   // A pricing's own price path replaces the price_paths rows it would take from its inputs (CALC-PRICING-007).
