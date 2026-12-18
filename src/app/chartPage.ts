@@ -253,7 +253,7 @@ export const EDITABLE_VIEWS: Partial<Record<ViewName, FixedStart>> = {
   remainingLifeByPool: { node: "asset_lives", measure: "Average remaining life", series: "Pool", type: "line" },
 };
 
-const OWN_COMPARE = new Set(["view:projectTest", "view:pricingPeriods", "view:trafficChange", "view:opexBridge", "view:capexMoved", "view:waccCalculator", "view:capexWhatIf", "view:revenueSplit", "view:categoryPrices", "view:pricingBridge", "view:changeCapex", "view:changeOpex", "view:changeTraffic", "view:changeAllocation"]);
+const OWN_COMPARE = new Set(["view:projectTest", "view:pricingPeriods", "view:trafficChange", "view:opexBridge", "view:capexMoved", "view:waccCalculator", "view:capexWhatIf", "view:revenueSplit", "view:categoryPrices", "view:pricingBridge", "view:changeCapex", "view:changeOpex", "view:changeTraffic", "view:changeAllocation", "view:whyMoved"]);
 
 /** A story step's key: "view:<name>" or "preset:<name>". */
 export function stepKey(chart: StepChart): string {

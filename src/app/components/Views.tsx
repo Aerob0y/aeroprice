@@ -34,6 +34,7 @@ import { projectPriceData, projectRegister } from "../../graphing/projectRegiste
 import { ProjectTest } from "./ProjectTest.js";
 import { PricingBridgeView, type ViewOptions } from "./PricingBridge.js";
 import { ChangeTableView } from "./ChangeTables.js";
+import { WhyMoved } from "./WhyMoved.js";
 import { capexTargets, noEdits, WHAT_IF, whatIfData, whatIfRuns } from "../../graphing/capexWhatIf.js";
 import { capexEffects, effectRuns, INTERACTION, rankedEffects, type EffectLevel } from "../../graphing/capexEffect.js";
 import { capexEditLabel, type CapexEdit } from "../../contracts/run.js";
@@ -2009,6 +2010,7 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     case "changeOpex": return <ChangeTableView {...p} kind="opex" options={options} onOptions={onOptions} />;
     case "changeTraffic": return <ChangeTableView {...p} kind="traffic" options={options} onOptions={onOptions} />;
     case "changeAllocation": return <ChangeTableView {...p} kind="allocation" options={options} onOptions={onOptions} />;
+    case "whyMoved": return <WhyMoved {...p} go={go} />;
     case "pricingBridge": return <PricingBridgeView {...p} runMixes={runMixes} versioned={versioned} options={options} onOptions={onOptions} />;
   }
 }

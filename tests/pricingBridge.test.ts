@@ -94,7 +94,7 @@ describe("bridge between two pricings", () => {
 
   it("is a step of its own Results page, What changed (covers UI-PBRIDGE-001)", () => {
     expect(SCREENS.find((s) => s.id === "results")!.items).toContainEqual({ kind: "topic", id: "changes" });
-    expect(topic("changes").steps.map((s) => s.chart)).toContainEqual({ kind: "view", name: "pricingBridge" });
+    expect(topic("changes").steps.map((s) => s.chart)).toEqual([{ kind: "view", name: "whyMoved" }, { kind: "view", name: "pricingBridge" }]);
     expect(PAGES.changes).toBeDefined();
   });
 });

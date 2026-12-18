@@ -89,7 +89,8 @@ export type ViewName =
   | "changeCapex"
   | "changeOpex"
   | "changeTraffic"
-  | "changeAllocation";
+  | "changeAllocation"
+  | "whyMoved";
 
 /** A free chart builder (Explorer) chart, set up from a dataset's default chart. */
 export type PresetName = "passengersByMarket" | "forecastsCompared" | "movementsByAircraft" | "chargeVolumes" | "priceBuildUp" | "priceSmoothing";
@@ -405,6 +406,7 @@ export const TOPICS: readonly Topic[] = [
     name: "What changed",
     datasets: [],
     steps: [
+      { short: "Why it moved", question: "Why did the price move from the compared pricing to this one?", chart: view("whyMoved") },
       { short: "Bridge", question: "Which inputs move the price from the compared pricing to this one, and by how much?", chart: view("pricingBridge") },
     ],
   },

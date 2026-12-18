@@ -93,6 +93,7 @@
 - **GRA-CHANGE-001** A change table SHALL sum an input's measure by the chosen column (or columns, joined "From → To") and year for the compared and the chosen version, exactly, and mark each row Added (only the chosen version has values that are not zero), Removed (the other way round), Moved (the same total in other years), Changed (another total) or Same, listed in that order with the largest change first; for values that add up, a Total row SHALL add every row, so it matches the version waterfall (GRA-BRIDGE-001) over the same years; for shares there SHALL be no totals and a row is Changed or Same. Test: `tests/changeTables.test.ts`.
 - **GRA-CHANGE-002** A change table SHALL say in words how many rows were added, removed, moved and changed, or "No change". Test: `tests/changeTables.test.ts`.
 - **GRA-CHANGE-003** A change table SHALL be showable as three lines a row, the compared version, the chosen version and the difference, by year with a total, the Total row's three lines last. Test: `tests/changeTables.test.ts`.
+- **GRA-WHY-001** "Why did the price move" SHALL give six panels, each the chosen pricing and the compared one by year over the years the average price covers: passengers, opex (the extended opex forecast), capex by the year it is commissioned, WACC by year, the aeronautical share of opex and the average price per passenger, each with the change between them (summed over the shared years for passengers, opex and capex; the last shared year for the rest). Test: `tests/whyMoved.test.ts`.
 
 ## Chart options (C25)
 
