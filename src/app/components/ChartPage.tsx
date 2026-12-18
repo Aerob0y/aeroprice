@@ -16,6 +16,7 @@ import { filterDefs } from "../../graphing/filters.js";
 import { applyView, updateView, viewOf, type Shown } from "../../graphing/options.js";
 import { isRate, unitWords } from "../../graphing/units.js";
 import { CUSTOM, customChart, customCharts, keptKey, keyChartTag, mainCharts, openingStep, searchCharts, togglePin, viewName } from "../chartPage.js";
+import { activeSwaps, type SwapLine } from "../versionSwap.js";
 import { chartForStep, compareGap, compareSpec, everyVersionSpec, entryChart, labKeyChart, labStartSpec, labStory, mainSpec, keyTitle, isOwnTitle, pageChart, pageCharts, panelTitles, openLabKeyChart, storyMove, sameColours, sharedAxis, type CompareMode, type PageChart, type SpecChart, type StepItem, type StoryEntry, type TableItem, alignYears, hasPage, type OtherTab } from "../chartPage.js";
 import { isSavedView, isSection, type SavedView } from "../../contracts/chart.js";
 import { savedViewOf, topic, TOPICS, type TopicId } from "../story.js";
@@ -102,8 +103,6 @@ export function ChartPage(props: {
   step: number;
   ctx: StoryContext;
   bar: ReactNode;
-  /** What the chosen pricing is made of, under it in the list (UI-PRICING-002); absent without pricings. */
-  madeOf?: ReactNode;
   /** The input's versions or the pricings as a list (UI-LAB-009); without it the drop-downs in `bar` show. */
   versionList?: VersionListModel;
   /** This page's pinned charts, as kept in the model; absent for the page's own (UI-LAB-007). */
@@ -113,6 +112,10 @@ export function ChartPage(props: {
   customCharts?: readonly ChartSpec[] | undefined;
   /** The Isolate section after Versions, on Revenue and Prices (UI-ISO-001); absent elsewhere. */
   isolate?: ReactNode;
+  /** The Versions box under the pricings on a results page (UI-LAB-013); absent elsewhere. */
+  swapBox?: ReactNode;
+  /** Lay the compared-with version over the main chart, dashed (UI-LAB-013: the pricing under its swapped versions). */
+  overlay?: boolean;
   /** A line over the chart saying what it shows, e.g. that the version is isolated (UI-ISO-002). */
   note?: string | null;
   /** The name to show for a version in titles: on an input page, the input version it uses (UI-PRICING-005). */
@@ -198,6 +201,8 @@ export function ChartPage(props: {
     setEdits((e) => ({ ...e, [`${chart.node}|${chart.id}`]: next }));
   };
 
+  // A pricing looked at with other versions (UI-LAB-013): the pricing itself laid over the chart, dashed.
+  const overlaid = (m: ChartSpec): ChartSpec => (props.overlay && ctx.pick.baseline && hasVersions && !chart?.allVersions ? { ...m, baseline: ctx.pick.baseline } : m);
   // Every version on one chart (UI-LAB-011): the measure by version, no right panel.
   const [every, setEvery] = useState(false);
   const everyOn = every && !!chart && hasVersions && !chart.allVersions;
@@ -210,7 +215,7 @@ export function ChartPage(props: {
   // Up to seven versions are drawn at first (more would fold into "Other"): the shown one, the compared-with one, any
   // history version, then the rest in order (UI-LAB-012). Ticking changes it.
   const everyTicked = spec?.filters.Version ?? (everyVersions.length > MAX_EVERY ? [...new Set([ctx.pick.version, ...(ctx.pick.baseline ? [ctx.pick.baseline] : []), ...everyVersions.filter((v) => /^actuals?$/i.test(v)), ...everyVersions])].filter((v) => everyVersions.includes(v)).slice(0, MAX_EVERY) : null);
-  const main = spec && chart ? (everyOn ? everyVersionSpec(everyTicked ? { ...spec, filters: { ...spec.filters, Version: everyTicked } } : spec) : mainSpec(spec, chart, ctx.pick.version, hasVersions)) : null;
+  const main = spec && chart ? (everyOn ? everyVersionSpec(everyTicked ? { ...spec, filters: { ...spec.filters, Version: everyTicked } } : spec) : overlaid(mainSpec(spec, chart, ctx.pick.version, hasVersions))) : null;
   const built = useMemo(() => build(drawn, main, ym), [drawn, JSON.stringify(main), ym]); // eslint-disable-line react-hooks/exhaustive-deps
   const builtOther = useMemo(() => build(table, rightOpen && !tabView ? other : null, ym), [table, rightOpen, tabView, JSON.stringify(other), ym]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -472,7 +477,7 @@ export function ChartPage(props: {
       {/* 2. The input's versions, or the pricings, as a list (UI-LAB-009), then how to compare. */}
       <details className="lab-section lab-list" open>
         <summary>{props.versionList?.heading ?? "Versions"}</summary>
-        {props.versionList ? <VersionListView list={props.versionList} madeOf={props.madeOf} /> : <>{props.bar}{props.madeOf}</>}
+        {props.versionList ? <VersionListView list={props.versionList} /> : props.bar}
         <div className="lab-field">
           <span>Compare</span>
           <div className="segmented" role="group" aria-label="Compare">
@@ -503,6 +508,13 @@ export function ChartPage(props: {
           </fieldset>
         )}
       </details>
+
+      {props.swapBox && (
+        <details className="lab-section lab-swap-section" open>
+          <summary>Versions</summary>
+          {props.swapBox}
+        </details>
+      )}
 
       {props.isolate && (
         <details className="lab-section lab-isolate">
@@ -840,11 +852,30 @@ function Numbers({ data }: { data: ChartData }) {
   );
 }
 
+/** What a version is used in (UI-LAB-009): a small stacked-versions icon whose hover or focus lists the pricings using
+ * it, "Base case" and any note, so the list itself stays clean. A blank box keeps the columns lined up. */
+export function VersionUse({ tags, base, note }: { tags: string[]; base: boolean; note: string | null }) {
+  const lines = [...(tags.length > 0 ? [`In ${tags.join(", ")}`] : []), ...(base ? ["Base case"] : []), ...(note ? [note.charAt(0).toUpperCase() + note.slice(1)] : [])];
+  if (lines.length === 0) return <span className="lab-use" aria-hidden="true" />;
+  const text = lines.join(". ");
+  return (
+    <span className={`lab-use${tags.length > 0 || base ? " used" : ""}`} tabIndex={0} role="img" aria-label={text}>
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 1.5 1.5 5 8 8.5 14.5 5Z" fill="currentColor" opacity=".9" /><path d="M2.6 7.6 1.5 8.2 8 11.7l6.5-3.5-1.1-.6L8 10.5Z" fill="currentColor" opacity=".7" /><path d="M2.6 10.8 1.5 11.4 8 14.9l6.5-3.5-1.1-.6L8 13.7Z" fill="currentColor" opacity=".5" /></svg>
+      <span className="lab-use-pop" aria-hidden="true">
+        {tags.length > 0 && <b>Used in</b>}
+        {tags.map((t) => <span key={t}>{t}</span>)}
+        {base && <span className="base">Base case</span>}
+        {note && <span className="hint">{note.charAt(0).toUpperCase() + note.slice(1)}</span>}
+      </span>
+    </span>
+  );
+}
+
 /**
  * The versions or pricings as a list (UI-LAB-009): a Show radio and a compare tick on each line; on an input page the
- * pricings that use each version, on a results page the chosen pricing opening to its picks (`madeOf`).
+ * pricings that use each version, on a results page the pricings alone (what the shown one is made of is the Versions box, UI-LAB-013).
  */
-export function VersionListView({ list, madeOf }: { list: VersionListModel; madeOf?: ReactNode }) {
+export function VersionListView({ list }: { list: VersionListModel }) {
   const group = `show-${list.heading}`;
   return (
     <div className="lab-versions" aria-label={list.heading}>
@@ -859,21 +890,52 @@ export function VersionListView({ list, madeOf }: { list: VersionListModel; made
                 <input type="radio" name={group} checked={shown} disabled={i.show === null} onChange={() => list.choose(i.label)} />
                 <span className="lab-version-name">{i.label}</span>
               </label>
+              <VersionUse tags={i.tags} base={i.base} note={i.note} />
               <input type="checkbox" className="lab-vs" aria-label={`Compare with ${i.label}`} title={compared ? "Stop comparing" : `Compare with ${i.label}`} checked={compared} disabled={i.show === null || shown} onChange={() => list.compare(compared ? null : i.label)} />
-              {(i.tags.length > 0 || i.base || i.note) && (
-                <div className="lab-version-tags">
-                  {i.tags.length > 0 && <span className="hint">in</span>}
-                  {i.tags.map((t) => <span key={t} className="lab-tag">{t}</span>)}
-                  {i.base && <span className="lab-tag base">Base case</span>}
-                  {i.note && <span className="hint">{i.note}</span>}
-                </div>
-              )}
-              {shown && list.kind === "pricing" && madeOf && <div className="lab-version-picks">{madeOf}</div>}
             </li>
           );
         })}
       </ul>
       {list.kind === "input" && list.items.some((i) => i.show === null) && <p className="hint">A version not in a pricing is drawn beside the others with Compare › Every version; to show it on its own, add it to a pricing under Options.</p>}
+    </div>
+  );
+}
+
+/**
+ * The Versions box on a results page (UI-LAB-013): for each input the shown pricing names, its versions as chips, the
+ * pricing's own lightly marked and the one being looked at strongly; picking another runs the pricing with it, and the
+ * chart draws that run with the pricing laid over it. Nothing here changes the pricing.
+ */
+export function VersionSwapBox({ pricing, lines, picks, pick, reset, status }: {
+  pricing: string;
+  lines: readonly SwapLine[];
+  picks: Readonly<Record<string, string>>;
+  pick: (dataset: string, version: string) => void;
+  reset: () => void;
+  status: { running: boolean; error: string | null };
+}) {
+  const swapped = activeSwaps(lines, picks).length > 0;
+  return (
+    <div className="lab-swap">
+      {lines.map((l) => {
+        const at = picks[l.dataset] ?? l.own;
+        return (
+          <div key={l.dataset} className="lab-swap-input" role="group" aria-label={l.column}>
+            <div className="lab-swap-name">{l.column}</div>
+            <div className="lab-swap-chips">
+              {l.choices.map((v) => (
+                <button key={v} type="button" className={[v === l.own ? "own" : "", v === at ? "on" : ""].filter(Boolean).join(" ") || undefined} aria-pressed={v === at} title={v === l.own ? `${pricing} uses ${v}` : `Look at ${pricing} with ${v}`} onClick={() => pick(l.dataset, v)}>{v}</button>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+      {swapped && (
+        <p className="hint lab-swap-note">
+          {status.running ? "Working out…" : status.error ? <span className="error">{status.error}</span> : <>The chart shows {pricing} with these versions; {pricing} as priced is laid over it, dashed. Nothing in {pricing} is changed.</>}{" "}
+          <button type="button" className="link" onClick={reset}>Back to {pricing}'s own</button>
+        </p>
+      )}
     </div>
   );
 }

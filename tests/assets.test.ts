@@ -313,6 +313,18 @@ describe("asset charge profiles", () => {
     expect(moved.filter((x) => x.Asset === "Overlay").at(-1)!.Closing).toBe("0");
   });
 
+  it("profiles an existing asset whose remaining life is not a whole number of quarter years (covers CALC-AST-022)", async () => {
+    const { powQuarter } = await import("../src/calc/assetProfiles.js");
+    expect(powQuarter(d("1.08"), d("2.75")).equals(d("1.08").pow(2).times(d("1.08").sqrt()).times(d("1.08").sqrt().sqrt()))).toBe(true);
+    expect(powQuarter(d("1.08"), d("2.7")).minus(d("1.08").pow("2.7")).abs().lt("1e-30")).toBe(true);
+    const odd: Row = { ...existing, "Remaining life years": "2.7" };
+    for (const extra of [[P("Asset profile: Level", "1")], [P("Asset tilt: Real price", "1")], [P("Asset profile: Tilted", "1"), P("Asset profile growth", "0.05")]] as Row[][]) {
+      const rows = roll({ assets: [odd], params: params([...extra, P("Asset profile existing assets", "1")]) }).filter((x) => x.Asset === "R1");
+      expect(rows.at(-1)!.Closing, String(extra[0]!.Parameter)).toBe("0");
+      expect(sum(rows, "Depreciation").minus(sum(rows, "Revaluation")).minus(300).abs().lt("1e-20"), String(extra[0]!.Parameter)).toBe(true);
+    }
+  });
+
   it("shows the RAB carried forward from straight line as closing under the profile minus closing under straight line (covers CALC-AST-012)", () => {
     const straight = roll({ capex });
     const level = roll({ capex, params: params([P("Asset profile: Level", "1")]) });

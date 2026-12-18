@@ -19,7 +19,8 @@
  *   closing = V (1+r)^p_0 - C p_0 (1+r)^(p_0/2)
  *
  * and depreciation is opening + additions + revaluation - closing.
- * All arithmetic is Decimal; exponents are multiples of 0.25 years.
+ * All arithmetic is Decimal. Exponents that are multiples of 0.25 years use square roots; any other (a
+ * remaining life such as 11.17 years from a converted register) uses Decimal's own power (CALC-AST-022).
  */
 import { Decimal } from "./decimal.js";
 import type { Parameters } from "./parameters.js";
@@ -88,7 +89,7 @@ export function profileOptions(params: Parameters, version: string, allYears: st
 /** What an asset tilt keeps steady for each asset (CALC-TILT-004). */
 export const ASSET_TILTS = ["Revenue", "Price", "Real price"] as const;
 
-/** x^e for e a multiple of 0.25 (whole part by multiplication, the rest by square roots). */
+/** x^e: for e a multiple of 0.25 by multiplication and square roots, otherwise by Decimal's power (CALC-AST-022). */
 export function powQuarter(x: Decimal, e: Decimal): Decimal {
   if (e.isNeg()) return ONE.dividedBy(powQuarter(x, e.negated()));
   const whole = e.floor();
@@ -100,7 +101,7 @@ export function powQuarter(x: Decimal, e: Decimal): Decimal {
   if (rest.equals("0.5")) out = out.times(half);
   else if (rest.equals("0.25")) out = out.times(quarter);
   else if (rest.equals("0.75")) out = out.times(half).times(quarter);
-  else throw new Error(`asset profile: exponent ${e.toString()} is not a multiple of a quarter year`);
+  else return x.pow(e);
   return out;
 }
 
