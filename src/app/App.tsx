@@ -467,7 +467,7 @@ export function App() {
             drawView={(v, controls) => <SavedViewPanel view={v} ctx={ctx} known={model.datasets.versions?.rows.map((r) => String(r.Version))} go={(t) => open(t as Tab)} controls={controls} />}
           />
         )}
-        {tab === "airports" && <ReferenceAirportsPage results={results} pick={pick} bar={bar} />}
+        {tab === "airports" && <ReferenceAirportsPage results={results} pick={pick} bar={bar} benchmarks={raw.datasets.benchmarks} />}
         {tab === "window" && <WindowReportPage results={results} pick={pick} bar={bar} yearEndMonth={yearEndMonth ?? 6} />}
         {tab === "carried" && <MoneyCarriedPage results={results} pick={pick} bar={bar} />}
         {tab === "whatif" && <WhatIf model={model} raw={raw} pick={pick} bar={bar} results={results} runMixes={runMixes} draft={sandbox} setDraft={setSandbox}
