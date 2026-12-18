@@ -52,6 +52,8 @@ h2 { font-size: 16px; margin: 0 0 8px; }
 .tab { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 10px 12px; color: var(--ink-2); white-space: nowrap; }
 .tab.active { border-bottom-color: var(--accent); color: var(--ink); font-weight: 600; }
 main { padding: 16px 20px; max-width: 1400px; margin: 0 auto; }
+/* Pricings and versions uses the whole screen width (UI-PRICING-003). */
+main.wide-main { max-width: none; }
 .panel { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin-bottom: 12px; }
 details.panel > summary { font-weight: 600; cursor: pointer; margin-bottom: 6px; }
 

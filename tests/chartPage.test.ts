@@ -387,7 +387,7 @@ describe("the chart side panel", () => {
     const choices = inputChoices(raw, model.datasets.versions, shown, "traffic")!;
     const traffic = inputVersionList(raw, "traffic", choices, "Minimal capex", { version: "Major redevelopment", baseline: "Last plan" });
     expect(traffic.heading).toBe("Passenger forecasts");
-    expect(traffic.items.find((i) => i.label === "Minimal capex")).toEqual({ label: "Minimal capex", show: "Minimal capex", tags: ["Minimal capex", "Major redevelopment", "Major tilted overall", "Major tilted per asset"], base: true, note: null });
+    expect(traffic.items.find((i) => i.label === "Minimal capex")).toEqual({ label: "Minimal capex", show: "Minimal capex", tags: ["Minimal capex", "Major redevelopment"], base: true, note: null });
     // The shown pricing picks out its input version; the compared-with one too.
     expect([traffic.shown, traffic.compared]).toEqual(["Minimal capex", "Last plan"]);
     // Two pricings on the same forecast compare nothing.
@@ -402,14 +402,14 @@ describe("the chart side panel", () => {
     const pricings = pricingList(pricingGroups(model.datasets.versions, shown), shown, model.datasets.versions, { version: "Major redevelopment", baseline: "Minimal capex" });
     expect([pricings.kind, pricings.heading, pricings.shown, pricings.compared]).toEqual(["pricing", "Pricings", "Major redevelopment", "Minimal capex"]);
     expect(pricings.items[0]).toMatchObject({ label: "Minimal capex", base: true, note: null });
-    expect(pricings.items[1]).toMatchObject({ label: "Minimal high growth", base: false, note: "option" });
+    expect(pricings.items[1]).toMatchObject({ label: "Major redevelopment", base: false, note: "option" });
     expect(pricings.items.at(-1)!.note).toMatch(/^set |^past pricing$/);
     expect(pricingList(null, ["Base", "High pax"], undefined, { version: "Base", baseline: null })).toMatchObject({ kind: "version", heading: "Versions" });
 
     // The picks that differ from the compared-with pricing.
-    expect([...differingPicks(raw, "Major on last plan traffic", "Major redevelopment")]).toEqual(["Traffic", "Parameters"].filter((c) => madeOf(raw, "Major redevelopment").find((l) => l.column === c)!.version !== madeOf(raw, "Major on last plan traffic").find((l) => l.column === c)!.version));
-    expect(differingPicks(raw, "Major on last plan traffic", "Major on last plan traffic").size).toBe(0);
-    expect(differingPicks(raw, "Major on last plan traffic", null).size).toBe(0);
+    expect([...differingPicks(raw, "Major high growth", "Major redevelopment")]).toEqual(["Traffic", "Parameters"].filter((c) => madeOf(raw, "Major redevelopment").find((l) => l.column === c)!.version !== madeOf(raw, "Major high growth").find((l) => l.column === c)!.version));
+    expect(differingPicks(raw, "Major high growth", "Major high growth").size).toBe(0);
+    expect(differingPicks(raw, "Major high growth", null).size).toBe(0);
 
     // Drawn: a Show radio and a vs tick per line, and the pricings alone (no picks under the shown one).
     const draw = (l: typeof traffic) => renderToStaticMarkup(createElement(VersionListView, { list: { ...l, choose: () => {}, compare: () => {} } }));
@@ -427,9 +427,9 @@ describe("the chart side panel", () => {
     expect(draw(pricings)).toContain("Major redevelopment</span></label>");
     expect(draw(pricings)).not.toContain("lab-version-picks");
     // Made of marks the picks that differ.
-    const lines = madeOf(raw, "Major on last plan traffic");
-    const made = renderToStaticMarkup(createElement(MadeOf, { pricing: pricingsOf(raw)!.find((p) => p.name === "Major on last plan traffic")!, lines, editable: false, onSwap: () => {}, onRename: () => null, onMakeBase: () => {}, openVersions: () => {}, differs: new Set(["Traffic"]) }));
-    expect(made).toMatch(/Traffic<span class="made-of-differs"[^>]*>differs<\/span><\/span><span>Last plan<\/span>/);
+    const lines = madeOf(raw, "Major high growth");
+    const made = renderToStaticMarkup(createElement(MadeOf, { pricing: pricingsOf(raw)!.find((p) => p.name === "Major high growth")!, lines, editable: false, onSwap: () => {}, onRename: () => null, onMakeBase: () => {}, openVersions: () => {}, differs: new Set(["Traffic"]) }));
+    expect(made).toMatch(/Traffic<span class="made-of-differs"[^>]*>differs<\/span><\/span><span>Minimal high growth<\/span>/);
   });
 
   it("pins Main charts per page and finds any chart by search (covers UI-LAB-007, STO-MAIN-001)", async () => {
