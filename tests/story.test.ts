@@ -105,7 +105,7 @@ describe("Index tabs", () => {
 
 describe("Projects tab", () => {
   it("sits after Capex with the register, the largest price effects and project_impacts charts (covers UI-PROJ-001)", () => {
-    expect([topic("projects").name, topic("projects").steps.map((s) => s.short), topic("projects").datasets]).toEqual(["Projects", ["Project register", "Largest price effects"], ["input:projects", "project_impacts"]]);
+    expect([topic("projects").name, topic("projects").steps.map((s) => s.short), topic("projects").datasets]).toEqual(["Projects", ["Project register", "Largest price effects", "Capital plan"], ["input:projects", "project_impacts"]]);
     expect(groupOf("projects").name).toBe("Inputs");
     expect(hasPage("projects")).toBe(true);
     const extra = PAGES.projects!.extra!;

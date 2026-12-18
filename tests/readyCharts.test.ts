@@ -25,7 +25,7 @@ function specOf(topic: Parameters<typeof pageCharts>[0], id: string): ChartSpec 
   const c = pageCharts(topic, results).find((x) => x.id === id) as SpecChart;
   expect(c, id).toBeDefined();
   if (c.start.kind !== "fixed") throw new Error("not fixed");
-  return { title: c.name, node: c.node, measure: c.start.measure, x: c.start.x ?? "FY", series: c.start.series, type: c.start.type, filters: { ...(c.start.filters ?? {}), Version: [V] } } as ChartSpec;
+  return { title: c.name, node: c.node, measure: c.start.measure, x: c.start.x ?? "FY", series: c.start.series, type: c.start.type, filters: { ...(c.start.filters ?? {}), Version: [V] } } as unknown as ChartSpec;
 }
 const total = (t: Table, col: string, keep: (r: Table["rows"][number]) => boolean) => t.rows.filter(keep).reduce((s, r) => s + num(r[col]), 0);
 

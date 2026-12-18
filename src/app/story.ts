@@ -36,6 +36,7 @@ export type ViewName =
   | "opexPerPassenger"
   | "opexBridge"
   | "capexByGroup"
+  | "capitalPlan"
   | "capexByProject"
   | "capexPax"
   | "capexMoved"
@@ -253,6 +254,7 @@ export const TOPICS: readonly Topic[] = [
     steps: [
       { short: "Project register", question: "What is each project, what is assumed, and what does it add to the price?", chart: view("projectRegister") },
       { short: "Largest price effects", question: "Which projects add most to the price per passenger?", chart: view("projectPrice") },
+      { short: "Capital plan", question: "What is in the capital plan, year by year, inside and outside a pricing period?", chart: view("capitalPlan") },
     ],
   },
   {
