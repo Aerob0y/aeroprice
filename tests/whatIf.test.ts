@@ -9,8 +9,8 @@ import type { Table } from "../src/contracts/table.js";
 import { createEngineHost, type MixesMessage, type WorkerMessage } from "../src/app/engineHost.js";
 import { bundledAppState } from "../src/app/southlake.js";
 import { toModelState } from "../src/state/app.js";
-import { askedQuestions, blankQuestion, describeQuestion, emptyWhatIf, everyVersion, inputVersions, ownInputVersion, newQuestions, PRESETS, SENSITIVITIES, sensitivityQuestions, type WhatIfDraft } from "../src/app/whatIf.js";
-import { change, chargePrices, commissionedTable, impactData, periodSummary, runPeriods, WHAT_IF_NODES, whatIfLines, whatIfRuns } from "../src/graphing/whatIf.js";
+import { askedQuestions, blankQuestion, cumulativeQuestions, describeQuestion, emptyWhatIf, everyVersion, inputVersions, ownInputVersion, newQuestions, PRESETS, SENSITIVITIES, sensitivityQuestions, type WhatIfDraft } from "../src/app/whatIf.js";
+import { change, chargePrices, chargeYearGrid, commissionedTable, cumulativeSteps, impactData, periodSummary, runPeriods, WHAT_IF_NODES, whatIfLines, whatIfRuns } from "../src/graphing/whatIf.js";
 import { WhatIf } from "../src/app/components/Sandbox.js";
 
 async function runMixes(model: ModelState, mixes: RunMix[]) {
@@ -175,6 +175,58 @@ describe("what-if results", () => {
     for (const row of [1, 2, 3]) expect(per(row)[last]!).toBeGreaterThan(per(0)[last]!);
     const built = (row: number) => Number(commissionedTable(res[row], 6).rows.at(-1)!.values.reduce((a, v) => a + Number(v), 0));
     expect(built(2)).toBeGreaterThan(built(0));
+  }, 60000);
+});
+
+describe("questions that build on each other", () => {
+  it("merges each question's changes with every earlier one's: % compound, points add, a later swap replaces (covers UI-SANDBOX-008)", () => {
+    const q = (name: string, mix: RunMix) => ({ name, mix });
+    const out = cumulativeQuestions([
+      q("a", { base: "V", shift: { traffic: "-0.1", wacc: "0.01" } }),
+      q("b", { base: "V", shift: { traffic: "0.1", wacc: "0.005" }, capex: [{ column: "Group", name: "Terminal", remove: true }] }),
+      q("c", { base: "V", tables: { traffic: { version: "High", rows: [] } }, pricing: { pricingPeriods: "2027-2031" } }),
+    ]);
+    expect(out.map((x) => x.name)).toEqual(["a", "b", "c"]);
+    expect(out[0]!.mix).toEqual({ base: "V", shift: { traffic: "-0.1", wacc: "0.01" } });
+    expect(out[1]!.mix.shift).toEqual({ traffic: "-0.01", wacc: "0.015" });
+    expect(out[1]!.mix.capex).toHaveLength(1);
+    expect(out[2]!.mix.shift).toEqual({ wacc: "0.015" });
+    expect(out[2]!.mix.tables!.traffic!.version).toBe("High");
+    expect(out[2]!.mix.capex).toHaveLength(1);
+    expect(out[2]!.mix.pricing).toEqual({ pricingPeriods: "2027-2031" });
+  });
+
+  it("on Ridgeway, three cumulative questions give a price grid with steps and a waterfall that adds to the last question (covers GRA-SANDBOX-006, GRA-SANDBOX-007)", async () => {
+    const draft: WhatIfDraft = {
+      questions: [
+        { ...blankQuestion(1), scale: { traffic: "-10" } },
+        { ...blankQuestion(2), from: { capex: "Major redevelopment" } },
+        { ...blankQuestion(3), wacc: "1" },
+      ],
+      nextId: 4,
+      cumulative: true,
+    };
+    const { asked } = askedQuestions(raw, "Minimal capex", "", draft);
+    const runs = whatIfRuns("Minimal capex", cumulativeQuestions(asked))!;
+    const res = await runMixes(model, runs);
+    const labels = runs.map((r) => String(r.label));
+    const grid = chargeYearGrid(labels, res, true);
+    const charge = grid.lines[0]!.charge;
+    const at = grid.years.length - 1;
+    const price = (name: string) => Number(grid.lines.find((l) => l.charge === charge && l.name === name && l.kind === "price")!.values[at]);
+    const step = (name: string) => Number(grid.lines.find((l) => l.charge === charge && l.name === name && l.kind === "difference")!.values[at]);
+    expect(price(labels[3]!)).toBeCloseTo(price(labels[0]!) + step(labels[1]!) + step(labels[2]!) + step(labels[3]!), 9);
+    // Against the version (not cumulative) the difference row is the question less the version.
+    const flat = chargeYearGrid(labels, res, false);
+    expect(Number(flat.lines.find((l) => l.charge === charge && l.name === labels[2] && l.kind === "difference")!.values[at])).toBeCloseTo(price(labels[2]!) - price(labels[0]!), 9);
+    const s = periodSummary(labels, res, 6);
+    const period = s.periods.at(-1)!;
+    const w = cumulativeSteps(s, period, "revenue", "$000")!;
+    expect(w.categories).toHaveLength(5);
+    const total = (j: number) => Number(w.series[0]!.values[j]);
+    const steps = [1, 2, 3].reduce((t, j) => t + Number(w.series[1]!.values[j] ?? w.series[2]!.values[j]), 0);
+    expect(total(0) + steps).toBeCloseTo(total(4), 6);
+    expect(total(4)).toBeCloseTo(Number(s.rows[3]!.cells[s.periods.indexOf(period)]!.revenue), 9);
   }, 60000);
 });
 

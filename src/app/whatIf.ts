@@ -44,6 +44,8 @@ export interface Question {
 export interface WhatIfDraft {
   questions: Question[];
   nextId: number;
+  /** Each question starts from the one before (UI-SANDBOX-008); off asks each of the version alone. */
+  cumulative?: boolean;
 }
 
 export const emptyWhatIf = (): WhatIfDraft => ({ questions: [], nextId: 1 });
@@ -227,4 +229,44 @@ export function sensitivityQuestions(draft: WhatIfDraft, id: number): Question[]
 export function everyVersion(raw: ModelState, version: string, dataset: SwapInput, id: number): Question[] {
   const own = ownInputVersion(raw, version, dataset);
   return inputVersions(raw, dataset).filter((v) => v !== own).map((v, i) => ({ ...blankQuestion(id + i), from: { [dataset]: v } }));
+}
+
+/**
+ * UI-SANDBOX-008: the questions run cumulatively, each starting from the one before: question k's mix holds the
+ * changes of questions 1 to k. A later question's input version replaces an earlier one's (and the % or points an
+ * earlier question moved that input by, since they applied to the input it replaces); % changes of the same input
+ * compound ((1 + a) x (1 + b) - 1), WACC and CPI points add, a later pricing periods choice wins, and growth rates,
+ * capex edits and test projects follow on in order. Names are kept.
+ */
+export function cumulativeQuestions(asked: readonly AskedQuestion[]): AskedQuestion[] {
+  const out: AskedQuestion[] = [];
+  let acc: RunMix = { base: asked[0]?.mix.base ?? "" };
+  for (const q of asked) {
+    const m = q.mix;
+    const tables = { ...(acc.tables ?? {}), ...(m.tables ?? {}) };
+    const shift: NonNullable<RunMix["shift"]> = { ...(acc.shift ?? {}) };
+    // A swapped input drops the earlier moves of it.
+    for (const d of Object.keys(m.tables ?? {})) {
+      if (d === "parameters") { delete shift.wacc; delete shift.cpi; }
+      else delete shift[d as ScaleInput];
+    }
+    for (const [k, v] of Object.entries(m.shift ?? {}) as [keyof NonNullable<RunMix["shift"]>, string][]) {
+      const before = shift[k];
+      if (before === undefined) shift[k] = v;
+      else if (k === "wacc" || k === "cpi") shift[k] = new DecimalBase(before).plus(v).toString();
+      else shift[k] = new DecimalBase(before).plus(1).times(new DecimalBase(v).plus(1)).minus(1).toString();
+    }
+    const next: RunMix = { base: m.base };
+    if (Object.keys(tables).length) next.tables = tables;
+    if (Object.keys(shift).length) next.shift = shift;
+    const pricing = m.pricing ?? acc.pricing;
+    if (pricing) next.pricing = pricing;
+    for (const k of ["growth", "capex", "testProjects"] as const) {
+      const list = [...((acc[k] as unknown[] | undefined) ?? []), ...((m[k] as unknown[] | undefined) ?? [])];
+      if (list.length) (next as Record<string, unknown>)[k] = list;
+    }
+    acc = next;
+    out.push({ ...q, mix: next });
+  }
+  return out;
 }

@@ -14,15 +14,15 @@ import type { Table } from "../../contracts/table.js";
 import { versionTrafficTotals } from "../../calc/sandbox.js";
 import { effectiveScenario } from "../../calc/versions.js";
 import { capexTargets } from "../../graphing/capexWhatIf.js";
-import { change, chargePrices, commissionedTable, impactData, periodSummary, WHAT_IF_NODES, whatIfLines, whatIfRuns, type AskedQuestion, type PeriodFigures } from "../../graphing/whatIf.js";
+import { change, chargePrices, chargeYearGrid, commissionedTable, cumulativeSteps, impactData, periodSummary, WHAT_IF_NODES, whatIfLines, whatIfRuns, type AskedQuestion, type PeriodFigures } from "../../graphing/whatIf.js";
 import type { VersionPick } from "../../graphing/views.js";
 import { OTHER_COLOUR, SERIES_COLOURS } from "./Chart.js";
 import { BRICK, SERIES } from "../theme.js";
 import type { RunMixes } from "../useEngine.js";
 import { flagsFrom, flagsText, moveFlag, periodOf, setEnd, toggleFlag, type PeriodFlags } from "../periodFlags.js";
 import { blankTestRow, type Measure, type SandboxDraft, type TestRow } from "../sandboxDraft.js";
-import { askedQuestions, blankQuestion, describeQuestion, everyVersion, inputVersions, newQuestions, ownInputVersion, PRESETS, SCALE_INPUTS, sensitivityQuestions, SWAP_INPUTS, type Question, type SwapInput, type WhatIfDraft } from "../whatIf.js";
-import { Pick, useMixRuns, ViewCard } from "./Views.js";
+import { askedQuestions, blankQuestion, cumulativeQuestions, describeQuestion, everyVersion, inputVersions, newQuestions, ownInputVersion, PRESETS, SCALE_INPUTS, sensitivityQuestions, SWAP_INPUTS, type Question, type SwapInput, type WhatIfDraft } from "../whatIf.js";
+import { Pick, signedDollars as signedDollarsN, signedMillions, millions, dollars as dollarsN, useMixRuns, ViewCard, waterfallDecorate } from "./Views.js";
 import type { Decorate } from "./Views.js";
 
 type Results = Readonly<Record<string, Table>>;
@@ -341,15 +341,20 @@ export function WhatIf({ model, raw, pick, bar, results, runMixes, draft, setDra
 
   const add = (qs: Question[]) => {
     const fresh = newQuestions(draft, qs).map((q, i) => ({ ...q, id: draft.nextId + i }));
-    if (fresh.length) setDraft({ questions: [...draft.questions, ...fresh], nextId: draft.nextId + fresh.length });
+    if (fresh.length) setDraft({ ...draft, questions: [...draft.questions, ...fresh], nextId: draft.nextId + fresh.length });
   };
   const setQ = (i: number, q: Question) => setDraft({ ...draft, questions: draft.questions.map((x, j) => (j === i ? q : x)) });
 
   // The runs: only when asked, so typing does not start the model each key press.
-  const { asked, problems } = useMemo(() => askedQuestions(raw, version, ownPeriods, draft), [raw, version, ownPeriods, draft]);
-  const key = JSON.stringify(asked);
+  const { asked: alone, problems } = useMemo(() => askedQuestions(raw, version, ownPeriods, draft), [raw, version, ownPeriods, draft]);
+  // Questions that build on each other (UI-SANDBOX-008) run with every earlier question's changes too.
+  const cumulative = !!draft.cumulative;
+  const asked = useMemo(() => (cumulative ? cumulativeQuestions(alone) : alone), [alone, cumulative]);
+  const key = JSON.stringify({ asked, cumulative });
   const [applied, setApplied] = useState<{ version: string; key: string } | null>(null);
-  const ran = applied && applied.version === version ? (JSON.parse(applied.key) as typeof asked) : null;
+  const ranKey = applied && applied.version === version ? (JSON.parse(applied.key) as { asked: typeof asked; cumulative: boolean }) : null;
+  const ran = ranKey?.asked ?? null;
+  const ranCumulative = !!ranKey?.cumulative;
   const runs = useMemo(() => (ran ? whatIfRuns(version, ran) : null), [ran ? applied!.key : "", version]); // eslint-disable-line react-hooks/exhaustive-deps
   const got = useMixRuns(runMixes, "whatif", runs, WHAT_IF_NODES);
   const labels = useMemo(() => (runs ? runs.map((r) => String(r.label)) : []), [runs]);
@@ -357,11 +362,12 @@ export function WhatIf({ model, raw, pick, bar, results, runMixes, draft, setDra
     try {
       if (!got.runs) return { data: null, error: null };
       const res = got.runs.map((r) => r.results);
-      return { data: { lines: whatIfLines(labels, res), summary: periodSummary(labels, res, yem), charges: chargePrices(labels, res), res }, error: null };
+      return { data: { lines: whatIfLines(labels, res), summary: periodSummary(labels, res, yem), charges: chargePrices(labels, res), grid: chargeYearGrid(labels, res, ranCumulative), res }, error: null };
     } catch (e) {
       return { data: null, error: e instanceof Error ? e.message : String(e) };
     }
-  }, [got.runs, labels, yem]);
+  }, [got.runs, labels, yem, ranCumulative]);
+  const [gridCharge, setGridCharge] = useState("");
   const stale = !!ran && applied!.key !== key;
   const colourOf = (name: string) => (name === version ? OTHER_COLOUR : SERIES_COLOURS[labels.indexOf(name) % SERIES_COLOURS.length]!);
   const decorate = useMemo<Decorate>(() => (option) => {
@@ -411,7 +417,7 @@ export function WhatIf({ model, raw, pick, bar, results, runMixes, draft, setDra
         <h2>What-if</h2>
         <p className="hint">Ask questions of {version || "the chosen version"}: each question is a set of changes, priced beside {version} and compared by pricing period. Nothing here is saved to the model or the save file; it goes when you close the page or press Clear all.</p>
         <div className="what-if-presets" role="group" aria-label="Add a question">
-          <button onClick={() => setDraft({ questions: [...draft.questions, blankQuestion(draft.nextId)], nextId: draft.nextId + 1 })}>+ Blank question</button>
+          <button onClick={() => setDraft({ ...draft, questions: [...draft.questions, blankQuestion(draft.nextId)], nextId: draft.nextId + 1 })}>+ Blank question</button>
           <button onClick={() => add(sensitivityQuestions(draft, draft.nextId))} title="WACC and CPI ±1 point, traffic ±10%, capex ±20%, opex ±10%, each its own question">+ Sensitivities</button>
           {PRESETS.map((p) => <button key={p.label} onClick={() => add([p.make(draft.nextId)])}>+ {p.label}</button>)}
           {SWAP_INPUTS.filter((s) => (choices[s.dataset]?.length ?? 0) > 1).map((s) => (
@@ -420,7 +426,10 @@ export function WhatIf({ model, raw, pick, bar, results, runMixes, draft, setDra
         </div>
         <div className="row">
           <button className="primary" onClick={() => setApplied({ version, key })} disabled={!runMixes || problems.length > 0 || !asked.length}>Run {asked.length > 1 ? `${asked.length} questions` : "what-if"}</button>
-          <button onClick={() => { setDraft({ questions: [], nextId: draft.nextId }); setApplied(null); }} disabled={!draft.questions.length}>Clear all</button>
+          <button onClick={() => { setDraft({ ...draft, questions: [], nextId: draft.nextId, cumulative }); setApplied(null); }} disabled={!draft.questions.length}>Clear all</button>
+          <label title="Question 2 starts from question 1's changes, question 3 from both, and so on; the steps then add up to the last question">
+            <input type="checkbox" checked={cumulative} onChange={(e) => setDraft({ ...draft, cumulative: e.target.checked })} /> Each question builds on the one before
+          </label>
           {hint && <span className="hint">{hint}</span>}
         </div>
         {problems.map((p) => <div key={p} className="issue error">{p}</div>)}
@@ -447,7 +456,7 @@ export function WhatIf({ model, raw, pick, bar, results, runMixes, draft, setDra
             choices={choices}
             onChange={(n) => setQ(i, n)}
             onRemove={() => setDraft({ ...draft, questions: draft.questions.filter((_, j) => j !== i) })}
-            onCopy={() => setDraft({ questions: [...draft.questions, { ...q, id: draft.nextId, name: q.name ? `${q.name} (copy)` : "" }], nextId: draft.nextId + 1 })}
+            onCopy={() => setDraft({ ...draft, questions: [...draft.questions, { ...q, id: draft.nextId, name: q.name ? `${q.name} (copy)` : "" }], nextId: draft.nextId + 1 })}
             onKeep={onKeep && asked.some((a) => a.id === q.id) ? () => onKeep(asked.find((a) => a.id === q.id)!) : undefined}
             more={<MoreChanges model={model} version={version} results={results} years={years} own={ownPeriods} draft={q.more} setDraft={(m) => setQ(i, { ...q, more: m })} />}
           />
@@ -502,6 +511,49 @@ export function WhatIf({ model, raw, pick, bar, results, runMixes, draft, setDra
               fold={false}
               height={Math.max(220, 60 + 34 * (labels.length - 1))}
             />
+          )}
+
+          {data && ranCumulative && impactPeriod && (() => {
+            const unit = measure === "perPassenger" ? "$ per passenger" : measure === "passengers" ? "passengers" : measure === "revenue" ? revenueUnit : capexUnit;
+            const steps = cumulativeSteps(data.summary, impactPeriod, measure, unit);
+            const money = measure === "revenue" || measure === "commissioned";
+            const fmt = measure === "perPassenger" ? dollarsN : money ? millions : (v: number) => v.toLocaleString("en-NZ", { maximumFractionDigits: 0 });
+            const sfmt = measure === "perPassenger" ? signedDollarsN : money ? signedMillions : (v: number) => `${v > 0 ? "+" : ""}${v.toLocaleString("en-NZ", { maximumFractionDigits: 0 })}`;
+            return (
+              <ViewCard
+                title={`Each question's step, building on the one before: ${MEASURES.find((m) => m.key === measure)!.label.toLowerCase()}, ${impactPeriod}`}
+                controls={<Pick label="Period" value={impactPeriod} options={data.summary.periods} onChange={setPeriod} />}
+                data={steps}
+                type="stacked"
+                x="Step"
+                unit={`${unit} · from ${version} through each question in order to the last`}
+                decorate={waterfallDecorate(fmt, sfmt)}
+                fold={false}
+                note="Each step is the question's figure less the question before it, so they add exactly to the last question's figure. The steps depend on the order the questions are in."
+              />
+            );
+          })()}
+
+          {data && (
+            <section className="panel view">
+              <div className="controls"><Pick label="Charge" value={gridCharge} none="Every charge" options={[...new Set(data.grid.lines.map((l) => l.charge))]} onChange={setGridCharge} /></div>
+              <h3>Each charge by year{ranCumulative ? ", each question building on the one before" : ""}</h3>
+              <div className="table-wrap">
+                <table className="numbers what-if-grid">
+                  <thead><tr><th>Charge</th><th>Question</th>{data.grid.years.map((y) => <th key={y}>{y}</th>)}</tr></thead>
+                  <tbody>
+                    {data.grid.lines.filter((l) => !gridCharge || l.charge === gridCharge).map((l, i) => (
+                      <tr key={`${l.charge}|${l.name}|${l.kind}`} className={l.kind === "difference" ? "difference" : l.name === version && i > 0 ? "group-start" : undefined}>
+                        <td>{l.name === version && l.kind === "price" ? <><strong>{l.charge}</strong><div className="hint">per {l.basis.toLowerCase() || "unit"}</div></> : ""}</td>
+                        <td>{l.kind === "price" ? <><span className="swatch" style={{ background: colourOf(l.name) }} /> {l.name}</> : ranCumulative ? "step" : `less ${version}`}</td>
+                        {l.values.map((v, j) => <td key={j} className="num">{v === null ? "–" : l.kind === "difference" ? (Number(v) === 0 ? "–" : signedDollarsN(Number(v))) : `$${Number(v).toFixed(2)}`}</td>)}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="hint">{ranCumulative ? "Under each question, its step: its price less the question before it (the first less the version)." : `Under each question, its price less ${version}'s.`}</p>
+            </section>
           )}
 
           <ViewCard

@@ -18,7 +18,7 @@ const t = (rows: [string, string, string, number][]): Table => ({
     { name: "Version", role: "dimension", type: "string" },
     { name: "FY", role: "dimension", type: "string" },
     { name: "Project", role: "dimension", type: "string" },
-    { name: "Amount", role: "fact", type: "number" },
+    { name: "Amount", role: "fact", type: "decimal" },
   ],
   rows: rows.map(([Version, FY, Project, Amount]) => ({ Version, FY, Project, Amount })),
 });
