@@ -84,7 +84,7 @@ describe("value labels", () => {
     expect(labelled(stacked, 1)).toEqual(["FY2026:inside:0.4", "FY2028:inside:0.6"]);
     // The stack totals stay as they were.
     expect((stacked.series as { name: string }[]).map((s) => s.name)).toEqual(["Opex", "Capex", "Total"]);
-    const starts = viewDecorate({ labels: "periods" }, { periodStarts: ["FY2027", "FY2029"] })!(chartOption(money, "line", "t", undefined, false) as never, money);
+    const starts = viewDecorate({ labels: "periods" }, { periodStarts: [{ period: "P1", at: "FY2027" }, { period: "P2", at: "FY2029" }] })!(chartOption(money, "line", "t", undefined, false) as never, money);
     expect(labelled(starts, 0)).toEqual(["FY2027:bottom:-0.3", "FY2029:top:2.5"]);
     expect(labelled(starts, 1)).toEqual(["FY2027:top:0.5"]);
     // A point with its own label keeps it; default options change nothing.

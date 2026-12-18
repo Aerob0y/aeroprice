@@ -2,6 +2,7 @@
  * The app shell. Holds the model state (with undo), sends it to the engine in the
  * background, and shows one tab per part of the model.
  */
+import { withPackTemplate } from "./packTemplate.js";
 import { WACC_SCENARIOS } from "./waccScenarios.js";
 import { ChartExportContext, chartStyleOf } from "./chartStyle.js";
 import { withDerivedInputs } from "./derived.js";
@@ -407,19 +408,22 @@ export function App() {
           const table = results[node];
           if (!table) return <p className="hint">{result?.report.errors[node] ?? (isOnDemand(node) ? "Building this table…" : "No results for this yet.")}</p>;
           const spec = specs[node] ?? defaultSpec(table, node, nodeTitle(node));
-          const explorer = <Explorer table={table} spec={spec} yearEndMonth={yearEndMonth} sourceNote={sourceNote} cpi={result?.results[CPI_NODE]} onChange={(s) => setSpecs({ ...specs, [node]: s })} onSave={(s) => apply({ kind: "saveChart", chart: { ...s, id: `${node}:${state.charts.length + 1}:${s.title}` } })} />;
+          const explorer = <Explorer table={table} spec={spec} prices={results.prices} yearEndMonth={yearEndMonth} sourceNote={sourceNote} cpi={result?.results[CPI_NODE]} onChange={(s) => setSpecs({ ...specs, [node]: s })} onSave={(s) => apply({ kind: "saveChart", chart: { ...s, id: `${node}:${state.charts.length + 1}:${s.title}` } })} />;
           // Parameters: each in its own unit first (#9), then the free explorer.
           return node === "input:parameters" ? <>{<ParametersView table={table} node={node} />}{explorer}</> : explorer;
         })()}
         {tab === "keycharts" && (
           <KeyChartsPage
             charts={state.charts}
+            pick={pick}
+            template={state.packTemplate}
+            onTemplate={readOnly || presenting ? undefined : (t) => setHistory((h) => withPackTemplate(h, t))}
             apply={apply}
             modelName={state.name}
             sourceNote={sourceNote}
             drawFree={(c) => {
               const table = results[c.node];
-              return table ? <Explorer table={table} spec={c} yearEndMonth={yearEndMonth} sourceNote={sourceNote} cpi={result?.results[CPI_NODE]} onChange={(s) => apply({ kind: "saveChart", chart: s })} /> : <p className="hint">The data for this chart is not available.</p>;
+              return table ? <Explorer table={table} spec={c} prices={results.prices} yearEndMonth={yearEndMonth} sourceNote={sourceNote} cpi={result?.results[CPI_NODE]} onChange={(s) => apply({ kind: "saveChart", chart: s })} /> : <p className="hint">The data for this chart is not available.</p>;
             }}
             editable={show.chartEdits}
             drawView={(v, controls) => <SavedViewPanel view={v} ctx={ctx} known={model.datasets.versions?.rows.map((r) => String(r.Version))} go={(t) => open(t as Tab)} controls={controls} />}
