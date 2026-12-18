@@ -117,6 +117,25 @@ export type IsolateRule = z.infer<typeof IsolateRule>;
 export const Isolate = z.object(Object.fromEntries(ISOLATE_PARTS.map((p) => [p, IsolateRule.optional()])) as Record<IsolatePart, z.ZodOptional<typeof IsolateRule>>).strict();
 export type Isolate = { [P in IsolatePart]?: IsolateRule | undefined };
 
+/**
+ * A what-if on a named input by value (CALC-NAMED-001): an asset class's life (every class of that name, or the one in
+ * `classGroup`), a capex project's own life (a copy of its class with that life, as the projects file does), or the
+ * financial year a capex project is commissioned in (its commissioning date set to that year's last day; spend kept).
+ */
+export const NamedChange = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("classLife"), assetClass: z.string().min(1), classGroup: z.string().min(1).optional(), years: z.number().int().positive() }).strict(),
+  z.object({ kind: z.literal("projectLife"), project: z.string().min(1), years: z.number().int().positive() }).strict(),
+  z.object({ kind: z.literal("commissioning"), project: z.string().min(1), fy: z.number().int() }).strict(),
+]);
+export type NamedChange = z.infer<typeof NamedChange>;
+
+/** A named change in words: "Terminal over 30 years", "Runway project over 40 years", "Apron commissioned FY2031". */
+export function namedChangeLabel(c: NamedChange): string {
+  if (c.kind === "classLife") return `${c.assetClass} over ${c.years} years`;
+  if (c.kind === "projectLife") return `${c.project} over ${c.years} years`;
+  return `${c.project} commissioned FY${c.fy}`;
+}
+
 export const RunMix = z.object({
   /** The version every dataset comes from unless `from` names it. */
   base: z.string().min(1),
@@ -157,6 +176,8 @@ export const RunMix = z.object({
   testProjects: z.array(TestProject).optional(),
   /** Opex, capex, assets and other revenue narrowed, and depreciation and revaluation kept per line (CALC-ISO-001, 002). */
   isolate: Isolate.optional(),
+  /** Named inputs set by value (CALC-NAMED-001): class and project lives, commissioning years; after the capex edits. */
+  named: z.array(NamedChange).optional(),
 });
 export type RunMix = z.input<typeof RunMix>;
 
@@ -178,8 +199,9 @@ export function mixLabel(mix: RunMix): string {
   const capex = (m.capex ?? []).map(capexEditLabel);
   const growth = (m.growth ?? []).map((g) => `${g.measure} FY${g.fy} ${g.rate.startsWith("-") ? "" : "+"}${g.rate}`);
   const tests = (m.testProjects ?? []).map((t) => `test ${t.project}`);
+  const named = (m.named ?? []).map(namedChangeLabel);
   const isolate = ISOLATE_PARTS.filter((p) => m.isolate?.[p]).map((p) => `${p} ${m.isolate![p]!.mode} ${m.isolate![p]!.picks.length}`);
-  return [m.base, ...swaps, ...tables, ...pricing, ...shifts, ...capex, ...growth, ...tests, ...isolate, ...sw].join(" + ");
+  return [m.base, ...swaps, ...tables, ...pricing, ...shifts, ...capex, ...growth, ...tests, ...named, ...isolate, ...sw].join(" + ");
 }
 
 /**

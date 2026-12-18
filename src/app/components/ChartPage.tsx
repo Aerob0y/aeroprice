@@ -16,7 +16,7 @@ import { applyView, updateView, viewOf, type Shown } from "../../graphing/option
 import { isRate, unitWords } from "../../graphing/units.js";
 import { CUSTOM, customChart, customCharts, keptKey, keyChartTag, mainCharts, openingStep, searchCharts, togglePin, viewName } from "../chartPage.js";
 import { chartForStep, compareGap, compareSpec, everyVersionSpec, entryChart, labKeyChart, labStartSpec, labStory, mainSpec, keyTitle, isOwnTitle, pageChart, pageCharts, panelTitles, openLabKeyChart, storyMove, sameColours, sharedAxis, type CompareMode, type PageChart, type SpecChart, type StepItem, type StoryEntry, type TableItem, alignYears, hasPage, type OtherTab } from "../chartPage.js";
-import { isSavedView, isSection } from "../../contracts/chart.js";
+import { isSavedView, isSection, type SavedView } from "../../contracts/chart.js";
 import { savedViewOf, topic, TOPICS, type TopicId } from "../story.js";
 import { nodeTitle } from "../names.js";
 import { isOnDemand, useDemand } from "../demand.js";
@@ -147,6 +147,8 @@ export function ChartPage(props: {
   const tabView = rightOpen && showTab && !!props.otherTab;
   const [sameScale, setSameScale] = useState(true);
   const [active, setActive] = useState<string | null>(null);
+  // A ready-made view's own choices (e.g. the bridge's step order, UI-PBRIDGE-001): kept with a view made from it.
+  const [viewOpts, setViewOpts] = useState<NonNullable<SavedView["options"]>>({});
   // An open view's chart as it was kept: shown while the view is open, never written into the chart's own changes.
   const [viewSpec, setViewSpec] = useState<{ id: string; chartId: string; spec: ChartSpec } | null>(null);
   const [missing, setMissing] = useState<string | null>(null);
@@ -294,6 +296,7 @@ export function ChartPage(props: {
     if (isSavedView(entry)) {
       const c = entryChart(entry, props.topic, list);
       if (c) setChartId(c.id);
+      setViewOpts(entry.options ?? {});
       props.setPick({ version: entry.version, baseline: entry.baseline });
       setRightOpen(false);
       setActive(entry.id);
@@ -315,7 +318,10 @@ export function ChartPage(props: {
   };
   // Create view (UI-LAB-005): the page as it stands, kept with the view name, slide title, chart name and subtitle typed.
   const newEntry = (): KeyChart | null => {
-    if (step) return savedViewOf(props.topic, step.step, step.ownCompare ? ctx.pick : { version: ctx.pick.version, baseline: rightOpen && !tabView ? ctx.pick.baseline : null });
+    if (step) {
+      const v = savedViewOf(props.topic, step.step, step.ownCompare ? ctx.pick : { version: ctx.pick.version, baseline: rightOpen && !tabView ? ctx.pick.baseline : null });
+      return Object.keys(viewOpts).length ? { ...v, options: viewOpts } : v;
+    }
     if (spec && chart) return labKeyChart(spec, chart, ctx.pick, rightOpen && !tabView ? mode : "none", hasVersions, String(Date.now()));
     return null;
   };
@@ -330,6 +336,8 @@ export function ChartPage(props: {
     const base = viewForm.id ? story.find((e) => e.id === viewForm.id) ?? null : newEntry();
     if (!base || isSection(base)) return;
     const { view: _v, note: _n, ...rest } = base as StoryEntry;
+    // Editing the open view keeps the choices it now shows (the bridge's order).
+    if (isSavedView(rest) && viewForm.id && viewForm.id === active && Object.keys(viewOpts).length) rest.options = viewOpts;
     const entry = {
       ...rest,
       title: viewForm.title.trim() || base.title,
@@ -560,7 +568,7 @@ export function ChartPage(props: {
         {props.note && <p className="lab-note">{props.note}</p>}
         {missing && <div className="issue warning">{missing}</div>}
         {!item && <p className="hint">No charts for this tab yet.</p>}
-        {step && <StepChartView key={`${step.id}|${step.ownCompare || !rightOpen ? "" : ctx.pick.baseline}`} chart={step.chart} ctx={step.ownCompare ? ctx : pickTo(ctx.pick.version)} title={step.name} />}
+        {step && <StepChartView key={`${step.id}|${step.ownCompare || !rightOpen ? "" : ctx.pick.baseline}`} chart={step.chart} ctx={{ ...(step.ownCompare ? ctx : pickTo(ctx.pick.version)), viewOptions: viewOpts, onViewOptions: setViewOpts }} title={step.name} />}
         {tableItem && (tableItem.view === "airlinePeriods" ? <AirlinePeriodsTable table={ctx.results[tableItem.node]} version={ctx.pick.version} /> : <ResultTable table={ctx.results[tableItem.node]} version={ctx.pick.version} />)}
         {chart && !table && <p className="hint">{isOnDemand(chart.node) ? "Building this table…" : "No results for this chart yet."}</p>}
         {built.error && <div className="issue error">{built.error}</div>}

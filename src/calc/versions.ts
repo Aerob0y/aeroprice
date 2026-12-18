@@ -19,6 +19,7 @@ import type { ModelState } from "../contracts/state.js";
 import type { Table } from "../contracts/table.js";
 import { Decimal } from "./decimal.js";
 import { editCapex } from "./capexEdits.js";
+import { applyNamed } from "./named.js";
 import { blocksSetting, isolateDatasets, ISOLATE_SETTING } from "./isolate.js";
 
 export const VERSION_COLUMN = "Version";
@@ -244,7 +245,9 @@ export function mixState(state: ModelState, mix: RunMix, label: string): ModelSt
     if (!shifted.traffic) throw new Error(`Mix "${label}": no traffic dataset to grow`);
     shifted.traffic = growTraffic(shifted.traffic, m.growth, yem);
   }
-  const out = m.testProjects?.length ? addTestProjects(shifted, m.testProjects, yem, label) : shifted;
+  const tested = m.testProjects?.length ? addTestProjects(shifted, m.testProjects, yem, label) : shifted;
+  // Named inputs set by value (CALC-NAMED-001): lives and commissioning years.
+  const out = m.named?.length ? applyNamed(tested, m.named, yem) : tested;
   // Isolate (CALC-ISO-001, 002): inputs narrowed last, depreciation and revaluation rules handed to asset_totals.
   if (!m.isolate) return { datasets: out, settings };
   const blocks = blocksSetting(m.isolate);
