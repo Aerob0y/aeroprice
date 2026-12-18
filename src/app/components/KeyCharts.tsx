@@ -18,6 +18,7 @@ import { chartExcelFileName, chartSheet, chartWorkbookPlan, tableSheet, writeCha
 import { chartSources } from "./Chart.js";
 import { readGrid } from "./TableCopy.js";
 import { buildPptx, type PackPicture } from "../../graphing/pptx.js";
+import { nativeChartOf, type NativeChart } from "../../graphing/pptxChart.js";
 import { buildPdf, type PdfPicture } from "../../graphing/pdf.js";
 import { STARTER_PACKS, starterPack, type StarterPackId } from "../starterPacks.js";
 
@@ -248,7 +249,16 @@ export function KeyChartsPage(props: KeyChartsProps) {
           const chart = sl.kind === "chart" ? chartOf(sl.id) : undefined;
           if (chart) pictures.set(sl.id, { png: dataUrlBytes(chart.getDataURL({ type: "png", pixelRatio: 2, backgroundColor: INK.white, excludeComponents: ["toolbox", "dataZoom"] })), width: chart.getWidth(), height: chart.getHeight() });
         }
-        bytes = buildPptx(slides, pictures, { title: `${name}: Key charts`, source });
+        // Real, editable charts where the drawn chart can be one (GRA-PACK-007); the picture stays for the rest.
+        const natives = new Map<string, NativeChart>();
+        for (const sl of slides) {
+          const chart = sl.kind === "chart" ? chartOf(sl.id) : undefined;
+          const host = chart?.getDom();
+          const drawn = host ? chartSources.get(host)?.current : null;
+          const native = drawn ? nativeChartOf(drawn.option(), drawn.scale?.()) : null;
+          if (native) natives.set(sl.id, native);
+        }
+        bytes = buildPptx(slides, pictures, { title: `${name}: Key charts`, source }, natives);
       } else {
         const pictures = new Map<string, PdfPicture>();
         for (const sl of slides) {

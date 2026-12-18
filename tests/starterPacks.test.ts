@@ -8,6 +8,7 @@ import { STARTER_PACKS, starterPack } from "../src/app/starterPacks.js";
 import { findSavedStep } from "../src/app/story.js";
 import { applyEdit, emptyState, type Edit } from "../src/state/app.js";
 
+const T = "2026-12-18T00:00:00Z";
 const pick = { version: "Base", baseline: "Previous plan" };
 const ids = () => { let n = 0; return () => `id${n++}`; };
 
@@ -35,8 +36,8 @@ describe("starter packs", () => {
   it("goes after what is on the page and moves a view already there into the pack (covers UI-KEY-007)", () => {
     const first = starterPack("initial", pick, ids()).filter(isSavedView)[0]!;
     let state = emptyState();
-    state = applyEdit(state, { kind: "saveChart", chart: { kind: "section", id: "mine", title: "Mine", layout: "1x1" } });
-    state = applyEdit(state, { kind: "saveChart", chart: first });
+    state = applyEdit(state, { kind: "saveChart", chart: { kind: "section", id: "mine", title: "Mine", layout: "1x1" } }, T);
+    state = applyEdit(state, { kind: "saveChart", chart: first }, T);
     const added: Edit[] = [];
     const html = renderToStaticMarkup(createElement(KeyChartsPage, { charts: state.charts, apply: (e: Edit) => added.push(e), drawFree: () => null, drawView: () => null, newId: ids(), pick, editable: true }));
     expect(html).toContain("Starter pack");
@@ -44,15 +45,15 @@ describe("starter packs", () => {
     // What the page's handler does: remove a view that is already there, then save each entry in order.
     const present = new Set(state.charts.map((c) => c.id));
     for (const c of starterPack("initial", pick, ids())) {
-      if (present.has(c.id)) state = applyEdit(state, { kind: "removeChart", id: c.id });
-      state = applyEdit(state, { kind: "saveChart", chart: c });
+      if (present.has(c.id)) state = applyEdit(state, { kind: "removeChart", id: c.id }, T);
+      state = applyEdit(state, { kind: "saveChart", chart: c }, T);
     }
     const order = state.charts.map((c: KeyChart) => c.id);
     expect(order[0]).toBe("mine");
     expect(order.filter((id) => id === first.id)).toHaveLength(1);
     expect(order.indexOf(first.id)).toBeGreaterThan(1);
     // The added entries move like any other (UI-KEY-002).
-    const moved = applyEdit(state, { kind: "moveChart", id: first.id, to: 0 });
+    const moved = applyEdit(state, { kind: "moveChart", id: first.id, to: 0 }, T);
     expect(moved.charts[0]!.id).toBe(first.id);
   });
 });

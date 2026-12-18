@@ -1,12 +1,14 @@
 /**
  * The Key charts pack as a PowerPoint file (GRA-PACK-002): one 16:9 slide per pack slide, in order. A chart slide has
- * its takeaway title and subtitle as editable text boxes, the chart as a picture in the full-width chart box
+ * its takeaway title and subtitle as editable text boxes, the chart as a real PowerPoint chart with its data
+ * embedded where it can be (GRA-PACK-007), else as a picture in the full-width chart box
  * (12.5 x 5.2 in, its shape kept), and the section and source in the footer; a table slide has a real, editable
  * PowerPoint table in the same box (GRA-PACK-004); a section slide is a divider with the section's name. House style: Inter Tight titles in off-black, Inter body text in grey, white slides. Pure: the
  * pictures come in as PNG bytes, the file goes out as bytes.
  */
 import { exhibitBox, fitBox, pointsBox, tableColumnShares, tableFontSize, type PackSlide, type PackTable } from "./pack.js";
 import { zip } from "./zip.js";
+import { chartPartXml, chartWorkbook, type NativeChart } from "./pptxChart.js";
 
 export interface PackPicture {
   png: Uint8Array;
@@ -65,7 +67,7 @@ function tableXml(id: number, table: PackTable, box: { x: number; y: number; wid
 }
 
 /**
- * The slide's bullet points as one editable text box (GRA-PACK-006): a paragraph a point with a hanging indent, a
+ * The slide's bullet points as one editable text box (GRA-PACK-007): a paragraph a point with a hanging indent, a
  * bullet for a plain point and its bold number (then a tab, so its text lines up with the rest) for a point marked on
  * the chart.
  */
@@ -81,7 +83,7 @@ function pointsXml(id: number, s: PackSlide): string {
     + `<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t"><a:normAutofit/></a:bodyPr><a:lstStyle/>${paras}</p:txBody></p:sp>`;
 }
 
-function slideXml(s: PackSlide, picture: PackPicture | undefined, source: string): string {
+function slideXml(s: PackSlide, picture: PackPicture | undefined, source: string, native: NativeChart | undefined = undefined): string {
   const shapes: string[] = [];
   if (s.kind === "section") {
     shapes.push(`<p:sp><p:nvSpPr><p:cNvPr id="2" name="Rule"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="${emu(0.417)}" y="${emu(3.2)}"/><a:ext cx="${emu(1.2)}" cy="${emu(0.06)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="${ACCENT}"/></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr></p:sp>`);
@@ -89,12 +91,18 @@ function slideXml(s: PackSlide, picture: PackPicture | undefined, source: string
     if (s.subtitle) shapes.push(textBox(4, "Subtitle", { x: 0.417, y: 4.45, w: 12.5, h: 0.8 }, s.subtitle, { size: 16, color: MUTED, font: "Inter" }));
   } else {
     shapes.push(textBox(2, "Title", { x: 0.417, y: 0.4, w: 12.5, h: 0.75 }, s.title, { size: 26, bold: true, color: TITLE, font: "Inter Tight", anchor: "b" }));
-    const under = [s.subtitle, s.part ? `Table ${s.part}` : ""].filter(Boolean).join("  ·  ");
+    // A real chart has no title of its own, so what the drawn chart said under its title (its unit) goes here.
+    const under = [s.subtitle || native?.caption || "", s.part ? `Table ${s.part}` : ""].filter(Boolean).join("  ·  ");
     if (under) shapes.push(textBox(3, "Subtitle", { x: 0.417, y: 1.15, w: 12.5, h: 0.35 }, under, { size: 14, color: MUTED, font: "Inter" }));
     const box = exhibitBox(s);
     if (s.kind === "table" && s.table) shapes.push(tableXml(4, s.table, box));
     if (s.points?.length) shapes.push(pointsXml(6, s));
-    if (picture) {
+    if (native) {
+      // A real chart (GRA-PACK-007) fills the exhibit box; its data is in the embedded workbook.
+      shapes.push(`<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="4" name="Chart" descr="${esc(s.subtitle || s.title)}"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>`
+        + `<p:xfrm><a:off x="${emu(box.x)}" y="${emu(box.y)}"/><a:ext cx="${emu(box.width)}" cy="${emu(box.height)}"/></p:xfrm>`
+        + `<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="rId2"/></a:graphicData></a:graphic></p:graphicFrame>`);
+    } else if (picture) {
       const f = fitBox(box, picture.width, picture.height);
       shapes.push(`<p:pic><p:nvPicPr><p:cNvPr id="4" name="Chart" descr="${esc(s.subtitle || s.title)}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>`
         + `<p:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>`
@@ -127,27 +135,37 @@ const LAYOUT = `${XML}<p:sldLayout ${NS} type="blank" preserve="1"><p:cSld name=
  * Build the .pptx bytes. `pictures` holds each chart slide's picture by slide id; a chart slide without one keeps
  * its title only. `source` goes in every chart slide's footer.
  */
-export function buildPptx(slides: readonly PackSlide[], pictures: ReadonlyMap<string, PackPicture>, o: { title: string; source: string }): Uint8Array {
+export function buildPptx(slides: readonly PackSlide[], pictures: ReadonlyMap<string, PackPicture>, o: { title: string; source: string }, natives: ReadonlyMap<string, NativeChart> = new Map()): Uint8Array {
   const files: { name: string; data: Uint8Array | string }[] = [];
   const n = slides.length;
   const slideFiles: { name: string; data: string }[] = [];
+  const charts: number[] = [];
   slides.forEach((s, i) => {
-    const pic = s.kind === "chart" ? pictures.get(s.id) : undefined;
+    const native = s.kind === "chart" ? natives.get(s.id) : undefined;
+    const pic = s.kind === "chart" && !native ? pictures.get(s.id) : undefined;
     const r = [{ id: "rId1", type: "slideLayout", target: "../slideLayouts/slideLayout1.xml" }];
-    if (pic) {
+    if (native) {
+      const k = charts.length + 1;
+      charts.push(k);
+      files.push({ name: `ppt/charts/chart${k}.xml`, data: chartPartXml(native) });
+      files.push({ name: `ppt/charts/_rels/chart${k}.xml.rels`, data: rels([{ id: "rId1", type: "package", target: `../embeddings/Microsoft_Excel_Worksheet${k}.xlsx` }]) });
+      files.push({ name: `ppt/embeddings/Microsoft_Excel_Worksheet${k}.xlsx`, data: chartWorkbook(native) });
+      r.push({ id: "rId2", type: "chart", target: `../charts/chart${k}.xml` });
+    } else if (pic) {
       files.push({ name: `ppt/media/image${i + 1}.png`, data: pic.png });
       r.push({ id: "rId2", type: "image", target: `../media/image${i + 1}.png` });
     }
-    slideFiles.push({ name: `ppt/slides/slide${i + 1}.xml`, data: slideXml(s, pic, o.source) });
+    slideFiles.push({ name: `ppt/slides/slide${i + 1}.xml`, data: slideXml(s, pic, o.source, native) });
     slideFiles.push({ name: `ppt/slides/_rels/slide${i + 1}.xml.rels`, data: rels(r) });
   });
-  const types = `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/>`
+  const types = `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="xlsx" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/>`
     + `<Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>`
     + `<Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/>`
     + `<Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>`
     + `<Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>`
     + `<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>`
     + Array.from({ length: n }, (_, i) => `<Override PartName="/ppt/slides/slide${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>`).join("")
+    + charts.map((k) => `<Override PartName="/ppt/charts/chart${k}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>`).join("")
     + `</Types>`;
   const presentation = `${XML}<p:presentation ${NS} saveSubsetFonts="1"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>`
     + `<p:sldIdLst>${Array.from({ length: n }, (_, i) => `<p:sldId id="${256 + i}" r:id="rId${i + 3}"/>`).join("")}</p:sldIdLst>`
