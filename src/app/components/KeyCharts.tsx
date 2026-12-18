@@ -18,7 +18,11 @@ import { chartExcelFileName, chartSheet, chartWorkbookPlan, tableSheet, writeCha
 import { chartSources } from "./Chart.js";
 import { readGrid } from "./TableCopy.js";
 import { buildPptx, type PackPicture } from "../../graphing/pptx.js";
+import { nativeChartOf, type NativeChart } from "../../graphing/pptxChart.js";
+import { readTemplate } from "../../graphing/pptxTemplate.js";
+import { fromBase64, toBase64, type KeptTemplate } from "../packTemplate.js";
 import { buildPdf, type PdfPicture } from "../../graphing/pdf.js";
+import { STARTER_PACKS, starterPack, type StarterPackId } from "../starterPacks.js";
 
 export interface KeyChartsProps {
   charts: readonly KeyChart[];
@@ -32,6 +36,11 @@ export interface KeyChartsProps {
   /** The model's name, for the pack's file name and title, and the source line for its footers. */
   modelName?: string;
   sourceNote?: string;
+  /** The PowerPoint template the pack uses, and how to set or clear it (GRA-PACK-008). */
+  template?: KeptTemplate | undefined;
+  onTemplate?: ((t: KeptTemplate | null) => void) | undefined;
+  /** The version drawn and the compared-with version, for the views a starter pack adds (UI-KEY-007). */
+  pick?: { version: string; baseline: string | null };
   /** False in presentation mode (UI-PRES-001): no moving, renaming, removing, sections or note editing; notes still show. */
   editable?: boolean;
 }
@@ -136,6 +145,31 @@ export function KeyChartsPage(props: KeyChartsProps) {
     setRenaming(id);
   };
 
+  // A template is read when it is loaded, so a file that is not a PowerPoint is refused there and then (GRA-PACK-008).
+  const loadTemplate = async (file: File) => {
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      await readTemplate(bytes);
+      props.onTemplate?.({ name: file.name, data: toBase64(bytes) });
+      setPackNote(`PowerPoint packs now use ${file.name}.`);
+    } catch (e) {
+      setPackNote(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  // A starter pack (UI-KEY-007) goes after what is already on the page; a view already there moves into the pack.
+  const addStarter = (id: StarterPackId) => {
+    if (!props.pick) return;
+    let n = 0;
+    const stamp = Date.now();
+    const next = props.newId ?? (() => `starter:${stamp}:${n++}`);
+    const ids = new Set(charts.map((c) => c.id));
+    for (const c of starterPack(id, props.pick, next)) {
+      if (ids.has(c.id)) apply({ kind: "removeChart", id: c.id });
+      apply({ kind: "saveChart", chart: c });
+    }
+  };
+
   const addText = () => {
     const id = props.newId ? props.newId() : `text:${Date.now()}`;
     apply({ kind: "saveChart", chart: { kind: "text", id, title: "New text slide", points: [] } });
@@ -232,7 +266,17 @@ export function KeyChartsPage(props: KeyChartsProps) {
           const chart = sl.kind === "chart" ? chartOf(sl.id) : undefined;
           if (chart) pictures.set(sl.id, { png: dataUrlBytes(chart.getDataURL({ type: "png", pixelRatio: 2, backgroundColor: INK.white, excludeComponents: ["toolbox", "dataZoom"] })), width: chart.getWidth(), height: chart.getHeight() });
         }
-        bytes = buildPptx(slides, pictures, { title: `${name}: Key charts`, source });
+        // Real, editable charts where the drawn chart can be one (GRA-PACK-007); the picture stays for the rest.
+        const natives = new Map<string, NativeChart>();
+        for (const sl of slides) {
+          const chart = sl.kind === "chart" ? chartOf(sl.id) : undefined;
+          const host = chart?.getDom();
+          const drawn = host ? chartSources.get(host)?.current : null;
+          const native = drawn ? nativeChartOf(drawn.option(), drawn.scale?.()) : null;
+          if (native) natives.set(sl.id, native);
+        }
+        const template = props.template ? await readTemplate(fromBase64(props.template.data)) : null;
+        bytes = buildPptx(slides, pictures, { title: `${name}: Key charts`, source, template }, natives);
       } else {
         const pictures = new Map<string, PdfPicture>();
         for (const sl of slides) {
@@ -253,10 +297,21 @@ export function KeyChartsPage(props: KeyChartsProps) {
   return (
     <div className="saved key-charts" ref={page}>
       <div className="row">
-        {!charts.length && <p className="hint">Your airport's own page of charts. Use "Add to Key charts" on a story step, or Save on any chart under Explore, and it appears here and in the saved file.</p>}
+        {!charts.length && <p className="hint">Your airport's own page of charts. Start from a starter pack, use "Add to Key charts" on a story step, or Save on any chart under Explore, and it appears here and in the saved file.</p>}
         <span className="spacer" />
         {editable && <button className="link" onClick={addSection}>＋ Section heading</button>}
         {editable && <button className="link" onClick={addText}>＋ Text slide</button>}
+        {editable && props.pick && (
+          <label className="starter-pack">
+            <select aria-label="Add a starter pack" value="" onChange={(e) => { if (e.target.value) addStarter(e.target.value as StarterPackId); }}>
+              <option value="">＋ Starter pack…</option>
+              {STARTER_PACKS.map((p) => <option key={p.id} value={p.id} title={p.about}>{p.name}{p.compares && !props.pick?.baseline ? " (pick a version to compare with)" : ""}</option>)}
+            </select>
+          </label>
+        )}
+        {editable && props.onTemplate && (props.template
+          ? <span className="pack-template" title="PowerPoint packs use this template's slide master, layouts, fonts and colours">Template: {props.template.name} <button className="link" aria-label="Stop using the template" onClick={() => { props.onTemplate?.(null); setPackNote("PowerPoint packs are back in the house style."); }}>×</button></span>
+          : <label className="link pack-template" title="Load a .pptx or .potx: the pack then uses its slide master, layouts, fonts and colours">Use a PowerPoint template…<input type="file" accept=".pptx,.potx" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void loadTemplate(f); }} /></label>)}
         <button disabled={!charts.length} onClick={() => void downloadPack("pptx")}>Download PowerPoint</button>
         <button disabled={!charts.length} onClick={() => void downloadPack("pdf")}>Download PDF</button>
         <button disabled={!charts.length} onClick={() => void downloadPackData()}>Download data (Excel)</button>

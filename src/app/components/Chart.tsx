@@ -390,6 +390,8 @@ export interface ChartImageSource {
   /** The numbers drawn (before a phone folds series away), for Download data (Excel) (GRA-XLSX-005). */
   data: () => ChartData;
   zoom: () => { start: number; end: number; from: string; to: string } | null;
+  /** The value axis' scale, for a real PowerPoint chart in the axis' own unit (GRA-PACK-007). */
+  scale?: () => AxisScale;
 }
 
 export function Chart(props: {
@@ -525,6 +527,7 @@ export function Chart(props: {
     source.current = {
       option: () => option,
       data: () => folded,
+      scale: () => scale,
       zoom: () => {
         const z = (c.getOption() as { dataZoom?: { start?: number; end?: number; startValue?: number; endValue?: number }[] }).dataZoom?.[0];
         const start = z?.start ?? 0, end = z?.end ?? 100;

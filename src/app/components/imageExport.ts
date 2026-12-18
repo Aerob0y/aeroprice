@@ -98,9 +98,12 @@ export function imageOption(base: Option, o: ImageOptions): Option {
   const legendShown = base.legend?.show !== false;
   const sliderSpace = o.clean ? 0 : px(28);
   const legendSpace = legendShown ? px(28) : 0;
-  const zoomInside = { type: "inside", ...(o.zoom ? { start: o.zoom.start, end: o.zoom.end } : {}) };
-  const slider = { ...(base.dataZoom?.[1] ?? {}), type: "slider", height: px(16), bottom: margin + sourceSpace + legendSpace, ...(o.zoom ? { start: o.zoom.start, end: o.zoom.end } : {}) };
-  const axis = (a: Option | undefined) => (a ? { ...a, axisLabel: { ...(a.axisLabel ?? {}), fontSize: px(12) } } : a);
+  // A chart with a hidden second x axis (the pricing period shading, GRA-BAND-001) zooms both axes together.
+  const zoomAxes = (base.dataZoom?.[0] as { xAxisIndex?: unknown } | undefined)?.xAxisIndex;
+  const zoomInside = { type: "inside", ...(zoomAxes !== undefined ? { xAxisIndex: zoomAxes } : {}), ...(o.zoom ? { start: o.zoom.start, end: o.zoom.end } : {}) };
+  const slider = { ...(base.dataZoom?.[1] ?? {}), ...(zoomAxes !== undefined ? { xAxisIndex: zoomAxes } : {}), type: "slider", height: px(16), bottom: margin + sourceSpace + legendSpace, ...(o.zoom ? { start: o.zoom.start, end: o.zoom.end } : {}) };
+  const one = (a: Option) => ({ ...a, axisLabel: { ...(a.axisLabel ?? {}), fontSize: px(12) } });
+  const axis = (a: Option | Option[] | undefined) => (Array.isArray(a) ? a.map(one) : a ? one(a) : a);
   return {
     ...base,
     backgroundColor: INK.white,
