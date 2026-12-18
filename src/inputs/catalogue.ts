@@ -42,6 +42,7 @@ export const INPUT_FILES: readonly InputFile[] = [
   { name: "past_prices", purpose: "Prices actually charged in past years, fixed in every pricing.", required: false, without: "every year's price is worked out afresh, past years too" },
   { name: "price_paths", purpose: "How prices move across a period: level, indexed to CPI, or agreed.", required: false },
   { name: "agreed_prices", purpose: "Prices agreed with airlines, by year and charge, for an agreed price path.", required: false },
+  { name: "airline_agreements", purpose: "Prices agreed with an airline below the published price, by charge and years.", required: false, without: "every airline pays the published price" },
   { name: "incentives", purpose: "The cost of incentives offered to airlines, by year and end point, recovered like opex.", required: false, without: "no incentive costs are recovered" },
   { name: "opening_position", purpose: "Where the last period left off: money still owed either way, and tax losses.", required: false, without: "the model starts owing nothing and with no tax losses" },
 ];
@@ -69,6 +70,17 @@ export const EXAMPLES: Readonly<Record<string, { columns: readonly ExampleColumn
       { name: "Rate", role: "fact", type: "decimal" },
     ],
     row: ["Construction cost", "2027-06-30", "0.035"],
+  },
+  airline_agreements: {
+    columns: [
+      { name: "Airline", role: "dimension", type: "string" },
+      { name: "Charge", role: "dimension", type: "string" },
+      { name: "From", role: "attribute", type: "string" },
+      { name: "To", role: "attribute", type: "string" },
+      { name: "Agreed price", role: "attribute", type: "decimal" },
+      { name: "Discount", role: "attribute", type: "string" },
+    ],
+    row: ["Airline A", "Domestic jet passenger", "FY2027", "FY2029", "", "10%"],
   },
   interest_rates: {
     columns: [

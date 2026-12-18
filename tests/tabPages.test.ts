@@ -79,7 +79,7 @@ describe("Revenue on the chart page", () => {
     const list = names("revenue");
     expect(list.slice(0, 7)).toEqual([
       "Selected charts: Revenue needed", "Selected charts: Assumptions",
-      "Selected charts: Revenue billed", "Selected charts: Cash figures", "Selected charts: Opex, existing, new", "Selected charts: Revenue requirement by end point", "Selected charts: CPI index",
+      "Selected charts: Revenue billed", "Selected charts: Cash figures", "Selected charts: Opex, existing, new", "Selected charts: One year by charge", "Selected charts: Revenue requirement by end point",
     ]);
     expect(list).toContain("Amount: Amount by Group");
     const rr = pageCharts("revenue", results).find((c) => c.id === "bb:Revenue requirement") as SpecChart;

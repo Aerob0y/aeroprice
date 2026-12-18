@@ -1,9 +1,9 @@
-Charge,Recovers,Basis,Market,Aircraft,Weight band,Time band,Share,Periods,First charge year,Profile,Hold on zero,Weight
-Airfield international passenger,Airfield international,Passengers,International,,,,,,,,,
-Airfield domestic jet passenger,Airfield domestic jet,Passengers,Domestic,Narrowbody jet,,,,,,,,
-Airfield turboprop passenger,Airfield turboprop,Passengers,Domestic,Turboprop,,,,,,,,
-Terminal international passenger,Terminal international,Passengers,International,,,,,,,,,
-Terminal domestic jet passenger,Terminal domestic jet,Passengers,Domestic,Narrowbody jet,,,,,,,,
-Terminal turboprop passenger,Terminal turboprop,Passengers,Domestic,Turboprop,,,,,,,,
-GA fixed wing landing,Fixed wing,Movements,General aviation,Fixed wing,,,,,,,,
-Helicopter landing,Helicopters,Movements,General aviation,Helicopter,,,,,,,,
+Charge,Recovers,Basis,Market,Aircraft,Weight band,Time band,Share,Periods,First charge year,Profile,Hold on zero,Weight,Group
+Airfield international passenger,Airfield international,Passengers,International,,,,,,,,,,Airfield
+Airfield domestic jet passenger,Airfield domestic jet,Passengers,Domestic,Narrowbody jet,,,,,,,,,Airfield
+Airfield turboprop passenger,Airfield turboprop,Passengers,Domestic,Turboprop,,,,,,,,,Airfield
+Terminal international passenger,Terminal international,Passengers,International,,,,,,,,,,Terminal
+Terminal domestic jet passenger,Terminal domestic jet,Passengers,Domestic,Narrowbody jet,,,,,,,,,Terminal
+Terminal turboprop passenger,Terminal turboprop,Passengers,Domestic,Turboprop,,,,,,,,,Terminal
+GA fixed wing landing,Fixed wing,Movements,General aviation,Fixed wing,,,,,,,,,Airfield
+Helicopter landing,Helicopters,Movements,General aviation,Helicopter,,,,,,,,,Airfield

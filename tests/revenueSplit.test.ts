@@ -10,7 +10,8 @@ import { Engine } from "../src/engine/engine.js";
 import { REVENUE_SPLIT } from "../src/calc/nodes/revenueSplit.js";
 import { pageCharts } from "../src/app/chartPage.js";
 import { topic } from "../src/app/story.js";
-import { revenueSplitData } from "../src/graphing/revenueSplit.js";
+import { revenueSplitData, yearByCharge, yearByChargeChart, yearWaterfall, CHARGE_BLOCKS, YEAR_STEPS } from "../src/graphing/revenueSplit.js";
+import { readFileSync } from "node:fs";
 import { pricedEndPoints, pricingPeriodYears } from "../src/graphing/views.js";
 import { airportState } from "./airports.js";
 import { southlakeState } from "./southlake.js";
@@ -99,8 +100,39 @@ describe("the Opex, existing and new view", () => {
   });
 
   it("is the Revenue tab's last step and compares versions itself (covers GRA-RRS-002)", () => {
-    expect(topic("revenue").steps.at(-1)).toMatchObject({ chart: { kind: "view", name: "revenueSplit" } });
+    expect(topic("revenue").steps.at(-2)).toMatchObject({ chart: { kind: "view", name: "revenueSplit" } });
     const results = { building_blocks: models.southlake("building_blocks"), revenue_split: models.southlake(REVENUE_SPLIT) };
     expect(pageCharts("revenue", results).find((c) => c.id === "view:revenueSplit")).toMatchObject({ kind: "step", ownCompare: true });
+  });
+
+  for (const name of ["southlake", "ridgeway"] as const) {
+    it(`${name}: one year by charge adds to 100% and to the building blocks (covers GRA-RRS-003, GRA-RRS-004)`, () => {
+      const result = models[name];
+      const split = result(REVENUE_SPLIT), costs = result("charge_costs"), bb = result("building_blocks").rows;
+      const version = String(split.rows[0]!.Version);
+      const inSplit = new Set(split.rows.filter((r) => r.Version === version).map((r) => String(r.FY)));
+      const years = [...new Set(costs.rows.filter((r) => r.Version === version && inSplit.has(String(r.FY))).map((r) => String(r.FY)))].sort();
+      for (const fy of [years[0]!, years[Math.floor(years.length / 2)]!]) {
+        const y = yearByCharge(split, costs, version, fy)!;
+        const ends = new Set(costs.rows.filter((r) => r.Version === version && r.FY === fy).map((r) => String(r.Recovers)));
+        const rr = bb.filter((r) => r.Version === version && r.FY === fy && ends.has(String(r["End point"]))).reduce((t, r) => t.plus(d(r["Revenue requirement"])), new Decimal(0));
+        expect(close(d(y.total), rr)).toBe(true);
+        const shares = y.charges.reduce((t, c) => CHARGE_BLOCKS.reduce((u, b) => u.plus(d(c.shares[b])), t), new Decimal(0));
+        expect(close(shares, new Decimal(1))).toBe(true);
+        for (const c of y.charges) expect(close(CHARGE_BLOCKS.reduce((t, b) => t.plus(d(c.blocks[b])), new Decimal(0)), d(c.total))).toBe(true);
+        expect(close(YEAR_STEPS.reduce((t, k) => t.plus(d(y.steps[k])), new Decimal(0)), d(y.total))).toBe(true);
+        const fall = yearWaterfall(y, "Price", "Rise", "Fall");
+        expect(fall.categories.at(-1)).toBe("Revenue");
+        expect(yearByChargeChart(y, "shares").categories).toEqual(y.charges.map((c) => c.charge));
+      }
+      expect(yearByCharge(split, costs, version, "FY1900")).toBeNull();
+    });
+  }
+
+  it("ends the Revenue story and keeps its year and units with a view (covers UI-RRS-002)", () => {
+    expect(topic("revenue").steps.at(-1)).toMatchObject({ short: "One year by charge", chart: { kind: "view", name: "yearByCharge" } });
+    const src = readFileSync("src/app/components/YearByCharge.tsx", "utf8");
+    expect(src).toContain("setOpts({ year: v })");
+    expect(src).toContain('setOpts({ as: v === "$000" ? "dollars" : "shares" })');
   });
 });

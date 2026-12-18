@@ -34,7 +34,8 @@ import { Decimal } from "./decimal.js";
 import { parseTrigger, type Trigger } from "./washupTerms.js";
 
 export const WASHUPS = "washups";
-export const WASHUP_INPUTS = ["Volumes", "Passengers", "Capex timing", "Capex amount", "Capex timing and amount"] as const;
+/** "Airline agreements": the revenue given up to prices agreed below the published price (CALC-AGREE-003). */
+export const WASHUP_INPUTS = ["Volumes", "Passengers", "Capex timing", "Capex amount", "Capex timing and amount", "Airline agreements"] as const;
 export type WashupInput = (typeof WASHUP_INPUTS)[number];
 export const WASHUP_TESTS = ["Each year", "Period total"] as const;
 export const WASHUP_PORTIONS = ["Whole difference", "Beyond trigger"] as const;

@@ -31,7 +31,7 @@ const blank = (v: unknown) => v === null || v === undefined || String(v).trim() 
 
 export const airlineChargesNode: CalcNode = {
   id: AIRLINE_CHARGES,
-  version: 1,
+  version: 2,
   reads: { datasets: ["charges"], settings: [], nodes: [inputNodeId("traffic"), PRICES] },
   run({ datasets, nodes }) {
     const traffic = nodes[inputNodeId("traffic")]!;

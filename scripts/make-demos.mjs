@@ -249,8 +249,9 @@ function build(cfg) {
     ...(cfg.pricings ? [[V.tiltOverall, "", "Overall tilt: Real price", "1", "flag"], [V.tiltAsset, "", "Asset tilt: Real price", "1", "flag"]] : []),
   ];
   write(dir, "parameters.csv", ["Version", "Date", "Parameter", "Value", "Unit"], pRows);
-  write(dir, "charges.csv", ["Charge", "Recovers", "Basis", "Market", "Aircraft", "Weight band", "Time band", "Share", "Periods", "First charge year", "Profile", "Hold on zero", "Weight"],
-    cfg.charges.map((c) => [c.charge, c.recovers, c.basis, c.market ?? "", c.aircraft ?? "", c.band ?? "", c.time ?? "", c.share ?? "", "", "", "", "", ""]));
+  write(dir, "charges.csv", ["Charge", "Recovers", "Basis", "Market", "Aircraft", "Weight band", "Time band", "Share", "Periods", "First charge year", "Profile", "Hold on zero", "Weight", "Group"],
+    // Group (CALC-GRP-001): terminal charges apart from the airfield ones, for the stacked price per category.
+    cfg.charges.map((c) => [c.charge, c.recovers, c.basis, c.market ?? "", c.aircraft ?? "", c.band ?? "", c.time ?? "", c.share ?? "", "", "", "", "", "", c.group ?? (/terminal/i.test(c.charge) ? "Terminal" : "Airfield")]));
   write(dir, "published_charges.csv", ["Published charge", "Charge"], cfg.published);
   // Chart style (GRA-STYLE-001): the same ratios and house colours as Southlake, as a starting point to edit.
   writeFileSync(new URL("chart_style.csv", dir), readFileSync(new URL("southlake/chart_style.csv", ROOT), "utf8"));
@@ -317,6 +318,8 @@ function build(cfg) {
   // version against the pricing it is compared with: passengers on the period total with a 5% band, airfield volumes
   // shared 50/50 and capped, capex delivery refunded only, and capex amount by group envelope with a de minimis.
   // Port Calder runs one capex timing wash-up: projects of $1m or more moved a year or more, renewals left out.
+  // The charges' Group column (CALC-GRP-001), not in Southlake's marking.
+  marking.charges.columns.push({ name: "Group", role: "attribute", type: "string" });
   const W = ["Wash-up", "Applies to", "Input", "Charges", "Capex groups", "Leave out", "Compare by", "Test", "Trigger", "Minimum move", "Smallest", "Washed up", "Share", "Direction", "De minimis", "Cap", "Paid", "Rate", "Note"];
   marking.washups = {
     dataset: "washups",
@@ -333,6 +336,29 @@ function build(cfg) {
       ["Airfield volumes shared", "", "Volumes", "Airfield international; Airfield domestic jet; Airfield turboprop", "", "", "", "Each year", "Full", "", "", "Whole difference", "50%", "Both", "", "1000", "Each year", "", "Half of every year's difference in airfield charge passengers, settled the year after, at most $1m a period"],
       ["Capex delivery refund", "", "Capex timing and amount", "", "", "Renewals & Sustaining", "Project", "", "10%", "1", "1000", "", "", "Refunds only", "", "", "Start of next period", "", "Projects late, cheaper or dropped are refunded; overspends are not recovered"],
       ["Capex envelope by group", "Minimal capex", "Capex amount", "", "", "Renewals & Sustaining", "Group", "", "10%", "", "1000", "", "", "Both", "500", "", "Start of next period", "4%", "Each capex group's total against its priced total, so swaps inside a group net out; nothing under $0.5m a period; carried at 4%"],
+    ]);
+  }
+
+  // Airline agreements (CALC-AGREE-001): only Ridgeway has the file. Alpine Air has 10% off the domestic jet
+  // passenger charges for PSE4, and a fixed international airfield charge for two years.
+  if (cfg.pricings) {
+    marking.airline_agreements = {
+      dataset: "airline_agreements",
+      file: "airline_agreements.csv",
+      columns: [
+        { name: "Airline", role: "dimension", type: "string" },
+        { name: "Charge", role: "dimension", type: "string" },
+        { name: "From", role: "attribute", type: "string" },
+        { name: "To", role: "attribute", type: "string" },
+        { name: "Agreed price", role: "attribute", type: "decimal" },
+        { name: "Discount", role: "attribute", type: "string" },
+        { name: "Note", role: "ignore", type: "string" },
+      ],
+    };
+    write(dir, "airline_agreements.csv", ["Airline", "Charge", "From", "To", "Agreed price", "Discount", "Note"], [
+      ["Alpine Air", "Airfield domestic jet passenger", "FY2026", "FY2028", "", "10%", "Growth agreement for PSE4"],
+      ["Alpine Air", "Terminal domestic jet passenger", "FY2026", "FY2028", "", "10%", "Growth agreement for PSE4"],
+      ["Tasman Star", "Airfield international passenger", "FY2026", "FY2027", "6.50", "", "New route incentive, fixed price"],
     ]);
   }
 

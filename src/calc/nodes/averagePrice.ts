@@ -26,7 +26,7 @@ const PASSENGERS = "Passengers";
 
 export const averagePriceNode: CalcNode = {
   id: AVERAGE_PRICE,
-  version: 3,
+  version: 4,
   reads: { datasets: ["charges"], settings: [], nodes: [PRICES] },
   run({ datasets, nodes }) {
     const filled = (v: unknown) => v !== null && v !== undefined && String(v).trim() !== "";

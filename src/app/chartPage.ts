@@ -52,8 +52,8 @@ export interface StepItem extends ChartBase {
 export interface TableItem extends ChartBase {
   kind: "table";
   node: string;
-  /** A table drawn its own way: "airlinePeriods" is what each airline pays by pricing period (GRA-AIR-003). */
-  view?: "airlinePeriods";
+  /** A table drawn its own way: "airlinePeriods" is what each airline pays by pricing period (GRA-AIR-003); "airlineAgreements" the prices agreed below the published price (GRA-AGREE-001). */
+  view?: "airlinePeriods" | "airlineAgreements";
 }
 
 export type PageChart = SpecChart | StepItem | TableItem;
@@ -63,9 +63,9 @@ export interface PageConfig {
   /** Result nodes whose facts generate charts, optionally only some facts. */
   generate: { node: string; facts?: string[] }[];
   /** Hand-picked charts of the page's own, listed after the story steps. */
-  extra?: { id: string; name: string; question: string; node: string; measure: string; series: string | null; type: ChartSpec["type"]; filters?: Record<string, string[]>; /** A hierarchy to drill through, from its top. */ drill?: string; /** The x axis when not FY. */ x?: string }[];
+  extra?: { id: string; name: string; question: string; node: string; measure: string; series: string | null; type: ChartSpec["type"]; filters?: Record<string, string[]>; /** A hierarchy to drill through, from its top. */ drill?: string; /** The x axis when not FY. */ x?: string; /** Listed only when the model has the result (an optional input file). */ optional?: true }[];
   /** Results listed as tables (checks), after the charts the page picks. */
-  tables?: { id: string; name: string; question: string; node: string; view?: TableItem["view"] }[];
+  tables?: { id: string; name: string; question: string; node: string; view?: TableItem["view"]; /** Listed only when the model has the result. */ optional?: true }[];
   /** Story steps left off the page (their job is done by the comparison panel), by step key. */
   skip?: string[];
 }
@@ -202,9 +202,12 @@ export const PAGES: Partial<Record<TopicId, PageConfig>> = {
       { id: "air:paid", name: "What each airline pays", question: "What does each airline pay each year?", node: "airline_charges", measure: "Paid", series: "Airline", type: "stacked" },
       { id: "air:period", name: "Each airline by pricing period", question: "What does each airline pay in each pricing period?", node: "airline_charges", measure: "Paid", series: "Airline", type: "bar", x: "Period" },
       { id: "air:charge", name: "Each airline by charge", question: "Which charges does each airline pay, over the years shown?", node: "airline_charges", measure: "Paid", series: "Charge", type: "stacked", x: "Airline" },
+      // Airline agreements (UI-AIR-002): the revenue given up to prices agreed below the published price.
+      { id: "air:gap", name: "Revenue given up to agreements", question: "How much revenue do prices agreed below the published price give up?", node: "airline_agreements", measure: "Gap", series: "Airline", type: "stacked", optional: true },
     ],
     tables: [
       { id: "table:airlinePeriods", name: "Airlines by pricing period", question: "What does each airline pay in each pricing period, and how does it change?", node: "airline_charges", view: "airlinePeriods" },
+      { id: "table:airlineAgreements", name: "Airline agreements", question: "Which airlines pay less than the published price, and what does it give up?", node: "airline_agreements", view: "airlineAgreements", optional: true },
       { id: "table:horizon_checks", name: "Horizon checks", question: "Does anything in the forecast horizon need a look?", node: "horizon_checks" },
       { id: "table:confirmation", name: "Return confirmation", question: "Does each period's price give back exactly the return allowed?", node: "confirmation" },
     ],
@@ -292,9 +295,10 @@ export function pageCharts(id: TopicId, results: Readonly<Record<string, Table>>
     out.push({ kind: "step", id: key, name: s.short, question: s.question, group: SELECTED, step: i + 1, chart: s.chart, ownCompare: s.chart.kind !== "view" || OWN_COMPARE.has(key) });
   });
   for (const e of config.extra ?? []) {
+    if (e.optional && !results[e.node]) continue;
     out.push({ kind: "spec", id: e.id, name: e.name, question: e.question, group: SELECTED, node: e.node, start: { kind: "fixed", measure: e.measure, series: e.series, type: e.type, ...(e.filters ? { filters: e.filters } : {}), ...(e.drill ? { drill: e.drill } : {}), ...(e.x ? { x: e.x } : {}) } });
   }
-  for (const t of config.tables ?? []) out.push({ kind: "table", id: t.id, name: t.name, question: t.question, group: TABLES, node: t.node, ...(t.view ? { view: t.view } : {}) });
+  for (const t of config.tables ?? []) if (!t.optional || results[t.node]) out.push({ kind: "table", id: t.id, name: t.name, question: t.question, group: TABLES, node: t.node, ...(t.view ? { view: t.view } : {}) });
   const several = config.generate.filter((g) => results[g.node]).length > 1;
   for (const g of config.generate) {
     const table = results[g.node];

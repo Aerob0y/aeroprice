@@ -34,7 +34,7 @@ export function fractionAllowed(setting: SettingValue | undefined, fy: string): 
 
 export const CHARGE_VOLUMES = "charge_volumes";
 /** Columns that describe how a charge is priced, not which traffic it is levied on. */
-export const NOT_FILTERS: ReadonlySet<string> = new Set(["Charge", "Recovers", "Basis", "Share", "Periods", "First charge year", "Profile", "Hold on zero", "Weight"]);
+export const NOT_FILTERS: ReadonlySet<string> = new Set(["Charge", "Recovers", "Basis", "Share", "Periods", "First charge year", "Profile", "Hold on zero", "Weight", "Group"]);
 
 /**
  * The traffic attributes a charge is levied on: every filled column of the charge row that is not a pricing term, as
@@ -53,7 +53,7 @@ export function trafficKey(ch: Table["rows"][number]): string {
 
 export const chargeVolumesNode: CalcNode = {
   id: CHARGE_VOLUMES,
-  version: 5,
+  version: 6,
   reads: { datasets: ["charges"], settings: [], nodes: [inputNodeId("traffic")], optionalSettings: [FRACTIONAL_VOLUMES] },
   run({ datasets, settings, nodes }) {
     const charges = datasets.charges!;

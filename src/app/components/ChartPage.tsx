@@ -26,6 +26,7 @@ import { ChartNotes, LabelsPick, PeriodsPick, SeriesTicks, viewDecorate } from "
 import { ChartTableView, TableChoices } from "./ChartTable.js";
 import { periodFirstYears } from "../../graphing/categoryPrices.js";
 import { airlinePeriods, type AirlinePeriodLine } from "../../graphing/airlines.js";
+import { agreementPeriods } from "../../graphing/agreements.js";
 import DecimalBase from "decimal.js";
 import { defaultSpec, fmtIn } from "./Explorer.js";
 import { FilterBar } from "./FilterBar.js";
@@ -612,7 +613,7 @@ export function ChartPage(props: {
         {missing && <div className="issue warning">{missing}</div>}
         {!item && <p className="hint">No charts for this tab yet.</p>}
         {step && <StepChartView key={`${step.id}|${step.ownCompare || !rightOpen ? "" : ctx.pick.baseline}`} chart={step.chart} ctx={{ ...(step.ownCompare ? ctx : pickTo(ctx.pick.version)), viewOptions: viewOpts, onViewOptions: setViewOpts }} title={step.name} />}
-        {tableItem && (tableItem.view === "airlinePeriods" ? <AirlinePeriodsTable table={ctx.results[tableItem.node]} version={ctx.pick.version} /> : <ResultTable table={ctx.results[tableItem.node]} version={ctx.pick.version} />)}
+        {tableItem && (tableItem.view === "airlinePeriods" ? <AirlinePeriodsTable table={ctx.results[tableItem.node]} version={ctx.pick.version} /> : tableItem.view === "airlineAgreements" ? <AgreementsTable table={ctx.results[tableItem.node]} airlines={ctx.results.airline_charges} version={ctx.pick.version} /> : <ResultTable table={ctx.results[tableItem.node]} version={ctx.pick.version} />)}
         {chart && !table && <p className="hint">{isOnDemand(chart.node) ? "Building this table…" : "No results for this chart yet."}</p>}
         {built.error && <div className="issue error">{built.error}</div>}
         {spec?.drill && drill && (
@@ -673,7 +674,8 @@ export function ChartPage(props: {
           </div>
           {gap && <p className="hint">{gap}</p>}
           {tableItem && !gap && ctx.pick.baseline && tableItem.view === "airlinePeriods" && <AirlinePeriodsTable table={ctx.results[tableItem.node]} version={mode === "difference" ? ctx.pick.version : ctx.pick.baseline} baseline={mode === "difference" ? ctx.pick.baseline : null} />}
-          {tableItem && !gap && ctx.pick.baseline && tableItem.view !== "airlinePeriods" && <ResultTable table={ctx.results[tableItem.node]} version={ctx.pick.baseline} />}
+          {tableItem && !gap && ctx.pick.baseline && tableItem.view === "airlineAgreements" && <AgreementsTable table={ctx.results[tableItem.node]} airlines={ctx.results.airline_charges} version={ctx.pick.baseline} />}
+          {tableItem && !gap && ctx.pick.baseline && tableItem.view !== "airlinePeriods" && tableItem.view !== "airlineAgreements" && <ResultTable table={ctx.results[tableItem.node]} version={ctx.pick.baseline} />}
           {step && !gap && ctx.pick.baseline && <StepChartView key={`${step.id}|other|${ctx.pick.baseline}`} chart={step.chart} ctx={pickTo(ctx.pick.baseline)} title={`${step.name}: ${named(ctx.pick.baseline)}`} />}
           {builtOther.error && <div className="issue error">{builtOther.error}</div>}
           {shownOther && other && (
@@ -763,6 +765,51 @@ export function AirlinePeriodsTable({ table, version, baseline = null }: { table
         <thead><tr><th>Airline</th>{t.periods.map((p) => <th key={p}>{p}</th>)}<th>All periods</th>{baseline && <th>Change</th>}</tr></thead>
         <tbody>{t.airlines.map((l) => row(l))}{row(t.total, true)}</tbody>
       </table>
+    </div>
+  );
+}
+
+/**
+ * Airline agreements by pricing period (GRA-AGREE-001, UI-AIR-002): each airline and charge on an agreement with its
+ * published and agreed price, the revenue at each and the gap, then the period's total and the share of charged
+ * passengers on agreements. Prices are still solved as before; a wash-up row may recover the gap.
+ */
+export function AgreementsTable({ table, airlines, version }: { table: Table | undefined; airlines: Table | undefined; version: string }) {
+  if (!table) return <p className="hint">Load an airline agreements file to see prices agreed below the published price.</p>;
+  const periods = agreementPeriods(table, airlines, version);
+  if (!periods.length) return <p className="hint">No airline agreements in {version}.</p>;
+  const money = fmtIn("$000");
+  const price = (v: string) => `$${new DecimalBase(v).toFixed(2)}`;
+  return (
+    <div className="table-wrap">
+      <table className="numbers">
+        <caption>Airline agreements, {version}: published against agreed, $000</caption>
+        <thead><tr><th>Period</th><th>Airline</th><th>Charge</th><th>Published price</th><th>Agreed price</th><th>At published</th><th>At agreed</th><th>Given up</th></tr></thead>
+        <tbody>
+          {periods.flatMap((p) => [
+            ...p.lines.map((l, i) => (
+              <tr key={`${p.period}|${l.airline}|${l.charge}`}>
+                <th scope="row">{i === 0 ? `${p.period} (${p.years[0]}${p.years.length > 1 ? `–${p.years[p.years.length - 1]}` : ""})` : ""}</th>
+                <td>{l.airline}</td>
+                <td>{l.charge}</td>
+                <td className="num">{price(l.publishedPrice)}</td>
+                <td className="num">{price(l.agreedPrice)}</td>
+                <td className="num">{money(l.publishedRevenue)}</td>
+                <td className="num">{money(l.agreedRevenue)}</td>
+                <td className="num">{money(l.gap)}</td>
+              </tr>
+            )),
+            <tr key={`${p.period}|total`} className="total">
+              <th scope="row" />
+              <td colSpan={4}>{p.period} total{p.passengerShare !== null ? `: ${new DecimalBase(p.passengerShare).times(100).toFixed(1)}% of charged passengers on agreements` : ""}</td>
+              <td className="num">{money(p.publishedRevenue)}</td>
+              <td className="num">{money(p.agreedRevenue)}</td>
+              <td className="num">{money(p.gap)}</td>
+            </tr>,
+          ])}
+        </tbody>
+      </table>
+      <p className="hint">Prices are solved as before: what is given up is under-recovery. A wash-up row with Input "Airline agreements" can recover it in a later period.</p>
     </div>
   );
 }

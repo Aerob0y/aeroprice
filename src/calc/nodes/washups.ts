@@ -36,6 +36,7 @@ import { appliesTo, isVolume, washupRules, WASHUPS, type WashupRule } from "../w
 import { band, triggered } from "../washupTerms.js";
 import { ALLOCATION, allocatedId } from "./allocation.js";
 import { INTEREST_RATES } from "./assetRoll.js";
+import { AIRLINE_AGREEMENTS } from "./airlineAgreements.js";
 import { CHARGE_VOLUMES } from "./chargeVolumes.js";
 import { comparisonBases } from "./comparison.js";
 import { inputNodeId } from "./inputs.js";
@@ -103,6 +104,30 @@ function volumeLines(rule: WashupRule, base: Table["rows"], volumes: Table, outt
     const w = washed.get(r)!;
     const difference = new Decimal(String(r.Price)).times(w.volume).dividedBy(THOUSAND);
     return { period: String(r.Period), fy: String(r.FY), charge: String(r.Charge), item: null, priced: w.p.toString(), outturn: w.a.toString(), set: w.set, difference, kept: difference };
+  });
+}
+
+/**
+ * The agreement lines of one rule for one pair (CALC-AGREE-003): each year and charge of the base the rule covers, the
+ * revenue this version gives up to its airline agreements (airline_agreements Gap, summed over airlines), as a
+ * recovery (a negative difference). Without agreements, or with no gap, nothing is washed up.
+ */
+function agreementLines(rule: WashupRule, base: Table["rows"], agreements: Table | undefined, outturn: string): Line[] {
+  const gap = new Map<string, { gap: Decimal; published: Decimal; agreed: Decimal }>();
+  for (const r of agreements?.rows ?? []) {
+    if (String(r.Version) !== outturn) continue;
+    const k = key(r.FY, r.Charge);
+    const g = gap.get(k) ?? { gap: ZERO, published: ZERO, agreed: ZERO };
+    gap.set(k, { gap: g.gap.plus(String(r.Gap)), published: g.published.plus(String(r["Published revenue"])), agreed: g.agreed.plus(String(r["Agreed revenue"])) });
+  }
+  const covered = (r: Table["rows"][number]) => rule.charges === null || [r.Charge, r.Recovers, r.Basis].some((v) => v !== null && v !== undefined && rule.charges!.includes(String(v).toLowerCase()));
+  const way = (diff: Decimal) => !diff.isZero() && (rule.direction === "Both" || (rule.direction === "Refunds only" ? diff.isPositive() : diff.isNegative()));
+  return base.filter(covered).flatMap((r) => {
+    const g = gap.get(key(r.FY, r.Charge));
+    if (!g) return [];
+    const difference = g.gap.negated();
+    const set = way(difference);
+    return [{ period: String(r.Period), fy: String(r.FY), charge: String(r.Charge), item: null, priced: g.published.toString(), outturn: g.agreed.toString(), set, difference, kept: set ? difference : ZERO }];
   });
 }
 
@@ -205,7 +230,7 @@ export function washupsTable(inputs: NodeInputs, pastPrices: boolean): Table {
       // After tax, value neutral (CALC-CARRY-001): an amount washed up in one year is worth (1 - its tax rate) after
       // tax, and is grossed up by the tax rate of the year it is due.
       const keep = (fy: string) => ONE.minus(taxRateOf(params, outturn, fy));
-      const lines = isVolume(rule) ? volumeLines(rule, base, nodes[CHARGE_VOLUMES]!, outturn) : capexLines(rule, inputs, base, outturn, priced, pastPrices, factor);
+      const lines = rule.input === "Airline agreements" ? agreementLines(rule, base, nodes[AIRLINE_AGREEMENTS], outturn) : isVolume(rule) ? volumeLines(rule, base, nodes[CHARGE_VOLUMES]!, outturn) : capexLines(rule, inputs, base, outturn, priced, pastPrices, factor);
       // Share (a recovery may take its own, CALC-WASHUPS-008), then the period limits on the carried total.
       const shareOf = (kept: Decimal) => (kept.isNegative() && rule.shareDown !== null ? rule.shareDown : rule.share);
       const limit = new Map<string, { scale: Decimal; note: string }>();
@@ -380,10 +405,10 @@ export function washupPayments(washups: Table, volumes: Table, prices: Table, pa
 }
 
 /** The washups node, reading what the capex re-runs need as `washup` does. */
-export function makeWashupsNode(pastPrices: boolean, otherRevenue = false, interestRates = false, escalators = false, revaluations = false, disposals = false): CalcNode {
+export function makeWashupsNode(pastPrices: boolean, otherRevenue = false, interestRates = false, escalators = false, revaluations = false, disposals = false, agreements = false): CalcNode {
   return {
     id: WASHUPS_NODE,
-    version: 4,
+    version: 5,
     reads: {
       datasets: ["charges", "versions", WASHUPS, ...(revaluations ? [REVALUATIONS] : []), ...(disposals ? [DISPOSALS] : [])],
       settings: ["firstFY", "lastFY", "priceEscalation", "firstYearDepreciation", "yearEndMonth", ...TIMING_SETTINGS],
@@ -403,6 +428,7 @@ export function makeWashupsNode(pastPrices: boolean, otherRevenue = false, inter
         ...(otherRevenue ? [allocatedId("other_revenue")] : []),
         ...(interestRates ? [inputNodeId(INTEREST_RATES)] : []),
         ...(escalators ? [inputNodeId(ESCALATORS_DATASET)] : []),
+        ...(agreements ? [AIRLINE_AGREEMENTS] : []),
       ],
     },
     run(inputs) {

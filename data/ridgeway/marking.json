@@ -512,6 +512,11 @@
         "name": "Weight",
         "role": "attribute",
         "type": "decimal"
+      },
+      {
+        "name": "Group",
+        "role": "attribute",
+        "type": "string"
       }
     ]
   },
@@ -853,6 +858,47 @@
       },
       {
         "name": "Opex escalator",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Note",
+        "role": "ignore",
+        "type": "string"
+      }
+    ]
+  },
+  "airline_agreements": {
+    "dataset": "airline_agreements",
+    "file": "airline_agreements.csv",
+    "columns": [
+      {
+        "name": "Airline",
+        "role": "dimension",
+        "type": "string"
+      },
+      {
+        "name": "Charge",
+        "role": "dimension",
+        "type": "string"
+      },
+      {
+        "name": "From",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "To",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Agreed price",
+        "role": "attribute",
+        "type": "decimal"
+      },
+      {
+        "name": "Discount",
         "role": "attribute",
         "type": "string"
       },
