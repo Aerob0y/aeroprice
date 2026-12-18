@@ -284,7 +284,11 @@ export function App() {
   const isoResults = useMemo(() => (isoMix && isoRun.key === isoKey && isoRun.results ? mergeIsolated(results, pick.version, isoRun.results) : null), [isoKey, isoRun, results, pick.version]); // eslint-disable-line react-hooks/exhaustive-deps
   const isolatePanel = isolateHere ? <IsolatePanel sections={isolateParts} draft={isolate} setDraft={setIsolate} version={pick.version} status={{ running: !!isoMix && (isoRun.key !== isoKey || isoRun.running), error: isoMix && isoRun.key === isoKey ? isoRun.error : null }} /> : null;
   // UI-ACT-001, 002: the years history versions hold, and the input versions no pricing uses, for charts to draw.
-  const actualByNode = useMemo(() => actualYears(raw), [raw]);
+  const actualByNode = useMemo(() => {
+    const a = actualYears(raw);
+    // Total Opex draws the opex forecast, which starts with the input years.
+    return a["input:opex"] ? { ...a, opex_forecast: a["input:opex"] } : a;
+  }, [raw]);
   const unpriced = useMemo(() => {
     const priced = new Set<string>();
     for (const n of ["input:traffic", "input:opex", "input:capex"]) for (const r of results[n]?.rows ?? []) priced.add(String(r.Version ?? ""));

@@ -37,6 +37,8 @@ import { Glossed } from "./Glossary.js";
 const CHART_HEIGHT = 540;
 
 type Decorate = (option: echarts.EChartsOption, data: ChartData) => echarts.EChartsOption;
+/** The most versions Every version draws before the rest fold into "Other" (UI-LAB-012). */
+const MAX_EVERY = 7;
 
 /**
  * UI-LAB-008: line up the first chart and the comparison chart. Whatever sits above each (a breadcrumb, a note, the
@@ -197,13 +199,16 @@ export function ChartPage(props: {
   // Every version on one chart (UI-LAB-011): the measure by version, no right panel.
   const [every, setEvery] = useState(false);
   const everyOn = every && !!chart && hasVersions && !chart.allVersions;
-  const main = spec && chart ? (everyOn ? everyVersionSpec(spec) : mainSpec(spec, chart, ctx.pick.version, hasVersions)) : null;
   const other = spec && chart ? compareSpec(spec, chart, ctx.pick, mode, hasVersions) : null;
   const gap = chart ? compareGap(chart, ctx.pick, hasVersions) : step ? stepGap(step, ctx.pick, mode) : tableItem ? tableGap(ctx.pick, mode, tableItem.view) : null;
   // Every version also draws the input versions no pricing uses, such as Actuals (UI-ACT-002).
   const extra = everyOn && chart ? ctx.extraRows?.[chart.node] : undefined;
   const drawn = useMemo(() => (table && extra ? { ...table, rows: [...table.rows, ...extra.rows.map((r) => Object.fromEntries(table.columns.map((c) => [c.name, r[c.name] ?? null])))] } : table), [table, extra]);
   const everyVersions = useMemo(() => (everyOn && drawn ? [...new Set(drawn.rows.map((r) => String(r.Version ?? "")))].filter(Boolean) : []), [everyOn, drawn]);
+  // Up to seven versions are drawn at first (more would fold into "Other"): the shown one, the compared-with one, any
+  // history version, then the rest in order (UI-LAB-012). Ticking changes it.
+  const everyTicked = spec?.filters.Version ?? (everyVersions.length > MAX_EVERY ? [...new Set([ctx.pick.version, ...(ctx.pick.baseline ? [ctx.pick.baseline] : []), ...everyVersions.filter((v) => /^actuals?$/i.test(v)), ...everyVersions])].filter((v) => everyVersions.includes(v)).slice(0, MAX_EVERY) : null);
+  const main = spec && chart ? (everyOn ? everyVersionSpec(everyTicked ? { ...spec, filters: { ...spec.filters, Version: everyTicked } } : spec) : mainSpec(spec, chart, ctx.pick.version, hasVersions)) : null;
   const built = useMemo(() => build(drawn, main, ym), [drawn, JSON.stringify(main), ym]); // eslint-disable-line react-hooks/exhaustive-deps
   const builtOther = useMemo(() => build(table, rightOpen && !tabView ? other : null, ym), [table, rightOpen, tabView, JSON.stringify(other), ym]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -321,7 +326,7 @@ export function ChartPage(props: {
       const v = savedViewOf(props.topic, step.step, step.ownCompare ? ctx.pick : { version: ctx.pick.version, baseline: rightOpen && !tabView ? ctx.pick.baseline : null });
       return Object.keys(viewOpts).length ? { ...v, options: viewOpts } : v;
     }
-    if (spec && chart) return labKeyChart(spec, chart, ctx.pick, everyOn ? "every" : rightOpen && !tabView ? mode : "none", hasVersions, String(Date.now()));
+    if (spec && chart) return labKeyChart(everyOn && everyTicked ? { ...spec, filters: { ...spec.filters, Version: everyTicked } } : spec, chart, ctx.pick, everyOn ? "every" : rightOpen && !tabView ? mode : "none", hasVersions, String(Date.now()));
     return null;
   };
   const openForm = (entry: StoryEntry | null) => {
@@ -463,11 +468,12 @@ export function ChartPage(props: {
           <fieldset className="lab-field every-versions">
             <legend>Versions drawn</legend>
             {everyVersions.map((v) => {
-              const ticked = !spec.filters.Version || spec.filters.Version.includes(v);
+              const ticked = !everyTicked || everyTicked.includes(v);
               return (
                 <label key={v} className="lab-check">
                   <input type="checkbox" checked={ticked} onChange={() => {
-                    const now = everyVersions.filter((x) => (x === v ? !ticked : !spec.filters.Version || spec.filters.Version.includes(x)));
+                    const now = everyVersions.filter((x) => (x === v ? !ticked : !everyTicked || everyTicked.includes(x)));
+                    if (!now.length) return;
                     const { Version: _v, ...rest } = spec.filters;
                     setSpec({ ...spec, filters: now.length === everyVersions.length ? rest : { ...rest, Version: now } });
                   }} /> {v === ctx.pick.version ? <b>{v}</b> : v}
