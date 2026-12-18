@@ -104,7 +104,7 @@ describe("charts that mix bars and lines", () => {
     expect(seriesOf(out).find((s) => s.name === PER_PASSENGER)).toMatchObject({ type: "line", yAxisIndex: 1, data: [2, 2.5, null] });
     // With a right axis already there, the line gets a third.
     const both = withPerPassenger(withRightAxis(base, ["Terminal"]), ["2", "2.5", null]);
-    expect((both.yAxis as unknown[]).length).toBe(3);
+    expect((both.yAxis as unknown as unknown[]).length).toBe(3);
     expect(seriesOf(both).find((s) => s.name === PER_PASSENGER)!.yAxisIndex).toBe(2);
     // The real PowerPoint chart keeps the dollars as they are (its own axis, not the left one's $m scale).
     expect(nativeChartOf(both, { factor: 0.001, decimals: 1 })!.series.find((s) => s.name === PER_PASSENGER)!.values).toEqual([2, 2.5, null]);
