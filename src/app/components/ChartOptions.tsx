@@ -13,6 +13,7 @@ import { ChartTableView, TableChoices } from "./ChartTable.js";
 import { LABEL_MODES, withValueLabels, type LabelMode } from "../../graphing/labels.js";
 import { splitUnit } from "../../graphing/units.js";
 import { withMarkers } from "../../graphing/points.js";
+import { withPeriodBands, type PeriodShading } from "../../graphing/periodBands.js";
 import { Popover, YearSlider } from "./FilterBar.js";
 
 type Decorate = (option: echarts.EChartsOption, data: ChartData) => echarts.EChartsOption;
@@ -22,9 +23,10 @@ type Decorate = (option: echarts.EChartsOption, data: ChartData) => echarts.ECha
  * all are at their defaults. Labels are written in the axis' own scale; `labels` gives the unit when the chart was
  * given one and the first year of each pricing period for the "periods" choice.
  */
-export function viewDecorate(view: ChartView, labels: { unit?: string | undefined; periodStarts?: readonly string[]; points?: readonly KeyPoint[] | undefined } = {}): Decorate | undefined {
+export function viewDecorate(view: ChartView, labels: { unit?: string | undefined; periodStarts?: readonly { period: string; at: string }[] | undefined; points?: readonly KeyPoint[] | undefined } = {}): Decorate | undefined {
   const marked = !!labels.points?.some((p) => p.at);
-  if (view.legend !== false && view.axis !== "auto" && !view.labels && !marked) return undefined;
+  const banded = !!view.periods && !!labels.periodStarts?.length;
+  if (view.legend !== false && view.axis !== "auto" && !view.labels && !marked && !banded) return undefined;
   return (option, data) => {
     const out = { ...option };
     // The numbers of the chart's marked points (GRA-POINT-002), over everything else.
@@ -33,7 +35,15 @@ export function viewDecorate(view: ChartView, labels: { unit?: string | undefine
       const first = (Array.isArray(option.series) ? option.series[0] : undefined) as { type?: string; stack?: unknown; areaStyle?: unknown } | undefined;
       const type = first?.type === "bar" ? (first.stack !== undefined ? "stacked" : "bar") : first?.areaStyle ? "area" : "line";
       const scale = { ...chartScale(data, type, splitUnit(labels.unit ?? data.unit).unit), fixed: true };
-      out.series = withValueLabels({ series: out.series }, data, view.labels, (v) => scaled(v, scale), labels.periodStarts ?? []).series as NonNullable<echarts.EChartsOption["series"]>;
+      out.series = withValueLabels({ series: out.series }, data, view.labels, (v) => scaled(v, scale), (labels.periodStarts ?? []).map((p) => p.at)).series as NonNullable<echarts.EChartsOption["series"]>;
+    }
+    // Pricing periods shaded (GRA-BAND-001), last, so the data series keep their places.
+    if (banded) {
+      const shaded = withPeriodBands({ series: out.series, grid: out.grid, xAxis: out.xAxis, dataZoom: out.dataZoom }, data.categories, labels.periodStarts!, view.periods!);
+      out.series = shaded.series as NonNullable<echarts.EChartsOption["series"]>;
+      out.grid = shaded.grid as NonNullable<echarts.EChartsOption["grid"]>;
+      out.xAxis = shaded.xAxis as NonNullable<echarts.EChartsOption["xAxis"]>;
+      out.dataZoom = shaded.dataZoom as NonNullable<echarts.EChartsOption["dataZoom"]>;
     }
     if (view.legend === false) out.legend = { show: false };
     if (view.axis === "auto") {
@@ -51,6 +61,27 @@ export function LabelsPick(props: { value: LabelMode | undefined; onChange: (v: 
       Labels{" "}
       <select value={props.value ?? "none"} onChange={(e) => props.onChange(e.target.value === "none" ? undefined : (e.target.value as LabelMode))}>
         {LABEL_MODES.filter((m) => props.periods || m.value !== "periods" || props.value === "periods").map((m) => <option key={m.value} value={m.value}>{m.name}</option>)}
+      </select>
+    </label>
+  );
+}
+
+/**
+ * The pricing periods choice (GRA-BAND-001, UI-BAND-001): none, each period shaded, or the years outside one period
+ * shaded. Offered only where the chart runs by year and the chosen pricing has periods.
+ */
+export function PeriodsPick(props: { value: PeriodShading | undefined; periods: readonly string[]; onChange: (v: PeriodShading | undefined) => void; className?: string }) {
+  const value = !props.value ? "none" : props.value.mode === "each" ? "each" : `outside:${props.value.period}`;
+  return (
+    <label className={props.className}>
+      Pricing periods{" "}
+      <select value={value} onChange={(e) => {
+        const v = e.target.value;
+        props.onChange(v === "none" ? undefined : v === "each" ? { mode: "each" } : { mode: "outside", period: v.slice("outside:".length) });
+      }}>
+        <option value="none">Not shaded</option>
+        <option value="each">Shade each period</option>
+        {props.periods.map((p) => <option key={p} value={`outside:${p}`}>Shade all but {p}</option>)}
       </select>
     </label>
   );
@@ -109,6 +140,8 @@ export function ChartPane(props: {
   imageSource?: { current: ChartImageSource | null } | undefined;
   /** The chart's bullet points; the marked ones are numbered on the chart (GRA-POINT-002). */
   points?: readonly KeyPoint[] | undefined;
+  /** The first year of each pricing period of the version drawn, for the shading (GRA-BAND-001). */
+  periodStarts?: readonly { period: string; at: string }[] | undefined;
 }) {
   const { raw, shown, view, onView, versions, isYears } = props;
   const groups = seriesGroups(raw);
@@ -116,7 +149,7 @@ export function ChartPane(props: {
   const from = view.years?.from ?? years[0] ?? "";
   const to = view.years?.to ?? years[years.length - 1] ?? "";
   const setYears = (f: string, t: string) => onView({ years: f === years[0] && t === years[years.length - 1] ? null : { from: f, to: t } });
-  const decorate = useMemo(() => viewDecorate(view, { unit: shown.unit ?? undefined, points: props.points }), [view.legend, view.axis, view.labels, shown.unit, JSON.stringify(props.points ?? [])]); // eslint-disable-line react-hooks/exhaustive-deps
+  const decorate = useMemo(() => viewDecorate(view, { unit: shown.unit ?? undefined, points: props.points, periodStarts: isYears ? props.periodStarts : undefined }), [view.legend, view.axis, view.labels, JSON.stringify(view.periods ?? null), shown.unit, JSON.stringify(props.points ?? []), JSON.stringify(props.periodStarts ?? []), isYears]); // eslint-disable-line react-hooks/exhaustive-deps
   // The axis keeps the data's own unit (scaled by the house rules, GRA-009) unless the values became an index;
   // today's dollars and a difference are said in the subtitle.
   const indexed = !!shown.unit && shown.unit.startsWith("index");
@@ -171,6 +204,7 @@ export function ChartPane(props: {
           </label>
           <LabelsPick value={view.labels} onChange={(labels) => onView({ labels })} periods={false} />
           <TableChoices value={view.table} unit={shown.data.unit} onChange={(table) => onView({ table })} />
+          {isYears && !!props.periodStarts?.length && <PeriodsPick value={view.periods} periods={props.periodStarts.map((p) => p.period)} onChange={(periods) => onView({ periods })} />}
           {props.extra}
         </div>
             </>

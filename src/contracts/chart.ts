@@ -22,6 +22,8 @@ export const ChartView = z.object({
   labels: z.enum(["all", "ends", "periods"]).optional(),
   /** Show the chart as a table (GRA-TABLE-001): cells shaded by size, and money in $000 or $m; a chart when left out. */
   table: z.object({ shade: z.boolean().optional(), scale: z.enum(["thousands", "millions"]).optional() }).optional(),
+  /** Pricing periods shaded on a chart by year (GRA-BAND-001): each in turn, or the years outside one period; none when left out. */
+  periods: z.union([z.object({ mode: z.literal("each") }), z.object({ mode: z.literal("outside"), period: z.string().min(1) })]).optional(),
 });
 export type ChartView = z.infer<typeof ChartView>;
 
