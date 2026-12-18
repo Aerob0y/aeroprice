@@ -4,6 +4,7 @@
  * which the explorer uses to drill down. Styling follows docs/style.md (GRA-020): Inter, horizontal soft gridlines,
  * the legend below the plot so it never overlaps the data.
  */
+import { withDrawnSeries } from "../../graphing/mixed.js";
 import * as echarts from "echarts";
 import { useEffect, useRef, useState, useContext } from "react";
 import type { ChartData } from "../../contracts/chart.js";
@@ -558,7 +559,7 @@ export function Chart(props: {
  */
 export async function downloadChartData(src: ChartImageSource, fileBase: string, sourceNote: string): Promise<void> {
   const o = src.option() as { title?: { text?: string; subtext?: string } };
-  const sheet = chartSheet(src.data(), { title: o.title?.text ?? fileBase, subtitle: o.title?.subtext ?? "", source: `Source: ${sourceNote}` });
+  const sheet = chartSheet(withDrawnSeries(src.data(), src.option()), { title: o.title?.text ?? fileBase, subtitle: o.title?.subtext ?? "", source: `Source: ${sourceNote}` });
   const bytes = await writeChartWorkbook(chartWorkbookPlan([sheet]));
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
   saveFile(chartExcelFileName(fileBase), url);
@@ -567,7 +568,8 @@ export async function downloadChartData(src: ChartImageSource, fileBase: string,
 
 /** Save the numbers a chart draws as CSV (GRA-CSV-001), laid out as the page's Chart data (CSV) (GRA-003, GRA-011). */
 export function downloadChartCsv(src: ChartImageSource, fileBase: string): void {
-  const data = src.data();
+  // What the chart draws, lines its data does not hold included (GRA-MIX-004).
+  const data = withDrawnSeries(src.data(), src.option());
   const url = URL.createObjectURL(new Blob([toCsv(data, categoryHeader(data))], { type: "text/csv" }));
   saveFile(`${fileBase}.csv`, url);
   setTimeout(() => URL.revokeObjectURL(url), 10_000);

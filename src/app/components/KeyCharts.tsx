@@ -19,6 +19,7 @@ import { chartSources } from "./Chart.js";
 import { readGrid } from "./TableCopy.js";
 import { buildPptx, type PackPicture } from "../../graphing/pptx.js";
 import { nativeChartOf, type NativeChart } from "../../graphing/pptxChart.js";
+import { withDrawnSeries } from "../../graphing/mixed.js";
 import { readTemplate } from "../../graphing/pptxTemplate.js";
 import { fromBase64, toBase64, type KeptTemplate } from "../packTemplate.js";
 import { buildPdf, type PdfPicture } from "../../graphing/pdf.js";
@@ -232,7 +233,7 @@ export function KeyChartsPage(props: KeyChartsProps) {
         const src = sl.kind === "chart" ? sourceOf(sl.id) : undefined;
         if (!src) return [];
         const o = src.option() as { title?: { text?: string; subtext?: string } };
-        return [chartSheet(src.data(), { title: o.title?.text || sl.title, subtitle: o.title?.subtext ?? "", source })];
+        return [chartSheet(withDrawnSeries(src.data(), src.option()), { title: o.title?.text || sl.title, subtitle: o.title?.subtext ?? "", source })];
       });
       if (!sheets.length) throw new Error("Nothing on this page has numbers to export yet.");
       const name = props.modelName ?? "aeroprice";
