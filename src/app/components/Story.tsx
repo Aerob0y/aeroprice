@@ -46,6 +46,9 @@ export interface StoryContext {
   reads?: Readonly<Record<string, readonly string[]>> | undefined;
   /** The optional wacc_scenarios input file's cells (UI-WACC-004). */
   waccScenarios?: readonly (readonly string[])[] | undefined;
+  /** A ready-made view's own choices (SavedView options, e.g. the bridge's step order), and how to change them. */
+  viewOptions?: SavedView["options"] | undefined;
+  onViewOptions?: ((o: NonNullable<SavedView["options"]>) => void) | undefined;
 }
 
 /** A preset step: the free chart builder, set up for the question; changes stay until the version changes. */
@@ -82,7 +85,7 @@ export function StepChartView({ chart, ctx, title }: { chart: StepChart; ctx: St
 
 function StepChartInner({ chart, ctx, title }: { chart: StepChart; ctx: StoryContext; title: string }) {
   if (chart.kind === "preset") return <PresetChart key={chart.preset} preset={chart.preset} ctx={ctx} title={title} />;
-  return <StoryView key={chart.name} name={chart.name} results={ctx.results} pick={ctx.pick} runMixes={ctx.runMixes} versioned={ctx.versioned} onSaveWhatIf={ctx.onSaveWhatIf} onUseWacc={ctx.onUseWacc} yearEndMonth={ctx.yearEndMonth} go={ctx.go} waccScenarios={ctx.waccScenarios} nzRegulation={ctx.nzRegulation} />;
+  return <StoryView key={chart.name} name={chart.name} results={ctx.results} pick={ctx.pick} runMixes={ctx.runMixes} versioned={ctx.versioned} onSaveWhatIf={ctx.onSaveWhatIf} onUseWacc={ctx.onUseWacc} yearEndMonth={ctx.yearEndMonth} go={ctx.go} waccScenarios={ctx.waccScenarios} nzRegulation={ctx.nzRegulation} options={ctx.viewOptions} onOptions={ctx.onViewOptions} />;
 }
 
 /** The one-line answer under a step's question (UI-STORY-012), when the results give one. */
@@ -140,7 +143,7 @@ export function SavedViewPanel(props: { view: SavedView; ctx: StoryContext; know
       <p className="hint">{versions}</p>
       {!found ? <p className="hint">The "{view.title}" chart is no longer in the stories.</p>
         : missing.length ? <p className="hint">This model has no version called {missing.map((m) => `"${m}"`).join(" or ")}.</p>
-        : <StepChartView chart={found.storyStep.chart} ctx={{ ...props.ctx, pick: { version: view.version, baseline: view.baseline } }} title={found.storyStep.short} />}
+        : <StepChartView chart={found.storyStep.chart} ctx={{ ...props.ctx, pick: { version: view.version, baseline: view.baseline }, viewOptions: view.options ?? {}, onViewOptions: undefined }} title={found.storyStep.short} />}
     </section>
   );
 }

@@ -25,7 +25,7 @@ export function defaultVersionPick(versions: Table | undefined, shown: string[])
   return { version, baseline: previous && previous !== version ? previous : null };
 }
 
-export type TopicId = "traffic" | "opex" | "capex" | "projects" | "assets" | "allocation" | "capexAllocation" | "wacc" | "pricingPeriods" | "escalators" | "revaluation" | "depreciation" | "disposals" | "usefulLives" | "remainingLives" | "washups" | "revenue" | "prices";
+export type TopicId = "traffic" | "opex" | "capex" | "projects" | "assets" | "allocation" | "capexAllocation" | "wacc" | "pricingPeriods" | "escalators" | "revaluation" | "depreciation" | "disposals" | "usefulLives" | "remainingLives" | "washups" | "revenue" | "prices" | "changes";
 
 /** A ready-made view from `components/Views.tsx`, drawn by name. */
 export type ViewName =
@@ -84,7 +84,13 @@ export type ViewName =
   | "washupPayments"
   | "washupPrices"
   | "disposalsByClass"
-  | "disposalGain";
+  | "disposalGain"
+  | "pricingBridge"
+  | "changeCapex"
+  | "changeOpex"
+  | "changeTraffic"
+  | "changeAllocation"
+  | "whyMoved";
 
 /** A free chart builder (Explorer) chart, set up from a dataset's default chart. */
 export type PresetName = "passengersByMarket" | "forecastsCompared" | "movementsByAircraft" | "chargeVolumes" | "priceBuildUp" | "priceSmoothing";
@@ -159,6 +165,8 @@ export const SCREENS: readonly { id: "overview" | "inputs" | "options" | "result
     items: [
       { kind: "topic", id: "revenue" },
       { kind: "topic", id: "prices" },
+      // Why the price moved between two pricings, and the bridge from one to the other (UI-PBRIDGE-001).
+      { kind: "topic", id: "changes" },
       // Any window of years: assets commissioned and prices (UI-WIN-001).
       { kind: "page", page: "window", label: "Any years" },
       { kind: "page", page: "carried", label: "Money carried" },
@@ -208,6 +216,7 @@ export const TOPICS: readonly Topic[] = [
       { short: "Movements", question: "How are aircraft movements changing?", chart: view("movements") },
       { short: "Aircraft types", question: "What aircraft are being used?", chart: preset("movementsByAircraft") },
       { short: "Charge volumes", question: "What volumes are the charges set on?", chart: preset("chargeVolumes") },
+      { short: "Change table", question: "How do passengers in each category differ from the compared pricing, year by year?", chart: view("changeTraffic") },
     ],
   },
   {
@@ -219,6 +228,7 @@ export const TOPICS: readonly Topic[] = [
       { short: "Opex Allocations", question: "How much of that do airlines pay for?", chart: view("opexShare") },
       { short: "Opex Per Unit", question: "Is it getting more efficient?", chart: view("opexPerPassenger") },
       { short: "Opex Versions", question: "What changed from the compared-with version?", chart: view("opexBridge") },
+      { short: "Change table", question: "Which opex lines changed from the compared pricing, and by how much?", chart: view("changeOpex") },
     ],
   },
   {
@@ -230,6 +240,7 @@ export const TOPICS: readonly Topic[] = [
       { short: "Big projects", question: "What are the big projects?", chart: view("capexByProject") },
       { short: "Against traffic", question: "Is investment keeping pace with traffic?", chart: view("capexPax") },
       { short: "Since last plan", question: "What moved since the compared-with version?", chart: view("capexMoved") },
+      { short: "Change table", question: "Which projects were added, removed, moved or changed, year by year?", chart: view("changeCapex") },
     ],
   },
   {
@@ -263,6 +274,7 @@ export const TOPICS: readonly Topic[] = [
       { short: "Priced share", question: "Is the aeronautical share changing?", chart: view("poolPricedShare") },
       { short: "Pool size", question: "How much opex does each pool carry?", chart: view("poolCarries") },
       { short: "By charge", question: "How much opex does each charge carry?", chart: view("chargeCosts") },
+      { short: "Change table", question: "Which allocator shares changed from the compared pricing?", chart: view("changeAllocation") },
     ],
   },
   {
@@ -387,6 +399,15 @@ export const TOPICS: readonly Topic[] = [
       { short: "Checks", question: "Do the prices pass ComCom's checks?", chart: view("comcomChecks") },
       { short: "Disclosure", question: "What would the ComCom disclosure schedules show?", chart: view("disclosure") },
       { short: "By category", question: "What does a passenger of each category pay in each run?", chart: view("categoryPrices") },
+    ],
+  },
+  {
+    id: "changes",
+    name: "What changed",
+    datasets: [],
+    steps: [
+      { short: "Why it moved", question: "Why did the price move from the compared pricing to this one?", chart: view("whyMoved") },
+      { short: "Bridge", question: "Which inputs move the price from the compared pricing to this one, and by how much?", chart: view("pricingBridge") },
     ],
   },
 ];
