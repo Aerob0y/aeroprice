@@ -24,6 +24,12 @@ export const ChartView = z.object({
   table: z.object({ shade: z.boolean().optional(), scale: z.enum(["thousands", "millions"]).optional() }).optional(),
   /** Pricing periods shaded on a chart by year (GRA-BAND-001): each in turn, or the years outside one period; none when left out. */
   periods: z.union([z.object({ mode: z.literal("each") }), z.object({ mode: z.literal("outside"), period: z.string().min(1) })]).optional(),
+  /** Series drawn as lines over the bars (GRA-MIX-001), by series name; none when left out. */
+  lines: z.array(z.string()).optional(),
+  /** Series read against a second value axis on the right (GRA-MIX-002), by series name; none when left out. */
+  right: z.array(z.string()).optional(),
+  /** When a pricing is compared side by side, its total drawn as a dashed line over this chart (GRA-MIX-003). */
+  comparedLine: z.boolean().optional(),
 });
 export type ChartView = z.infer<typeof ChartView>;
 
