@@ -2,6 +2,7 @@
  * The app shell. Holds the model state (with undo), sends it to the engine in the
  * background, and shows one tab per part of the model.
  */
+import { withPackTemplate } from "./packTemplate.js";
 import { WACC_SCENARIOS } from "./waccScenarios.js";
 import { ChartExportContext, chartStyleOf } from "./chartStyle.js";
 import { withDerivedInputs } from "./derived.js";
@@ -415,6 +416,8 @@ export function App() {
           <KeyChartsPage
             charts={state.charts}
             pick={pick}
+            template={state.packTemplate}
+            onTemplate={readOnly || presenting ? undefined : (t) => setHistory((h) => withPackTemplate(h, t))}
             apply={apply}
             modelName={state.name}
             sourceNote={sourceNote}

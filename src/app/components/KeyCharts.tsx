@@ -19,6 +19,8 @@ import { chartSources } from "./Chart.js";
 import { readGrid } from "./TableCopy.js";
 import { buildPptx, type PackPicture } from "../../graphing/pptx.js";
 import { nativeChartOf, type NativeChart } from "../../graphing/pptxChart.js";
+import { readTemplate } from "../../graphing/pptxTemplate.js";
+import { fromBase64, toBase64, type KeptTemplate } from "../packTemplate.js";
 import { buildPdf, type PdfPicture } from "../../graphing/pdf.js";
 import { STARTER_PACKS, starterPack, type StarterPackId } from "../starterPacks.js";
 
@@ -34,6 +36,9 @@ export interface KeyChartsProps {
   /** The model's name, for the pack's file name and title, and the source line for its footers. */
   modelName?: string;
   sourceNote?: string;
+  /** The PowerPoint template the pack uses, and how to set or clear it (GRA-PACK-008). */
+  template?: KeptTemplate | undefined;
+  onTemplate?: ((t: KeptTemplate | null) => void) | undefined;
   /** The version drawn and the compared-with version, for the views a starter pack adds (UI-KEY-007). */
   pick?: { version: string; baseline: string | null };
   /** False in presentation mode (UI-PRES-001): no moving, renaming, removing, sections or note editing; notes still show. */
@@ -138,6 +143,18 @@ export function KeyChartsPage(props: KeyChartsProps) {
     const id = props.newId ? props.newId() : `section:${Date.now()}`;
     apply({ kind: "saveChart", chart: { kind: "section", id, title: "New section", layout: "1x1" } });
     setRenaming(id);
+  };
+
+  // A template is read when it is loaded, so a file that is not a PowerPoint is refused there and then (GRA-PACK-008).
+  const loadTemplate = async (file: File) => {
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      await readTemplate(bytes);
+      props.onTemplate?.({ name: file.name, data: toBase64(bytes) });
+      setPackNote(`PowerPoint packs now use ${file.name}.`);
+    } catch (e) {
+      setPackNote(e instanceof Error ? e.message : String(e));
+    }
   };
 
   // A starter pack (UI-KEY-007) goes after what is already on the page; a view already there moves into the pack.
@@ -258,7 +275,8 @@ export function KeyChartsPage(props: KeyChartsProps) {
           const native = drawn ? nativeChartOf(drawn.option(), drawn.scale?.()) : null;
           if (native) natives.set(sl.id, native);
         }
-        bytes = buildPptx(slides, pictures, { title: `${name}: Key charts`, source }, natives);
+        const template = props.template ? await readTemplate(fromBase64(props.template.data)) : null;
+        bytes = buildPptx(slides, pictures, { title: `${name}: Key charts`, source, template }, natives);
       } else {
         const pictures = new Map<string, PdfPicture>();
         for (const sl of slides) {
@@ -291,6 +309,9 @@ export function KeyChartsPage(props: KeyChartsProps) {
             </select>
           </label>
         )}
+        {editable && props.onTemplate && (props.template
+          ? <span className="pack-template" title="PowerPoint packs use this template's slide master, layouts, fonts and colours">Template: {props.template.name} <button className="link" aria-label="Stop using the template" onClick={() => { props.onTemplate?.(null); setPackNote("PowerPoint packs are back in the house style."); }}>×</button></span>
+          : <label className="link pack-template" title="Load a .pptx or .potx: the pack then uses its slide master, layouts, fonts and colours">Use a PowerPoint template…<input type="file" accept=".pptx,.potx" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void loadTemplate(f); }} /></label>)}
         <button disabled={!charts.length} onClick={() => void downloadPack("pptx")}>Download PowerPoint</button>
         <button disabled={!charts.length} onClick={() => void downloadPack("pdf")}>Download PDF</button>
         <button disabled={!charts.length} onClick={() => void downloadPackData()}>Download data (Excel)</button>
