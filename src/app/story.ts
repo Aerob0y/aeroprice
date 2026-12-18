@@ -52,6 +52,7 @@ export type ViewName =
   | "requiredRevenue"
   | "revenueBilled"
   | "revenueSplit"
+  | "yearByCharge"
   | "cashFigures"
   | "parameters"
   | "pricePath"
@@ -385,6 +386,7 @@ export const TOPICS: readonly Topic[] = [
       { short: "Revenue billed", question: "What will the charges bill each year?", chart: view("revenueBilled") },
       { short: "Cash figures", question: "What cash figures does the funding model need?", chart: view("cashFigures") },
       { short: "Opex, existing, new", question: "How much of the revenue needed is opex, existing assets and new capex?", chart: view("revenueSplit") },
+      { short: "One year by charge", question: "In one year, what does each charge recover for return, depreciation, tax and opex?", chart: view("yearByCharge") },
     ],
   },
   {

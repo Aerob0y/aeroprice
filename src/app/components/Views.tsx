@@ -33,6 +33,7 @@ import { Assumptions } from "./Assumptions.js";
 import { projectPriceData, projectRegister } from "../../graphing/projectRegister.js";
 import { ProjectTest } from "./ProjectTest.js";
 import { PricingBridgeView, type ViewOptions } from "./PricingBridge.js";
+import { YearByChargeView } from "./YearByCharge.js";
 import { ChangeTableView } from "./ChangeTables.js";
 import { WhyMoved } from "./WhyMoved.js";
 import { capexTargets, noEdits, WHAT_IF, whatIfData, whatIfRuns } from "../../graphing/capexWhatIf.js";
@@ -2037,6 +2038,7 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     case "requiredRevenue": return <RequiredRevenue {...p} />;
     case "revenueBilled": return <RevenueBilled {...p} />;
     case "revenueSplit": return <RevenueSplit {...p} />;
+    case "yearByCharge": return <YearByChargeView {...p} options={options} onOptions={onOptions} />;
     case "cashFigures": return <CashFigures {...p} />;
     case "pricingPeriods": return <PricingPeriods {...p} />;
     case "parameters": {
