@@ -112,3 +112,18 @@ export function categoryFirstYears(prices: Table | undefined, published: Table |
   );
   return { periods, lines };
 }
+
+/**
+ * GRA-CAT-004: each category's price in the first year of one pricing period of the first version in `versions`, as
+ * bars side by side: one bar group per category (natural order), one bar per version (in the order given), from the
+ * same figures as the table (GRA-CAT-002). Null with no categories or no such period.
+ */
+export function categoryBars(prices: Table | undefined, published: Table | undefined, versions: readonly string[], period: string): ChartData | null {
+  const table = categoryFirstYears(prices, published, versions);
+  const at = table?.periods.findIndex((p) => p.period === period) ?? -1;
+  if (!table || at < 0) return null;
+  const categories = [...new Set(table.lines.map((l) => l.category))];
+  const names = versions.filter((v) => table.lines.some((l) => l.version === v));
+  const series = names.map((v) => ({ name: v, values: categories.map((c) => table.lines.find((l) => l.category === c && l.version === v)?.values[at] ?? null) }));
+  return { categories, series, seriesColumn: "Version", unit: "$ per passenger" };
+}

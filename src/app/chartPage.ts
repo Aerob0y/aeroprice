@@ -232,7 +232,7 @@ type FixedStart = { node: string; measure: string; series: string | null; type: 
  * tables, calculators) stay ready-made.
  */
 export const EDITABLE_VIEWS: Partial<Record<ViewName, FixedStart>> = {
-  opexByDivision: { node: "input:opex", measure: "Amount", series: null, type: "stacked", drill: "Cost structure" },
+  opexByDivision: { node: "opex_forecast", measure: "Amount", series: null, type: "stacked", drill: "Cost structure" },
   opexShare: { node: "opex_share", measure: "Priced share", series: "Division", type: "line" },
   capexByGroup: { node: "input:capex", measure: "Amount", series: "Group", type: "stacked" },
   assetClasses: { node: "asset_roll", measure: "Closing", series: null, type: "stacked", drill: "Asset classes" },
@@ -484,7 +484,7 @@ export function sharedAxis(a: ChartData | null, b: ChartData | null, type: Chart
 }
 
 /** What the right panel shows: nothing, the compared-with forecast, or the difference (UI-LAB-002). */
-export type CompareChoice = "none" | CompareMode;
+export type CompareChoice = "none" | CompareMode | "every";
 
 /** Trial-page chart ids (before the page was generated) and the generated chart each became. */
 const TRIAL: Record<string, string> = {
@@ -498,7 +498,7 @@ const TRIAL: Record<string, string> = {
 };
 
 /** A kept view's id: "<node>:lab:<chart>:<none|forecast|difference>:<stamp>". */
-const KEY = /^(.+?):lab:(.+):(none|forecast|difference):([^:]+)$/;
+const KEY = /^(.+?):lab:(.+):(none|forecast|difference|every):([^:]+)$/;
 
 /** The node, page chart and comparison a Key charts entry kept from a chart page names; null for any other entry. */
 export function parseKeyId(id: string): { node: string; chartId: string; compare: CompareChoice } | null {
@@ -515,8 +515,14 @@ export function parseKeyId(id: string): { node: string; chartId: string; compare
  * chart and the comparison so the page can open it again as it was.
  */
 export function labKeyChart(spec: ChartSpec, chart: SpecChart, pick: { version: string; baseline: string | null }, compare: CompareChoice, hasVersions: boolean, stamp: string, name = ""): ChartSpec {
+  // Every version (UI-LAB-011), kept with the versions ticked and the shown one bold (UI-LAB-012).
+  if (compare === "every" && hasVersions && !chart.allVersions) {
+    const every = everyVersionSpec(spec);
+    const title = name.trim() || (isOwnTitle(spec, chart) ? spec.title : `${chart.name}: every version`);
+    return { ...every, id: `${chart.node}:lab:${chart.id}:every:${stamp}`, title, options: { ...(every.options ?? {}), boldSeries: pick.version } };
+  }
   const main = mainSpec(spec, chart, pick.version, hasVersions);
-  const other = compare === "none" ? null : compareSpec(spec, chart, pick, compare, hasVersions);
+  const other = compare === "none" || compare === "every" ? null : compareSpec(spec, chart, pick, compare, hasVersions);
   const shown: CompareChoice = other ? compare : "none";
   const title = name.trim() || (isOwnTitle(spec, chart) ? spec.title : keyTitle(chart, pick, shown, hasVersions));
   const out: ChartSpec = { ...main, id: `${chart.node}:lab:${chart.id}:${shown}:${stamp}`, title };
@@ -582,6 +588,15 @@ export function openLabKeyChart(entry: ChartSpec, start: { version: string; base
   const found = k ? list.find((c): c is SpecChart => c.kind === "spec" && c.node === k.node && c.id === k.chartId) : undefined;
   if (!found) return { chartId: list[0]?.id ?? "", compare: "none", pick: start, spec: null, missing: true };
   const chart = found;
+  if (compare === "every") {
+    const { boldSeries, ...options } = entry.options ?? {};
+    const version = boldSeries ?? start.version;
+    const title = entry.title === `${chart.name}: every version` ? chart.name : entry.title;
+    // The series picker keeps which versions are drawn; the chart goes back to its own split.
+    const own = chart.start.kind === "generated" ? chart.start.spec : null;
+    const spec: ChartSpec = { ...entry, id: `${chart.node}:lab:${chart.id}`, title, series: own?.series ?? entry.series, drill: own?.drill ?? null, options };
+    return { chartId: chart.id, compare, pick: { version, baseline: start.baseline && start.baseline !== version ? start.baseline : null }, spec, missing: false };
+  }
   const version = chart.allVersions ? start.version : (entry.compare ? (entry.filters.Version ?? []).find((v) => v !== entry.compare!.baseline) : entry.filters.Version?.[0]) ?? start.version;
   const baseline = entry.compare?.baseline ?? entry.baseline ?? (compare === "none" ? start.baseline : null);
   const { baseline: _b, compare: _c, ...rest } = entry;
