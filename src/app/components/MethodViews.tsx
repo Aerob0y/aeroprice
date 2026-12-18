@@ -15,7 +15,7 @@ const strip = (label: string) => label.replace(/^[+−=] /, "");
 /** UI-DIAG-001: the airport, coloured by the kind of pool each part usually sits in. */
 export function AirportDrawingView() {
   return (
-    <section className="panel view how-map">
+    <section className="panel view how how-map">
       <AirportMap lit={[]} pools onPick={() => {}} packPicture />
       <p className="muted how-note">Coloured by the kind of pool each part usually sits in: {Object.values(KIND_NAMES).join(", ")}. The allocation rules decide how much of each pool goes into prices. The drawing is the same for every airport.</p>
     </section>

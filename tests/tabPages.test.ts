@@ -50,8 +50,8 @@ describe("Asset base on the chart page", () => {
   it("lists its steps, the roll-forward by asset class and the register by class, with compare (covers UI-PAGE-002)", () => {
     expect(hasPage("assets")).toBe(true);
     const list = names("assets");
-    expect(list.slice(0, 6)).toEqual([
-      "Selected charts: By class", "Selected charts: Roll-forward",
+    expect(list.slice(0, 7)).toEqual([
+      "Selected charts: By class", "Selected charts: Roll-forward", "Selected charts: Asset base, existing and new",
       "Selected charts: Opening value by class", "Selected charts: Depreciation by class", "Selected charts: Revaluation by class", "Selected charts: Closing value by class",
     ]);
     // The register: Cost and opening book value by class group (Southlake's register is small enough to split by
@@ -77,8 +77,8 @@ describe("Revenue on the chart page", () => {
   it("lists its steps, the revenue requirement by end point, the CPI index and other revenue, with Difference on building blocks (covers UI-PAGE-003)", () => {
     expect(hasPage("revenue")).toBe(true);
     const list = names("revenue");
-    expect(list.slice(0, 7)).toEqual([
-      "Selected charts: Revenue needed", "Selected charts: Assumptions",
+    expect(list.slice(0, 9)).toEqual([
+      "Selected charts: Revenue needed", "Selected charts: Assumptions", "Selected charts: How it's built", "Selected charts: Worked example",
       "Selected charts: Revenue billed", "Selected charts: Cash figures", "Selected charts: Opex, existing, new", "Selected charts: One year by charge", "Selected charts: Revenue requirement by end point",
     ]);
     expect(list).toContain("Amount: Amount by Group");
@@ -96,13 +96,13 @@ describe("Prices on the chart page", () => {
     expect(hasPage("prices")).toBe(true);
     const page = pageCharts("prices", results);
     const list = names("prices");
-    expect(list.slice(0, 13)).toEqual([
+    expect(list.slice(0, 14)).toEqual([
       "Selected charts: Each charge", "Selected charts: Per passenger", "Selected charts: What's in it", "Selected charts: Smoothing",
       "Selected charts: Checks", "Selected charts: Disclosure", "Selected charts: By category",
       "Selected charts: What each airline pays", "Selected charts: Each airline by pricing period", "Selected charts: Each airline by charge",
-      "Tables and checks: Airlines by pricing period", "Tables and checks: Horizon checks", "Tables and checks: Return confirmation",
+      "Tables and checks: Airlines by pricing period", "Tables and checks: How the price is solved", "Tables and checks: Horizon checks", "Tables and checks: Return confirmation",
     ]);
-    expect(list.slice(13)).toEqual(["Revenue: Revenue by Charge", "Revenue: Revenue by Version"]);
+    expect(list.slice(14)).toEqual(["Revenue: Revenue by Charge", "Revenue: Revenue by Version"]);
     // The price build-up and the price path are the page's own charts, so Forecast and Difference work.
     for (const id of ["preset:priceBuildUp", "preset:priceSmoothing"]) {
       const c = page.find((x) => x.id === id) as SpecChart;
@@ -157,8 +157,8 @@ describe("Capex on the chart page", () => {
   it("lists its steps, then the capital plan by plan and by asset class with drill-down and compare (covers UI-PAGE-005)", () => {
     expect(hasPage("capex")).toBe(true);
     const list = names("capex");
-    expect(list.slice(0, 5)).toEqual(["Investment", "Big projects", "Against traffic", "Since last plan", "Change table"].map((n) => `Selected charts: ${n}`));
-    expect(list.slice(5)).toEqual(["Amount: Amount by Plan", "Amount: Amount by Class group", "Amount: Amount by Version"]);
+    expect(list.slice(0, 6)).toEqual(["Investment", "Big projects", "Against traffic", "Since last plan", "Change table", "Commissioned capex by pool"].map((n) => `Selected charts: ${n}`));
+    expect(list.slice(6)).toEqual(["Amount: Amount by Plan", "Amount: Amount by Class group", "Amount: Amount by Version"]);
     const plan = pageCharts("capex", results).find((c) => c.id === "Amount|Plan") as SpecChart;
     expect(plan.start.kind === "generated" && plan.start.spec.drill).toEqual({ hierarchy: "Capital plan", path: [] });
     const { diff } = compared(plan, { version: "Board", baseline: "Base" });
@@ -176,9 +176,9 @@ describe("Allocation on the chart page", () => {
     expect(topic("capexAllocation").name).toBe("Capex allocation");
     expect(groupOf("capexAllocation").id).toBe("inputs");
     const list = names("allocation");
-    expect(list).toEqual(["Aeronautical share", "Pool split", "Priced share", "Pool size", "By charge", "Change table", "Opex by end point"].map((n) => `Selected charts: ${n}`));
+    expect(list).toEqual(["Aeronautical share", "Pool split", "Share by pool", "Priced share", "Pool size", "By charge", "Change table", "Opex by end point"].map((n) => `Selected charts: ${n}`));
     const capex = names("capexAllocation");
-    expect(capex).toEqual(["Aeronautical share", "Pool split", "Pool size", "By charge", "Capex by end point", "Asset base by end point", "Depreciation by end point"].map((n) => `Selected charts: ${n}`));
+    expect(capex).toEqual(["Aeronautical share", "The airport", "Pool split", "Share by pool", "Pool size", "By charge", "Capex by end point", "Asset base by end point", "Depreciation by end point"].map((n) => `Selected charts: ${n}`));
     expect(topic("allocation").steps.find((s) => s.short === "Pool size")!.chart).toMatchObject({ name: "poolCarries" });
     expect(topic("capexAllocation").steps.find((s) => s.short === "Pool size")!.chart).toMatchObject({ name: "poolCarriesAssets" });
     const closing = pageCharts("capexAllocation", results).find((c) => c.id === "alloc:closing") as SpecChart;

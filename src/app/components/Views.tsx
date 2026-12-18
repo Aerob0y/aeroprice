@@ -38,6 +38,7 @@ import { YearByChargeView } from "./YearByCharge.js";
 import { CapitalPlanView } from "./CapitalPlan.js";
 import { TimelineView } from "./Timeline.js";
 import { AirportDrawingView, ModelRowsView, WaccBuildUpView } from "./MethodViews.js";
+import { ExplainerView } from "./Explainer.js";
 import type { TimelineStep } from "../../graphing/timeline.js";
 import { ChangeTableView } from "./ChangeTables.js";
 import { WhyMoved } from "./WhyMoved.js";
@@ -2114,6 +2115,7 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     case "airportDrawing": return <AirportDrawingView />;
     case "modelRows": return <ModelRowsView {...p} />;
     case "waccBuildUp": return <WaccBuildUpView {...p} />;
+    case "explainer": return <ExplainerView {...p} options={options} onOptions={onOptions} />;
     case "timeline": return <TimelineView steps={timeline ?? []} onSteps={onTimeline} />;
     case "capitalPlan": return <CapitalPlanView {...p} options={options} onOptions={onOptions} />;
     case "projectPrice": return <ProjectPrice {...p} />;

@@ -26,7 +26,7 @@ const steps = (id: Parameters<typeof topic>[0]) => topic(id).steps.map((s) => (s
 
 describe("the method as views", () => {
   it("draws the airport as a picture the pack takes (covers UI-DIAG-001)", () => {
-    expect(steps("revenue")).toContain("airportDrawing");
+    expect(steps("capexAllocation")[1]).toBe("airportDrawing");
     const html = renderToStaticMarkup(createElement(AirportDrawingView));
     expect(html).toContain('data-pack-picture="airport"');
     expect(html).toContain("coloured by the kind of pool".replace("coloured", "Coloured"));

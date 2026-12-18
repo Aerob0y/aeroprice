@@ -5,7 +5,7 @@
  */
 
 /** The style properties copied onto each element so the drawing looks the same away from the page. */
-export const SVG_STYLE_PROPERTIES = ["fill", "fill-opacity", "stroke", "stroke-width", "stroke-dasharray", "stroke-opacity", "stroke-linecap", "stroke-linejoin", "opacity", "display", "visibility", "font-family", "font-size", "font-weight", "font-style", "text-anchor", "dominant-baseline"] as const;
+export const SVG_STYLE_PROPERTIES = ["fill", "fill-opacity", "stroke", "stroke-width", "stroke-dasharray", "stroke-opacity", "stroke-linecap", "stroke-linejoin", "opacity", "display", "visibility", "font-family", "font-size", "font-weight", "font-style", "text-anchor", "dominant-baseline", "paint-order"] as const;
 
 /** The selector for drawings the pack takes as pictures. */
 export const PACK_PICTURE = "svg[data-pack-picture]";
