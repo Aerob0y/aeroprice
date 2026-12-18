@@ -26,7 +26,7 @@ import { defaultSpec, Explorer } from "./components/Explorer.js";
 import { ParametersView } from "./components/ParametersView.js";
 import { useVersionBar } from "./components/Views.js";
 import { HowItWorks } from "./components/HowItWorks.js";
-import { ChartPage } from "./components/ChartPage.js";
+import { ChartPage, VersionSwapBox } from "./components/ChartPage.js";
 import { IsolatePanel } from "./components/Isolate.js";
 import { assetNamesOf, emptyIsolate, fullName, isolateNote, isolateMix, isolateSections, mergeIsolated, type IsolateDraft } from "./isolate.js";
 import { hasPage, type OtherTab } from "./chartPage.js";
@@ -54,12 +54,12 @@ import { modelYears } from "./periodFlags.js";
 import { addPlanEdits, deletePlanEdits, planLines, renamePlanEdits, setPlanEdits, startPlansEdits } from "./periodPlans.js";
 import { PeriodPlansPage } from "./components/PeriodPlans.js";
 import { recordSet, reproduceCheck } from "./reproduce.js";
-import { compareEdits, copyEdits, madeOf, makeBaseEdits, newOptionEdits, PAGE_INPUT, pathEdits, planEdits, pricingsOf, renameEdits, showEdits, startPricingsSource, swapEdits, waccText } from "./pricings.js";
-import { differingPicks } from "./versionList.js";
-import { MadeOf, VersionsPage } from "./components/Pricings.js";
+import { compareEdits, copyEdits, makeBaseEdits, newOptionEdits, PAGE_INPUT, pathEdits, planEdits, pricingsOf, renameEdits, showEdits, startPricingsSource, swapEdits, waccText } from "./pricings.js";
+import { mergeSwapped, swapLines, swapMix } from "./versionSwap.js";
+import { VersionsPage } from "./components/Pricings.js";
 import { ChargedPrices } from "./components/ChargedPrices.js";
 import { chargedEdits, PAST_PRICES_SOURCE, unversionEdits } from "./chargedPrices.js";
-import { capexEditLabel } from "../contracts/run.js";
+import { capexEditLabel, type RunMix } from "../contracts/run.js";
 import type { Table } from "../contracts/table.js";
 import { nodeTitle } from "./names.js";
 import { actualYears, unpricedInputRows } from "./actuals.js";
@@ -241,20 +241,6 @@ export function App() {
   };
   // The reproduce check of each recorded set pricing (CALC-SET-001), worked out once per run.
   const setChecks = useMemo(() => new Map((state.setRecords ?? []).map((r) => [r.pricing, reproduceCheck(r, model, results.prices)])), [state.setRecords, model, results.prices]);
-  // What the shown pricing is made of, under it in the chart page's list (UI-PRICING-002, UI-LAB-009): read only. A
-  // pricing's picks are changed in one place, Options > Pricings and versions, never from a chart page.
-  const madeOfPanel = shownPricing && !scoped ? (
-    <MadeOf
-      pricing={shownPricing}
-      lines={madeOf(raw, shownPricing.name)}
-      differs={differingPicks(raw, shownPricing.name, pick.baseline)}
-      editable={false}
-      onSwap={() => {}}
-      onRename={() => null}
-      onMakeBase={() => {}}
-      openVersions={() => open("versions")}
-    />
-  ) : null;
   // Reasons on judgement settings (UI-REASON-001), kept in the save file, shown by story steps and the Checks step.
   const reasonsCtx = useMemo(() => ({ reasons: state.reasons ?? {}, set: (key: string, text: string) => apply({ kind: "setReason", key, text }), allocators: model.datasets.allocators, editable: !presenting && !readOnly }), [presenting, readOnly, state.reasons, model.datasets.allocators]);
   const reads = useMemo(() => nodeReads(model.datasets), [model.datasets]);
@@ -284,6 +270,43 @@ export function App() {
   }, [isoKey, runMixes]); // eslint-disable-line react-hooks/exhaustive-deps
   const isoResults = useMemo(() => (isoMix && isoRun.key === isoKey && isoRun.results ? mergeIsolated(results, pick.version, isoRun.results) : null), [isoKey, isoRun, results, pick.version]); // eslint-disable-line react-hooks/exhaustive-deps
   const isolatePanel = isolateHere ? <IsolatePanel sections={isolateParts} draft={isolate} setDraft={setIsolate} version={pick.version} status={{ running: !!isoMix && (isoRun.key !== isoKey || isoRun.running), error: isoMix && isoRun.key === isoKey ? isoRun.error : null }} /> : null;
+  // Looking at the shown pricing with other input versions (UI-LAB-013): picks kept only while that pricing is shown,
+  // never saved, run beside the model; the chart draws the run with the pricing laid over it.
+  const [swapState, setSwapState] = useState<{ pricing: string; picks: Record<string, string> }>({ pricing: "", picks: {} });
+  const swapHere = !!story && !!shownPricing && !scoped && hasPage(story.topic);
+  const swapLinesNow = useMemo(() => (swapHere && shownPricing ? swapLines(raw, shownPricing.name) : []), [swapHere, raw, shownPricing]);
+  const swapPicks = swapHere && swapState.pricing === shownPricing?.name ? swapState.picks : {};
+  let swapProblem: string | null = null;
+  let swMix: RunMix | null = null;
+  try { swMix = swapHere && shownPricing ? swapMix(raw, shownPricing.name, swapLinesNow, swapPicks) : null; } catch (e) { swapProblem = e instanceof Error ? e.message : String(e); }
+  const swKey = swMix ? JSON.stringify(swMix) : "";
+  const [swRun, setSwRun] = useState<{ key: string; results: Record<string, Table> | null; error: string | null; running: boolean }>({ key: "", results: null, error: null, running: false });
+  useEffect(() => {
+    if (!swMix) return;
+    setSwRun({ key: swKey, results: null, error: null, running: true });
+    const nodes = Object.keys(reads).filter((n) => !isOnDemand(n));
+    let live = true;
+    const timer = setTimeout(() => {
+      void runMixes("swap", [swMix], nodes).then((m) => {
+        if (!live || m.cancelled) return;
+        const run = m.runs[0];
+        const failed = run ? Object.entries(run.errors)[0] : undefined;
+        setSwRun({ key: swKey, results: run?.results ?? null, error: m.error ?? (failed ? `${nodeTitle(failed[0])}: ${failed[1]}` : null), running: false });
+      });
+    }, 250);
+    return () => { live = false; clearTimeout(timer); };
+  }, [swKey, runMixes]); // eslint-disable-line react-hooks/exhaustive-deps
+  const swResults = useMemo(() => (swMix && swRun.key === swKey && swRun.results ? mergeSwapped(results, swRun.results) : null), [swKey, swRun, results]); // eslint-disable-line react-hooks/exhaustive-deps
+  const swapBox = swapHere && shownPricing && swapLinesNow.length ? (
+    <VersionSwapBox
+      pricing={shownPricing.name}
+      lines={swapLinesNow}
+      picks={swapPicks}
+      pick={(dataset, v) => setSwapState({ pricing: shownPricing.name, picks: { ...swapPicks, [dataset]: v } })}
+      reset={() => setSwapState({ pricing: "", picks: {} })}
+      status={{ running: !!swMix && (swRun.key !== swKey || swRun.running), error: swapProblem ?? (swMix && swRun.key === swKey ? swRun.error : null) }}
+    />
+  ) : null;
   // UI-ACT-001, 002: the years history versions hold, and the input versions no pricing uses, for charts to draw.
   const actualByNode = useMemo(() => {
     const a = actualYears(raw);
@@ -413,7 +436,7 @@ export function App() {
         {tab === "flow" && <HowItWorks results={results} version={pick.version} setVersion={(v) => setPick({ version: v, baseline: pick.baseline })} go={(t) => open(t as Tab)} title={nodeTitle} />}
         {tab === "overview" && <OverviewPage results={results} version={pick.version} go={(t) => open(t as Tab)} model={model} />}
         {/* Tabs with a chart page open on it, at the step's chart (UI-LAB-001); the others keep the guided story. */}
-        {story && hasPage(story.topic) && <ChartPage key={story.topic} topic={story.topic} step={story.step} ctx={isoResults ? { ...ctx, results: isoResults, pick: isolate.full ? { version: pick.version, baseline: fullName(pick.version) } : pick } : ctx} bar={bar} versionList={versionList} madeOf={madeOfPanel} mainCharts={state.mainCharts?.[story.topic]} keptCharts={state.keptCharts} customCharts={state.customCharts?.[story.topic]} isolate={isolatePanel} note={isoResults ? `${pick.version} isolated: ${isolateNote(isolateParts, isolate)}${isolate.full ? `. Compare shows ${fullName(pick.version)}.` : "."}` : null} versionLabel={isoResults ? (v) => (v === pick.version ? `${versionLabel(v)} isolated` : versionLabel(v)) : versionLabel} setPick={setPick} keyCharts={{ list: state.charts, apply, editable: !readOnly && !presenting }} datasets={show.explore ? datasets[story.topic] : []} go={(t) => open(t as Tab)} otherTab={otherTab} setOtherTab={setOtherTab} />}
+        {story && hasPage(story.topic) && <ChartPage key={story.topic} topic={story.topic} step={story.step} ctx={swResults && swMix ? { ...ctx, results: swResults, pick: { version: swMix.label!, baseline: pick.version } } : isoResults ? { ...ctx, results: isoResults, pick: isolate.full ? { version: pick.version, baseline: fullName(pick.version) } : pick } : ctx} bar={bar} versionList={versionList} swapBox={swapBox} overlay={!!swResults} mainCharts={state.mainCharts?.[story.topic]} keptCharts={state.keptCharts} customCharts={state.customCharts?.[story.topic]} isolate={isolatePanel} note={swResults && swMix ? `${swMix.label}, with ${pick.version} as priced laid over it, dashed.` : isoResults ? `${pick.version} isolated: ${isolateNote(isolateParts, isolate)}${isolate.full ? `. Compare shows ${fullName(pick.version)}.` : "."}` : null} versionLabel={swResults ? versionLabel : isoResults ? (v) => (v === pick.version ? `${versionLabel(v)} isolated` : versionLabel(v)) : versionLabel} setPick={setPick} keyCharts={{ list: state.charts, apply, editable: !readOnly && !presenting }} datasets={show.explore ? datasets[story.topic] : []} go={(t) => open(t as Tab)} otherTab={otherTab} setOtherTab={setOtherTab} />}
         {story && !hasPage(story.topic) && <StoryPage key={tab} topic={story.topic} step={story.step} ctx={ctx} go={(t) => open(t as Tab)} nav={stepRow(story.topic, "guided")} />}
         {tab.startsWith("ds:") && stepRow(topicOf(tab.slice(3)), "explore")}
         {tab.startsWith("ds:") && (() => {

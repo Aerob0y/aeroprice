@@ -411,16 +411,21 @@ describe("the chart side panel", () => {
     expect(differingPicks(raw, "Major high growth", "Major high growth").size).toBe(0);
     expect(differingPicks(raw, "Major high growth", null).size).toBe(0);
 
-    // Drawn: a Show radio and a vs tick per line, tags, and the shown pricing opening to its picks.
-    const draw = (l: typeof traffic, madeOfNode: ReturnType<typeof createElement> | null = null) => renderToStaticMarkup(createElement(VersionListView, { list: { ...l, choose: () => {}, compare: () => {} }, madeOf: madeOfNode }));
+    // Drawn: a Show radio and a vs tick per line, and the pricings alone (no picks under the shown one).
+    const draw = (l: typeof traffic) => renderToStaticMarkup(createElement(VersionListView, { list: { ...l, choose: () => {}, compare: () => {} } }));
     const html = draw(traffic);
     expect(html).toContain('<div class="lab-versions-head"><span>Show</span><span>vs</span></div>');
     expect(html).toMatch(/<input type="radio" name="show-Passenger forecasts" checked=""\/><span class="lab-version-name">Minimal capex<\/span>/);
-    expect(html).toContain('<span class="hint">in</span><span class="lab-tag">Minimal capex</span>');
-    expect(html).toContain('<span class="lab-tag base">Base case</span>');
+    // What each version is used in sits behind a small icon, shown on hover, not as tags on the line.
+    expect(html).not.toContain("lab-tag");
+    expect(html).toMatch(/class="lab-use used" tabindex="0" role="img" aria-label="In [^"]*Minimal capex[^"]*"/);
+    expect(html).toMatch(/aria-label="[^"]*Base case"/);
+    expect(html).toContain('aria-label="Not in a pricing"');
+    expect(html).toMatch(/<span class="lab-use-pop" aria-hidden="true"><b>Used in<\/b>(<span>[^<]+<\/span>)+<span class="base">Base case<\/span><\/span>/);
+    expect(html).toContain('<span class="lab-use-pop" aria-hidden="true"><span class="hint">Not in a pricing</span></span>');
     expect(html).toMatch(/aria-label="Compare with Last plan"[^>]*checked=""/);
-    expect(draw(pricings, createElement("p", null, "PICKS"))).toMatch(/Major redevelopment<\/span><\/label>[\s\S]*?<div class="lab-version-picks"><p>PICKS<\/p><\/div>/);
-    expect(draw(traffic, createElement("p", null, "PICKS"))).not.toContain("PICKS");
+    expect(draw(pricings)).toContain("Major redevelopment</span></label>");
+    expect(draw(pricings)).not.toContain("lab-version-picks");
     // Made of marks the picks that differ.
     const lines = madeOf(raw, "Major high growth");
     const made = renderToStaticMarkup(createElement(MadeOf, { pricing: pricingsOf(raw)!.find((p) => p.name === "Major high growth")!, lines, editable: false, onSwap: () => {}, onRename: () => null, onMakeBase: () => {}, openVersions: () => {}, differs: new Set(["Traffic"]) }));
