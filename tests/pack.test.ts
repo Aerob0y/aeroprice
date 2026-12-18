@@ -5,9 +5,9 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { ChartSpec, KeyChart } from "../src/contracts/chart.js";
-import { fitBox, PACK_CHART_BOX, packFileName, packSlides } from "../src/graphing/pack.js";
+import { fitBox, isNumberCell, PACK_CHART_BOX, PACK_TABLE_ROWS, packFileName, packSlides, packTable, tableColumnShares, tableFontSize } from "../src/graphing/pack.js";
 import { buildPptx } from "../src/graphing/pptx.js";
-import { buildPdf, pdfText, wrapText } from "../src/graphing/pdf.js";
+import { buildPdf, helveticaWidth, pdfText, wrapText } from "../src/graphing/pdf.js";
 import { crc32, zip } from "../src/graphing/zip.js";
 import { KeyChartsPage } from "../src/app/components/KeyCharts.js";
 
@@ -59,6 +59,70 @@ describe("Key charts pack", () => {
     expect(packFileName("Southlake Regional (draft)", "pptx")).toBe("Southlake-Regional-draft-key-charts.pptx");
     expect(fitBox(PACK_CHART_BOX, 1200, 1200)).toMatchObject({ height: 5.2, width: 5.2, y: PACK_CHART_BOX.y });
     expect(fitBox(PACK_CHART_BOX, 2500, 520).width).toBeCloseTo(12.5);
+  });
+
+  it("turns a view that shows a table into table slides, a long table continuing with its header (covers GRA-PACK-001)", () => {
+    const projects = packTable(["Project", "Opens", "Cost ($m)"], [["Terminal <east>", "FY2028", "42.5"], ["Apron", "FY2027", "(1,200)"], ["Car park", "–", ""]]);
+    expect(projects.numeric).toEqual([false, false, true]);
+    expect(packTable(["A"], [["x", "  two   words "]])).toEqual({ header: ["A", ""], rows: [["x", "two words"]], numeric: [false, false] });
+    expect(["$12.50", "-4.1%", "1,234", "(30)", "0.5pp"].every(isNumberCell)).toBe(true);
+    expect(["FY2028", "n/a", "12 to 14", ""].some(isNumberCell)).toBe(false);
+    const long = packTable(["Year", "Price"], Array.from({ length: PACK_TABLE_ROWS * 2 + 1 }, (_, i) => [`FY${2026 + i}`, String(10 + i)]));
+    const tables = new Map([["v", projects], ["t", long]]);
+    const { slides, leftOut } = packSlides(charts, (id) => id === "a", undefined, (id) => tables.get(id));
+    expect(leftOut).toEqual(["Chart b"]);
+    expect(slides.map((s) => [s.kind, s.title, s.part ?? "", s.table?.rows.length ?? 0])).toEqual([
+      ["chart", "Prices rise 4% a year", "", 0],
+      ["section", "Capex", "", 0],
+      ["table", "Checks", "", 3],
+      ["section", "Tables only", "", 0],
+      ["table", "Decisions", "1 of 3", 14],
+      ["table", "Decisions", "2 of 3", 14],
+      ["table", "Decisions", "3 of 3", 1],
+    ]);
+    expect(slides[5]!.table!.header).toEqual(["Year", "Price"]);
+    expect(slides[5]!.table!.rows[0]).toEqual(["FY2040", "24"]);
+    // An entry whose table has no rows is still left out.
+    expect(packSlides(charts, () => false, undefined, () => packTable(["A"], [])).leftOut).toHaveLength(4);
+  });
+
+  it("writes a table slide as a real PowerPoint table (covers GRA-PACK-004)", () => {
+    const table = packTable(["Project", "Opens", "Cost ($m)"], [["Terminal <east>", "FY2028", "42.5"], ["Apron & taxiway", "FY2027", "8.0"]]);
+    const { slides } = packSlides([{ kind: "view", id: "v", title: "Project register", topic: "capex", step: { kind: "view", name: "projects" }, version: "Base", baseline: null, note: "Two projects carry the plan" }], () => false, undefined, () => table);
+    const xml = text(unzip(buildPptx(slides, new Map(), { title: "t", source: "Source: aeroprice" })).get("ppt/slides/slide1.xml"));
+    expect(xml).toContain('<a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table">');
+    expect(xml).not.toContain("<p:pic>");
+    expect(xml.match(/<a:gridCol /g)).toHaveLength(3);
+    expect(xml.match(/<a:tr /g)).toHaveLength(3);
+    expect(xml).toContain("<a:t>Two projects carry the plan</a:t>");
+    expect(xml).toContain("<a:t>Terminal &lt;east&gt;</a:t>");
+    expect(xml).toContain("<a:t>Apron &amp; taxiway</a:t>");
+    // The header is bold in the title font; the number column is set right, the others left.
+    expect(xml).toMatch(/<a:pPr algn="l"\/><a:r><a:rPr lang="en-NZ" sz="1200" b="1" dirty="0">.*?<a:latin typeface="Inter Tight"\/><\/a:rPr><a:t>Project<\/a:t>/);
+    expect(xml).toMatch(/<a:pPr algn="r"\/><a:r><a:rPr lang="en-NZ" sz="1200" dirty="0">.*?<a:latin typeface="Inter"\/><\/a:rPr><a:t>42\.5<\/a:t>/);
+    // Columns fill the 12.5 in box, the widest text getting the widest column.
+    const widths = [...xml.matchAll(/<a:gridCol w="(\d+)"\/>/g)].map((m) => Number(m[1]));
+    expect(Math.abs(widths.reduce((a, b) => a + b, 0) - 12.5 * 914400)).toBeLessThan(3);
+    expect(widths[0]).toBeGreaterThan(widths[1]!);
+    expect(tableColumnShares(table).reduce((a, b) => a + b, 0)).toBeCloseTo(1);
+    expect([3, 8, 11, 14, 20].map(tableFontSize)).toEqual([12, 11, 10, 9, 8]);
+    const long = packSlides([{ kind: "view", id: "v", title: "Prices", topic: "prices", step: { kind: "view", name: "x" }, version: "Base", baseline: null }], () => false, undefined, () => packTable(["Year"], Array.from({ length: 15 }, (_, i) => [`FY${2026 + i}`]))).slides;
+    expect(text(unzip(buildPptx(long, new Map(), { title: "t", source: "" })).get("ppt/slides/slide2.xml"))).toContain("<a:t>Table 2 of 2</a:t>");
+  });
+
+  it("writes a table slide's rows as real text in the PDF (covers GRA-PACK-005)", () => {
+    const table = packTable(["Project", "Cost ($m)"], [["Terminal (east)", "42.5"], [`A very long project name ${"that cannot fit ".repeat(12)}`, "8.0"]]);
+    const { slides } = packSlides([{ kind: "view", id: "v", title: "Project register", topic: "capex", step: { kind: "view", name: "projects" }, version: "Base", baseline: null }], () => false, undefined, () => table);
+    const s = new TextDecoder("latin1").decode(buildPdf(slides, new Map(), { title: "t", source: "" }));
+    expect(s).toContain("/Count 1");
+    expect(s).toMatch(/\/F2 12 Tf [\d. ]+ rg [\d.]+ [\d.]+ Td \(Project\) Tj/);
+    expect(s).toContain("(Terminal \\(east\\)) Tj");
+    expect(s).toMatch(/\(A very long project name[^)]*\.\.\.\) Tj/);
+    // The number column ends at the box's right edge less its padding: 30 pt + 900 pt - 4 pt.
+    const x = Number(/([\d.]+) [\d.]+ Td \(42\.5\) Tj/.exec(s)![1]);
+    expect(x + helveticaWidth("42.5") * 12).toBeCloseTo(0.417 * 72 + 12.5 * 72 - 4, 1);
+    expect(s.match(/ l S\n/g)).toHaveLength(3);
+    expect(s).not.toContain("/Subtype /Image");
   });
 
   it("writes a PowerPoint file with one 16:9 slide each, editable titles and the chart pictures (covers GRA-PACK-002)", () => {

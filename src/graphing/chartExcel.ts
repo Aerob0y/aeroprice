@@ -5,6 +5,7 @@
  */
 import type { ChartData } from "../contracts/chart.js";
 import { sheetName } from "./excel.js";
+import type { PackTable } from "./pack.js";
 
 /** Fixed places on every chart sheet: title A1, subtitle A2, source A3, the table's header on row 5, data from row 6. */
 export const CHART_SHEET_ROWS = { title: 1, subtitle: 2, source: 3, header: 5, firstData: 6 } as const;
@@ -47,6 +48,22 @@ export function chartSheet(data: ChartData, opts: { title: string; subtitle: str
         return Number.isFinite(n) ? n : null;
       }),
     ]),
+  };
+}
+
+/**
+ * GRA-XLSX-008: the sheet for a table kept on Key charts, laid out as a chart's sheet: the header on row 5 and the
+ * rows from row 6, a cell that is a plain number (digits, commas, decimals, a leading minus) as an Excel number and
+ * anything else, such as "$12.50" or "4.1%", as the text shown.
+ */
+export function tableSheet(table: PackTable, opts: { title: string; subtitle: string; source: string }): ChartSheet {
+  const plain = /^-?\d[\d,]*(\.\d+)?$/;
+  return {
+    title: opts.title,
+    subtitle: opts.subtitle,
+    source: opts.source,
+    header: [...table.header],
+    rows: table.rows.map((r) => r.map((c) => (c === "" ? null : plain.test(c) ? Number(c.replace(/,/g, "")) : c))),
   };
 }
 

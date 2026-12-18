@@ -214,6 +214,7 @@ export function Explorer(props: {
     <ChartPane
       context={which === "main" ? context : undefined}
       imageSource={which === "main" ? imageSource : undefined}
+      points={which === "main" ? spec.points : undefined}
       raw={raw}
       shown={sh}
       view={viewOf(spec, which)}
