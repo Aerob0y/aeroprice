@@ -444,7 +444,9 @@ export function WhatIf({ model, raw, pick, bar, results, runMixes, draft, setDra
     : stale ? "You have changed the questions since they ran: press Run again."
     : "";
   const data = ran && runs ? out.data : null;
-  const impactPeriod = data ? (data.summary.periods.includes(period) ? period : data.summary.periods[0] ?? "") : "";
+  // Opens on the first period where a question moves the measure (a set period with locked prices moves nothing).
+  const moving = data ? data.summary.periods.find((_, i) => data.summary.rows.some((r) => (r.cells[i]?.[measure] ?? null) !== (data.summary.rows[0]!.cells[i]?.[measure] ?? null))) : undefined;
+  const impactPeriod = data ? (data.summary.periods.includes(period) ? period : moving ?? data.summary.periods[0] ?? "") : "";
   const builtRun = labels.includes(builtFor) ? builtFor : version;
   const built = data ? commissionedTable(data.res[labels.indexOf(builtRun)], yem) : null;
 

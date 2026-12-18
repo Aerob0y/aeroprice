@@ -91,14 +91,15 @@ describe("aero_share and charge_costs", () => {
   it("Allocation opens on the aeronautical share and ends with what each charge carries (covers UI-STORY-010)", () => {
     const t = topic("allocation");
     expect(t.steps[0]).toMatchObject({ short: "Aeronautical share", question: "How much of opex is aeronautical?", chart: { kind: "view", name: "aeroShare" } });
-    expect(t.steps.at(-1)).toMatchObject({ short: "By charge", question: "How much opex does each charge carry?", chart: { kind: "view", name: "chargeCosts" } });
+    expect(t.steps.at(-1)).toMatchObject({ short: "Change table", chart: { kind: "view", name: "changeAllocation" } });
+    expect(t.steps.at(-2)).toMatchObject({ short: "By charge", question: "How much opex does each charge carry?", chart: { kind: "view", name: "chargeCosts" } });
     const c = topic("capexAllocation");
     expect(c.steps[0]).toMatchObject({ short: "Aeronautical share", question: "How much of the asset base is aeronautical?", chart: { kind: "view", name: "aeroShareAssets" } });
     expect(c.steps.at(-1)).toMatchObject({ short: "By charge", question: "How much of the asset base does each charge carry?", chart: { kind: "view", name: "assetsByCharge" } });
     expect(c.datasets).toEqual(["allocated:capex", "allocated:asset_roll", "asset_totals"]);
     const one = aeroShareData(models.southlake.result("aero_share"), "Base", ["Opex"]);
     expect(one.series.map((s) => s.name)).toEqual(["Opex · priced", "Opex · not priced"]);
-    expect(t.steps.at(-2)!.short).toBe("Pool size");
+    expect(t.steps.at(-3)!.short).toBe("Pool size");
     expect(t.steps.length).toBeLessThanOrEqual(7);
     expect(t.datasets).toEqual(expect.arrayContaining(["aero_share", "charge_costs"]));
   });

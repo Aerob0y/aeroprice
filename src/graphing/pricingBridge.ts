@@ -202,5 +202,5 @@ export function bridgeRows(b: PricingBridge): { name: string; change: string | n
   return rows;
 }
 
-/** The order in words, as shown on the chart ("Traffic, then Opex, then ..."). */
-export const orderWords = (steps: readonly BridgeStep[]) => steps.map((s) => s.name).join(", then ");
+/** The order in words, as shown on the chart ("Traffic → Opex → ..."). */
+export const orderWords = (steps: readonly BridgeStep[]) => steps.map((s) => s.name).join(" → ");

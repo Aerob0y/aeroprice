@@ -55,6 +55,7 @@ describe("trial Traffic page", () => {
     expect(list.map((c) => `${c.group}: ${c.name}`)).toEqual([
       "Selected charts: Movements",
       "Selected charts: Charge volumes",
+      "Selected charts: Change table",
       "Passengers: Passengers by Airline",
       "Passengers: Passengers by Market",
       "Passengers: Passengers by Weight band",

@@ -17,7 +17,7 @@ export type ViewOptions = Record<string, string | number | boolean>;
 const MEASURES = ["Revenue over a pricing period", "Average price per passenger", "Price for a passenger category"] as const;
 
 const money = (unit: "$000" | "$") => (unit === "$000" ? (v: string) => millions(Number(v)) : (v: string) => dollars(Number(v)));
-const signed = (unit: "$000" | "$") => (unit === "$000" ? (v: string) => signedMillions(Number(v)) : (v: string) => signedDollars(Number(v)));
+const signed = (unit: "$000" | "$") => (v: string) => (Number(v) === 0 ? "–" : unit === "$000" ? signedMillions(Number(v)) : signedDollars(Number(v)));
 
 export function PricingBridgeView(props: { results: Results; pick: VersionPick; runMixes?: RunMixes | undefined; versioned: string[]; options?: ViewOptions | undefined; onOptions?: ((o: ViewOptions) => void) | undefined }) {
   const { results, pick } = props;
@@ -91,7 +91,7 @@ export function PricingBridgeView(props: { results: Results; pick: VersionPick; 
       error={built.error ?? asked.error}
       type="stacked"
       x="Step"
-      unit={`${unit === "$000" ? "$000" : "$ per passenger"} · steps in this order: ${orderWords(steps)}`}
+      unit={`${unit === "$000" ? "$000" : "$ per passenger"} · in this order: ${orderWords(steps)}`}
       decorate={decorate}
       fold={false}
       extra={

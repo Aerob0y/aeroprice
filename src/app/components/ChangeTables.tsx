@@ -105,10 +105,13 @@ export function ChangeTableView(props: { kind: ChangeKind; results: Results; pic
       </table>
     );
   } else if (t) {
-    const all = [...rows, ...(t.total ? [t.total] : [])];
+    // With only changed rows shown, years in which nothing changed are left out too.
+    const keepCol = t.columns.map((_, j) => !onlyChanged || rows.some((r) => r.change[j] !== null && Number(r.change[j]) !== 0));
+    const all = [...rows, ...(t.total ? [t.total] : [])].map((r) => ({ ...r, change: r.change.filter((_, j) => keepCol[j]) }));
+    const cols = t.columns.filter((_, j) => keepCol[j]);
     body = (
       <table className="numbers change-table">
-        <thead><tr><th>{by}</th><th>Status</th><th>{t.baseline}</th><th>{t.version}</th><th>Change</th><th>%</th>{t.columns.map((c) => <th key={c}>{c}</th>)}</tr></thead>
+        <thead><tr><th>{by}</th><th>Status</th><th>{t.baseline}</th><th>{t.version}</th><th>Change</th><th>%</th>{cols.map((c) => <th key={c}>{c}</th>)}</tr></thead>
         <tbody>
           {all.map((r, i) => (
             <tr key={r.key + i} className={i === all.length - 1 && t.total ? "total" : `status-${r.status.toLowerCase()}`}>
