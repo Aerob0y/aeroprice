@@ -26,9 +26,9 @@ function withOpening(app: AppState, rows: string[][]): AppState {
   return applyEdit(app, { kind: "addSource", dataset: "opening_position", source: { fileName: "opening_position.csv", raw, marking: suggestMarking(raw, "opening_position") } }, AT);
 }
 
-const OUT = "Minimal high growth";
+const OUT = "Major high growth";
 
-/** Ridgeway with "Minimal high growth" marked as the outturn of the base case (CALC-OUT-001). */
+/** Ridgeway with "Major high growth" marked as the outturn of the base case (CALC-OUT-001). */
 function withOutturn(app: AppState): AppState {
   const raw = app.sources.pricings!.raw;
   const row = raw.findIndex((r) => r[0] === OUT);

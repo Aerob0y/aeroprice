@@ -78,8 +78,8 @@ describe("Price change (covers UI-WASHUP-003)", () => {
   it("sums every wash-up's price change by charge and year paid, leaving out years with no volume", () => {
     // Ridgeway's washups file: payments due inside the forecast have a volume.
     const ridgeway = resultsOf(applyPricings(airportState("ridgeway")));
-    const data = washupPriceData(ridgeway, "Minimal high growth")!;
-    const rows = ridgeway.washup_payments!.rows.filter((r) => r.Version === "Minimal high growth" && r["Price change"] !== null);
+    const data = washupPriceData(ridgeway, "Major high growth")!;
+    const rows = ridgeway.washup_payments!.rows.filter((r) => r.Version === "Major high growth" && r["Price change"] !== null);
     expect(ridgeway.washup_payments!.rows.some((r) => r["Price change"] === null)).toBe(true);
     expect(data.categories).toEqual([...new Set(rows.map((r) => String(r.FY)))].sort());
     const charge = data.series[0]!.name;

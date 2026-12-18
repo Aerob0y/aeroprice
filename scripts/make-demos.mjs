@@ -55,7 +55,7 @@ const V = {
   majNeg: "Major negative growth",
   last: "Last plan",
   mixed: "Major on last plan traffic",
-  // Ridgeway only: parameter versions that tilt prices (CALC-TILT-001, CALC-TILT-004), used by two pricings.
+  // Ridgeway only: parameter versions that tilt prices (CALC-TILT-001, CALC-TILT-004), there to add as options (no pricing uses them).
   tiltOverall: "Tilted overall to real price",
   tiltAsset: "Tilted per asset to real price",
 };
@@ -262,19 +262,14 @@ function build(cfg) {
   // the file, so Port Calder shows a model priced by its versions as they are.
   const marking = JSON.parse(readFileSync(new URL("southlake/marking.json", ROOT), "utf8"));
   if (cfg.pricings) {
-    // Show (CALC-PRICING-009): the major redevelopment is a primary option, shown on the Overview with the base case and
-    // the last set pricing; the other options are secondary scenarios.
+    // Five pricings only (Michael: far fewer scenarios on the page). Show (CALC-PRICING-009): the major redevelopment is a
+    // primary option, shown on the Overview with the base case and the last set pricing; the other options are secondary.
     const P = ["Pricing", "Status", "Show", "Set on", "Compare with", "Description", "Other inputs", "Opex", "Capex", "Traffic", "Parameters"];
     write(dir, "pricings.csv", P, [
       [V.minimal, "Base case", "", "", V.last, "Current base: minimal capital plan, slow passenger growth", V.minimal, V.minimal, V.minimal, V.minimal, V.minimal],
-      [V.minHigh, "Option", "", "", V.minimal, "Minimal capital plan, high passenger growth", V.minimal, V.minimal, V.minimal, V.minHigh, V.minimal],
-      [V.minNeg, "Option", "", "", V.minimal, "Minimal capital plan, passengers falling then flat", V.minimal, V.minimal, V.minimal, V.minNeg, V.minimal],
       [V.major, "Option", "Primary", "", V.minimal, "Major redevelopment, slow passenger growth", V.major, V.major, V.major, V.minimal, V.minimal],
       [V.majHigh, "Option", "", "", V.major, "Major redevelopment, high passenger growth", V.major, V.major, V.major, V.minHigh, V.minimal],
       [V.majNeg, "Option", "", "", V.major, "Major redevelopment, passengers falling then flat", V.major, V.major, V.major, V.minNeg, V.minimal],
-      [V.mixed, "Option", "", "", V.major, "Major redevelopment priced on the last plan's passenger forecast", V.major, V.major, V.major, V.last, V.minimal],
-      ["Major tilted overall", "Option", "", "", V.major, "Major redevelopment with the real price held steady across every pricing period (a tilt balance)", V.major, V.major, V.major, V.minimal, V.tiltOverall],
-      ["Major tilted per asset", "Option", "", "", V.major, "Major redevelopment with each asset's charge rising with CPI and passengers", V.major, V.major, V.major, V.minimal, V.tiltAsset],
       [V.last, "Set", "", "2025-05-01", "", "Prices set for PSE4 (FY2026-FY2028), on the last plan's capex and traffic", V.minimal, V.minimal, V.last, V.last, V.minimal],
     ]);
     marking.pricings = {

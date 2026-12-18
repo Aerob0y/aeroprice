@@ -40,10 +40,11 @@ so it follows each version's passengers; the terminal programme adds cost centre
 
 ## Pricings
 
-`pricings.csv` (CALC-PRICING-001) says which opex, capex, traffic and parameters version each pricing uses. The six
-versions above are pricings of the same name, plus `Major on last plan traffic` (the terminal programme on the last
-plan's passengers), `Major tilted overall` and `Major tilted per asset` (real price held steady), and `Last plan`, set
-on 2025-05-01 for PSE4. `Minimal capex` is the base case, compared with `Last plan`.
+`pricings.csv` (CALC-PRICING-001) says which opex, capex, traffic and parameters version each pricing uses. It keeps
+five pricings, so the Pricings and versions page stays readable: `Minimal capex` (the base case, compared with
+`Last plan`), `Major redevelopment` (a primary option), `Major high growth` and `Major negative growth`, and
+`Last plan`, set on 2025-05-01 for PSE4. The other versions (the minimal plan's high and negative growth, and the two
+tilt parameter versions) stay as inputs that no pricing uses yet, to be added as options when wanted.
 
 ## Prices actually charged
 
