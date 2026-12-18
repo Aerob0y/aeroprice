@@ -43,6 +43,10 @@ export const Branding = z.object({
 });
 export type Branding = z.infer<typeof Branding>;
 
+/** One dated step of the consultation timeline (STO-TIME-001): a name and a date, "2027-03-31". */
+export const TimelineStep = z.object({ name: z.string().min(1).max(120), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) });
+export type TimelineStep = z.infer<typeof TimelineStep>;
+
 /** The Isolate choices on Revenue and Prices (UI-ISO-001): a rule per part and whether to compare with the version in full (STO-ISO-001). */
 export const IsolateChoice = z.object({ rules: Isolate, full: z.boolean() });
 export type IsolateChoice = z.infer<typeof IsolateChoice>;
@@ -79,6 +83,8 @@ export const Edit = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("removeChart"), id: z.string() }),
   z.object({ kind: z.literal("setReason"), key: z.string().min(1).max(300), text: z.string().max(2000) }),
   z.object({ kind: z.literal("setBranding"), branding: Branding.nullable() }),
+  // The consultation timeline's steps (STO-TIME-001); an empty list clears it.
+  z.object({ kind: z.literal("setTimeline"), steps: z.array(TimelineStep).max(40) }),
   // The Isolate choices (STO-ISO-001); null clears them.
   z.object({ kind: z.literal("setIsolate"), isolate: IsolateChoice.nullable() }),
   // Keep a What-if question as an option, or drop a kept one (UI-SANDBOX-007).
@@ -122,6 +128,8 @@ export const AppState = z.object({
   /** The airport's reasons on judgement settings (UI-REASON-001), by key (`src/app/reasons.ts`); older files have none. */
   reasons: z.record(z.string(), z.string()).optional(),
   branding: Branding.optional(),
+  /** The consultation timeline (STO-TIME-001), typed once and drawn by its view; older files have none. */
+  timeline: z.array(TimelineStep).optional(),
   /** The Isolate choices on Revenue and Prices (STO-ISO-001); older files have none. */
   isolate: IsolateChoice.optional(),
   /** Each chart page's pinned Main charts, by tab, in order (UI-LAB-007, STO-MAIN-001); older files have none. */
@@ -257,6 +265,10 @@ export function applyEdit(state: AppState, edit: Edit, at: string): AppState {
     case "setBranding":
       if (e.branding) next.branding = e.branding;
       else delete next.branding;
+      break;
+    case "setTimeline":
+      if (e.steps.length) next.timeline = e.steps;
+      else delete next.timeline;
       break;
     case "askQuestion":
       if ((next.questions ?? []).some((q) => q.id === e.question.id)) throw new Error("That question is already in the log");

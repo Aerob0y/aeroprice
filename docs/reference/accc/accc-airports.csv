@@ -1,0 +1,721 @@
+Airport,FY,Measure,Value
+BNE,FY2008,"Passengers ('000)",18789.46
+BNE,FY2009,"Passengers ('000)",19103.56
+BNE,FY2010,"Passengers ('000)",19249.01
+BNE,FY2011,"Passengers ('000)",20257.8
+BNE,FY2012,"Passengers ('000)",21199.78
+BNE,FY2013,"Passengers ('000)",21603.42
+BNE,FY2014,"Passengers ('000)",22093.31
+BNE,FY2015,"Passengers ('000)",22273.76
+BNE,FY2016,"Passengers ('000)",22685.5
+BNE,FY2017,"Passengers ('000)",23059.63
+BNE,FY2018,"Passengers ('000)",23658.64
+BNE,FY2019,"Passengers ('000)",23998.81
+BNE,FY2020,"Passengers ('000)",18111.69
+BNE,FY2021,"Passengers ('000)",7857.8
+BNE,FY2022,"Passengers ('000)",10284.13
+BNE,FY2023,"Passengers ('000)",20201.19
+BNE,FY2024,"Passengers ('000)",22739.74
+BNE,FY2025,"Passengers ('000)",24359.74
+BNE,FY2008,"Tonnes landed ('000)",6757.698
+BNE,FY2009,"Tonnes landed ('000)",6803.312
+BNE,FY2010,"Tonnes landed ('000)",6760.029
+BNE,FY2011,"Tonnes landed ('000)",7229.745
+BNE,FY2012,"Tonnes landed ('000)",7530.644
+BNE,FY2013,"Tonnes landed ('000)",7974.697
+BNE,FY2014,"Tonnes landed ('000)",8484.659
+BNE,FY2015,"Tonnes landed ('000)",8294.324
+BNE,FY2016,"Tonnes landed ('000)",8238.584
+BNE,FY2017,"Tonnes landed ('000)",8226.886
+BNE,FY2018,"Tonnes landed ('000)",8419.253
+BNE,FY2019,"Tonnes landed ('000)",8411.038
+BNE,FY2020,"Tonnes landed ('000)",6692.423
+BNE,FY2021,"Tonnes landed ('000)",3557.816
+BNE,FY2022,"Tonnes landed ('000)",3431.544
+BNE,FY2023,"Tonnes landed ('000)",5190.127
+BNE,FY2024,"Tonnes landed ('000)",7667.666
+BNE,FY2025,"Tonnes landed ('000)",7992.42
+BNE,FY2008,"Aircraft movements ('000)",175.338
+BNE,FY2009,"Aircraft movements ('000)",179.374
+BNE,FY2010,"Aircraft movements ('000)",177.828
+BNE,FY2011,"Aircraft movements ('000)",190.402
+BNE,FY2012,"Aircraft movements ('000)",204.296
+BNE,FY2013,"Aircraft movements ('000)",219.57
+BNE,FY2014,"Aircraft movements ('000)",226.125
+BNE,FY2015,"Aircraft movements ('000)",223.402
+BNE,FY2016,"Aircraft movements ('000)",217.688
+BNE,FY2017,"Aircraft movements ('000)",215.588
+BNE,FY2018,"Aircraft movements ('000)",213.102
+BNE,FY2019,"Aircraft movements ('000)",212.319
+BNE,FY2020,"Aircraft movements ('000)",173.758
+BNE,FY2021,"Aircraft movements ('000)",116.12
+BNE,FY2022,"Aircraft movements ('000)",141.32
+BNE,FY2023,"Aircraft movements ('000)",199.174
+BNE,FY2024,"Aircraft movements ('000)",222.525
+BNE,FY2025,"Aircraft movements ('000)",213.605
+BNE,FY2008,"Domestic Passengers ('000)",14449.75
+BNE,FY2009,"Domestic Passengers ('000)",14797.75
+BNE,FY2010,"Domestic Passengers ('000)",14921.11
+BNE,FY2011,"Domestic Passengers ('000)",15810.87
+BNE,FY2012,"Domestic Passengers ('000)",16533.97
+BNE,FY2013,"Domestic Passengers ('000)",16867.87
+BNE,FY2014,"Domestic Passengers ('000)",17080.75
+BNE,FY2015,"Domestic Passengers ('000)",16961.66
+BNE,FY2016,"Domestic Passengers ('000)",17213.84
+BNE,FY2017,"Domestic Passengers ('000)",17290.19
+BNE,FY2018,"Domestic Passengers ('000)",17544.57
+BNE,FY2019,"Domestic Passengers ('000)",17589.29
+BNE,FY2020,"Domestic Passengers ('000)",13300.71
+BNE,FY2021,"Domestic Passengers ('000)",7594.552
+BNE,FY2022,"Domestic Passengers ('000)",9426.283
+BNE,FY2023,"Domestic Passengers ('000)",16078.57
+BNE,FY2024,"Domestic Passengers ('000)",16997.55
+BNE,FY2025,"Domestic Passengers ('000)",17680.76
+BNE,FY2008,"International Passengers ('000)",4339.706
+BNE,FY2009,"International Passengers ('000)",4305.806
+BNE,FY2010,"International Passengers ('000)",4327.906
+BNE,FY2011,"International Passengers ('000)",4446.929
+BNE,FY2012,"International Passengers ('000)",4665.814
+BNE,FY2013,"International Passengers ('000)",4735.549
+BNE,FY2014,"International Passengers ('000)",5012.568
+BNE,FY2015,"International Passengers ('000)",5312.109
+BNE,FY2016,"International Passengers ('000)",5471.657
+BNE,FY2017,"International Passengers ('000)",5769.44
+BNE,FY2018,"International Passengers ('000)",6114.073
+BNE,FY2019,"International Passengers ('000)",6409.523
+BNE,FY2020,"International Passengers ('000)",4810.98
+BNE,FY2021,"International Passengers ('000)",263.248
+BNE,FY2022,"International Passengers ('000)",857.844
+BNE,FY2023,"International Passengers ('000)",4122.612
+BNE,FY2024,"International Passengers ('000)",5742.193
+BNE,FY2025,"International Passengers ('000)",6678.975
+BNE,FY2008,"Aeronautical revenue ($m)",221.0094
+BNE,FY2009,"Aeronautical revenue ($m)",247.5616
+BNE,FY2010,"Aeronautical revenue ($m)",266.5833
+BNE,FY2011,"Aeronautical revenue ($m)",284.8786
+BNE,FY2012,"Aeronautical revenue ($m)",297.89
+BNE,FY2013,"Aeronautical revenue ($m)",311.7152
+BNE,FY2014,"Aeronautical revenue ($m)",322.709
+BNE,FY2015,"Aeronautical revenue ($m)",357.3122
+BNE,FY2016,"Aeronautical revenue ($m)",359.7583
+BNE,FY2017,"Aeronautical revenue ($m)",369.8751
+BNE,FY2018,"Aeronautical revenue ($m)",437.9565
+BNE,FY2019,"Aeronautical revenue ($m)",494.3998
+BNE,FY2020,"Aeronautical revenue ($m)",417.4941
+BNE,FY2021,"Aeronautical revenue ($m)",168.7355
+BNE,FY2022,"Aeronautical revenue ($m)",231.7733
+BNE,FY2023,"Aeronautical revenue ($m)",421.9778
+BNE,FY2024,"Aeronautical revenue ($m)",496.7934
+BNE,FY2025,"Aeronautical revenue ($m)",534.2777
+BNE,FY2008,"Aeronautical operating expenses ($m)",128.527
+BNE,FY2009,"Aeronautical operating expenses ($m)",154.1692
+BNE,FY2010,"Aeronautical operating expenses ($m)",157.0505
+BNE,FY2011,"Aeronautical operating expenses ($m)",158.7828
+BNE,FY2012,"Aeronautical operating expenses ($m)",158.3145
+BNE,FY2013,"Aeronautical operating expenses ($m)",170.6713
+BNE,FY2014,"Aeronautical operating expenses ($m)",182.0234
+BNE,FY2015,"Aeronautical operating expenses ($m)",195.3222
+BNE,FY2016,"Aeronautical operating expenses ($m)",196.4636
+BNE,FY2017,"Aeronautical operating expenses ($m)",196.7751
+BNE,FY2018,"Aeronautical operating expenses ($m)",221.9813
+BNE,FY2019,"Aeronautical operating expenses ($m)",262.334
+BNE,FY2020,"Aeronautical operating expenses ($m)",303.335
+BNE,FY2021,"Aeronautical operating expenses ($m)",269.7416
+BNE,FY2022,"Aeronautical operating expenses ($m)",245.5094
+BNE,FY2023,"Aeronautical operating expenses ($m)",300.4685
+BNE,FY2024,"Aeronautical operating expenses ($m)",297.3868
+BNE,FY2025,"Aeronautical operating expenses ($m)",318.759
+BNE,FY2008,"Aeronautical total tangible non-current assets ($m)",1328.772
+BNE,FY2009,"Aeronautical total tangible non-current assets ($m)",1589.591
+BNE,FY2010,"Aeronautical total tangible non-current assets ($m)",1440.771
+BNE,FY2011,"Aeronautical total tangible non-current assets ($m)",1445.966
+BNE,FY2012,"Aeronautical total tangible non-current assets ($m)",1543.123
+BNE,FY2013,"Aeronautical total tangible non-current assets ($m)",1689.211
+BNE,FY2014,"Aeronautical total tangible non-current assets ($m)",1868.746
+BNE,FY2015,"Aeronautical total tangible non-current assets ($m)",2266.32
+BNE,FY2016,"Aeronautical total tangible non-current assets ($m)",2424.763
+BNE,FY2017,"Aeronautical total tangible non-current assets ($m)",2540.56
+BNE,FY2018,"Aeronautical total tangible non-current assets ($m)",2923.17
+BNE,FY2019,"Aeronautical total tangible non-current assets ($m)",3535.719
+BNE,FY2020,"Aeronautical total tangible non-current assets ($m)",3934.052
+BNE,FY2021,"Aeronautical total tangible non-current assets ($m)",3304.51
+BNE,FY2022,"Aeronautical total tangible non-current assets ($m)",3160.323
+BNE,FY2023,"Aeronautical total tangible non-current assets ($m)",2867.048
+BNE,FY2024,"Aeronautical total tangible non-current assets ($m)",2822.822
+BNE,FY2025,"Aeronautical total tangible non-current assets ($m)",2873.797
+BNE,FY2008,"Aeronautical asset additions ($m)",386.5114
+BNE,FY2009,"Aeronautical asset additions ($m)",301.4923
+BNE,FY2010,"Aeronautical asset additions ($m)",223.2658
+BNE,FY2011,"Aeronautical asset additions ($m)",92.05147
+BNE,FY2012,"Aeronautical asset additions ($m)",219.6961
+BNE,FY2013,"Aeronautical asset additions ($m)",161.761
+BNE,FY2014,"Aeronautical asset additions ($m)",296.3494
+BNE,FY2015,"Aeronautical asset additions ($m)",438.3958
+BNE,FY2016,"Aeronautical asset additions ($m)",197.0043
+BNE,FY2017,"Aeronautical asset additions ($m)",244.8204
+BNE,FY2018,"Aeronautical asset additions ($m)",426.0669
+BNE,FY2019,"Aeronautical asset additions ($m)",455.575
+BNE,FY2020,"Aeronautical asset additions ($m)",362.6147
+BNE,FY2021,"Aeronautical asset additions ($m)",27.1784
+BNE,FY2022,"Aeronautical asset additions ($m)",63.97297
+BNE,FY2023,"Aeronautical asset additions ($m)",78.64047
+BNE,FY2024,"Aeronautical asset additions ($m)",201.0373
+BNE,FY2025,"Aeronautical asset additions ($m)",326.2411
+BNE,FY2008,"Return on aeronautical assets (%)",7.900821
+BNE,FY2009,"Return on aeronautical assets (%)",6.400325
+BNE,FY2010,"Return on aeronautical assets (%)",7.229021
+BNE,FY2011,"Return on aeronautical assets (%)",8.736215
+BNE,FY2012,"Return on aeronautical assets (%)",9.338997
+BNE,FY2013,"Return on aeronautical assets (%)",8.727063
+BNE,FY2014,"Return on aeronautical assets (%)",7.908226
+BNE,FY2015,"Return on aeronautical assets (%)",7.83494
+BNE,FY2016,"Return on aeronautical assets (%)",6.96192
+BNE,FY2017,"Return on aeronautical assets (%)",6.972357
+BNE,FY2018,"Return on aeronautical assets (%)",7.905781
+BNE,FY2019,"Return on aeronautical assets (%)",7.185937
+BNE,FY2020,"Return on aeronautical assets (%)",3.05656
+BNE,FY2021,"Return on aeronautical assets (%)",-2.790779
+BNE,FY2022,"Return on aeronautical assets (%)",-0.4249476
+BNE,FY2023,"Return on aeronautical assets (%)",4.031915
+BNE,FY2024,"Return on aeronautical assets (%)",7.009178
+BNE,FY2025,"Return on aeronautical assets (%)",7.56655
+MEL,FY2008,"Passengers ('000)",24260.28
+MEL,FY2009,"Passengers ('000)",24772.37
+MEL,FY2010,"Passengers ('000)",26286.89
+MEL,FY2011,"Passengers ('000)",28328.76
+MEL,FY2012,"Passengers ('000)",28376.95
+MEL,FY2013,"Passengers ('000)",29980.97
+MEL,FY2014,"Passengers ('000)",31189.81
+MEL,FY2015,"Passengers ('000)",32314.03
+MEL,FY2016,"Passengers ('000)",33967.26
+MEL,FY2017,"Passengers ('000)",35215.4
+MEL,FY2018,"Passengers ('000)",36754.78
+MEL,FY2019,"Passengers ('000)",37432.36
+MEL,FY2020,"Passengers ('000)",27259.88
+MEL,FY2021,"Passengers ('000)",6172.594
+MEL,FY2022,"Passengers ('000)",12936.95
+MEL,FY2023,"Passengers ('000)",30797.75
+MEL,FY2024,"Passengers ('000)",35139.94
+MEL,FY2025,"Passengers ('000)",36165.89
+MEL,FY2008,"Tonnes landed ('000)",9541.038
+MEL,FY2009,"Tonnes landed ('000)",9703.523
+MEL,FY2010,"Tonnes landed ('000)",10112.52
+MEL,FY2011,"Tonnes landed ('000)",10788.35
+MEL,FY2012,"Tonnes landed ('000)",10767.85
+MEL,FY2013,"Tonnes landed ('000)",11606.82
+MEL,FY2014,"Tonnes landed ('000)",12228.49
+MEL,FY2015,"Tonnes landed ('000)",12451.49
+MEL,FY2016,"Tonnes landed ('000)",12892.88
+MEL,FY2017,"Tonnes landed ('000)",13389.72
+MEL,FY2018,"Tonnes landed ('000)",13821.62
+MEL,FY2019,"Tonnes landed ('000)",13897.65
+MEL,FY2020,"Tonnes landed ('000)",10603.39
+MEL,FY2021,"Tonnes landed ('000)",4037.013
+MEL,FY2022,"Tonnes landed ('000)",6355.152
+MEL,FY2023,"Tonnes landed ('000)",11126.65
+MEL,FY2024,"Tonnes landed ('000)",13036.08
+MEL,FY2025,"Tonnes landed ('000)",12912.17
+MEL,FY2008,"Aircraft movements ('000)",193.396
+MEL,FY2009,"Aircraft movements ('000)",194.12
+MEL,FY2010,"Aircraft movements ('000)",195.914
+MEL,FY2011,"Aircraft movements ('000)",206.07
+MEL,FY2012,"Aircraft movements ('000)",207.07
+MEL,FY2013,"Aircraft movements ('000)",217.738
+MEL,FY2014,"Aircraft movements ('000)",225.348
+MEL,FY2015,"Aircraft movements ('000)",230.872
+MEL,FY2016,"Aircraft movements ('000)",237.554
+MEL,FY2017,"Aircraft movements ('000)",239.298
+MEL,FY2018,"Aircraft movements ('000)",244.476
+MEL,FY2019,"Aircraft movements ('000)",246.21
+MEL,FY2020,"Aircraft movements ('000)",188.24
+MEL,FY2021,"Aircraft movements ('000)",80.16
+MEL,FY2022,"Aircraft movements ('000)",126.61
+MEL,FY2023,"Aircraft movements ('000)",219.534
+MEL,FY2024,"Aircraft movements ('000)",243.638
+MEL,FY2025,"Aircraft movements ('000)",237.052
+MEL,FY2008,"Domestic Passengers ('000)",19362.78
+MEL,FY2009,"Domestic Passengers ('000)",19743.32
+MEL,FY2010,"Domestic Passengers ('000)",20629.97
+MEL,FY2011,"Domestic Passengers ('000)",21902.75
+MEL,FY2012,"Domestic Passengers ('000)",21461.22
+MEL,FY2013,"Domestic Passengers ('000)",22753.48
+MEL,FY2014,"Domestic Passengers ('000)",23305.18
+MEL,FY2015,"Domestic Passengers ('000)",23818.91
+MEL,FY2016,"Domestic Passengers ('000)",24710.13
+MEL,FY2017,"Domestic Passengers ('000)",25218.5
+MEL,FY2018,"Domestic Passengers ('000)",25841.88
+MEL,FY2019,"Domestic Passengers ('000)",25954.32
+MEL,FY2020,"Domestic Passengers ('000)",19015.03
+MEL,FY2021,"Domestic Passengers ('000)",5939.368
+MEL,FY2022,"Domestic Passengers ('000)",11010.28
+MEL,FY2023,"Domestic Passengers ('000)",22504.46
+MEL,FY2024,"Domestic Passengers ('000)",24091.51
+MEL,FY2025,"Domestic Passengers ('000)",24198.35
+MEL,FY2008,"International Passengers ('000)",4897.493
+MEL,FY2009,"International Passengers ('000)",5029.047
+MEL,FY2010,"International Passengers ('000)",5656.917
+MEL,FY2011,"International Passengers ('000)",6426.017
+MEL,FY2012,"International Passengers ('000)",6915.726
+MEL,FY2013,"International Passengers ('000)",7227.484
+MEL,FY2014,"International Passengers ('000)",7884.63
+MEL,FY2015,"International Passengers ('000)",8495.123
+MEL,FY2016,"International Passengers ('000)",9257.127
+MEL,FY2017,"International Passengers ('000)",9996.896
+MEL,FY2018,"International Passengers ('000)",10912.91
+MEL,FY2019,"International Passengers ('000)",11478.04
+MEL,FY2020,"International Passengers ('000)",8244.852
+MEL,FY2021,"International Passengers ('000)",233.226
+MEL,FY2022,"International Passengers ('000)",1926.666
+MEL,FY2023,"International Passengers ('000)",8293.291
+MEL,FY2024,"International Passengers ('000)",11048.43
+MEL,FY2025,"International Passengers ('000)",11967.53
+MEL,FY2008,"Aeronautical revenue ($m)",292.5837
+MEL,FY2009,"Aeronautical revenue ($m)",298.4235
+MEL,FY2010,"Aeronautical revenue ($m)",313.632
+MEL,FY2011,"Aeronautical revenue ($m)",332.807
+MEL,FY2012,"Aeronautical revenue ($m)",341.5914
+MEL,FY2013,"Aeronautical revenue ($m)",384.0043
+MEL,FY2014,"Aeronautical revenue ($m)",412.3256
+MEL,FY2015,"Aeronautical revenue ($m)",443.9514
+MEL,FY2016,"Aeronautical revenue ($m)",509.3666
+MEL,FY2017,"Aeronautical revenue ($m)",557.9772
+MEL,FY2018,"Aeronautical revenue ($m)",557.2473
+MEL,FY2019,"Aeronautical revenue ($m)",595.652
+MEL,FY2020,"Aeronautical revenue ($m)",489.9788
+MEL,FY2021,"Aeronautical revenue ($m)",151.9393
+MEL,FY2022,"Aeronautical revenue ($m)",273.2605
+MEL,FY2023,"Aeronautical revenue ($m)",541.2091
+MEL,FY2024,"Aeronautical revenue ($m)",643.66
+MEL,FY2025,"Aeronautical revenue ($m)",736.6046
+MEL,FY2008,"Aeronautical operating expenses ($m)",148.2095
+MEL,FY2009,"Aeronautical operating expenses ($m)",155.5379
+MEL,FY2010,"Aeronautical operating expenses ($m)",167.5651
+MEL,FY2011,"Aeronautical operating expenses ($m)",180.2302
+MEL,FY2012,"Aeronautical operating expenses ($m)",206.9422
+MEL,FY2013,"Aeronautical operating expenses ($m)",229.9371
+MEL,FY2014,"Aeronautical operating expenses ($m)",225.8404
+MEL,FY2015,"Aeronautical operating expenses ($m)",251.176
+MEL,FY2016,"Aeronautical operating expenses ($m)",314.5807
+MEL,FY2017,"Aeronautical operating expenses ($m)",325.6353
+MEL,FY2018,"Aeronautical operating expenses ($m)",341.5353
+MEL,FY2019,"Aeronautical operating expenses ($m)",356.2727
+MEL,FY2020,"Aeronautical operating expenses ($m)",397.5504
+MEL,FY2021,"Aeronautical operating expenses ($m)",354.3706
+MEL,FY2022,"Aeronautical operating expenses ($m)",379.2914
+MEL,FY2023,"Aeronautical operating expenses ($m)",417.0612
+MEL,FY2024,"Aeronautical operating expenses ($m)",439.893
+MEL,FY2025,"Aeronautical operating expenses ($m)",500.6135
+MEL,FY2008,"Aeronautical total tangible non-current assets ($m)",925.5812
+MEL,FY2009,"Aeronautical total tangible non-current assets ($m)",1104.194
+MEL,FY2010,"Aeronautical total tangible non-current assets ($m)",1232.343
+MEL,FY2011,"Aeronautical total tangible non-current assets ($m)",1289.224
+MEL,FY2012,"Aeronautical total tangible non-current assets ($m)",1412.211
+MEL,FY2013,"Aeronautical total tangible non-current assets ($m)",1519.123
+MEL,FY2014,"Aeronautical total tangible non-current assets ($m)",1834.039
+MEL,FY2015,"Aeronautical total tangible non-current assets ($m)",2349.907
+MEL,FY2016,"Aeronautical total tangible non-current assets ($m)",2361.118
+MEL,FY2017,"Aeronautical total tangible non-current assets ($m)",2394.248
+MEL,FY2018,"Aeronautical total tangible non-current assets ($m)",2447.31
+MEL,FY2019,"Aeronautical total tangible non-current assets ($m)",3195.386
+MEL,FY2020,"Aeronautical total tangible non-current assets ($m)",3209.315
+MEL,FY2021,"Aeronautical total tangible non-current assets ($m)",3085.908
+MEL,FY2022,"Aeronautical total tangible non-current assets ($m)",2886.211
+MEL,FY2023,"Aeronautical total tangible non-current assets ($m)",2902.593
+MEL,FY2024,"Aeronautical total tangible non-current assets ($m)",3116.114
+MEL,FY2025,"Aeronautical total tangible non-current assets ($m)",3628.514
+MEL,FY2008,"Aeronautical asset additions ($m)",130.6406
+MEL,FY2009,"Aeronautical asset additions ($m)",243.7222
+MEL,FY2010,"Aeronautical asset additions ($m)",202.2868
+MEL,FY2011,"Aeronautical asset additions ($m)",148.3252
+MEL,FY2012,"Aeronautical asset additions ($m)",218.42
+MEL,FY2013,"Aeronautical asset additions ($m)",218.4361
+MEL,FY2014,"Aeronautical asset additions ($m)",439.1792
+MEL,FY2015,"Aeronautical asset additions ($m)",635.0084
+MEL,FY2016,"Aeronautical asset additions ($m)",165.2891
+MEL,FY2017,"Aeronautical asset additions ($m)",184.0253
+MEL,FY2018,"Aeronautical asset additions ($m)",240.2906
+MEL,FY2019,"Aeronautical asset additions ($m)",661.9102
+MEL,FY2020,"Aeronautical asset additions ($m)",346.6391
+MEL,FY2021,"Aeronautical asset additions ($m)",159.2672
+MEL,FY2022,"Aeronautical asset additions ($m)",164.4036
+MEL,FY2023,"Aeronautical asset additions ($m)",371.3112
+MEL,FY2024,"Aeronautical asset additions ($m)",514.5378
+MEL,FY2025,"Aeronautical asset additions ($m)",762.0941
+MEL,FY2008,"Return on aeronautical assets (%)",16.12156
+MEL,FY2009,"Return on aeronautical assets (%)",14.07896
+MEL,FY2010,"Return on aeronautical assets (%)",12.50285
+MEL,FY2011,"Return on aeronautical assets (%)",12.10174
+MEL,FY2012,"Return on aeronautical assets (%)",9.968716
+MEL,FY2013,"Return on aeronautical assets (%)",10.51174
+MEL,FY2014,"Return on aeronautical assets (%)",11.12295
+MEL,FY2015,"Return on aeronautical assets (%)",9.215005
+MEL,FY2016,"Return on aeronautical assets (%)",8.269361
+MEL,FY2017,"Return on aeronautical assets (%)",9.771776
+MEL,FY2018,"Return on aeronautical assets (%)",8.910849
+MEL,FY2019,"Return on aeronautical assets (%)",8.484571
+MEL,FY2020,"Return on aeronautical assets (%)",2.886267
+MEL,FY2021,"Return on aeronautical assets (%)",-6.431267
+MEL,FY2022,"Return on aeronautical assets (%)",-3.550863
+MEL,FY2023,"Return on aeronautical assets (%)",4.289244
+MEL,FY2024,"Return on aeronautical assets (%)",6.771123
+MEL,FY2025,"Return on aeronautical assets (%)",6.997897
+PER,FY2008,"Passengers ('000)",9183.347
+PER,FY2009,"Passengers ('000)",9737.458
+PER,FY2010,"Passengers ('000)",10473.42
+PER,FY2011,"Passengers ('000)",11455.41
+PER,FY2012,"Passengers ('000)",13318.67
+PER,FY2013,"Passengers ('000)",14689.29
+PER,FY2014,"Passengers ('000)",14916.25
+PER,FY2015,"Passengers ('000)",14768.74
+PER,FY2016,"Passengers ('000)",14497.47
+PER,FY2017,"Passengers ('000)",14289.62
+PER,FY2018,"Passengers ('000)",14300.1
+PER,FY2019,"Passengers ('000)",14550.77
+PER,FY2020,"Passengers ('000)",11719.52
+PER,FY2021,"Passengers ('000)",5891.673
+PER,FY2022,"Passengers ('000)",7352.216
+PER,FY2023,"Passengers ('000)",14196.94
+PER,FY2024,"Passengers ('000)",16141.1
+PER,FY2025,"Passengers ('000)",17500.75
+PER,FY2008,"Tonnes landed ('000)",3990.26
+PER,FY2009,"Tonnes landed ('000)",4253.846
+PER,FY2010,"Tonnes landed ('000)",4487.161
+PER,FY2011,"Tonnes landed ('000)",4854.582
+PER,FY2012,"Tonnes landed ('000)",5431.274
+PER,FY2013,"Tonnes landed ('000)",6284.455
+PER,FY2014,"Tonnes landed ('000)",6678.717
+PER,FY2015,"Tonnes landed ('000)",6520.239
+PER,FY2016,"Tonnes landed ('000)",6255.336
+PER,FY2017,"Tonnes landed ('000)",6156.278
+PER,FY2018,"Tonnes landed ('000)",5920.988
+PER,FY2019,"Tonnes landed ('000)",5932.308
+PER,FY2020,"Tonnes landed ('000)",4895.528
+PER,FY2021,"Tonnes landed ('000)",2887.627
+PER,FY2022,"Tonnes landed ('000)",3422.598
+PER,FY2023,"Tonnes landed ('000)",5152.469
+PER,FY2024,"Tonnes landed ('000)",5975.76
+PER,FY2025,"Tonnes landed ('000)",6534.832
+PER,FY2008,"Aircraft movements ('000)",107.489
+PER,FY2009,"Aircraft movements ('000)",115.327
+PER,FY2010,"Aircraft movements ('000)",118.165
+PER,FY2011,"Aircraft movements ('000)",129.066
+PER,FY2012,"Aircraft movements ('000)",142.079
+PER,FY2013,"Aircraft movements ('000)",151.331
+PER,FY2014,"Aircraft movements ('000)",149.678
+PER,FY2015,"Aircraft movements ('000)",141.256
+PER,FY2016,"Aircraft movements ('000)",135.237
+PER,FY2017,"Aircraft movements ('000)",130.115
+PER,FY2018,"Aircraft movements ('000)",129.931
+PER,FY2019,"Aircraft movements ('000)",131.955
+PER,FY2020,"Aircraft movements ('000)",118.374
+PER,FY2021,"Aircraft movements ('000)",97.815
+PER,FY2022,"Aircraft movements ('000)",108.51
+PER,FY2023,"Aircraft movements ('000)",139.847
+PER,FY2024,"Aircraft movements ('000)",156.887
+PER,FY2025,"Aircraft movements ('000)",160.852
+PER,FY2008,"Domestic Passengers ('000)",6667.671
+PER,FY2009,"Domestic Passengers ('000)",7116.324
+PER,FY2010,"Domestic Passengers ('000)",7469.832
+PER,FY2011,"Domestic Passengers ('000)",8185.872
+PER,FY2012,"Domestic Passengers ('000)",9821.345
+PER,FY2013,"Domestic Passengers ('000)",10918.42
+PER,FY2014,"Domestic Passengers ('000)",10791.32
+PER,FY2015,"Domestic Passengers ('000)",10563.42
+PER,FY2016,"Domestic Passengers ('000)",10233.12
+PER,FY2017,"Domestic Passengers ('000)",9878.202
+PER,FY2018,"Domestic Passengers ('000)",9923.302
+PER,FY2019,"Domestic Passengers ('000)",10135.87
+PER,FY2020,"Domestic Passengers ('000)",8398.476
+PER,FY2021,"Domestic Passengers ('000)",5780.824
+PER,FY2022,"Domestic Passengers ('000)",6845.74
+PER,FY2023,"Domestic Passengers ('000)",10895.6
+PER,FY2024,"Domestic Passengers ('000)",11763.17
+PER,FY2025,"Domestic Passengers ('000)",12341.94
+PER,FY2008,"International Passengers ('000)",2515.676
+PER,FY2009,"International Passengers ('000)",2621.134
+PER,FY2010,"International Passengers ('000)",3003.588
+PER,FY2011,"International Passengers ('000)",3269.541
+PER,FY2012,"International Passengers ('000)",3497.327
+PER,FY2013,"International Passengers ('000)",3770.872
+PER,FY2014,"International Passengers ('000)",4124.931
+PER,FY2015,"International Passengers ('000)",4205.319
+PER,FY2016,"International Passengers ('000)",4264.348
+PER,FY2017,"International Passengers ('000)",4411.417
+PER,FY2018,"International Passengers ('000)",4376.801
+PER,FY2019,"International Passengers ('000)",4414.901
+PER,FY2020,"International Passengers ('000)",3321.042
+PER,FY2021,"International Passengers ('000)",110.849
+PER,FY2022,"International Passengers ('000)",506.476
+PER,FY2023,"International Passengers ('000)",3301.336
+PER,FY2024,"International Passengers ('000)",4377.935
+PER,FY2025,"International Passengers ('000)",5158.809
+PER,FY2008,"Aeronautical revenue ($m)",116.2833
+PER,FY2009,"Aeronautical revenue ($m)",121.6703
+PER,FY2010,"Aeronautical revenue ($m)",130.1404
+PER,FY2011,"Aeronautical revenue ($m)",147.9679
+PER,FY2012,"Aeronautical revenue ($m)",165.5153
+PER,FY2013,"Aeronautical revenue ($m)",220.0544
+PER,FY2014,"Aeronautical revenue ($m)",248.3977
+PER,FY2015,"Aeronautical revenue ($m)",245.0244
+PER,FY2016,"Aeronautical revenue ($m)",271.9305
+PER,FY2017,"Aeronautical revenue ($m)",287.3419
+PER,FY2018,"Aeronautical revenue ($m)",288.6168
+PER,FY2019,"Aeronautical revenue ($m)",272.1072
+PER,FY2020,"Aeronautical revenue ($m)",228.0791
+PER,FY2021,"Aeronautical revenue ($m)",111.191
+PER,FY2022,"Aeronautical revenue ($m)",164.8326
+PER,FY2023,"Aeronautical revenue ($m)",295.4551
+PER,FY2024,"Aeronautical revenue ($m)",317.8372
+PER,FY2025,"Aeronautical revenue ($m)",372.1982
+PER,FY2008,"Aeronautical operating expenses ($m)",59.43452
+PER,FY2009,"Aeronautical operating expenses ($m)",72.28608
+PER,FY2010,"Aeronautical operating expenses ($m)",79.0867
+PER,FY2011,"Aeronautical operating expenses ($m)",89.39835
+PER,FY2012,"Aeronautical operating expenses ($m)",107.2636
+PER,FY2013,"Aeronautical operating expenses ($m)",126.8727
+PER,FY2014,"Aeronautical operating expenses ($m)",139.5589
+PER,FY2015,"Aeronautical operating expenses ($m)",146.619
+PER,FY2016,"Aeronautical operating expenses ($m)",180.9418
+PER,FY2017,"Aeronautical operating expenses ($m)",187.0019
+PER,FY2018,"Aeronautical operating expenses ($m)",173.3808
+PER,FY2019,"Aeronautical operating expenses ($m)",179.0187
+PER,FY2020,"Aeronautical operating expenses ($m)",179.1409
+PER,FY2021,"Aeronautical operating expenses ($m)",153.2521
+PER,FY2022,"Aeronautical operating expenses ($m)",164.9198
+PER,FY2023,"Aeronautical operating expenses ($m)",193.2975
+PER,FY2024,"Aeronautical operating expenses ($m)",242.6563
+PER,FY2025,"Aeronautical operating expenses ($m)",241.6049
+PER,FY2008,"Aeronautical total tangible non-current assets ($m)",320.5971
+PER,FY2009,"Aeronautical total tangible non-current assets ($m)",369.889
+PER,FY2010,"Aeronautical total tangible non-current assets ($m)",413.7775
+PER,FY2011,"Aeronautical total tangible non-current assets ($m)",484.8701
+PER,FY2012,"Aeronautical total tangible non-current assets ($m)",557.821
+PER,FY2013,"Aeronautical total tangible non-current assets ($m)",766.4094
+PER,FY2014,"Aeronautical total tangible non-current assets ($m)",958.3104
+PER,FY2015,"Aeronautical total tangible non-current assets ($m)",1148.074
+PER,FY2016,"Aeronautical total tangible non-current assets ($m)",1276.365
+PER,FY2017,"Aeronautical total tangible non-current assets ($m)",1300.774
+PER,FY2018,"Aeronautical total tangible non-current assets ($m)",1243.665
+PER,FY2019,"Aeronautical total tangible non-current assets ($m)",1201.45
+PER,FY2020,"Aeronautical total tangible non-current assets ($m)",1178.378
+PER,FY2021,"Aeronautical total tangible non-current assets ($m)",1157.544
+PER,FY2022,"Aeronautical total tangible non-current assets ($m)",1122.959
+PER,FY2023,"Aeronautical total tangible non-current assets ($m)",1033.746
+PER,FY2024,"Aeronautical total tangible non-current assets ($m)",1063.532
+PER,FY2025,"Aeronautical total tangible non-current assets ($m)",1106.656
+PER,FY2008,"Aeronautical asset additions ($m)",9.373729
+PER,FY2009,"Aeronautical asset additions ($m)",71.78799
+PER,FY2010,"Aeronautical asset additions ($m)",66.99793
+PER,FY2011,"Aeronautical asset additions ($m)",100.361
+PER,FY2012,"Aeronautical asset additions ($m)",173.6291
+PER,FY2013,"Aeronautical asset additions ($m)",248.2158
+PER,FY2014,"Aeronautical asset additions ($m)",242.2577
+PER,FY2015,"Aeronautical asset additions ($m)",240.7632
+PER,FY2016,"Aeronautical asset additions ($m)",203.5639
+PER,FY2017,"Aeronautical asset additions ($m)",77.29073
+PER,FY2018,"Aeronautical asset additions ($m)",46.0011
+PER,FY2019,"Aeronautical asset additions ($m)",56.8031
+PER,FY2020,"Aeronautical asset additions ($m)",62.06311
+PER,FY2021,"Aeronautical asset additions ($m)",72.76189
+PER,FY2022,"Aeronautical asset additions ($m)",83.96042
+PER,FY2023,"Aeronautical asset additions ($m)",51.81575
+PER,FY2024,"Aeronautical asset additions ($m)",111.9572
+PER,FY2025,"Aeronautical asset additions ($m)",126.3376
+PER,FY2008,"Return on aeronautical assets (%)",18.15829
+PER,FY2009,"Return on aeronautical assets (%)",14.30419
+PER,FY2010,"Return on aeronautical assets (%)",13.02943
+PER,FY2011,"Return on aeronautical assets (%)",13.03505
+PER,FY2012,"Return on aeronautical assets (%)",11.17334
+PER,FY2013,"Return on aeronautical assets (%)",14.07334
+PER,FY2014,"Return on aeronautical assets (%)",12.62105
+PER,FY2015,"Return on aeronautical assets (%)",9.34354
+PER,FY2016,"Return on aeronautical assets (%)",7.505959
+PER,FY2017,"Return on aeronautical assets (%)",7.786935
+PER,FY2018,"Return on aeronautical assets (%)",9.057875
+PER,FY2019,"Return on aeronautical assets (%)",7.614245
+PER,FY2020,"Return on aeronautical assets (%)",4.112756
+PER,FY2021,"Return on aeronautical assets (%)",-3.601238
+PER,FY2022,"Return on aeronautical assets (%)",-0.007643706
+PER,FY2023,"Return on aeronautical assets (%)",9.473484
+PER,FY2024,"Return on aeronautical assets (%)",7.169379
+PER,FY2025,"Return on aeronautical assets (%)",12.03521
+SYD,FY2008,"Passengers ('000)",33207.91
+SYD,FY2009,"Passengers ('000)",32741.97
+SYD,FY2010,"Passengers ('000)",34904.84
+SYD,FY2011,"Passengers ('000)",37047.41
+SYD,FY2012,"Passengers ('000)",37200.15
+SYD,FY2013,"Passengers ('000)",37940.38
+SYD,FY2014,"Passengers ('000)",38733.03
+SYD,FY2015,"Passengers ('000)",40247.61
+SYD,FY2016,"Passengers ('000)",42221.53
+SYD,FY2017,"Passengers ('000)",43723.49
+SYD,FY2018,"Passengers ('000)",45213.39
+SYD,FY2019,"Passengers ('000)",44184.78
+SYD,FY2020,"Passengers ('000)",32282.45
+SYD,FY2021,"Passengers ('000)",7851.896
+SYD,FY2022,"Passengers ('000)",13721.94
+SYD,FY2023,"Passengers ('000)",35520.85
+SYD,FY2024,"Passengers ('000)",40533.8
+SYD,FY2025,"Passengers ('000)",41774.58
+SYD,FY2008,"Tonnes landed ('000)",15164.18
+SYD,FY2009,"Tonnes landed ('000)",14900.44
+SYD,FY2010,"Tonnes landed ('000)",15594.45
+SYD,FY2011,"Tonnes landed ('000)",16185.33
+SYD,FY2012,"Tonnes landed ('000)",16247.96
+SYD,FY2013,"Tonnes landed ('000)",16847.13
+SYD,FY2014,"Tonnes landed ('000)",16955.23
+SYD,FY2015,"Tonnes landed ('000)",16410.12
+SYD,FY2016,"Tonnes landed ('000)",17075.6
+SYD,FY2017,"Tonnes landed ('000)",17822
+SYD,FY2018,"Tonnes landed ('000)",18240
+SYD,FY2019,"Tonnes landed ('000)",18562
+SYD,FY2020,"Tonnes landed ('000)",14294.1
+SYD,FY2021,"Tonnes landed ('000)",7750.138
+SYD,FY2022,"Tonnes landed ('000)",11969.84
+SYD,FY2023,"Tonnes landed ('000)",25777.4
+SYD,FY2024,"Tonnes landed ('000)",30976.38
+SYD,FY2025,"Tonnes landed ('000)",30826.13
+SYD,FY2008,"Aircraft movements ('000)",298.072
+SYD,FY2009,"Aircraft movements ('000)",293.146
+SYD,FY2010,"Aircraft movements ('000)",298.942
+SYD,FY2011,"Aircraft movements ('000)",311.147
+SYD,FY2012,"Aircraft movements ('000)",310.936
+SYD,FY2013,"Aircraft movements ('000)",325.576
+SYD,FY2014,"Aircraft movements ('000)",327.356
+SYD,FY2015,"Aircraft movements ('000)",329.492
+SYD,FY2016,"Aircraft movements ('000)",342.327
+SYD,FY2017,"Aircraft movements ('000)",347.1
+SYD,FY2018,"Aircraft movements ('000)",345.062
+SYD,FY2019,"Aircraft movements ('000)",346.306
+SYD,FY2020,"Aircraft movements ('000)",265.975
+SYD,FY2021,"Aircraft movements ('000)",135.43
+SYD,FY2022,"Aircraft movements ('000)",138.59
+SYD,FY2023,"Aircraft movements ('000)",273.653
+SYD,FY2024,"Aircraft movements ('000)",293.529
+SYD,FY2025,"Aircraft movements ('000)",285.426
+SYD,FY2008,"Domestic Passengers ('000)",22223.8
+SYD,FY2009,"Domestic Passengers ('000)",22083.86
+SYD,FY2010,"Domestic Passengers ('000)",23462.62
+SYD,FY2011,"Domestic Passengers ('000)",24394.12
+SYD,FY2012,"Domestic Passengers ('000)",23989.19
+SYD,FY2013,"Domestic Passengers ('000)",24989.38
+SYD,FY2014,"Domestic Passengers ('000)",25238.03
+SYD,FY2015,"Domestic Passengers ('000)",25584.89
+SYD,FY2016,"Domestic Passengers ('000)",26604.8
+SYD,FY2017,"Domestic Passengers ('000)",27117.51
+SYD,FY2018,"Domestic Passengers ('000)",27661.38
+SYD,FY2019,"Domestic Passengers ('000)",27503.32
+SYD,FY2020,"Domestic Passengers ('000)",20088.35
+SYD,FY2021,"Domestic Passengers ('000)",7270.021
+SYD,FY2022,"Domestic Passengers ('000)",10623.28
+SYD,FY2023,"Domestic Passengers ('000)",23299.54
+SYD,FY2024,"Domestic Passengers ('000)",24784.42
+SYD,FY2025,"Domestic Passengers ('000)",25156.1
+SYD,FY2008,"International Passengers ('000)",10984.1
+SYD,FY2009,"International Passengers ('000)",10658.11
+SYD,FY2010,"International Passengers ('000)",11442.22
+SYD,FY2011,"International Passengers ('000)",12653.29
+SYD,FY2012,"International Passengers ('000)",13210.96
+SYD,FY2013,"International Passengers ('000)",12951
+SYD,FY2014,"International Passengers ('000)",13495
+SYD,FY2015,"International Passengers ('000)",14662.73
+SYD,FY2016,"International Passengers ('000)",15616.74
+SYD,FY2017,"International Passengers ('000)",16605.98
+SYD,FY2018,"International Passengers ('000)",17552.01
+SYD,FY2019,"International Passengers ('000)",16681.46
+SYD,FY2020,"International Passengers ('000)",12194.1
+SYD,FY2021,"International Passengers ('000)",581.875
+SYD,FY2022,"International Passengers ('000)",3098.663
+SYD,FY2023,"International Passengers ('000)",12221.31
+SYD,FY2024,"International Passengers ('000)",15749.38
+SYD,FY2025,"International Passengers ('000)",16618.48
+SYD,FY2008,"Aeronautical revenue ($m)",672.1596
+SYD,FY2009,"Aeronautical revenue ($m)",675.8081
+SYD,FY2010,"Aeronautical revenue ($m)",724.7479
+SYD,FY2011,"Aeronautical revenue ($m)",753.0049
+SYD,FY2012,"Aeronautical revenue ($m)",762.1073
+SYD,FY2013,"Aeronautical revenue ($m)",806.1444
+SYD,FY2014,"Aeronautical revenue ($m)",829.1197
+SYD,FY2015,"Aeronautical revenue ($m)",844.1565
+SYD,FY2016,"Aeronautical revenue ($m)",919.1425
+SYD,FY2017,"Aeronautical revenue ($m)",995.9989
+SYD,FY2018,"Aeronautical revenue ($m)",1060.294
+SYD,FY2019,"Aeronautical revenue ($m)",1103.282
+SYD,FY2020,"Aeronautical revenue ($m)",864.8828
+SYD,FY2021,"Aeronautical revenue ($m)",323.2702
+SYD,FY2022,"Aeronautical revenue ($m)",450.7323
+SYD,FY2023,"Aeronautical revenue ($m)",885.7463
+SYD,FY2024,"Aeronautical revenue ($m)",1219.203
+SYD,FY2025,"Aeronautical revenue ($m)",1229.383
+SYD,FY2008,"Aeronautical operating expenses ($m)",353.4934
+SYD,FY2009,"Aeronautical operating expenses ($m)",359.2336
+SYD,FY2010,"Aeronautical operating expenses ($m)",400.7922
+SYD,FY2011,"Aeronautical operating expenses ($m)",389.2156
+SYD,FY2012,"Aeronautical operating expenses ($m)",377.876
+SYD,FY2013,"Aeronautical operating expenses ($m)",379.9215
+SYD,FY2014,"Aeronautical operating expenses ($m)",398.3287
+SYD,FY2015,"Aeronautical operating expenses ($m)",418.9276
+SYD,FY2016,"Aeronautical operating expenses ($m)",490.2212
+SYD,FY2017,"Aeronautical operating expenses ($m)",536.6371
+SYD,FY2018,"Aeronautical operating expenses ($m)",582.4577
+SYD,FY2019,"Aeronautical operating expenses ($m)",606.293
+SYD,FY2020,"Aeronautical operating expenses ($m)",645.6656
+SYD,FY2021,"Aeronautical operating expenses ($m)",503.7769
+SYD,FY2022,"Aeronautical operating expenses ($m)",572.0551
+SYD,FY2023,"Aeronautical operating expenses ($m)",627.9675
+SYD,FY2024,"Aeronautical operating expenses ($m)",634.7588
+SYD,FY2025,"Aeronautical operating expenses ($m)",645.045
+SYD,FY2008,"Aeronautical total tangible non-current assets ($m)",3628.901
+SYD,FY2009,"Aeronautical total tangible non-current assets ($m)",3866.141
+SYD,FY2010,"Aeronautical total tangible non-current assets ($m)",4160.541
+SYD,FY2011,"Aeronautical total tangible non-current assets ($m)",3688.986
+SYD,FY2012,"Aeronautical total tangible non-current assets ($m)",3548.441
+SYD,FY2013,"Aeronautical total tangible non-current assets ($m)",3485.331
+SYD,FY2014,"Aeronautical total tangible non-current assets ($m)",3608.617
+SYD,FY2015,"Aeronautical total tangible non-current assets ($m)",3499.334
+SYD,FY2016,"Aeronautical total tangible non-current assets ($m)",4154.757
+SYD,FY2017,"Aeronautical total tangible non-current assets ($m)",4178.175
+SYD,FY2018,"Aeronautical total tangible non-current assets ($m)",4002.635
+SYD,FY2019,"Aeronautical total tangible non-current assets ($m)",3976.719
+SYD,FY2020,"Aeronautical total tangible non-current assets ($m)",3794.601
+SYD,FY2021,"Aeronautical total tangible non-current assets ($m)",3734.083
+SYD,FY2022,"Aeronautical total tangible non-current assets ($m)",3381.546
+SYD,FY2023,"Aeronautical total tangible non-current assets ($m)",2972.979
+SYD,FY2024,"Aeronautical total tangible non-current assets ($m)",2822.886
+SYD,FY2025,"Aeronautical total tangible non-current assets ($m)",2802.119
+SYD,FY2008,"Aeronautical asset additions ($m)",130.9231
+SYD,FY2009,"Aeronautical asset additions ($m)",522.7108
+SYD,FY2010,"Aeronautical asset additions ($m)",335.9587
+SYD,FY2011,"Aeronautical asset additions ($m)",93.33283
+SYD,FY2012,"Aeronautical asset additions ($m)",140.5613
+SYD,FY2013,"Aeronautical asset additions ($m)",188.0229
+SYD,FY2014,"Aeronautical asset additions ($m)",186.7816
+SYD,FY2015,"Aeronautical asset additions ($m)",166.4429
+SYD,FY2016,"Aeronautical asset additions ($m)",966.0018
+SYD,FY2017,"Aeronautical asset additions ($m)",374.0028
+SYD,FY2018,"Aeronautical asset additions ($m)",212.5283
+SYD,FY2019,"Aeronautical asset additions ($m)",351.2049
+SYD,FY2020,"Aeronautical asset additions ($m)",208.4202
+SYD,FY2021,"Aeronautical asset additions ($m)",332.9001
+SYD,FY2022,"Aeronautical asset additions ($m)",122.7805
+SYD,FY2023,"Aeronautical asset additions ($m)",94.62893
+SYD,FY2024,"Aeronautical asset additions ($m)",226.7231
+SYD,FY2025,"Aeronautical asset additions ($m)",298.675
+SYD,FY2008,"Return on aeronautical assets (%)",8.593182
+SYD,FY2009,"Return on aeronautical assets (%)",8.44757
+SYD,FY2010,"Return on aeronautical assets (%)",8.071971
+SYD,FY2011,"Return on aeronautical assets (%)",9.269074
+SYD,FY2012,"Return on aeronautical assets (%)",10.61789
+SYD,FY2013,"Return on aeronautical assets (%)",12.11933
+SYD,FY2014,"Return on aeronautical assets (%)",12.14531
+SYD,FY2015,"Return on aeronautical assets (%)",11.96488
+SYD,FY2016,"Return on aeronautical assets (%)",11.20764
+SYD,FY2017,"Return on aeronautical assets (%)",11.02521
+SYD,FY2018,"Return on aeronautical assets (%)",11.68189
+SYD,FY2019,"Return on aeronautical assets (%)",12.45686
+SYD,FY2020,"Return on aeronautical assets (%)",5.641698
+SYD,FY2021,"Return on aeronautical assets (%)",-4.795172
+SYD,FY2022,"Return on aeronautical assets (%)",-3.410037
+SYD,FY2023,"Return on aeronautical assets (%)",8.113236
+SYD,FY2024,"Return on aeronautical assets (%)",20.16764
+SYD,FY2025,"Return on aeronautical assets (%)",20.77645

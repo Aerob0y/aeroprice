@@ -36,6 +36,12 @@ export type ViewName =
   | "opexPerPassenger"
   | "opexBridge"
   | "capexByGroup"
+  | "capitalPlan"
+  | "timeline"
+  | "airportDrawing"
+  | "modelRows"
+  | "waccBuildUp"
+  | "explainer"
   | "capexByProject"
   | "capexPax"
   | "capexMoved"
@@ -43,6 +49,7 @@ export type ViewName =
   | "assetRoll"
   | "poolSplit"
   | "poolPricedShare"
+  | "poolShareYear"
   | "poolCarries"
   | "poolCarriesAssets"
   | "aeroShare"
@@ -121,12 +128,12 @@ const preset = (name: PresetName): StepChart => ({ kind: "preset", preset: name 
 
 
 /** A page of the app that is not a story tab, as the top bar names it (UI-NAV-001). */
-export type ScreenPage = "overview" | "data" | "versions" | "periods" | "settings" | "flow" | "airports" | "window" | "carried" | "whatif" | "keycharts";
+export type ScreenPage = "overview" | "data" | "versions" | "periods" | "settings" | "flow" | "airports" | "window" | "carried" | "reference" | "explainer" | "whatif" | "keycharts";
 
 /** One entry of a top-bar screen's list: a story tab, another page, or the Pack downloads (UI-NAV-001, UI-NAV-004). */
 export type ScreenItem =
   | { kind: "topic"; id: TopicId; diagnostics?: true }
-  | { kind: "page"; page: ScreenPage; label: string }
+  | { kind: "page"; page: ScreenPage; label: string; diagnostics?: true }
   /** The Excel export and the share files (`packDownloads`). */
   | { kind: "downloads" };
 
@@ -173,7 +180,11 @@ export const SCREENS: readonly { id: "overview" | "inputs" | "options" | "result
       { kind: "page", page: "carried", label: "Money carried" },
       { kind: "page", page: "airports", label: "Other airports" },
       { kind: "page", page: "flow", label: "How it works" },
+      // A simple worked example, one idea at a time (UI-EXPLAIN-003).
+      { kind: "page", page: "explainer", label: "Worked example" },
       { kind: "topic", id: "washups", diagnostics: true },
+      // Another model's figures beside this one's (UI-REFCHK-001).
+      { kind: "page", page: "reference", label: "Against another model", diagnostics: true },
     ],
   },
   { id: "whatif", name: "What-if", items: [{ kind: "page", page: "whatif", label: "What-if" }] },
@@ -252,6 +263,7 @@ export const TOPICS: readonly Topic[] = [
     steps: [
       { short: "Project register", question: "What is each project, what is assumed, and what does it add to the price?", chart: view("projectRegister") },
       { short: "Largest price effects", question: "Which projects add most to the price per passenger?", chart: view("projectPrice") },
+      { short: "Capital plan", question: "What is in the capital plan, year by year, inside and outside a pricing period?", chart: view("capitalPlan") },
     ],
   },
   {
@@ -272,6 +284,7 @@ export const TOPICS: readonly Topic[] = [
     steps: [
       { short: "Aeronautical share", question: "How much of opex is aeronautical?", chart: view("aeroShare") },
       { short: "Pool split", question: "Where does each pool send its costs?", chart: view("poolSplit") },
+      { short: "Share by pool", question: "What share of each pool is aeronautical in one year?", chart: view("poolShareYear") },
       { short: "Priced share", question: "Is the aeronautical share changing?", chart: view("poolPricedShare") },
       { short: "Pool size", question: "How much opex does each pool carry?", chart: view("poolCarries") },
       { short: "By charge", question: "How much opex does each charge carry?", chart: view("chargeCosts") },
@@ -284,7 +297,10 @@ export const TOPICS: readonly Topic[] = [
     datasets: ["allocated:capex", "allocated:asset_roll", "asset_totals"],
     steps: [
       { short: "Aeronautical share", question: "How much of the asset base is aeronautical?", chart: view("aeroShareAssets") },
+      // How it works' airport drawing as a view a pack can take (UI-DIAG-001).
+      { short: "The airport", question: "Which parts of the airport sit in which kind of pool?", chart: view("airportDrawing") },
       { short: "Pool split", question: "Where does each pool send its costs?", chart: view("poolSplit") },
+      { short: "Share by pool", question: "What share of each pool is aeronautical in one year?", chart: view("poolShareYear") },
       { short: "Pool size", question: "How much of the asset base does each pool carry?", chart: view("poolCarriesAssets") },
       { short: "By charge", question: "How much of the asset base does each charge carry?", chart: view("assetsByCharge") },
     ],
@@ -297,6 +313,7 @@ export const TOPICS: readonly Topic[] = [
     steps: [
       { short: "WACC scenarios", question: "What WACC do the scenarios and today's interest rates give?", chart: view("waccCalculator") },
       { short: "WACC by year", question: "What return does this pricing allow each year?", chart: view("waccByYear") },
+      { short: "WACC build-up", question: "How do the cost of debt and cost of equity add up to the WACC?", chart: view("waccBuildUp") },
     ],
   },
   {
@@ -306,6 +323,7 @@ export const TOPICS: readonly Topic[] = [
     steps: [
       { short: "Pricing periods", question: "What are the pricing periods?", chart: view("pricingPeriods") },
       { short: "Revenue by period", question: "How much revenue does each pricing period recover?", chart: view("periodRevenue") },
+      { short: "Consultation timeline", question: "When are the steps of the consultation?", chart: view("timeline") },
     ],
   },
   {
@@ -383,6 +401,9 @@ export const TOPICS: readonly Topic[] = [
     steps: [
       { short: "Revenue needed", question: "How much revenue does the airport need each year?", chart: view("requiredRevenue") },
       { short: "Assumptions", question: "What are the key assumptions an airline should check first?", chart: view("assumptions") },
+      // The method as views a pack can take (UI-DIAG-002, UI-EXPLAIN-003).
+      { short: "How it's built", question: "How do the inputs become the price, row by row?", chart: view("modelRows") },
+      { short: "Worked example", question: "How is a price built, one idea at a time?", chart: view("explainer") },
       { short: "Revenue billed", question: "What will the charges bill each year?", chart: view("revenueBilled") },
       { short: "Cash figures", question: "What cash figures does the funding model need?", chart: view("cashFigures") },
       { short: "Opex, existing, new", question: "How much of the revenue needed is opex, existing assets and new capex?", chart: view("revenueSplit") },

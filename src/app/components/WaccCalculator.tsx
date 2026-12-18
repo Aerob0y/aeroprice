@@ -15,6 +15,7 @@ import { fyStart, RECORD, type WaccBasis } from "../wacc.js";
 import { INPUT_ROWS, monthlyWacc, readScenarios, RESULT_ROWS, scenarioColumns, scenarioTable, showInput, showResult, STATED, type InputKey, type Scenario } from "../waccScenarios.js";
 import type { ChartData } from "../../contracts/chart.js";
 import { Chart } from "./Chart.js";
+import { bondMarksDecorate, bondYieldData, waccByYearData } from "../../graphing/indexViews.js";
 import { Glossed } from "./Glossary.js";
 
 type Results = Readonly<Record<string, Table>>;
@@ -179,22 +180,24 @@ export function WaccCalculator({ results, pick, onUseWacc, yearEndMonth, scenari
   const columns = useMemo(() => scenarioColumns(modelDecimals(values), file.list, nz), [values, file.list, nz]);
   const [charted, setCharted] = useState("This model");
   const chartCol = columns.find((c) => c.scenario.name === charted) ?? columns[0]!;
+  // The rate chart (GRA-BOND-001, 002): more terms, a moving average, the averaging window and the version's WACC.
+  const [moreTerms, setMoreTerms] = useState<number[]>([]);
+  const [moving, setMoving] = useState(0);
+  const [showModel, setShowModel] = useState(true);
+  const modelWacc = useMemo(() => {
+    const d = waccByYearData(results["input:parameters"], results.average_price, pick.version);
+    const s = d?.series.find((x) => x.name === "WACC");
+    return d && s ? Object.fromEntries(d.categories.map((fy, i) => [fy, s.values[i]]).filter(([, v]) => v !== null)) as Record<string, string> : null;
+  }, [results, pick.version]);
   const monthly = useMemo((): ChartData | null => {
     if (!rates) return null;
     const points = monthlyWacc(rates.data.days, term, chartCol.inputs);
     if (!points.length) return null;
-    const name = chartCol.scenario.name;
-    return {
-      categories: points.map((p) => p.month),
-      series: [
-        { name: `${term}-year risk-free rate`, values: points.map((p) => p.riskFree.toDecimalPlaces(6).toString()) },
-        { name: `Post-tax WACC, ${name}`, values: points.map((p) => p.postTax?.toString() ?? null) },
-        { name: `Vanilla WACC, ${name}`, values: points.map((p) => p.vanilla?.toString() ?? null) },
-      ],
-      seriesColumn: "Rate",
-      unit: "rate",
-    };
-  }, [rates, term, chartCol]);
+    const others = moreTerms.filter((t) => t !== term).sort((a, b) => a - b);
+    const terms = [{ term, months: points.map((p) => ({ month: p.month, rate: p.riskFree.toDecimalPlaces(6).toString() })) }, ...others.map((t) => ({ term: t, months: monthlyWacc(rates.data.days, t, chartCol.inputs).map((p) => ({ month: p.month, rate: p.riskFree.toDecimalPlaces(6).toString() })) }))];
+    return bondYieldData({ terms, wacc: points.map((p) => ({ month: p.month, postTax: p.postTax?.toString() ?? null })), scenario: chartCol.scenario.name, movingMonths: moving, modelWacc: showModel && modelWacc ? { version: pick.version, byYear: modelWacc } : null, yearEndMonth: yem });
+  }, [rates, term, chartCol, moreTerms, moving, showModel, modelWacc, pick.version, yem]);
+  const marks = useMemo(() => (rf.r && waccDate ? bondMarksDecorate({ from: rf.r.firstDay ?? rf.r.from, to: rf.r.lastDay ?? rf.r.to, waccDate }) : undefined), [rf.r, waccDate]);
   const table = scenarioTable(columns);
   const exportCsv = () => saveFile(`WACC scenarios - ${pick.version}.csv`, new Blob([table.map((r) => r.map(csvCell).join(",")).join("\n")], { type: "text/csv" }));
   const exportXlsx = async () => {
@@ -317,8 +320,22 @@ export function WaccCalculator({ results, pick, onUseWacc, yearEndMonth, scenari
       <p className="hint">Add reference scenarios (other airports, your last pricing) as an optional <code>wacc_scenarios</code> input file with the columns Scenario, Parameter and Value: a parameter named as in this table ({INPUT_ROWS.map((r) => r.name).join(", ")}, or {STATED}), rates as decimals (0.0435). It stays in your browser.</p>
       {file.error && <div className="issue error">{file.error}</div>}
       <div className="row"><span className="spacer" /><button onClick={exportCsv}>Export CSV</button><button onClick={() => void exportXlsx()}>Export Excel</button></div>
+      {rates && (
+        <div className="row wacc-controls">
+          <span>Also draw</span>
+          {[3, 4, 5, 7, 10].filter((t) => t !== term).map((t) => (
+            <label key={t}><input type="checkbox" checked={moreTerms.includes(t)} onChange={(e) => setMoreTerms(e.target.checked ? [...moreTerms, t] : moreTerms.filter((x) => x !== t))} /> {t}-year</label>
+          ))}
+          <label>Moving average{" "}
+            <select value={moving} onChange={(e) => setMoving(Number(e.target.value))}>
+              {[0, 3, 6, 12].map((m) => <option key={m} value={m}>{m ? `${m} months` : "None"}</option>)}
+            </select>
+          </label>
+          {modelWacc && <label><input type="checkbox" checked={showModel} onChange={(e) => setShowModel(e.target.checked)} /> {pick.version}'s WACC by year</label>}
+        </div>
+      )}
       {monthly
-        ? <Chart data={monthly} type="line" title={`Risk-free rate and WACC, ${chartCol.scenario.name}`} unit="rate" height={320} context={[`Monthly average of the ${term}-year government bond yield, and the WACC it gives with ${chartCol.scenario.name}'s other inputs`]} fold={false} />
+        ? <Chart data={monthly} type="line" title={`Risk-free rate and WACC, ${chartCol.scenario.name}`} unit="rate" height={320} decorate={marks as never} context={[`Monthly average of the ${term}-year government bond yield, and the WACC it gives with ${chartCol.scenario.name}'s other inputs${rf.r ? `; shaded: the ${months} months averaged for ${period?.name}` : ""}`]} fold={false} />
         : <p className="hint">Load the Reserve Bank's B2 file above to chart the risk-free rate by month and the WACC it gives with the charted scenario's other inputs.</p>}
       {calc.error && <p className="hint">{calc.error}</p>}
       <p className="hint"><Glossed text="Defaults are the Commerce Commission's airport parameters ([2026] NZCC 30, as at 1 July 2026). Its draft 2026 amendment proposes asset beta 0.62, leverage 29% and standard error 0.0202; the final decision is expected in early 2027." /></p>

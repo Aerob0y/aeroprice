@@ -1,4 +1,5 @@
 /** Price per passenger by category across runs (#166): panels, the first-year table and the Prices step. */
+import { comparedLineName, withComparedLine } from "../src/graphing/mixed.js";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { modelNodes } from "../src/calc/registry.js";
@@ -94,6 +95,21 @@ describe("Price per passenger by category", () => {
     const src = readFileSync("src/app/components/Views.tsx", "utf8");
     expect(src).toContain('options={["Lines by year", "Bars", "Stack of charges"]}');
     expect(src).toContain('withValueLabels(o, d, "all", dollars)');
+  });
+
+  it("draws the compared pricing as a dashed line over the chosen pricing's bars (covers GRA-CAT-006)", () => {
+    const prices = ridgeway("prices")!, published = ridgeway("published_charges")!;
+    const [mine, theirs] = versionsOf(prices).slice(0, 2) as [string, string];
+    const period = periodFirstYears(prices, mine)[0]!.period;
+    const bars = categoryBars(prices, published, [mine], period)!;
+    const compared = categoryBars(prices, published, [theirs], period)!;
+    const option = withComparedLine({ series: [{ name: mine, type: "bar", data: bars.series[0]!.values.map(Number) }], legend: { show: true, data: [mine] } }, bars.categories, compared, theirs) as { series: { name: string; type: string; data: (number | null)[]; lineStyle?: { type: string } }[] };
+    const line = option.series[1]!;
+    expect([line.type, line.lineStyle?.type, line.name]).toEqual(["line", "dashed", comparedLineName(theirs)]);
+    expect(line.data).toEqual(bars.categories.map((c) => Number(compared.series[0]!.values[compared.categories.indexOf(c)])));
+    const src = readFileSync("src/app/components/Views.tsx", "utf8");
+    expect(src).toContain('options={["A line over the bars", "Bars beside"]}');
+    expect(src).toContain("withComparedLine(labelled, d.categories, comparedBars, baseline)");
   });
 
   it("gives each charge its Group without moving any price or volume (covers CALC-GRP-001)", () => {

@@ -17,6 +17,7 @@ import { packFileName, packSlides, packTable, type PackTable } from "../../graph
 import { chartExcelFileName, chartSheet, chartWorkbookPlan, tableSheet, writeChartWorkbook } from "../../graphing/chartExcel.js";
 import { chartSources } from "./Chart.js";
 import { readGrid } from "./TableCopy.js";
+import { PACK_PICTURE, svgPicture } from "../svgPicture.js";
 import { buildPptx, type PackPicture } from "../../graphing/pptx.js";
 import { nativeChartOf, type NativeChart } from "../../graphing/pptxChart.js";
 import { withDrawnSeries } from "../../graphing/mixed.js";
@@ -256,7 +257,9 @@ export function KeyChartsPage(props: KeyChartsProps) {
         const host = root.querySelector<HTMLElement>(`[data-key-item="${CSS.escape(id)}"] [_echarts_instance_]`);
         return host ? echarts.getInstanceByDom(host) : undefined;
       };
-      const { slides, leftOut } = packSlides(charts, (id) => !!chartOf(id), (c) => (isSavedView(c) ? savedViewHeading(c) : c.title), (id) => tableOf(root, id));
+      // A drawing marked for the pack (GRA-PACK-010) is a picture slide like a chart.
+      const svgOf = (id: string) => root.querySelector<SVGSVGElement>(`[data-key-item="${CSS.escape(id)}"] ${PACK_PICTURE}`) ?? undefined;
+      const { slides, leftOut } = packSlides(charts, (id) => !!chartOf(id) || !!svgOf(id), (c) => (isSavedView(c) ? savedViewHeading(c) : c.title), (id) => tableOf(root, id));
       if (!slides.some((sl) => sl.kind !== "section")) throw new Error("Nothing on this page can be put in a pack yet.");
       const name = props.modelName ?? "aeroprice";
       const source = props.sourceNote ? `Source: ${props.sourceNote}` : "Source: aeroprice";
@@ -266,6 +269,11 @@ export function KeyChartsPage(props: KeyChartsProps) {
         for (const sl of slides) {
           const chart = sl.kind === "chart" ? chartOf(sl.id) : undefined;
           if (chart) pictures.set(sl.id, { png: dataUrlBytes(chart.getDataURL({ type: "png", pixelRatio: 2, backgroundColor: INK.white, excludeComponents: ["toolbox", "dataZoom"] })), width: chart.getWidth(), height: chart.getHeight() });
+          const svg = !chart && sl.kind === "chart" ? svgOf(sl.id) : undefined;
+          if (svg) {
+            const p = await svgPicture(svg);
+            pictures.set(sl.id, { png: dataUrlBytes(p.dataUrl), width: p.width, height: p.height });
+          }
         }
         // Real, editable charts where the drawn chart can be one (GRA-PACK-007); the picture stays for the rest.
         const natives = new Map<string, NativeChart>();
@@ -283,6 +291,8 @@ export function KeyChartsPage(props: KeyChartsProps) {
         for (const sl of slides) {
           const chart = sl.kind === "chart" ? chartOf(sl.id) : undefined;
           if (chart) pictures.set(sl.id, await jpegOf(chart.getDataURL({ type: "png", pixelRatio: 2, backgroundColor: INK.white, excludeComponents: ["toolbox", "dataZoom"] })));
+          const svg = !chart && sl.kind === "chart" ? svgOf(sl.id) : undefined;
+          if (svg) pictures.set(sl.id, await jpegOf((await svgPicture(svg)).dataUrl));
         }
         bytes = buildPdf(slides, pictures, { title: `${name}: Key charts`, source });
       }

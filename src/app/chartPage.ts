@@ -53,7 +53,7 @@ export interface TableItem extends ChartBase {
   kind: "table";
   node: string;
   /** A table drawn its own way: "airlinePeriods" is what each airline pays by pricing period (GRA-AIR-003); "airlineAgreements" the prices agreed below the published price (GRA-AGREE-001). */
-  view?: "airlinePeriods" | "airlineAgreements";
+  view?: "airlinePeriods" | "airlineAgreements" | "priceSolve";
 }
 
 export type PageChart = SpecChart | StepItem | TableItem;
@@ -140,7 +140,13 @@ export const PAGES: Partial<Record<TopicId, PageConfig>> = {
   // Opex (UI-PAGE-001): the four pricing-chain steps, then the opex inputs and the opex forecast by their dimensions.
   opex: { generate: [{ node: "input:opex" }, { node: "opex_forecast" }] },
   // Capex (UI-PAGE-005): its steps, then the capital plan by plan (drilling to project) and by asset class.
-  capex: { generate: [{ node: "input:capex" }] },
+  // Then capex commissioned by pool (GRA-READY-002), from the asset roll-forward's additions from the capital plan.
+  capex: {
+    generate: [{ node: "input:capex" }],
+    extra: [
+      { id: "capex:commissioned:pool", name: "Commissioned capex by pool", question: "How much capex is commissioned into each pool each year?", node: "asset_roll", measure: "Additions", series: "Pool", type: "stacked", filters: { Source: ["Capital plan"] } },
+    ],
+  },
     // Allocation is two tabs (UI-PAGE-006), hand-picked only: generated charts repeated the steps ("by Charge") or the
   // Compare panel ("by Version"). Opex allocation: its steps, then opex by end point.
   allocation: {
@@ -177,6 +183,8 @@ export const PAGES: Partial<Record<TopicId, PageConfig>> = {
   assets: {
     generate: [{ node: "input:assets" }],
     extra: [
+      // GRA-READY-001: the asset base as existing assets and the capital plan's additions, stacked.
+      { id: "roll:source", name: "Asset base, existing and new", question: "How much of the asset base is today's assets, and how much the capital plan?", node: "asset_roll", measure: "Closing", series: "Source", type: "stacked" },
       { id: "roll:Opening", name: "Opening value by class", question: "What is the asset base worth at the start of each year?", node: "asset_roll", measure: "Opening", series: "Class group", type: "stacked", drill: "Asset classes" },
       { id: "roll:Depreciation", name: "Depreciation by class", question: "How much is depreciated each year?", node: "asset_roll", measure: "Depreciation", series: "Class group", type: "stacked", drill: "Asset classes" },
       { id: "roll:Revaluation", name: "Revaluation by class", question: "How much is the asset base revalued each year?", node: "asset_roll", measure: "Revaluation", series: "Class group", type: "stacked", drill: "Asset classes" },
@@ -208,6 +216,7 @@ export const PAGES: Partial<Record<TopicId, PageConfig>> = {
     tables: [
       { id: "table:airlinePeriods", name: "Airlines by pricing period", question: "What does each airline pay in each pricing period, and how does it change?", node: "airline_charges", view: "airlinePeriods" },
       { id: "table:airlineAgreements", name: "Airline agreements", question: "Which airlines pay less than the published price, and what does it give up?", node: "airline_agreements", view: "airlineAgreements", optional: true },
+      { id: "table:priceSolve", name: "How the price is solved", question: "How does the revenue needed become each year's price?", node: "prices", view: "priceSolve" },
       { id: "table:horizon_checks", name: "Horizon checks", question: "Does anything in the forecast horizon need a look?", node: "horizon_checks" },
       { id: "table:confirmation", name: "Return confirmation", question: "Does each period's price give back exactly the return allowed?", node: "confirmation" },
     ],

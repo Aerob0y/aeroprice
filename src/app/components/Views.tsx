@@ -12,6 +12,7 @@ import { revenueSplitData } from "../../graphing/revenueSplit.js";
 import { ALL_CAPEX, capexPeriodTotals, PRICED_CAPEX, scopedCapex, type CapexPeriodTotals, type CapexScope } from "../../graphing/capexScope.js";
 import { categoryBars, categoryFirstYears, categoryPriceData, categoryStack, categoryStackChart, periodFirstYears } from "../../graphing/categoryPrices.js";
 import { LABEL_STYLE, labelSide, withValueLabels } from "../../graphing/labels.js";
+import { withComparedLine } from "../../graphing/mixed.js";
 import { washupPaymentData, washupPeriodData, washupPriceData, washupYearData } from "../../graphing/washupViews.js";
 import type * as echarts from "echarts";
 import DecimalBase from "decimal.js";
@@ -19,7 +20,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ChartData, ChartSpec } from "../../contracts/chart.js";
 import type { Table } from "../../contracts/table.js";
 import { aggregate, drillState, naturalSort, toCsv } from "../../graphing/aggregate.js";
-import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, yearEndMonthOf, type CapexTiming, capexMovedData, FALL, MOVED_THRESHOLD, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, assetClassSpec, assetClassTable, assetRollData, averagePriceSpec, buildingBlocksData, CASH_NET, cashFiguresCsv, cashFiguresData, revenueBilledSpec, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, capexProjectsData, capexTotalData, labelFits, largestProjectsData, MAJOR_PROJECT, distinctValues, movementsData, PAX_PER_MOVEMENT, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX_REAL, periodCallouts, periodMarks, periodStarts, versionFilter, pricedEndPoints, pricePathSpec, REQUIREMENT, type VersionPick, AERO_MEASURES, aeroShareData, chargeCostsSpec, PRICED_PART, assetWaterfallData, pricingPeriodYears } from "../../graphing/views.js";
+import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, yearEndMonthOf, type CapexTiming, capexMovedData, FALL, MOVED_THRESHOLD, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, pricedSharePoolYearSpec, assetClassSpec, assetClassTable, assetRollData, averagePriceSpec, buildingBlocksData, CASH_NET, cashFiguresCsv, cashFiguresData, revenueBilledSpec, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, capexProjectsData, capexTotalData, labelFits, largestProjectsData, MAJOR_PROJECT, distinctValues, movementsData, PAX_PER_MOVEMENT, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX_REAL, periodCallouts, periodMarks, periodStarts, versionFilter, pricedEndPoints, pricePathSpec, REQUIREMENT, type VersionPick, AERO_MEASURES, aeroShareData, chargeCostsSpec, PRICED_PART, assetWaterfallData, pricingPeriodYears } from "../../graphing/views.js";
 import { Chart, OTHER_COLOUR, SERIES_COLOURS } from "./Chart.js";
 import { JudgementReasons, ReasonNote } from "./Reasons.js";
 import { reasonKey } from "../reasons.js";
@@ -34,6 +35,11 @@ import { projectPriceData, projectRegister } from "../../graphing/projectRegiste
 import { ProjectTest } from "./ProjectTest.js";
 import { PricingBridgeView, type ViewOptions } from "./PricingBridge.js";
 import { YearByChargeView } from "./YearByCharge.js";
+import { CapitalPlanView } from "./CapitalPlan.js";
+import { TimelineView } from "./Timeline.js";
+import { AirportDrawingView, ModelRowsView, WaccBuildUpView } from "./MethodViews.js";
+import { ExplainerView } from "./Explainer.js";
+import type { TimelineStep } from "../../graphing/timeline.js";
 import { ChangeTableView } from "./ChangeTables.js";
 import { WhyMoved } from "./WhyMoved.js";
 import { capexTargets, noEdits, WHAT_IF, whatIfData, whatIfRuns } from "../../graphing/capexWhatIf.js";
@@ -364,8 +370,15 @@ function CategoryPrices({ results, pick, options, onOptions }: { results: Result
   const setShape = (v: "lines" | "bars" | "stack") => setOpts({ categoryShow: v });
   const setPeriod = (v: string) => setOpts({ categoryPeriod: v });
   const shownPeriod = starts.some((s) => s.period === period) ? period : (starts[0]?.period ?? "");
-  const bars = useMemo(() => (shape === "bars" ? categoryBars(results.prices, results.published_charges, versions, shownPeriod) : null), [shape, results.prices, results.published_charges, versions, shownPeriod]);
-  const barLabels = useMemo<Decorate>(() => (o, d) => withValueLabels(o, d, "all", dollars), []);
+  // GRA-CAT-006: with a compared pricing, it can be a dashed line over the chosen pricing's bars (the default).
+  const baseline = pick.baseline && pick.baseline !== pick.version && runs === "compared" ? pick.baseline : null;
+  const asLine = !!baseline && opts.categoryCompared !== "bars";
+  const bars = useMemo(() => (shape === "bars" ? categoryBars(results.prices, results.published_charges, asLine ? [pick.version] : versions, shownPeriod) : null), [shape, results.prices, results.published_charges, versions, shownPeriod, asLine, pick.version]);
+  const comparedBars = useMemo(() => (shape === "bars" && asLine && baseline ? categoryBars(results.prices, results.published_charges, [baseline], shownPeriod) : null), [shape, asLine, baseline, results.prices, results.published_charges, shownPeriod]);
+  const barLabels = useMemo<Decorate>(() => (o, d) => {
+    const labelled = withValueLabels(o, d, "all", dollars);
+    return comparedBars && baseline ? withComparedLine(labelled, d.categories, comparedBars, baseline) : labelled;
+  }, [comparedBars, baseline]);
   // GRA-CAT-005: the chosen version's price per category in that year as a stack of its charges or groups.
   const stackYear = starts.find((s) => s.period === shownPeriod)?.at ?? "";
   const stack = useMemo(() => (shape === "stack" && stackYear ? categoryStack(results.prices, results.published_charges, results.charge_groups, pick.version, stackYear) : null), [shape, stackYear, results.prices, results.published_charges, results.charge_groups, pick.version]);
@@ -376,6 +389,7 @@ function CategoryPrices({ results, pick, options, onOptions }: { results: Result
       <Pick label="Runs" value={runs === "all" ? "Every version" : "Chosen and compared-with"} options={["Chosen and compared-with", "Every version"]} onChange={(v) => setRuns(v === "Every version" ? "all" : "compared")} />
       <Pick label="Show" value={shape === "bars" ? "Bars" : shape === "stack" ? "Stack of charges" : "Lines by year"} options={["Lines by year", "Bars", "Stack of charges"]} onChange={(v) => setShape(v === "Bars" ? "bars" : v === "Stack of charges" ? "stack" : "lines")} />
       {shape !== "lines" && starts.length > 0 && <Pick label="Pricing period" value={shownPeriod} options={starts.map((s) => s.period)} onChange={setPeriod} />}
+      {shape === "bars" && baseline && <Pick label={baseline} value={asLine ? "A line over the bars" : "Bars beside"} options={["A line over the bars", "Bars beside"]} onChange={(v) => setOpts({ categoryCompared: v === "Bars beside" ? "bars" : "line" })} />}
     </>
   );
   if (!data) return <ViewCard title="Price per passenger by category" controls={controls} data={null} type="line" note="Needs a charge on a passenger basis." />;
@@ -398,7 +412,7 @@ function CategoryPrices({ results, pick, options, onOptions }: { results: Result
         </div>
       )}
       <p className="hint">
-        <Glossed text={shape === "stack" ? (stack?.grouped ? "Each category's price as the sum of its charges, stacked by the charges' Group, with the total on top." : "Each category's price as the sum of its charges, with the total on top. Give charges a Group in the charges file to stack by group.") : shape === "bars" ? "Each category's price in the first year of the pricing period, one bar per version, each labelled." : data.source === "published"
+        <Glossed text={shape === "stack" ? (stack?.grouped ? "Each category's price as the sum of its charges, stacked by the charges' Group, with the total on top." : "Each category's price as the sum of its charges, with the total on top. Give charges a Group in the charges file to stack by group.") : shape === "bars" ? (asLine ? `Each category's price in the first year of the pricing period, ${pick.version} as labelled bars and ${baseline} as the dashed line.` : "Each category's price in the first year of the pricing period, one bar per version, each labelled.") : data.source === "published"
           ? "Each published charge on a passenger basis: the charges it adds (for example airfield and terminal) summed, by year. Solid: the chosen version, labelled at the start of each pricing period; dashed: the other versions."
           : "Each passenger charge by year (no published charges add charges together). Solid: the chosen version, labelled at the start of each pricing period; dashed: the other versions."} />
       </p>
@@ -1462,6 +1476,29 @@ function PoolPricedShare({ results, pick }: AllocationProps) {
   );
 }
 
+/** GRA-POOLSHARE-001: for one year, the aeronautical (priced) share of each pool, one bar per pool. */
+function PoolShareYear({ results, pick, fy, years, setFy }: AllocationProps) {
+  const table = results.allocation;
+  const priced = useMemo(() => pricedEndPoints(results.prices), [results.prices]);
+  const spec = useMemo(() => pricedSharePoolYearSpec(pick.version, fy, priced), [pick.version, fy, priced]);
+  const { data, error } = useAggregate(table, spec);
+  return (
+    <ViewCard
+      title="Aeronautical share by pool"
+      controls={<YearPick years={years} value={fy} onChange={setFy} />}
+      data={data}
+      error={error}
+      type="bar"
+      unit={`% of each pool to end points a charge recovers · ${pick.version} · ${fy}`}
+      decorate={chain(asPercent, horizontal)}
+      fold={false}
+      x="Pool"
+      height={Math.max(300, 120 + 36 * (data?.categories.length ?? 0))}
+      note="A pool with no share to a priced end point that year has no bar."
+    />
+  );
+}
+
 /** C19: for one year, the opex and closing asset value that flow through each pool. */
 function PoolCarries({ results, pick, fy, years, setFy, only }: AllocationProps & { only?: typeof POOL_OPEX | typeof POOL_ASSETS | undefined }) {
   const opex = only === POOL_ASSETS ? undefined : results["allocated:opex"];
@@ -1826,12 +1863,12 @@ export function useVersionBar(
 export type VersionListModel = VersionList & { choose: (label: string) => void; compare: (label: string | null) => void };
 
 /** One allocation view with its own year (the three shared one year on the old Key charts page). */
-function AllocationStep({ results, pick, which, only }: { results: Results; pick: VersionPick; which: "split" | "share" | "carries"; only?: typeof POOL_OPEX | typeof POOL_ASSETS | undefined }) {
+function AllocationStep({ results, pick, which, only }: { results: Results; pick: VersionPick; which: "split" | "share" | "shareYear" | "carries"; only?: typeof POOL_OPEX | typeof POOL_ASSETS | undefined }) {
   const years = useMemo(() => (results.allocation ? distinctValues(results.allocation, "FY") : []), [results.allocation]);
   const [year, setYear] = useState("");
   const fy = years.includes(year) ? year : (years[0] ?? "");
   const props = { results, pick, fy, years, setFy: setYear };
-  return which === "split" ? <PoolSplit {...props} /> : which === "share" ? <PoolPricedShare {...props} /> : <PoolCarries {...props} only={only} />;
+  return which === "split" ? <PoolSplit {...props} /> : which === "share" ? <PoolPricedShare {...props} /> : which === "shareYear" ? <PoolShareYear {...props} /> : <PoolCarries {...props} only={only} />;
 }
 
 const LIGHT_WORD: Record<string, string> = { green: "Aligned", amber: "Explain", red: "Differs", grey: "Info" };
@@ -2012,7 +2049,7 @@ function PricingPeriods({ results, pick }: { results: Results; pick: VersionPick
 const WASHUP_NOTE = (_results: Readonly<Record<string, Table>>) =>
   "Each wash-up in the washups input file, this version against the version it is compared with (what was priced), carried to the start of the next period. Positive is a refund to airlines. Without a washups file there is nothing to draw.";
 
-export function StoryView({ name, results, pick, runMixes, versioned = [], onSaveWhatIf, onUseWacc, yearEndMonth, go, waccScenarios, nzRegulation = true, options, onOptions }: { name: ViewName; options?: ViewOptions | undefined; onOptions?: ((o: ViewOptions) => void) | undefined; results: Results; pick: VersionPick; runMixes?: RunMixes | undefined; versioned?: string[]; onSaveWhatIf?: SaveWhatIf | undefined; onUseWacc?: UseWacc | undefined; yearEndMonth?: number | undefined; go?: ((tab: string) => void) | undefined; waccScenarios?: readonly (readonly string[])[] | undefined; nzRegulation?: boolean | undefined }) {
+export function StoryView({ name, results, pick, runMixes, versioned = [], onSaveWhatIf, onUseWacc, yearEndMonth, go, waccScenarios, nzRegulation = true, options, onOptions, timeline, onTimeline }: { name: ViewName; options?: ViewOptions | undefined; onOptions?: ((o: ViewOptions) => void) | undefined; timeline?: readonly TimelineStep[] | undefined; onTimeline?: ((steps: TimelineStep[]) => void) | undefined; results: Results; pick: VersionPick; runMixes?: RunMixes | undefined; versioned?: string[]; onSaveWhatIf?: SaveWhatIf | undefined; onUseWacc?: UseWacc | undefined; yearEndMonth?: number | undefined; go?: ((tab: string) => void) | undefined; waccScenarios?: readonly (readonly string[])[] | undefined; nzRegulation?: boolean | undefined }) {
   const p = { results, pick };
   switch (name) {
     case "trafficChange": return <TrafficChange {...p} />;
@@ -2029,6 +2066,7 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     case "assetRoll": return <AssetRoll {...p} />;
     case "poolSplit": return <AllocationStep {...p} which="split" />;
     case "poolPricedShare": return <AllocationStep {...p} which="share" />;
+    case "poolShareYear": return <AllocationStep {...p} which="shareYear" />;
     case "poolCarries": return <AllocationStep {...p} which="carries" only={POOL_OPEX} />;
     case "poolCarriesAssets": return <AllocationStep {...p} which="carries" only={POOL_ASSETS} />;
     case "aeroShare": return <AeroShare {...p} only="Opex" />;
@@ -2074,6 +2112,12 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     case "disposalGain": { const d = disposalSaleData(results.asset_lives, pick.version); return <ViewCard title={`Disposals, sale proceeds and gain or loss, ${pick.version}`} type="bar" unit={d?.unit ?? undefined} data={d} note="Each year with a disposal: the value it left the asset base at, what it sold for, and the difference. A gain or loss is only counted on a sale to another party, not to a related party or another regulated supplier, and not where the disposals file gives no proceeds. Proceeds do not change prices: the asset base falls by the value disposed of." />; }
     case "assumptions": return <Assumptions {...p} go={go} />;
     case "projectRegister": return <ProjectRegisterView {...p} />;
+    case "airportDrawing": return <AirportDrawingView />;
+    case "modelRows": return <ModelRowsView {...p} />;
+    case "waccBuildUp": return <WaccBuildUpView {...p} />;
+    case "explainer": return <ExplainerView {...p} options={options} onOptions={onOptions} />;
+    case "timeline": return <TimelineView steps={timeline ?? []} onSteps={onTimeline} />;
+    case "capitalPlan": return <CapitalPlanView {...p} options={options} onOptions={onOptions} />;
     case "projectPrice": return <ProjectPrice {...p} />;
     case "projectTest": return <ProjectTest {...p} runMixes={runMixes} />;
     case "changeCapex": return <ChangeTableView {...p} kind="capex" options={options} onOptions={onOptions} />;

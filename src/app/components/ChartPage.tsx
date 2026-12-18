@@ -27,6 +27,7 @@ import { ChartNotes, LabelsPick, PeriodsPick, SeriesTicks, viewDecorate } from "
 import { ChartTableView, TableChoices } from "./ChartTable.js";
 import { periodFirstYears } from "../../graphing/categoryPrices.js";
 import { airlinePeriods, type AirlinePeriodLine } from "../../graphing/airlines.js";
+import { PriceSolveTable } from "./PriceSolve.js";
 import { agreementPeriods } from "../../graphing/agreements.js";
 import DecimalBase from "decimal.js";
 import { defaultSpec, fmtIn } from "./Explorer.js";
@@ -625,7 +626,7 @@ export function ChartPage(props: {
         {missing && <div className="issue warning">{missing}</div>}
         {!item && <p className="hint">No charts for this tab yet.</p>}
         {step && <StepChartView key={`${step.id}|${step.ownCompare || !rightOpen ? "" : ctx.pick.baseline}`} chart={step.chart} ctx={{ ...(step.ownCompare ? ctx : pickTo(ctx.pick.version)), viewOptions: viewOpts, onViewOptions: setViewOpts }} title={step.name} />}
-        {tableItem && (tableItem.view === "airlinePeriods" ? <AirlinePeriodsTable table={ctx.results[tableItem.node]} version={ctx.pick.version} /> : tableItem.view === "airlineAgreements" ? <AgreementsTable table={ctx.results[tableItem.node]} airlines={ctx.results.airline_charges} version={ctx.pick.version} /> : <ResultTable table={ctx.results[tableItem.node]} version={ctx.pick.version} />)}
+        {tableItem && (tableItem.view === "priceSolve" ? <PriceSolveTable table={ctx.results[tableItem.node]} version={ctx.pick.version} /> : tableItem.view === "airlinePeriods" ? <AirlinePeriodsTable table={ctx.results[tableItem.node]} version={ctx.pick.version} /> : tableItem.view === "airlineAgreements" ? <AgreementsTable table={ctx.results[tableItem.node]} airlines={ctx.results.airline_charges} version={ctx.pick.version} /> : <ResultTable table={ctx.results[tableItem.node]} version={ctx.pick.version} />)}
         {chart && !table && <p className="hint">{isOnDemand(chart.node) ? "Building this table…" : "No results for this chart yet."}</p>}
         {built.error && <div className="issue error">{built.error}</div>}
         {spec?.drill && drill && (
@@ -687,7 +688,8 @@ export function ChartPage(props: {
           {gap && <p className="hint">{gap}</p>}
           {tableItem && !gap && ctx.pick.baseline && tableItem.view === "airlinePeriods" && <AirlinePeriodsTable table={ctx.results[tableItem.node]} version={mode === "difference" ? ctx.pick.version : ctx.pick.baseline} baseline={mode === "difference" ? ctx.pick.baseline : null} />}
           {tableItem && !gap && ctx.pick.baseline && tableItem.view === "airlineAgreements" && <AgreementsTable table={ctx.results[tableItem.node]} airlines={ctx.results.airline_charges} version={ctx.pick.baseline} />}
-          {tableItem && !gap && ctx.pick.baseline && tableItem.view !== "airlinePeriods" && tableItem.view !== "airlineAgreements" && <ResultTable table={ctx.results[tableItem.node]} version={ctx.pick.baseline} />}
+          {tableItem && !gap && ctx.pick.baseline && tableItem.view === "priceSolve" && <PriceSolveTable table={ctx.results[tableItem.node]} version={ctx.pick.baseline} />}
+          {tableItem && !gap && ctx.pick.baseline && tableItem.view !== "airlinePeriods" && tableItem.view !== "airlineAgreements" && tableItem.view !== "priceSolve" && <ResultTable table={ctx.results[tableItem.node]} version={ctx.pick.baseline} />}
           {step && !gap && ctx.pick.baseline && <StepChartView key={`${step.id}|other|${ctx.pick.baseline}`} chart={step.chart} ctx={pickTo(ctx.pick.baseline)} title={`${step.name}: ${named(ctx.pick.baseline)}`} />}
           {builtOther.error && <div className="issue error">{builtOther.error}</div>}
           {shownOther && other && (

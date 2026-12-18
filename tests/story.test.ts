@@ -40,7 +40,7 @@ describe("six screens on the top bar", () => {
     const shown = (id: ScreenId) => SCREENS.find((g) => g.id === id)!.items.map((i) => (i.kind === "topic" ? topic(i.id).name : i.kind === "page" ? i.label : "downloads"));
     expect(shown("inputs")).toEqual(["Traffic", "Opex", "Capex", "Projects", "Asset base", "Opex allocation", "Capex allocation", "Input data", "Escalators", "Revaluation", "Depreciation", "Disposals", "Useful lives", "Remaining lives"]);
     expect(shown("options")).toEqual(["Pricings and versions", "Edit pricing periods", "Settings", "WACC", "Pricing periods"]);
-    expect(shown("results")).toEqual(["Revenue", "Prices", "What changed", "Any years", "Money carried", "Other airports", "How it works", "Wash-ups"]);
+    expect(shown("results")).toEqual(["Revenue", "Prices", "What changed", "Any years", "Money carried", "Other airports", "How it works", "Worked example", "Wash-ups", "Against another model"]);
     expect(shown("pack")).toEqual(["Key charts", "downloads"]);
     expect(packDownloads().map((d) => d.label)).toEqual(["Export results to Excel…", "Share with an airline…", "Published prices file…", "Reviewer file (read-only)…"]);
     // Every story tab sits in exactly one screen, and every page the bar reached before still is.
@@ -71,7 +71,7 @@ describe("six screens on the top bar", () => {
     for (const id of ["inputs", "results"] as const) {
       const items = SCREENS.find((g) => g.id === id)!.items;
       const first = items.findIndex((i) => i.kind === "topic" && i.diagnostics);
-      expect(items.slice(first).every((i) => i.kind === "topic" && i.diagnostics)).toBe(true);
+      expect(items.slice(first).every((i) => (i.kind === "topic" || i.kind === "page") && i.diagnostics)).toBe(true);
     }
     expect(readFileSync("src/app/App.tsx", "utf8")).toContain('heading: "Diagnostics"');
     expect(readFileSync("src/app/components/Menu.tsx", "utf8")).toContain('className="menu-heading"');
@@ -96,8 +96,8 @@ describe("removed tabs", () => {
 describe("Index tabs", () => {
   it("open WACC, Pricing periods and Escalators on their own charts and Explore lists (covers UI-INDEX-001)", () => {
     const shape = (id: TopicId) => [topic(id).name, topic(id).steps.map((s) => s.short), topic(id).datasets];
-    expect(shape("wacc")).toEqual(["WACC", ["WACC scenarios", "WACC by year"], ["input:parameters"]]);
-    expect(shape("pricingPeriods")).toEqual(["Pricing periods", ["Pricing periods", "Revenue by period"], ["periods"]]);
+    expect(shape("wacc")).toEqual(["WACC", ["WACC scenarios", "WACC by year", "WACC build-up"], ["input:parameters"]]);
+    expect(shape("pricingPeriods")).toEqual(["Pricing periods", ["Pricing periods", "Revenue by period", "Consultation timeline"], ["periods"]]);
     expect(shape("escalators")).toEqual(["Escalators", ["Escalator rates", "Escalator indices"], ["escalator_rates"]]);
     for (const id of ["wacc", "pricingPeriods", "escalators"] as const) expect(hasPage(id)).toBe(true);
   });
@@ -105,7 +105,7 @@ describe("Index tabs", () => {
 
 describe("Projects tab", () => {
   it("sits after Capex with the register, the largest price effects and project_impacts charts (covers UI-PROJ-001)", () => {
-    expect([topic("projects").name, topic("projects").steps.map((s) => s.short), topic("projects").datasets]).toEqual(["Projects", ["Project register", "Largest price effects"], ["input:projects", "project_impacts"]]);
+    expect([topic("projects").name, topic("projects").steps.map((s) => s.short), topic("projects").datasets]).toEqual(["Projects", ["Project register", "Largest price effects", "Capital plan"], ["input:projects", "project_impacts"]]);
     expect(groupOf("projects").name).toBe("Inputs");
     expect(hasPage("projects")).toBe(true);
     const extra = PAGES.projects!.extra!;

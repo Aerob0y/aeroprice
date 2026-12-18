@@ -4,6 +4,10 @@
  */
 import { withPackTemplate } from "./packTemplate.js";
 import { WACC_SCENARIOS } from "./waccScenarios.js";
+import { ReferenceChecksPage } from "./components/ReferenceChecks.js";
+import { ExplainerView } from "./components/Explainer.js";
+import { REFERENCE_RESULTS } from "../graphing/referenceChecks.js";
+import type { TimelineStep } from "../graphing/timeline.js";
 import { ChartExportContext, chartStyleOf } from "./chartStyle.js";
 import { withDerivedInputs } from "./derived.js";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -38,7 +42,7 @@ import { OverviewPage } from "./components/Overview.js";
 import { Menu, type MenuChoice } from "./components/Menu.js";
 import { versionedDatasets } from "../graphing/bridge.js";
 import { BUNDLED_AIRPORTS, bundledAppState, bundledResults, southlakeAppState, southlakeCsvUrls, templateXlsxUrl } from "./southlake.js";
-import { exploreDatasets, parseStoryTab, SCREENS, WHATIF_CAPEX_TOOLS, storyTab, topic, topicOf, TOPICS, upgradeTab, type StoryStep, type TopicId } from "./story.js";
+import { exploreDatasets, parseStoryTab, savedViewOf, SCREENS, WHATIF_CAPEX_TOOLS, storyTab, topic, topicOf, TOPICS, upgradeTab, type StoryStep, type TopicId } from "./story.js";
 import { nzRegulationOn, NZ_REGULATION, readFolds, writeFolds, type SettingsFold } from "./settingsGroups.js";
 import { dataMenuItems, packDownloads, pageAllowed, showsDataMenu, LANDING_EXAMPLES, ABOUT_STEPS, ABOUT_PRINCIPLES, landingOffer, openingTab, opensOnLanding, statusLine, type FileAction } from "./fileMenu.js";
 import type { BundledAirport } from "./southlake.js";
@@ -71,7 +75,7 @@ import { browserStore, canReload, pickWithHandles, recentLabel, recentRecord, re
 
 export const ENGINE_VERSION = "0.3.0";
 
-type Tab = "start" | "about" | "data" | "versions" | "periods" | "overview" | "flow" | `st:${string}` | `ds:${string}` | "keycharts" | "whatif" | "airports" | "window" | "carried" | "settings" | "audit";
+type Tab = "start" | "about" | "data" | "versions" | "periods" | "overview" | "flow" | `st:${string}` | `ds:${string}` | "keycharts" | "whatif" | "airports" | "window" | "carried" | "reference" | "explainer" | "settings" | "audit";
 
 export function App() {
   // The page address holds the tab and the chart shown on it (GRA-OPT-003), so a link or a reload opens it as it was.
@@ -361,6 +365,8 @@ export function App() {
     reads,
     // Reference WACC scenarios from the optional wacc_scenarios input file (UI-WACC-004).
     waccScenarios: state.sources[WACC_SCENARIOS]?.raw,
+    timeline: state.timeline ?? [],
+    ...(readOnly ? {} : { onTimeline: (steps: TimelineStep[]) => { apply({ kind: "setTimeline", steps }); setNotice(steps.length ? "Saved the consultation timeline." : "Cleared the consultation timeline."); } }),
   };
   const stepRow = (id: TopicId, mode: "guided" | "explore") => {
     const t = TOPICS.find((x) => x.id === id)!;
@@ -412,7 +418,7 @@ export function App() {
                 // Presentation mode (UI-PRES-001) hides Input data and Settings with the Data menu, and Other airports.
                 if (!pageAllowed(item.page, !!readOnly) || (!show.dataMenu && (item.page === "data" || item.page === "settings")) || (presenting && item.page === "airports")) return [];
                 const label = item.page === "keycharts" ? `${item.label} (${state.charts.filter((c) => !isSection(c)).length})` : item.label;
-                return [{ key: item.page, label, on: tab === item.page, pick: () => open(item.page as Tab) }];
+                return [{ key: item.page, label, on: tab === item.page, pick: () => open(item.page as Tab), ...(item.diagnostics ? { group: "diagnostics", heading: "Diagnostics" } : {}) }];
               }
               if (!show.dataMenu) return [];
               return packDownloads(!!readOnly).map((d) => ({ key: d.label, label: d.label, group: "downloads", disabled: d.disabled ?? false, pick: () => fileAction(d.action) }));
@@ -467,9 +473,11 @@ export function App() {
             drawView={(v, controls) => <SavedViewPanel view={v} ctx={ctx} known={model.datasets.versions?.rows.map((r) => String(r.Version))} go={(t) => open(t as Tab)} controls={controls} />}
           />
         )}
-        {tab === "airports" && <ReferenceAirportsPage results={results} pick={pick} bar={bar} />}
+        {tab === "airports" && <ReferenceAirportsPage results={results} pick={pick} bar={bar} benchmarks={raw.datasets.benchmarks} />}
         {tab === "window" && <WindowReportPage results={results} pick={pick} bar={bar} yearEndMonth={yearEndMonth ?? 6} />}
         {tab === "carried" && <MoneyCarriedPage results={results} pick={pick} bar={bar} />}
+        {tab === "explainer" && <div className="carried-page"><section className="panel">{bar}</section><ExplainerView results={results} pick={pick} {...(readOnly ? {} : { onKeep: (o: Record<string, string | number | boolean>, title: string) => ctx.onSaveView?.({ ...savedViewOf("revenue", topic("revenue").steps.findIndex((s) => s.chart.kind === "view" && s.chart.name === "explainer") + 1, pick), id: `view:revenue:explainer:${Date.now()}`, title, options: o }) })} /></div>}
+        {tab === "reference" && <ReferenceChecksPage results={results} pick={pick} bar={bar} reference={raw.datasets[REFERENCE_RESULTS]} />}
         {tab === "whatif" && <WhatIf model={model} raw={raw} pick={pick} bar={bar} results={results} runMixes={runMixes} draft={sandbox} setDraft={setSandbox}
           kept={state.kept}
           onKeep={readOnly || presenting ? undefined : (q) => {
@@ -1109,6 +1117,7 @@ function describe(e: Edit): string {
     case "setReason": return e.text.trim() ? `Gave a reason for ${e.key}` : `Took away the reason for ${e.key}`;
     case "setIsolate": return e.isolate ? "Changed what Revenue and Prices isolate" : "Cleared Isolate";
     case "setBranding": return e.branding ? "Changed the presentation look" : "Went back to the house style";
+    case "setTimeline": return e.steps.length ? `Set the consultation timeline (${e.steps.length} step${e.steps.length === 1 ? "" : "s"})` : "Cleared the consultation timeline";
     case "askQuestion": return `Asked a question on ${e.question.chartTitle}`;
     case "answerQuestion": return e.answer.trim() ? "Answered a question" : "Cleared an answer";
     case "removeQuestion": return "Removed a question";

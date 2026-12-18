@@ -99,10 +99,10 @@ const DRAWN: Record<PartId, ReactNode> = {
   </>,
 };
 
-export function AirportMap(props: { lit: readonly PartId[]; pools: boolean; onPick: (part: PartId) => void }) {
+export function AirportMap(props: { lit: readonly PartId[]; pools: boolean; onPick: (part: PartId) => void; packPicture?: boolean }) {
   const cls = ["airport-map", props.pools ? "pools" : props.lit.length ? "lit" : ""].filter(Boolean).join(" ");
   return (
-    <svg className={cls} viewBox="0 0 600 420" role="group" aria-label="Airport">
+    <svg className={cls} viewBox="0 0 600 420" role="group" aria-label="Airport" {...(props.packPicture ? { "data-pack-picture": "airport", width: 600, height: 420 } : {})}>
       <rect width="600" height="420" className="map-grass" />
       <path d="M0 300 Q300 270 600 310 L600 420 L0 420Z" className="map-grass-2" />
       <path d="M20 306 H580" className="map-road" />

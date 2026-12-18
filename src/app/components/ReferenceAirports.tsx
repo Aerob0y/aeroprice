@@ -11,12 +11,15 @@ import {
 import { naturalSort } from "../../graphing/aggregate.js";
 import type { VersionPick } from "../../graphing/views.js";
 import referenceCsv from "../../../docs/reference/comcom/reference-airports.csv?raw";
+import acccCsv from "../../../docs/reference/accc/accc-airports.csv?raw";
+import { allBenchmarks, auBenchmarks, BENCHMARK_MEASURES, benchmarkMeasures, benchmarkSources, benchmarkYear, benchmarkYears, modelBenchmark, nzBenchmarks, readBenchmarks } from "../../graphing/benchmarks.js";
 import { ViewCard } from "./Views.js";
 
 const REFERENCE = parseReference(referenceCsv);
 const AIRPORTS = Object.keys(REFERENCE_AIRPORTS);
+const SHIPPED = [...nzBenchmarks(REFERENCE), ...auBenchmarks(acccCsv)];
 
-export function ReferenceAirportsPage({ results, pick, bar }: { results: Readonly<Record<string, Table>>; pick: VersionPick; bar: ReactNode }) {
+export function ReferenceAirportsPage({ results, pick, bar, benchmarks }: { results: Readonly<Record<string, Table>>; pick: VersionPick; bar: ReactNode; benchmarks?: Table | undefined }) {
   const [measureId, setMeasureId] = useState(REFERENCE_MEASURES[0]!.id);
   const [shown, setShown] = useState<string[]>(AIRPORTS);
   const [withModel, setWithModel] = useState(true);
@@ -49,7 +52,7 @@ export function ReferenceAirportsPage({ results, pick, bar }: { results: Readonl
         <h2>Other airports</h2>
         <p className="hint">
           Public figures for Auckland, Wellington and Christchurch from the Commerce Commission's information disclosure database (actuals to FY2025), beside {pick.version || "the chosen version"}.
-          They are for comparison only: they never change this model's numbers and are not saved with it. Dollars are as disclosed in each year, not adjusted for inflation; Wellington's year ends 31 March, the others' 30 June. Auckland's FY2011 and FY2012 disclosures count international passengers only, so its figures per passenger for those years run high.
+          They are for comparison only: they never change this model's numbers and are not saved with it. Dollars are as disclosed in each year, not adjusted for inflation; Wellington's year ends 31 March, the others' 30 June. Auckland's FY2011 and FY2012 disclosures count international passengers only, so its figures per passenger for those years run high. At the foot, Across airports adds Brisbane, Melbourne, Perth and Sydney from the ACCC's airport monitoring report, and any benchmarks file you load.
         </p>
         {controls}
       </section>
@@ -76,6 +79,49 @@ export function ReferenceAirportsPage({ results, pick, bar }: { results: Readonl
         )}
         note={m.per === "landing" ? "Split by market: international, and domestic jets and turboprops together." : `The other airports split by ${m.id === "opexType" ? "cost type" : "activity"}; this model by its priced end points, which need not match them.`}
       />
+      <AcrossAirports results={results} version={pick.version} loaded={benchmarks} />
     </div>
+  );
+}
+
+/** One year across airports (UI-REF-003, GRA-BENCH-001 to 004): the shipped New Zealand and Australian figures and any loaded benchmarks file. */
+function AcrossAirports(props: { results: Readonly<Record<string, Table>>; version: string; loaded: Table | undefined }) {
+  const { rows, error } = useMemo(() => {
+    try {
+      return { rows: allBenchmarks(SHIPPED, readBenchmarks(props.loaded)), error: null };
+    } catch (e) {
+      return { rows: SHIPPED, error: e instanceof Error ? e.message : String(e) };
+    }
+  }, [props.loaded]);
+  const measures = benchmarkMeasures(rows);
+  const [measure, setMeasure] = useState(measures[0] ?? "");
+  const m = measures.includes(measure) ? measure : (measures[0] ?? "");
+  const years = benchmarkYears(rows, m);
+  const [year, setYear] = useState<string | null>(null);
+  const fy = year && years.includes(year) ? year : (years[years.length - 1] ?? "");
+  const model = useMemo(() => modelBenchmark(props.results, props.version, m), [props.results, props.version, m]);
+  const modelYears = model ? [...model.keys()].sort(naturalSort) : [];
+  const [own, setOwn] = useState<string | null>(null);
+  const modelFy = own && modelYears.includes(own) ? own : (modelYears[0] ?? null);
+  const data = useMemo(() => benchmarkYear(rows, m, fy, model, modelFy), [rows, m, fy, model, modelFy]);
+  const about = BENCHMARK_MEASURES.find((x) => x.name === m)?.note ?? "From the loaded benchmarks file.";
+  return (
+    <ViewCard
+      title={`${m}, ${fy}, across airports`}
+      data={data}
+      type="stacked"
+      x="Airport"
+      unit={data.unit ?? ""}
+      fold={false}
+      error={error}
+      controls={(
+        <div className="row">
+          <label>Measure <select value={m} onChange={(e) => setMeasure(e.target.value)}>{measures.map((x) => <option key={x}>{x}</option>)}</select></label>
+          <label>Year <select value={fy} onChange={(e) => setYear(e.target.value)}>{years.map((y) => <option key={y}>{y}</option>)}</select></label>
+          {model && modelYears.length > 0 && <label>{MODEL_SERIES}'s year <select value={modelFy ?? ""} onChange={(e) => setOwn(e.target.value)}>{modelYears.map((y) => <option key={y}>{y}</option>)}</select></label>}
+        </div>
+      )}
+      note={`${about} Each airport in its own currency (NZ$ or A$), not converted. ${model ? `${MODEL_SERIES} is drawn in its own colour.` : `This model has no matching figure for this measure.`} Sources: ${benchmarkSources(rows, m, fy).join("; ")}. Load a benchmarks file (Airport, Year, Measure, Part, Value) to add other airports.`}
+    />
   );
 }

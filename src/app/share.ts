@@ -3,6 +3,7 @@
  * preview. The preview is drawn from the share file's own content, by the same function the receiver's viewer uses,
  * so what the airport previews is exactly what the receiver sees. Pure, so it can be tested without a browser.
  */
+import { REFERENCE_RESULTS } from "../graphing/referenceChecks.js";
 import { isSection, type ChartSpec } from "../contracts/chart.js";
 import type { Cell, Table } from "../contracts/table.js";
 import type { Audience, SharePayload } from "../storage/share.js";
@@ -126,6 +127,8 @@ export function reviewerModel(state: AppState, versionsTable: Table | undefined,
   const keep = new Set(used.flatMap((v) => (table ? versionChain(table, v) : [v])));
   const sources: AppState["sources"] = {};
   for (const [dataset, src] of Object.entries(state.sources)) {
+    // Another model's figures are only for the check on this computer (STO-REFCHK-001).
+    if (dataset === REFERENCE_RESULTS) continue;
     if (dataset === PRICINGS && pricings) {
       const header = (src.raw[0] ?? []).map((h) => h.trim());
       const [at, cw] = [header.indexOf("Pricing"), header.indexOf("Compare with")];

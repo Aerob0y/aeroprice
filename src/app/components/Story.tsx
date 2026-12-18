@@ -2,6 +2,7 @@
  * Story pages (UI-STORY-001 to 004): a story tab's numbered steps over one chart, with Back and Next, and the Overview
  * page that draws one step from each stage of the chain.
  */
+import type { TimelineStep } from "../../graphing/timeline.js";
 import { Glossed } from "./Glossary.js";
 import { useMemo, useState, type ReactNode } from "react";
 import type { ChartSpec, SavedView } from "../../contracts/chart.js";
@@ -52,6 +53,9 @@ export interface StoryContext {
   actualYears?: Readonly<Record<string, readonly string[]>> | undefined;
   /** A ready-made view's own choices (SavedView options, e.g. the bridge's step order), and how to change them. */
   viewOptions?: SavedView["options"] | undefined;
+  /** The consultation timeline's steps (STO-TIME-001), and how to save them (none when the model is read-only). */
+  timeline?: readonly TimelineStep[] | undefined;
+  onTimeline?: ((steps: TimelineStep[]) => void) | undefined;
   onViewOptions?: ((o: NonNullable<SavedView["options"]>) => void) | undefined;
 }
 
@@ -89,7 +93,7 @@ export function StepChartView({ chart, ctx, title }: { chart: StepChart; ctx: St
 
 function StepChartInner({ chart, ctx, title }: { chart: StepChart; ctx: StoryContext; title: string }) {
   if (chart.kind === "preset") return <PresetChart key={chart.preset} preset={chart.preset} ctx={ctx} title={title} />;
-  return <StoryView key={chart.name} name={chart.name} results={ctx.results} pick={ctx.pick} runMixes={ctx.runMixes} versioned={ctx.versioned} onSaveWhatIf={ctx.onSaveWhatIf} onUseWacc={ctx.onUseWacc} yearEndMonth={ctx.yearEndMonth} go={ctx.go} waccScenarios={ctx.waccScenarios} nzRegulation={ctx.nzRegulation} options={ctx.viewOptions} onOptions={ctx.onViewOptions} />;
+  return <StoryView key={chart.name} name={chart.name} results={ctx.results} pick={ctx.pick} runMixes={ctx.runMixes} versioned={ctx.versioned} onSaveWhatIf={ctx.onSaveWhatIf} onUseWacc={ctx.onUseWacc} yearEndMonth={ctx.yearEndMonth} go={ctx.go} waccScenarios={ctx.waccScenarios} nzRegulation={ctx.nzRegulation} options={ctx.viewOptions} onOptions={ctx.onViewOptions} timeline={ctx.timeline} onTimeline={ctx.onTimeline} />;
 }
 
 /** The one-line answer under a step's question (UI-STORY-012), when the results give one. */
