@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Table } from "../src/contracts/table.js";
-import { assetLivesData, disposalSaleData, escalatorIndexData, escalatorRateData, periodRevenueData, waccByYearData } from "../src/graphing/indexViews.js";
+import { assetLivesData, bondMarksDecorate, bondYieldData, monthFY, disposalSaleData, escalatorIndexData, escalatorRateData, periodRevenueData, waccByYearData } from "../src/graphing/indexViews.js";
 
 const t = (name: string, rows: Table["rows"]): Table => ({ name, columns: [{ name: "Revenue requirement", role: "fact", type: "decimal", unit: "NZD000" }], rows });
 const average = t("average_price", [
@@ -145,5 +145,31 @@ describe("Escalator settings (covers UI-ESC-001)", () => {
   it("offers each escalator setting as a text box on the Settings page, saying what blank means", () => {
     const app = readFileSync(new URL("../src/app/App.tsx", import.meta.url), "utf8");
     for (const key of ["opexEscalator", "extendTraffic", "extendOtherRevenue", "revaluationEscalator"]) expect(app).toMatch(new RegExp(`text\\("${key}", "[^"]*\\(blank: `));
+  });
+});
+
+describe("bond yield chart", () => {
+  const terms = [
+    { term: 5, months: ["2026-03", "2026-04", "2026-05", "2026-06", "2026-07"].map((month, i) => ({ month, rate: String(0.04 + i / 1000) })) },
+    { term: 10, months: ["2026-03", "2026-04", "2026-05", "2026-06", "2026-07"].map((month, i) => ({ month, rate: String(0.045 + i / 1000) })) },
+  ];
+  it("draws two terms, a moving average, the WACC and the version's WACC by year (covers GRA-BOND-001)", () => {
+    const d = bondYieldData({ terms, wacc: terms[0]!.months.map((m) => ({ month: m.month, postTax: "0.07" })), scenario: "This model", movingMonths: 3, modelWacc: { version: "Base", byYear: { FY2026: "0.068", FY2027: "0.071" } }, yearEndMonth: 6 })!;
+    expect(d.categories).toEqual(["2026-03", "2026-04", "2026-05", "2026-06", "2026-07"]);
+    expect(d.series.map((s) => s.name)).toEqual(["5-year risk-free rate", "10-year risk-free rate", "5-year, 3-month moving average", "Post-tax WACC, This model", "Base's WACC"]);
+    expect(d.series[2]!.values).toEqual([null, null, "0.041", "0.042", "0.043"]);
+    expect(d.series[4]!.values).toEqual(["0.068", "0.068", "0.068", "0.068", "0.071"]);
+    expect(monthFY("2026-07", 6)).toBe("FY2027");
+    const plain = bondYieldData({ terms: terms.slice(0, 1), wacc: [], scenario: "x", movingMonths: 0, modelWacc: null, yearEndMonth: 6 })!;
+    expect(plain.series.map((s) => s.name)).toEqual(["5-year risk-free rate"]);
+    expect(bondYieldData({ terms: [], wacc: [], scenario: "x", movingMonths: 0, modelWacc: null, yearEndMonth: 6 })).toBeNull();
+  });
+
+  it("shades the averaging window and marks the WACC date (covers GRA-BOND-002)", () => {
+    const o = bondMarksDecorate({ from: "2026-04-01", to: "2026-06-30", waccDate: "2026-07-01" })({ series: [{ name: "a" }, { name: "b" }] }) as { series: { markArea?: { data: unknown }; markLine?: { data: unknown; label: { formatter: string } } }[] };
+    expect(o.series[0]!.markArea!.data).toEqual([[{ xAxis: "2026-04" }, { xAxis: "2026-06" }]]);
+    expect(o.series[0]!.markLine!.data).toEqual([{ xAxis: "2026-06" }]);
+    expect(o.series[0]!.markLine!.label.formatter).toBe("WACC date 2026-07-01");
+    expect(o.series[1]!.markArea).toBeUndefined();
   });
 });

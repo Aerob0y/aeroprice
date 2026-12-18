@@ -110,3 +110,81 @@ export function disposalSaleData(table: Table | undefined, version: string): Cha
   const unit = table!.columns.find((c) => c.name === "Disposals")?.unit ?? null;
   return { categories: years, series, seriesColumn: null, unit };
 }
+
+/** One term's monthly average risk-free rate (annualised, as a decimal), from the bond yields file. */
+export interface TermMonths {
+  term: number;
+  months: { month: string; rate: string }[];
+}
+
+export interface BondChartInput {
+  /** The terms to draw; the first is the calculator's term, which the moving average and the WACC follow. */
+  terms: readonly TermMonths[];
+  /** The WACC each month's risk-free rate gives with the charted scenario's other inputs, and its name. */
+  wacc: readonly { month: string; postTax: string | null }[];
+  scenario: string;
+  /** Months in the moving average of the first term; 0 for none. */
+  movingMonths: number;
+  /** The version's WACC by financial year ("FY2028" to rate), drawn as a step along the months; null to leave out. */
+  modelWacc: { version: string; byYear: Readonly<Record<string, string>> } | null;
+  yearEndMonth: number;
+}
+
+/** The financial year ("FY2028") of a month ("2027-09") for a year ending in `yearEndMonth`. */
+export const monthFY = (month: string, yearEndMonth: number) => `FY${Number(month.slice(0, 4)) + (Number(month.slice(5, 7)) > yearEndMonth ? 1 : 0)}`;
+
+/**
+ * GRA-BOND-001: the WACC page's rate chart: by month, each term's average risk-free rate, the first term's moving
+ * average over `movingMonths` months (blank until that many months are in), the WACC it gives, and the version's
+ * WACC by year as a step; null with no months.
+ */
+export function bondYieldData(o: BondChartInput): ChartData | null {
+  const months = [...new Set([...o.terms.flatMap((t) => t.months.map((m) => m.month)), ...o.wacc.map((w) => w.month)])].sort();
+  if (!months.length) return null;
+  const series: ChartData["series"] = o.terms.map((t) => {
+    const at = new Map(t.months.map((m) => [m.month, m.rate]));
+    return { name: `${t.term}-year risk-free rate`, values: months.map((m) => at.get(m) ?? null) };
+  });
+  const first = o.terms[0];
+  if (first && o.movingMonths > 1) {
+    const at = new Map(first.months.map((m) => [m.month, m.rate]));
+    series.push({
+      name: `${first.term}-year, ${o.movingMonths}-month moving average`,
+      values: months.map((_, i) => {
+        if (i + 1 < o.movingMonths) return null;
+        const window = months.slice(i + 1 - o.movingMonths, i + 1).map((m) => at.get(m));
+        if (window.some((v) => v === undefined)) return null;
+        return window.reduce((s, v) => s.plus(v!), new Decimal(0)).dividedBy(o.movingMonths).toDecimalPlaces(8).toString();
+      }),
+    });
+  }
+  const wacc = new Map(o.wacc.map((w) => [w.month, w.postTax]));
+  if (o.wacc.some((w) => w.postTax !== null)) series.push({ name: `Post-tax WACC, ${o.scenario}`, values: months.map((m) => wacc.get(m) ?? null) });
+  if (o.modelWacc) {
+    const by = o.modelWacc.byYear;
+    const values = months.map((m) => by[monthFY(m, o.yearEndMonth)] ?? null);
+    if (values.some((v) => v !== null)) series.push({ name: `${o.modelWacc.version}'s WACC`, values });
+  }
+  return { categories: months, series, seriesColumn: "Rate", unit: "rate" };
+}
+
+type Option = Record<string, unknown>;
+
+/**
+ * GRA-BOND-002: the averaging window shaded and the WACC date marked on the rate chart: from the month of the first
+ * day averaged to the month of the last (the WACC date's month when it is in the data), labelled with the dates.
+ */
+export function bondMarksDecorate(window: { from: string; to: string; waccDate: string }) {
+  return (option: Option): Option => {
+    const series = ((option.series as Option[] | undefined) ?? []).slice();
+    if (!series.length) return option;
+    const a = window.from.slice(0, 7);
+    const b = window.to.slice(0, 7);
+    series[0] = {
+      ...series[0],
+      markArea: { silent: true, itemStyle: { color: "rgba(120,120,120,0.12)" }, label: { show: true, position: "insideTop", formatter: `Averaged ${window.from} to ${window.to}` }, data: [[{ xAxis: a }, { xAxis: b }]] },
+      markLine: { silent: true, symbol: "none", lineStyle: { type: "dashed", color: "#555" }, label: { formatter: `WACC date ${window.waccDate}` }, data: [{ xAxis: b }] },
+    };
+    return { ...option, series };
+  };
+}
