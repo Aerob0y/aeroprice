@@ -344,6 +344,29 @@ function build(cfg) {
     ]);
   }
 
+  // Airline agreements (CALC-AGREE-001): only Ridgeway has the file. Alpine Air has 10% off the domestic jet
+  // passenger charges for PSE4, and a fixed international airfield charge for two years.
+  if (cfg.pricings) {
+    marking.airline_agreements = {
+      dataset: "airline_agreements",
+      file: "airline_agreements.csv",
+      columns: [
+        { name: "Airline", role: "dimension", type: "string" },
+        { name: "Charge", role: "dimension", type: "string" },
+        { name: "From", role: "attribute", type: "string" },
+        { name: "To", role: "attribute", type: "string" },
+        { name: "Agreed price", role: "attribute", type: "decimal" },
+        { name: "Discount", role: "attribute", type: "string" },
+        { name: "Note", role: "ignore", type: "string" },
+      ],
+    };
+    write(dir, "airline_agreements.csv", ["Airline", "Charge", "From", "To", "Agreed price", "Discount", "Note"], [
+      ["Alpine Air", "Airfield domestic jet passenger", "FY2026", "FY2028", "", "10%", "Growth agreement for PSE4"],
+      ["Alpine Air", "Terminal domestic jet passenger", "FY2026", "FY2028", "", "10%", "Growth agreement for PSE4"],
+      ["Tasman Star", "Airfield international passenger", "FY2026", "FY2027", "6.50", "", "New route incentive, fixed price"],
+    ]);
+  }
+
   // Disposals (CALC-DISP-001): only Ridgeway has the file. Every pricing sells two fifths of the airfield land east
   // block as surplus in FY2031; the terminal programme also demolishes four old terminal buildings, for nothing,
   // when the terminal extension opens. Every row names its Version (rows are inherited down the version tree).

@@ -37,6 +37,7 @@ import { priceBuildUpNode } from "./nodes/priceBuildUp.js";
 import { AGREED_PRICES, makePricePathNode, PRICE_PATHS } from "./nodes/pricePath.js";
 import { makePricesNode, PAST_PRICES } from "./nodes/prices.js";
 import { chargeGroupsNode } from "./nodes/chargeGroups.js";
+import { AIRLINE_AGREEMENTS, airlineAgreementsNode } from "./nodes/airlineAgreements.js";
 import { publishedChargesNode } from "./nodes/publishedCharges.js";
 import { residualRabNode } from "./nodes/residualRab.js";
 import { timegrid } from "./nodes/timegrid.js";
@@ -138,6 +139,9 @@ export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[
       nodes.push(averagePriceNode, periodStepsNode, cpiIndexNode, opexShareNode, opexPerPassengerNode);
       // What each airline pays (#38), when traffic names the airline.
       if (has(datasets.traffic, AIRLINE)) nodes.push(airlineChargesNode);
+      // Prices agreed with airlines below the published price, and the revenue given up (CALC-AGREE-001, 002).
+      const agreements = has(datasets.traffic, AIRLINE) && has(datasets[AIRLINE_AGREEMENTS], "Airline", "Charge");
+      if (agreements) nodes.push(airlineAgreementsNode);
       // Aeronautical share of assets and opex, and what each charge carries (#37).
       nodes.push(aeroShareNode, chargeCostsNode);
       // Cash figures for the airport's own funding model (#62): revenue billed, opex, capex cashflow and tax.
@@ -151,7 +155,7 @@ export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[
       if (has(datasets.capex, "Project") && withTraffic) nodes.push(projectImpactsNode(projects, forecast));
       if (has(datasets.versions, "Version", "Parent")) nodes.push(comparisonNode);
       // Wash-ups from the washups file, side by side, and their payments (CALC-WASHUPS-001).
-      if (washups) nodes.push(makeWashupsNode(past, otherRevenue, interest, escalators, revaluations, disposals), washupPaymentsNode);
+      if (washups) nodes.push(makeWashupsNode(past, otherRevenue, interest, escalators, revaluations, disposals, agreements), washupPaymentsNode);
       // Money carried between years, in one place, with its reconciliation (CALC-CARRY-001 to 003).
       if (washups || opening) nodes.push(makeCarriedAmountNode(washups, opening), makeCarriedReconciliationNode(washups, opening));
     }
