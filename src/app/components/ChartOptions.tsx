@@ -22,11 +22,16 @@ type Decorate = (option: echarts.EChartsOption, data: ChartData) => echarts.ECha
  * all are at their defaults. Labels are written in the axis' own scale; `labels` gives the unit when the chart was
  * given one and the first year of each pricing period for the "periods" choice.
  */
-export function viewDecorate(view: ChartView, labels: { unit?: string | undefined; periodStarts?: readonly string[]; points?: readonly KeyPoint[] | undefined } = {}): Decorate | undefined {
+export function viewDecorate(view: ChartView, labels: { unit?: string | undefined; periodStarts?: readonly string[]; points?: readonly KeyPoint[] | undefined; actuals?: readonly string[] | undefined } = {}): Decorate | undefined {
   const marked = !!labels.points?.some((p) => p.at);
-  if (view.legend !== false && view.axis !== "auto" && !view.labels && !marked) return undefined;
+  const actuals = labels.actuals?.length ? labels.actuals : null;
+  if (view.legend !== false && view.axis !== "auto" && !view.labels && !marked && !view.boldSeries && !actuals) return undefined;
   return (option, data) => {
     const out = { ...option };
+    // The shown version bold, the others thinner (GRA-BOLD-001).
+    if (view.boldSeries) out.series = withHighlight(out.series, view.boldSeries) as NonNullable<echarts.EChartsOption["series"]>;
+    // Actual years shaded and named, the forecast after them (UI-ACT-001).
+    if (actuals) out.series = withActuals(out.series, data.categories, actuals) as NonNullable<echarts.EChartsOption["series"]>;
     // The numbers of the chart's marked points (GRA-POINT-002), over everything else.
     if (marked) out.series = withMarkers(option, data, labels.points).series as NonNullable<echarts.EChartsOption["series"]>;
     if (view.labels) {
@@ -42,6 +47,38 @@ export function viewDecorate(view: ChartView, labels: { unit?: string | undefine
     }
     return out;
   };
+}
+
+type LooseSeries = Record<string, unknown> & { name?: unknown; type?: unknown };
+
+/** GRA-BOLD-001: the named series drawn thick and in front, every other line thinner and paler. */
+export function withHighlight(series: unknown, name: string): LooseSeries[] {
+  const list = (Array.isArray(series) ? series : series ? [series] : []) as LooseSeries[];
+  return list.map((s) => {
+    const on = String(s.name) === name;
+    const line = (s.lineStyle ?? {}) as object;
+    return s.type === "line"
+      ? { ...s, z: on ? 5 : 2, lineStyle: { ...line, width: on ? 3.5 : 1.5, opacity: on ? 1 : 0.6 }, emphasis: { focus: "series" } }
+      : { ...s, itemStyle: { ...((s.itemStyle ?? {}) as object), opacity: on ? 1 : 0.55 } };
+  });
+}
+
+/**
+ * UI-ACT-001: the actual years shaded on the first series, labelled "Actuals", from the first to the last of them that
+ * the chart draws, with "Forecast" over the rest; unchanged when the chart draws none of them.
+ */
+export function withActuals(series: unknown, categories: readonly string[], actuals: readonly string[]): LooseSeries[] {
+  const list = (Array.isArray(series) ? series : series ? [series] : []) as LooseSeries[];
+  const shown = categories.filter((c) => actuals.includes(c));
+  if (!shown.length || !list.length) return list;
+  const first = shown[0]!;
+  const last = shown[shown.length - 1]!;
+  const after = categories.slice(categories.indexOf(last) + 1);
+  const area = [
+    [{ name: "Actuals", xAxis: first, itemStyle: { color: "rgba(120,120,120,0.10)" }, label: { show: true, position: "insideTop", color: "#555", fontSize: 11 } }, { xAxis: last }],
+    ...(after.length ? [[{ name: "Forecast", xAxis: after[0], itemStyle: { color: "rgba(0,0,0,0)" }, label: { show: true, position: "insideTop", color: "#555", fontSize: 11 } }, { xAxis: after[after.length - 1] }]] : []),
+  ];
+  return list.map((s, i) => (i === 0 ? { ...s, markArea: { silent: true, data: area } } : s));
 }
 
 /** The Labels choice (GRA-LABEL-001): none, every value, first and last, or, where the page has pricing periods, their starts. */

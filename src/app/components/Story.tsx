@@ -46,6 +46,10 @@ export interface StoryContext {
   reads?: Readonly<Record<string, readonly string[]>> | undefined;
   /** The optional wacc_scenarios input file's cells (UI-WACC-004). */
   waccScenarios?: readonly (readonly string[])[] | undefined;
+  /** Each input node's rows for input versions no pricing uses (UI-ACT-002), drawn by Every version. */
+  extraRows?: Readonly<Record<string, Table>> | undefined;
+  /** Each input node's years held by a history version (UI-ACT-001), marked as actuals. */
+  actualYears?: Readonly<Record<string, readonly string[]>> | undefined;
   /** A ready-made view's own choices (SavedView options, e.g. the bridge's step order), and how to change them. */
   viewOptions?: SavedView["options"] | undefined;
   onViewOptions?: ((o: NonNullable<SavedView["options"]>) => void) | undefined;

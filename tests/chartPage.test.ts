@@ -476,6 +476,24 @@ describe("the chart side panel", () => {
     expect("baseline" in every).toBe(false);
     expect(everyVersionSpec({ ...spec, type: "bar" }).type).toBe("bar");
   });
+  it("keeps an Every version view with the versions ticked and the shown one bold (covers UI-LAB-012)", () => {
+    const pax = { ...startOf("pax"), filters: { ...startOf("pax").filters, Version: ["Base", "High pax", "Low pax", "Actuals"] } };
+    const kept = labKeyChart(pax, labChart("pax"), pick, "every", true, "9");
+    expect(kept.id).toContain(":every:9");
+    expect(kept.filters.Version).toEqual(["Base", "High pax", "Low pax", "Actuals"]);
+    expect(kept.options?.boldSeries).toBe("High pax");
+    expect(kept.series).toBe("Version");
+    const back = openLabKeyChart(kept, { version: "Base", baseline: null }, list);
+    expect(back.compare).toBe("every");
+    expect(back.pick.version).toBe("High pax");
+    expect(back.spec?.filters.Version).toEqual(["Base", "High pax", "Low pax", "Actuals"]);
+    expect(back.spec?.options?.boldSeries).toBeUndefined();
+    // The page offers the ticks, draws the shown version bold and the input versions no pricing uses.
+    const page = readFileSync("src/app/components/ChartPage.tsx", "utf8");
+    expect(page).toContain("<legend>Versions drawn</legend>");
+    expect(page).toContain("boldSeries: ctx.pick.version");
+    expect(page).toContain("ctx.extraRows?.[chart.node]");
+  });
 });
 
 describe("ready-made charts rebuilt as editable charts", () => {
