@@ -7,7 +7,7 @@ import type { Table } from "../src/contracts/table.js";
 import { Engine } from "../src/engine/engine.js";
 import { pageCharts } from "../src/app/chartPage.js";
 import { topic } from "../src/app/story.js";
-import { categoryFirstYears, categoryPriceData, periodFirstYears } from "../src/graphing/categoryPrices.js";
+import { categoryBars, categoryFirstYears, categoryPriceData, periodFirstYears } from "../src/graphing/categoryPrices.js";
 import { airportState } from "./airports.js";
 import { renderPage } from "./pages.js";
 import { southlakeState } from "./southlake.js";
@@ -77,5 +77,22 @@ describe("Price per passenger by category", () => {
     expect(src).toContain('options={["Chosen and compared-with", "Every version"]}');
     expect(src).toContain("withPeriodLabels(starts, dollars)");
     expect(src).toContain('data.source === "published"');
+  });
+
+  it("draws one pricing period's prices as labelled bars, one per category and version (covers GRA-CAT-004)", () => {
+    const prices = ridgeway("prices")!, published = ridgeway("published_charges")!;
+    const vs = versionsOf(prices).slice(0, 2);
+    const starts = periodFirstYears(prices, vs[0]!);
+    const table = categoryFirstYears(prices, published, vs)!;
+    const bars = categoryBars(prices, published, vs, starts[0]!.period)!;
+    expect(bars.categories).toEqual([...new Set(table.lines.map((l) => l.category))]);
+    expect(bars.series.map((s) => s.name)).toEqual(vs);
+    for (const s of bars.series) bars.categories.forEach((c, i) => expect(s.values[i]).toBe(table.lines.find((l) => l.category === c && l.version === s.name)!.values[0]));
+    expect(bars.series.every((s) => s.values.every((v) => v !== null))).toBe(true);
+    expect(categoryBars(prices, published, vs, "No such period")).toBeNull();
+    // The view offers Bars and labels every bar.
+    const src = readFileSync("src/app/components/Views.tsx", "utf8");
+    expect(src).toContain('options={["Lines by year", "Bars"]}');
+    expect(src).toContain('withValueLabels(o, d, "all", dollars)');
   });
 });

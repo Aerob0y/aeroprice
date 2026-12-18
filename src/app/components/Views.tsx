@@ -10,8 +10,8 @@ import { escalatorIndexData, assetLivesData, disposalSaleData, escalatorRateData
 import { Glossed } from "./Glossary.js";
 import { revenueSplitData } from "../../graphing/revenueSplit.js";
 import { ALL_CAPEX, capexPeriodTotals, PRICED_CAPEX, scopedCapex, type CapexPeriodTotals, type CapexScope } from "../../graphing/capexScope.js";
-import { categoryFirstYears, categoryPriceData, periodFirstYears } from "../../graphing/categoryPrices.js";
-import { LABEL_STYLE, labelSide } from "../../graphing/labels.js";
+import { categoryBars, categoryFirstYears, categoryPriceData, periodFirstYears } from "../../graphing/categoryPrices.js";
+import { LABEL_STYLE, labelSide, withValueLabels } from "../../graphing/labels.js";
 import { washupPaymentData, washupPeriodData, washupPriceData, washupYearData } from "../../graphing/washupViews.js";
 import type * as echarts from "echarts";
 import DecimalBase from "decimal.js";
@@ -315,21 +315,35 @@ function CategoryPrices({ results, pick }: { results: Results; pick: VersionPick
   const table = useMemo(() => categoryFirstYears(results.prices, results.published_charges, versions), [results.prices, results.published_charges, versions]);
   const starts = useMemo(() => periodFirstYears(results.prices, pick.version), [results.prices, pick.version]);
   const decorate = useMemo(() => withPeriodLabels(starts, dollars), [starts]);
+  // GRA-CAT-004, UI-CAT-002: bars for one pricing period's first year, each bar labelled.
+  const [shape, setShape] = useState<"lines" | "bars">("lines");
+  const [period, setPeriod] = useState("");
+  const shownPeriod = starts.some((s) => s.period === period) ? period : (starts[0]?.period ?? "");
+  const bars = useMemo(() => (shape === "bars" ? categoryBars(results.prices, results.published_charges, versions, shownPeriod) : null), [shape, results.prices, results.published_charges, versions, shownPeriod]);
+  const barLabels = useMemo<Decorate>(() => (o, d) => withValueLabels(o, d, "all", dollars), []);
   const controls = (
-    <Pick label="Runs" value={runs === "all" ? "Every version" : "Chosen and compared-with"} options={["Chosen and compared-with", "Every version"]} onChange={(v) => setRuns(v === "Every version" ? "all" : "compared")} />
+    <>
+      <Pick label="Runs" value={runs === "all" ? "Every version" : "Chosen and compared-with"} options={["Chosen and compared-with", "Every version"]} onChange={(v) => setRuns(v === "Every version" ? "all" : "compared")} />
+      <Pick label="Show" value={shape === "bars" ? "Bars" : "Lines by year"} options={["Lines by year", "Bars"]} onChange={(v) => setShape(v === "Bars" ? "bars" : "lines")} />
+      {shape === "bars" && starts.length > 0 && <Pick label="Pricing period" value={shownPeriod} options={starts.map((s) => s.period)} onChange={setPeriod} />}
+    </>
   );
   if (!data) return <ViewCard title="Price per passenger by category" controls={controls} data={null} type="line" note="Needs a charge on a passenger basis." />;
   const money = (v: string | null) => (v === null ? "–" : `$${Number(v).toFixed(2)}`);
   return (
     <section className="panel view">
       <div className="controls">{controls}</div>
-      <div className="small-charts">
-        {data.panels.map((p) => (
-          <ViewCard key={p.category} title={p.category} data={p.data} type="line" unit="$ per passenger" decorate={decorate} height={280} />
-        ))}
-      </div>
+      {shape === "bars" ? (
+        <ViewCard title={`Price per passenger by category, ${shownPeriod} (${starts.find((s) => s.period === shownPeriod)?.at ?? ""})`} data={bars} type="bar" unit="$ per passenger" decorate={barLabels} {...(bars ? {} : { note: "The chosen version has no pricing periods." })} />
+      ) : (
+        <div className="small-charts">
+          {data.panels.map((p) => (
+            <ViewCard key={p.category} title={p.category} data={p.data} type="line" unit="$ per passenger" decorate={decorate} height={280} />
+          ))}
+        </div>
+      )}
       <p className="hint">
-        <Glossed text={data.source === "published"
+        <Glossed text={shape === "bars" ? "Each category's price in the first year of the pricing period, one bar per version, each labelled." : data.source === "published"
           ? "Each published charge on a passenger basis: the charges it adds (for example airfield and terminal) summed, by year. Solid: the chosen version, labelled at the start of each pricing period; dashed: the other versions."
           : "Each passenger charge by year (no published charges add charges together). Solid: the chosen version, labelled at the start of each pricing period; dashed: the other versions."} />
       </p>

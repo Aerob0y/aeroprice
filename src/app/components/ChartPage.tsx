@@ -37,6 +37,8 @@ import { Glossed } from "./Glossary.js";
 const CHART_HEIGHT = 540;
 
 type Decorate = (option: echarts.EChartsOption, data: ChartData) => echarts.EChartsOption;
+/** The most versions Every version draws before the rest fold into "Other" (UI-LAB-012). */
+const MAX_EVERY = 7;
 
 /**
  * UI-LAB-008: line up the first chart and the comparison chart. Whatever sits above each (a breadcrumb, a note, the
@@ -197,13 +199,22 @@ export function ChartPage(props: {
   // Every version on one chart (UI-LAB-011): the measure by version, no right panel.
   const [every, setEvery] = useState(false);
   const everyOn = every && !!chart && hasVersions && !chart.allVersions;
-  const main = spec && chart ? (everyOn ? everyVersionSpec(spec) : mainSpec(spec, chart, ctx.pick.version, hasVersions)) : null;
   const other = spec && chart ? compareSpec(spec, chart, ctx.pick, mode, hasVersions) : null;
   const gap = chart ? compareGap(chart, ctx.pick, hasVersions) : step ? stepGap(step, ctx.pick, mode) : tableItem ? tableGap(ctx.pick, mode, tableItem.view) : null;
-  const built = useMemo(() => build(table, main, ym), [table, JSON.stringify(main), ym]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Every version also draws the input versions no pricing uses, such as Actuals (UI-ACT-002).
+  const extra = everyOn && chart ? ctx.extraRows?.[chart.node] : undefined;
+  const drawn = useMemo(() => (table && extra ? { ...table, rows: [...table.rows, ...extra.rows.map((r) => Object.fromEntries(table.columns.map((c) => [c.name, r[c.name] ?? null])))] } : table), [table, extra]);
+  const everyVersions = useMemo(() => (everyOn && drawn ? [...new Set(drawn.rows.map((r) => String(r.Version ?? "")))].filter(Boolean) : []), [everyOn, drawn]);
+  // Up to seven versions are drawn at first (more would fold into "Other"): the shown one, the compared-with one, any
+  // history version, then the rest in order (UI-LAB-012). Ticking changes it.
+  const everyTicked = spec?.filters.Version ?? (everyVersions.length > MAX_EVERY ? [...new Set([ctx.pick.version, ...(ctx.pick.baseline ? [ctx.pick.baseline] : []), ...everyVersions.filter((v) => /^actuals?$/i.test(v)), ...everyVersions])].filter((v) => everyVersions.includes(v)).slice(0, MAX_EVERY) : null);
+  const main = spec && chart ? (everyOn ? everyVersionSpec(everyTicked ? { ...spec, filters: { ...spec.filters, Version: everyTicked } } : spec) : mainSpec(spec, chart, ctx.pick.version, hasVersions)) : null;
+  const built = useMemo(() => build(drawn, main, ym), [drawn, JSON.stringify(main), ym]); // eslint-disable-line react-hooks/exhaustive-deps
   const builtOther = useMemo(() => build(table, rightOpen && !tabView ? other : null, ym), [table, rightOpen, tabView, JSON.stringify(other), ym]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const view = spec ? viewOf(spec, "main") : {};
+  const ownView = spec ? viewOf(spec, "main") : {};
+  // On Every version the shown version is drawn bold (UI-LAB-012).
+  const view = everyOn && !ownView.boldSeries ? { ...ownView, boldSeries: ctx.pick.version } : ownView;
   const unit = built.data?.unit ?? table?.columns.find((c) => c.name === spec?.measure)?.unit;
   const show = (d: ChartData | null, version: string): Shown | null => (d && spec ? applyView(d, view, { x: spec.x, unit, cpi: ctx.cpi, version }) : null);
   const shown = show(built.data, ctx.pick.version);
@@ -220,10 +231,12 @@ export function ChartPage(props: {
   // The first year of each pricing period of the chosen pricing, for the "Start of each pricing period" labels.
   const periodStarts = useMemo(() => periodFirstYears(ctx.results.prices, ctx.pick.version), [ctx.results.prices, ctx.pick.version]);
   const labelUnit = shown?.unit && shown.unit.startsWith("index") ? shown.unit : undefined;
-  const decorateDeps = [view.legend, view.axis, view.labels, JSON.stringify(view.periods ?? null), JSON.stringify(view.lines ?? null), JSON.stringify(view.right ?? null), JSON.stringify([view.notes, view.shade, view.highlight]), spec?.x, axis?.min, axis?.max, labelUnit, periodStarts, JSON.stringify(spec?.points ?? [])];
-  const decorate = useMemo(() => decorateWith(view, axis, { unit: labelUnit, periodStarts: spec?.x === "FY" ? periodStarts : undefined, points: spec?.points, compared }), [...decorateDeps, compared?.data, compared?.name]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The years a history version holds, marked as actuals on a chart by year (UI-ACT-001).
+  const actuals = chart && spec?.x === "FY" ? ctx.actualYears?.[chart.node] : undefined;
+  const decorateDeps = [view.legend, view.axis, view.labels, JSON.stringify(view.periods ?? null), JSON.stringify(view.lines ?? null), JSON.stringify(view.right ?? null), JSON.stringify([view.notes, view.shade, view.highlight]), view.boldSeries, actuals, spec?.x, axis?.min, axis?.max, labelUnit, periodStarts, JSON.stringify(spec?.points ?? [])];
+  const decorate = useMemo(() => decorateWith(view, axis, { unit: labelUnit, periodStarts: spec?.x === "FY" ? periodStarts : undefined, points: spec?.points, compared, actuals }), [...decorateDeps, compared?.data, compared?.name]); // eslint-disable-line react-hooks/exhaustive-deps
   // The right panel's chart: the same choices, without the compared line (it would compare the pricing with itself).
-  const decorateOther = useMemo(() => decorateWith(view, axis, { unit: labelUnit, periodStarts: spec?.x === "FY" ? periodStarts : undefined, points: spec?.points }), decorateDeps); // eslint-disable-line react-hooks/exhaustive-deps
+  const decorateOther = useMemo(() => decorateWith(view, axis, { unit: labelUnit, periodStarts: spec?.x === "FY" ? periodStarts : undefined, points: spec?.points, actuals }), decorateDeps); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The other tab's chart (UI-NAV-003): built here so both charts can share the same years.
   const otherList = useMemo(() => (props.otherTab ? pageCharts(props.otherTab.topic, ctx.results) : []), [props.otherTab?.topic, ctx.results]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -312,8 +325,9 @@ export function ChartPage(props: {
     const c = list.find((x) => x.id === o.chartId) as SpecChart;
     setViewSpec({ id: entry.id, chartId: c.id, spec: o.spec! });
     props.setPick(o.pick);
-    setRightOpen(o.compare !== "none");
-    if (o.compare !== "none") setMode(o.compare);
+    setRightOpen(o.compare !== "none" && o.compare !== "every");
+    setEvery(o.compare === "every");
+    if (o.compare === "forecast" || o.compare === "difference") setMode(o.compare);
     setActive(entry.id);
   };
   // Create view (UI-LAB-005): the page as it stands, kept with the view name, slide title, chart name and subtitle typed.
@@ -322,7 +336,7 @@ export function ChartPage(props: {
       const v = savedViewOf(props.topic, step.step, step.ownCompare ? ctx.pick : { version: ctx.pick.version, baseline: rightOpen && !tabView ? ctx.pick.baseline : null });
       return Object.keys(viewOpts).length ? { ...v, options: viewOpts } : v;
     }
-    if (spec && chart) return labKeyChart(spec, chart, ctx.pick, rightOpen && !tabView ? mode : "none", hasVersions, String(Date.now()));
+    if (spec && chart) return labKeyChart(everyOn && everyTicked ? { ...spec, filters: { ...spec.filters, Version: everyTicked } } : spec, chart, ctx.pick, everyOn ? "every" : rightOpen && !tabView ? mode : "none", hasVersions, String(Date.now()));
     return null;
   };
   const openForm = (entry: StoryEntry | null) => {
@@ -459,6 +473,25 @@ export function ChartPage(props: {
             {chart && hasVersions && !chart.allVersions && <button className={everyOn ? "on" : undefined} aria-pressed={everyOn} title="One line per version on this chart" onClick={() => { setEvery(!every); setRightOpen(false); }}>Every version</button>}
           </div>
         </div>
+        {everyOn && spec && everyVersions.length > 1 && (
+          // UI-LAB-012: tick the versions to draw; the ticks are the chart's Version filter, so a kept view keeps them.
+          <fieldset className="lab-field every-versions">
+            <legend>Versions drawn</legend>
+            {everyVersions.map((v) => {
+              const ticked = !everyTicked || everyTicked.includes(v);
+              return (
+                <label key={v} className="lab-check">
+                  <input type="checkbox" checked={ticked} onChange={() => {
+                    const now = everyVersions.filter((x) => (x === v ? !ticked : !everyTicked || everyTicked.includes(x)));
+                    if (!now.length) return;
+                    const { Version: _v, ...rest } = spec.filters;
+                    setSpec({ ...spec, filters: now.length === everyVersions.length ? rest : { ...rest, Version: now } });
+                  }} /> {v === ctx.pick.version ? <b>{v}</b> : v}
+                </label>
+              );
+            })}
+          </fieldset>
+        )}
       </details>
 
       {props.isolate && (
@@ -783,7 +816,7 @@ export function VersionListView({ list, madeOf }: { list: VersionListModel; made
           );
         })}
       </ul>
-      {list.kind === "input" && list.items.some((i) => i.show === null) && <p className="hint">A version not in a pricing can't be charted yet: add it to one under Options.</p>}
+      {list.kind === "input" && list.items.some((i) => i.show === null) && <p className="hint">A version not in a pricing is drawn beside the others with Compare › Every version; to show it on its own, add it to a pricing under Options.</p>}
     </div>
   );
 }
