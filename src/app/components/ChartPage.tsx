@@ -22,7 +22,7 @@ import { savedViewOf, topic, TOPICS, type TopicId } from "../story.js";
 import { nodeTitle } from "../names.js";
 import { isOnDemand, useDemand } from "../demand.js";
 import { Chart } from "./Chart.js";
-import { LabelsPick, viewDecorate } from "./ChartOptions.js";
+import { ChartNotes, LabelsPick, PeriodsPick, SeriesTicks, viewDecorate } from "./ChartOptions.js";
 import { ChartTableView, TableChoices } from "./ChartTable.js";
 import { periodFirstYears } from "../../graphing/categoryPrices.js";
 import { airlinePeriods, type AirlinePeriodLine } from "../../graphing/airlines.js";
@@ -214,11 +214,21 @@ export function ChartPage(props: {
   const shown = show(built.data, ctx.pick.version);
   const shownOtherRaw = show(builtOther.data, mode === "forecast" ? (ctx.pick.baseline ?? ctx.pick.version) : ctx.pick.version);
   const shownOther = shownOtherRaw && { ...shownOtherRaw, data: sameColours(shownOtherRaw.data, shown?.data ?? null) };
+  // The compared pricing's total as a line over this chart (GRA-MIX-003): its forecast, whatever the right panel shows.
+  const canLine = !!(spec && chart && ctx.pick.baseline && ctx.pick.baseline !== ctx.pick.version);
+  const lineSpec = canLine && view.comparedLine ? compareSpec(spec!, chart!, ctx.pick, "forecast", hasVersions) : null;
+  const builtLine = useMemo(() => build(table, lineSpec, ym), [table, JSON.stringify(lineSpec), ym]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shownLine = lineSpec ? show(builtLine.data, ctx.pick.baseline!) : null;
+  const compared = shownLine ? { data: shownLine.data, name: ctx.pick.baseline! } : null;
+  const seriesNames = [...new Set(shown?.data.series.map((s) => s.name) ?? [])];
   const axis = rightOpen && !tabView && mode === "forecast" && sameScale && view.axis !== "auto" && spec ? sharedAxis(shown?.data ?? null, shownOther?.data ?? null, spec.type) : null;
   // The first year of each pricing period of the chosen pricing, for the "Start of each pricing period" labels.
-  const periodStarts = useMemo(() => periodFirstYears(ctx.results.prices, ctx.pick.version).map((p) => p.at), [ctx.results.prices, ctx.pick.version]);
+  const periodStarts = useMemo(() => periodFirstYears(ctx.results.prices, ctx.pick.version), [ctx.results.prices, ctx.pick.version]);
   const labelUnit = shown?.unit && shown.unit.startsWith("index") ? shown.unit : undefined;
-  const decorate = useMemo(() => decorateWith(view, axis, { unit: labelUnit, periodStarts, points: spec?.points }), [view.legend, view.axis, view.labels, axis?.min, axis?.max, labelUnit, periodStarts, JSON.stringify(spec?.points ?? [])]); // eslint-disable-line react-hooks/exhaustive-deps
+  const decorateDeps = [view.legend, view.axis, view.labels, JSON.stringify(view.periods ?? null), JSON.stringify(view.lines ?? null), JSON.stringify(view.right ?? null), JSON.stringify([view.notes, view.shade, view.highlight]), spec?.x, axis?.min, axis?.max, labelUnit, periodStarts, JSON.stringify(spec?.points ?? [])];
+  const decorate = useMemo(() => decorateWith(view, axis, { unit: labelUnit, periodStarts: spec?.x === "FY" ? periodStarts : undefined, points: spec?.points, compared }), [...decorateDeps, compared?.data, compared?.name]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The right panel's chart: the same choices, without the compared line (it would compare the pricing with itself).
+  const decorateOther = useMemo(() => decorateWith(view, axis, { unit: labelUnit, periodStarts: spec?.x === "FY" ? periodStarts : undefined, points: spec?.points }), decorateDeps); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The other tab's chart (UI-NAV-003): built here so both charts can share the same years.
   const otherList = useMemo(() => (props.otherTab ? pageCharts(props.otherTab.topic, ctx.results) : []), [props.otherTab?.topic, ctx.results]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -528,6 +538,11 @@ export function ChartPage(props: {
             <label className="lab-check"><input type="checkbox" checked={view.axis === "auto"} onChange={(e) => onView({ axis: e.target.checked ? "auto" : undefined })} /> Fit the axis to the data</label>
             <LabelsPick className="lab-check" value={view.labels} onChange={(labels) => onView({ labels })} periods={spec.x === "FY" && periodStarts.length > 0} />
             <TableChoices className="lab-check" value={view.table} unit={shown?.data.unit} onChange={(table) => onView({ table })} />
+            {seriesNames.length > 0 && main?.type !== "line" && <SeriesTicks className="lab-check" label="Draw as lines" all={seriesNames} value={view.lines} onChange={(lines) => onView({ lines })} />}
+            {seriesNames.length > 1 && <SeriesTicks className="lab-check" label="Right-hand axis" all={seriesNames} value={view.right} onChange={(right) => onView({ right })} />}
+            {shown && <ChartNotes view={view} categories={shown.data.categories} onView={onView} />}
+            {canLine && <label className="lab-check"><input type="checkbox" checked={!!view.comparedLine} onChange={(e) => onView({ comparedLine: e.target.checked || undefined })} /> {ctx.pick.baseline} total as a line</label>}
+            {spec.x === "FY" && periodStarts.length > 0 && <PeriodsPick className="lab-check" value={view.periods} periods={periodStarts.map((p) => p.period)} onChange={(periods) => onView({ periods })} />}
             <label className="lab-check"><input type="checkbox" checked={sameScale} onChange={(e) => setSameScale(e.target.checked)} /> Same scale on both forecasts</label>
           </>}
           <label className="lab-check"><input type="checkbox" checked={numbers} onChange={(e) => setNumbers(e.target.checked)} /> Show the numbers under the charts</label>
@@ -635,7 +650,7 @@ export function ChartPage(props: {
               {shownOther.notes.map((n) => <div key={n} className="issue warning">{n}</div>)}
               {view.table
                 ? <ChartTableView data={shownOther.data} title={titles.other} options={view.table} />
-                : <div ref={rightSlot} className="lab-chart-slot"><Chart data={shownOther.data} type={other.type} title={titles.other} unit={shownUnit(shownOther)} context={otherContext} decorate={other.compare ? viewDecorate(view) : decorate} height={CHART_HEIGHT} /></div>}
+                : <div ref={rightSlot} className="lab-chart-slot"><Chart data={shownOther.data} type={other.type} title={titles.other} unit={shownUnit(shownOther)} context={otherContext} decorate={other.compare ? viewDecorate(view) : decorateOther} height={CHART_HEIGHT} /></div>}
               {numbers && <Numbers data={shownOther.data} />}
             </>
           )}

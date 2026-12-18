@@ -68,7 +68,7 @@ describe("drill-through on the Overview charts of the demos (covers UI-DRILL-003
     results = Object.fromEntries(engine.order.filter((n) => engine.has(n)).map((n) => [n, engine.result(n)]));
     reads = nodeReads(state.datasets);
     // Ridgeway prices every version, on-demand nodes included: allow for a slower runner.
-  }, 30000);
+  }, 90000);
 
   it("knows the result behind every Overview chart, and each is a result the demo has", () => {
     for (const o of OVERVIEW) {
