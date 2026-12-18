@@ -138,6 +138,11 @@ export const AppState = z.object({
    * The airport's private key for signing share files (STO-SIGNKEY-001): made on the first share, kept only in the encrypted
    * save file, outside the edit log so Undo never loses it.
    */
+  /**
+   * The PowerPoint template the pack uses (GRA-PACK-008, STO-TPL-001): its file name and bytes in base64. Kept like the
+   * signing key, outside the edit log, so a large file is stored once; older files have none.
+   */
+  packTemplate: z.object({ name: z.string().min(1), data: z.string().regex(/^[A-Za-z0-9+/=]*$/) }).optional(),
   signingKey: z.object({ kty: z.literal("EC"), crv: z.literal("P-256"), x: z.string(), y: z.string(), d: z.string() }).passthrough().optional(),
 });
 export type AppState = z.infer<typeof AppState>;

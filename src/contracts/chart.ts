@@ -22,6 +22,20 @@ export const ChartView = z.object({
   labels: z.enum(["all", "ends", "periods"]).optional(),
   /** Show the chart as a table (GRA-TABLE-001): cells shaded by size, and money in $000 or $m; a chart when left out. */
   table: z.object({ shade: z.boolean().optional(), scale: z.enum(["thousands", "millions"]).optional() }).optional(),
+  /** Pricing periods shaded on a chart by year (GRA-BAND-001): each in turn, or the years outside one period; none when left out. */
+  periods: z.union([z.object({ mode: z.literal("each") }), z.object({ mode: z.literal("outside"), period: z.string().min(1) })]).optional(),
+  /** Series drawn as lines over the bars (GRA-MIX-001), by series name; none when left out. */
+  lines: z.array(z.string()).optional(),
+  /** Series read against a second value axis on the right (GRA-MIX-002), by series name; none when left out. */
+  right: z.array(z.string()).optional(),
+  /** When a pricing is compared side by side, its total drawn as a dashed line over this chart (GRA-MIX-003). */
+  comparedLine: z.boolean().optional(),
+  /** Short notes at a year with a pointer (GRA-NOTE-001): at its own value, or on top of the data there. */
+  notes: z.array(z.object({ at: z.string().min(1), text: z.string().min(1), value: z.number().optional() })).optional(),
+  /** Spans of years shaded, both ends included, each with an optional name (GRA-NOTE-002). */
+  shade: z.array(z.object({ from: z.string().min(1), to: z.string().min(1), text: z.string().optional() })).optional(),
+  /** One year highlighted, the other years' bars faded (GRA-NOTE-003). */
+  highlight: z.string().min(1).optional(),
   /** The series drawn bold, the others thinner (GRA-BOLD-001): the shown version on an "Every version" chart. */
   boldSeries: z.string().optional(),
 });

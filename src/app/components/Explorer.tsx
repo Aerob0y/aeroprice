@@ -5,6 +5,7 @@
  */
 import { useMemo, useRef, useState } from "react";
 import type { ChartData, ChartSpec } from "../../contracts/chart.js";
+import { periodFirstYears } from "../../graphing/categoryPrices.js";
 import type { Table } from "../../contracts/table.js";
 import { aggregate, BLANK, columnValues, drillState, naturalSort, toCsv } from "../../graphing/aggregate.js";
 import { totals } from "../../graphing/totals.js";
@@ -144,6 +145,8 @@ function download(name: string, text: string, type: string) {
 }
 
 export function Explorer(props: {
+  /** The prices result, for shading the drawn version's pricing periods (GRA-BAND-001). */
+  prices?: Table | undefined;
   table: Table;
   spec: ChartSpec;
   onChange: (s: ChartSpec) => void;
@@ -215,6 +218,7 @@ export function Explorer(props: {
       context={which === "main" ? context : undefined}
       imageSource={which === "main" ? imageSource : undefined}
       points={which === "main" ? spec.points : undefined}
+      periodStarts={props.prices ? periodFirstYears(props.prices, versionOf(raw, s)) : undefined}
       raw={raw}
       shown={sh}
       view={viewOf(spec, which)}

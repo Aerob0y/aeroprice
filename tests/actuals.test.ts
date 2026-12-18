@@ -1,7 +1,7 @@
 /** Actuals beside the forecast (UI-ACT-001, UI-ACT-002) on the Ridgeway demonstration airport. */
 import { describe, expect, it } from "vitest";
 import { actualYears, historyVersions, unpricedInputRows } from "../src/app/actuals.js";
-import { withActuals, withHighlight } from "../src/app/components/ChartOptions.js";
+import { withActuals, withBoldSeries } from "../src/app/components/ChartOptions.js";
 import { airportState } from "./airports.js";
 
 const raw = airportState("ridgeway");
@@ -36,7 +36,7 @@ describe("marks on a chart", () => {
   });
 
   it("draws the shown version bold and the others thinner (covers GRA-BOLD-001)", () => {
-    const out = withHighlight(series, "Minimal capex");
+    const out = withBoldSeries(series, "Minimal capex");
     expect((out[1]!.lineStyle as { width: number }).width).toBeGreaterThan((out[0]!.lineStyle as { width: number }).width);
     expect((out[0]!.lineStyle as { opacity: number }).opacity).toBeLessThan(1);
   });
