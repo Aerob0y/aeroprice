@@ -6,18 +6,35 @@
  */
 import type * as echarts from "echarts";
 import { useMemo, type ReactNode } from "react";
-import type { ChartData, ChartView } from "../../contracts/chart.js";
+import type { ChartData, ChartView, KeyPoint } from "../../contracts/chart.js";
 import { MAX_PICK, optionsSummary, pickedSeries, seriesGroups, toggleSeries, type Shown } from "../../graphing/options.js";
-import { Chart, type ChartImageSource } from "./Chart.js";
+import { Chart, chartScale, scaled, type ChartImageSource } from "./Chart.js";
+import { ChartTableView, TableChoices } from "./ChartTable.js";
+import { LABEL_MODES, withValueLabels, type LabelMode } from "../../graphing/labels.js";
+import { splitUnit } from "../../graphing/units.js";
+import { withMarkers } from "../../graphing/points.js";
 import { Popover, YearSlider } from "./FilterBar.js";
 
 type Decorate = (option: echarts.EChartsOption, data: ChartData) => echarts.EChartsOption;
 
-/** Legend off and "Auto" axis range, as a change to the ECharts option; undefined when both are at their defaults. */
-export function viewDecorate(view: ChartView): Decorate | undefined {
-  if (view.legend !== false && view.axis !== "auto") return undefined;
-  return (option) => {
+/**
+ * Legend off, "Auto" axis range and value labels (GRA-LABEL-003), as a change to the ECharts option; undefined when
+ * all are at their defaults. Labels are written in the axis' own scale; `labels` gives the unit when the chart was
+ * given one and the first year of each pricing period for the "periods" choice.
+ */
+export function viewDecorate(view: ChartView, labels: { unit?: string | undefined; periodStarts?: readonly string[]; points?: readonly KeyPoint[] | undefined } = {}): Decorate | undefined {
+  const marked = !!labels.points?.some((p) => p.at);
+  if (view.legend !== false && view.axis !== "auto" && !view.labels && !marked) return undefined;
+  return (option, data) => {
     const out = { ...option };
+    // The numbers of the chart's marked points (GRA-POINT-002), over everything else.
+    if (marked) out.series = withMarkers(option, data, labels.points).series as NonNullable<echarts.EChartsOption["series"]>;
+    if (view.labels) {
+      const first = (Array.isArray(option.series) ? option.series[0] : undefined) as { type?: string; stack?: unknown; areaStyle?: unknown } | undefined;
+      const type = first?.type === "bar" ? (first.stack !== undefined ? "stacked" : "bar") : first?.areaStyle ? "area" : "line";
+      const scale = { ...chartScale(data, type, splitUnit(labels.unit ?? data.unit).unit), fixed: true };
+      out.series = withValueLabels({ series: out.series }, data, view.labels, (v) => scaled(v, scale), labels.periodStarts ?? []).series as NonNullable<echarts.EChartsOption["series"]>;
+    }
     if (view.legend === false) out.legend = { show: false };
     if (view.axis === "auto") {
       const fit = (a: object) => ({ ...a, scale: true });
@@ -25,6 +42,18 @@ export function viewDecorate(view: ChartView): Decorate | undefined {
     }
     return out;
   };
+}
+
+/** The Labels choice (GRA-LABEL-001): none, every value, first and last, or, where the page has pricing periods, their starts. */
+export function LabelsPick(props: { value: LabelMode | undefined; onChange: (v: LabelMode | undefined) => void; periods: boolean; className?: string }) {
+  return (
+    <label className={props.className}>
+      Labels{" "}
+      <select value={props.value ?? "none"} onChange={(e) => props.onChange(e.target.value === "none" ? undefined : (e.target.value as LabelMode))}>
+        {LABEL_MODES.filter((m) => props.periods || m.value !== "periods" || props.value === "periods").map((m) => <option key={m.value} value={m.value}>{m.name}</option>)}
+      </select>
+    </label>
+  );
 }
 
 /** A drop-down button with a tick box per name: at least one stays ticked and at most seven (GRA-OPT-001). */
@@ -78,6 +107,8 @@ export function ChartPane(props: {
   context?: string[] | undefined;
   /** Filled with a way to read the chart for the Download image form (GRA-016). */
   imageSource?: { current: ChartImageSource | null } | undefined;
+  /** The chart's bullet points; the marked ones are numbered on the chart (GRA-POINT-002). */
+  points?: readonly KeyPoint[] | undefined;
 }) {
   const { raw, shown, view, onView, versions, isYears } = props;
   const groups = seriesGroups(raw);
@@ -85,7 +116,7 @@ export function ChartPane(props: {
   const from = view.years?.from ?? years[0] ?? "";
   const to = view.years?.to ?? years[years.length - 1] ?? "";
   const setYears = (f: string, t: string) => onView({ years: f === years[0] && t === years[years.length - 1] ? null : { from: f, to: t } });
-  const decorate = useMemo(() => viewDecorate(view), [view.legend, view.axis]); // eslint-disable-line react-hooks/exhaustive-deps
+  const decorate = useMemo(() => viewDecorate(view, { unit: shown.unit ?? undefined, points: props.points }), [view.legend, view.axis, view.labels, shown.unit, JSON.stringify(props.points ?? [])]); // eslint-disable-line react-hooks/exhaustive-deps
   // The axis keeps the data's own unit (scaled by the house rules, GRA-009) unless the values became an index;
   // today's dollars and a difference are said in the subtitle.
   const indexed = !!shown.unit && shown.unit.startsWith("index");
@@ -138,6 +169,8 @@ export function ChartPane(props: {
             <input type="checkbox" checked={view.legend !== false} onChange={(e) => onView({ legend: e.target.checked ? undefined : false })} />
             Show legend
           </label>
+          <LabelsPick value={view.labels} onChange={(labels) => onView({ labels })} periods={false} />
+          <TableChoices value={view.table} unit={shown.data.unit} onChange={(table) => onView({ table })} />
           {props.extra}
         </div>
             </>
@@ -146,7 +179,10 @@ export function ChartPane(props: {
         {props.tools}
       </div>
       {shown.notes.map((n) => <div key={n} className="issue warning">{n}</div>)}
-      <Chart data={shown.data} type={props.type} title={props.title} unit={unit} context={context} imageSource={props.imageSource} onPick={props.onPick} decorate={decorate} />
+      {/* A chart kept as a table (GRA-TABLE-001) is drawn as one here too, so Key charts and the pack take the table. */}
+      {view.table
+        ? <ChartTableView data={shown.data} title={props.title} options={view.table} />
+        : <Chart data={shown.data} type={props.type} title={props.title} unit={unit} context={context} imageSource={props.imageSource} onPick={props.onPick} decorate={decorate} />}
     </div>
   );
 }
