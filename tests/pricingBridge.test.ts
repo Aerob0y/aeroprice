@@ -51,7 +51,7 @@ describe("bridge between two pricings", () => {
     expect(mixes).toHaveLength(6);
     expect(mixes[0]!.from).toEqual({ traffic: TO });
     expect(mixes[2]!.from).toEqual({ traffic: TO, opex: TO, capex: TO, disposals: TO });
-    expect(Object.keys(mixes[5]!.from).sort()).toEqual(versioned.filter((d) => d !== "pricings").sort());
+    expect(Object.keys(mixes[5]!.from!).sort()).toEqual(versioned.filter((d) => d !== "pricings").sort());
     for (const m of mixes) expect(m.base).toBe(FROM);
   });
 

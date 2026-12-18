@@ -33,6 +33,7 @@ import { Assumptions } from "./Assumptions.js";
 import { projectPriceData, projectRegister } from "../../graphing/projectRegister.js";
 import { ProjectTest } from "./ProjectTest.js";
 import { PricingBridgeView, type ViewOptions } from "./PricingBridge.js";
+import { ChangeTableView } from "./ChangeTables.js";
 import { capexTargets, noEdits, WHAT_IF, whatIfData, whatIfRuns } from "../../graphing/capexWhatIf.js";
 import { capexEffects, effectRuns, INTERACTION, rankedEffects, type EffectLevel } from "../../graphing/capexEffect.js";
 import { capexEditLabel, type CapexEdit } from "../../contracts/run.js";
@@ -1560,7 +1561,7 @@ export const millions = (v: number) => `$${(v / 1000).toLocaleString("en-NZ", { 
 // ---------------------------------------------------------------- Pack views: prices in a year, capex by group, version bridges (C27-C29)
 
 /** The dimension columns a table can be split by: not Version, FY, End point or allocation steps. */
-const splitColumns = (t: Table | undefined) =>
+export const splitColumns = (t: Table | undefined) =>
   t ? t.columns.filter((c) => c.role === "dimension" && !["Version", "FY", "Pool", "End point"].includes(c.name) && !c.name.startsWith("Step ")).map((c) => c.name) : [];
 
 /** C27: capex by group, counted when spent or when commissioned, all or the part allocated to priced end points, with the change from the baseline. */
@@ -2004,6 +2005,10 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     case "projectRegister": return <ProjectRegisterView {...p} />;
     case "projectPrice": return <ProjectPrice {...p} />;
     case "projectTest": return <ProjectTest {...p} runMixes={runMixes} />;
+    case "changeCapex": return <ChangeTableView {...p} kind="capex" options={options} onOptions={onOptions} />;
+    case "changeOpex": return <ChangeTableView {...p} kind="opex" options={options} onOptions={onOptions} />;
+    case "changeTraffic": return <ChangeTableView {...p} kind="traffic" options={options} onOptions={onOptions} />;
+    case "changeAllocation": return <ChangeTableView {...p} kind="allocation" options={options} onOptions={onOptions} />;
     case "pricingBridge": return <PricingBridgeView {...p} runMixes={runMixes} versioned={versioned} options={options} onOptions={onOptions} />;
   }
 }

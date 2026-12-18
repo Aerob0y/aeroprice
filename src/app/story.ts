@@ -85,7 +85,11 @@ export type ViewName =
   | "washupPrices"
   | "disposalsByClass"
   | "disposalGain"
-  | "pricingBridge";
+  | "pricingBridge"
+  | "changeCapex"
+  | "changeOpex"
+  | "changeTraffic"
+  | "changeAllocation";
 
 /** A free chart builder (Explorer) chart, set up from a dataset's default chart. */
 export type PresetName = "passengersByMarket" | "forecastsCompared" | "movementsByAircraft" | "chargeVolumes" | "priceBuildUp" | "priceSmoothing";
@@ -211,6 +215,7 @@ export const TOPICS: readonly Topic[] = [
       { short: "Movements", question: "How are aircraft movements changing?", chart: view("movements") },
       { short: "Aircraft types", question: "What aircraft are being used?", chart: preset("movementsByAircraft") },
       { short: "Charge volumes", question: "What volumes are the charges set on?", chart: preset("chargeVolumes") },
+      { short: "Change table", question: "How do passengers in each category differ from the compared pricing, year by year?", chart: view("changeTraffic") },
     ],
   },
   {
@@ -222,6 +227,7 @@ export const TOPICS: readonly Topic[] = [
       { short: "Opex Allocations", question: "How much of that do airlines pay for?", chart: view("opexShare") },
       { short: "Opex Per Unit", question: "Is it getting more efficient?", chart: view("opexPerPassenger") },
       { short: "Opex Versions", question: "What changed from the compared-with version?", chart: view("opexBridge") },
+      { short: "Change table", question: "Which opex lines changed from the compared pricing, and by how much?", chart: view("changeOpex") },
     ],
   },
   {
@@ -233,6 +239,7 @@ export const TOPICS: readonly Topic[] = [
       { short: "Big projects", question: "What are the big projects?", chart: view("capexByProject") },
       { short: "Against traffic", question: "Is investment keeping pace with traffic?", chart: view("capexPax") },
       { short: "Since last plan", question: "What moved since the compared-with version?", chart: view("capexMoved") },
+      { short: "Change table", question: "Which projects were added, removed, moved or changed, year by year?", chart: view("changeCapex") },
     ],
   },
   {
@@ -266,6 +273,7 @@ export const TOPICS: readonly Topic[] = [
       { short: "Priced share", question: "Is the aeronautical share changing?", chart: view("poolPricedShare") },
       { short: "Pool size", question: "How much opex does each pool carry?", chart: view("poolCarries") },
       { short: "By charge", question: "How much opex does each charge carry?", chart: view("chargeCosts") },
+      { short: "Change table", question: "Which allocator shares changed from the compared pricing?", chart: view("changeAllocation") },
     ],
   },
   {
