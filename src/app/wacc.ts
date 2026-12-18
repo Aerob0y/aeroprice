@@ -7,7 +7,7 @@
  */
 import { versionColumnName } from "../inputs/marking.js";
 import { financialYearOf } from "../calc/time.js";
-import type { WaccInputs, WaccResult } from "../calc/wacc.js";
+import { COMCOM_AIRPORTS, impliedRiskFree, waccBuildUp, type WaccInputs, type WaccResult } from "../calc/wacc.js";
 import type { AppState, Edit } from "../state/app.js";
 
 export const PARAMETERS_SOURCE = "parameters";
@@ -141,4 +141,67 @@ function parameterEdits(state: AppState, version: string, fys: readonly number[]
   for (const pin of pins) write(pin.fy, pin.row, pin.who);
   if (added.length) edits.push({ kind: "addRows", dataset: PARAMETERS_SOURCE, rows: added });
   return edits;
+}
+
+/** One line of the cost of capital build-up (UI-DIAG-003): its part, what it is, and the rate (a decimal). */
+export interface BuildUpLine {
+  part: "Cost of debt" | "Cost of equity" | "WACC";
+  name: string;
+  value: string;
+  /** The line the part adds up to. */
+  total?: true;
+}
+
+/**
+ * UI-DIAG-003: the version's cost of debt, cost of equity and WACC built up from its parameters (`input:parameters`
+ * rows: the "All years" row, else the earliest year): the WACC record rows (UI-WACC-002) where it has them, otherwise
+ * the Commission's airport figures, its own Leverage and Tax rate, and, with no risk-free rate recorded, the one its
+ * WACC implies on the post-tax basis (`implied`). Null with no WACC and no recorded risk-free rate.
+ */
+export function waccBuildUpLines(parameters: { rows: readonly Record<string, unknown>[] } | undefined, version: string): { lines: BuildUpLine[]; implied: boolean } | null {
+  const rows = (parameters?.rows ?? []).filter((r) => String(r.Version) === version && r.Value !== null && r.Value !== undefined && String(r.Value).trim() !== "");
+  const value = (name: string) => {
+    const mine = rows.filter((r) => String(r.Parameter) === name);
+    const r = mine.find((x) => String(x.FY ?? "") === "All years" || !x.FY) ?? [...mine].sort((a, b) => String(a.FY).localeCompare(String(b.FY)))[0];
+    return r ? String(r.Value) : undefined;
+  };
+  const c = COMCOM_AIRPORTS;
+  const rest = {
+    debtPremium: value(RECORD.debtPremium) ?? c.debtPremium,
+    debtIssuance: value(RECORD.debtIssuance) ?? c.debtIssuance,
+    leverage: value("Leverage") ?? c.leverage,
+    assetBeta: value(RECORD.assetBeta) ?? c.assetBeta,
+    tamrp: value(RECORD.tamrp) ?? c.tamrp,
+    corporateTax: value("Tax rate") ?? c.corporateTax,
+    investorTax: value(RECORD.investorTax) ?? c.investorTax,
+    standardError: value(RECORD.standardError) ?? c.standardError,
+    percentile: Number(value(RECORD.percentile) ?? c.percentile),
+  };
+  const recorded = value(RECORD.riskFree);
+  const wacc = value("WACC");
+  let inputs: WaccInputs;
+  let r: WaccResult;
+  try {
+    if (recorded === undefined && wacc === undefined) return null;
+    inputs = { ...rest, riskFree: recorded ?? impliedRiskFree(rest, wacc!, "post-tax").toString() };
+    r = waccBuildUp(inputs);
+  } catch {
+    return null;
+  }
+  const s = (v: { toString(): string }) => v.toString();
+  const lines: BuildUpLine[] = [
+    { part: "Cost of debt", name: "Risk-free rate", value: inputs.riskFree },
+    { part: "Cost of debt", name: "Debt premium", value: inputs.debtPremium },
+    { part: "Cost of debt", name: "Debt issuance costs", value: inputs.debtIssuance },
+    { part: "Cost of debt", name: "Cost of debt", value: s(r.costOfDebt), total: true },
+    { part: "Cost of equity", name: "Risk-free rate after investor tax", value: s(r.costOfEquity.minus(r.equityBeta.times(inputs.tamrp))) },
+    { part: "Cost of equity", name: `Equity beta ${s(r.equityBeta)} (asset beta ${inputs.assetBeta} at leverage ${inputs.leverage}) × TAMRP ${inputs.tamrp}`, value: s(r.equityBeta.times(inputs.tamrp)) },
+    { part: "Cost of equity", name: "Cost of equity", value: s(r.costOfEquity), total: true },
+    { part: "WACC", name: `Cost of debt after tax × leverage ${inputs.leverage}`, value: s(r.costOfDebt.minus(r.costOfDebt.times(inputs.corporateTax)).times(inputs.leverage)) },
+    { part: "WACC", name: `Cost of equity × (1 − leverage)`, value: s(r.costOfEquity.minus(r.costOfEquity.times(inputs.leverage))) },
+    { part: "WACC", name: "Post-tax WACC (mid-point)", value: s(r.postTax), total: true },
+    ...(inputs.percentile !== 50 ? [{ part: "WACC" as const, name: `Post-tax WACC at the ${inputs.percentile}th percentile`, value: s(r.postTaxAt), total: true as const }] : []),
+    { part: "WACC", name: "Vanilla WACC (mid-point)", value: s(r.vanilla) },
+  ];
+  return { lines, implied: recorded === undefined };
 }

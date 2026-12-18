@@ -36,6 +36,7 @@ import { PricingBridgeView, type ViewOptions } from "./PricingBridge.js";
 import { YearByChargeView } from "./YearByCharge.js";
 import { CapitalPlanView } from "./CapitalPlan.js";
 import { TimelineView } from "./Timeline.js";
+import { AirportDrawingView, ModelRowsView, WaccBuildUpView } from "./MethodViews.js";
 import type { TimelineStep } from "../../graphing/timeline.js";
 import { ChangeTableView } from "./ChangeTables.js";
 import { WhyMoved } from "./WhyMoved.js";
@@ -2101,6 +2102,9 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     case "disposalGain": { const d = disposalSaleData(results.asset_lives, pick.version); return <ViewCard title={`Disposals, sale proceeds and gain or loss, ${pick.version}`} type="bar" unit={d?.unit ?? undefined} data={d} note="Each year with a disposal: the value it left the asset base at, what it sold for, and the difference. A gain or loss is only counted on a sale to another party, not to a related party or another regulated supplier, and not where the disposals file gives no proceeds. Proceeds do not change prices: the asset base falls by the value disposed of." />; }
     case "assumptions": return <Assumptions {...p} go={go} />;
     case "projectRegister": return <ProjectRegisterView {...p} />;
+    case "airportDrawing": return <AirportDrawingView />;
+    case "modelRows": return <ModelRowsView {...p} />;
+    case "waccBuildUp": return <WaccBuildUpView {...p} />;
     case "timeline": return <TimelineView steps={timeline ?? []} onSteps={onTimeline} />;
     case "capitalPlan": return <CapitalPlanView {...p} options={options} onOptions={onOptions} />;
     case "projectPrice": return <ProjectPrice {...p} />;

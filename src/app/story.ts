@@ -38,6 +38,9 @@ export type ViewName =
   | "capexByGroup"
   | "capitalPlan"
   | "timeline"
+  | "airportDrawing"
+  | "modelRows"
+  | "waccBuildUp"
   | "capexByProject"
   | "capexPax"
   | "capexMoved"
@@ -305,6 +308,7 @@ export const TOPICS: readonly Topic[] = [
     steps: [
       { short: "WACC scenarios", question: "What WACC do the scenarios and today's interest rates give?", chart: view("waccCalculator") },
       { short: "WACC by year", question: "What return does this pricing allow each year?", chart: view("waccByYear") },
+      { short: "WACC build-up", question: "How do the cost of debt and cost of equity add up to the WACC?", chart: view("waccBuildUp") },
     ],
   },
   {
@@ -394,6 +398,9 @@ export const TOPICS: readonly Topic[] = [
       { short: "Assumptions", question: "What are the key assumptions an airline should check first?", chart: view("assumptions") },
       { short: "Revenue billed", question: "What will the charges bill each year?", chart: view("revenueBilled") },
       { short: "Cash figures", question: "What cash figures does the funding model need?", chart: view("cashFigures") },
+      // The method as views a pack can take (UI-DIAG-001, 002).
+      { short: "How it's built", question: "How do the inputs become the price, row by row?", chart: view("modelRows") },
+      { short: "The airport", question: "Which parts of the airport sit in which kind of pool?", chart: view("airportDrawing") },
       { short: "Opex, existing, new", question: "How much of the revenue needed is opex, existing assets and new capex?", chart: view("revenueSplit") },
       { short: "One year by charge", question: "In one year, what does each charge recover for return, depreciation, tax and opex?", chart: view("yearByCharge") },
     ],
