@@ -140,7 +140,13 @@ export const PAGES: Partial<Record<TopicId, PageConfig>> = {
   // Opex (UI-PAGE-001): the four pricing-chain steps, then the opex inputs and the opex forecast by their dimensions.
   opex: { generate: [{ node: "input:opex" }, { node: "opex_forecast" }] },
   // Capex (UI-PAGE-005): its steps, then the capital plan by plan (drilling to project) and by asset class.
-  capex: { generate: [{ node: "input:capex" }] },
+  // Then capex commissioned by pool (GRA-READY-002), from the asset roll-forward's additions from the capital plan.
+  capex: {
+    generate: [{ node: "input:capex" }],
+    extra: [
+      { id: "capex:commissioned:pool", name: "Commissioned capex by pool", question: "How much capex is commissioned into each pool each year?", node: "asset_roll", measure: "Additions", series: "Pool", type: "stacked", filters: { Source: ["Capital plan"] } },
+    ],
+  },
     // Allocation is two tabs (UI-PAGE-006), hand-picked only: generated charts repeated the steps ("by Charge") or the
   // Compare panel ("by Version"). Opex allocation: its steps, then opex by end point.
   allocation: {
@@ -177,6 +183,8 @@ export const PAGES: Partial<Record<TopicId, PageConfig>> = {
   assets: {
     generate: [{ node: "input:assets" }],
     extra: [
+      // GRA-READY-001: the asset base as existing assets and the capital plan's additions, stacked.
+      { id: "roll:source", name: "Asset base, existing and new", question: "How much of the asset base is today's assets, and how much the capital plan?", node: "asset_roll", measure: "Closing", series: "Source", type: "stacked" },
       { id: "roll:Opening", name: "Opening value by class", question: "What is the asset base worth at the start of each year?", node: "asset_roll", measure: "Opening", series: "Class group", type: "stacked", drill: "Asset classes" },
       { id: "roll:Depreciation", name: "Depreciation by class", question: "How much is depreciated each year?", node: "asset_roll", measure: "Depreciation", series: "Class group", type: "stacked", drill: "Asset classes" },
       { id: "roll:Revaluation", name: "Revaluation by class", question: "How much is the asset base revalued each year?", node: "asset_roll", measure: "Revaluation", series: "Class group", type: "stacked", drill: "Asset classes" },

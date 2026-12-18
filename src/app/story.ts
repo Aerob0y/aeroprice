@@ -43,6 +43,7 @@ export type ViewName =
   | "assetRoll"
   | "poolSplit"
   | "poolPricedShare"
+  | "poolShareYear"
   | "poolCarries"
   | "poolCarriesAssets"
   | "aeroShare"
@@ -276,6 +277,7 @@ export const TOPICS: readonly Topic[] = [
       { short: "Pool size", question: "How much opex does each pool carry?", chart: view("poolCarries") },
       { short: "By charge", question: "How much opex does each charge carry?", chart: view("chargeCosts") },
       { short: "Change table", question: "Which allocator shares changed from the compared pricing?", chart: view("changeAllocation") },
+      { short: "Share by pool", question: "What share of each pool is aeronautical in one year?", chart: view("poolShareYear") },
     ],
   },
   {
@@ -287,6 +289,7 @@ export const TOPICS: readonly Topic[] = [
       { short: "Pool split", question: "Where does each pool send its costs?", chart: view("poolSplit") },
       { short: "Pool size", question: "How much of the asset base does each pool carry?", chart: view("poolCarriesAssets") },
       { short: "By charge", question: "How much of the asset base does each charge carry?", chart: view("assetsByCharge") },
+      { short: "Share by pool", question: "What share of each pool is aeronautical in one year?", chart: view("poolShareYear") },
     ],
   },
   {

@@ -19,7 +19,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ChartData, ChartSpec } from "../../contracts/chart.js";
 import type { Table } from "../../contracts/table.js";
 import { aggregate, drillState, naturalSort, toCsv } from "../../graphing/aggregate.js";
-import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, yearEndMonthOf, type CapexTiming, capexMovedData, FALL, MOVED_THRESHOLD, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, assetClassSpec, assetClassTable, assetRollData, averagePriceSpec, buildingBlocksData, CASH_NET, cashFiguresCsv, cashFiguresData, revenueBilledSpec, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, capexProjectsData, capexTotalData, labelFits, largestProjectsData, MAJOR_PROJECT, distinctValues, movementsData, PAX_PER_MOVEMENT, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX_REAL, periodCallouts, periodMarks, periodStarts, versionFilter, pricedEndPoints, pricePathSpec, REQUIREMENT, type VersionPick, AERO_MEASURES, aeroShareData, chargeCostsSpec, PRICED_PART, assetWaterfallData, pricingPeriodYears } from "../../graphing/views.js";
+import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, yearEndMonthOf, type CapexTiming, capexMovedData, FALL, MOVED_THRESHOLD, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, pricedSharePoolYearSpec, assetClassSpec, assetClassTable, assetRollData, averagePriceSpec, buildingBlocksData, CASH_NET, cashFiguresCsv, cashFiguresData, revenueBilledSpec, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, capexProjectsData, capexTotalData, labelFits, largestProjectsData, MAJOR_PROJECT, distinctValues, movementsData, PAX_PER_MOVEMENT, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX_REAL, periodCallouts, periodMarks, periodStarts, versionFilter, pricedEndPoints, pricePathSpec, REQUIREMENT, type VersionPick, AERO_MEASURES, aeroShareData, chargeCostsSpec, PRICED_PART, assetWaterfallData, pricingPeriodYears } from "../../graphing/views.js";
 import { Chart, OTHER_COLOUR, SERIES_COLOURS } from "./Chart.js";
 import { JudgementReasons, ReasonNote } from "./Reasons.js";
 import { reasonKey } from "../reasons.js";
@@ -1462,6 +1462,29 @@ function PoolPricedShare({ results, pick }: AllocationProps) {
   );
 }
 
+/** GRA-POOLSHARE-001: for one year, the aeronautical (priced) share of each pool, one bar per pool. */
+function PoolShareYear({ results, pick, fy, years, setFy }: AllocationProps) {
+  const table = results.allocation;
+  const priced = useMemo(() => pricedEndPoints(results.prices), [results.prices]);
+  const spec = useMemo(() => pricedSharePoolYearSpec(pick.version, fy, priced), [pick.version, fy, priced]);
+  const { data, error } = useAggregate(table, spec);
+  return (
+    <ViewCard
+      title="Aeronautical share by pool"
+      controls={<YearPick years={years} value={fy} onChange={setFy} />}
+      data={data}
+      error={error}
+      type="bar"
+      unit={`% of each pool to end points a charge recovers · ${pick.version} · ${fy}`}
+      decorate={chain(asPercent, horizontal)}
+      fold={false}
+      x="Pool"
+      height={Math.max(300, 120 + 36 * (data?.categories.length ?? 0))}
+      note="A pool with no share to a priced end point that year has no bar."
+    />
+  );
+}
+
 /** C19: for one year, the opex and closing asset value that flow through each pool. */
 function PoolCarries({ results, pick, fy, years, setFy, only }: AllocationProps & { only?: typeof POOL_OPEX | typeof POOL_ASSETS | undefined }) {
   const opex = only === POOL_ASSETS ? undefined : results["allocated:opex"];
@@ -1826,12 +1849,12 @@ export function useVersionBar(
 export type VersionListModel = VersionList & { choose: (label: string) => void; compare: (label: string | null) => void };
 
 /** One allocation view with its own year (the three shared one year on the old Key charts page). */
-function AllocationStep({ results, pick, which, only }: { results: Results; pick: VersionPick; which: "split" | "share" | "carries"; only?: typeof POOL_OPEX | typeof POOL_ASSETS | undefined }) {
+function AllocationStep({ results, pick, which, only }: { results: Results; pick: VersionPick; which: "split" | "share" | "shareYear" | "carries"; only?: typeof POOL_OPEX | typeof POOL_ASSETS | undefined }) {
   const years = useMemo(() => (results.allocation ? distinctValues(results.allocation, "FY") : []), [results.allocation]);
   const [year, setYear] = useState("");
   const fy = years.includes(year) ? year : (years[0] ?? "");
   const props = { results, pick, fy, years, setFy: setYear };
-  return which === "split" ? <PoolSplit {...props} /> : which === "share" ? <PoolPricedShare {...props} /> : <PoolCarries {...props} only={only} />;
+  return which === "split" ? <PoolSplit {...props} /> : which === "share" ? <PoolPricedShare {...props} /> : which === "shareYear" ? <PoolShareYear {...props} /> : <PoolCarries {...props} only={only} />;
 }
 
 const LIGHT_WORD: Record<string, string> = { green: "Aligned", amber: "Explain", red: "Differs", grey: "Info" };
@@ -2029,6 +2052,7 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     case "assetRoll": return <AssetRoll {...p} />;
     case "poolSplit": return <AllocationStep {...p} which="split" />;
     case "poolPricedShare": return <AllocationStep {...p} which="share" />;
+    case "poolShareYear": return <AllocationStep {...p} which="shareYear" />;
     case "poolCarries": return <AllocationStep {...p} which="carries" only={POOL_OPEX} />;
     case "poolCarriesAssets": return <AllocationStep {...p} which="carries" only={POOL_ASSETS} />;
     case "aeroShare": return <AeroShare {...p} only="Opex" />;

@@ -503,6 +503,14 @@ export function pricedSharePoolSpec(pick: VersionPick, endPoints: string[]): Cha
   return spec({ title: "Priced share by pool", node: "allocation", measure: "Share", x: "FY", series: "Pool", filters: { Version: versionFilter(pick), "End point": endPoints } });
 }
 
+/**
+ * GRA-POOLSHARE-001: for one version and year, the share of each pool that reaches the given end points (the priced
+ * ones: the aeronautical share), one bar per pool.
+ */
+export function pricedSharePoolYearSpec(version: string, fy: string, endPoints: string[]): ChartSpec {
+  return spec({ title: "Aeronautical share by pool", node: "allocation", measure: "Share", x: "Pool", series: null, type: "bar", filters: { Version: [version], FY: [fy], "End point": endPoints } });
+}
+
 export const POOL_OPEX = "Opex";
 export const POOL_ASSETS = "Closing asset value";
 
