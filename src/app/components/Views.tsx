@@ -32,6 +32,9 @@ import { ParametersView } from "./ParametersView.js";
 import { Assumptions } from "./Assumptions.js";
 import { projectPriceData, projectRegister } from "../../graphing/projectRegister.js";
 import { ProjectTest } from "./ProjectTest.js";
+import { PricingBridgeView, type ViewOptions } from "./PricingBridge.js";
+import { ChangeTableView } from "./ChangeTables.js";
+import { WhyMoved } from "./WhyMoved.js";
 import { capexTargets, noEdits, WHAT_IF, whatIfData, whatIfRuns } from "../../graphing/capexWhatIf.js";
 import { capexEffects, effectRuns, INTERACTION, rankedEffects, type EffectLevel } from "../../graphing/capexEffect.js";
 import { capexEditLabel, type CapexEdit } from "../../contracts/run.js";
@@ -117,7 +120,7 @@ export function withPeriodLabels(starts: { period: string; at: string }[], money
   };
 }
 
-const dollars = (v: number) => `$${v.toFixed(2)}`;
+export const dollars = (v: number) => `$${v.toFixed(2)}`;
 /** Totals and requirement lines. */
 const DARK = INK.offBlack;
 
@@ -373,7 +376,7 @@ export function useMixRuns(runMixes: RunMixes | undefined, channel: string, mixe
   return { runs: current ? state.runs : null, error: current ? state.error : null, busy: !!mixes && !!runMixes && (!current || (!state.runs && !state.error)) };
 }
 
-const signedDollars = (v: number) => `${v > 0 ? "+" : v < 0 ? "-" : ""}$${Math.abs(v).toFixed(Math.abs(v) < 0.01 && v !== 0 ? 4 : 2)}`;
+export const signedDollars = (v: number) => `${v > 0 ? "+" : v < 0 ? "-" : ""}$${Math.abs(v).toFixed(Math.abs(v) < 0.01 && v !== 0 ? 4 : 2)}`;
 
 /**
  * A waterfall drawing with its own label formats (GRA-WATERFALL-001). The first and last bars (series "Price") are
@@ -1078,7 +1081,7 @@ function LargestProjects({ results, pick }: { results: Results; pick: VersionPic
 }
 
 /** "+$1.6m" / "-$0.4m" from a $000 value, for the bar labels of C14. */
-const signedMillions = (v: number) => `${v > 0 ? "+" : v < 0 ? "-" : ""}$${Math.abs(v / 1000).toLocaleString("en-NZ", { maximumFractionDigits: Math.abs(v) < 100 ? 3 : 1 })}m`;
+export const signedMillions = (v: number) => `${v > 0 ? "+" : v < 0 ? "-" : ""}$${Math.abs(v / 1000).toLocaleString("en-NZ", { maximumFractionDigits: Math.abs(v) < 100 ? 3 : 1 })}m`;
 const MOVED_COLOURS: Record<string, string> = { [FALL]: SERIES.ochre, [RISE]: SERIES.teal, [TOTAL]: DARK };
 
 /**
@@ -1553,13 +1556,13 @@ function TrafficChange({ results, pick }: { results: Results; pick: VersionPick 
 
 // ---------------------------------------------------------------- Scenario comparison
 
-const millions = (v: number) => `$${(v / 1000).toLocaleString("en-NZ", { maximumFractionDigits: 1 })}m`;
+export const millions = (v: number) => `$${(v / 1000).toLocaleString("en-NZ", { maximumFractionDigits: 1 })}m`;
 
 
 // ---------------------------------------------------------------- Pack views: prices in a year, capex by group, version bridges (C27-C29)
 
 /** The dimension columns a table can be split by: not Version, FY, End point or allocation steps. */
-const splitColumns = (t: Table | undefined) =>
+export const splitColumns = (t: Table | undefined) =>
   t ? t.columns.filter((c) => c.role === "dimension" && !["Version", "FY", "Pool", "End point"].includes(c.name) && !c.name.startsWith("Step ")).map((c) => c.name) : [];
 
 /** C27: capex by group, counted when spent or when commissioned, all or the part allocated to priced end points, with the change from the baseline. */
@@ -1940,7 +1943,7 @@ function PricingPeriods({ results, pick }: { results: Results; pick: VersionPick
 const WASHUP_NOTE = (_results: Readonly<Record<string, Table>>) =>
   "Each wash-up in the washups input file, this version against the version it is compared with (what was priced), carried to the start of the next period. Positive is a refund to airlines. Without a washups file there is nothing to draw.";
 
-export function StoryView({ name, results, pick, runMixes, versioned = [], onSaveWhatIf, onUseWacc, yearEndMonth, go, waccScenarios, nzRegulation = true }: { name: ViewName; results: Results; pick: VersionPick; runMixes?: RunMixes | undefined; versioned?: string[]; onSaveWhatIf?: SaveWhatIf | undefined; onUseWacc?: UseWacc | undefined; yearEndMonth?: number | undefined; go?: ((tab: string) => void) | undefined; waccScenarios?: readonly (readonly string[])[] | undefined; nzRegulation?: boolean | undefined }) {
+export function StoryView({ name, results, pick, runMixes, versioned = [], onSaveWhatIf, onUseWacc, yearEndMonth, go, waccScenarios, nzRegulation = true, options, onOptions }: { name: ViewName; options?: ViewOptions | undefined; onOptions?: ((o: ViewOptions) => void) | undefined; results: Results; pick: VersionPick; runMixes?: RunMixes | undefined; versioned?: string[]; onSaveWhatIf?: SaveWhatIf | undefined; onUseWacc?: UseWacc | undefined; yearEndMonth?: number | undefined; go?: ((tab: string) => void) | undefined; waccScenarios?: readonly (readonly string[])[] | undefined; nzRegulation?: boolean | undefined }) {
   const p = { results, pick };
   switch (name) {
     case "trafficChange": return <TrafficChange {...p} />;
@@ -2003,5 +2006,11 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     case "projectRegister": return <ProjectRegisterView {...p} />;
     case "projectPrice": return <ProjectPrice {...p} />;
     case "projectTest": return <ProjectTest {...p} runMixes={runMixes} />;
+    case "changeCapex": return <ChangeTableView {...p} kind="capex" options={options} onOptions={onOptions} />;
+    case "changeOpex": return <ChangeTableView {...p} kind="opex" options={options} onOptions={onOptions} />;
+    case "changeTraffic": return <ChangeTableView {...p} kind="traffic" options={options} onOptions={onOptions} />;
+    case "changeAllocation": return <ChangeTableView {...p} kind="allocation" options={options} onOptions={onOptions} />;
+    case "whyMoved": return <WhyMoved {...p} go={go} />;
+    case "pricingBridge": return <PricingBridgeView {...p} runMixes={runMixes} versioned={versioned} options={options} onOptions={onOptions} />;
   }
 }

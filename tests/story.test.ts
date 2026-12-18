@@ -19,7 +19,7 @@ const nodes = modelNodes(state.datasets).map((n) => n.id);
 
 describe("tab bar", () => {
   it("follows the logic chain, with every result under one tab's Explore (covers UI-001)", () => {
-    expect(TOPICS.map((t) => t.name)).toEqual(["Traffic", "Opex", "Capex", "Projects", "Asset base", "Opex allocation", "Capex allocation", "WACC", "Pricing periods", "Escalators", "Revaluation", "Depreciation", "Disposals", "Useful lives", "Remaining lives", "Wash-ups", "Revenue", "Prices"]);
+    expect(TOPICS.map((t) => t.name)).toEqual(["Traffic", "Opex", "Capex", "Projects", "Asset base", "Opex allocation", "Capex allocation", "WACC", "Pricing periods", "Escalators", "Revaluation", "Depreciation", "Disposals", "Useful lives", "Remaining lives", "Wash-ups", "Revenue", "Prices", "What changed"]);
     const ds = exploreDatasets(nodes);
     const all = Object.values(ds).flat();
     // Every result node except the time grid sits under exactly one tab.
@@ -40,7 +40,7 @@ describe("six screens on the top bar", () => {
     const shown = (id: ScreenId) => SCREENS.find((g) => g.id === id)!.items.map((i) => (i.kind === "topic" ? topic(i.id).name : i.kind === "page" ? i.label : "downloads"));
     expect(shown("inputs")).toEqual(["Traffic", "Opex", "Capex", "Projects", "Asset base", "Opex allocation", "Capex allocation", "Input data", "Escalators", "Revaluation", "Depreciation", "Disposals", "Useful lives", "Remaining lives"]);
     expect(shown("options")).toEqual(["Pricings and versions", "Edit pricing periods", "Settings", "WACC", "Pricing periods"]);
-    expect(shown("results")).toEqual(["Revenue", "Prices", "Any years", "Money carried", "Other airports", "How it works", "Wash-ups"]);
+    expect(shown("results")).toEqual(["Revenue", "Prices", "What changed", "Any years", "Money carried", "Other airports", "How it works", "Wash-ups"]);
     expect(shown("pack")).toEqual(["Key charts", "downloads"]);
     expect(packDownloads().map((d) => d.label)).toEqual(["Export results to Excel…", "Share with an airline…", "Published prices file…", "Reviewer file (read-only)…"]);
     // Every story tab sits in exactly one screen, and every page the bar reached before still is.
@@ -130,7 +130,7 @@ describe("story steps", () => {
     expect(parseStoryTab("ds:prices")).toBeNull();
     // Tabs carry no numbers, and the Opex charts are named for the chart picker.
     for (const t of TOPICS) expect(t.name).not.toMatch(/\d/);
-    expect(topic("opex").steps.map((s) => s.short)).toEqual(["Total Opex", "Opex Allocations", "Opex Per Unit", "Opex Versions"]);
+    expect(topic("opex").steps.map((s) => s.short)).toEqual(["Total Opex", "Opex Allocations", "Opex Per Unit", "Opex Versions", "Change table"]);
   });
 
   it("walks Back and Next across tabs, from Traffic step 1 to the last Prices step (covers UI-STORY-002)", () => {
@@ -138,7 +138,8 @@ describe("story steps", () => {
     expect(nextStep("traffic", 1)).toEqual({ topic: "traffic", step: 2 });
     expect(nextStep("traffic", topic("traffic").steps.length)).toEqual({ topic: "opex", step: 1 });
     expect(previousStep("opex", 1)).toEqual({ topic: "traffic", step: topic("traffic").steps.length });
-    expect(nextStep("prices", topic("prices").steps.length)).toBeNull();
+    expect(nextStep("prices", topic("prices").steps.length)).toEqual({ topic: "changes", step: 1 });
+    expect(nextStep("changes", topic("changes").steps.length)).toBeNull();
     // Next from the start visits every step once, in order.
     let at: { topic: (typeof TOPICS)[number]["id"]; step: number } | null = { topic: "traffic", step: 1 };
     let n = 0;

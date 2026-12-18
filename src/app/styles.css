@@ -727,3 +727,17 @@ main.how-main { max-width: none; }
 .key-points li { margin: 2px 0; }
 .key-points li.numbered { list-style: none; margin-left: -20px; }
 .key-points li.numbered b { display: inline-block; width: 20px; color: #0e6b6b; }
+
+/* "Why did the price move" (UI-WHY-001): six small panels, three across on a wide screen, one on a phone. */
+.why-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.why-panel { border: 1px solid var(--line, #e3e1dc); border-radius: 6px; padding: 8px 10px; }
+.why-panel .hint { margin: 2px 0 4px; }
+/* Bridge order (UI-PBRIDGE-001) and change tables (UI-CHANGE-001). */
+.bridge-order ol { margin: 4px 0 8px; padding-left: 22px; }
+.bridge-order li { padding: 3px 0; cursor: grab; }
+.bridge-order li .grip { color: var(--ink-2, #888); margin-right: 4px; }
+.change-table tr.status-added td:nth-child(2) { color: #1d7a5f; font-weight: 600; }
+.change-table tr.status-removed td:nth-child(2) { color: #a3412e; font-weight: 600; }
+.change-table tr.status-moved td:nth-child(2) { color: #7a5c00; font-weight: 600; }
+.change-table tr.difference td, .what-if-grid tr.difference td { color: var(--ink-2, #666); font-style: italic; }
+.what-if-named .row { gap: 6px; margin: 4px 0; flex-wrap: wrap; }

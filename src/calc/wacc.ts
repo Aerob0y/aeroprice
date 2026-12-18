@@ -254,3 +254,34 @@ export function waccBuildUp(i: WaccInputs): WaccResult {
     vanillaAt: r4(vanilla.plus(shift)),
   };
 }
+
+/**
+ * CALC-WACC-006: the risk-free rate at which the build-up (CALC-WACC-004, 005) gives `wacc`, with every other input as
+ * given, before the 4-place rounding: the WACC is a straight line in the risk-free rate, so
+ *   post-tax: rf = (W - shift - (p + d)(1 - Tc)L - Equity beta x TAMRP x (1 - L)) / ((1 - Tc)L + (1 - Ti)(1 - L))
+ *   vanilla:  rf = (W - shift - (p + d)L - Equity beta x TAMRP x (1 - L)) / (L + (1 - Ti)(1 - L))
+ * so a what-if can change one input of a WACC that was typed rather than built up (CALC-NAMED-002).
+ */
+export function impliedRiskFree(i: Omit<WaccInputs, "riskFree">, wacc: string, basis: "post-tax" | "vanilla"): Decimal {
+  const L = rate(i.leverage, "Leverage");
+  if (L.lt(0) || L.gte(1)) throw new Error(`Leverage must be from 0 to below 1, got ${i.leverage}`);
+  const z = PERCENTILE_Z[i.percentile];
+  if (z === undefined) throw new Error(`Percentile must be one of ${Object.keys(PERCENTILE_Z).join(", ")}, got ${i.percentile}`);
+  const equityBeta = rate(i.assetBeta, "Asset beta").dividedBy(ONE.minus(L)).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+  const debt = rate(i.debtPremium, "Debt premium").plus(rate(i.debtIssuance, "Debt issuance costs"));
+  const keep = basis === "post-tax" ? ONE.minus(rate(i.corporateTax, "Corporate tax rate")) : ONE;
+  const shift = new Decimal(z).times(rate(i.standardError, "Standard error"));
+  const fixed = debt.times(keep).times(L).plus(equityBeta.times(rate(i.tamrp, "TAMRP")).times(ONE.minus(L)));
+  const slope = keep.times(L).plus(ONE.minus(rate(i.investorTax, "Investor tax rate")).times(ONE.minus(L)));
+  return rate(wacc, "WACC").minus(shift).minus(fixed).dividedBy(slope);
+}
+
+/**
+ * CALC-NAMED-002: the change in the WACC when one build-up input is set to `value`, every other input as `base`: the
+ * build-up with the new input less the build-up with the old, each rounded as published (post-tax or vanilla, at the
+ * percentile). Changing leverage changes the equity beta too.
+ */
+export function waccChange(base: WaccInputs, input: keyof Omit<WaccInputs, "percentile">, value: string, basis: "post-tax" | "vanilla"): Decimal {
+  const pick = (r: WaccResult) => (basis === "post-tax" ? r.postTaxAt : r.vanillaAt);
+  return pick(waccBuildUp({ ...base, [input]: value })).minus(pick(waccBuildUp(base)));
+}
