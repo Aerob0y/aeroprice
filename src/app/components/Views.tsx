@@ -10,7 +10,7 @@ import { escalatorIndexData, assetLivesData, disposalSaleData, escalatorRateData
 import { Glossed } from "./Glossary.js";
 import { revenueSplitData } from "../../graphing/revenueSplit.js";
 import { ALL_CAPEX, capexPeriodTotals, PRICED_CAPEX, scopedCapex, type CapexPeriodTotals, type CapexScope } from "../../graphing/capexScope.js";
-import { categoryBars, categoryFirstYears, categoryPriceData, periodFirstYears } from "../../graphing/categoryPrices.js";
+import { categoryBars, categoryFirstYears, categoryPriceData, categoryStack, categoryStackChart, periodFirstYears } from "../../graphing/categoryPrices.js";
 import { LABEL_STYLE, labelSide, withValueLabels } from "../../graphing/labels.js";
 import { washupPaymentData, washupPeriodData, washupPriceData, washupYearData } from "../../graphing/washupViews.js";
 import type * as echarts from "echarts";
@@ -307,7 +307,45 @@ function AveragePrice({ results, pick }: { results: Results; pick: VersionPick }
  * version, the chosen version solid with its price labelled at the start of each pricing period, then a table of each
  * category's price in the first year of each of the chosen version's periods.
  */
-function CategoryPrices({ results, pick }: { results: Results; pick: VersionPick }) {
+/** A total label over each stacked bar (GRA-CAT-005): an invisible last series carrying the sum. */
+function withStackTotals(option: Option, data: ChartData): Option {
+  const series = Array.isArray(option.series) ? option.series : [];
+  const totals = data.categories.map((_, i) => data.series.reduce((t, s) => t + (s.values[i] === null || s.values[i] === undefined ? 0 : Number(s.values[i])), 0));
+  const stack = (series[0] as { stack?: string } | undefined)?.stack ?? "total";
+  const top = { name: "Total", type: "bar", stack, data: totals.map(() => 0), itemStyle: { color: "transparent" }, tooltip: { show: false }, label: { show: true, position: "top", ...LABEL_STYLE, fontWeight: "bold", formatter: (p: { dataIndex: number }) => dollars(totals[p.dataIndex]!) } };
+  return { ...option, series: [...series, top] as NonNullable<Option["series"]> };
+}
+
+/** GRA-CAT-005: the grouped summary of charges: each category's charges under their group, a subtotal per group and the total. */
+function CategoryStackTable({ stack, version, year }: { stack: NonNullable<ReturnType<typeof categoryStack>>; version: string; year: string }) {
+  const money = (v: string) => `$${Number(v).toFixed(2)}`;
+  return (
+    <div className="table-wrap">
+      <table className="numbers">
+        <caption>Summary of charges per passenger, {version}, {year}</caption>
+        <thead><tr><th>Category</th>{stack.grouped && <th>Group</th>}<th>Charge</th><th>Price</th></tr></thead>
+        <tbody>
+          {stack.categories.flatMap((c) => [
+            ...c.parts.flatMap((p, k) => [
+              ...p.charges.map((ch, i) => (
+                <tr key={`${c.category}|${p.name}|${ch.charge}`}>
+                  <th scope="row">{i === 0 && k === 0 ? c.category : ""}</th>
+                  {stack.grouped && <td>{i === 0 ? p.name : ""}</td>}
+                  <td>{ch.charge}</td>
+                  <td className="num">{money(ch.price)}</td>
+                </tr>
+              )),
+              ...(stack.grouped && p.charges.length > 1 ? [<tr key={`${c.category}|${p.name}|sub`} className="subtotal"><th scope="row" /><td colSpan={2}>{p.name} subtotal</td><td className="num">{money(p.price)}</td></tr>] : []),
+            ]),
+            <tr key={`${c.category}|total`} className="total"><th scope="row" /><td colSpan={stack.grouped ? 2 : 1}><b>{c.category} total</b></td><td className="num"><b>{money(c.total)}</b></td></tr>,
+          ])}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function CategoryPrices({ results, pick, options, onOptions }: { results: Results; pick: VersionPick; options?: ViewOptions | undefined; onOptions?: ((o: ViewOptions) => void) | undefined }) {
   const [runs, setRuns] = useState<"compared" | "all">("compared");
   const all = useMemo(() => (results.prices ? distinctValues(results.prices, "Version") : []), [results.prices]);
   const versions = useMemo(() => (runs === "all" ? [pick.version, ...all.filter((v) => v !== pick.version)] : versionFilter(pick)), [runs, all, pick]);
@@ -316,16 +354,27 @@ function CategoryPrices({ results, pick }: { results: Results; pick: VersionPick
   const starts = useMemo(() => periodFirstYears(results.prices, pick.version), [results.prices, pick.version]);
   const decorate = useMemo(() => withPeriodLabels(starts, dollars), [starts]);
   // GRA-CAT-004, UI-CAT-002: bars for one pricing period's first year, each bar labelled.
-  const [shape, setShape] = useState<"lines" | "bars">("lines");
-  const [period, setPeriod] = useState("");
+  // The choice of shape and period is kept with a view made from this step (UI-CAT-003).
+  const [own, setOwn] = useState<ViewOptions>({});
+  const opts = options ?? own;
+  const setOpts = (o: ViewOptions) => (onOptions ? onOptions({ ...opts, ...o }) : setOwn({ ...opts, ...o }));
+  const shape = opts.categoryShow === "bars" || opts.categoryShow === "stack" ? opts.categoryShow : "lines";
+  const period = typeof opts.categoryPeriod === "string" ? opts.categoryPeriod : "";
+  const setShape = (v: "lines" | "bars" | "stack") => setOpts({ categoryShow: v });
+  const setPeriod = (v: string) => setOpts({ categoryPeriod: v });
   const shownPeriod = starts.some((s) => s.period === period) ? period : (starts[0]?.period ?? "");
   const bars = useMemo(() => (shape === "bars" ? categoryBars(results.prices, results.published_charges, versions, shownPeriod) : null), [shape, results.prices, results.published_charges, versions, shownPeriod]);
   const barLabels = useMemo<Decorate>(() => (o, d) => withValueLabels(o, d, "all", dollars), []);
+  // GRA-CAT-005: the chosen version's price per category in that year as a stack of its charges or groups.
+  const stackYear = starts.find((s) => s.period === shownPeriod)?.at ?? "";
+  const stack = useMemo(() => (shape === "stack" && stackYear ? categoryStack(results.prices, results.published_charges, results.charge_groups, pick.version, stackYear) : null), [shape, stackYear, results.prices, results.published_charges, results.charge_groups, pick.version]);
+  const stackData = useMemo(() => (stack ? categoryStackChart(stack) : null), [stack]);
+  const stackLabels = useMemo<Decorate>(() => (o, d) => withStackTotals(withValueLabels(o, d, "all", dollars), d), []);
   const controls = (
     <>
       <Pick label="Runs" value={runs === "all" ? "Every version" : "Chosen and compared-with"} options={["Chosen and compared-with", "Every version"]} onChange={(v) => setRuns(v === "Every version" ? "all" : "compared")} />
-      <Pick label="Show" value={shape === "bars" ? "Bars" : "Lines by year"} options={["Lines by year", "Bars"]} onChange={(v) => setShape(v === "Bars" ? "bars" : "lines")} />
-      {shape === "bars" && starts.length > 0 && <Pick label="Pricing period" value={shownPeriod} options={starts.map((s) => s.period)} onChange={setPeriod} />}
+      <Pick label="Show" value={shape === "bars" ? "Bars" : shape === "stack" ? "Stack of charges" : "Lines by year"} options={["Lines by year", "Bars", "Stack of charges"]} onChange={(v) => setShape(v === "Bars" ? "bars" : v === "Stack of charges" ? "stack" : "lines")} />
+      {shape !== "lines" && starts.length > 0 && <Pick label="Pricing period" value={shownPeriod} options={starts.map((s) => s.period)} onChange={setPeriod} />}
     </>
   );
   if (!data) return <ViewCard title="Price per passenger by category" controls={controls} data={null} type="line" note="Needs a charge on a passenger basis." />;
@@ -333,7 +382,12 @@ function CategoryPrices({ results, pick }: { results: Results; pick: VersionPick
   return (
     <section className="panel view">
       <div className="controls">{controls}</div>
-      {shape === "bars" ? (
+      {shape === "stack" ? (
+        <>
+          <ViewCard title={`Price per passenger by category, ${pick.version}, ${stackYear}`} data={stackData} type="stacked" unit="$ per passenger" decorate={stackLabels} {...(stackData ? {} : { note: "The chosen version has no passenger charges that year." })} />
+          {stack && <CategoryStackTable stack={stack} version={pick.version} year={stackYear} />}
+        </>
+      ) : shape === "bars" ? (
         <ViewCard title={`Price per passenger by category, ${shownPeriod} (${starts.find((s) => s.period === shownPeriod)?.at ?? ""})`} data={bars} type="bar" unit="$ per passenger" decorate={barLabels} {...(bars ? {} : { note: "The chosen version has no pricing periods." })} />
       ) : (
         <div className="small-charts">
@@ -343,11 +397,11 @@ function CategoryPrices({ results, pick }: { results: Results; pick: VersionPick
         </div>
       )}
       <p className="hint">
-        <Glossed text={shape === "bars" ? "Each category's price in the first year of the pricing period, one bar per version, each labelled." : data.source === "published"
+        <Glossed text={shape === "stack" ? (stack?.grouped ? "Each category's price as the sum of its charges, stacked by the charges' Group, with the total on top." : "Each category's price as the sum of its charges, with the total on top. Give charges a Group in the charges file to stack by group.") : shape === "bars" ? "Each category's price in the first year of the pricing period, one bar per version, each labelled." : data.source === "published"
           ? "Each published charge on a passenger basis: the charges it adds (for example airfield and terminal) summed, by year. Solid: the chosen version, labelled at the start of each pricing period; dashed: the other versions."
           : "Each passenger charge by year (no published charges add charges together). Solid: the chosen version, labelled at the start of each pricing period; dashed: the other versions."} />
       </p>
-      {table && table.periods.length > 0 && (
+      {shape !== "stack" && table && table.periods.length > 0 && (
         <div className="table-wrap">
           <table className="numbers">
             <caption>Price per passenger in the first year of each pricing period of {pick.version}</caption>
@@ -1991,7 +2045,7 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     }
     case "pricePath": return <PricePath {...p} />;
     case "averagePrice": return <AveragePrice {...p} />;
-    case "categoryPrices": return <CategoryPrices {...p} />;
+    case "categoryPrices": return <CategoryPrices {...p} options={options} onOptions={onOptions} />;
     case "capexEffect": return <CapexEffect {...p} runMixes={runMixes} versioned={versioned} />;
     case "capexWhatIf": return <CapexWhatIf {...p} runMixes={runMixes} versioned={versioned} onSaveWhatIf={onSaveWhatIf} />;
     case "comcomChecks": return <ComcomChecks {...p} go={go} />;

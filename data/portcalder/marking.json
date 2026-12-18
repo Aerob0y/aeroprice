@@ -512,6 +512,11 @@
         "name": "Weight",
         "role": "attribute",
         "type": "decimal"
+      },
+      {
+        "name": "Group",
+        "role": "attribute",
+        "type": "string"
       }
     ]
   },

@@ -36,6 +36,7 @@ import { periodStepsNode } from "./nodes/periodSteps.js";
 import { priceBuildUpNode } from "./nodes/priceBuildUp.js";
 import { AGREED_PRICES, makePricePathNode, PRICE_PATHS } from "./nodes/pricePath.js";
 import { makePricesNode, PAST_PRICES } from "./nodes/prices.js";
+import { chargeGroupsNode } from "./nodes/chargeGroups.js";
 import { publishedChargesNode } from "./nodes/publishedCharges.js";
 import { residualRabNode } from "./nodes/residualRab.js";
 import { timegrid } from "./nodes/timegrid.js";
@@ -128,6 +129,8 @@ export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[
       const outturns = has(datasets.versions, "Version", "Status") && datasets.versions!.rows.some((r) => r.Status === "Outturn");
       nodes.push(periodsNode, makePricesNode(past, outturns), makeChargedPricesNode(washups || opening), valueCheckNode, horizonChecksNode(opexSource, notForecast, withTraffic));
       if (has(datasets.published_charges, "Published charge", "Charge")) nodes.push(publishedChargesNode);
+      // Each charge's Group, for the stacked and grouped price views (CALC-GRP-001).
+      if (has(datasets.charges, "Charge", "Group")) nodes.push(chargeGroupsNode);
       nodes.push(priceBuildUpNode, confirmationNode, comcomChecksNode);
       // ComCom disclosure schedules S18 to S20 (#4); S18(xi) names capex projects when capex is allocated.
       nodes.push(makeComcomS18Node(nodes.some((n) => n.id === allocatedId("capex"))), comcomS19Node, comcomS20Node);

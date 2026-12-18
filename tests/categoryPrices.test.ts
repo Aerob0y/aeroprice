@@ -7,7 +7,7 @@ import type { Table } from "../src/contracts/table.js";
 import { Engine } from "../src/engine/engine.js";
 import { pageCharts } from "../src/app/chartPage.js";
 import { topic } from "../src/app/story.js";
-import { categoryBars, categoryFirstYears, categoryPriceData, periodFirstYears } from "../src/graphing/categoryPrices.js";
+import { categoryBars, categoryFirstYears, categoryPriceData, categoryStack, categoryStackChart, periodFirstYears } from "../src/graphing/categoryPrices.js";
 import { airportState } from "./airports.js";
 import { renderPage } from "./pages.js";
 import { southlakeState } from "./southlake.js";
@@ -92,7 +92,55 @@ describe("Price per passenger by category", () => {
     expect(categoryBars(prices, published, vs, "No such period")).toBeNull();
     // The view offers Bars and labels every bar.
     const src = readFileSync("src/app/components/Views.tsx", "utf8");
-    expect(src).toContain('options={["Lines by year", "Bars"]}');
+    expect(src).toContain('options={["Lines by year", "Bars", "Stack of charges"]}');
     expect(src).toContain('withValueLabels(o, d, "all", dollars)');
+  });
+
+  it("gives each charge its Group without moving any price or volume (covers CALC-GRP-001)", () => {
+    const groups = ridgeway("charge_groups")!;
+    expect(groups.rows.find((r) => r.Charge === "Terminal international passenger")?.Group).toBe("Terminal");
+    expect(groups.rows.find((r) => r.Charge === "Airfield international passenger")?.Group).toBe("Airfield");
+    // The same model without the Group column prices and levies exactly the same.
+    const state = airportState("ridgeway");
+    const charges = state.datasets.charges!;
+    const without = run({ ...state, datasets: { ...state.datasets, charges: { ...charges, columns: charges.columns.filter((c) => c.name !== "Group"), rows: charges.rows.map(({ Group: _g, ...r }) => r) } } });
+    expect(without("charge_groups")).toBeUndefined();
+    for (const node of ["prices", "charge_volumes", "airline_charges", "average_price"]) expect(without(node)?.rows).toEqual(ridgeway(node)?.rows);
+    // A blank Group is Ungrouped.
+    const blank = run({ ...state, datasets: { ...state.datasets, charges: { ...charges, rows: charges.rows.map((r) => ({ ...r, Group: null })) } } });
+    expect(new Set(blank("charge_groups")!.rows.map((r) => r.Group))).toEqual(new Set(["Ungrouped"]));
+  });
+
+  it("stacks each category's charges or groups to its price exactly, with a grouped summary (covers GRA-CAT-005)", () => {
+    const prices = ridgeway("prices")!, published = ridgeway("published_charges")!;
+    const version = versionsOf(prices)[0]!;
+    const fy = periodFirstYears(prices, version)[0]!.at;
+    const stack = categoryStack(prices, published, ridgeway("charge_groups"), version, fy)!;
+    expect(stack.grouped).toBe(true);
+    for (const c of stack.categories) {
+      const pub = published.rows.find((r) => r.Version === version && r.FY === fy && r["Published charge"] === c.category)!;
+      expect(c.total).toBe(String(pub.Price));
+      expect(c.parts.map((p) => p.name)).toEqual(["Airfield", "Terminal"]);
+    }
+    const chart = categoryStackChart(stack);
+    expect(chart.series.map((s) => s.name)).toEqual(["Airfield", "Terminal"]);
+    chart.categories.forEach((c, i) => expect(chart.series.reduce((t, s) => t + Number(s.values[i]), 0)).toBeCloseTo(Number(stack.categories[i]!.total), 9));
+    // Without groups each charge is its own part.
+    const plain = categoryStack(prices, published, undefined, version, fy)!;
+    expect(plain.grouped).toBe(false);
+    expect(plain.categories[0]!.parts.every((p) => p.charges.length === 1 && p.name === p.charges[0]!.charge)).toBe(true);
+    expect(categoryStack(prices, published, undefined, version, "FY1900")).toBeNull();
+    // The view draws the stack with its total on top and the summary table under it.
+    const src = readFileSync("src/app/components/Views.tsx", "utf8");
+    expect(src).toContain('options={["Lines by year", "Bars", "Stack of charges"]}');
+    expect(src).toContain("withStackTotals(withValueLabels(o, d, \"all\", dollars), d)");
+    expect(src).toContain("<caption>Summary of charges per passenger, {version}, {year}</caption>");
+  });
+
+  it("keeps the Show choice and pricing period with a view (covers UI-CAT-003)", () => {
+    const src = readFileSync("src/app/components/Views.tsx", "utf8");
+    expect(src).toContain("setOpts({ categoryShow: v })");
+    expect(src).toContain("setOpts({ categoryPeriod: v })");
+    expect(src).toContain('case "categoryPrices": return <CategoryPrices {...p} options={options} onOptions={onOptions} />;');
   });
 });

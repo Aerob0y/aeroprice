@@ -7,6 +7,7 @@
  */
 import type { ChartData } from "../contracts/chart.js";
 import type { Table } from "../contracts/table.js";
+import DecimalBase from "decimal.js";
 import { naturalSort } from "./aggregate.js";
 
 const text = (v: unknown) => (v === null || v === undefined ? "" : String(v).trim());
@@ -126,4 +127,68 @@ export function categoryBars(prices: Table | undefined, published: Table | undef
   const names = versions.filter((v) => table.lines.some((l) => l.version === v));
   const series = names.map((v) => ({ name: v, values: categories.map((c) => table.lines.find((l) => l.category === c && l.version === v)?.values[at] ?? null) }));
   return { categories, series, seriesColumn: "Version", unit: "$ per passenger" };
+}
+
+/** One part of a category's price: a charge, or a group of its charges (GRA-CAT-005). */
+export interface CategoryPart {
+  name: string;
+  charges: { charge: string; price: string }[];
+  /** The part's price, exact: the sum of its charges'. */
+  price: string;
+}
+
+export interface CategoryStack {
+  /** One per category, natural order: its parts (by group when groups are given) and its total, exact. */
+  categories: { category: string; parts: CategoryPart[]; total: string }[];
+  /** Whether the parts are groups (charge_groups was given) or single charges. */
+  grouped: boolean;
+}
+
+const Exact = DecimalBase.clone({ precision: 80, toExpNeg: -80, toExpPos: 80 });
+const addExact = (a: string, b: string): string => new Exact(a).plus(b).toString();
+
+/**
+ * GRA-CAT-005: each passenger category's price in one version and year as the sum of its charges (the published
+ * charge's components, or the charge itself), grouped by the charges' Group when `groups` (charge_groups) is given.
+ * The parts add exactly to the category's price. Null with no passenger categories priced that year.
+ */
+export function categoryStack(prices: Table | undefined, published: Table | undefined, groups: Table | undefined, version: string, fy: string): CategoryStack | null {
+  const priceOf = new Map<string, string>();
+  for (const r of prices?.rows ?? []) if (text(r.Version) === version && text(r.FY) === fy) priceOf.set(text(r.Charge), text(r.Price));
+  const groupOf = new Map((groups?.rows ?? []).map((r) => [text(r.Charge), text(r.Group)]));
+  const pub = (published?.rows ?? []).filter((r) => text(r.Basis) === PASSENGER_BASIS && text(r.Version) === version && text(r.FY) === fy);
+  const lists: [string, string[]][] = pub.length
+    ? pub.map((r) => [text(r["Published charge"]), text(r.Components).split(" + ").filter(Boolean)])
+    : (prices?.rows ?? []).filter((r) => text(r.Basis) === PASSENGER_BASIS && text(r.Version) === version && text(r.FY) === fy).map((r) => [text(r.Charge), [text(r.Charge)]]);
+  if (!lists.length) return null;
+  const grouped = !!groups;
+  const categories = [...new Set(lists.map(([c]) => c))].sort(naturalSort).map((category) => {
+    const charges = lists.find(([c]) => c === category)![1];
+    const parts: CategoryPart[] = [];
+    for (const charge of charges) {
+      const price = priceOf.get(charge) ?? "0";
+      const name = grouped ? (groupOf.get(charge) ?? charge) : charge;
+      const part = parts.find((p) => p.name === name);
+      if (part) {
+        part.charges.push({ charge, price });
+        part.price = addExact(part.price, price);
+      } else parts.push({ name, charges: [{ charge, price }], price });
+    }
+    return { category, parts, total: parts.reduce((t, p) => addExact(t, p.price), "0") };
+  });
+  return { categories, grouped };
+}
+
+/**
+ * GRA-CAT-005: the stack as a chart: one bar per category, one stacked series per part name (groups in the order
+ * first met, or charges), each the part's price; a category without that part has none.
+ */
+export function categoryStackChart(stack: CategoryStack): ChartData {
+  const names = [...new Set(stack.categories.flatMap((c) => c.parts.map((p) => p.name)))];
+  return {
+    categories: stack.categories.map((c) => c.category),
+    series: names.map((name) => ({ name, values: stack.categories.map((c) => c.parts.find((p) => p.name === name)?.price ?? null) })),
+    seriesColumn: stack.grouped ? "Group" : "Charge",
+    unit: "$ per passenger",
+  };
 }

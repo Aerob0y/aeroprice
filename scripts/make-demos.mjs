@@ -249,8 +249,9 @@ function build(cfg) {
     ...(cfg.pricings ? [[V.tiltOverall, "", "Overall tilt: Real price", "1", "flag"], [V.tiltAsset, "", "Asset tilt: Real price", "1", "flag"]] : []),
   ];
   write(dir, "parameters.csv", ["Version", "Date", "Parameter", "Value", "Unit"], pRows);
-  write(dir, "charges.csv", ["Charge", "Recovers", "Basis", "Market", "Aircraft", "Weight band", "Time band", "Share", "Periods", "First charge year", "Profile", "Hold on zero", "Weight"],
-    cfg.charges.map((c) => [c.charge, c.recovers, c.basis, c.market ?? "", c.aircraft ?? "", c.band ?? "", c.time ?? "", c.share ?? "", "", "", "", "", ""]));
+  write(dir, "charges.csv", ["Charge", "Recovers", "Basis", "Market", "Aircraft", "Weight band", "Time band", "Share", "Periods", "First charge year", "Profile", "Hold on zero", "Weight", "Group"],
+    // Group (CALC-GRP-001): terminal charges apart from the airfield ones, for the stacked price per category.
+    cfg.charges.map((c) => [c.charge, c.recovers, c.basis, c.market ?? "", c.aircraft ?? "", c.band ?? "", c.time ?? "", c.share ?? "", "", "", "", "", "", c.group ?? (/terminal/i.test(c.charge) ? "Terminal" : "Airfield")]));
   write(dir, "published_charges.csv", ["Published charge", "Charge"], cfg.published);
   // Chart style (GRA-STYLE-001): the same ratios and house colours as Southlake, as a starting point to edit.
   writeFileSync(new URL("chart_style.csv", dir), readFileSync(new URL("southlake/chart_style.csv", ROOT), "utf8"));
@@ -322,6 +323,8 @@ function build(cfg) {
   // version against the pricing it is compared with: passengers on the period total with a 5% band, airfield volumes
   // shared 50/50 and capped, capex delivery refunded only, and capex amount by group envelope with a de minimis.
   // Port Calder runs one capex timing wash-up: projects of $1m or more moved a year or more, renewals left out.
+  // The charges' Group column (CALC-GRP-001), not in Southlake's marking.
+  marking.charges.columns.push({ name: "Group", role: "attribute", type: "string" });
   const W = ["Wash-up", "Applies to", "Input", "Charges", "Capex groups", "Leave out", "Compare by", "Test", "Trigger", "Minimum move", "Smallest", "Washed up", "Share", "Direction", "De minimis", "Cap", "Paid", "Rate", "Note"];
   marking.washups = {
     dataset: "washups",
