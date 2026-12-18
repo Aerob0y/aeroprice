@@ -12,6 +12,7 @@ import { revenueSplitData } from "../../graphing/revenueSplit.js";
 import { ALL_CAPEX, capexPeriodTotals, PRICED_CAPEX, scopedCapex, type CapexPeriodTotals, type CapexScope } from "../../graphing/capexScope.js";
 import { categoryBars, categoryFirstYears, categoryPriceData, categoryStack, categoryStackChart, periodFirstYears } from "../../graphing/categoryPrices.js";
 import { LABEL_STYLE, labelSide, withValueLabels } from "../../graphing/labels.js";
+import { withComparedLine } from "../../graphing/mixed.js";
 import { washupPaymentData, washupPeriodData, washupPriceData, washupYearData } from "../../graphing/washupViews.js";
 import type * as echarts from "echarts";
 import DecimalBase from "decimal.js";
@@ -368,8 +369,15 @@ function CategoryPrices({ results, pick, options, onOptions }: { results: Result
   const setShape = (v: "lines" | "bars" | "stack") => setOpts({ categoryShow: v });
   const setPeriod = (v: string) => setOpts({ categoryPeriod: v });
   const shownPeriod = starts.some((s) => s.period === period) ? period : (starts[0]?.period ?? "");
-  const bars = useMemo(() => (shape === "bars" ? categoryBars(results.prices, results.published_charges, versions, shownPeriod) : null), [shape, results.prices, results.published_charges, versions, shownPeriod]);
-  const barLabels = useMemo<Decorate>(() => (o, d) => withValueLabels(o, d, "all", dollars), []);
+  // GRA-CAT-006: with a compared pricing, it can be a dashed line over the chosen pricing's bars (the default).
+  const baseline = pick.baseline && pick.baseline !== pick.version && runs === "compared" ? pick.baseline : null;
+  const asLine = !!baseline && opts.categoryCompared !== "bars";
+  const bars = useMemo(() => (shape === "bars" ? categoryBars(results.prices, results.published_charges, asLine ? [pick.version] : versions, shownPeriod) : null), [shape, results.prices, results.published_charges, versions, shownPeriod, asLine, pick.version]);
+  const comparedBars = useMemo(() => (shape === "bars" && asLine && baseline ? categoryBars(results.prices, results.published_charges, [baseline], shownPeriod) : null), [shape, asLine, baseline, results.prices, results.published_charges, shownPeriod]);
+  const barLabels = useMemo<Decorate>(() => (o, d) => {
+    const labelled = withValueLabels(o, d, "all", dollars);
+    return comparedBars && baseline ? withComparedLine(labelled, d.categories, comparedBars, baseline) : labelled;
+  }, [comparedBars, baseline]);
   // GRA-CAT-005: the chosen version's price per category in that year as a stack of its charges or groups.
   const stackYear = starts.find((s) => s.period === shownPeriod)?.at ?? "";
   const stack = useMemo(() => (shape === "stack" && stackYear ? categoryStack(results.prices, results.published_charges, results.charge_groups, pick.version, stackYear) : null), [shape, stackYear, results.prices, results.published_charges, results.charge_groups, pick.version]);
@@ -380,6 +388,7 @@ function CategoryPrices({ results, pick, options, onOptions }: { results: Result
       <Pick label="Runs" value={runs === "all" ? "Every version" : "Chosen and compared-with"} options={["Chosen and compared-with", "Every version"]} onChange={(v) => setRuns(v === "Every version" ? "all" : "compared")} />
       <Pick label="Show" value={shape === "bars" ? "Bars" : shape === "stack" ? "Stack of charges" : "Lines by year"} options={["Lines by year", "Bars", "Stack of charges"]} onChange={(v) => setShape(v === "Bars" ? "bars" : v === "Stack of charges" ? "stack" : "lines")} />
       {shape !== "lines" && starts.length > 0 && <Pick label="Pricing period" value={shownPeriod} options={starts.map((s) => s.period)} onChange={setPeriod} />}
+      {shape === "bars" && baseline && <Pick label={baseline} value={asLine ? "A line over the bars" : "Bars beside"} options={["A line over the bars", "Bars beside"]} onChange={(v) => setOpts({ categoryCompared: v === "Bars beside" ? "bars" : "line" })} />}
     </>
   );
   if (!data) return <ViewCard title="Price per passenger by category" controls={controls} data={null} type="line" note="Needs a charge on a passenger basis." />;
@@ -402,7 +411,7 @@ function CategoryPrices({ results, pick, options, onOptions }: { results: Result
         </div>
       )}
       <p className="hint">
-        <Glossed text={shape === "stack" ? (stack?.grouped ? "Each category's price as the sum of its charges, stacked by the charges' Group, with the total on top." : "Each category's price as the sum of its charges, with the total on top. Give charges a Group in the charges file to stack by group.") : shape === "bars" ? "Each category's price in the first year of the pricing period, one bar per version, each labelled." : data.source === "published"
+        <Glossed text={shape === "stack" ? (stack?.grouped ? "Each category's price as the sum of its charges, stacked by the charges' Group, with the total on top." : "Each category's price as the sum of its charges, with the total on top. Give charges a Group in the charges file to stack by group.") : shape === "bars" ? (asLine ? `Each category's price in the first year of the pricing period, ${pick.version} as labelled bars and ${baseline} as the dashed line.` : "Each category's price in the first year of the pricing period, one bar per version, each labelled.") : data.source === "published"
           ? "Each published charge on a passenger basis: the charges it adds (for example airfield and terminal) summed, by year. Solid: the chosen version, labelled at the start of each pricing period; dashed: the other versions."
           : "Each passenger charge by year (no published charges add charges together). Solid: the chosen version, labelled at the start of each pricing period; dashed: the other versions."} />
       </p>
