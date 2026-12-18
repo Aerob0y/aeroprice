@@ -3,6 +3,7 @@
  * second value axis on the right, and the compared pricing's total drawn as a line over this pricing's bars. Pure,
  * so the changes can be tested without a browser; the chart components add them to the ECharts option.
  */
+import Decimal from "decimal.js";
 import type { ChartData } from "../contracts/chart.js";
 import { totals } from "./totals.js";
 
@@ -94,4 +95,60 @@ export function withDrawnSeries(data: ChartData, option: unknown): ChartData {
     return values.some((v) => v !== null) ? [{ name, values }] : [];
   });
   return extra.length ? { ...data, series: [...data.series, ...extra] } : data;
+}
+
+/** The name of the per-passenger line. */
+export const PER_PASSENGER = "Per passenger";
+
+/**
+ * How many dollars one unit of a chart's money is, for a per-passenger line in dollars: "$000" or "NZD000" is
+ * 1000, "$m" a million, "$" one; null for anything that is not money (a count, a rate), which gets no per-passenger line.
+ */
+export function dollarsPerUnit(unit: string | null | undefined): number | null {
+  const u = (unit ?? "").trim().split(/[\s,]/)[0] ?? "";
+  // The model's own currency only: "$", "NZD" or "NZ$", in units, thousands ("000" or "k") or millions ("m").
+  const m = /^(NZD|NZ\$|\$)(000|k|m)?$/i.exec(u);
+  if (!m) return null;
+  return !m[2] ? 1 : m[2].toLowerCase() === "m" ? 1_000_000 : 1000;
+}
+
+/**
+ * The chart's total in each category per passenger, in dollars (GRA-MIX-005), exact: the total (the first version's,
+ * as the bars show) times the dollars in one unit, over that year's passengers. A year with no passengers, or no
+ * total, is blank.
+ */
+export function perPassengerValues(data: ChartData, passengers: ReadonlyMap<string, string>, dollars: number): (string | null)[] {
+  const byCategory = totals(data).byCategory[0];
+  return data.categories.map((c, i) => {
+    const t = byCategory?.values[i] ?? null, p = passengers.get(c);
+    if (t === null || p === undefined || new Decimal(p).isZero()) return null;
+    return new Decimal(t).times(dollars).div(p).toString();
+  });
+}
+
+/**
+ * GRA-MIX-005: the per-passenger line on a right-hand axis of its own, labelled in dollars to two decimals. A right
+ * axis already there is kept and the line gets a third, further right. No value to draw leaves the option unchanged.
+ */
+export function withPerPassenger<T extends { series?: unknown; yAxis?: unknown; legend?: unknown }>(option: T, values: readonly (string | null)[]): T {
+  if (!Array.isArray(option.series) || values.every((v) => v === null)) return option;
+  const axes = Array.isArray(option.yAxis) ? (option.yAxis as Loose[]) : [(option.yAxis ?? {}) as Loose];
+  const own = { type: "value", position: "right", splitLine: { show: false }, axisLine: { show: false }, axisLabel: { color: "#64676C", formatter: (v: number) => `$${v.toFixed(2)}` } };
+  const index = axes.length;
+  const yAxis = [...axes, index === 1 ? own : { ...own, offset: 56 }];
+  const line = {
+    name: PER_PASSENGER,
+    type: "line",
+    yAxisIndex: index,
+    data: values.map((v) => (v === null ? null : Number(v))),
+    z: 5,
+    symbol: "circle",
+    symbolSize: 5,
+    lineStyle: { width: 2, color: "#30343B" },
+    itemStyle: { color: "#30343B" },
+    tooltip: { valueFormatter: (v: unknown) => (v === null || v === undefined ? "–" : `$${Number(v).toFixed(2)} per passenger`) },
+  };
+  const legend = option.legend as { show?: boolean; data?: unknown[] } | undefined;
+  const withLegend = legend && legend.show !== false && Array.isArray(legend.data) ? { legend: { ...legend, data: [...legend.data, PER_PASSENGER] } } : {};
+  return { ...option, yAxis, series: [...(option.series as unknown[]), line], ...withLegend };
 }

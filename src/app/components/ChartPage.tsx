@@ -4,6 +4,7 @@
  * The middle panel draws the chosen version's chart. The right panel starts folded and opens to compare: the
  * compared-with version's own chart on the same scale, or the difference between the two.
  */
+import { dollarsPerUnit } from "../../graphing/mixed.js";
 import type * as echarts from "echarts";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { ChartData, ChartSpec, ChartView, KeyChart } from "../../contracts/chart.js";
@@ -220,8 +221,16 @@ export function ChartPage(props: {
   // The first year of each pricing period of the chosen pricing, for the "Start of each pricing period" labels.
   const periodStarts = useMemo(() => periodFirstYears(ctx.results.prices, ctx.pick.version), [ctx.results.prices, ctx.pick.version]);
   const labelUnit = shown?.unit && shown.unit.startsWith("index") ? shown.unit : undefined;
-  const decorateDeps = [view.legend, view.axis, view.labels, JSON.stringify(view.periods ?? null), JSON.stringify(view.lines ?? null), JSON.stringify(view.right ?? null), JSON.stringify([view.notes, view.shade, view.highlight]), spec?.x, axis?.min, axis?.max, labelUnit, periodStarts, JSON.stringify(spec?.points ?? [])];
-  const decorate = useMemo(() => decorateWith(view, axis, { unit: labelUnit, periodStarts: spec?.x === "FY" ? periodStarts : undefined, points: spec?.points, compared }), [...decorateDeps, compared?.data, compared?.name]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Passengers by year in the shown pricing, for the per-passenger line (GRA-MIX-005).
+  const passengers = useMemo(() => {
+    const t = ctx.results.average_price;
+    const m = new Map<string, string>();
+    for (const r of t?.rows ?? []) if (String(r.Version) === ctx.pick.version && r.Passengers !== null && r.Passengers !== undefined) m.set(String(r.FY), String(r.Passengers));
+    return m.size ? m : null;
+  }, [ctx.results.average_price, ctx.pick.version]);
+  const canPerPassenger = spec?.x === "FY" && !!passengers && dollarsPerUnit(shown?.data.unit) !== null;
+  const decorateDeps = [view.legend, view.axis, view.labels, JSON.stringify(view.periods ?? null), JSON.stringify(view.lines ?? null), JSON.stringify(view.right ?? null), JSON.stringify([view.notes, view.shade, view.highlight]), view.perPassenger, passengers, spec?.x, axis?.min, axis?.max, labelUnit, periodStarts, JSON.stringify(spec?.points ?? [])];
+  const decorate = useMemo(() => decorateWith(view, axis, { unit: labelUnit, periodStarts: spec?.x === "FY" ? periodStarts : undefined, points: spec?.points, compared, passengers }), [...decorateDeps, compared?.data, compared?.name]); // eslint-disable-line react-hooks/exhaustive-deps
   // The right panel's chart: the same choices, without the compared line (it would compare the pricing with itself).
   const decorateOther = useMemo(() => decorateWith(view, axis, { unit: labelUnit, periodStarts: spec?.x === "FY" ? periodStarts : undefined, points: spec?.points }), decorateDeps); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -529,6 +538,7 @@ export function ChartPage(props: {
             {seriesNames.length > 0 && main?.type !== "line" && <SeriesTicks className="lab-check" label="Draw as lines" all={seriesNames} value={view.lines} onChange={(lines) => onView({ lines })} />}
             {seriesNames.length > 1 && <SeriesTicks className="lab-check" label="Right-hand axis" all={seriesNames} value={view.right} onChange={(right) => onView({ right })} />}
             {shown && <ChartNotes view={view} categories={shown.data.categories} onView={onView} />}
+            {canPerPassenger && <label className="lab-check"><input type="checkbox" checked={!!view.perPassenger} onChange={(e) => onView({ perPassenger: e.target.checked || undefined })} /> Per passenger line</label>}
             {canLine && <label className="lab-check"><input type="checkbox" checked={!!view.comparedLine} onChange={(e) => onView({ comparedLine: e.target.checked || undefined })} /> {ctx.pick.baseline} total as a line</label>}
             {spec.x === "FY" && periodStarts.length > 0 && <PeriodsPick className="lab-check" value={view.periods} periods={periodStarts.map((p) => p.period)} onChange={(periods) => onView({ periods })} />}
             <label className="lab-check"><input type="checkbox" checked={sameScale} onChange={(e) => setSameScale(e.target.checked)} /> Same scale on both forecasts</label>
