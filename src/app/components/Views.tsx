@@ -35,6 +35,8 @@ import { ProjectTest } from "./ProjectTest.js";
 import { PricingBridgeView, type ViewOptions } from "./PricingBridge.js";
 import { YearByChargeView } from "./YearByCharge.js";
 import { CapitalPlanView } from "./CapitalPlan.js";
+import { TimelineView } from "./Timeline.js";
+import type { TimelineStep } from "../../graphing/timeline.js";
 import { ChangeTableView } from "./ChangeTables.js";
 import { WhyMoved } from "./WhyMoved.js";
 import { capexTargets, noEdits, WHAT_IF, whatIfData, whatIfRuns } from "../../graphing/capexWhatIf.js";
@@ -2036,7 +2038,7 @@ function PricingPeriods({ results, pick }: { results: Results; pick: VersionPick
 const WASHUP_NOTE = (_results: Readonly<Record<string, Table>>) =>
   "Each wash-up in the washups input file, this version against the version it is compared with (what was priced), carried to the start of the next period. Positive is a refund to airlines. Without a washups file there is nothing to draw.";
 
-export function StoryView({ name, results, pick, runMixes, versioned = [], onSaveWhatIf, onUseWacc, yearEndMonth, go, waccScenarios, nzRegulation = true, options, onOptions }: { name: ViewName; options?: ViewOptions | undefined; onOptions?: ((o: ViewOptions) => void) | undefined; results: Results; pick: VersionPick; runMixes?: RunMixes | undefined; versioned?: string[]; onSaveWhatIf?: SaveWhatIf | undefined; onUseWacc?: UseWacc | undefined; yearEndMonth?: number | undefined; go?: ((tab: string) => void) | undefined; waccScenarios?: readonly (readonly string[])[] | undefined; nzRegulation?: boolean | undefined }) {
+export function StoryView({ name, results, pick, runMixes, versioned = [], onSaveWhatIf, onUseWacc, yearEndMonth, go, waccScenarios, nzRegulation = true, options, onOptions, timeline, onTimeline }: { name: ViewName; options?: ViewOptions | undefined; onOptions?: ((o: ViewOptions) => void) | undefined; timeline?: readonly TimelineStep[] | undefined; onTimeline?: ((steps: TimelineStep[]) => void) | undefined; results: Results; pick: VersionPick; runMixes?: RunMixes | undefined; versioned?: string[]; onSaveWhatIf?: SaveWhatIf | undefined; onUseWacc?: UseWacc | undefined; yearEndMonth?: number | undefined; go?: ((tab: string) => void) | undefined; waccScenarios?: readonly (readonly string[])[] | undefined; nzRegulation?: boolean | undefined }) {
   const p = { results, pick };
   switch (name) {
     case "trafficChange": return <TrafficChange {...p} />;
@@ -2099,6 +2101,7 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     case "disposalGain": { const d = disposalSaleData(results.asset_lives, pick.version); return <ViewCard title={`Disposals, sale proceeds and gain or loss, ${pick.version}`} type="bar" unit={d?.unit ?? undefined} data={d} note="Each year with a disposal: the value it left the asset base at, what it sold for, and the difference. A gain or loss is only counted on a sale to another party, not to a related party or another regulated supplier, and not where the disposals file gives no proceeds. Proceeds do not change prices: the asset base falls by the value disposed of." />; }
     case "assumptions": return <Assumptions {...p} go={go} />;
     case "projectRegister": return <ProjectRegisterView {...p} />;
+    case "timeline": return <TimelineView steps={timeline ?? []} onSteps={onTimeline} />;
     case "capitalPlan": return <CapitalPlanView {...p} options={options} onOptions={onOptions} />;
     case "projectPrice": return <ProjectPrice {...p} />;
     case "projectTest": return <ProjectTest {...p} runMixes={runMixes} />;

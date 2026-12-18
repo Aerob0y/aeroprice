@@ -37,6 +37,7 @@ export type ViewName =
   | "opexBridge"
   | "capexByGroup"
   | "capitalPlan"
+  | "timeline"
   | "capexByProject"
   | "capexPax"
   | "capexMoved"
@@ -311,6 +312,7 @@ export const TOPICS: readonly Topic[] = [
     steps: [
       { short: "Pricing periods", question: "What are the pricing periods?", chart: view("pricingPeriods") },
       { short: "Revenue by period", question: "How much revenue does each pricing period recover?", chart: view("periodRevenue") },
+      { short: "Consultation timeline", question: "When are the steps of the consultation?", chart: view("timeline") },
     ],
   },
   {

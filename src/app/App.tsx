@@ -4,6 +4,7 @@
  */
 import { withPackTemplate } from "./packTemplate.js";
 import { WACC_SCENARIOS } from "./waccScenarios.js";
+import type { TimelineStep } from "../graphing/timeline.js";
 import { ChartExportContext, chartStyleOf } from "./chartStyle.js";
 import { withDerivedInputs } from "./derived.js";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -361,6 +362,8 @@ export function App() {
     reads,
     // Reference WACC scenarios from the optional wacc_scenarios input file (UI-WACC-004).
     waccScenarios: state.sources[WACC_SCENARIOS]?.raw,
+    timeline: state.timeline ?? [],
+    ...(readOnly ? {} : { onTimeline: (steps: TimelineStep[]) => { apply({ kind: "setTimeline", steps }); setNotice(steps.length ? "Saved the consultation timeline." : "Cleared the consultation timeline."); } }),
   };
   const stepRow = (id: TopicId, mode: "guided" | "explore") => {
     const t = TOPICS.find((x) => x.id === id)!;
@@ -1109,6 +1112,7 @@ function describe(e: Edit): string {
     case "setReason": return e.text.trim() ? `Gave a reason for ${e.key}` : `Took away the reason for ${e.key}`;
     case "setIsolate": return e.isolate ? "Changed what Revenue and Prices isolate" : "Cleared Isolate";
     case "setBranding": return e.branding ? "Changed the presentation look" : "Went back to the house style";
+    case "setTimeline": return e.steps.length ? `Set the consultation timeline (${e.steps.length} step${e.steps.length === 1 ? "" : "s"})` : "Cleared the consultation timeline";
     case "askQuestion": return `Asked a question on ${e.question.chartTitle}`;
     case "answerQuestion": return e.answer.trim() ? "Answered a question" : "Cleared an answer";
     case "removeQuestion": return "Removed a question";

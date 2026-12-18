@@ -97,7 +97,7 @@ describe("Index tabs", () => {
   it("open WACC, Pricing periods and Escalators on their own charts and Explore lists (covers UI-INDEX-001)", () => {
     const shape = (id: TopicId) => [topic(id).name, topic(id).steps.map((s) => s.short), topic(id).datasets];
     expect(shape("wacc")).toEqual(["WACC", ["WACC scenarios", "WACC by year"], ["input:parameters"]]);
-    expect(shape("pricingPeriods")).toEqual(["Pricing periods", ["Pricing periods", "Revenue by period"], ["periods"]]);
+    expect(shape("pricingPeriods")).toEqual(["Pricing periods", ["Pricing periods", "Revenue by period", "Consultation timeline"], ["periods"]]);
     expect(shape("escalators")).toEqual(["Escalators", ["Escalator rates", "Escalator indices"], ["escalator_rates"]]);
     for (const id of ["wacc", "pricingPeriods", "escalators"] as const) expect(hasPage(id)).toBe(true);
   });
