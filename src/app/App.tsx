@@ -62,6 +62,7 @@ import { chargedEdits, PAST_PRICES_SOURCE, unversionEdits } from "./chargedPrice
 import { capexEditLabel } from "../contracts/run.js";
 import type { Table } from "../contracts/table.js";
 import { nodeTitle } from "./names.js";
+import { actualYears, unpricedInputRows } from "./actuals.js";
 import { warningList } from "./warnings.js";
 import { WarningsFlag } from "./components/WarningsFlag.js";
 import { browserStore, canReload, pickWithHandles, recentLabel, recentRecord, reloadFiles, type RecentFiles } from "./recentFile.js";
@@ -283,8 +284,20 @@ export function App() {
   }, [isoKey, runMixes]); // eslint-disable-line react-hooks/exhaustive-deps
   const isoResults = useMemo(() => (isoMix && isoRun.key === isoKey && isoRun.results ? mergeIsolated(results, pick.version, isoRun.results) : null), [isoKey, isoRun, results, pick.version]); // eslint-disable-line react-hooks/exhaustive-deps
   const isolatePanel = isolateHere ? <IsolatePanel sections={isolateParts} draft={isolate} setDraft={setIsolate} version={pick.version} status={{ running: !!isoMix && (isoRun.key !== isoKey || isoRun.running), error: isoMix && isoRun.key === isoKey ? isoRun.error : null }} /> : null;
+  // UI-ACT-001, 002: the years history versions hold, and the input versions no pricing uses, for charts to draw.
+  const actualByNode = useMemo(() => {
+    const a = actualYears(raw);
+    // Total Opex draws the opex forecast, which starts with the input years.
+    return a["input:opex"] ? { ...a, opex_forecast: a["input:opex"] } : a;
+  }, [raw]);
+  const unpriced = useMemo(() => {
+    const priced = new Set<string>();
+    for (const n of ["input:traffic", "input:opex", "input:capex"]) for (const r of results[n]?.rows ?? []) priced.add(String(r.Version ?? ""));
+    return unpricedInputRows(raw, [...priced]);
+  }, [raw, results]);
   const ctx: StoryContext = {
     results, pick, runMixes, versioned, yearEndMonth, sourceNote, cpi: result?.results[CPI_NODE],
+    extraRows: unpriced, actualYears: actualByNode,
     nzRegulation: nzRegulationOn(state.settings),
     onExplore: (s) => { setSpecs((x) => ({ ...x, [s.node]: s })); open(`ds:${s.node}`); },
     onSave: (s) => { if (readOnly) { setNotice(READ_ONLY); return; } apply({ kind: "saveChart", chart: s }); setNotice(`Added "${s.title}" to Key charts.`); },

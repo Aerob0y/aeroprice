@@ -119,6 +119,20 @@ function onTemplate(xml: string, t: PackTemplate): string {
   return out;
 }
 
+/** The house series colours, in the order of the house theme's accents 1 to 6. */
+const HOUSE_ACCENTS = ["12243D", "0E6B6B", "C8781E", "6C8EBF", "7E8C3A", "9B5C7E"];
+
+/**
+ * A real chart on a template (GRA-PACK-008): the theme's body font, and each house series colour as the template's
+ * accent in the same place, so the chart takes the client's colours; any other colour (a chart_style colour, a faded
+ * version) is kept as drawn.
+ */
+function chartOnTemplate(xml: string): string {
+  let out = xml.replace(/typeface="Inter"/g, 'typeface="+mn-lt"');
+  HOUSE_ACCENTS.forEach((c, i) => { out = out.replace(new RegExp(`<a:srgbClr val="${c}"/>`, "g"), `<a:schemeClr val="accent${i + 1}"/>`); });
+  return out;
+}
+
 function slideXml(s: PackSlide, picture: PackPicture | undefined, source: string, native: NativeChart | undefined = undefined, templated = false): string {
   const shapes: string[] = [];
   if (s.kind === "section") {
@@ -185,7 +199,7 @@ export function buildPptx(slides: readonly PackSlide[], pictures: ReadonlyMap<st
     if (native) {
       const k = charts.length + 1;
       charts.push(k);
-      files.push({ name: `ppt/charts/chart${k}.xml`, data: t ? chartPartXml(native).replace(/typeface="Inter"/g, 'typeface="+mn-lt"') : chartPartXml(native) });
+      files.push({ name: `ppt/charts/chart${k}.xml`, data: t ? chartOnTemplate(chartPartXml(native)) : chartPartXml(native) });
       files.push({ name: `ppt/charts/_rels/chart${k}.xml.rels`, data: rels([{ id: "rId1", type: "package", target: `../embeddings/Microsoft_Excel_Worksheet${k}.xlsx` }]) });
       files.push({ name: `ppt/embeddings/Microsoft_Excel_Worksheet${k}.xlsx`, data: chartWorkbook(native) });
       r.push({ id: "rId2", type: "chart", target: `../charts/chart${k}.xml` });
