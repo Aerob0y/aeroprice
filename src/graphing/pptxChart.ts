@@ -87,8 +87,10 @@ export function nativeChartOf(option: unknown, scale: { factor: number; decimals
     // A waterfall's invisible helper bars cannot be drawn natively.
     if (style.color === "transparent" || (typeof style.color === "string" && /rgba\([^)]*,\s*0\s*\)/.test(style.color))) return null;
     if (!Array.isArray(s.data)) return null;
-    const onRight = Number(s.yAxisIndex ?? 0) === 1;
-    const factor = onRight && !rightShared ? 1 : scale.factor;
+    const axis = Number(s.yAxisIndex ?? 0);
+    const onRight = axis >= 1;
+    // Only the first right axis can share the left one's scale; a further one (the per-passenger line) has its own.
+    const factor = !onRight || (axis === 1 && rightShared) ? scale.factor : 1;
     const values: (number | null)[] = [];
     for (const d of s.data as unknown[]) {
       if (Array.isArray(d)) return null;

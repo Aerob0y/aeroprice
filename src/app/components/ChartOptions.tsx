@@ -14,7 +14,7 @@ import { LABEL_MODES, withValueLabels, type LabelMode } from "../../graphing/lab
 import { splitUnit } from "../../graphing/units.js";
 import { withMarkers } from "../../graphing/points.js";
 import { withPeriodBands, type PeriodShading } from "../../graphing/periodBands.js";
-import { withComparedLine, withLines, withRightAxis } from "../../graphing/mixed.js";
+import { dollarsPerUnit, perPassengerValues, withComparedLine, withLines, withPerPassenger, withRightAxis } from "../../graphing/mixed.js";
 import { withHighlight, withNotes, withSpans } from "../../graphing/notes.js";
 import { Popover, YearSlider } from "./FilterBar.js";
 
@@ -25,10 +25,10 @@ type Decorate = (option: echarts.EChartsOption, data: ChartData) => echarts.ECha
  * all are at their defaults. Labels are written in the axis' own scale; `labels` gives the unit when the chart was
  * given one and the first year of each pricing period for the "periods" choice.
  */
-export function viewDecorate(view: ChartView, labels: { unit?: string | undefined; periodStarts?: readonly { period: string; at: string }[] | undefined; points?: readonly KeyPoint[] | undefined; compared?: { data: ChartData; name: string } | null | undefined; actuals?: readonly string[] | undefined } = {}): Decorate | undefined {
+export function viewDecorate(view: ChartView, labels: { unit?: string | undefined; periodStarts?: readonly { period: string; at: string }[] | undefined; points?: readonly KeyPoint[] | undefined; compared?: { data: ChartData; name: string } | null | undefined; actuals?: readonly string[] | undefined; passengers?: ReadonlyMap<string, string> | null | undefined } = {}): Decorate | undefined {
   const marked = !!labels.points?.some((p) => p.at);
   const banded = !!view.periods && !!labels.periodStarts?.length;
-  const mixed = !!view.lines?.length || !!view.right?.length || (!!view.comparedLine && !!labels.compared);
+  const mixed = !!view.lines?.length || !!view.right?.length || (!!view.comparedLine && !!labels.compared) || (!!view.perPassenger && !!labels.passengers);
   const noted = !!view.notes?.length || !!view.shade?.length || !!view.highlight;
   const actuals = labels.actuals?.length ? labels.actuals : null;
   if (view.legend !== false && view.axis !== "auto" && !view.labels && !marked && !banded && !mixed && !noted && !view.boldSeries && !actuals) return undefined;
@@ -38,6 +38,9 @@ export function viewDecorate(view: ChartView, labels: { unit?: string | undefine
     if (view.lines?.length) out = withLines(out, view.lines);
     if (view.right?.length) out = withRightAxis(out, view.right);
     if (view.comparedLine && labels.compared) out = withComparedLine(out, data.categories, labels.compared.data, labels.compared.name);
+    // The total per passenger on its own right-hand axis (GRA-MIX-005), only for money.
+    const dollars = dollarsPerUnit(labels.unit ?? data.unit);
+    if (view.perPassenger && labels.passengers && dollars !== null) out = withPerPassenger(out, perPassengerValues(data, labels.passengers, dollars));
     // One year highlighted (GRA-NOTE-003).
     if (view.highlight) out = withHighlight(out, data.categories, view.highlight);
     // The shown version bold, the others thinner (GRA-BOLD-001).
