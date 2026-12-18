@@ -19,6 +19,7 @@ import { chartSources } from "./Chart.js";
 import { readGrid } from "./TableCopy.js";
 import { buildPptx, type PackPicture } from "../../graphing/pptx.js";
 import { buildPdf, type PdfPicture } from "../../graphing/pdf.js";
+import { STARTER_PACKS, starterPack, type StarterPackId } from "../starterPacks.js";
 
 export interface KeyChartsProps {
   charts: readonly KeyChart[];
@@ -32,6 +33,8 @@ export interface KeyChartsProps {
   /** The model's name, for the pack's file name and title, and the source line for its footers. */
   modelName?: string;
   sourceNote?: string;
+  /** The version drawn and the compared-with version, for the views a starter pack adds (UI-KEY-007). */
+  pick?: { version: string; baseline: string | null };
   /** False in presentation mode (UI-PRES-001): no moving, renaming, removing, sections or note editing; notes still show. */
   editable?: boolean;
 }
@@ -134,6 +137,19 @@ export function KeyChartsPage(props: KeyChartsProps) {
     const id = props.newId ? props.newId() : `section:${Date.now()}`;
     apply({ kind: "saveChart", chart: { kind: "section", id, title: "New section", layout: "1x1" } });
     setRenaming(id);
+  };
+
+  // A starter pack (UI-KEY-007) goes after what is already on the page; a view already there moves into the pack.
+  const addStarter = (id: StarterPackId) => {
+    if (!props.pick) return;
+    let n = 0;
+    const stamp = Date.now();
+    const next = props.newId ?? (() => `starter:${stamp}:${n++}`);
+    const ids = new Set(charts.map((c) => c.id));
+    for (const c of starterPack(id, props.pick, next)) {
+      if (ids.has(c.id)) apply({ kind: "removeChart", id: c.id });
+      apply({ kind: "saveChart", chart: c });
+    }
   };
 
   const addText = () => {
@@ -253,10 +269,18 @@ export function KeyChartsPage(props: KeyChartsProps) {
   return (
     <div className="saved key-charts" ref={page}>
       <div className="row">
-        {!charts.length && <p className="hint">Your airport's own page of charts. Use "Add to Key charts" on a story step, or Save on any chart under Explore, and it appears here and in the saved file.</p>}
+        {!charts.length && <p className="hint">Your airport's own page of charts. Start from a starter pack, use "Add to Key charts" on a story step, or Save on any chart under Explore, and it appears here and in the saved file.</p>}
         <span className="spacer" />
         {editable && <button className="link" onClick={addSection}>＋ Section heading</button>}
         {editable && <button className="link" onClick={addText}>＋ Text slide</button>}
+        {editable && props.pick && (
+          <label className="starter-pack">
+            <select aria-label="Add a starter pack" value="" onChange={(e) => { if (e.target.value) addStarter(e.target.value as StarterPackId); }}>
+              <option value="">＋ Starter pack…</option>
+              {STARTER_PACKS.map((p) => <option key={p.id} value={p.id} title={p.about}>{p.name}{p.compares && !props.pick?.baseline ? " (pick a version to compare with)" : ""}</option>)}
+            </select>
+          </label>
+        )}
         <button disabled={!charts.length} onClick={() => void downloadPack("pptx")}>Download PowerPoint</button>
         <button disabled={!charts.length} onClick={() => void downloadPack("pdf")}>Download PDF</button>
         <button disabled={!charts.length} onClick={() => void downloadPackData()}>Download data (Excel)</button>

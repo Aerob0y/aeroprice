@@ -414,6 +414,7 @@ export function App() {
         {tab === "keycharts" && (
           <KeyChartsPage
             charts={state.charts}
+            pick={pick}
             apply={apply}
             modelName={state.name}
             sourceNote={sourceNote}
