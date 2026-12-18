@@ -74,6 +74,7 @@ export interface PageConfig {
 export const PAGES: Partial<Record<TopicId, PageConfig>> = {
   traffic: { generate: [{ node: "input:traffic" }], skip: ["view:trafficChange"] },
   wacc: { generate: [] },
+  changes: { generate: [] },
   pricingPeriods: { generate: [] },
   escalators: { generate: [] },
   // Revaluation, Depreciation, Useful lives and Remaining lives (UI-INDEX-005): their steps, then the same measures
@@ -252,7 +253,7 @@ export const EDITABLE_VIEWS: Partial<Record<ViewName, FixedStart>> = {
   remainingLifeByPool: { node: "asset_lives", measure: "Average remaining life", series: "Pool", type: "line" },
 };
 
-const OWN_COMPARE = new Set(["view:projectTest", "view:pricingPeriods", "view:trafficChange", "view:opexBridge", "view:capexMoved", "view:waccCalculator", "view:capexWhatIf", "view:revenueSplit", "view:categoryPrices"]);
+const OWN_COMPARE = new Set(["view:projectTest", "view:pricingPeriods", "view:trafficChange", "view:opexBridge", "view:capexMoved", "view:waccCalculator", "view:capexWhatIf", "view:revenueSplit", "view:categoryPrices", "view:pricingBridge"]);
 
 /** A story step's key: "view:<name>" or "preset:<name>". */
 export function stepKey(chart: StepChart): string {
