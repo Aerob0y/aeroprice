@@ -5,7 +5,7 @@ import { Decimal } from "../src/calc/decimal.js";
 import { buildingBlocksNode } from "../src/calc/nodes/buildingBlocks.js";
 import { inputNode } from "../src/calc/nodes/inputs.js";
 import { parameterLookup } from "../src/calc/parameters.js";
-import { annualise, COMCOM_AIRPORTS, interpolatedYield, isoBefore, riskFreeRate, waccBuildUp, type WaccInputs } from "../src/calc/wacc.js";
+import { annualise, COMCOM_AIRPORTS, impliedRiskFree, interpolatedYield, isoBefore, riskFreeRate, waccBuildUp, waccChange, type WaccInputs } from "../src/calc/wacc.js";
 import type { Table } from "../src/contracts/table.js";
 import { parseCsv } from "../src/inputs/csv.js";
 import { readRbnzB2 } from "../src/inputs/rbnz.js";
@@ -226,5 +226,30 @@ describe("the WACC calculator step", () => {
     expect(now.need("Board", "FY2030", "WACC").toString()).toBe(was.need("Board", "FY2030", "WACC").toString());
     expect(() => waccFromEdits(app, "Base", "eight", 2029, 2032, 6)).toThrow(/not a rate/);
     expect(() => waccFromEdits(app, "Base", "0.08", 2033, 2032, 6)).toThrow(/last year/);
+  });
+});
+
+describe("WACC what-ifs", () => {
+  const base: WaccInputs = { ...COMCOM_AIRPORTS, riskFree: "0.0423" };
+  it("finds the risk-free rate a WACC implies, both bases, which builds back up to that WACC (covers CALC-WACC-006)", () => {
+    for (const basis of ["post-tax", "vanilla"] as const) {
+      const r = waccBuildUp(base);
+      const w = basis === "post-tax" ? r.postTaxAt : r.vanillaAt;
+      const { riskFree: _rf, ...rest } = base;
+      const rf = impliedRiskFree(rest, w.toString(), basis);
+      expect(rf.minus("0.0423").abs().lt("0.0001")).toBe(true);
+      const again = waccBuildUp({ ...base, riskFree: rf.toString() });
+      expect((basis === "post-tax" ? again.postTaxAt : again.vanillaAt).toString()).toBe(w.toString());
+    }
+    expect(() => impliedRiskFree({ ...COMCOM_AIRPORTS, leverage: "1" }, "0.07", "post-tax")).toThrow(/Leverage/);
+  });
+
+  it("moves the WACC by what one build-up input changes, leverage moving the equity beta too (covers CALC-NAMED-002)", () => {
+    const d = waccChange(base, "assetBeta", "0.60", "post-tax");
+    const by = waccBuildUp({ ...base, assetBeta: "0.60" }).postTaxAt.minus(waccBuildUp(base).postTaxAt);
+    expect(d.toString()).toBe(by.toString());
+    expect(d.isNegative()).toBe(true);
+    expect(waccChange(base, "assetBeta", base.assetBeta, "post-tax").isZero()).toBe(true);
+    expect(waccChange(base, "leverage", "0.30", "vanilla").toString()).toBe(waccBuildUp({ ...base, leverage: "0.30" }).vanillaAt.minus(waccBuildUp(base).vanillaAt).toString());
   });
 });

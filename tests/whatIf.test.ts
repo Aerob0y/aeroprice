@@ -3,13 +3,14 @@ import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { mixState, shiftInputs } from "../src/calc/versions.js";
+import { applyNamed } from "../src/calc/named.js";
 import { mixLabel, type RunMix } from "../src/contracts/run.js";
 import type { ModelState } from "../src/contracts/state.js";
 import type { Table } from "../src/contracts/table.js";
 import { createEngineHost, type MixesMessage, type WorkerMessage } from "../src/app/engineHost.js";
 import { bundledAppState } from "../src/app/southlake.js";
 import { toModelState } from "../src/state/app.js";
-import { askedQuestions, blankQuestion, cumulativeQuestions, describeQuestion, emptyWhatIf, everyVersion, inputVersions, ownInputVersion, newQuestions, PRESETS, SENSITIVITIES, sensitivityQuestions, type WhatIfDraft } from "../src/app/whatIf.js";
+import { askedQuestions, blankQuestion, cumulativeQuestions, versionWaccInputs, describeQuestion, emptyWhatIf, everyVersion, inputVersions, ownInputVersion, newQuestions, PRESETS, SENSITIVITIES, sensitivityQuestions, type WhatIfDraft } from "../src/app/whatIf.js";
 import { change, chargePrices, chargeYearGrid, commissionedTable, cumulativeSteps, impactData, periodSummary, runPeriods, WHAT_IF_NODES, whatIfLines, whatIfRuns } from "../src/graphing/whatIf.js";
 import { WhatIf } from "../src/app/components/Sandbox.js";
 
@@ -227,6 +228,55 @@ describe("questions that build on each other", () => {
     const steps = [1, 2, 3].reduce((t, j) => t + Number(w.series[1]!.values[j] ?? w.series[2]!.values[j]), 0);
     expect(total(0) + steps).toBeCloseTo(total(4), 6);
     expect(total(4)).toBeCloseTo(Number(s.rows[3]!.cells[s.periods.indexOf(period)]!.revenue), 9);
+  }, 60000);
+});
+
+describe("what-if on a named input", () => {
+  it("sets a class life, a project's own life and a commissioning year on the run's inputs (covers CALC-NAMED-001)", () => {
+    const mixed = mixState(model, { base: "Major redevelopment" }, "Q");
+    const ds = mixed.datasets;
+    const project = String(ds.capex!.rows.find((r) => r.Project && String(r["Asset class"]) === "Runway")!.Project);
+    const out = applyNamed(ds, [
+      { kind: "classLife", assetClass: "Buildings", years: 30 },
+      { kind: "projectLife", project, years: 45 },
+      { kind: "commissioning", project, fy: 2040 },
+    ], 6);
+    expect(out.asset_classes!.rows.find((r) => r["Asset class"] === "Buildings")!["Life years"]).toBe(30);
+    expect(out.asset_classes!.rows.some((r) => r["Asset class"] === "Runway (45 years)" && Number(r["Life years"]) === 45)).toBe(true);
+    const before = ds.capex!.rows.filter((x) => x.Project === project);
+    out.capex!.rows.filter((x) => x.Project === project).forEach((r, i) => {
+      expect(r["Asset class"]).toBe(`${String(before[i]!["Asset class"])} (45 years)`);
+      expect(r["Commissioning date"]).toBe("2040-06-30");
+    });
+    expect(() => applyNamed(ds, [{ kind: "classLife", assetClass: "Moon base", years: 30 }], 6)).toThrow(/no asset class called "Moon base"/);
+    expect(() => applyNamed(ds, [{ kind: "commissioning", project, fy: 2000 }], 6)).toThrow(/spends in FY/);
+    expect(mixLabel({ base: "V", named: [{ kind: "classLife", assetClass: "Buildings", years: 30 }] })).toBe("V + Buildings over 30 years");
+  });
+
+  it("on Ridgeway, \"Asset beta 0.60\" and \"Buildings over 30 years\" run as questions and name themselves (covers UI-SANDBOX-009)", async () => {
+    const w = versionWaccInputs(raw, "Minimal capex")!;
+    expect(w.implied).toBe(true);
+    expect(Number(w.inputs.leverage)).toBe(0.4);
+    const draft: WhatIfDraft = {
+      questions: [
+        { ...blankQuestion(1), named: [{ kind: "assetBeta", target: "", value: "0.60" }] },
+        { ...blankQuestion(2), named: [{ kind: "classLife", target: "Buildings / Buildings", value: "30" }] },
+        { ...blankQuestion(3), named: [{ kind: "leverage", target: "", value: "30%" }] },
+      ],
+      nextId: 4,
+    };
+    const { asked, problems } = askedQuestions(raw, "Minimal capex", "", draft);
+    expect(problems).toEqual([]);
+    expect(asked.map((a) => a.name)).toEqual(["Asset beta 0.60", "Buildings over 30 years", "Leverage 30%"]);
+    expect(Number(asked[0]!.mix.shift!.wacc)).toBeLessThan(0);
+    expect(asked[1]!.mix.named).toEqual([{ kind: "classLife", assetClass: "Buildings", classGroup: "Buildings", years: 30 }]);
+    expect(asked[2]!.mix.switch).toEqual({ names: ["Leverage"], values: { Leverage: "0.3" } });
+    const res = await runMixes(model, whatIfRuns("Minimal capex", asked)!);
+    const avg = (i: number) => Number(res[i]!.average_price!.rows.at(-1)!["Average price"]);
+    expect(avg(1)).toBeLessThan(avg(0));
+    expect(avg(2)).not.toBe(avg(0));
+    const bad = askedQuestions(raw, "Minimal capex", "", { questions: [{ ...blankQuestion(1), named: [{ kind: "projectLife", target: "", value: "30" }] }], nextId: 2 });
+    expect(bad.problems[0]).toMatch(/pick the project/);
   }, 60000);
 });
 

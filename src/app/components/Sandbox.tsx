@@ -21,7 +21,7 @@ import { BRICK, SERIES } from "../theme.js";
 import type { RunMixes } from "../useEngine.js";
 import { flagsFrom, flagsText, moveFlag, periodOf, setEnd, toggleFlag, type PeriodFlags } from "../periodFlags.js";
 import { blankTestRow, type Measure, type SandboxDraft, type TestRow } from "../sandboxDraft.js";
-import { askedQuestions, blankQuestion, cumulativeQuestions, describeQuestion, everyVersion, inputVersions, newQuestions, ownInputVersion, PRESETS, SCALE_INPUTS, sensitivityQuestions, SWAP_INPUTS, type Question, type SwapInput, type WhatIfDraft } from "../whatIf.js";
+import { askedQuestions, blankQuestion, cumulativeQuestions, isWaccKind, NAMED_KINDS, type NamedInput, type NamedKind, describeQuestion, everyVersion, inputVersions, newQuestions, ownInputVersion, PRESETS, SCALE_INPUTS, sensitivityQuestions, SWAP_INPUTS, type Question, type SwapInput, type WhatIfDraft } from "../whatIf.js";
 import { Pick, signedDollars as signedDollarsN, signedMillions, millions, dollars as dollarsN, useMixRuns, ViewCard, waterfallDecorate } from "./Views.js";
 import type { Decorate } from "./Views.js";
 
@@ -259,7 +259,39 @@ const MEASURES = [
 type MeasureKey = (typeof MEASURES)[number]["key"];
 
 /** One question as a card of boxes (UI-SANDBOX-003). */
-function QuestionCard({ q, index, version, own, choices, onChange, onRemove, onCopy, onKeep, more }: {
+/** Named inputs set by value (UI-SANDBOX-009): a WACC build-up input, a class or project life, a commissioning year. */
+function NamedInputs({ q, targets, onChange }: { q: Question; targets: { classes: string[]; projects: string[] }; onChange: (q: Question) => void }) {
+  const list = q.named ?? [];
+  const set = (i: number, n: NamedInput) => onChange({ ...q, named: list.map((x, j) => (j === i ? n : x)) });
+  return (
+    <div className="what-if-named">
+      {list.map((n, i) => {
+        const k = NAMED_KINDS.find((x) => x.kind === n.kind)!;
+        const options = n.kind === "classLife" ? targets.classes : n.kind === "projectLife" || n.kind === "commissioning" ? targets.projects : [];
+        return (
+          <div className="row" key={i}>
+            <select aria-label="Named input" value={n.kind} onChange={(e) => set(i, { kind: e.target.value as NamedKind, target: "", value: "" })}>
+              {NAMED_KINDS.map((x) => <option key={x.kind} value={x.kind}>{x.name}</option>)}
+            </select>
+            {!isWaccKind(n.kind) && (
+              <select aria-label={n.kind === "classLife" ? "Asset class" : "Project"} value={n.target} onChange={(e) => set(i, { ...n, target: e.target.value })}>
+                <option value="">{n.kind === "classLife" ? "Pick an asset class" : "Pick a project"}</option>
+                {options.map((o) => <option key={o} value={o}>{o}</option>)}
+              </select>
+            )}
+            <input aria-label={`${k.name} value`} inputMode="decimal" size={7} placeholder={k.kind === "assetBeta" ? "0.60" : k.unit === "%" ? "%" : k.unit === "FY" ? "2031" : "years"} value={n.value} onChange={(e) => set(i, { ...n, value: e.target.value })} />
+            <span className="hint">{k.unit === "FY" ? "financial year" : k.unit}</span>
+            <button className="link" aria-label={`Remove ${k.name}`} onClick={() => onChange({ ...q, named: list.filter((_, j) => j !== i) })}>✕</button>
+          </div>
+        );
+      })}
+      <button className="link" onClick={() => onChange({ ...q, named: [...list, { kind: "assetBeta", target: "", value: "" }] })}>+ Set a named input (asset beta, leverage, risk-free rate, a class or project life, a commissioning year)</button>
+    </div>
+  );
+}
+
+function QuestionCard({ q, index, version, own, choices, onChange, onRemove, onCopy, onKeep, more, targets }: {
+  targets: { classes: string[]; projects: string[] };
   q: Question;
   index: number;
   version: string;
@@ -273,7 +305,7 @@ function QuestionCard({ q, index, version, own, choices, onChange, onRemove, onC
   more: ReactNode;
 }) {
   const words = describeQuestion(q, own);
-  const moreUsed = describeQuestion({ ...q, from: {}, scale: {}, wacc: "", cpi: "" });
+  const moreUsed = describeQuestion({ ...q, from: {}, scale: {}, wacc: "", cpi: "", named: [] });
   return (
     <section className="panel what-if-question" style={{ borderLeftColor: SERIES_COLOURS[(index + 1) % SERIES_COLOURS.length] }}>
       <div className="what-if-q-head">
@@ -301,6 +333,7 @@ function QuestionCard({ q, index, version, own, choices, onChange, onRemove, onC
         <label>WACC ± points<input inputMode="decimal" size={6} placeholder="0" value={q.wacc} onChange={(e) => onChange({ ...q, wacc: e.target.value })} /></label>
         <label>CPI ± points<input inputMode="decimal" size={6} placeholder="0" value={q.cpi} onChange={(e) => onChange({ ...q, cpi: e.target.value })} /></label>
       </div>
+      <NamedInputs q={q} targets={targets} onChange={onChange} />
       <details className="what-if-details">
         <summary>Pricing periods, growth by year, capex projects and test projects{moreUsed ? `: ${moreUsed}` : ""}</summary>
         {more}
@@ -337,6 +370,11 @@ export function WhatIf({ model, raw, pick, bar, results, runMixes, draft, setDra
     }
   }, [model, version]);
   const own = useMemo(() => Object.fromEntries(SWAP_INPUTS.map((s) => [s.dataset, ownInputVersion(raw, version, s.dataset)])) as Partial<Record<SwapInput, string | null>>, [raw, version]);
+  // What a named input can pick (UI-SANDBOX-009): the asset classes (group / class) and the version's capex projects.
+  const targets = useMemo(() => ({
+    classes: [...new Set((model.datasets.asset_classes?.rows ?? []).filter((r) => !/ \((test, )?\d+ years\)$/.test(String(r["Asset class"]))).map((r) => `${String(r["Class group"])} / ${String(r["Asset class"])}`))],
+    projects: [...new Set((model.datasets.capex?.rows ?? []).filter((r) => String(r.Version) === version && r.Project).map((r) => String(r.Project)))].sort(),
+  }), [model, version]);
   const choices = useMemo(() => Object.fromEntries(SWAP_INPUTS.map((s) => [s.dataset, inputVersions(raw, s.dataset)])) as Partial<Record<SwapInput, string[]>>, [raw]);
 
   const add = (qs: Question[]) => {
@@ -458,6 +496,7 @@ export function WhatIf({ model, raw, pick, bar, results, runMixes, draft, setDra
             onRemove={() => setDraft({ ...draft, questions: draft.questions.filter((_, j) => j !== i) })}
             onCopy={() => setDraft({ ...draft, questions: [...draft.questions, { ...q, id: draft.nextId, name: q.name ? `${q.name} (copy)` : "" }], nextId: draft.nextId + 1 })}
             onKeep={onKeep && asked.some((a) => a.id === q.id) ? () => onKeep(asked.find((a) => a.id === q.id)!) : undefined}
+            targets={targets}
             more={<MoreChanges model={model} version={version} results={results} years={years} own={ownPeriods} draft={q.more} setDraft={(m) => setQ(i, { ...q, more: m })} />}
           />
         ))}
