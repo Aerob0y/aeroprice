@@ -85,6 +85,6 @@ describe("price movement control (covers CALC-CAP-001, CALC-DEFER-001, CALC-VALU
       expect(netValue(rows, base, params)).toBeCloseTo(0, 4);
     }
     // Pricings that set no cap are unchanged.
-    expect(result("prices").rows.filter((r) => r.Version === "Minimal high growth" && r.Price !== null).length).toBeGreaterThan(0);
+    expect(result("prices").rows.filter((r) => r.Version === "Major high growth" && r.Price !== null).length).toBeGreaterThan(0);
   }, 300_000);
 });

@@ -169,3 +169,12 @@ describe("landing page and File menu airports (covers UI-002)", () => {
     }
   });
 });
+
+describe("Ridgeway's pricings (covers DATA-003)", () => {
+  it("prices five of the versions, so the Pricings and versions page stays short", () => {
+    const rows = airportState("ridgeway").datasets.pricings!.rows;
+    expect(rows.map((r) => [r.Pricing, r.Status])).toEqual([
+      ["Minimal capex", "Base case"], ["Major redevelopment", "Option"], ["Major high growth", "Option"], ["Major negative growth", "Option"], ["Last plan", "Set"],
+    ]);
+  });
+});
