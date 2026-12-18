@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import { ChartView, type ChartData } from "../src/contracts/chart.js";
 import { chartOption, retotal } from "../src/app/components/Chart.js";
 import { viewDecorate } from "../src/app/components/ChartOptions.js";
-import { comparedLineName, withComparedLine, withLines, withRightAxis } from "../src/graphing/mixed.js";
+import { comparedLineName, withComparedLine, withDrawnSeries, withLines, withRightAxis } from "../src/graphing/mixed.js";
+import { withPeriodBands } from "../src/graphing/periodBands.js";
 
 const years = ["FY2026", "FY2027", "FY2028"];
 const data: ChartData = {
@@ -70,5 +71,16 @@ describe("charts that mix bars and lines", () => {
       expect(src).toContain('label="Right-hand axis"');
     }
     expect(page).toContain("total as a line");
+  });
+
+  it("puts the compared line in the chart's downloads, leaving totals and marks out (covers GRA-MIX-004)", () => {
+    const compared: ChartData = { categories: years, series: [{ name: "Domestic", values: ["90", "95", "99"] }], seriesColumn: "Market", unit: "pax" };
+    const drawn = withPeriodBands(retotal(withComparedLine(chartOption(data, "stacked", "Passengers", undefined, false), years, compared, "Last proposal"), data, "stacked", undefined), years, [{ period: "P1", at: "FY2026" }], { mode: "each" });
+    const out = withDrawnSeries(data, drawn);
+    expect(out.series.map((s) => s.name)).toEqual(["Domestic", "International", "Per passenger", "Last proposal (total)"]);
+    expect(out.series[3]!.values).toEqual(["90", "95", "99"]);
+    const plain = chartOption(data, "stacked", "Passengers", undefined, false);
+    expect(withDrawnSeries(data, retotal(plain, data, "stacked", undefined))).toBe(data);
+    for (const f of ["src/app/components/Chart.tsx", "src/app/components/KeyCharts.tsx"]) expect(readFileSync(f, "utf8")).toContain("withDrawnSeries(src.data(), src.option())");
   });
 });

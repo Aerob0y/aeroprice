@@ -69,3 +69,29 @@ export function withComparedLine<T extends { series?: unknown; legend?: unknown 
   const withLegend = legend && legend.show !== false && Array.isArray(legend.data) ? { legend: { ...legend, data: [...legend.data, line.name] } } : {};
   return { ...option, series: [...(option.series as unknown[]), line], ...withLegend };
 }
+
+/** Series that are marks drawn over a chart, not numbers: pricing period bands, shaded years, notes, numbered points. */
+const MARKS = new Set(["Pricing periods", "Shaded years", "Chart notes", "Numbered points"]);
+
+/**
+ * The chart's numbers for its Excel and CSV downloads with every line the chart draws that its data does not hold,
+ * such as the compared pricing's total (GRA-MIX-004): one more series per such line, by category, so the download has
+ * what the chart shows. Totals over stacks and marks are left out; a chart with nothing extra comes back unchanged.
+ */
+export function withDrawnSeries(data: ChartData, option: unknown): ChartData {
+  const all = ((option as { series?: unknown } | null)?.series ?? []) as Loose[];
+  if (!Array.isArray(all)) return data;
+  const have = new Set(data.series.map((s) => s.name));
+  const extra = all.flatMap((s) => {
+    const name = String(s.name ?? "");
+    if (!name || have.has(name) || s.silent === true || MARKS.has(name) || (s.type !== "line" && s.type !== "bar") || !Array.isArray(s.data)) return [];
+    const values = data.categories.map((_, i) => {
+      const d = (s.data as unknown[])[i];
+      const v = d !== null && typeof d === "object" && !Array.isArray(d) ? (d as Loose).value : d;
+      return v === null || v === undefined || v === "" || Array.isArray(v) || !Number.isFinite(Number(v)) ? null : String(v);
+    });
+    have.add(name);
+    return values.some((v) => v !== null) ? [{ name, values }] : [];
+  });
+  return extra.length ? { ...data, series: [...data.series, ...extra] } : data;
+}
