@@ -5,16 +5,25 @@
  */
 import * as echarts from "echarts";
 import { useRef, useState, type ReactNode } from "react";
-import { isSavedView, type ChartSpec, type KeyChart, type KeySection, type PanelLayout, type SavedView } from "../../contracts/chart.js";
+import { isSavedView, isText, type ChartSpec, type KeyChart, type KeySection, type KeyText, type PanelLayout, type SavedView } from "../../contracts/chart.js";
+import { numberedPoints, parsePoints, pointsText } from "../../graphing/points.js";
 import type { Edit } from "../../state/app.js";
 import { keyGroups, LAYOUTS, SLIDE, slideBoxes, slideFileName, type KeyEntry, type KeyGroup } from "../keyCharts.js";
 import { FONTS, INK } from "../theme.js";
 import { pngDataUrlWithDensity, SLIDE_PPI } from "./imageExport.js";
 import { saveFile } from "./DownloadImage.js";
 import { savedViewHeading } from "./Story.js";
-import { packFileName, packSlides } from "../../graphing/pack.js";
+import { packFileName, packSlides, packTable, type PackTable } from "../../graphing/pack.js";
+import { chartExcelFileName, chartSheet, chartWorkbookPlan, tableSheet, writeChartWorkbook } from "../../graphing/chartExcel.js";
+import { chartSources } from "./Chart.js";
+import { readGrid } from "./TableCopy.js";
 import { buildPptx, type PackPicture } from "../../graphing/pptx.js";
+import { nativeChartOf, type NativeChart } from "../../graphing/pptxChart.js";
+import { withDrawnSeries } from "../../graphing/mixed.js";
+import { readTemplate } from "../../graphing/pptxTemplate.js";
+import { fromBase64, toBase64, type KeptTemplate } from "../packTemplate.js";
 import { buildPdf, type PdfPicture } from "../../graphing/pdf.js";
+import { STARTER_PACKS, starterPack, type StarterPackId } from "../starterPacks.js";
 
 export interface KeyChartsProps {
   charts: readonly KeyChart[];
@@ -28,6 +37,11 @@ export interface KeyChartsProps {
   /** The model's name, for the pack's file name and title, and the source line for its footers. */
   modelName?: string;
   sourceNote?: string;
+  /** The PowerPoint template the pack uses, and how to set or clear it (GRA-PACK-008). */
+  template?: KeptTemplate | undefined;
+  onTemplate?: ((t: KeptTemplate | null) => void) | undefined;
+  /** The version drawn and the compared-with version, for the views a starter pack adds (UI-KEY-007). */
+  pick?: { version: string; baseline: string | null };
   /** False in presentation mode (UI-PRES-001): no moving, renaming, removing, sections or note editing; notes still show. */
   editable?: boolean;
 }
@@ -83,6 +97,38 @@ function NoteBox(props: { entry: KeyChart; apply: (e: Edit) => void }) {
   );
 }
 
+/**
+ * The entry's bullet points for its slide (UI-KEY-005), typed one a line and kept when the box is left. On a free
+ * chart a line starting with a place in square brackets is numbered and marked on the chart.
+ */
+function PointsBox(props: { entry: ChartSpec | SavedView | KeyText; apply: (e: Edit) => void }) {
+  const { entry } = props;
+  const markers = !isSavedView(entry) && !isText(entry);
+  const saved = pointsText(entry.points);
+  const [text, setText] = useState(saved);
+  return (
+    <textarea
+      className="key-note key-points-box"
+      rows={isText(entry) ? 5 : 3}
+      aria-label="Points"
+      placeholder={isText(entry) ? "The slide's points, one a line" : markers ? "Points beside the chart on its slide, one a line. Start a line with [FY2028] to number it and mark that year on the chart." : "Points beside the chart on its slide, one a line"}
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={() => {
+        const points = parsePoints(text, markers);
+        if (pointsText(points) !== saved) props.apply({ kind: "editKeyChart", id: entry.id, points });
+      }}
+    />
+  );
+}
+
+/** The entry's points as its slide lists them: a number for a marked point, a bullet for the rest. */
+function PointsList(props: { entry: ChartSpec | SavedView | KeyText }) {
+  const shown = numberedPoints(props.entry.points, !isSavedView(props.entry) && !isText(props.entry));
+  if (!shown.length) return null;
+  return <ul className="key-points">{shown.map((p, i) => <li key={i} className={p.n === null ? undefined : "numbered"}>{p.n !== null && <b>{p.n}</b>}{p.text}</li>)}</ul>;
+}
+
 export function KeyChartsPage(props: KeyChartsProps) {
   const { charts, apply } = props;
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -100,8 +146,50 @@ export function KeyChartsPage(props: KeyChartsProps) {
     setRenaming(id);
   };
 
+  // A template is read when it is loaded, so a file that is not a PowerPoint is refused there and then (GRA-PACK-008).
+  const loadTemplate = async (file: File) => {
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      await readTemplate(bytes);
+      props.onTemplate?.({ name: file.name, data: toBase64(bytes) });
+      setPackNote(`PowerPoint packs now use ${file.name}.`);
+    } catch (e) {
+      setPackNote(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  // A starter pack (UI-KEY-007) goes after what is already on the page; a view already there moves into the pack.
+  const addStarter = (id: StarterPackId) => {
+    if (!props.pick) return;
+    let n = 0;
+    const stamp = Date.now();
+    const next = props.newId ?? (() => `starter:${stamp}:${n++}`);
+    const ids = new Set(charts.map((c) => c.id));
+    for (const c of starterPack(id, props.pick, next)) {
+      if (ids.has(c.id)) apply({ kind: "removeChart", id: c.id });
+      apply({ kind: "saveChart", chart: c });
+    }
+  };
+
+  const addText = () => {
+    const id = props.newId ? props.newId() : `text:${Date.now()}`;
+    apply({ kind: "saveChart", chart: { kind: "text", id, title: "New text slide", points: [] } });
+    setRenaming(id);
+  };
+
   const entry = (c: KeyEntry) => {
     const naming = renaming === c.id ? <RenameBox value={c.title} onDone={rename(c)} /> : null;
+    // A text slide (UI-KEY-005): its title, then its points to type; no chart and no takeaway note.
+    if (isText(c)) {
+      return (
+        <div key={c.id} className="key-item key-text" data-key-item={c.id}>
+          <section className="panel">
+            <div className="row">{naming ?? <><h2 className="story-question">{c.title}</h2><span className="spacer" />{controls(c)}</>}</div>
+            {editable ? <PointsBox key={`${c.id}:${pointsText(c.points)}`} entry={c} apply={apply} /> : <PointsList entry={c} />}
+          </section>
+        </div>
+      );
+    }
     const body = isSavedView(c)
       ? props.drawView(c, naming ?? controls(c))
       : (
@@ -114,12 +202,51 @@ export function KeyChartsPage(props: KeyChartsProps) {
       <div key={c.id} className="key-item" data-key-item={c.id}>
         {body}
         {editable ? <NoteBox key={`${c.id}:${c.note ?? ""}`} entry={c} apply={apply} /> : c.note && <p className="hint">{c.note}</p>}
+        {editable ? <PointsBox key={`${c.id}:points:${pointsText(c.points)}`} entry={c} apply={apply} /> : <PointsList entry={c} />}
       </div>
     );
   };
 
   const page = useRef<HTMLDivElement>(null);
   const [packNote, setPackNote] = useState<string | null>(null);
+  /**
+   * The pack's numbers as one workbook (GRA-XLSX-006): a contents sheet, then each chart's sheet in pack order, from
+   * the same slides the PowerPoint takes, so a template can link to fixed cells.
+   */
+  async function downloadPackData() {
+    setPackNote(null);
+    try {
+      const root = page.current;
+      if (!root) return;
+      const sourceOf = (id: string) => {
+        const host = root.querySelector<HTMLElement>(`[data-key-item="${CSS.escape(id)}"] [_echarts_instance_]`);
+        return host ? (chartSources.get(host)?.current ?? undefined) : undefined;
+      };
+      // The workbook takes each table whole on one sheet, so only a table's first slide makes a sheet.
+      const { slides, leftOut } = packSlides(charts, (id) => !!sourceOf(id), (c) => (isSavedView(c) ? savedViewHeading(c) : c.title), (id) => tableOf(root, id));
+      const source = `Source: ${props.sourceNote ?? "aeroprice"}`;
+      const sheets = slides.flatMap((sl) => {
+        if (sl.kind === "table") {
+          const whole = sl.part && !sl.part.startsWith("1 of") ? undefined : tableOf(root, sl.id);
+          return whole ? [tableSheet(whole, { title: sl.subtitle || sl.title, subtitle: "", source })] : [];
+        }
+        const src = sl.kind === "chart" ? sourceOf(sl.id) : undefined;
+        if (!src) return [];
+        const o = src.option() as { title?: { text?: string; subtext?: string } };
+        return [chartSheet(withDrawnSeries(src.data(), src.option()), { title: o.title?.text || sl.title, subtitle: o.title?.subtext ?? "", source })];
+      });
+      if (!sheets.length) throw new Error("Nothing on this page has numbers to export yet.");
+      const name = props.modelName ?? "aeroprice";
+      const bytes = await writeChartWorkbook(chartWorkbookPlan(sheets, { name: `${name}: Key charts`, exportedAt: new Date().toISOString().slice(0, 16).replace("T", " ") }));
+      const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+      saveFile(chartExcelFileName(`${name} Key charts data`), url);
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      if (leftOut.length) setPackNote(`Left out of the workbook (no chart or table to take): ${leftOut.join(", ")}.`);
+    } catch (e) {
+      setPackNote(e instanceof Error ? e.message : String(e));
+    }
+  }
+
   async function downloadPack(format: "pptx" | "pdf") {
     setPackNote(null);
     try {
@@ -129,8 +256,8 @@ export function KeyChartsPage(props: KeyChartsProps) {
         const host = root.querySelector<HTMLElement>(`[data-key-item="${CSS.escape(id)}"] [_echarts_instance_]`);
         return host ? echarts.getInstanceByDom(host) : undefined;
       };
-      const { slides, leftOut } = packSlides(charts, (id) => !!chartOf(id), (c) => (isSavedView(c) ? savedViewHeading(c) : c.title));
-      if (!slides.some((sl) => sl.kind === "chart")) throw new Error("No chart on this page can be put in a pack yet: tables and checks are left out.");
+      const { slides, leftOut } = packSlides(charts, (id) => !!chartOf(id), (c) => (isSavedView(c) ? savedViewHeading(c) : c.title), (id) => tableOf(root, id));
+      if (!slides.some((sl) => sl.kind !== "section")) throw new Error("Nothing on this page can be put in a pack yet.");
       const name = props.modelName ?? "aeroprice";
       const source = props.sourceNote ? `Source: ${props.sourceNote}` : "Source: aeroprice";
       let bytes: Uint8Array;
@@ -140,7 +267,17 @@ export function KeyChartsPage(props: KeyChartsProps) {
           const chart = sl.kind === "chart" ? chartOf(sl.id) : undefined;
           if (chart) pictures.set(sl.id, { png: dataUrlBytes(chart.getDataURL({ type: "png", pixelRatio: 2, backgroundColor: INK.white, excludeComponents: ["toolbox", "dataZoom"] })), width: chart.getWidth(), height: chart.getHeight() });
         }
-        bytes = buildPptx(slides, pictures, { title: `${name}: Key charts`, source });
+        // Real, editable charts where the drawn chart can be one (GRA-PACK-007); the picture stays for the rest.
+        const natives = new Map<string, NativeChart>();
+        for (const sl of slides) {
+          const chart = sl.kind === "chart" ? chartOf(sl.id) : undefined;
+          const host = chart?.getDom();
+          const drawn = host ? chartSources.get(host)?.current : null;
+          const native = drawn ? nativeChartOf(drawn.option(), drawn.scale?.()) : null;
+          if (native) natives.set(sl.id, native);
+        }
+        const template = props.template ? await readTemplate(fromBase64(props.template.data)) : null;
+        bytes = buildPptx(slides, pictures, { title: `${name}: Key charts`, source, template }, natives);
       } else {
         const pictures = new Map<string, PdfPicture>();
         for (const sl of slides) {
@@ -152,7 +289,7 @@ export function KeyChartsPage(props: KeyChartsProps) {
       const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: format === "pptx" ? "application/vnd.openxmlformats-officedocument.presentationml.presentation" : "application/pdf" }));
       saveFile(packFileName(name, format), url);
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
-      if (leftOut.length) setPackNote(`Left out of the pack (tables and checks, not charts): ${leftOut.join(", ")}.`);
+      if (leftOut.length) setPackNote(`Left out of the pack (no chart or table to take): ${leftOut.join(", ")}.`);
     } catch (e) {
       setPackNote(e instanceof Error ? e.message : String(e));
     }
@@ -161,11 +298,24 @@ export function KeyChartsPage(props: KeyChartsProps) {
   return (
     <div className="saved key-charts" ref={page}>
       <div className="row">
-        {!charts.length && <p className="hint">Your airport's own page of charts. Use "Add to Key charts" on a story step, or Save on any chart under Explore, and it appears here and in the saved file.</p>}
+        {!charts.length && <p className="hint">Your airport's own page of charts. Start from a starter pack, use "Add to Key charts" on a story step, or Save on any chart under Explore, and it appears here and in the saved file.</p>}
         <span className="spacer" />
         {editable && <button className="link" onClick={addSection}>＋ Section heading</button>}
+        {editable && <button className="link" onClick={addText}>＋ Text slide</button>}
+        {editable && props.pick && (
+          <label className="starter-pack">
+            <select aria-label="Add a starter pack" value="" onChange={(e) => { if (e.target.value) addStarter(e.target.value as StarterPackId); }}>
+              <option value="">＋ Starter pack…</option>
+              {STARTER_PACKS.map((p) => <option key={p.id} value={p.id} title={p.about}>{p.name}{p.compares && !props.pick?.baseline ? " (pick a version to compare with)" : ""}</option>)}
+            </select>
+          </label>
+        )}
+        {editable && props.onTemplate && (props.template
+          ? <span className="pack-template" title="PowerPoint packs use this template's slide master, layouts, fonts and colours">Template: {props.template.name} <button className="link" aria-label="Stop using the template" onClick={() => { props.onTemplate?.(null); setPackNote("PowerPoint packs are back in the house style."); }}>×</button></span>
+          : <label className="link pack-template" title="Load a .pptx or .potx: the pack then uses its slide master, layouts, fonts and colours">Use a PowerPoint template…<input type="file" accept=".pptx,.potx" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void loadTemplate(f); }} /></label>)}
         <button disabled={!charts.length} onClick={() => void downloadPack("pptx")}>Download PowerPoint</button>
         <button disabled={!charts.length} onClick={() => void downloadPack("pdf")}>Download PDF</button>
+        <button disabled={!charts.length} onClick={() => void downloadPackData()}>Download data (Excel)</button>
       </div>
       {packNote && <p className="hint">{packNote}</p>}
       {groups.map((g, gi) => (
@@ -285,6 +435,18 @@ async function slideImage(group: KeyGroup, index: number, el: HTMLElement): Prom
     }
   }
   return pngDataUrlWithDensity(canvas.toDataURL("image/png"), SLIDE_PPI * ratio);
+}
+
+/**
+ * The table a Key charts entry shows, read as drawn (GRA-PACK-004): the last header row as the header (the first row
+ * when the table has no header), and every other row as the body.
+ */
+function tableOf(root: HTMLElement, id: string): PackTable | undefined {
+  const el = root.querySelector<HTMLTableElement>(`[data-key-item="${CSS.escape(id)}"] table`);
+  if (!el) return undefined;
+  const grid = readGrid(el);
+  const header = grid.head[grid.head.length - 1];
+  return header && grid.body.length ? packTable(header, grid.body) : undefined;
 }
 
 /** The bytes of a data URL. */

@@ -1,5 +1,5 @@
 /**
- * Test a project (UI-PROJ-004): a new project typed on the Projects tab, priced as a what-if test project
+ * Test a project (UI-PROJ-004): a new project typed on the What-if tab, priced as a what-if test project
  * (CALC-SANDBOX-002, 003) on the chosen version, never saved. The form as typed, the mix it asks for, and what the run
  * gives: the project's own price per passenger (CALC-PROJ-004 to 006) and the change in the version's average price.
  * Pure.

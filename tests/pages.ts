@@ -23,7 +23,7 @@ export function southlakeResults(): Record<string, Table> {
   return out;
 }
 
-export function renderPage(id: TopicId, step: number, results: Record<string, Table>, pick: { version: string; baseline: string | null } = { version: "Base", baseline: "High pax" }, list: KeyChart[] = []): string {
+export function renderPage(id: TopicId, step: number, results: Record<string, Table>, pick: { version: string; baseline: string | null } = { version: "Base", baseline: "High pax" }, list: KeyChart[] = [], extra: Record<string, unknown> = {}): string {
   const ctx: StoryContext = { results, pick, versioned: [], sourceNote: "", yearEndMonth: 6, onExplore: () => {}, onSave: () => {} };
-  return renderToStaticMarkup(createElement(ChartPage, { topic: id, step, ctx, bar: null, setPick: () => {}, keyCharts: { list, apply: () => {}, editable: true }, datasets: TOPICS.find((t) => t.id === id)!.datasets, go: () => {} }));
+  return renderToStaticMarkup(createElement(ChartPage, { topic: id, step, ctx, bar: null, setPick: () => {}, keyCharts: { list, apply: () => {}, editable: true }, datasets: TOPICS.find((t) => t.id === id)!.datasets, go: () => {}, ...extra }));
 }

@@ -4,6 +4,7 @@
  * which the explorer uses to drill down. Styling follows docs/style.md (GRA-020): Inter, horizontal soft gridlines,
  * the legend below the plot so it never overlaps the data.
  */
+import { withDrawnSeries } from "../../graphing/mixed.js";
 import * as echarts from "echarts";
 import { useEffect, useRef, useState, useContext } from "react";
 import type { ChartData } from "../../contracts/chart.js";
@@ -14,10 +15,22 @@ import { headline, headlineText, isPhone, phoneFold, phoneOption, PHONE_WIDTH, t
 import { DrillContext } from "../drill.js";
 import { ChartExportContext, inStyle } from "../chartStyle.js";
 import { exportFileName } from "../../graphing/context.js";
-import { DownloadImage, today } from "./DownloadImage.js";
+import { DownloadImage, saveFile, today } from "./DownloadImage.js";
+import { copyImage } from "./TableCopy.js";
+import { categoryHeader, chartExcelFileName, chartSheet, chartWorkbookPlan, writeChartWorkbook } from "../../graphing/chartExcel.js";
+import { toCsv } from "../../graphing/aggregate.js";
 
 /** The toolbar's download arrow (a custom ECharts toolbox icon). */
 const DOWNLOAD_ICON = "path://M12 3v12M6 10l6 6 6-6M4 20h16";
+/** A small grid: the chart's numbers as a spreadsheet. */
+const SHEET_ICON = "path://M4 4h16v16H4zM4 10h16M4 15h16M10 4v16";
+/** A padlock, shut while the axes are locked and open while they follow the data (GRA-LOCK-001). */
+const LOCK_ICON = "path://M8 11V7a4 4 0 0 1 8 0v4M5 11h14v10H5z";
+const UNLOCK_ICON = "path://M8 11V7a4 4 0 0 1 7.5-2M5 11h14v10H5z";
+/** A page with comma-separated lines: the chart's numbers as CSV. */
+/** Two sheets, one over the other: Copy image (UI-COPY-002). */
+const COPY_ICON = "path://M9 9h11v11H9zM5 15H4V4h11v1";
+const CSV_ICON = "path://M6 3h9l4 4v14H6zM15 3v4h4M9 11h7M9 14h7M9 17h7";
 
 /** Categorical colours in fixed order (house style, docs/style.md). A 9th series folds into "Other". */
 export const SERIES_COLOURS: string[] = Object.values(SERIES);
@@ -186,6 +199,17 @@ export function legendRows(names: readonly string[], width: number, fontSize = 1
  * The option with its wrapping legend given room (GRA-LEGEND-001): a plain legend, and the plot's bottom margin raised
  * to hold every row at the chart's width, so the legend never pages ("1/2") and never covers the plot.
  */
+/**
+ * GRA-STYLE-005: a title stops short of the toolbar's buttons, cut with "…" rather than drawn under them.
+ * Applied with fitLegend, so a new width fits it again.
+ */
+export function fitTitle<T>(option: T, width: number): T {
+  const o = option as { title?: { textStyle?: Record<string, unknown> }; toolbox?: { show?: boolean; feature?: Record<string, unknown> } };
+  const buttons = o.toolbox && o.toolbox.show !== false ? Object.keys(o.toolbox.feature ?? {}).length : 0;
+  if (!o.title || !buttons || !width) return option;
+  return { ...option, title: { ...o.title, textStyle: { ...(o.title.textStyle ?? {}), width: Math.max(80, width - buttons * 26 - 16), overflow: "truncate", ellipsis: "…" } } } as T;
+}
+
 export function fitLegend<T>(option: T, width: number): T {
   const o = option as { legend?: { show?: boolean; type?: string; data?: unknown[]; textStyle?: { fontSize?: number }; formatter?: unknown }; grid?: Record<string, unknown>; series?: { name?: string }[] };
   const legend = o.legend;
@@ -251,13 +275,11 @@ export function chartOption(data: ChartData, type: ChartType, title: string, uni
     toolbox: {
       right: 0,
       top: 0,
-      feature: {
-        dataZoom: { yAxisIndex: "none", title: { zoom: "Zoom", back: "Undo zoom" } },
-        restore: { title: "Reset" },
-      },
+      // Only the download buttons (added by withDownload); no Zoom, Undo zoom or Reset buttons (GRA-022).
+      feature: {},
     },
     grid: { left: 8, right: 16, top: 56, bottom: single ? 12 : 40, containLabel: true },
-    // Zoom by wheel or drag and reset with the toolbar; no slider under the chart (GRA-022).
+    // Zoom by wheel or drag and reset with a double-click; no slider under the chart (GRA-022).
     dataZoom: [{ type: "inside" }],
     xAxis: { type: "category", data: data.categories, axisTick: { show: false }, axisLine: { lineStyle: { color: INK.axis } }, axisLabel: { color: INK.muted }, splitLine: { show: false } },
     yAxis: {
@@ -361,9 +383,16 @@ function totalLabels(data: ChartData, styles: ReturnType<typeof seriesStyles>, s
 }
 
 /** What the Download image form reads from the chart on the page: its option and the zoom range shown. */
+/** Each chart on the page by its element, so a page (Key charts) can read every chart's numbers (GRA-XLSX-006). */
+export const chartSources = new WeakMap<Element, { current: ChartImageSource | null }>();
+
 export interface ChartImageSource {
   option: () => ReturnType<typeof chartOption>;
+  /** The numbers drawn (before a phone folds series away), for Download data (Excel) (GRA-XLSX-005). */
+  data: () => ChartData;
   zoom: () => { start: number; end: number; from: string; to: string } | null;
+  /** The value axis' scale, for a real PowerPoint chart in the axis' own unit (GRA-PACK-007). */
+  scale?: () => AxisScale;
 }
 
 export function Chart(props: {
@@ -401,16 +430,52 @@ export function Chart(props: {
   const drill = useRef(drillTo);
   drill.current = drillTo;
   // The airport's chart colours and ratios from the input files (GRA-STYLE-003), and the source line for images.
-  const { style } = useContext(ChartExportContext);
+  const { style, sourceNote } = useContext(ChartExportContext);
   const ownSource = useRef<ChartImageSource | null>(null);
   const source = props.imageSource ?? ownSource;
   const [download, setDownload] = useState(false);
+  // The axes as locked by the padlock (GRA-LOCK-001): the value axes' ranges and the categories along x, kept while
+  // the chart is changed; null while they follow the data.
+  const lock = useRef<AxisLock | null>(null);
+  const [locked, setLocked] = useState(false);
+  const toggleLock = useRef(() => {});
+  toggleLock.current = () => {
+    const c = chart.current;
+    if (lock.current || !c || !shown.current) { lock.current = null; setLocked(false); return; }
+    lock.current = readLock(c, shown.current.categories);
+    setLocked(true);
+  };
   const openDownload = useRef(() => setDownload(true));
+  const fileBase = () => exportFileName(props.title || "chart", props.context ?? [], today(), "x").replace(/\.x$/, "");
+  const saveExcel = useRef(() => {});
+  saveExcel.current = () => {
+    const src = source.current;
+    if (src) void downloadChartData(src, fileBase(), sourceNote);
+  };
+  const saveCsv = useRef(() => {});
+  saveCsv.current = () => {
+    const src = source.current;
+    if (src) downloadChartCsv(src, fileBase());
+  };
+
+  // Copy image (UI-COPY-002): the chart as drawn, without its buttons, on white at twice the screen's sharpness.
+  const [copied, setCopied] = useState<string | null>(null);
+  const copyPicture = useRef(() => {});
+  copyPicture.current = () => {
+    const c = chart.current;
+    if (!c) return;
+    const say = (text: string) => { setCopied(text); setTimeout(() => setCopied(null), 2500); };
+    copyImage(c.getDataURL({ type: "png", pixelRatio: 2, backgroundColor: INK.white, excludeComponents: ["toolbox", "dataZoom"] }))
+      .then(() => say("Copied the chart as a picture."), (e) => say(e instanceof Error && /cannot copy/.test(e.message) ? e.message : "The chart could not be copied: use Download image instead."));
+  };
 
   useEffect(() => {
     if (!el.current) return;
     const c = echarts.init(el.current, undefined, { renderer: "canvas" });
     chart.current = c;
+    chartSources.set(el.current, source);
+    // A double-click on the chart shows every category again after a wheel or drag zoom (GRA-022).
+    c.getZr().on("dblclick", () => c.dispatchAction({ type: "dataZoom", start: 0, end: 100 }));
     c.on("click", (p) => {
       const s = p.seriesIndex === undefined ? undefined : shown.current?.series[p.seriesIndex];
       if (s) pick.current?.(groupOf(s));
@@ -421,9 +486,10 @@ export function Chart(props: {
     // A new width can need more or fewer legend rows (GRA-LEGEND-001).
     const resize = new ResizeObserver(() => {
       if (drawn.current && el.current) {
-        const fitted = fitLegend(drawn.current, el.current.clientWidth) as { grid?: { bottom?: number } };
-        // Only the plot's bottom margin changes, merged in, so a zoom is kept.
+        const fitted = fitTitle(fitLegend(drawn.current, el.current.clientWidth), el.current.clientWidth) as { grid?: { bottom?: number }; title?: unknown };
+        // Only the plot's bottom margin and the title's width change, merged in, so a zoom is kept.
         if (fitted.grid?.bottom !== drawnBottom.current) { drawnBottom.current = fitted.grid?.bottom; c.setOption({ grid: fitted.grid ?? {} } as echarts.EChartsOption); }
+        if (fitted.title) c.setOption({ title: fitted.title } as echarts.EChartsOption);
       }
       c.resize();
     });
@@ -437,7 +503,9 @@ export function Chart(props: {
   useEffect(() => {
     const c = chart.current;
     if (!c) return;
-    const folded = props.fold === false ? props.data : foldOther(props.data);
+    // Locked axes keep the categories they had (GRA-LOCK-001): values on others are left out, missing ones blank.
+    const own = lock.current ? onCategories(props.data, lock.current.categories) : props.data;
+    const folded = props.fold === false ? own : foldOther(own);
     const data = largestFirst(phone && props.fold !== false ? phoneFold(folded) : folded, props.type);
     shown.current = data;
     const base = chartOption(data, props.type, props.title, props.unit, !!pick.current || !!drill.current, props.context);
@@ -450,14 +518,17 @@ export function Chart(props: {
     const h = phone ? headline(data, props.type) : null;
     const scale = chartScale(data, props.type, splitUnit(props.unit ?? data.unit).unit);
     setHead(h ? { h, text: (v) => headlineText(scaled(v, { ...scale, fixed: true }), scale.label) } : null);
-    // A chart whose page has no download form of its own offers one from its toolbar (GRA-STYLE-004).
-    const shownOption = props.imageSource || phone ? option : withDownload(option, () => openDownload.current());
-    const fitted = fitLegend(shownOption, el.current?.clientWidth ?? 0);
+    // Every chart offers Download image, data (Excel) and data (CSV) from its toolbar, off on a phone (GRA-STYLE-004, GRA-CSV-001).
+    const kept = lock.current ? withAxes(option, lock.current) : option;
+    const shownOption = phone ? kept : withDownload(withLock(kept, !!lock.current, () => toggleLock.current()), () => openDownload.current(), () => saveExcel.current(), () => saveCsv.current(), () => copyPicture.current());
+    const fitted = fitTitle(fitLegend(shownOption, el.current?.clientWidth ?? 0), el.current?.clientWidth ?? 0);
     c.setOption(fitted, { notMerge: true });
     drawn.current = shownOption;
     drawnBottom.current = (fitted as { grid?: { bottom?: number } }).grid?.bottom;
     source.current = {
       option: () => option,
+      data: () => folded,
+      scale: () => scale,
       zoom: () => {
         const z = (c.getOption() as { dataZoom?: { start?: number; end?: number; startValue?: number; endValue?: number }[] }).dataZoom?.[0];
         const start = z?.start ?? 0, end = z?.end ?? 100;
@@ -468,25 +539,108 @@ export function Chart(props: {
         return { start, end, from, to };
       },
     };
-  }, [props.data, props.type, props.title, props.unit, (props.context ?? []).join("\u0000"), props.fold, props.decorate, phone, style]);
+  }, [props.data, props.type, props.title, props.unit, (props.context ?? []).join("\u0000"), props.fold, props.decorate, phone, style, locked]);
 
   return (
     <>
       {head && <PhoneHeadline head={head.h} text={head.text} />}
       <div ref={el} className="chart" style={{ height: phone ? Math.min(props.height ?? 420, 340) : (props.height ?? 420) }} />
-      {download && !props.imageSource && (
-        <DownloadImage source={ownSource} fileName={exportFileName(props.title || "chart", props.context ?? [], today(), "x").replace(/\.x$/, "")} onClose={() => setDownload(false)} />
+      {copied && <p className="hint chart-copied" role="status">{copied}</p>}
+      {download && (
+        <DownloadImage source={source} fileName={fileBase()} sourceNote={sourceNote} onClose={() => setDownload(false)} />
       )}
     </>
   );
 }
 
-/** The option with a Download image button at the end of the chart's toolbar (GRA-STYLE-004). */
-export function withDownload<T>(option: T, onClick: () => void): T {
+/**
+ * Save a chart's numbers as an xlsx workbook of one sheet (GRA-XLSX-005, 006): its title and subtitle as drawn, the
+ * source line, then the categories as rows and the series as columns.
+ */
+export async function downloadChartData(src: ChartImageSource, fileBase: string, sourceNote: string): Promise<void> {
+  const o = src.option() as { title?: { text?: string; subtext?: string } };
+  const sheet = chartSheet(withDrawnSeries(src.data(), src.option()), { title: o.title?.text ?? fileBase, subtitle: o.title?.subtext ?? "", source: `Source: ${sourceNote}` });
+  const bytes = await writeChartWorkbook(chartWorkbookPlan([sheet]));
+  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+  saveFile(chartExcelFileName(fileBase), url);
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/** Save the numbers a chart draws as CSV (GRA-CSV-001), laid out as the page's Chart data (CSV) (GRA-003, GRA-011). */
+export function downloadChartCsv(src: ChartImageSource, fileBase: string): void {
+  // What the chart draws, lines its data does not hold included (GRA-MIX-004).
+  const data = withDrawnSeries(src.data(), src.option());
+  const url = URL.createObjectURL(new Blob([toCsv(data, categoryHeader(data))], { type: "text/csv" }));
+  saveFile(`${fileBase}.csv`, url);
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/** The option with Download image, data (Excel) and data (CSV) buttons on the chart's toolbar (GRA-STYLE-004). */
+export function withDownload<T>(option: T, onClick: () => void, onExcel?: () => void, onCsv?: () => void, onCopy?: () => void): T {
   const o = option as { toolbox?: { show?: boolean; feature?: Record<string, unknown> } };
   if (!o.toolbox || o.toolbox.show === false) return option;
+  // Beside it, Download data (Excel) (GRA-XLSX-005).
+  const excel = onExcel ? { myExcel: { show: true, title: "Download data (Excel)", icon: SHEET_ICON, onclick: onExcel } } : {};
+  // And Download data (CSV) (GRA-CSV-001).
+  const csv = onCsv ? { myCsv: { show: true, title: "Download data (CSV)", icon: CSV_ICON, onclick: onCsv } } : {};
+  // Last, Copy image (UI-COPY-002).
+  const copy = onCopy ? { myCopy: { show: true, title: "Copy image", icon: COPY_ICON, onclick: onCopy } } : {};
   // Titles show as a tooltip, so "Download image" is not cut off at the chart's right edge.
-  return { ...o, toolbox: { ...o.toolbox, showTitle: false, tooltip: { show: true, formatter: (p: { title?: string }) => p.title ?? "" }, feature: { ...(o.toolbox.feature ?? {}), myDownload: { show: true, title: "Download image", icon: DOWNLOAD_ICON, onclick: onClick } } } } as T;
+  return { ...o, toolbox: { ...o.toolbox, showTitle: false, tooltip: { show: true, formatter: (p: { title?: string }) => p.title ?? "" }, feature: { ...(o.toolbox.feature ?? {}), myDownload: { show: true, title: "Download image", icon: DOWNLOAD_ICON, onclick: onClick }, ...excel, ...csv, ...copy } } } as T;
+}
+
+/** The axes as locked (GRA-LOCK-001): each value axis's range, the categories along x and the zoom shown. */
+export interface AxisLock {
+  y: { min: number; max: number }[];
+  categories: string[];
+  zoom: { start: number; end: number } | null;
+}
+
+/** Read the axes as drawn now, to lock them (GRA-LOCK-001). */
+function readLock(c: echarts.ECharts, categories: string[]): AxisLock {
+  const model = (c as unknown as { getModel: () => { getComponent: (t: string, i: number) => { axis?: { scale?: { getExtent: () => [number, number] } } } | undefined } }).getModel();
+  const y: { min: number; max: number }[] = [];
+  for (let i = 0; i < 4; i++) {
+    const ext = model.getComponent("yAxis", i)?.axis?.scale?.getExtent();
+    if (!ext) break;
+    y.push({ min: ext[0], max: ext[1] });
+  }
+  const z = (c.getOption() as { dataZoom?: { start?: number; end?: number }[] }).dataZoom?.[0];
+  const zoom = z && ((z.start ?? 0) > 0 || (z.end ?? 100) < 100) ? { start: z.start ?? 0, end: z.end ?? 100 } : null;
+  return { y, categories: [...categories], zoom };
+}
+
+/** The data laid on the locked categories (GRA-LOCK-001): a category the lock lacks is left out, one the data lacks is blank. */
+export function onCategories(data: ChartData, categories: readonly string[]): ChartData {
+  if (categories.length === data.categories.length && categories.every((c, i) => c === data.categories[i])) return data;
+  const at = categories.map((c) => data.categories.indexOf(c));
+  const pick = <V,>(values: readonly (V | null)[]) => at.map((i) => (i < 0 ? null : (values[i] ?? null)));
+  return {
+    ...data,
+    categories: [...categories],
+    series: data.series.map((s) => ({
+      ...s,
+      values: pick(s.values),
+      ...(s.ratioParts ? { ratioParts: { ...s.ratioParts, numerator: pick(s.ratioParts.numerator), denominator: pick(s.ratioParts.denominator) } } : {}),
+    })),
+  };
+}
+
+/** The option with its value axes fixed to the locked ranges and the locked zoom (GRA-LOCK-001). */
+export function withAxes<T>(option: T, lock: AxisLock): T {
+  const o = option as { yAxis?: unknown; dataZoom?: unknown };
+  const fix = (a: object, i: number) => (lock.y[i] ? { ...a, min: lock.y[i]!.min, max: lock.y[i]!.max, scale: false } : a);
+  const yAxis = Array.isArray(o.yAxis) ? o.yAxis.map((a, i) => fix(a as object, i)) : o.yAxis ? fix(o.yAxis as object, 0) : o.yAxis;
+  const dataZoom = lock.zoom && Array.isArray(o.dataZoom) ? o.dataZoom.map((z) => ({ ...(z as object), start: lock.zoom!.start, end: lock.zoom!.end })) : o.dataZoom;
+  return { ...option, yAxis, ...(dataZoom !== undefined ? { dataZoom } : {}) } as T;
+}
+
+/** The padlock on the chart's toolbar, left of Download image (GRA-LOCK-001). */
+export function withLock<T>(option: T, locked: boolean, onClick: () => void): T {
+  const o = option as { toolbox?: { show?: boolean; feature?: Record<string, unknown> } };
+  if (!o.toolbox || o.toolbox.show === false) return option;
+  const lockButton = { show: true, title: locked ? "Unlock the axes" : "Lock the axes as they are", icon: locked ? LOCK_ICON : UNLOCK_ICON, onclick: onClick, ...(locked ? { iconStyle: { borderColor: "#C08A12", borderWidth: 1.6 } } : {}) };
+  return { ...o, toolbox: { ...o.toolbox, feature: { myLock: lockButton, ...(o.toolbox.feature ?? {}) } } } as T;
 }
 
 /** Whether the screen is phone-sized (narrower than PHONE_WIDTH), following rotation and resizing. */

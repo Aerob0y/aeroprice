@@ -27,30 +27,44 @@ export interface FileMenuItem {
 }
 
 /**
- * The Data menu on the top bar (UI-004), in the order shown: the file choices (with the Excel export, UI-XLSX-001), the share files (UI-SHARE-001), the
- * demonstration models, templates, then the Input data, Pricings and versions, Settings and Audit pages. Save, making a share file and the
- * pages need a model; opening a share file does not.
+ * The Data menu on the top bar (UI-004), in the order shown: the file choices, opening a share file (UI-SHARE-003), the
+ * demonstration models, templates, then the Audit page. Save and Audit need a model; opening a share file does not.
+ * Input data sits under Inputs, Pricings and versions and Settings under Options, and the Excel export and making
+ * share files under Pack (UI-NAV-001).
  */
 export function dataMenuItems(modelLoaded: boolean, readOnly = false): FileMenuItem[] {
-  // A reviewer file is read-only (UI-SHARE-004): it can't be saved, shared on, or shown as data, settings or audit.
+  // A reviewer file is read-only (UI-SHARE-004): it can't be saved or shown as an audit log.
   const editable = modelLoaded && !readOnly;
   return [
     { label: "New empty model", action: { kind: "new" }, group: "file" },
     { label: "Open saved model (.aero)…", action: { kind: "open" }, group: "file" },
     { label: "Save as .aero…", action: { kind: "save" }, group: "file", disabled: !editable },
-    { label: "Export results to Excel…", action: { kind: "excel" }, group: "file", disabled: !modelLoaded },
-    { label: "Share with an airline…", action: { kind: "share", audience: "airline" }, group: "share", disabled: !editable },
-    { label: "Published prices file…", action: { kind: "share", audience: "published" }, group: "share", disabled: !editable },
-    { label: "Reviewer file (read-only)…", action: { kind: "share", audience: "reviewer" }, group: "share", disabled: !editable },
     { label: "Open a share file…", action: { kind: "openShare" }, group: "share" },
     ...BUNDLED_AIRPORTS.map((a): FileMenuItem => ({ label: `Demo: ${a.name.replace(/ \(.*\)$/, "")}`, action: { kind: "demo", id: a.id }, group: "demo" })),
     { label: "Download templates…", action: { kind: "templates" }, group: "help" },
-    { label: "Input data", action: { kind: "go", tab: "data" }, group: "go", disabled: !editable },
-    // Pricings and the input versions they use (UI-PRICING-003); a reviewer may look at it too.
-    { label: "Pricings and versions", action: { kind: "go", tab: "versions" }, group: "go", disabled: !modelLoaded },
-    { label: "Settings", action: { kind: "go", tab: "settings" }, group: "go", disabled: !editable },
     { label: "Audit", action: { kind: "go", tab: "audit" }, group: "go", disabled: !editable },
   ];
+}
+
+/**
+ * The Pack screen's downloads (UI-NAV-001, UI-XLSX-001, UI-SHARE-001), after Key charts: the Excel export of every
+ * result, then the three share files. A reviewer file (UI-SHARE-004) may export but not share on.
+ */
+export function packDownloads(readOnly = false): FileMenuItem[] {
+  return [
+    { label: "Export results to Excel…", action: { kind: "excel" }, group: "file" },
+    { label: "Share with an airline…", action: { kind: "share", audience: "airline" }, group: "share", disabled: readOnly },
+    { label: "Published prices file…", action: { kind: "share", audience: "published" }, group: "share", disabled: readOnly },
+    { label: "Reviewer file (read-only)…", action: { kind: "share", audience: "reviewer" }, group: "share", disabled: readOnly },
+  ];
+}
+
+/**
+ * Pages a page address names that sit inside the editor (UI-NAV-001): Input data and Settings are not shown for a
+ * reviewer file (UI-SHARE-004).
+ */
+export function pageAllowed(page: string, readOnly: boolean): boolean {
+  return !(readOnly && (page === "data" || page === "settings"));
 }
 
 /** Whether the top bar shows the Data menu (UI-004): not while the landing page or About shows, as they offer the same choices. */

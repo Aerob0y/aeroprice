@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { ChartData } from "../src/contracts/chart.js";
 import { parseCsv } from "../src/inputs/csv.js";
-import { chartOption, withDownload } from "../src/app/components/Chart.js";
+import { chartOption, fitTitle, onCategories, withAxes, withDownload, withLock } from "../src/app/components/Chart.js";
 import { chartStyleOf, HOUSE_COLOURS, inStyle } from "../src/app/chartStyle.js";
 import { DEFAULT_RATIOS, hexColour, parseRatio, readChartStyle, recolour, sizeForRatio, tintOf } from "../src/graphing/chartStyle.js";
 import { DEFAULT_WIDTH, IMAGE_SIZES, imageOption } from "../src/app/components/imageExport.js";
@@ -106,12 +106,12 @@ describe("chart style input file", () => {
     let clicked = 0;
     const withButton = withDownload(base, () => clicked++);
     const feature = withButton.toolbox.feature as unknown as Record<string, { title: string; onclick: () => void }>;
-    expect(Object.keys(feature)).toEqual(["dataZoom", "restore", "myDownload"]);
+    expect(Object.keys(feature)).toEqual(["myDownload"]);
     expect(feature.myDownload!.title).toBe("Download image");
     feature.myDownload!.onclick();
     expect(clicked).toBe(1);
     // The chart's own option is unchanged, and a hidden toolbar (phones) gets no button.
-    expect(Object.keys(base.toolbox.feature)).toEqual(["dataZoom", "restore"]);
+    expect(Object.keys(base.toolbox.feature)).toEqual([]);
     const hidden = { toolbox: { show: false } };
     expect(withDownload(hidden, () => {})).toBe(hidden);
     // The images never show the toolbar.
@@ -122,5 +122,43 @@ describe("chart style input file", () => {
     // The form offers PNG and SVG, the ratios, a custom ratio and the boxes, and the width.
     const form = readFileSync("src/app/components/DownloadImage.tsx", "utf8");
     for (const text of ['value="png"', 'value="svg"', "style.ratios.map", 'value="custom"', "PowerPoint chart boxes", "Width (px)"]) expect(form).toContain(text);
+  });
+
+  it("cuts a long title short of the toolbar's buttons (covers GRA-STYLE-005)", () => {
+    const base = withDownload(chartOption(data, "bar", "A long title that would run under the buttons", undefined, false), () => {}, () => {}, () => {});
+    const fitted = fitTitle(base, 400) as unknown as { title: { textStyle: { width: number; overflow: string } } };
+    expect(fitted.title.textStyle).toMatchObject({ width: 400 - 3 * 26 - 16, overflow: "truncate" });
+    // No buttons (a phone), no cut.
+    const plain = chartOption(data, "bar", "Capex", undefined, false);
+    expect(fitTitle({ ...plain, toolbox: { show: false } }, 400)).toEqual({ ...plain, toolbox: { show: false } });
+  });
+});
+
+describe("locking a chart's axes", () => {
+  it("puts a padlock left of Download image and keeps the axes and categories while locked (covers GRA-LOCK-001)", () => {
+    const data = { categories: ["FY26", "FY27", "FY28"], series: [{ name: "A", values: ["1", "2", "3"] }], seriesColumn: null };
+    const base = chartOption(data, "bar", "Chart", undefined, false);
+    let clicks = 0;
+    const tools = withDownload(withLock(base, false, () => clicks++), () => {}, () => {}, () => {}).toolbox!.feature as Record<string, { title: string; icon: string; onclick: () => void }>;
+    expect(Object.keys(tools).slice(0, 2)).toEqual(["myLock", "myDownload"]);
+    expect(tools.myLock!.title).toBe("Lock the axes as they are");
+    tools.myLock!.onclick();
+    expect(clicks).toBe(1);
+    const shut = (withLock(base, true, () => {}).toolbox!.feature as Record<string, { title: string; icon: string }>).myLock!;
+    expect(shut.title).toBe("Unlock the axes");
+    expect(shut.icon).not.toBe(tools.myLock!.icon);
+    // The value axes keep their locked range, and the zoom stays.
+    const fixed = withAxes({ ...base, dataZoom: [{ type: "inside", start: 0, end: 100 }] }, { y: [{ min: 0, max: 10 }], categories: data.categories, zoom: { start: 20, end: 80 } });
+    const y = (Array.isArray(fixed.yAxis) ? fixed.yAxis[0] : fixed.yAxis) as { min: number; max: number };
+    expect([y.min, y.max]).toEqual([0, 10]);
+    expect((fixed as { dataZoom: { start: number; end: number }[] }).dataZoom[0]).toMatchObject({ start: 20, end: 80 });
+    // Categories stay as locked: others are left out, missing ones blank.
+    const moved = onCategories({ ...data, categories: ["FY27", "FY28", "FY29"], series: [{ name: "A", values: ["2", "3", "4"] }] }, data.categories);
+    expect([moved.categories, moved.series[0]!.values]).toEqual([["FY26", "FY27", "FY28"], [null, "2", "3"]]);
+    expect(onCategories(data, data.categories)).toBe(data);
+    // The chart draws through the lock.
+    const chart = readFileSync("src/app/components/Chart.tsx", "utf8");
+    expect(chart).toContain("const own = lock.current ? onCategories(props.data, lock.current.categories) : props.data;");
+    expect(chart).toContain("const kept = lock.current ? withAxes(option, lock.current) : option;");
   });
 });

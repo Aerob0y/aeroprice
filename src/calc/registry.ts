@@ -14,6 +14,9 @@ import { WASHUPS } from "./washups.js";
 import { makeWashupsNode, washupPaymentsNode } from "./nodes/washups.js";
 import { averagePriceNode } from "./nodes/averagePrice.js";
 import { buildingBlocks } from "./nodes/buildingBlocks.js";
+import { INCENTIVES } from "./openingPosition.js";
+import { makeCarriedAmountNode, makeCarriedReconciliationNode, makeChargedPricesNode, OPENING_POSITION, valueCheckNode } from "./nodes/carriedAmount.js";
+import { revenueSplitNode } from "./nodes/revenueSplit.js";
 import { cashFiguresNode } from "./nodes/cashFigures.js";
 import { chargeVolumesNode } from "./nodes/chargeVolumes.js";
 import { comcomChecksNode } from "./nodes/comcomChecks.js";
@@ -35,8 +38,6 @@ import { AGREED_PRICES, makePricePathNode, PRICE_PATHS } from "./nodes/pricePath
 import { makePricesNode, PAST_PRICES } from "./nodes/prices.js";
 import { publishedChargesNode } from "./nodes/publishedCharges.js";
 import { residualRabNode } from "./nodes/residualRab.js";
-import { makeWashupNode } from "./nodes/washup.js";
-import { makeVolumeWashupNode } from "./nodes/volumeWashup.js";
 import { timegrid } from "./nodes/timegrid.js";
 import { volumes } from "./nodes/volumes.js";
 
@@ -109,13 +110,23 @@ export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[
     const revaluations = has(datasets[REVALUATIONS], "Dimension");
     // Disposals by asset or dimension, share, year and sale proceeds (CALC-DISP-001).
     const disposals = has(datasets[DISPOSALS], "Date");
-    nodes.push(makeAssetRollNode(interest, escalators, revaluations, disposals), { ...allocatedNode(ASSET_ROLL, ASSET_ROLL), onDemand: true }, assetTotalsNode(ASSET_ROLL), buildingBlocks(otherRevenue));
+    // The opening position: last period's carried amount and tax losses (CALC-OPEN-001).
+    const opening = has(datasets[OPENING_POSITION], "Version") && nodes.some((n) => n.id === inputNodeId(OPENING_POSITION));
+    // Incentive costs by year and end point, recovered like opex (CALC-INC-001).
+    const incentives = has(datasets[INCENTIVES], "End point", "Amount") && nodes.some((n) => n.id === inputNodeId(INCENTIVES));
+    nodes.push(makeAssetRollNode(interest, escalators, revaluations, disposals), { ...allocatedNode(ASSET_ROLL, ASSET_ROLL), onDemand: true }, assetTotalsNode(ASSET_ROLL), buildingBlocks(otherRevenue, opening, incentives));
     // Revaluation, depreciation and lives by class, pool and source, for the Index tabs (CALC-LIFE-002).
     nodes.push(assetLivesNode);
+    // The revenue requirement split into opex, existing assets and new capex (CALC-RRS-001, #167).
+    nodes.push(revenueSplitNode);
     // Locked years: when a past_prices dataset (with a Charge and its facts) is loaded, prices also read it.
     const past = has(datasets[PAST_PRICES], "Charge") && nodes.some((n) => n.id === inputNodeId(PAST_PRICES));
     if (charges) {
-      nodes.push(periodsNode, makePricesNode(past), horizonChecksNode(opexSource, notForecast, withTraffic));
+      const washups = has(datasets.versions, "Version", "Parent") && has(datasets[WASHUPS], "Wash-up", "Input");
+      // The model prices, then the prices as charged, with the carried amount paid into them (CALC-CARRY-004).
+      // Outturns: versions marked as what actually happened (CALC-OUT-001).
+      const outturns = has(datasets.versions, "Version", "Status") && datasets.versions!.rows.some((r) => r.Status === "Outturn");
+      nodes.push(periodsNode, makePricesNode(past, outturns), makeChargedPricesNode(washups || opening), valueCheckNode, horizonChecksNode(opexSource, notForecast, withTraffic));
       if (has(datasets.published_charges, "Published charge", "Charge")) nodes.push(publishedChargesNode);
       nodes.push(priceBuildUpNode, confirmationNode, comcomChecksNode);
       // ComCom disclosure schedules S18 to S20 (#4); S18(xi) names capex projects when capex is allocated.
@@ -135,9 +146,11 @@ export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[
       nodes.push(residualRabNode);
       // What each capex project adds to the revenue requirement and the price per passenger (CALC-PROJ-004).
       if (has(datasets.capex, "Project") && withTraffic) nodes.push(projectImpactsNode(projects, forecast));
-      if (has(datasets.versions, "Version", "Parent")) nodes.push(comparisonNode, makeWashupNode(past, otherRevenue, interest, escalators, revaluations, disposals), makeVolumeWashupNode(past));
+      if (has(datasets.versions, "Version", "Parent")) nodes.push(comparisonNode);
       // Wash-ups from the washups file, side by side, and their payments (CALC-WASHUPS-001).
-      if (has(datasets.versions, "Version", "Parent") && has(datasets[WASHUPS], "Wash-up", "Input")) nodes.push(makeWashupsNode(past, otherRevenue, interest, escalators, revaluations, disposals), washupPaymentsNode);
+      if (washups) nodes.push(makeWashupsNode(past, otherRevenue, interest, escalators, revaluations, disposals), washupPaymentsNode);
+      // Money carried between years, in one place, with its reconciliation (CALC-CARRY-001 to 003).
+      if (washups || opening) nodes.push(makeCarriedAmountNode(washups, opening), makeCarriedReconciliationNode(washups, opening));
     }
   }
   return nodes;

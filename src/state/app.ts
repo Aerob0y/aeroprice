@@ -8,15 +8,18 @@
  */
 import { z } from "zod";
 import { Scenario } from "../contracts/scenario.js";
-import { Isolate } from "../contracts/run.js";
-import { isFreeChart, isSection, KeyChart, PanelLayout } from "../contracts/chart.js";
+import { Isolate, RunMix } from "../contracts/run.js";
+import { ChartSpec, isFreeChart, isSection, isText, KeyChart, KeyPoint, PanelLayout } from "../contracts/chart.js";
 import { Question } from "../contracts/questions.js";
 import { DatasetMarking } from "../contracts/marking.js";
 import { SettingValue, type ModelState } from "../contracts/state.js";
 import type { Table } from "../contracts/table.js";
 import { applyMarking, type Issue } from "../inputs/marking.js";
 import { applyPricings, PRICINGS } from "../calc/pricings.js";
+import { withVersionPeriods } from "../calc/versions.js";
+import { LEGACY_WASHUP_SETTINGS, legacyWashupRows, WASHUP_COLUMNS, WASHUPS } from "../calc/washups.js";
 import { applyProjects, PROJECTS, withProjectTables } from "../calc/projects.js";
+import { withKeptOptions, type KeptOption } from "../calc/keep.js";
 import { FORMAT_VERSION, openAero } from "../storage/aero.js";
 
 export const Source = z.object({
@@ -44,6 +47,22 @@ export type Branding = z.infer<typeof Branding>;
 export const IsolateChoice = z.object({ rules: Isolate, full: z.boolean() });
 export type IsolateChoice = z.infer<typeof IsolateChoice>;
 
+/** A What-if question kept as an option (CALC-KEEP-001): its name, the version it came from and its mix. */
+export const KeptOptionSchema = z.object({ name: z.string().min(1).max(120), base: z.string().min(1), mix: RunMix });
+
+/**
+ * What a pricing was when it was set (CALC-SET-001, STO-SET-001): its prices by year and charge, and a fingerprint of
+ * each input it was priced on and of its settings, so the reproduce check can say what was edited since.
+ */
+export const SetRecordSchema = z.object({
+  pricing: z.string().min(1),
+  on: z.string(),
+  prices: z.array(z.object({ fy: z.string(), charge: z.string(), price: z.string() })),
+  inputs: z.record(z.string(), z.string()),
+  settings: z.string(),
+});
+export type SetRecord = z.infer<typeof SetRecordSchema>;
+
 export const Edit = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("addSource"), dataset: z.string().min(1), source: Source }),
   z.object({ kind: z.literal("removeSource"), dataset: z.string() }),
@@ -62,6 +81,11 @@ export const Edit = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("setBranding"), branding: Branding.nullable() }),
   // The Isolate choices (STO-ISO-001); null clears them.
   z.object({ kind: z.literal("setIsolate"), isolate: IsolateChoice.nullable() }),
+  // Keep a What-if question as an option, or drop a kept one (UI-SANDBOX-007).
+  z.object({ kind: z.literal("keepOption"), option: KeptOptionSchema }),
+  z.object({ kind: z.literal("dropKept"), name: z.string() }),
+  // Record a set pricing's prices and input fingerprints (CALC-SET-001), replacing any earlier record of it.
+  z.object({ kind: z.literal("recordSet"), record: SetRecordSchema }),
   // The question log (STO-QLOG-001).
   z.object({ kind: z.literal("askQuestion"), question: Question }),
   z.object({ kind: z.literal("answerQuestion"), id: z.string(), answer: z.string(), by: z.string(), on: z.string() }),
@@ -69,7 +93,14 @@ export const Edit = z.discriminatedUnion("kind", [
   /** Move a Key charts entry to a place in the page order, counted from 0 (UI-KEY-002). */
   z.object({ kind: z.literal("moveChart"), id: z.string(), to: z.number().int().min(0) }),
   /** Rename a Key charts entry, set its note (blank removes it), or a section's panel layout (UI-KEY-002, UI-KEY-003). */
-  z.object({ kind: z.literal("editKeyChart"), id: z.string(), title: z.string().optional(), note: z.string().optional(), layout: PanelLayout.optional() }),
+  z.object({ kind: z.literal("editKeyChart"), id: z.string(), title: z.string().optional(), note: z.string().optional(), layout: PanelLayout.optional(), points: z.array(KeyPoint).optional() }),
+  /** Pin a chart page's Main charts, in order (UI-LAB-007, STO-MAIN-001); null goes back to the page's own. */
+  z.object({ kind: z.literal("setMainCharts"), topic: z.string().min(1), ids: z.array(z.string()).nullable() }),
+  /** Keep a chart page chart as changed, by "<tab>|<chart>" (UI-LAB-006, STO-MAIN-001); null reverts it to its defaults. */
+  z.object({ kind: z.literal("keepChart"), key: z.string().min(1), spec: ChartSpec.nullable() }),
+  /** Add a chart to a chart page's Custom charts, or take one off by id (UI-LAB-006, STO-MAIN-001). */
+  z.object({ kind: z.literal("addCustomChart"), topic: z.string().min(1), chart: ChartSpec }),
+  z.object({ kind: z.literal("removeCustomChart"), topic: z.string().min(1), id: z.string() }),
 ]);
 export type Edit = z.infer<typeof Edit>;
 
@@ -93,10 +124,25 @@ export const AppState = z.object({
   branding: Branding.optional(),
   /** The Isolate choices on Revenue and Prices (STO-ISO-001); older files have none. */
   isolate: IsolateChoice.optional(),
+  /** Each chart page's pinned Main charts, by tab, in order (UI-LAB-007, STO-MAIN-001); older files have none. */
+  mainCharts: z.record(z.string(), z.array(z.string())).optional(),
+  /** Chart page charts kept as changed, by "<tab>|<chart>" (UI-LAB-006, STO-MAIN-001); older files have none. */
+  keptCharts: z.record(z.string(), ChartSpec).optional(),
+  /** Each chart page's own Custom charts, by tab, in order (UI-LAB-006, STO-MAIN-001); older files have none. */
+  customCharts: z.record(z.string(), z.array(ChartSpec)).optional(),
+  /** What-if questions kept as options (CALC-KEEP-001, STO-KEEP-001); older files have none. */
+  kept: z.array(KeptOptionSchema).optional(),
+  /** What each set pricing was when it was set (CALC-SET-001, STO-SET-001); older files have none. */
+  setRecords: z.array(SetRecordSchema).optional(),
   /**
    * The airport's private key for signing share files (STO-SIGNKEY-001): made on the first share, kept only in the encrypted
    * save file, outside the edit log so Undo never loses it.
    */
+  /**
+   * The PowerPoint template the pack uses (GRA-PACK-008, STO-TPL-001): its file name and bytes in base64. Kept like the
+   * signing key, outside the edit log, so a large file is stored once; older files have none.
+   */
+  packTemplate: z.object({ name: z.string().min(1), data: z.string().regex(/^[A-Za-z0-9+/=]*$/) }).optional(),
   signingKey: z.object({ kty: z.literal("EC"), crv: z.literal("P-256"), x: z.string(), y: z.string(), d: z.string() }).passthrough().optional(),
 });
 export type AppState = z.infer<typeof AppState>;
@@ -104,7 +150,7 @@ export type AppState = z.infer<typeof AppState>;
 export const emptyState = (name = "New model"): AppState => ({
   name,
   sources: {},
-  settings: { yearEndMonth: 6, firstFY: 2026, lastFY: 2032, pricingPeriods: "Period 1: FY2028-FY2032", cashFlowTiming: "mid-year", revenueDaysBeforeYearEnd: 148, expenditureDaysBeforeYearEnd: 182, priceEscalation: "CPI", firstYearDepreciation: "next-year", washupThreshold: 1000, washupMinimumMove: 1, washupExcludedGroups: "" },
+  settings: { yearEndMonth: 6, firstFY: 2026, lastFY: 2032, pricingPeriods: "Period 1: FY2028-FY2032", cashFlowTiming: "mid-year", revenueDaysBeforeYearEnd: 148, expenditureDaysBeforeYearEnd: 182, priceEscalation: "CPI", firstYearDepreciation: "next-year" },
   scenarios: {},
   charts: [],
   log: [],
@@ -189,6 +235,19 @@ export function applyEdit(state: AppState, edit: Edit, at: string): AppState {
       else delete next.reasons;
       break;
     }
+    case "keepOption": {
+      const kept = next.kept ?? [];
+      if (kept.some((k) => k.name === e.option.name)) throw new Error(`There is already an option called "${e.option.name}"`);
+      next.kept = [...kept, e.option];
+      break;
+    }
+    case "dropKept":
+      next.kept = (next.kept ?? []).filter((k) => k.name !== e.name);
+      if (!next.kept.length) delete next.kept;
+      break;
+    case "recordSet":
+      next.setRecords = [...(next.setRecords ?? []).filter((r) => r.pricing !== e.record.pricing), e.record];
+      break;
     case "setIsolate":
       // Only rules that pick something or include are kept; nothing left and comparing in full is no choice at all.
       if (e.isolate && (e.isolate.full === false || Object.values(e.isolate.rules).some((r) => r && (r.mode === "include" || r.picks.length)))) {
@@ -220,6 +279,39 @@ export function applyEdit(state: AppState, edit: Edit, at: string): AppState {
       next.charts.splice(Math.min(e.to, next.charts.length), 0, entry!);
       break;
     }
+    case "setMainCharts": {
+      const main = { ...(next.mainCharts ?? {}) };
+      if (e.ids) main[e.topic] = [...new Set(e.ids)];
+      else delete main[e.topic];
+      if (Object.keys(main).length) next.mainCharts = main;
+      else delete next.mainCharts;
+      break;
+    }
+    case "keepChart": {
+      const kept = { ...(next.keptCharts ?? {}) };
+      if (e.spec) kept[e.key] = e.spec;
+      else delete kept[e.key];
+      if (Object.keys(kept).length) next.keptCharts = kept;
+      else delete next.keptCharts;
+      break;
+    }
+    case "addCustomChart": {
+      const all = { ...(next.customCharts ?? {}) };
+      const list = all[e.topic] ?? [];
+      if (list.some((c) => c.id === e.chart.id)) throw new Error("That chart is already in Custom");
+      all[e.topic] = [...list, e.chart];
+      next.customCharts = all;
+      break;
+    }
+    case "removeCustomChart": {
+      const all = { ...(next.customCharts ?? {}) };
+      const list = (all[e.topic] ?? []).filter((c) => c.id !== e.id);
+      if (list.length) all[e.topic] = list;
+      else delete all[e.topic];
+      if (Object.keys(all).length) next.customCharts = all;
+      else delete next.customCharts;
+      break;
+    }
     case "editKeyChart": {
       const c = next.charts.find((x) => x.id === e.id);
       if (!c) throw new Error("That chart is not on Key charts");
@@ -234,6 +326,12 @@ export function applyEdit(state: AppState, edit: Edit, at: string): AppState {
       if (e.layout !== undefined) {
         if (!isSection(c)) throw new Error("Only a section has a panel layout");
         c.layout = e.layout;
+      }
+      if (e.points !== undefined) {
+        // Bullet points for the entry's slide (UI-KEY-005): none removes them; a text slide always keeps its list.
+        if (isSection(c)) throw new Error("A section heading has no points");
+        if (e.points.length || isText(c)) c.points = e.points;
+        else delete c.points;
       }
       break;
     }
@@ -264,6 +362,8 @@ const MIGRATIONS: Record<number, (raw: unknown) => unknown> = {
   3: (raw) => raw,
   // 4 -> 5: Key charts can hold section headings and notes; older entries keep their shape.
   4: (raw) => raw,
+  // 5 -> 6: Key charts entries can carry bullet points, and Key charts can hold text slides; older entries keep their shape.
+  5: (raw) => raw,
 };
 
 /**
@@ -289,7 +389,30 @@ export function upgradeState(raw: unknown, formatVersion: number, at: string): O
     state = applyEdit(state, { kind: "setSetting", key, value }, at);
     added.push({ key, value });
   }
-  return { state, formatVersion, added };
+  return { state: upgradeWashups(state, at), formatVersion, added };
+}
+
+/** How a `washups` source is marked: Wash-up names each row, Note is ignored, every other column is text. */
+export function washupsMarking(): DatasetMarking {
+  return DatasetMarking.parse({ dataset: WASHUPS, columns: WASHUP_COLUMNS.map((name) => ({ name, role: name === "Note" ? "ignore" : name === "Wash-up" ? "dimension" : "attribute", type: "string" })) });
+}
+
+/**
+ * One wash-up route (CALC-WASHUPS-007): an older model's wash-up settings become rows of a new `washups` source, so
+ * it washes up the same amounts, logged as one edit at `at`; a model that already has a washups file keeps it. The
+ * settings are then dropped. A model without them comes back unchanged.
+ */
+export function upgradeWashups(state: AppState, at: string): AppState {
+  const legacy = LEGACY_WASHUP_SETTINGS.filter((k) => k in state.settings);
+  if (!legacy.length) return state;
+  let next = state;
+  const rows = legacyWashupRows(state.settings);
+  if (!state.sources[WASHUPS] && rows.length) {
+    next = applyEdit(next, { kind: "addSource", dataset: WASHUPS, source: { fileName: "washups.csv", raw: [[...WASHUP_COLUMNS], ...rows], marking: washupsMarking() } }, at);
+  }
+  const settings = { ...next.settings };
+  for (const k of legacy) delete settings[k];
+  return { ...next, settings };
 }
 
 /** Open an .aero file and bring it up to date (see upgradeState). */
@@ -329,15 +452,41 @@ export function toModelState(state: AppState): { model: ModelState; raw: ModelSt
     const { [PRICINGS]: _left, ...rest } = datasets;
     priced = { model: { ...raw, datasets: rest }, raw: { ...raw, datasets: rest } };
   }
+  // What-if questions kept as options (CALC-KEEP-001) join the model last; one that cannot be added is left out with
+  // its reason on the versions list.
+  const keptIn = (model: ModelState): ModelState => {
+    const kept: KeptOption[] = [];
+    let out = model;
+    for (const k of state.kept ?? []) {
+      try {
+        out = withKeptOptions(out, [k]);
+        kept.push(k);
+      } catch (e) {
+        const message = e instanceof Error ? e.message : String(e);
+        const v = status.versions;
+        if (v) status.versions = { ...v, issues: [...v.issues, { level: "warning", row: 0, message }] };
+      }
+    }
+    return out;
+  };
   // Capex project assumptions (CALC-PROJ-002) apply to the priced model; a projects file with an error is left out,
   // with the error on it, and the capex priced as it is.
   try {
-    return { model: withProjectTables(applyProjects(priced.model)), raw: priced.raw, status };
+    return { model: ownPeriods(keptIn(withProjectTables(applyProjects(priced.model)))), raw: priced.raw, status };
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     const projects = status[PROJECTS];
     if (projects) status[PROJECTS] = { ...projects, issues: [...projects.issues, { level: "error", row: 0, message }] };
     const { [PROJECTS]: _gone, ...rest } = priced.model.datasets;
-    return { model: withProjectTables({ ...priced.model, datasets: rest }), raw: priced.raw, status };
+    return { model: ownPeriods(withProjectTables({ ...priced.model, datasets: rest })), raw: priced.raw, status };
+  }
+}
+
+/** Each version priced on its own pricing periods (CALC-PER-006); saved settings naming no version are left for the run to report. */
+function ownPeriods(model: ModelState): ModelState {
+  try {
+    return withVersionPeriods(model);
+  } catch {
+    return model;
   }
 }

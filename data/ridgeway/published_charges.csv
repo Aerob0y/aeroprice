@@ -1,3 +1,7 @@
 Published charge,Charge
-Domestic passenger charge,Domestic passenger
-International passenger charge,International passenger
+International passenger charge,Airfield international passenger
+International passenger charge,Terminal international passenger
+Domestic jet passenger charge,Airfield domestic jet passenger
+Domestic jet passenger charge,Terminal domestic jet passenger
+Turboprop passenger charge,Airfield turboprop passenger
+Turboprop passenger charge,Terminal turboprop passenger

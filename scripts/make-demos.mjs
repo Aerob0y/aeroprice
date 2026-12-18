@@ -1,8 +1,9 @@
 /**
  * Writes the two demonstration airports into data/ridgeway and data/portcalder. Both are fictional: every name and
  * figure is invented from a seeded random stream, so the files come out the same on every run.
- *   Ridgeway Alpine: a tourist airport in the mountains (domestic and short-haul international jets, a few
- *     turboprops, business jets, scenic fixed wing and many helicopters; passenger and weight-band landing charges).
+ *   Ridgeway Alpine: a tourist airport in the mountains shaped like a mid-sized NZ regional airport in a terminal
+ *     programme (domestic and short-haul international jets, a few turboprops, scenic fixed wing and many helicopters;
+ *     airfield and terminal charges per passenger by category; a set period with fixed prices, then five-year periods).
  *   Port Calder International: a large hub (wide bodies to light aircraft, freighters; airfield and terminal
  *     charged separately).
  * Each has about 400 existing assets, over 100 projects in its minimal capital plan, two capital plans (Minimal
@@ -12,9 +13,9 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 const ROOT = new URL("../data/", import.meta.url);
-const FIRST = 2026;
-const LAST = 2037;
-const FORECAST = Array.from({ length: LAST - FIRST }, (_, i) => FIRST + 1 + i); // FY2027..FY2037
+// Port Calder's horizon; Ridgeway sets its own (cfg.first, cfg.last).
+const DEFAULT_FIRST = 2026;
+const DEFAULT_LAST = 2037;
 
 function rng(seed) {
   let a = seed >>> 0;
@@ -54,7 +55,7 @@ const V = {
   majNeg: "Major negative growth",
   last: "Last plan",
   mixed: "Major on last plan traffic",
-  // Ridgeway only: parameter versions that tilt prices (CALC-TILT-001, CALC-TILT-004), used by two pricings.
+  // Ridgeway only: parameter versions that tilt prices (CALC-TILT-001, CALC-TILT-004), there to add as options (no pricing uses them).
   tiltOverall: "Tilted overall to real price",
   tiltAsset: "Tilted per asset to real price",
 };
@@ -67,6 +68,11 @@ const GROWTH = {
 };
 
 function build(cfg) {
+  const FIRST = cfg.first ?? DEFAULT_FIRST;
+  const LAST = cfg.last ?? DEFAULT_LAST;
+  const FORECAST = Array.from({ length: LAST - FIRST }, (_, i) => FIRST + 1 + i);
+  const growth = cfg.growth ?? GROWTH;
+  const rate = (scenario, i) => growth[scenario][Math.min(i, growth[scenario].length - 1)];
   const R = rng(cfg.seed);
   const dir = new URL(`${cfg.id}/`, ROOT);
   mkdirSync(dir, { recursive: true });
@@ -74,7 +80,7 @@ function build(cfg) {
   // versions
   // Role marks the version a model opens on and the one it is compared with by default (UI-BASE-001).
   write(dir, "versions.csv", ["Version", "Parent", "Description", "Role"], [
-    [V.actuals, "", "Audited results to FY2026", ""],
+    [V.actuals, "", `Audited results to FY${FIRST}`, ""],
     [V.minimal, V.actuals, "Base case: minimal capital plan (renewals and small projects) with slow passenger growth", "Base case"],
     [V.minHigh, V.minimal, "Minimal capital plan with high passenger growth", ""],
     [V.minNeg, V.minimal, "Minimal capital plan with passengers falling for six years, then flat", ""],
@@ -96,7 +102,7 @@ function build(cfg) {
     const out = new Map();
     let level = seg.base;
     for (let fy = FIRST; fy <= LAST; fy++) {
-      if (fy > FIRST) level = level * (1 + GROWTH[scenario][fy - FIRST - 1] * (seg.bias ?? 1));
+      if (fy > FIRST) level = level * (1 + rate(scenario, fy - FIRST - 1) * (seg.bias ?? 1));
       out.set(fy, fy < (seg.from ?? FIRST) ? 0 : fy === seg.from ? seg.base : level);
       if (fy === seg.from) level = seg.base;
     }
@@ -134,7 +140,7 @@ function build(cfg) {
   }
   for (const [div, dept, cc, pool, amt, fy] of cfg.majorOpex) oRows.push([V.major, start(fy), div, dept, cc, pool, r1(amt)]);
   write(dir, "opex.csv", ["Version", "Date", "Division", "Department", "Cost centre", "Pool", "Amount"], oRows);
-  write(dir, "opex_forecast.csv", ["Pool", "From", "Method", "Note"], cfg.opexForecast.map(([pool, method, note]) => [pool, "FY2028", method, note]));
+  write(dir, "opex_forecast.csv", ["Pool", "From", "Method", "Note"], cfg.opexForecast.map(([pool, method, note]) => [pool, `FY${FIRST + 2}`, method, note]));
 
   // other revenue
   const orRows = [];
@@ -256,18 +262,15 @@ function build(cfg) {
   // the file, so Port Calder shows a model priced by its versions as they are.
   const marking = JSON.parse(readFileSync(new URL("southlake/marking.json", ROOT), "utf8"));
   if (cfg.pricings) {
-    const P = ["Pricing", "Status", "Set on", "Compare with", "Description", "Other inputs", "Opex", "Capex", "Traffic", "Parameters"];
+    // Five pricings only (Michael: far fewer scenarios on the page). Show (CALC-PRICING-009): the major redevelopment is a
+    // primary option, shown on the Overview with the base case and the last set pricing; the other options are secondary.
+    const P = ["Pricing", "Status", "Show", "Set on", "Compare with", "Description", "Other inputs", "Opex", "Capex", "Traffic", "Parameters"];
     write(dir, "pricings.csv", P, [
-      [V.minimal, "Base case", "", V.last, "Current base: minimal capital plan, slow passenger growth", V.minimal, V.minimal, V.minimal, V.minimal, V.minimal],
-      [V.minHigh, "Option", "", V.minimal, "Minimal capital plan, high passenger growth", V.minimal, V.minimal, V.minimal, V.minHigh, V.minimal],
-      [V.minNeg, "Option", "", V.minimal, "Minimal capital plan, passengers falling then flat", V.minimal, V.minimal, V.minimal, V.minNeg, V.minimal],
-      [V.major, "Option", "", V.minimal, "Major redevelopment, slow passenger growth", V.major, V.major, V.major, V.minimal, V.minimal],
-      [V.majHigh, "Option", "", V.major, "Major redevelopment, high passenger growth", V.major, V.major, V.major, V.minHigh, V.minimal],
-      [V.majNeg, "Option", "", V.major, "Major redevelopment, passengers falling then flat", V.major, V.major, V.major, V.minNeg, V.minimal],
-      [V.mixed, "Option", "", V.major, "Major redevelopment priced on the last plan's passenger forecast", V.major, V.major, V.major, V.last, V.minimal],
-      ["Major tilted overall", "Option", "", V.major, "Major redevelopment with the real price held steady across every pricing period (a tilt balance)", V.major, V.major, V.major, V.minimal, V.tiltOverall],
-      ["Major tilted per asset", "Option", "", V.major, "Major redevelopment with each asset's charge rising with CPI and passengers", V.major, V.major, V.major, V.minimal, V.tiltAsset],
-      [V.last, "Set", "2022-12-01", "", "Prices set for PSE3, on the last plan's capex and traffic", V.minimal, V.minimal, V.last, V.last, V.minimal],
+      [V.minimal, "Base case", "", "", V.last, "Current base: minimal capital plan, slow passenger growth", V.minimal, V.minimal, V.minimal, V.minimal, V.minimal],
+      [V.major, "Option", "Primary", "", V.minimal, "Major redevelopment, slow passenger growth", V.major, V.major, V.major, V.minimal, V.minimal],
+      [V.majHigh, "Option", "", "", V.major, "Major redevelopment, high passenger growth", V.major, V.major, V.major, V.minHigh, V.minimal],
+      [V.majNeg, "Option", "", "", V.major, "Major redevelopment, passengers falling then flat", V.major, V.major, V.major, V.minNeg, V.minimal],
+      [V.last, "Set", "", "2025-05-01", "", "Prices set for PSE4 (FY2026-FY2028), on the last plan's capex and traffic", V.minimal, V.minimal, V.last, V.last, V.minimal],
     ]);
     marking.pricings = {
       dataset: "pricings",
@@ -291,17 +294,17 @@ function build(cfg) {
     };
   }
 
-  // Capex project assumptions (CALC-PROJ-001): only Ridgeway has the file. It gives a few redevelopment projects a status
-  // and description, the parallel taxiway its own 50-year life, terminal stage 2 a CPI revaluation, and the evening
-  // lighting the opex it adds, so only the Major versions move.
+  // Capex project assumptions (CALC-PROJ-001): only Ridgeway has the file. It gives the terminal programme's four
+  // packages a status and description, the terminal extension the opex it adds, the gate lounges a CPI revaluation and
+  // the apron and taxiway link its own 50-year life, so only the Major versions move.
   if (cfg.pricings) {
     const J = ["Project", "Description", "Status", "Life years", "Revaluation index", "Revaluation method", "Opex a year", "Opex pool", "Opex from", "Opex escalator", "Note"];
     write(dir, "projects.csv", J, [
-      ["4.2.01 New terminal stage 1", "Domestic half of the new terminal, opening FY2030", "Committed", "", "", "", "", "", "", "", "Board approved; opex is in the opex file's new cost centres"],
-      ["4.2.02 New terminal stage 2", "International half of the new terminal", "Proposed", "", "CPI", "Opening", "", "", "", "", "Revalued by CPI as an illustration"],
-      ["4.1.03 Parallel taxiway", "Full-length parallel taxiway", "Proposed", "50", "", "", "", "", "", "", "Concrete pavement, longer life than the class"],
-      ["4.1.04 Evening operations lighting", "Runway and approach lighting for evening flights", "Committed", "", "", "", "85", "Airfield", "", "CPI", "Power and maintenance"],
-      ["4.1.07 New fire station", "Replacement rescue fire station", "Committed", "", "", "", "", "", "", "", ""],
+      ["4.2.01 Check-in hall upgrade", "Larger check-in hall and bag drop, the programme's first package", "Committed", "", "", "", "", "", "", "", "Board approved"],
+      ["4.2.02 Terminal extension", "Extension of the terminal for international processing, opening FY2032", "Committed", "", "", "", "650", "Floorplate", "", "CPI", "Cleaning, power and maintenance of the new floor area"],
+      ["4.2.03 Gate lounge expansion", "International and domestic gate lounges and their aprons", "Proposed", "", "CPI", "Opening", "", "", "", "", "Revalued by CPI as an illustration"],
+      ["4.2.04 Terminal refurbishment", "Refurbishment of the existing terminal once the extension is open", "Proposed", "", "", "", "", "", "", "", ""],
+      ["4.1.01 Apron and taxiway link", "New stands for the gate lounges and a taxiway link to them", "Proposed", "50", "", "", "", "", "", "", "Concrete pavement, longer life than the class"],
     ]);
     marking.projects = {
       dataset: "projects",
@@ -310,35 +313,40 @@ function build(cfg) {
     };
   }
 
-  // Wash-ups (CALC-WASHUPS-001): only Ridgeway has the file. Four wash-ups side by side, each version against the
-  // pricing it is compared with: passengers on the period total with a 5% band, airfield volumes shared 50/50 and
-  // capped, capex delivery refunded only, and capex amount by group envelope with a de minimis.
-  if (cfg.pricings) {
-    const W = ["Wash-up", "Applies to", "Input", "Charges", "Capex groups", "Leave out", "Compare by", "Test", "Trigger", "Minimum move", "Smallest", "Washed up", "Share", "Direction", "De minimis", "Cap", "Paid", "Rate", "Note"];
+  // Wash-ups (CALC-WASHUPS-001), the one wash-up route (CALC-WASHUPS-007). Ridgeway runs four side by side, each
+  // version against the pricing it is compared with: passengers on the period total with a 5% band, airfield volumes
+  // shared 50/50 and capped, capex delivery refunded only, and capex amount by group envelope with a de minimis.
+  // Port Calder runs one capex timing wash-up: projects of $1m or more moved a year or more, renewals left out.
+  const W = ["Wash-up", "Applies to", "Input", "Charges", "Capex groups", "Leave out", "Compare by", "Test", "Trigger", "Minimum move", "Smallest", "Washed up", "Share", "Direction", "De minimis", "Cap", "Paid", "Rate", "Note"];
+  marking.washups = {
+    dataset: "washups",
+    file: "washups.csv",
+    columns: W.map((name) => ({ name, role: name === "Note" ? "ignore" : name === "Wash-up" ? "dimension" : "attribute", type: "string" })),
+  };
+  if (!cfg.pricings) {
+    write(dir, "washups.csv", W, [
+      ["Capex", "", "Capex timing", "", "", cfg.plans.renewals, "", "", "", "1", "1000", "", "", "Both", "", "", "Start of next period", "", "Projects of $1m or more commissioned a year or more early or late, renewals left out"],
+    ]);
+  } else {
     write(dir, "washups.csv", W, [
       ["Passengers beyond 5%", "", "Passengers", "", "", "", "", "Period total", "5%", "", "", "Beyond trigger", "", "Both", "", "", "Over next period", "", "Each passenger charge's period total; only the part beyond a 5% band, both ways, spread over the next period"],
-      ["Airfield volumes shared", "", "Volumes", "Scheduled airfield", "", "", "", "Each year", "Full", "", "", "Whole difference", "50%", "Both", "", "5000", "Each year", "", "Half of every year's difference in landing volumes, settled the year after, at most $5m a period"],
+      ["Airfield volumes shared", "", "Volumes", "Airfield international; Airfield domestic jet; Airfield turboprop", "", "", "", "Each year", "Full", "", "", "Whole difference", "50%", "Both", "", "1000", "Each year", "", "Half of every year's difference in airfield charge passengers, settled the year after, at most $1m a period"],
       ["Capex delivery refund", "", "Capex timing and amount", "", "", "Renewals & Sustaining", "Project", "", "10%", "1", "1000", "", "", "Refunds only", "", "", "Start of next period", "", "Projects late, cheaper or dropped are refunded; overspends are not recovered"],
       ["Capex envelope by group", "Minimal capex", "Capex amount", "", "", "Renewals & Sustaining", "Group", "", "10%", "", "1000", "", "", "Both", "500", "", "Start of next period", "4%", "Each capex group's total against its priced total, so swaps inside a group net out; nothing under $0.5m a period; carried at 4%"],
     ]);
-    marking.washups = {
-      dataset: "washups",
-      file: "washups.csv",
-      columns: W.map((name) => ({ name, role: name === "Note" ? "ignore" : name === "Wash-up" ? "dimension" : "attribute", type: "string" })),
-    };
   }
 
   // Disposals (CALC-DISP-001): only Ridgeway has the file. Every pricing sells two fifths of the airfield land east
-  // block as surplus in FY2031; the major redevelopment also demolishes four old terminal buildings, for nothing,
-  // when the new terminal's first stage opens. Every row names its Version (rows are inherited down the version tree).
+  // block as surplus in FY2031; the terminal programme also demolishes four old terminal buildings, for nothing,
+  // when the terminal extension opens. Every row names its Version (rows are inherited down the version tree).
   if (cfg.pricings) {
     const D = ["Version", "Dimension", "Value", "Date", "Share", "Proceeds", "Buyer", "Note"];
     write(dir, "disposals.csv", D, [
       [V.minimal, "Asset", "RA0002", "FY2031", "0.4", "3500", "Other", "Two fifths of the airfield land east block sold as surplus land"],
-      [V.major, "Asset", "RA0143", "2030-06-30", "", "0", "Other", "Gate lounge south demolished when the new terminal's first stage opens"],
-      [V.major, "Asset", "RA0146", "2030-06-30", "", "0", "Other", "Terminal wing west demolished with it"],
-      [V.major, "Asset", "RA0150", "2030-06-30", "", "0", "Other", "Baggage hall level 2 demolished with it"],
-      [V.major, "Asset", "RA0155", "2030-06-30", "", "0", "Other", "Arrivals hall west demolished with it"],
+      [V.major, "Asset", "RA0143", "2031-06-30", "", "0", "Other", "Gate lounge south demolished to make way for the terminal extension"],
+      [V.major, "Asset", "RA0146", "2031-06-30", "", "0", "Other", "Terminal wing west demolished with it"],
+      [V.major, "Asset", "RA0150", "2031-06-30", "", "0", "Other", "Baggage hall level 2 demolished with it"],
+      [V.major, "Asset", "RA0155", "2031-06-30", "", "0", "Other", "Arrivals hall west demolished with it"],
     ]);
     marking.disposals = {
       dataset: "disposals",
@@ -347,15 +355,33 @@ function build(cfg) {
     };
   }
 
+  // Prices actually charged (CALC-PAST-001): Ridgeway's current period was set before the model's first forecast year,
+  // so its prices are fixed in every pricing, with no Version column. Invented prices, rising 2% a year.
+  if (cfg.pastPrices) {
+    const rows = [];
+    for (const [charge, price] of cfg.pastPrices.prices) {
+      for (let fy = cfg.pastPrices.from; fy <= cfg.pastPrices.to; fy++) rows.push([start(fy), charge, (price * 1.02 ** (fy - cfg.pastPrices.from)).toFixed(2)]);
+    }
+    write(dir, "past_prices.csv", ["Date", "Charge", "Price"], rows);
+    marking.past_prices = {
+      dataset: "past_prices",
+      file: "past_prices.csv",
+      columns: [
+        { name: "Date", role: "date", type: "date" },
+        { name: "Charge", role: "dimension", type: "string" },
+        { name: "Price", role: "fact", type: "decimal", unit: "$ per unit of basis" },
+      ],
+    };
+  }
+
   // marking (same columns as Southlake, plus pricings where made) and settings
   writeFileSync(new URL("marking.json", dir), JSON.stringify(marking, null, 2) + "\n");
   const settings = {
     firstFY: FIRST, lastFY: LAST, yearEndMonth: 6,
     trafficVersion: V.minimal, opexVersion: V.minimal, capexVersion: V.minimal, allocatorVersion: V.minimal, parameterVersion: V.minimal,
-    pricingPeriods: "PSE4: FY2028-FY2032; PSE5: FY2033-FY2037",
-    cashFlowTiming: "mid-year", revenueDaysBeforeYearEnd: 148, expenditureDaysBeforeYearEnd: 182,
+    pricingPeriods: cfg.periods ?? "PSE4: FY2028-FY2032; PSE5: FY2033-FY2037",
+    cashFlowTiming: cfg.timing ?? "mid-year", revenueDaysBeforeYearEnd: cfg.revenueDays ?? 148, expenditureDaysBeforeYearEnd: 182,
     priceEscalation: "CPI", firstYearDepreciation: "next-year",
-    washupThreshold: 1000, washupMinimumMove: 1, washupExcludedGroups: cfg.plans.renewals,
   };
   writeFileSync(new URL("settings.json", dir), JSON.stringify(settings, null, 2) + "\n");
   return { assets: aRows.length, projects: new Set(cRows.filter((r) => r[0] === V.minimal).map((r) => r[5])).size, traffic: tRows.length };
@@ -390,21 +416,41 @@ const classes = (big) => [
 // ---------------------------------------------------------------------------------------------------------------
 // Ridgeway Alpine: a tourist airport in a mountain basin.
 const ridgeway = {
-  id: "ridgeway", prefix: "RA", seed: 20261211, disposals: 8, wacc: "0.0735", pricings: true,
-  majorSummary: "new terminal in two stages, apron and taxiway, evening lighting",
-  plans: { renewals: "Renewals & Sustaining", dev: "Aero Development Plan", commercial: "Non-Aeronautical", major: "Redevelopment Programme" },
+  id: "ridgeway", prefix: "RA", seed: 20261211, disposals: 8, wacc: "0.0750", pricings: true,
+  // A three-year period already set (prices fixed, CALC-PAST-001), then five-year periods; actuals to FY2025.
+  first: 2025, last: 2040,
+  periods: "PSE4: FY2026-FY2028; PSE5: FY2029-FY2033; PSE6: FY2034-FY2038",
+  timing: "days", revenueDays: 182,
+  growth: {
+    // by year from FY2026: strong tourist growth easing to FY2033, then steady
+    slow: [0.05, 0.048, 0.046, 0.044, 0.042, 0.04, 0.038, 0.035, 0.025, 0.025, 0.024, 0.023, 0.022, 0.022, 0.02],
+    high: [0.075, 0.072, 0.068, 0.065, 0.06, 0.055, 0.05, 0.045, 0.035, 0.035, 0.033, 0.03, 0.03, 0.03, 0.03],
+    negative: [-0.07, -0.055, -0.04, -0.03, -0.02, -0.01, 0, 0.005, 0.005, 0.008, 0.008, 0.01, 0.01, 0.01, 0.01],
+    // the forecast behind the last price setting: slower, then flat from FY2031
+    plan: [0.035, 0.03, 0.028, 0.025, 0.02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  },
+  pastPrices: {
+    from: 2026, to: 2028,
+    prices: [
+      ["Airfield international passenger", 8.85], ["Terminal international passenger", 9.7],
+      ["Airfield domestic jet passenger", 6.6], ["Terminal domestic jet passenger", 7.45],
+      ["Airfield turboprop passenger", 4.95], ["Terminal turboprop passenger", 7.1],
+      ["GA fixed wing landing", 54], ["Helicopter landing", 34.5],
+    ],
+  },
+  majorSummary: "terminal programme: check-in hall, terminal extension, gate lounges, refurbishment",
+  plans: { renewals: "Renewals & Sustaining", dev: "Aero Development Plan", commercial: "Non-Aeronautical", major: "Terminal Programme" },
   groupNo: { Airfield: 1, Terminal: 2, Landside: 3, Corporate: 4, Commercial: 5 },
   traffic: [
-    // airline, market, aircraft, weight band, base passengers (FY2026), seats, load factor, tonnes, time split, growth bias
+    // airline, market, aircraft, weight band, base passengers (FY2025), seats, load factor, tonnes, time split, growth bias
     { airline: "Alpine Air", market: "Domestic", aircraft: "Narrowbody jet", band: "30t and over", base: 820000, seats: 180, lf: 0.86, mtow: 78, split: [["Peak", 0.45], ["Off-peak", 0.55]] },
-    { airline: "Summit Airways", market: "Domestic", aircraft: "Narrowbody jet", band: "30t and over", base: 540000, seats: 186, lf: 0.84, mtow: 79, split: [["Peak", 0.45], ["Off-peak", 0.55]] },
-    { airline: "Summit Airways", market: "Domestic", aircraft: "Turboprop", band: "5t to 30t", base: 62000, seats: 68, lf: 0.78, mtow: 23, bias: 0.6 },
-    { airline: "Alpine Air", market: "International", aircraft: "Narrowbody jet", band: "30t and over", base: 300000, seats: 180, lf: 0.83, mtow: 79, split: [["Peak", 0.5], ["Off-peak", 0.5]], bias: 1.2 },
-    { airline: "Tasman Star", market: "International", aircraft: "Narrowbody jet", band: "30t and over", base: 260000, seats: 174, lf: 0.85, mtow: 79, split: [["Peak", 0.5], ["Off-peak", 0.5]], bias: 1.2 },
-    { airline: "Coral Sky", market: "International", aircraft: "Narrowbody jet", band: "30t and over", base: 120000, seats: 186, lf: 0.8, mtow: 79, split: [["Peak", 0.55], ["Off-peak", 0.45]], bias: 1.3, from: 2029 },
-    { airline: "Private operators", market: "Business aviation", aircraft: "Business jet", band: "5t to 30t", base: 9500, seats: 9, lf: 0.55, mtow: 21, bias: 1.4 },
-    { airline: "Scenic operators", market: "General aviation", aircraft: "Fixed wing", band: "Under 5t", base: 9800, mtow: 2, bias: 0.5 },
-    { airline: "Heli operators", market: "General aviation", aircraft: "Helicopter", band: "Under 5t", base: 24500, mtow: 3, bias: 0.5 },
+    { airline: "Summit Airways", market: "Domestic", aircraft: "Narrowbody jet", band: "30t and over", base: 600000, seats: 186, lf: 0.84, mtow: 79, split: [["Peak", 0.45], ["Off-peak", 0.55]] },
+    { airline: "Summit Airways", market: "Domestic", aircraft: "Turboprop", band: "5t to 30t", base: 95000, seats: 68, lf: 0.78, mtow: 23, bias: 0 },
+    { airline: "Alpine Air", market: "International", aircraft: "Narrowbody jet", band: "30t and over", base: 360000, seats: 180, lf: 0.83, mtow: 79, split: [["Peak", 0.5], ["Off-peak", 0.5]], bias: 1.3 },
+    { airline: "Tasman Star", market: "International", aircraft: "Narrowbody jet", band: "30t and over", base: 400000, seats: 174, lf: 0.85, mtow: 79, split: [["Peak", 0.5], ["Off-peak", 0.5]], bias: 1.3 },
+    { airline: "Coral Sky", market: "International", aircraft: "Narrowbody jet", band: "30t and over", base: 130000, seats: 186, lf: 0.8, mtow: 79, split: [["Peak", 0.55], ["Off-peak", 0.45]], bias: 1.3, from: 2029 },
+    { airline: "Scenic operators", market: "General aviation", aircraft: "Fixed wing", band: "Under 5t", base: 15200, mtow: 2, bias: 0.4 },
+    { airline: "Heli operators", market: "General aviation", aircraft: "Helicopter", band: "Under 5t", base: 25800, mtow: 3, bias: 0.3 },
   ],
   opex: [
     ["Operations", "Airfield", "Airfield maintenance", "Airfield", 3650],
@@ -437,9 +483,8 @@ const ridgeway = {
     ["Corporate", "Legal", "Regulatory and legal", "Corporate", 720],
   ],
   majorOpex: [
-    ["Operations", "Terminal", "New terminal operating costs", "Floorplate", 2100, 2031],
-    ["Operations", "Terminal", "New terminal cleaning", "Terminal Services", 900, 2031],
-    ["Operations", "Airfield", "Evening operations", "Airfield", 650, 2030],
+    ["Operations", "Terminal", "Extended terminal operating costs", "Floorplate", 1500, 2032],
+    ["Operations", "Terminal", "Extended terminal cleaning", "Terminal Services", 700, 2032],
   ],
   opexForecast: [
     ["Airfield", "pax_cpi", "Grows with passengers and inflation"],
@@ -455,7 +500,7 @@ const ridgeway = {
     ["General aviation", "GA parking and hangar fees", "General aviation", 480],
     ["General aviation", "Helicopter pad leases", "General aviation", 390],
   ],
-  majorOtherRevenue: [["Terminal", "New terminal airline lounges", "Specified Terminal", 450, 2031]],
+  majorOtherRevenue: [["Terminal", "Extended terminal airline lounges", "Specified Terminal", 450, 2032]],
   classes: classes(false),
   assets: [
     { cls: "Land", pool: "Airfield", count: 6, cost: [800, 6000], names: ["Airfield land"], where: ["north block", "south block", "runway strip", "approach zone", "east block", "west block"] },
@@ -509,39 +554,25 @@ const ridgeway = {
     { group: "Corporate", stream: "Vehicles", name: "Pool car replacement", cls: "Motor Vehicles", pool: "Corporate", cost: [40, 120] },
   ],
   minimalDev: [
+    { group: "Airfield", stream: "Pavements", name: "Runway and taxiway strengthening", first: 2026, years: 2, parts: [["Taxiways & Aprons", "Airfield", 30000], ["Runway", "Airfield", 8000]] },
+    { group: "Terminal", stream: "Systems", name: "Baggage hall and screening upgrade", first: 2026, years: 3, parts: [["Baggage Handling", "Terminal Services", 13000], ["Security Screening", "Terminal Services", 4000], ["Buildings", "Floorplate", 3000]] },
     { group: "Airfield", stream: "Pavements", name: "Remote stand", first: 2028, years: 2, parts: [["Taxiways & Aprons", "Airfield", 4200]] },
-    { group: "Terminal", stream: "Building", name: "Departure lounge reconfiguration", first: 2027, years: 2, parts: [["Buildings", "Floorplate", 2600], ["Furniture & Fittings", "Floorplate", 900]] },
-    { group: "Terminal", stream: "Technology", name: "Self-service bag drop", first: 2029, years: 1, parts: [["Baggage Handling", "Terminal Services", 1500]] },
   ],
   minimalCommercial: [
     { group: "Commercial", stream: "Property", name: "Rental car service centre", first: 2028, years: 2, parts: [["Buildings", "Commercial", 3800]] },
   ],
+  // The terminal programme: four packages, most of it commissioned after PSE5 starts.
   majorDev: [
-    { group: "Terminal", stream: "New terminal", name: "New terminal stage 1", first: 2028, years: 3, parts: [["Buildings", "Floorplate", 62000], ["Furniture & Fittings", "Floorplate", 9000], ["Baggage Handling", "Terminal Services", 14000], ["Security Screening", "Terminal Services", 6000], ["Plant & Equipment", "Terminal Services", 7000]] },
-    { group: "Terminal", stream: "New terminal", name: "New terminal stage 2", first: 2032, years: 3, parts: [["Buildings", "Floorplate", 48000], ["Furniture & Fittings", "Floorplate", 7000], ["Plant & Equipment", "Terminal Services", 5000]] },
-    { group: "Terminal", stream: "New terminal", name: "Old terminal demolition and make good", first: 2031, years: 1, parts: [["Land Improvements", "Floorplate", 3500]] },
-    { group: "Terminal", stream: "Technology", name: "Common-use check-in", first: 2030, years: 1, parts: [["Intangible", "Terminal Services", 2200]] },
-    { group: "Airfield", stream: "Apron", name: "Apron expansion east", first: 2028, years: 2, parts: [["Taxiways & Aprons", "Airfield", 26000]] },
-    { group: "Airfield", stream: "Apron", name: "Apron expansion west", first: 2033, years: 2, parts: [["Taxiways & Aprons", "Airfield", 18000]] },
-    { group: "Airfield", stream: "Taxiway", name: "Parallel taxiway", first: 2029, years: 3, parts: [["Taxiways & Aprons", "Airfield", 34000], ["Lighting", "Airfield", 3000]] },
-    { group: "Airfield", stream: "Lighting", name: "Evening operations lighting", first: 2028, years: 2, parts: [["Lighting", "Airfield", 7500], ["Navigation Aids", "Airfield", 2500]] },
-    { group: "Airfield", stream: "Runway", name: "Runway end safety area extension", first: 2030, years: 2, parts: [["Land Improvements", "Airfield", 9000], ["Runway", "Airfield", 6000]] },
-    { group: "Airfield", stream: "Runway", name: "Runway strengthening", first: 2034, years: 2, parts: [["Runway", "Airfield", 21000]] },
-    { group: "Airfield", stream: "Fire service", name: "New fire station", first: 2029, years: 2, parts: [["Buildings", "Airfield", 8500], ["Crash Fire Services", "Airfield", 2400]] },
-    { group: "Airfield", stream: "Snow and ice", name: "Snow and ice equipment building", first: 2030, years: 1, parts: [["Buildings", "Airfield", 3200], ["Plant & Equipment", "Airfield", 1800]] },
-    { group: "Airfield", stream: "Helicopters", name: "Heliport relocation", first: 2031, years: 2, parts: [["Taxiways & Aprons", "Airfield", 5200], ["Lighting", "Airfield", 600]] },
-    { group: "Airfield", stream: "GA", name: "GA apron upgrade", first: 2032, years: 1, parts: [["Taxiways & Aprons", "Airfield", 2800]] },
-    { group: "Landside", stream: "Roading", name: "Ground transport interchange", first: 2029, years: 2, parts: [["Car Parking & Roading", "Commercial", 14000]] },
-    { group: "Landside", stream: "Roading", name: "Forecourt and terminal access road", first: 2029, years: 2, parts: [["Car Parking & Roading", "Floorplate", 9000]] },
-    { group: "Landside", stream: "Utilities", name: "Wastewater plant upgrade", first: 2028, years: 2, parts: [["Utilities", "Floorplate", 7500]] },
-    { group: "Landside", stream: "Utilities", name: "Power supply upgrade", first: 2029, years: 1, parts: [["Utilities", "Floorplate", 4200]] },
-    { group: "Corporate", stream: "Technology", name: "Airport operating system", first: 2029, years: 2, parts: [["Intangible", "Corporate", 3600]] },
-    { group: "Corporate", stream: "Building", name: "Administration relocation", first: 2033, years: 1, parts: [["Buildings", "Corporate", 4800]] },
-    { group: "Commercial", stream: "Property", name: "Multi-storey car park", first: 2031, years: 2, parts: [["Car Parking & Roading", "Commercial", 38000]] },
-    { group: "Commercial", stream: "Property", name: "Airport hotel enabling works", first: 2034, years: 1, parts: [["Land Improvements", "Commercial", 4500]] },
+    { group: "Terminal", stream: "Terminal programme", name: "Check-in hall upgrade", first: 2028, years: 2, parts: [["Buildings", "Floorplate", 28000], ["Baggage Handling", "Terminal Services", 6000], ["Intangible", "Terminal Services", 2000]] },
+    { group: "Terminal", stream: "Terminal programme", name: "Terminal extension", first: 2030, years: 3, parts: [["Buildings", "Floorplate", 120000], ["Furniture & Fittings", "Floorplate", 15000], ["Baggage Handling", "Terminal Services", 18000], ["Security Screening", "Terminal Services", 9000], ["Plant & Equipment", "Terminal Services", 10000]] },
+    { group: "Terminal", stream: "Terminal programme", name: "Gate lounge expansion", first: 2031, years: 3, parts: [["Buildings", "Floorplate", 80000], ["Furniture & Fittings", "Floorplate", 12000]] },
+    { group: "Terminal", stream: "Terminal programme", name: "Terminal refurbishment", first: 2033, years: 2, parts: [["Buildings", "Floorplate", 55000], ["Furniture & Fittings", "Floorplate", 10000], ["Plant & Equipment", "Terminal Services", 5000]] },
+    // and the airfield and landside works that go with it
+    { group: "Airfield", stream: "Apron", name: "Apron and taxiway link", first: 2031, years: 2, parts: [["Taxiways & Aprons", "Airfield", 14000], ["Lighting", "Airfield", 1500]] },
+    { group: "Landside", stream: "Roading", name: "Forecourt and ground transport", first: 2030, years: 2, parts: [["Car Parking & Roading", "Commercial", 9000]] },
   ],
   replacedStreams: ["Fitout", "Building"],
-  replacedFrom: 2030,
+  replacedFrom: 2032,
   allocators: [
     ["Corporate", "Airfield", 0.32],
     ["Corporate", "Floorplate", 0.28],
@@ -549,28 +580,38 @@ const ridgeway = {
     ["Corporate", "Commercial", 0.32],
     ["Airfield", "Airfield till", 0.94],
     ["Airfield", "Commercial", 0.06],
-    ["Airfield till", "Scheduled airfield", 0.86],
-    ["Airfield till", "General aviation", 0.14],
-    ["General aviation", "Fixed wing", 0.35],
-    ["General aviation", "Helicopters", 0.65],
+    ["Airfield till", "Scheduled airfield", 0.9],
+    ["Airfield till", "General aviation", 0.1],
+    ["Scheduled airfield", "Airfield international", 0.41],
+    ["Scheduled airfield", "Airfield domestic jet", 0.57],
+    ["Scheduled airfield", "Airfield turboprop", 0.02],
+    ["General aviation", "Fixed wing", 0.45],
+    ["General aviation", "Helicopters", 0.55],
     ["Floorplate", "Specified Terminal", 0.8],
     ["Floorplate", "Commercial", 0.2],
     ["Terminal Services", "Specified Terminal", 1],
-    ["Specified Terminal", "Domestic", 0.6],
-    ["Specified Terminal", "International", 0.4],
+    ["Specified Terminal", "Terminal international", 0.47],
+    ["Specified Terminal", "Terminal domestic jet", 0.5],
+    ["Specified Terminal", "Terminal turboprop", 0.03],
   ],
+  // airfield and terminal charges per passenger for each category (international, domestic jet, turboprop), and per landing for GA
   charges: [
-    { charge: "Domestic passenger", recovers: "Domestic", basis: "Passengers", market: "Domestic" },
-    { charge: "International passenger", recovers: "International", basis: "Passengers", market: "International" },
-    { charge: "Landing 5t to 30t", recovers: "Scheduled airfield", basis: "MCTOW", band: "5t to 30t", share: "0.12" },
-    { charge: "Landing 30t and over", recovers: "Scheduled airfield", basis: "MCTOW", band: "30t and over", share: "0.78" },
-    { charge: "Peak movement surcharge", recovers: "Scheduled airfield", basis: "Movements", time: "Peak", share: "0.10" },
+    { charge: "Airfield international passenger", recovers: "Airfield international", basis: "Passengers", market: "International" },
+    { charge: "Airfield domestic jet passenger", recovers: "Airfield domestic jet", basis: "Passengers", market: "Domestic", aircraft: "Narrowbody jet" },
+    { charge: "Airfield turboprop passenger", recovers: "Airfield turboprop", basis: "Passengers", market: "Domestic", aircraft: "Turboprop" },
+    { charge: "Terminal international passenger", recovers: "Terminal international", basis: "Passengers", market: "International" },
+    { charge: "Terminal domestic jet passenger", recovers: "Terminal domestic jet", basis: "Passengers", market: "Domestic", aircraft: "Narrowbody jet" },
+    { charge: "Terminal turboprop passenger", recovers: "Terminal turboprop", basis: "Passengers", market: "Domestic", aircraft: "Turboprop" },
     { charge: "GA fixed wing landing", recovers: "Fixed wing", basis: "Movements", market: "General aviation", aircraft: "Fixed wing" },
     { charge: "Helicopter landing", recovers: "Helicopters", basis: "Movements", market: "General aviation", aircraft: "Helicopter" },
   ],
   published: [
-    ["Domestic passenger charge", "Domestic passenger"],
-    ["International passenger charge", "International passenger"],
+    ["International passenger charge", "Airfield international passenger"],
+    ["International passenger charge", "Terminal international passenger"],
+    ["Domestic jet passenger charge", "Airfield domestic jet passenger"],
+    ["Domestic jet passenger charge", "Terminal domestic jet passenger"],
+    ["Turboprop passenger charge", "Airfield turboprop passenger"],
+    ["Turboprop passenger charge", "Terminal turboprop passenger"],
   ],
 };
 

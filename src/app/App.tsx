@@ -2,13 +2,15 @@
  * The app shell. Holds the model state (with undo), sends it to the engine in the
  * background, and shows one tab per part of the model.
  */
+import { withPackTemplate } from "./packTemplate.js";
 import { WACC_SCENARIOS } from "./waccScenarios.js";
 import { ChartExportContext, chartStyleOf } from "./chartStyle.js";
 import { withDerivedInputs } from "./derived.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isFreeChart, isSection, type ChartSpec } from "../contracts/chart.js";
 import { KeyChartsPage } from "./components/KeyCharts.js";
-import { AppState, applyEdit, emptyState, openAppState, toModelState, type Edit } from "../state/app.js";
+import { TableCopyLayer } from "./components/TableCopy.js";
+import { AppState, applyEdit, emptyState, KeptOptionSchema, openAppState, toModelState, type Edit } from "../state/app.js";
 import { CPI_NODE, fromAddress, toAddress } from "../graphing/options.js";
 import { saveAero } from "../storage/aero.js";
 import { DataTab } from "./components/DataTab.js";
@@ -16,6 +18,8 @@ import { BrandingPanel } from "./components/BrandingPanel.js";
 import { brandVars, chrome, presentedName } from "./presentation.js";
 import { ExcelDialog } from "./components/ExcelDialog.js";
 import { WhatIf } from "./components/Sandbox.js";
+import { WindowReportPage } from "./components/WindowReport.js";
+import { MoneyCarriedPage } from "./components/MoneyCarried.js";
 import { ReferenceAirportsPage } from "./components/ReferenceAirports.js";
 import { emptyWhatIf, type WhatIfDraft } from "./whatIf.js";
 import { defaultSpec, Explorer } from "./components/Explorer.js";
@@ -27,13 +31,14 @@ import { IsolatePanel } from "./components/Isolate.js";
 import { assetNamesOf, emptyIsolate, fullName, isolateNote, isolateMix, isolateSections, mergeIsolated, type IsolateDraft } from "./isolate.js";
 import { hasPage, type OtherTab } from "./chartPage.js";
 import { settingFieldId } from "./checks.js";
-import { SavedViewPanel, StoryPage, type StoryContext } from "./components/Story.js";
+import { SavedViewPanel, StepChartView, StoryPage, type StoryContext } from "./components/Story.js";
 import { OverviewPage } from "./components/Overview.js";
-import { Menu } from "./components/Menu.js";
+import { Menu, type MenuChoice } from "./components/Menu.js";
 import { versionedDatasets } from "../graphing/bridge.js";
 import { BUNDLED_AIRPORTS, bundledAppState, bundledResults, southlakeAppState, southlakeCsvUrls, templateXlsxUrl } from "./southlake.js";
-import { exploreDatasets, groupOf, parseStoryTab, storyTab, topic, topicOf, TOPICS, upgradeTab, type StoryStep, type TopicId } from "./story.js";
-import { dataMenuItems, showsDataMenu, LANDING_EXAMPLES, ABOUT_STEPS, ABOUT_PRINCIPLES, landingOffer, openingTab, opensOnLanding, statusLine, type FileAction } from "./fileMenu.js";
+import { exploreDatasets, parseStoryTab, SCREENS, WHATIF_CAPEX_TOOLS, storyTab, topic, topicOf, TOPICS, upgradeTab, type StoryStep, type TopicId } from "./story.js";
+import { nzRegulationOn, NZ_REGULATION, readFolds, writeFolds, type SettingsFold } from "./settingsGroups.js";
+import { dataMenuItems, packDownloads, pageAllowed, showsDataMenu, LANDING_EXAMPLES, ABOUT_STEPS, ABOUT_PRINCIPLES, landingOffer, openingTab, opensOnLanding, statusLine, type FileAction } from "./fileMenu.js";
 import type { BundledAirport } from "./southlake.js";
 import { useEngine } from "./useEngine.js";
 import { ReasonsContext } from "./reasons.js";
@@ -43,20 +48,28 @@ import { reviewerModel, shareableCharts, withSigningKey } from "./share.js";
 import type { Audience } from "../storage/share.js";
 import { DemandContext, demandable, isOnDemand, slowestSteps } from "./demand.js";
 import { saveWhatIfEdits } from "./capexWhatIf.js";
-import { waccEdits } from "./wacc.js";
+import { waccEdits, waccFromEdits } from "./wacc.js";
 import { inputVersionOf } from "../calc/pricings.js";
-import { madeOf, makeBaseEdits, PAGE_INPUT, pricingsOf, renameEdits, startPricingsSource, swapEdits } from "./pricings.js";
+import { modelYears } from "./periodFlags.js";
+import { addPlanEdits, deletePlanEdits, planLines, renamePlanEdits, setPlanEdits, startPlansEdits } from "./periodPlans.js";
+import { PeriodPlansPage } from "./components/PeriodPlans.js";
+import { recordSet, reproduceCheck } from "./reproduce.js";
+import { compareEdits, copyEdits, madeOf, makeBaseEdits, newOptionEdits, PAGE_INPUT, pathEdits, planEdits, pricingsOf, renameEdits, showEdits, startPricingsSource, swapEdits, waccText } from "./pricings.js";
+import { differingPicks } from "./versionList.js";
 import { MadeOf, VersionsPage } from "./components/Pricings.js";
+import { ChargedPrices } from "./components/ChargedPrices.js";
+import { chargedEdits, PAST_PRICES_SOURCE, unversionEdits } from "./chargedPrices.js";
 import { capexEditLabel } from "../contracts/run.js";
 import type { Table } from "../contracts/table.js";
 import { nodeTitle } from "./names.js";
+import { actualYears, unpricedInputRows } from "./actuals.js";
 import { warningList } from "./warnings.js";
 import { WarningsFlag } from "./components/WarningsFlag.js";
 import { browserStore, canReload, pickWithHandles, recentLabel, recentRecord, reloadFiles, type RecentFiles } from "./recentFile.js";
 
 export const ENGINE_VERSION = "0.3.0";
 
-type Tab = "start" | "about" | "data" | "versions" | "overview" | "flow" | `st:${string}` | `ds:${string}` | "keycharts" | "whatif" | "airports" | "settings" | "audit";
+type Tab = "start" | "about" | "data" | "versions" | "periods" | "overview" | "flow" | `st:${string}` | `ds:${string}` | "keycharts" | "whatif" | "airports" | "window" | "carried" | "settings" | "audit";
 
 export function App() {
   // The page address holds the tab and the chart shown on it (GRA-OPT-003), so a link or a reload opens it as it was.
@@ -95,6 +108,8 @@ export function App() {
   const { model, raw, status } = useMemo(() => toModelState(state), [state.sources, state.settings, state.scenarios]);
   // Pricings (CALC-PRICING-001): what each pricing is made of, and the pricings file's error, if any.
   const pricingList = useMemo(() => pricingsOf(raw), [raw]);
+  // The named pricing periods plans (UI-OPT-002) and the pricings that choose each.
+  const plans = useMemo(() => planLines(raw, pricingList), [raw, pricingList]);
   const pricingsError = status.pricings?.issues.find((i) => i.level === "error")?.message ?? null;
   const yearEndMonth = Number(state.settings.yearEndMonth) || undefined;
   const sourceNote = `aeroprice, ${state.name}, engine ${ENGINE_VERSION}`;
@@ -167,7 +182,7 @@ export function App() {
     if (results) seed(results);
     load(bundledAppState(id), openingTab("demo"));
   };
-  // The Data menu (UI-004): every way to start, open or save a model, and the Input data, Settings and Audit pages.
+  // The Data menu (UI-004) and Pack's downloads (UI-NAV-001): every way to start, open or save a model, export or share it.
   const fileAction = (a: FileAction) => {
     if (a.kind === "go") setTab(a.tab);
     else if (a.kind === "new") load(emptyState(), openingTab("new"));
@@ -206,40 +221,37 @@ export function App() {
   // Traffic, Opex and Capex offer only their own input's versions; later pages every pricing (UI-PRICING-005).
   const pageInput = currentTopic ? PAGE_INPUT[currentTopic] ?? null : null;
   const inputScope = useMemo(() => (pageInput ? { raw, ...pageInput } : null), [raw, pageInput?.dataset]);
-  const { pick, bar, setPick, label: versionLabel, scoped } = useVersionBar(results, model.datasets.versions, state.name, inputScope);
+  const { pick, bar, setPick, label: versionLabel, scoped, list: versionList } = useVersionBar(results, model.datasets.versions, state.name, inputScope);
   // What the chosen pricing is made of, under the picker on the chart pages (UI-PRICING-002).
   const shownPricing = pricingList?.find((p) => p.name === pick.version) ?? null;
+  // A change on the Pricings and versions page (UI-OPT-001): applied as one undo step to that pricing in place; only a
+  // new option or a copy (which the reader asked for) is said and shown.
+  const optionChange = (make: () => { edits: Edit[]; show: string }, from: string | null) => {
+    try {
+      const { edits, show } = make();
+      const err = applyAll(edits);
+      if (err) setError(err);
+      else if (show !== from) {
+        setPick({ version: show, baseline: from ?? pick.version });
+        setNotice(`Made a new option, "${show}"${from ? ` from ${from}` : ""}. Rename it at the top of its column.`);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+  // The reproduce check of each recorded set pricing (CALC-SET-001), worked out once per run.
+  const setChecks = useMemo(() => new Map((state.setRecords ?? []).map((r) => [r.pricing, reproduceCheck(r, model, results.prices)])), [state.setRecords, model, results.prices]);
+  // What the shown pricing is made of, under it in the chart page's list (UI-PRICING-002, UI-LAB-009): read only. A
+  // pricing's picks are changed in one place, Options > Pricings and versions, never from a chart page.
   const madeOfPanel = shownPricing && !scoped ? (
     <MadeOf
       pricing={shownPricing}
       lines={madeOf(raw, shownPricing.name)}
-      editable={!readOnly && !presenting}
-      onSwap={(column, version) => {
-        try {
-          const { edits, show: next } = swapEdits(state, shownPricing.name, column, version);
-          const err = applyAll(edits);
-          if (err) setError(err);
-          else {
-            setPick({ version: next, baseline: next === shownPricing.name ? pick.baseline : shownPricing.name });
-            if (next !== shownPricing.name) setNotice(`Made a new option, "${next}", from ${shownPricing.name}. Rename it under the picker.`);
-          }
-        } catch (err) {
-          setError(err instanceof Error ? err.message : String(err));
-        }
-      }}
-      onRename={(name) => {
-        try {
-          const err = applyAll(renameEdits(state, shownPricing.name, name));
-          if (!err) setPick({ version: name.trim(), baseline: pick.baseline });
-          return err;
-        } catch (err) {
-          return err instanceof Error ? err.message : String(err);
-        }
-      }}
-      onMakeBase={() => {
-        const err = applyAll(makeBaseEdits(state, shownPricing.name, new Date().toISOString().slice(0, 10)));
-        if (err) setError(err);
-      }}
+      differs={differingPicks(raw, shownPricing.name, pick.baseline)}
+      editable={false}
+      onSwap={() => {}}
+      onRename={() => null}
+      onMakeBase={() => {}}
       openVersions={() => open("versions")}
     />
   ) : null;
@@ -272,8 +284,21 @@ export function App() {
   }, [isoKey, runMixes]); // eslint-disable-line react-hooks/exhaustive-deps
   const isoResults = useMemo(() => (isoMix && isoRun.key === isoKey && isoRun.results ? mergeIsolated(results, pick.version, isoRun.results) : null), [isoKey, isoRun, results, pick.version]); // eslint-disable-line react-hooks/exhaustive-deps
   const isolatePanel = isolateHere ? <IsolatePanel sections={isolateParts} draft={isolate} setDraft={setIsolate} version={pick.version} status={{ running: !!isoMix && (isoRun.key !== isoKey || isoRun.running), error: isoMix && isoRun.key === isoKey ? isoRun.error : null }} /> : null;
+  // UI-ACT-001, 002: the years history versions hold, and the input versions no pricing uses, for charts to draw.
+  const actualByNode = useMemo(() => {
+    const a = actualYears(raw);
+    // Total Opex draws the opex forecast, which starts with the input years.
+    return a["input:opex"] ? { ...a, opex_forecast: a["input:opex"] } : a;
+  }, [raw]);
+  const unpriced = useMemo(() => {
+    const priced = new Set<string>();
+    for (const n of ["input:traffic", "input:opex", "input:capex"]) for (const r of results[n]?.rows ?? []) priced.add(String(r.Version ?? ""));
+    return unpricedInputRows(raw, [...priced]);
+  }, [raw, results]);
   const ctx: StoryContext = {
     results, pick, runMixes, versioned, yearEndMonth, sourceNote, cpi: result?.results[CPI_NODE],
+    extraRows: unpriced, actualYears: actualByNode,
+    nzRegulation: nzRegulationOn(state.settings),
     onExplore: (s) => { setSpecs((x) => ({ ...x, [s.node]: s })); open(`ds:${s.node}`); },
     onSave: (s) => { if (readOnly) { setNotice(READ_ONLY); return; } apply({ kind: "saveChart", chart: s }); setNotice(`Added "${s.title}" to Key charts.`); },
     onSaveView: (v) => { if (readOnly) { setNotice(READ_ONLY); return; } apply({ kind: "saveChart", chart: v }); setNotice(`Added "${v.title}" (${v.baseline ? `${v.version} against ${v.baseline}` : v.version}) to Key charts.`); },
@@ -338,37 +363,41 @@ export function App() {
 
   return (
     <div className={presenting ? "app presenting" : "app"} style={presenting ? brandVars(state.branding) : undefined}>
-      {/* One bar on top (UI-HEAD-001): name, Data menu, every section, Undo. The model's name and status sit at the bottom. */}
+      {/* One bar on top (UI-HEAD-001): name, Data menu, the six screens. The model's name and status sit at the bottom. */}
       <header className="topbar">
         {presenting
           ? <button className="brand brand-airport" title="Overview" onClick={() => open(openingTab("open"))}>{state.branding?.logo && <img src={state.branding.logo} alt="" />}{presentedName(state.branding, state.name)}</button>
           : <button className="brand" title="Home" onClick={() => setTab("start")}>aeroprice</button>}
-        {show.dataMenu && showsDataMenu(tab === "start" || tab === "about" || !loaded) && <DataMenu loaded={loaded} readOnly={!!readOnly} active={tab === "data" || tab === "versions" || tab === "settings" || tab === "audit"} onAction={fileAction} />}
+        {show.dataMenu && showsDataMenu(tab === "start" || tab === "about" || !loaded) && <DataMenu loaded={loaded} readOnly={!!readOnly} active={tab === "audit"} onAction={fileAction} />}
         {loaded && <nav className="tabs" aria-label="Sections" ref={tabsRef}>
-          {/* Overview is the first tab (UI-OVER-001): one screen of headline figures. */}
-          <TabButton tab="overview" cur={tab} set={open}>Overview</TabButton>
-          {/* The story tabs in chain order (UI-NAV-001): the inputs under one drop-down, Pricing, the outputs under another, Options. */}
-          {TOPICS.map((t) => {
-            const g = groupOf(t.id);
-            if (!g) return <button key={t.id} className={currentTopic === t.id ? "tab active" : "tab"} onClick={() => openTopic(t.id)}>{t.name}</button>;
-            if (g.topics[0] !== t.id) return null;
-            const here = g.topics.find((id) => id === currentTopic);
-            return (
-              <Menu key={g.id} className="tab-group" fixed active={!!here} title={g.name} label={here ? <>{g.name}: <b>{topic(here).name}</b></> : g.name}
-                choices={g.topics.map((id) => ({
+          {/* Six screens (UI-NAV-001): Overview and What-if are one page each, the other four drop-downs. */}
+          {SCREENS.map((g) => {
+            if (g.id === "overview" || g.id === "whatif") return <TabButton key={g.id} tab={g.id} cur={tab} set={open}>{g.name}</TabButton>;
+            const choices: MenuChoice[] = g.items.flatMap((item): MenuChoice[] => {
+              if (item.kind === "topic") {
+                const id = item.id;
+                return [{
                   key: id, label: topic(id).name, on: currentTopic === id, pick: () => openTopic(id),
+                  ...(item.diagnostics ? { group: "diagnostics", heading: "Diagnostics" } : {}),
                   // On a chart page, the right third sends the tab to its Compare panel (UI-NAV-003).
                   side: onPage && hasPage(id) ? { label: "⇥", title: `Show ${topic(id).name} in the Compare panel`, pick: () => setOtherTab({ topic: id, chartId: null, version: null }) } : undefined,
-                }))} />
-            );
+                }];
+              }
+              if (item.kind === "page") {
+                // Presentation mode (UI-PRES-001) hides Input data and Settings with the Data menu, and Other airports.
+                if (!pageAllowed(item.page, !!readOnly) || (!show.dataMenu && (item.page === "data" || item.page === "settings")) || (presenting && item.page === "airports")) return [];
+                const label = item.page === "keycharts" ? `${item.label} (${state.charts.filter((c) => !isSection(c)).length})` : item.label;
+                return [{ key: item.page, label, on: tab === item.page, pick: () => open(item.page as Tab) }];
+              }
+              if (!show.dataMenu) return [];
+              return packDownloads(!!readOnly).map((d) => ({ key: d.label, label: d.label, group: "downloads", disabled: d.disabled ?? false, pick: () => fileAction(d.action) }));
+            });
+            const here = choices.find((c) => c.on);
+            return <Menu key={g.id} className="tab-group" fixed active={!!here} title={g.name} label={here ? <>{g.name}: <b>{here.label}</b></> : g.name} choices={choices} />;
           })}
-          <TabButton tab="keycharts" cur={tab} set={open}>Key charts ({state.charts.filter((c) => !isSection(c)).length})</TabButton>
-          <TabButton tab="whatif" cur={tab} set={open}>What-if</TabButton>
-          {!presenting && <TabButton tab="airports" cur={tab} set={open}>Other airports</TabButton>}
         </nav>}
         {!loaded && <span className="spacer" />}
-        {/* How it works sits at the right of the bar (UI-HEAD-001); Present is reached from Settings, and there is no Undo button. */}
-        {loaded && <button className={tab === "flow" ? "tab flow-tab active" : "tab flow-tab"} onClick={() => open("flow")}>How it works</button>}
+        {/* How it works is under Results (UI-NAV-001); Present is reached from Settings, and there is no Undo button. */}
         {presenting && <button className="undo" title="Exit presentation (Esc)" onClick={() => present(false)}>Exit</button>}
         {/* Engine warnings sit in a "!" flag at the far right, each closable (UI-WARN-001), not in banners. */}
         {loaded && show.warnings && result && <WarningsFlag list={warningList(result.report.warnings, nodeTitle)} closed={closedWarnings} setClosed={setClosedWarnings} />}
@@ -377,14 +406,14 @@ export function App() {
       {notice && <div className="issue warning banner" onClick={() => setNotice(null)}><span>{notice}</span><button className="banner-close" title="Close" aria-label="Close">×</button></div>}
       {loaded && result?.error && <div className="issue error banner">Engine: {result.error}</div>}
       {loaded && result && Object.entries(result.report.errors).map(([n, m]) => <div key={n} className="issue error banner">{nodeTitle(n)}: {m}</div>)}
-      <main className={story && hasPage(story.topic) ? "lab-main" : tab === "flow" ? "how-main" : undefined}><ChartExportContext.Provider value={chartExport}><DemandContext.Provider value={demand}><ReasonsContext.Provider value={reasonsCtx}>
+      <main className={story && hasPage(story.topic) ? "lab-main" : tab === "flow" ? "how-main" : tab === "versions" ? "wide-main" : undefined}><ChartExportContext.Provider value={chartExport}><DemandContext.Provider value={demand}><ReasonsContext.Provider value={reasonsCtx}>
         {(tab === "start" || (!loaded && tab !== "about")) && <Landing onAction={fileAction} onOpen={(f) => { setOpenFile(f); setDialog("open"); }} onAbout={() => setTab("about")} />}
         {tab === "about" && <About onAction={fileAction} onHome={() => setTab("start")} />}
-        {tab === "data" && !readOnly && <DataTab state={state} status={status} apply={apply} selected={selected} onSelect={setSelected} results={results} />}
+        {tab === "data" && !readOnly && <DataTab state={state} status={status} apply={apply} applyAll={applyAll} selected={selected} onSelect={setSelected} results={results} />}
         {tab === "flow" && <HowItWorks results={results} version={pick.version} setVersion={(v) => setPick({ version: v, baseline: pick.baseline })} go={(t) => open(t as Tab)} title={nodeTitle} />}
-        {tab === "overview" && <OverviewPage results={results} pick={pick} warnings={result ? warningList(result.report.warnings, nodeTitle).map((w) => w.text) : []} yearEndMonth={yearEndMonth ?? 6} bar={bar} go={(t) => open(t as Tab)} />}
+        {tab === "overview" && <OverviewPage results={results} version={pick.version} go={(t) => open(t as Tab)} model={model} />}
         {/* Tabs with a chart page open on it, at the step's chart (UI-LAB-001); the others keep the guided story. */}
-        {story && hasPage(story.topic) && <ChartPage key={story.topic} topic={story.topic} step={story.step} ctx={isoResults ? { ...ctx, results: isoResults, pick: isolate.full ? { version: pick.version, baseline: fullName(pick.version) } : pick } : ctx} bar={bar} madeOf={madeOfPanel} isolate={isolatePanel} note={isoResults ? `${pick.version} isolated: ${isolateNote(isolateParts, isolate)}${isolate.full ? `. Compare shows ${fullName(pick.version)}.` : "."}` : null} versionLabel={isoResults ? (v) => (v === pick.version ? `${versionLabel(v)} isolated` : versionLabel(v)) : versionLabel} setPick={setPick} keyCharts={{ list: state.charts, apply, editable: !readOnly && !presenting }} datasets={show.explore ? datasets[story.topic] : []} go={(t) => open(t as Tab)} otherTab={otherTab} setOtherTab={setOtherTab} />}
+        {story && hasPage(story.topic) && <ChartPage key={story.topic} topic={story.topic} step={story.step} ctx={isoResults ? { ...ctx, results: isoResults, pick: isolate.full ? { version: pick.version, baseline: fullName(pick.version) } : pick } : ctx} bar={bar} versionList={versionList} madeOf={madeOfPanel} mainCharts={state.mainCharts?.[story.topic]} keptCharts={state.keptCharts} customCharts={state.customCharts?.[story.topic]} isolate={isolatePanel} note={isoResults ? `${pick.version} isolated: ${isolateNote(isolateParts, isolate)}${isolate.full ? `. Compare shows ${fullName(pick.version)}.` : "."}` : null} versionLabel={isoResults ? (v) => (v === pick.version ? `${versionLabel(v)} isolated` : versionLabel(v)) : versionLabel} setPick={setPick} keyCharts={{ list: state.charts, apply, editable: !readOnly && !presenting }} datasets={show.explore ? datasets[story.topic] : []} go={(t) => open(t as Tab)} otherTab={otherTab} setOtherTab={setOtherTab} />}
         {story && !hasPage(story.topic) && <StoryPage key={tab} topic={story.topic} step={story.step} ctx={ctx} go={(t) => open(t as Tab)} nav={stepRow(story.topic, "guided")} />}
         {tab.startsWith("ds:") && stepRow(topicOf(tab.slice(3)), "explore")}
         {tab.startsWith("ds:") && (() => {
@@ -392,26 +421,70 @@ export function App() {
           const table = results[node];
           if (!table) return <p className="hint">{result?.report.errors[node] ?? (isOnDemand(node) ? "Building this table…" : "No results for this yet.")}</p>;
           const spec = specs[node] ?? defaultSpec(table, node, nodeTitle(node));
-          const explorer = <Explorer table={table} spec={spec} yearEndMonth={yearEndMonth} sourceNote={sourceNote} cpi={result?.results[CPI_NODE]} onChange={(s) => setSpecs({ ...specs, [node]: s })} onSave={(s) => apply({ kind: "saveChart", chart: { ...s, id: `${node}:${state.charts.length + 1}:${s.title}` } })} />;
+          const explorer = <Explorer table={table} spec={spec} prices={results.prices} yearEndMonth={yearEndMonth} sourceNote={sourceNote} cpi={result?.results[CPI_NODE]} onChange={(s) => setSpecs({ ...specs, [node]: s })} onSave={(s) => apply({ kind: "saveChart", chart: { ...s, id: `${node}:${state.charts.length + 1}:${s.title}` } })} />;
           // Parameters: each in its own unit first (#9), then the free explorer.
           return node === "input:parameters" ? <>{<ParametersView table={table} node={node} />}{explorer}</> : explorer;
         })()}
         {tab === "keycharts" && (
           <KeyChartsPage
             charts={state.charts}
+            pick={pick}
+            template={state.packTemplate}
+            onTemplate={readOnly || presenting ? undefined : (t) => setHistory((h) => withPackTemplate(h, t))}
             apply={apply}
             modelName={state.name}
             sourceNote={sourceNote}
             drawFree={(c) => {
               const table = results[c.node];
-              return table ? <Explorer table={table} spec={c} yearEndMonth={yearEndMonth} sourceNote={sourceNote} cpi={result?.results[CPI_NODE]} onChange={(s) => apply({ kind: "saveChart", chart: s })} /> : <p className="hint">The data for this chart is not available.</p>;
+              return table ? <Explorer table={table} spec={c} prices={results.prices} yearEndMonth={yearEndMonth} sourceNote={sourceNote} cpi={result?.results[CPI_NODE]} onChange={(s) => apply({ kind: "saveChart", chart: s })} /> : <p className="hint">The data for this chart is not available.</p>;
             }}
             editable={show.chartEdits}
             drawView={(v, controls) => <SavedViewPanel view={v} ctx={ctx} known={model.datasets.versions?.rows.map((r) => String(r.Version))} go={(t) => open(t as Tab)} controls={controls} />}
           />
         )}
         {tab === "airports" && <ReferenceAirportsPage results={results} pick={pick} bar={bar} />}
-        {tab === "whatif" && <WhatIf model={model} raw={raw} pick={pick} bar={bar} results={results} runMixes={runMixes} draft={sandbox} setDraft={setSandbox} />}
+        {tab === "window" && <WindowReportPage results={results} pick={pick} bar={bar} yearEndMonth={yearEndMonth ?? 6} />}
+        {tab === "carried" && <MoneyCarriedPage results={results} pick={pick} bar={bar} />}
+        {tab === "whatif" && <WhatIf model={model} raw={raw} pick={pick} bar={bar} results={results} runMixes={runMixes} draft={sandbox} setDraft={setSandbox}
+          kept={state.kept}
+          onKeep={readOnly || presenting ? undefined : (q) => {
+            const err = applyAll([{ kind: "keepOption", option: KeptOptionSchema.parse({ name: q.name, base: pick.version, mix: q.mix }) }]);
+            if (err) setError(err);
+            else setNotice(`Kept "${q.name}" as an option: it is on the Options table and every chart, compared with ${pick.version}.`);
+          }}
+          onDropKept={readOnly || presenting ? undefined : (name) => { const err = applyAll([{ kind: "dropKept", name }]); if (err) setError(err); }} />}
+        {/* The one place for capex what-ifs (UI-SANDBOX-006): each project's effect, moving or dropping capex, a new project. */}
+        {tab === "whatif" && (
+          <section className="panel whatif-capex">
+            <h2>Capex what-ifs</h2>
+            {WHATIF_CAPEX_TOOLS.map((t) => (
+              <details key={t.short} className="settings-fold">
+                <summary>{t.short}: {t.question}</summary>
+                <StepChartView chart={t.chart} ctx={ctx} title={t.short} />
+              </details>
+            ))}
+          </section>
+        )}
+        {tab === "periods" && (() => {
+          // Each change is one undo step; an error is shown on the plan it came from.
+          const tryEdits = (make: () => Edit[]): string | null => { try { return applyAll(make()); } catch (err) { return err instanceof Error ? err.message : String(err); } };
+          const periodsNow = (p: string) => String(model.scenarios?.[p]?.pricing.pricingPeriods ?? model.settings.pricingPeriods ?? "");
+          const basePricing = pricingList?.find((p) => p.status === "Base case") ?? pricingList?.[0];
+          return (
+            <PeriodPlansPage
+              plans={plans}
+              years={modelYears(model.settings)}
+              editable={!readOnly && !presenting}
+              hasPricings={!!pricingList?.length}
+              onAdd={(from) => tryEdits(() => addPlanEdits(state, from?.periods ?? (basePricing ? periodsNow(basePricing.name) : String(model.settings.pricingPeriods ?? "")), from ? `${from.name} copy` : "New plan").edits)}
+              onSet={(plan, text) => tryEdits(() => setPlanEdits(state, plan, text))}
+              onRename={(plan, to) => tryEdits(() => renamePlanEdits(state, plan, to))}
+              onDelete={(plan) => tryEdits(() => deletePlanEdits(state, plan, plans.find((x) => x.name === plan)?.usedBy ?? []))}
+              onStart={pricingList ? () => tryEdits(() => startPlansEdits(state, pricingList, periodsNow)) : undefined}
+              openPricings={() => open("versions")}
+            />
+          );
+        })()}
         {tab === "versions" && (
           <VersionsPage
             raw={raw}
@@ -419,6 +492,46 @@ export function App() {
             error={pricingsError}
             editable={!readOnly && !presenting}
             onShow={(p) => { setPick({ version: p, baseline: pick.baseline === p ? null : pick.baseline }); setNotice(`Showing ${p}.`); }}
+            onSwap={(p, column, version) => optionChange(() => swapEdits(state, p, column, version), p)}
+            onPlan={(p, plan) => optionChange(() => planEdits(state, p, plan), p)}
+            plans={plans}
+            openPlans={() => open("periods")}
+            onNewOption={() => optionChange(() => newOptionEdits(state), null)}
+            onPath={(p, target) => optionChange(() => pathEdits(state, p, target), p)}
+            onShowAs={(p, show) => optionChange(() => showEdits(state, p, show), p)}
+            onCompare={(p, other) => optionChange(() => compareEdits(state, p, other), p)}
+            periodsOf={(p) => ({ text: String(model.scenarios?.[p]?.pricing.pricingPeriods ?? model.settings.pricingPeriods ?? ""), own: state.scenarios[p]?.pricing.pricingPeriods !== undefined })}
+            waccOf={(p) => waccText(results["input:parameters"], p)}
+            paramsOf={(p) => { const row = pricingList?.find((x) => x.name === p); return (row && inputVersionOf(row, "parameters")) ?? p; }}
+            onWacc={(p, rate, fromFY) => {
+              try {
+                const row = pricingList?.find((x) => x.name === p);
+                return applyAll(waccFromEdits(state, (row && inputVersionOf(row, "parameters")) ?? p, rate, fromFY, Number(model.settings.lastFY ?? fromFY), yearEndMonth ?? 6));
+              } catch (err) {
+                return err instanceof Error ? err.message : String(err);
+              }
+            }}
+            years={modelYears(model.settings)}
+            setCheck={(p) => setChecks.get(p) ?? null}
+            onRecord={(p) => { const err = applyAll([{ kind: "recordSet", record: recordSet(model, results.prices, p, new Date().toISOString().slice(0, 10)) }]); if (err) setError(err); }}
+            onCopy={(p) => optionChange(() => copyEdits(state, p), p)}
+            onRename={(p, name) => {
+              try {
+                const err = applyAll(renameEdits(state, p, name));
+                if (!err && pick.version === p) setPick({ version: name.trim(), baseline: pick.baseline });
+                return err;
+              } catch (err) {
+                return err instanceof Error ? err.message : String(err);
+              }
+            }}
+            onMakeBase={(p) => {
+              const today = new Date().toISOString().slice(0, 10);
+              // The old base case becomes a set pricing: its prices and inputs are recorded for the reproduce check (CALC-SET-001).
+              const was = pricingList?.find((x) => x.status === "Base case" && x.name !== p);
+              const record: Edit[] = was ? [{ kind: "recordSet", record: recordSet(model, results.prices, was.name, today) }] : [];
+              const err = applyAll([...makeBaseEdits(state, p, today), ...record]);
+              if (err) setError(err);
+            }}
             onStart={() => {
               try {
                 const priced = model.datasets.versions ? distinctPriced(results) : [];
@@ -429,10 +542,41 @@ export function App() {
             }}
           />
         )}
+        {/* Prices actually charged (UI-PAST-003): past years fixed at what was charged, in every pricing. */}
+        {tab === "versions" && model.datasets.charges && (
+          <ChargedPrices
+            source={state.sources[PAST_PRICES_SOURCE]}
+            charges={model.datasets.charges.rows.map((r) => String(r.Charge))}
+            firstFY={Number(model.settings.firstFY ?? 0)}
+            lastFY={Number(model.settings.lastFY ?? 0)}
+            yearEndMonth={yearEndMonth ?? 6}
+            today={new Date().toISOString().slice(0, 10)}
+            pricing={pick.version}
+            modelPrices={results.prices}
+            records={state.setRecords ?? []}
+            editable={!readOnly && !presenting}
+            onChange={(changes) => {
+              try {
+                return applyAll(chargedEdits(state.sources[PAST_PRICES_SOURCE], yearEndMonth ?? 6, changes));
+              } catch (err) {
+                return err instanceof Error ? err.message : String(err);
+              }
+            }}
+            onUnversion={() => {
+              const src = state.sources[PAST_PRICES_SOURCE];
+              if (!src) return null;
+              const { edits, dropped } = unversionEdits(src, yearEndMonth ?? 6);
+              const err = applyAll(edits);
+              if (!err && dropped) setNotice(`The past prices now hold in every pricing; ${dropped} ${dropped === 1 ? "row" : "rows"} for the same year and charge in another version ${dropped === 1 ? "was" : "were"} dropped.`);
+              return err;
+            }}
+          />
+        )}
         {tab === "settings" && !readOnly && <BrandingPanel key={state.name} branding={state.branding} modelName={state.name} apply={apply} onPresent={() => present(true)} />}
         {tab === "settings" && !readOnly && <SettingsTab state={state} apply={apply} />}
         {tab === "audit" && !readOnly && <AuditTab state={state} result={result} />}
       </ReasonsContext.Provider></DemandContext.Provider></ChartExportContext.Provider></main>
+      <TableCopyLayer />
       {loaded && show.statusBar && <footer className="statusbar" aria-live="polite">
         <span className="model-name" title={state.name}>{state.name}</span>
         {readOnly && <span className="status read-only" title={`Signed with key id ${readOnly.keyId}`}>Read-only reviewer file from {readOnly.from}</span>}
@@ -473,7 +617,7 @@ function stepLabel(s: StoryStep) {
   return <>{s.short}</>;
 }
 
-/** The Data menu on the top bar (UI-004): the file choices, then the Input data, Settings and Audit pages. */
+/** The Data menu on the top bar (UI-004): the file choices, then the Audit page. */
 function DataMenu(props: { loaded: boolean; readOnly: boolean; active: boolean; onAction: (a: FileAction) => void }) {
   const items = dataMenuItems(props.loaded, props.readOnly);
   return <Menu label="Data" active={props.active} choices={items.map((item) => ({ key: item.label, label: item.label, group: item.group, disabled: item.disabled ?? false, pick: () => props.onAction(item.action) }))} />;
@@ -782,49 +926,67 @@ function SettingsTab(props: { state: AppState; apply: (e: Edit) => void }) {
     </label>
   );
   const usesDays = s.cashFlowTiming === "days" || String(s.cashFlowTimingEarlier ?? "").includes("days");
+  // Advanced and NZ regulation folds remember being open in this browser (UI-SET-002).
+  const store = typeof window !== "undefined" ? window.localStorage : undefined;
+  const [folds, setFolds] = useState<SettingsFold[]>(() => readFolds(store));
+  const fold = (id: SettingsFold, title: string, body: React.ReactNode) => (
+    <details className="settings-fold" open={folds.includes(id)} onToggle={(e) => {
+      const open = (e.currentTarget as HTMLDetailsElement).open;
+      const next = open ? [...folds, id] : folds.filter((f) => f !== id);
+      if (open !== folds.includes(id)) { setFolds(next); writeFolds(store, next); }
+    }}>
+      <summary>{title}</summary>
+      {body}
+    </details>
+  );
   return (
     <section className="panel settings">
       <h2>Settings</h2>
+      {/* The basics (UI-SET-001). */}
       {num("yearEndMonth", "Financial year ends in month (1 to 12)", 1, 12)}
       {num("firstFY", "First financial year", 1990, 2100)}
       {num("lastFY", "Last financial year", 1990, 2100)}
-      <label>
+      <label id={settingFieldId("pricingPeriods")}>
         Pricing periods (e.g. PSE4: FY2028-FY2032; PSE5: FY2033-FY2037)
         <input type="text" defaultValue={String(s.pricingPeriods ?? "")} onBlur={(e) => props.apply({ kind: "setSetting", key: "pricingPeriods", value: e.target.value })} />
       </label>
-      {pick("cashFlowTiming", "Cash flows arrive", [["mid-year", "Mid-year"], ["end-year", "End of year"], ["days", "Days before year end (disclosure template)"]])}
-      {earlier("cashFlowTiming", "mid-year to FY2032")}
-      {usesDays && num("revenueDaysBeforeYearEnd", "Revenue arrives this many days before year end", 0, 364)}
-      {usesDays && earlier("revenueDaysBeforeYearEnd", "120 to FY2032")}
-      {usesDays && num("expenditureDaysBeforeYearEnd", "Expenditure is paid this many days before year end", 0, 364)}
-      {usesDays && earlier("expenditureDaysBeforeYearEnd", "182 to FY2032")}
       {pick("priceEscalation", "Prices move each year by", [["CPI", "CPI"], ["Flat", "Flat (no change)"]])}
-      {pick("firstYearDepreciation", "Capex starts depreciating", [["next-year", "The year after commissioning"], ["half-year", "Half a year in the commissioning year"], ["full-year", "A full year in the commissioning year"]])}
-      {earlier("firstYearDepreciation", "full-year to FY2027")}
-      {pick("assetGrowthBasis", "Asset growth charges follow", [["opening", "Opening gross asset value"], ["closing", "Closing gross asset value"]])}
-      {earlier("assetGrowthBasis", "closing to FY2026")}
       {/* Escalators (CALC-ESC-003, CALC-ESC-004, CALC-EXT-001): Flat, 2%, CPI, Passengers, "Passengers: International", an escalators-file name, or parts joined by " x ". */}
       {text("opexEscalator", "Opex pools without their own method grow with (blank: Passengers x CPI)", "An escalator: Flat, 2%, CPI, Passengers, Movements, \"Passengers: International\", a name from the escalators file, or parts joined by x")}
-      {text("extendTraffic", "Traffic past its last year grows with (blank: not extended; e.g. 2% or CPI)", "Extends each priced version's traffic to the last financial year; cannot be a traffic measure")}
-      {text("extendOtherRevenue", "Other revenue past its last year grows with (blank: not extended; e.g. Passengers x CPI)", "Extends each priced version's other revenue to the last financial year")}
+      {text("extendTraffic", "Traffic past its last year grows with (blank: held flat; None: not extended; e.g. 2% or CPI)", "Extends each priced version's traffic to the last financial year; cannot be a traffic measure")}
+      {text("extendOtherRevenue", "Other revenue past its last year grows with (blank: Passengers x CPI; None: not extended)", "Extends each priced version's other revenue to the last financial year")}
       {text("revaluationEscalator", "Revaluation, where no Revaluation rate is given, follows (blank: CPI)", "An escalator such as 3% or a construction cost index from the escalators file; not a traffic measure")}
-      {num("washupThreshold", "Wash-up: smallest project washed up ($000)", 0, 1e9)}
-      {num("washupMinimumMove", "Wash-up: smallest move in commissioning (years)", 1, 50)}
-      <label title="For replicating an earlier model's past figures. Forecast volumes should stay whole.">
-        Part passengers, movements or MCTOW allowed up to (e.g. FY2026, or All years; blank: none)
-        <input type="text" defaultValue={String(s.fractionalVolumesTo ?? "")} onBlur={(e) => props.apply({ kind: "setSetting", key: "fractionalVolumesTo", value: e.target.value.trim() })} />
-      </label>
-      <label>
-        Wash-up: capex groups left out (e.g. Sustaining &amp; Minor Works; separate with ;)
-        <input type="text" defaultValue={String(s.washupExcludedGroups ?? "")} onBlur={(e) => props.apply({ kind: "setSetting", key: "washupExcludedGroups", value: e.target.value })} />
-      </label>
-      {/* Draft wash-up options (CALC-WASH-006, CALC-VWASH-001): see docs/plans/washup-options.md. */}
-      <p className="hint">Wash-ups below drive Index &gt; Wash-ups when the model has no washups input file. A washups file (one row per wash-up) runs several side by side, with a period-total test, a share, caps, a de minimis, one-way capex, envelopes and payment timing (UI-WASHUP-005).</p>
-      {pick("washupCapexBasis", "Wash-up (draft): capex washed up on", [["Timing", "Timing only"], ["Amount", "Amount only"], ["Timing and amount", "Timing and amount"]])}
-      {s.washupCapexBasis && s.washupCapexBasis !== "Timing" && text("washupAmountTrigger", "Wash-up (draft): capex amount trigger (e.g. 10%, 500 for $000, or Full)", "A project's cost change is washed up when it is more than this")}
-      {text("volumeWashupTrigger", "Wash-up (draft): passengers and other volumes, trigger (blank: off; Full; 5%; or 50000 units)", "Each year and charge, the version's volumes against its compared-with version's")}
-      {s.volumeWashupTrigger ? pick("volumeWashupShare", "Wash-up (draft): volumes washed up", [["Whole difference", "The whole difference"], ["Beyond trigger", "Only the part beyond the trigger"]]) : null}
-      {s.volumeWashupTrigger ? pick("volumeWashupDirection", "Wash-up (draft): volume direction", [["Both", "Higher or lower"], ["Higher only", "Higher only"], ["Lower only", "Lower only"]]) : null}
+      {/* Switches that only exist to match an older model (UI-SET-002). */}
+      {fold("advanced", "Advanced: to match an older model", <>
+        <p className="hint">Timing and treatments an older model used. Leave them as they are unless you are reproducing its figures.</p>
+        {pick("cashFlowTiming", "Cash flows arrive", [["mid-year", "Mid-year"], ["end-year", "End of year"], ["days", "Days before year end (disclosure template)"]])}
+        {earlier("cashFlowTiming", "mid-year to FY2032")}
+        {usesDays && num("revenueDaysBeforeYearEnd", "Revenue arrives this many days before year end", 0, 364)}
+        {usesDays && earlier("revenueDaysBeforeYearEnd", "120 to FY2032")}
+        {usesDays && num("expenditureDaysBeforeYearEnd", "Expenditure is paid this many days before year end", 0, 364)}
+        {usesDays && earlier("expenditureDaysBeforeYearEnd", "182 to FY2032")}
+        {pick("firstYearDepreciation", "Capex starts depreciating", [["next-year", "The year after commissioning"], ["half-year", "Half a year in the commissioning year"], ["full-year", "A full year in the commissioning year"]])}
+        {earlier("firstYearDepreciation", "full-year to FY2027")}
+        {pick("assetGrowthBasis", "Asset growth charges follow", [["opening", "Opening gross asset value"], ["closing", "Closing gross asset value"]])}
+        {earlier("assetGrowthBasis", "closing to FY2026")}
+        <label id={settingFieldId("fractionalVolumesTo")} title="For replicating an earlier model's past figures. Forecast volumes should stay whole.">
+          Part passengers, movements or MCTOW allowed up to (e.g. FY2026, or All years; blank: none)
+          <input type="text" defaultValue={String(s.fractionalVolumesTo ?? "")} onBlur={(e) => props.apply({ kind: "setSetting", key: "fractionalVolumesTo", value: e.target.value.trim() })} />
+        </label>
+      </>)}
+      {/* New Zealand items (UI-SET-003); the ComCom check itself stays under Results. */}
+      {fold("nz", "NZ regulation", <>
+        <p className="hint">The Commerce Commission's disclosure schedules (Prices, Disclosure), its WACC columns and the Reserve Bank's risk-free rate (WACC). On for New Zealand airports; the ComCom check under Results shows either way.</p>
+        <label id={settingFieldId(NZ_REGULATION)}>
+          NZ regulation items
+          <select value={nzRegulationOn(s) ? "on" : "off"} onChange={(e) => props.apply({ kind: "setSetting", key: NZ_REGULATION, value: e.target.value === "on" ? "" : "off" })}>
+            <option value="on">Shown (New Zealand airport)</option>
+            <option value="off">Hidden</option>
+          </select>
+        </label>
+      </>)}
+      {/* Wash-ups are rows of the washups input file (CALC-WASHUPS-007, UI-WASHUP-005): no settings here. */}
+      <p className="hint">Wash-ups are set as rows of the washups input file (Inputs, Input data), one row each; the Wash-ups tab under Results charts them.</p>
     </section>
   );
 }
@@ -885,6 +1047,9 @@ function describe(e: Edit): string {
     case "deleteRow": return `${e.dataset}: deleted row ${e.row + 1}`;
     case "setSetting": return `Setting ${e.key} = ${String(e.value)}`;
     case "setScenario": return `Set pricing scenario for ${e.version}`;
+    case "keepOption": return `Kept the what-if "${e.option.name}" as an option`;
+    case "dropKept": return `Removed the kept option "${e.name}"`;
+    case "recordSet": return `Recorded the set prices of "${e.record.pricing}"`;
     case "setControl": return e.value.trim() ? `Control total source figure ${e.value.trim()}` : "Cleared a control total source figure";
     case "saveChart": return `Saved chart "${e.chart.title}"`;
     case "removeChart": return `Removed a chart`;
@@ -895,6 +1060,10 @@ function describe(e: Edit): string {
     case "answerQuestion": return e.answer.trim() ? "Answered a question" : "Cleared an answer";
     case "removeQuestion": return "Removed a question";
     case "moveChart": return `Moved a Key chart to place ${e.to + 1}`;
+    case "keepChart": return e.spec ? `Kept the changes to "${e.spec.title}"` : "Put a chart back to its defaults";
+    case "addCustomChart": return `Added "${e.chart.title}" to Custom charts`;
+    case "removeCustomChart": return "Took a chart off Custom charts";
+    case "setMainCharts": return e.ids ? `Pinned ${e.ids.length} main chart${e.ids.length === 1 ? "" : "s"}` : "Went back to the page's own main charts";
     case "editKeyChart": return `Changed a Key chart's ${[e.title !== undefined && "name", e.note !== undefined && "note", e.layout !== undefined && "slide layout"].filter(Boolean).join(" and ")}`;
   }
 }

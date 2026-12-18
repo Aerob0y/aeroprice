@@ -36,12 +36,3 @@ export function triggered(trigger: Trigger, priced: Decimal, actual: Decimal): b
   const diff = actual.minus(priced).abs();
   return !diff.isZero() && diff.gt(band(trigger, priced));
 }
-
-/** Read a setting that must be one of `options`; missing gives the first. */
-export function choiceSetting<T extends string>(settings: Readonly<Record<string, SettingValue>>, key: string, options: readonly T[]): T {
-  const raw = settings[key];
-  const s = raw === undefined || raw === null || String(raw).trim() === "" ? options[0]! : String(raw).trim();
-  const hit = options.find((o) => o.toLowerCase() === s.toLowerCase());
-  if (!hit) throw new Error(`Setting ${key} must be one of ${options.map((o) => `"${o}"`).join(", ")}, got "${s}"`);
-  return hit;
-}

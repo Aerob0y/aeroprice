@@ -3,6 +3,7 @@
  * number first, its few largest series and Other, larger text, no data labels on every bar, at most five year labels,
  * and a short legend below. Pure, so the rules can be tested without a browser.
  */
+import { NOTES_SERIES, SPANS_SERIES } from "./notes.js";
 import type { ChartData } from "../contracts/chart.js";
 
 /** Screens narrower than this take the phone rules (the same break as the phone layout, GRA-FLT-005). */
@@ -119,7 +120,8 @@ export function phoneOption<T extends object>(option: T, categories: number): T 
   const xAxis = (o.xAxis ?? {}) as Loose;
   const yAxis = (o.yAxis ?? {}) as Loose;
   const grid = (o.grid ?? {}) as Loose;
-  const series = ((o.series ?? []) as Loose[]).filter((s) => !isTotal(s)).map((s) => ({
+  // Notes and shaded spans of years are left out too (GRA-NOTE-001, 002).
+  const series = ((o.series ?? []) as Loose[]).filter((s) => !isTotal(s) && s.name !== NOTES_SERIES && s.name !== SPANS_SERIES).map((s) => ({
     ...s,
     label: { ...((s.label as Loose | undefined) ?? {}), show: false },
     // Labels set on single points (a price at each period start, a callout) go too.

@@ -1,7 +1,7 @@
 /** Running the model on a mixed state: one or more datasets taken from another version. */
 import { describe, expect, it } from "vitest";
 import { modelNodes } from "../src/calc/registry.js";
-import { effectiveScenario, mixState } from "../src/calc/versions.js";
+import { effectiveScenario, mixState, withVersionPeriods } from "../src/calc/versions.js";
 import { compareVersions } from "../src/calc/nodes/comparison.js";
 import { AppState, applyEdit, emptyState, openAppState, toModelState } from "../src/state/app.js";
 import { saveAero } from "../src/storage/aero.js";
@@ -137,6 +137,33 @@ describe("mixed runs in the engine worker", () => {
   }, 60_000);
 });
 
+
+describe("each version's own pricing periods in the main run", () => {
+  it("prices a version on its saved periods, as a mixed run of it alone does (covers CALC-PER-006)", () => {
+    const own = "Mine: FY2028-FY2029; Next: FY2030-FY2032";
+    const chosen = withVersionPeriods({ ...state, scenarios: { Board: { pricing: { pricingPeriods: own } } } });
+    expect(JSON.parse(String(chosen.settings.versionPricingPeriods))).toMatchObject({ Board: own });
+    const main = fullRun(chosen);
+    const periodsOf = (t: Table, v: string) => [...new Set(t.rows.filter((r) => r.Version === v && r.Period !== null).map((r) => String(r.Period)))];
+    expect(periodsOf(main.periods!, "Board")).toEqual(["Mine", "Next"]);
+    // A charge with its own Periods (a levy) keeps them.
+    expect(periodsOf(main.prices!, "Board").filter((p) => !periodsOf(full.prices!, "Board").includes(p) || p === "Mine")).toEqual(["Mine", "Next"]);
+    expect(periodsOf(main.prices!, "Board")).not.toContain("PSE4");
+    // Every other version keeps the model's periods and its results.
+    const other = main.prices!.rows.find((r) => r.Version !== "Board")!.Version as string;
+    expect(periodsOf(main.prices!, other)).toEqual(periodsOf(full.prices!, other));
+    expect(versionOf(main.prices!, other)).toEqual(versionOf(full.prices!, other));
+    // The same as Board alone in a mixed run, which drops the derived setting.
+    const mixed = mixState(chosen, { base: "Board" }, "Board");
+    expect(mixed.settings.versionPricingPeriods).toBeUndefined();
+    expect(mixed.settings.pricingPeriods).toBe(own);
+    const run = runMix(engineFor(chosen), chosen, { base: "Board" }, mixState);
+    expect(run.errors).toEqual({});
+    for (const id of ["periods", "prices", "comcom_checks", "confirmation", "price_path"]) if (main[id]) expect(run.results[id], id).toEqual(versionOf(main[id]!, "Board"));
+    // Without saved periods nothing is added.
+    expect(withVersionPeriods(state).settings.versionPricingPeriods).toBeUndefined();
+  });
+});
 
 describe("effective pricing scenarios", () => {
   it("inherits saved conventions, then applies explicit run overrides (covers CALC-VER-008)", () => {

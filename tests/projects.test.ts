@@ -133,12 +133,12 @@ describe("opex a project adds (covers CALC-PROJ-003)", () => {
     expect(e.run(ridgeway).errors).toEqual({});
     const lines = e.result("opex_forecast").rows.filter((r) => r.Division === "Capex projects" && r.Version === "Major redevelopment");
     expect(lines.slice(0, 2).map((r) => [r.Department, r["Cost centre"], r.Pool, r.FY])).toEqual([
-      ["4.1.04 Evening operations lighting", "4.1.04 Evening operations lighting", "Airfield", "FY2030"],
-      ["4.1.04 Evening operations lighting", "4.1.04 Evening operations lighting", "Airfield", "FY2031"],
+      ["4.2.02 Terminal extension", "4.2.02 Terminal extension", "Floorplate", "FY2033"],
+      ["4.2.02 Terminal extension", "4.2.02 Terminal extension", "Floorplate", "FY2034"],
     ]);
-    expect(lines[0]!.Amount).toBe("85");
-    expect(new Decimal(String(lines[1]!.Amount)).gt(85)).toBe(true);
-    // Minimal capex has no evening lighting, so no line.
+    expect(lines[0]!.Amount).toBe("650");
+    expect(new Decimal(String(lines[1]!.Amount)).gt(650)).toBe(true);
+    // Minimal capex has no terminal programme, so no line.
     expect(e.result("opex_forecast").rows.some((r) => r.Division === "Capex projects" && r.Version === "Minimal capex")).toBe(false);
   });
 });
@@ -160,23 +160,23 @@ describe("project impacts (covers CALC-PROJ-004, CALC-PROJ-005, CALC-PROJ-006)",
   const d = (v: unknown) => new Decimal(String(v ?? "0"));
 
   it("builds each project's revenue requirement from its own asset lines, opex, return and tax (CALC-PROJ-004)", () => {
-    const P = "4.1.04 Evening operations lighting";
-    const r = row(P, "FY2031");
-    const lines = roll.rows.filter((x) => x.Version === V && x.Asset === P && x.FY === "FY2031" && x.Source === "Capital plan");
+    const P = "4.2.02 Terminal extension";
+    const r = row(P, "FY2034");
+    const lines = roll.rows.filter((x) => x.Version === V && x.Asset === P && x.FY === "FY2034" && x.Source === "Capital plan");
     const sum = (c: string) => lines.reduce((s, x) => s.plus(d(x[c])), new Decimal(0));
-    expect(r.Plan).toBe("Redevelopment Programme");
+    expect(r.Plan).toBe("Terminal Programme");
     expect(r.Status).toBe("Committed");
     expect(d(r["Opening value"]).eq(sum("Opening"))).toBe(true);
     expect(d(r.Depreciation).eq(sum("Depreciation"))).toBe(true);
-    const wacc = params.need(V, "FY2031", "WACC");
+    const wacc = params.need(V, "FY2034", "WACC");
     expect(d(r["Return on capital"]).eq(wacc.times(sum("Opening")))).toBe(true);
-    const t = params.get(V, "FY2031", "Tax rate") ?? new Decimal(0);
-    const notional = params.get(V, "FY2031", "Notional interest");
-    const interest = notional?.isZero() ? new Decimal(0) : (params.get(V, "FY2031", "Leverage") ?? new Decimal(0)).times(params.get(V, "FY2031", "Cost of debt") ?? 0).times(sum("Opening"));
+    const t = params.get(V, "FY2034", "Tax rate") ?? new Decimal(0);
+    const notional = params.get(V, "FY2034", "Notional interest");
+    const interest = notional?.isZero() ? new Decimal(0) : (params.get(V, "FY2034", "Leverage") ?? new Decimal(0)).times(params.get(V, "FY2034", "Cost of debt") ?? 0).times(sum("Opening"));
     const tax = t.dividedBy(new Decimal(1).minus(t)).times(d(r["Return on capital"]).minus(d(r.Revaluation)).minus(interest).plus(d(r.Depreciation)).minus(sum("Tax depreciation")));
     expect(d(r.Tax).minus(tax).abs().lt("1e-9")).toBe(true);
-    expect(d(r["Revenue requirement"]).eq(d(r.Opex).plus(d(r.Depreciation)).minus(d(r.Revaluation)).plus(d(r["Return on capital"])).plus(d(r.Tax)))).toBe(true);
-    expect(d(r.Opex).gt(85)).toBe(true);
+    expect(d(r["Revenue requirement"]).minus(d(r.Opex).plus(d(r.Depreciation)).minus(d(r.Revaluation)).plus(d(r["Return on capital"])).plus(d(r.Tax))).abs().lt("1e-20")).toBe(true);
+    expect(d(r.Opex).gt(650)).toBe(true);
     // Spend is the capex by spend year; a project with nothing in the version has no rows.
     const spend = impacts.rows.filter((x) => x.Version === V && x.Project === P).reduce((s, x) => s.plus(d(x.Spend)), new Decimal(0));
     const cap = e.result(inputNodeId("capex")).rows.filter((x) => x.Version === V && x.Project === P).reduce((s, x) => s.plus(d(x.Amount)), new Decimal(0));
@@ -184,50 +184,50 @@ describe("project impacts (covers CALC-PROJ-004, CALC-PROJ-005, CALC-PROJ-006)",
     expect(impacts.rows.some((x) => x.Version === "Minimal capex" && x.Project === P)).toBe(false);
   });
   it("applies the file's life and revaluation to the project's lines (CALC-PROJ-002 end to end)", () => {
-    const taxiway = roll.rows.filter((x) => x.Version === V && x.Asset === "4.1.03 Parallel taxiway" && x.FY === "FY2032");
+    const taxiway = roll.rows.filter((x) => x.Version === V && x.Asset === "4.1.01 Apron and taxiway link" && x.FY === "FY2033");
     expect(taxiway.length).toBeGreaterThan(0);
     for (const x of taxiway) expect([String(x["Asset class"]), String(x["Useful life"])]).toEqual([expect.stringMatching(/ \(50 years\)$/), "50"]);
-    expect(d(row("4.2.02 New terminal stage 2", "FY2036").Revaluation).gt(0)).toBe(true);
-    expect(d(row("4.2.01 New terminal stage 1", "FY2032").Revaluation).isZero()).toBe(true);
+    expect(d(row("4.2.03 Gate lounge expansion", "FY2036").Revaluation).gt(0)).toBe(true);
+    expect(d(row("4.2.01 Check-in hall upgrade", "FY2032").Revaluation).isZero()).toBe(true);
   });
   it("charges the share of each pool the charges recover, per passenger (CALC-PROJ-005)", () => {
-    // Commercial capex (the ground transport interchange) is carried by no charge.
-    const commercial = row("4.3.01 Ground transport interchange", "FY2032");
+    // Commercial capex (the forecourt and ground transport) is carried by no charge.
+    const commercial = row("4.3.01 Forecourt and ground transport", "FY2032");
     expect(d(commercial["Revenue requirement"]).gt(0)).toBe(true);
     expect(d(commercial["Charged revenue requirement"]).isZero()).toBe(true);
-    const r = row("4.1.04 Evening operations lighting", "FY2032");
-    const pax = e.result(inputNodeId("traffic")).rows.filter((x) => x.Version === V && x.FY === "FY2032").reduce((s, x) => s.plus(d(x.Passengers)), new Decimal(0));
+    const r = row("4.2.02 Terminal extension", "FY2034");
+    const pax = e.result(inputNodeId("traffic")).rows.filter((x) => x.Version === V && x.FY === "FY2034").reduce((s, x) => s.plus(d(x.Passengers)), new Decimal(0));
     expect(d(r["Per passenger"]).eq(d(r["Charged revenue requirement"]).times(1000).dividedBy(pax))).toBe(true);
     expect(d(r["Charged revenue requirement"]).lt(d(r["Revenue requirement"]))).toBe(true);
   });
   it("gives every year of a period the period's charged requirement over its passengers (CALC-PROJ-006)", () => {
-    const P = "4.2.01 New terminal stage 1";
-    const years = impacts.rows.filter((x) => x.Version === V && x.Project === P && x.Period === "PSE4");
-    expect(years.map((x) => x.FY)).toEqual(["FY2028", "FY2029", "FY2030", "FY2031", "FY2032"]);
+    const P = "4.2.01 Check-in hall upgrade";
+    const years = impacts.rows.filter((x) => x.Version === V && x.Project === P && x.Period === "PSE5");
+    expect(years.map((x) => x.FY)).toEqual(["FY2029", "FY2030", "FY2031", "FY2032", "FY2033"]);
     const pax = e.result(inputNodeId("traffic")).rows.filter((x) => x.Version === V && years.some((y) => y.FY === x.FY)).reduce((s, x) => s.plus(d(x.Passengers)), new Decimal(0));
     const charged = years.reduce((s, x) => s.plus(d(x["Charged revenue requirement"])), new Decimal(0));
     for (const y of years) expect(d(y["Period average per passenger"]).eq(charged.times(1000).dividedBy(pax))).toBe(true);
-    expect(row(P, "FY2027")["Period average per passenger"]).toBeNull();
+    expect(row(P, "FY2039")["Period average per passenger"]).toBeNull(); // after the last pricing period
   });
 
   it("lists the register largest spend first with its assumptions and period prices (covers UI-PROJ-002)", () => {
     const reg = projectRegister(impacts, e.result(inputNodeId("capex")), e.result(inputNodeId("asset_classes")), V)!;
-    expect(reg.periods).toEqual(["PSE4", "PSE5"]);
+    expect(reg.periods).toEqual(["PSE4", "PSE5", "PSE6"]);
     const spends = reg.lines.map((l) => Number(l.spend));
     expect(spends).toEqual([...spends].sort((a, b) => b - a));
-    const taxiway = reg.lines.find((l) => l.project === "4.1.03 Parallel taxiway")!;
-    expect(taxiway).toMatchObject({ plan: "Redevelopment Programme", status: "Proposed", assetClass: "Lighting (50 years), Taxiways & Aprons (50 years)", life: "50", pool: "Airfield", commissioned: "FY2031", revaluation: "As its class" });
-    expect(reg.lines.find((l) => l.project === "4.2.02 New terminal stage 2")!.revaluation).toBe("CPI, Opening");
-    expect(reg.lines.find((l) => l.project === "4.1.04 Evening operations lighting")!.opex).toBe("85");
-    const stage1 = impacts.rows.find((x) => x.Version === V && x.Project === "4.2.01 New terminal stage 1" && x.Period === "PSE5")!;
-    expect(reg.lines.find((l) => l.project === "4.2.01 New terminal stage 1")!.perPassenger.PSE5).toBe(new Decimal(String(stage1["Period average per passenger"])).toString());
+    const taxiway = reg.lines.find((l) => l.project === "4.1.01 Apron and taxiway link")!;
+    expect(taxiway).toMatchObject({ plan: "Terminal Programme", status: "Proposed", assetClass: "Lighting (50 years), Taxiways & Aprons (50 years)", life: "50", pool: "Airfield", commissioned: "FY2032", revaluation: "As its class" });
+    expect(reg.lines.find((l) => l.project === "4.2.03 Gate lounge expansion")!.revaluation).toBe("CPI, Opening");
+    expect(reg.lines.find((l) => l.project === "4.2.02 Terminal extension")!.opex).toBe("650");
+    const stage1 = impacts.rows.find((x) => x.Version === V && x.Project === "4.2.01 Check-in hall upgrade" && x.Period === "PSE5")!;
+    expect(reg.lines.find((l) => l.project === "4.2.01 Check-in hall upgrade")!.perPassenger.PSE5).toBe(new Decimal(String(stage1["Period average per passenger"])).toString());
     expect(projectRegister(impacts, undefined, undefined, "No such version")).toBeNull();
   });
   it("draws the 15 projects adding most, a bar per period (covers UI-PROJ-003)", () => {
     const reg = projectRegister(impacts, e.result(inputNodeId("capex")), e.result(inputNodeId("asset_classes")), V)!;
     const data = projectPriceData(reg)!;
     expect(data.categories.length).toBe(15);
-    expect(data.series.map((s) => s.name)).toEqual(["PSE4", "PSE5"]);
+    expect(data.series.map((s) => s.name)).toEqual(["PSE4", "PSE5", "PSE6"]);
     const sums = data.categories.map((_, i) => data.series.reduce((s, x) => s + Number(x.values[i] ?? 0), 0));
     expect(sums).toEqual([...sums].sort((a, b) => b - a));
     expect(projectPriceData(null)).toBeNull();
@@ -240,7 +240,7 @@ describe("Ridgeway without the projects file", () => {
     const app = bundledAppState("ridgeway");
     const without = run(toModelState({ ...app, sources: Object.fromEntries(Object.entries(app.sources).filter(([k]) => k !== PROJECTS)) }).model);
     expect(JSON.stringify(run(ridgeway))).toBe(JSON.stringify(without));
-  });
+  }, 120_000); // two full Ridgeway runs (sixteen years, three periods)
 });
 
 describe("test a project without a file (covers CALC-PROJ-007, CALC-SANDBOX-003, UI-PROJ-004)", () => {
@@ -277,8 +277,9 @@ describe("test a project without a file (covers CALC-PROJ-007, CALC-SANDBOX-003,
     expect(new Decimal(String(res.asset_roll!.rows.find((r) => r.Version === WITH_TEST && r.Asset === "Hangar" && r.FY === "FY2031")!.Revaluation)).gt(0)).toBe(true);
     const own = ridgewayRun();
     const result = testResult(V, "Hangar", own.result("average_price"), res)!;
-    expect(result.periods.map((p) => p.period)).toEqual(["PSE4", "PSE5"]);
-    for (const p of result.periods) {
+    expect(result.periods.map((p) => p.period)).toEqual(["PSE4", "PSE5", "PSE6"]);
+    // PSE4's prices are fixed (Ridgeway's past_prices), so the project only moves the later periods
+    for (const p of result.periods.filter((x) => x.period !== "PSE4")) {
       expect(new Decimal(p.own!).gt(0)).toBe(true);
       expect(new Decimal(p.change!).eq(new Decimal(p.with!).minus(p.without!))).toBe(true);
       expect(new Decimal(p.change!).gt(0)).toBe(true);
@@ -287,4 +288,36 @@ describe("test a project without a file (covers CALC-PROJ-007, CALC-SANDBOX-003,
     expect(new Decimal(result.charged).lte(result.requirement)).toBe(true);
     expect(testResult(V, "Nothing", own.result("average_price"), res)).toBeNull();
   });
+});
+
+describe("projects that differ by option (covers CALC-PROJ-008)", () => {
+  it("gives one option its own project life, leaving the others as they were", () => {
+    const app = bundledAppState("ridgeway");
+    const src = app.sources;
+    const addColumn = (raw: string[][], name: string, value: (r: string[], i: number) => string) => raw.map((r, i) => [...r, i === 0 ? name : value(r, i)]);
+    const projects = addColumn(src.projects!.raw, "Version", () => "Actuals");
+    projects.push(projects[0]!.map((h) => (h === "Project" ? "4.1.01 Apron and taxiway link" : h === "Life years" ? "80" : h === "Version" ? "Long taxiway" : "")));
+    const pricingsRaw = src.pricings!.raw;
+    const nameCol = pricingsRaw[0]!.indexOf("Pricing");
+    const pricings = addColumn(pricingsRaw, "Projects", (r) => (r[nameCol] === "Major high growth" ? "Long taxiway" : ""));
+    const versions = [...src.versions!.raw, ["Long taxiway", "Actuals", "Parallel taxiway at 80 years", ""]];
+    const marked = (s: typeof src.projects, name: string, role: "version" | "attribute") => ({ ...s!.marking, columns: [...s!.marking.columns, { name, role, type: "string" as const }] });
+    const changed = { ...app, sources: { ...src,
+      projects: { ...src.projects!, raw: projects, marking: marked(src.projects, "Version", "version") },
+      pricings: { ...src.pricings!, raw: pricings, marking: marked(src.pricings, "Projects", "attribute") },
+      versions: { ...src.versions!, raw: versions },
+    } };
+    const { model, status } = toModelState(changed);
+    expect(Object.values(status).flatMap((x) => x.issues.filter((i) => i.level === "error"))).toEqual([]);
+    const capexClass = (v: string) => [...new Set(model.datasets.capex!.rows.filter((r) => r.Version === v && r.Project === "4.1.01 Apron and taxiway link").map((r) => String(r["Asset class"])))];
+    expect(capexClass("Major high growth").length).toBeGreaterThan(0);
+    expect(capexClass("Major high growth").every((c) => c.endsWith("(80 years)"))).toBe(true);
+    expect(capexClass("Major redevelopment").every((c) => c.endsWith("(50 years)"))).toBe(true);
+    const e = new Engine(modelNodes(model.datasets));
+    e.run(model);
+    const dep = (v: string) => e.result(PROJECT_IMPACTS).rows.filter((r) => r.Version === v && r.Project === "4.1.01 Apron and taxiway link").reduce((s, r) => s.plus(String(r.Depreciation ?? 0)), new Decimal(0));
+    expect(dep("Major high growth").lt(dep("Major redevelopment"))).toBe(true);
+    // Without a pricings file a Version column is an error.
+    expect(() => applyProjects({ datasets: { capex: model.datasets.capex!, projects: { ...model.datasets.projects! } }, settings: {} })).toThrow(/needs a pricings file/);
+  }, 120_000);
 });

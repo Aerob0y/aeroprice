@@ -5,13 +5,13 @@ import { Decimal } from "../src/calc/decimal.js";
 import { buildingBlocksNode } from "../src/calc/nodes/buildingBlocks.js";
 import { inputNode } from "../src/calc/nodes/inputs.js";
 import { parameterLookup } from "../src/calc/parameters.js";
-import { annualise, COMCOM_AIRPORTS, interpolatedYield, isoBefore, riskFreeRate, waccBuildUp, type WaccInputs } from "../src/calc/wacc.js";
+import { annualise, COMCOM_AIRPORTS, impliedRiskFree, interpolatedYield, isoBefore, riskFreeRate, waccBuildUp, waccChange, type WaccInputs } from "../src/calc/wacc.js";
 import type { Table } from "../src/contracts/table.js";
 import { parseCsv } from "../src/inputs/csv.js";
 import { readRbnzB2 } from "../src/inputs/rbnz.js";
 import { bundledAppState } from "../src/app/southlake.js";
 import { topic } from "../src/app/story.js";
-import { fyStart, RECORD, waccEdits } from "../src/app/wacc.js";
+import { fyStart, RECORD, waccEdits, waccFromEdits } from "../src/app/wacc.js";
 import { pricingPeriods, startingInputs } from "../src/app/components/WaccCalculator.js";
 import { applyEdit, toModelState } from "../src/state/app.js";
 
@@ -210,5 +210,46 @@ describe("the WACC calculator step", () => {
     expect(rows2.filter((r) => r[0] === "Base" && r[1] === "2027-07-01" && r[2] === "WACC").map((r) => r[3])).toEqual([result.vanillaAt.toString()]);
     expect(rows2.filter((r) => r[0] === "Base" && r[1] === "2027-07-01" && r[2] === "Notional interest").map((r) => r[3])).toEqual(["1"]);
     expect(() => waccEdits(app, "Base", [], inputs, result, "post-tax", 6)).toThrow(/pricing period/);
+  });
+
+  it("sets a pricing's WACC from a chosen year to the last, leaving earlier years and own-WACC children (covers UI-OPT-004)", () => {
+    const app = bundledAppState("southlake");
+    const lookup = (state: typeof app) => {
+      const { model } = toModelState(state);
+      return parameterLookup(inputNode("parameters", true).run({ datasets: model.datasets, nodes: {}, settings: model.settings } as never) as Table);
+    };
+    const once = waccFromEdits(app, "Base", "0.0829", 2029, 2032, 6).reduce((s, e) => applyEdit(s, e, "2026-12-17T00:00:00Z"), app);
+    const was = lookup(app), now = lookup(once);
+    expect(now.need("Base", "FY2029", "WACC").toString()).toBe("0.0829");
+    expect(now.need("Base", "FY2032", "WACC").toString()).toBe("0.0829");
+    expect(now.need("Base", "FY2028", "WACC").toString()).toBe(was.need("Base", "FY2028", "WACC").toString());
+    expect(now.need("Board", "FY2030", "WACC").toString()).toBe(was.need("Board", "FY2030", "WACC").toString());
+    expect(() => waccFromEdits(app, "Base", "eight", 2029, 2032, 6)).toThrow(/not a rate/);
+    expect(() => waccFromEdits(app, "Base", "0.08", 2033, 2032, 6)).toThrow(/last year/);
+  });
+});
+
+describe("WACC what-ifs", () => {
+  const base: WaccInputs = { ...COMCOM_AIRPORTS, riskFree: "0.0423" };
+  it("finds the risk-free rate a WACC implies, both bases, which builds back up to that WACC (covers CALC-WACC-006)", () => {
+    for (const basis of ["post-tax", "vanilla"] as const) {
+      const r = waccBuildUp(base);
+      const w = basis === "post-tax" ? r.postTaxAt : r.vanillaAt;
+      const { riskFree: _rf, ...rest } = base;
+      const rf = impliedRiskFree(rest, w.toString(), basis);
+      expect(rf.minus("0.0423").abs().lt("0.0001")).toBe(true);
+      const again = waccBuildUp({ ...base, riskFree: rf.toString() });
+      expect((basis === "post-tax" ? again.postTaxAt : again.vanillaAt).toString()).toBe(w.toString());
+    }
+    expect(() => impliedRiskFree({ ...COMCOM_AIRPORTS, leverage: "1" }, "0.07", "post-tax")).toThrow(/Leverage/);
+  });
+
+  it("moves the WACC by what one build-up input changes, leverage moving the equity beta too (covers CALC-NAMED-002)", () => {
+    const d = waccChange(base, "assetBeta", "0.60", "post-tax");
+    const by = waccBuildUp({ ...base, assetBeta: "0.60" }).postTaxAt.minus(waccBuildUp(base).postTaxAt);
+    expect(d.toString()).toBe(by.toString());
+    expect(d.isNegative()).toBe(true);
+    expect(waccChange(base, "assetBeta", base.assetBeta, "post-tax").isZero()).toBe(true);
+    expect(waccChange(base, "leverage", "0.30", "vanilla").toString()).toBe(waccBuildUp({ ...base, leverage: "0.30" }).vanillaAt.minus(waccBuildUp(base).vanillaAt).toString());
   });
 });

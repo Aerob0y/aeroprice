@@ -4,7 +4,7 @@ import { priceBuildUpSpec } from "../src/app/components/Explorer.js";
 import { Decimal } from "../src/calc/decimal.js";
 import { BUILDING_BLOCKS } from "../src/calc/nodes/buildingBlocks.js";
 import { NOT_SPLIT, PRICE_BLOCKS, PRICE_BUILD_UP, priceBuildUpNode } from "../src/calc/nodes/priceBuildUp.js";
-import { PRICES } from "../src/calc/nodes/prices.js";
+import { MODEL_PRICES } from "../src/calc/nodes/prices.js";
 import { modelNodes } from "../src/calc/registry.js";
 import type { Table } from "../src/contracts/table.js";
 import { Engine } from "../src/engine/engine.js";
@@ -18,7 +18,7 @@ describe("price build-up on Southlake", () => {
   const engine = new Engine(modelNodes(state.datasets));
   const report = engine.run(state);
   const table = engine.result(PRICE_BUILD_UP);
-  const prices = engine.result(PRICES);
+  const prices = engine.result(MODEL_PRICES);
   const blocks = engine.result(BUILDING_BLOCKS);
 
   it("splits each price by its end point's blocks and the parts add to the price exactly (covers CALC-BUP-001)", () => {
@@ -59,7 +59,7 @@ describe("price build-up on Southlake", () => {
   it("gives the whole price as Not split when the end point has no requirement that year (covers CALC-BUP-002)", () => {
     const priced = prices.rows.find((r) => !d(r.Price).isZero())!;
     const p: Table = { ...prices, rows: [{ ...priced, FY: "FY2099" }] };
-    const out = priceBuildUpNode.run({ datasets: {}, settings: {}, nodes: { [PRICES]: p, [BUILDING_BLOCKS]: blocks } }).rows;
+    const out = priceBuildUpNode.run({ datasets: {}, settings: {}, nodes: { [MODEL_PRICES]: p, [BUILDING_BLOCKS]: blocks } }).rows;
     expect(out.map((r) => r.Block)).toEqual([...PRICE_BLOCKS, NOT_SPLIT]);
     expect(out.at(-1)!["Part of price"]).toBe(d(priced.Price).toString());
     for (const r of out.slice(0, -1)) {

@@ -12,6 +12,7 @@ import { readXlsx } from "../../inputs/xlsx.js";
 import type { AppState, DatasetStatus, Edit } from "../../state/app.js";
 import type { Table } from "../../contracts/table.js";
 import { ControlTotals } from "./ControlTotals.js";
+import { appendEdits, appendTargets } from "../appendRows.js";
 import { browserStore, canReload, pickWithHandles, recentLabel, recentRecord, reloadFiles, type RecentFiles } from "../recentFile.js";
 
 const DATA_ACCEPT = { "text/csv": [".csv"], "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"] };
@@ -21,7 +22,7 @@ const MAX_GRID_ROWS = 200;
 /** The Data list's entry for the control totals page (UI-CTRL-001); never a dataset name. */
 export const CONTROL_TOTALS = "#control-totals";
 
-export function DataTab(props: { state: AppState; status: Record<string, DatasetStatus>; apply: (e: Edit) => void; selected: string | null; onSelect: (d: string | null) => void; results?: Readonly<Record<string, Table>> }) {
+export function DataTab(props: { state: AppState; status: Record<string, DatasetStatus>; apply: (e: Edit) => void; applyAll?: (edits: readonly Edit[]) => string | null; selected: string | null; onSelect: (d: string | null) => void; results?: Readonly<Record<string, Table>> }) {
   const { state, status, apply, selected, onSelect } = props;
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [recent, setRecent] = useState<RecentFiles | undefined>();
@@ -113,6 +114,12 @@ export function DataTab(props: { state: AppState; status: Record<string, Dataset
               <span className="hint">from {src.fileName}</span>
               <button className="danger" onClick={() => { apply({ kind: "removeSource", dataset: selected }); onSelect(null); }}>Remove dataset</button>
             </header>
+            {props.applyAll && appendTargets(state.sources, selected).map((t) => (
+              <div key={t} className="issue warning append-offer">
+                Every column of this file is a column of <strong>{t}</strong>. The model reads only {t}, so these rows do nothing on their own.{" "}
+                <button onClick={() => { const err = props.applyAll!(appendEdits(state.sources, selected, t)); if (err) setUploadError(err); else onSelect(t); }}>Add these rows to {t}</button>
+              </div>
+            ))}
             <Issues issues={status[selected]?.issues ?? []} />
             <MarkingEditor raw={src.raw} marking={src.marking} onChange={(m) => apply({ kind: "setMarking", dataset: selected, marking: m })} />
             <DerivedFacts marking={src.marking} onChange={(m) => apply({ kind: "setMarking", dataset: selected, marking: m })} />

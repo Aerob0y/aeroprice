@@ -117,8 +117,11 @@ describe("the sheet's numbers", () => {
             expect(near(s.totals[r.id]!, s.values[r.id]!.reduce<Decimal>((t, x) => t.plus(x ?? 0), new Decimal(0)))).toBe(true);
           }
         }
-        // The check is the confirmation's revenue recovery residual, and the prices pass it.
+        // The check is the confirmation's revenue recovery residual, and the prices pass it, unless the period's prices
+        // are all fixed at what was charged (CALC-PAST-001: Ridgeway's PSE4), when they need not recover the requirement.
         expect(s.totals.check).not.toBeNull();
+        const fixed = prices.rows.filter((r) => r.Version === s.version && r.Period === period && (!charge || r.Charge === charge));
+        if (fixed.length && fixed.every((r) => r.Locked === "Yes")) continue;
         expect(s.totals.check!.abs().lt("0.001"), `${id} ${charge} ${period}`).toBe(true);
       }
     }

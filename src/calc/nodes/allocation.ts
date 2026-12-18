@@ -202,6 +202,75 @@ const ZERO = new Decimal(0);
 export const ASSET_TOTAL_FIELDS = ["Opening", "Closing", "Additions", "Revaluation", "Depreciation", "Disposals", "Opening gross", "Tax depreciation"] as const;
 
 /**
+ * The asset roll-forward lines summed per Version, FY and End point, as `asset_totals` gives them (CALC-ALLOC-006),
+ * optionally only the lines `only` keeps (CALC-RRS-001 sums the existing assets this way). Isolate's rules apply.
+ */
+export function assetTotalRows(costs: Table, alloc: Table, isolate: unknown, only?: (r: Table["rows"][number]) => boolean): Table["rows"] {
+    // Isolate (CALC-ISO-002): a line whose depreciation (with its tax depreciation) or revaluation is not kept adds none.
+    const rules = blockRules(isolate as Parameters<typeof blockRules>[0]);
+    const dropped = (r: Table["rows"][number]) => {
+      const out = new Set<string>();
+      if (!keeps(rules.depreciation, r)) out.add("Depreciation").add("Tax depreciation");
+      if (!keeps(rules.revaluation, r)) out.add("Revaluation");
+      return out;
+    };
+    const ruled = !!(rules.depreciation || rules.revaluation);
+    const steps = alloc.columns.filter((c) => c.name.startsWith("Step "));
+    const { routesFor, shareOf } = routeFinder(alloc, steps);
+    // Lines added up per version, year and pool, in the order they come. Versions share most of their lines'
+    // values (existing assets, CALC-AST-021), so each value text is read as a Decimal once.
+    const read = new Map<string, Decimal>();
+    const decimal = (v: unknown) => {
+      const text = String(v);
+      let d = read.get(text);
+      if (d === undefined) read.set(text, (d = new Decimal(text)));
+      return d;
+    };
+    const pools = new Map<string, { line: Table["rows"][number]; values: (Decimal | null)[] }>();
+    const fields = ASSET_TOTAL_FIELDS.length;
+    for (const r of costs.rows) {
+      if (only && !only(r)) continue;
+      const key = `${String(r.Version ?? null)}\u0000${String(r.FY ?? null)}\u0000${r.Pool === null || r.Pool === undefined ? "\u0001" : String(r.Pool)}`;
+      let rec = pools.get(key);
+      if (!rec) pools.set(key, (rec = { line: r, values: ASSET_TOTAL_FIELDS.map(() => null) }));
+      const values = rec.values;
+      const skip = ruled ? dropped(r) : null;
+      for (let i = 0; i < fields; i++) {
+        const f = ASSET_TOTAL_FIELDS[i]!;
+        if (skip?.has(f)) continue;
+        // A line without a tax depreciation is depreciated for tax as for book.
+        const v = f === "Tax depreciation" ? (r[f] ?? r.Depreciation) : r[f];
+        if (v === null || v === undefined) continue;
+        const d = decimal(v);
+        const sum = values[i];
+        // Adding zero leaves a sum as it is, so it is skipped (most additions and disposals are zero).
+        values[i] = sum === null || sum === undefined ? ZERO.plus(d) : d.isZero() ? sum : sum.plus(d);
+      }
+    }
+    const sums = new Map<string, { version: unknown; fy: unknown; end: unknown; values: (Decimal | null)[] }>();
+    for (const { line, values } of pools.values()) {
+      for (const route of routesFor(line)) {
+        const end = route["End point"] ?? null;
+        const key = JSON.stringify([String(line.Version), String(line.FY), String(end)]);
+        let rec = sums.get(key);
+        if (!rec) sums.set(key, (rec = { version: line.Version ?? null, fy: line.FY ?? null, end, values: ASSET_TOTAL_FIELDS.map(() => null) }));
+        const share = shareOf(route);
+        const out = rec.values;
+        values.forEach((v, i) => {
+          if (v !== null) out[i] = (out[i] ?? ZERO).plus(v.times(share));
+        });
+      }
+    }
+    const rows: Table["rows"] = [];
+    for (const { version, fy, end, values } of sums.values()) {
+      const row: Table["rows"][number] = { Version: version as string | null, FY: fy as string | null, "End point": end as string | null };
+      ASSET_TOTAL_FIELDS.forEach((f, i) => (row[f] = values[i]?.toString() ?? null));
+      rows.push(row);
+    }
+  return rows;
+}
+
+/**
  * Node "asset_totals" (CALC-ALLOC-006): the asset roll-forward per Version, FY and End point. The lines are first
  * added up per Version, FY and Pool, and each pool's sums are then spread along its routes, so a large register
  * costs one multiplication per pool and route rather than one per line and route. The building blocks and the
@@ -213,68 +282,7 @@ export function assetTotalsNode(source: string): CalcNode {
     version: 2,
     reads: { datasets: [], settings: [], optionalSettings: [ISOLATE_SETTING], nodes: [source, ALLOCATION] },
     run({ settings, nodes }) {
-      // Isolate (CALC-ISO-002): a line whose depreciation (with its tax depreciation) or revaluation is not kept adds none.
-      const rules = blockRules(settings[ISOLATE_SETTING]);
-      const dropped = (r: Table["rows"][number]) => {
-        const out = new Set<string>();
-        if (!keeps(rules.depreciation, r)) out.add("Depreciation").add("Tax depreciation");
-        if (!keeps(rules.revaluation, r)) out.add("Revaluation");
-        return out;
-      };
-      const ruled = !!(rules.depreciation || rules.revaluation);
-      const costs = nodes[source]!;
-      const alloc = nodes[ALLOCATION]!;
-      const steps = alloc.columns.filter((c) => c.name.startsWith("Step "));
-      const { routesFor, shareOf } = routeFinder(alloc, steps);
-      // Lines added up per version, year and pool, in the order they come. Versions share most of their lines'
-      // values (existing assets, CALC-AST-021), so each value text is read as a Decimal once.
-      const read = new Map<string, Decimal>();
-      const decimal = (v: unknown) => {
-        const text = String(v);
-        let d = read.get(text);
-        if (d === undefined) read.set(text, (d = new Decimal(text)));
-        return d;
-      };
-      const pools = new Map<string, { line: Table["rows"][number]; values: (Decimal | null)[] }>();
-      const fields = ASSET_TOTAL_FIELDS.length;
-      for (const r of costs.rows) {
-        const key = `${String(r.Version ?? null)}\u0000${String(r.FY ?? null)}\u0000${r.Pool === null || r.Pool === undefined ? "\u0001" : String(r.Pool)}`;
-        let rec = pools.get(key);
-        if (!rec) pools.set(key, (rec = { line: r, values: ASSET_TOTAL_FIELDS.map(() => null) }));
-        const values = rec.values;
-        const skip = ruled ? dropped(r) : null;
-        for (let i = 0; i < fields; i++) {
-          const f = ASSET_TOTAL_FIELDS[i]!;
-          if (skip?.has(f)) continue;
-          // A line without a tax depreciation is depreciated for tax as for book.
-          const v = f === "Tax depreciation" ? (r[f] ?? r.Depreciation) : r[f];
-          if (v === null || v === undefined) continue;
-          const d = decimal(v);
-          const sum = values[i];
-          // Adding zero leaves a sum as it is, so it is skipped (most additions and disposals are zero).
-          values[i] = sum === null || sum === undefined ? ZERO.plus(d) : d.isZero() ? sum : sum.plus(d);
-        }
-      }
-      const sums = new Map<string, { version: unknown; fy: unknown; end: unknown; values: (Decimal | null)[] }>();
-      for (const { line, values } of pools.values()) {
-        for (const route of routesFor(line)) {
-          const end = route["End point"] ?? null;
-          const key = JSON.stringify([String(line.Version), String(line.FY), String(end)]);
-          let rec = sums.get(key);
-          if (!rec) sums.set(key, (rec = { version: line.Version ?? null, fy: line.FY ?? null, end, values: ASSET_TOTAL_FIELDS.map(() => null) }));
-          const share = shareOf(route);
-          const out = rec.values;
-          values.forEach((v, i) => {
-            if (v !== null) out[i] = (out[i] ?? ZERO).plus(v.times(share));
-          });
-        }
-      }
-      const rows: Table["rows"] = [];
-      for (const { version, fy, end, values } of sums.values()) {
-        const row: Table["rows"][number] = { Version: version as string | null, FY: fy as string | null, "End point": end as string | null };
-        ASSET_TOTAL_FIELDS.forEach((f, i) => (row[f] = values[i]?.toString() ?? null));
-        rows.push(row);
-      }
+      const rows = assetTotalRows(nodes[source]!, nodes[ALLOCATION]!, settings[ISOLATE_SETTING]);
       const money = (name: string) => ({ name, role: "fact" as const, type: "decimal" as const, unit: "$000" });
       return {
         name: ASSET_TOTALS,

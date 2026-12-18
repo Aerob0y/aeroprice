@@ -75,9 +75,9 @@ describe("revenue billed and cash figures views", () => {
 });
 
 describe("Revenue story", () => {
-  it("ends with Revenue billed and Cash figures, and explores cash_figures (covers UI-STORY-006)", () => {
+  it("has Revenue billed and Cash figures just before Opex, existing, new, and explores cash_figures (covers UI-STORY-006)", () => {
     const t = topic("revenue");
-    expect(t.steps.slice(-2).map((s) => [s.short, s.chart])).toEqual([
+    expect(t.steps.slice(-3, -1).map((s) => [s.short, s.chart])).toEqual([
       ["Revenue billed", { kind: "view", name: "revenueBilled" }],
       ["Cash figures", { kind: "view", name: "cashFigures" }],
     ]);

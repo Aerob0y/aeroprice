@@ -20,14 +20,14 @@ import type { CalcNode } from "../../contracts/node.js";
 import type { Column, Table } from "../../contracts/table.js";
 import { Decimal } from "../decimal.js";
 import { parameterLookup } from "../parameters.js";
-import { PROJECT_OPEX_GROUP, PROJECTS, readProjects, revaluationLabel } from "../projects.js";
+import { assumptionsFor, PROJECT_OPEX_GROUP, PROJECTS, readProjects, revaluationLabel } from "../projects.js";
 import { fyLabel } from "../time.js";
 import { ALLOCATION } from "./allocation.js";
 import { ASSET_ROLL } from "./assetRoll.js";
 import { inputNodeId } from "./inputs.js";
 import { OPEX_FORECAST } from "./opexForecast.js";
 import { PERIODS } from "./periods.js";
-import { PRICES } from "./prices.js";
+import { MODEL_PRICES } from "./prices.js";
 
 export const PROJECT_IMPACTS = "project_impacts";
 const ZERO = new Decimal(0);
@@ -41,16 +41,17 @@ const fyNum = (fy: unknown) => Number(String(fy).slice(2));
 export function projectImpactsNode(withProjects: boolean, withOpex: boolean): CalcNode {
   return {
     id: PROJECT_IMPACTS,
-    version: 1,
+    version: 3,
     reads: {
       datasets: withProjects ? [PROJECTS] : [],
       settings: [],
-      nodes: [ASSET_ROLL, ALLOCATION, PRICES, PERIODS, "timegrid", inputNodeId("capex"), inputNodeId("traffic"), inputNodeId("parameters"), ...(withOpex ? [OPEX_FORECAST] : [])],
+      nodes: [ASSET_ROLL, ALLOCATION, MODEL_PRICES, PERIODS, "timegrid", inputNodeId("capex"), inputNodeId("traffic"), inputNodeId("parameters"), ...(withOpex ? [OPEX_FORECAST] : [])],
     },
     run({ datasets, nodes }) {
       const params = parameterLookup(nodes[inputNodeId("parameters")]!);
       const capex = nodes[inputNodeId("capex")]!;
-      const assumptions = new Map((withProjects ? readProjects(datasets[PROJECTS], capex, false) ?? [] : []).map((p) => [p.project, p]));
+      const listed = withProjects ? readProjects(datasets[PROJECTS], capex, false) ?? [] : [];
+      const assumptionOf = (version: string, project: string) => assumptionsFor(listed, version, project);
       const fys = nodes.timegrid!.rows.map((r) => fyNum(r.fy)).sort((a, b) => a - b);
       const inModel = new Set(fys);
       const versions = new Set(params.versions);
@@ -101,7 +102,7 @@ export function projectImpactsNode(withProjects: boolean, withOpex: boolean): Ca
           for (const r of opex.rows) {
             if (dims.length > 1 && text(r[dims[0]!]) !== PROJECT_OPEX_GROUP) continue;
             const project = text(r[dims[dims.length - 1]!]);
-            if (!assumptions.get(project)?.opexAYear) continue;
+            if (!assumptionOf(text(r.Version), project)?.opexAYear) continue;
             add(text(r.Version), project, fyNum(r.FY), text(r.Pool) || null, "Opex", r[amount]);
           }
         }
@@ -109,7 +110,7 @@ export function projectImpactsNode(withProjects: boolean, withOpex: boolean): Ca
 
       // The share of a pool's cost that reaches a priced end point, by version and year (CALC-PROJ-005).
       const priced = new Map<string, Set<string>>();
-      for (const r of nodes[PRICES]!.rows) {
+      for (const r of nodes[MODEL_PRICES]!.rows) {
         if (text(r.Recovers) === "") continue;
         const set = priced.get(text(r.Version)) ?? new Set<string>();
         priced.set(text(r.Version), set.add(text(r.Recovers)));
@@ -137,17 +138,24 @@ export function projectImpactsNode(withProjects: boolean, withOpex: boolean): Ca
         const k = JSON.stringify([text(r.Version), fyNum(r.FY)]);
         passengers.set(k, (passengers.get(k) ?? ZERO).plus(dec(r.Passengers)));
       }
-      const periodOf = new Map(nodes[PERIODS]!.rows.filter((r) => text(r.Period) !== "").map((r) => [fyNum(r.FY), text(r.Period)]));
+      // Each version's own pricing periods (CALC-PER-006): version -> year -> period.
+      const periodsByVersion = new Map<string, Map<number, string>>();
+      for (const r of nodes[PERIODS]!.rows) {
+        if (text(r.Period) === "") continue;
+        const v = text(r.Version);
+        periodsByVersion.set(v, (periodsByVersion.get(v) ?? new Map<number, string>()).set(fyNum(r.FY), text(r.Period)));
+      }
 
       // Each version and project with any part that is not zero, every model year.
       const projects = [...new Set([...parts.keys()].map((k) => JSON.stringify((JSON.parse(k) as [string, string, number]).slice(0, 2))))].sort();
       const rows: Table["rows"] = [];
       for (const vp of projects) {
         const [version, project] = JSON.parse(vp) as [string, string];
+        const periodOf = periodsByVersion.get(version) ?? new Map<number, string>();
         // A project with nothing in the version (e.g. a renewal another plan sets to zero) has no rows.
         if (fys.every((fy) => [...(parts.get(keyOf(version, project, fy))?.values() ?? [])].every((s) => PARTS.every((x) => s[x].isZero())))) continue;
         const m = meta.get(vp) ?? { plan: null, group: null };
-        const a = assumptions.get(project);
+        const a = assumptionOf(version, project);
         const yearRows: { fy: number; charged: Decimal; row: Table["rows"][number] }[] = [];
         for (const fy of fys) {
           const byPool = parts.get(keyOf(version, project, fy));

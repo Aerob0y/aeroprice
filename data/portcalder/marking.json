@@ -598,5 +598,106 @@
         "type": "string"
       }
     ]
+  },
+  "washups": {
+    "dataset": "washups",
+    "file": "washups.csv",
+    "columns": [
+      {
+        "name": "Wash-up",
+        "role": "dimension",
+        "type": "string"
+      },
+      {
+        "name": "Applies to",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Input",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Charges",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Capex groups",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Leave out",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Compare by",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Test",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Trigger",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Minimum move",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Smallest",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Washed up",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Share",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Direction",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "De minimis",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Cap",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Paid",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Rate",
+        "role": "attribute",
+        "type": "string"
+      },
+      {
+        "name": "Note",
+        "role": "ignore",
+        "type": "string"
+      }
+    ]
   }
 }

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { applyPricings, readPricings } from "../src/calc/pricings.js";
 import { comparisonBases } from "../src/calc/nodes/comparison.js";
 import { modelNodes } from "../src/calc/registry.js";
-import { mixState } from "../src/calc/versions.js";
+import { mixState, withVersionPeriods } from "../src/calc/versions.js";
 import type { ModelState } from "../src/contracts/state.js";
 import type { Table } from "../src/contracts/table.js";
 import { Engine } from "../src/engine/engine.js";
@@ -99,6 +99,82 @@ describe("pricings", () => {
       Old: { pricing: { priceEscalation: "Flat" } },
     });
     expect(m.settings.trafficVersion).toBe("Current");
+  });
+
+  it("lets a pricing keep its own saved settings, after its parameters version's (covers CALC-PRICING-006)", () => {
+    const own = "PSE4: FY2028-FY2030; PSE5: FY2031-FY2032";
+    const s = { ...withPricings(), scenarios: { Base: { pricing: { priceEscalation: "Flat" as const } }, "Board on high pax": { pricing: { pricingPeriods: own } } } };
+    const m = applyPricings(s);
+    expect(m.scenarios!["Board on high pax"]).toEqual({ pricing: { priceEscalation: "Flat", pricingPeriods: own } });
+    expect(m.scenarios!.Current).toEqual({ pricing: { priceEscalation: "Flat" } });
+    // The main run prices the option over its own periods (CALC-PER-006).
+    const priced = withVersionPeriods(m);
+    const e = new Engine(modelNodes(priced.datasets));
+    e.run(priced);
+    const last = (v: string, period: string) => e.result("periods").rows.filter((r) => r.Version === v && r.Period === period).map((r) => String(r.FY)).at(-1);
+    expect(last("Board on high pax", "PSE4")).toBe("FY2030");
+    expect(last("Current", "PSE4")).not.toBe("FY2030");
+  }, 60_000);
+
+  it("gives a pricing its own price path from the Price path column (covers CALC-PRICING-007)", () => {
+    const cols = [...COLS, "Price path"];
+    const m = applyPricings(withPricings([[...ROWS[0]!, "Price_Real"], [...ROWS[1]!, ""], [...ROWS[2]!, null]], cols));
+    expect(m.datasets.price_paths!.rows.map((r) => [r.Version, r.Target])).toEqual([["Current", "price_real"]]);
+    const e = new Engine(modelNodes(m.datasets));
+    e.run(m);
+    const path = e.result("price_path").rows.filter((r) => r.Version === "Current");
+    expect(path.length).toBeGreaterThan(0);
+    expect(e.result("price_path").rows.some((r) => r.Version === "Board on high pax" && r.Target === "price_real")).toBe(false);
+    expect(() => applyPricings(withPricings([[...ROWS[0]!, "zigzag"], [...ROWS[1]!, ""], [...ROWS[2]!, ""]], cols))).toThrow(/price path "zigzag"/);
+  }, 60_000);
+
+  it("prices a pricing over the named periods plan in its Pricing periods column (covers CALC-PRICING-008)", () => {
+    const short = "PSE4: FY2028-FY2030; PSE5: FY2031-FY2032";
+    const own = "PSE4: FY2028-FY2029; PSE5: FY2030-FY2032";
+    const plans = (rows: (string | null)[][]): Table => ({
+      name: "period_plans",
+      columns: ["Plan", "Periods", "Description"].map((name) => ({ name, role: name === "Plan" ? "dimension" : "attribute", type: "string" })),
+      rows: rows.map((r) => ({ Plan: r[0] ?? null, Periods: r[1] ?? null, Description: r[2] ?? null })),
+    });
+    const cols = [...COLS, "Pricing periods"];
+    const make = (planRows: (string | null)[][], cells = ["", "Three-year", ""]): ModelState => {
+      const s = withPricings(ROWS.map((r, i) => [...r, cells[i] ?? ""]), cols);
+      // The plan wins over the pricing's own saved periods.
+      return { ...s, datasets: { ...s.datasets, period_plans: plans(planRows) }, scenarios: { "Board on high pax": { pricing: { pricingPeriods: own } } } };
+    };
+    const m = applyPricings(make([["Three-year", short, "Short first period"]]));
+    expect(m.scenarios!["Board on high pax"]!.pricing.pricingPeriods).toBe(short);
+    expect(m.scenarios?.Current?.pricing.pricingPeriods).toBeUndefined();
+    const priced = withVersionPeriods(m);
+    const e = new Engine(modelNodes(priced.datasets));
+    e.run(priced);
+    const last = (v: string) => e.result("periods").rows.filter((r) => r.Version === v && r.Period === "PSE4").map((r) => String(r.FY)).at(-1);
+    expect(last("Board on high pax")).toBe("FY2030");
+    expect(last("Current")).not.toBe("FY2030");
+    expect(() => applyPricings(make([["Three-year", short], ["Three-year", short]]))).toThrow(/"Three-year" is listed twice/);
+    expect(() => applyPricings(make([["Three-year", null]]))).toThrow(/"Three-year" has no Periods/);
+    expect(() => applyPricings(make([[null, short]]))).toThrow(/no Plan name/);
+    expect(() => applyPricings(make([["Five-year", short]]))).toThrow(/"Board on high pax" is priced over the periods plan "Three-year"/);
+  }, 60_000);
+
+  it("marks each pricing Primary or Secondary, blank by its status, changing no result (covers CALC-PRICING-009)", () => {
+    const cols = [...COLS, "Show"];
+    const p = readPricings(withPricings([[...ROWS[0]!, null], [...ROWS[1]!, "primary"], [...ROWS[2]!, "Secondary"]], cols))!;
+    expect(p.map((x) => x.show)).toEqual(["Primary", "Primary", "Secondary"]);
+    // Blank: base case and set pricings primary, options secondary.
+    expect(readPricings(withPricings())!.map((x) => x.show)).toEqual(["Primary", "Secondary", "Primary"]);
+    expect(() => readPricings(withPricings([[...ROWS[0]!, "Maybe"]], cols))).toThrow(/Show "Maybe"/);
+    // The versions list carries it; nothing else changes.
+    const marked = applyPricings(withPricings([[...ROWS[0]!, ""], [...ROWS[1]!, "Primary"], [...ROWS[2]!, ""]], cols));
+    const plain = applyPricings(withPricings());
+    expect(marked.datasets.versions!.rows.map((r) => [r.Version, r.Show])).toEqual([["Current", "Primary"], ["Board on high pax", "Primary"], ["Old", "Primary"]]);
+    for (const name of Object.keys(plain.datasets).filter((d) => d !== "versions" && d !== "pricings")) expect(marked.datasets[name]).toEqual(plain.datasets[name]);
+    expect(marked.settings).toEqual(plain.settings);
+    // A copy starts with Show blank, so a new option is secondary.
+    const app = bundledAppState("ridgeway");
+    const header = app.sources.pricings!.raw[0]!;
+    const major = app.sources.pricings!.raw.find((r) => r[0] === "Major redevelopment")!;
+    expect(major[header.indexOf("Show")]).toBe("Primary");
   });
 
   it("compares each pricing with the pricing named in Compare with (covers CALC-PRICING-005)", () => {

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Decimal } from "../src/calc/decimal.js";
 import { CONFIRMATION } from "../src/calc/nodes/confirmation.js";
 import { inputNodeId } from "../src/calc/nodes/inputs.js";
-import { PAST_PRICES, PRICES } from "../src/calc/nodes/prices.js";
+import { PAST_PRICES, MODEL_PRICES } from "../src/calc/nodes/prices.js";
 import { modelNodes } from "../src/calc/registry.js";
 import type { ModelState } from "../src/contracts/state.js";
 import type { Table } from "../src/contracts/table.js";
@@ -40,7 +40,7 @@ function run(state: ModelState) {
   return { engine, report };
 }
 
-const base = run(southlakeState()).engine.result(PRICES).rows;
+const base = run(southlakeState()).engine.result(MODEL_PRICES).rows;
 const charges = [...new Set(base.map((r) => String(r.Charge)))];
 const at = (rows: Table["rows"], v: string, fy: string, charge: string) => rows.find((r) => r.Version === v && r.FY === fy && r.Charge === charge)!;
 const pv = (rows: Table["rows"], col: string) => rows.reduce((s, r) => s.plus(d(r[col]).times(d(r["Discount factor"]))), ZERO);
@@ -54,7 +54,7 @@ describe("locked years on Southlake", () => {
     ]);
     const { engine, report } = run(lockedState(rows));
     expect(report.errors).toEqual({});
-    const prices = engine.result(PRICES).rows;
+    const prices = engine.result(MODEL_PRICES).rows;
     for (const c of charges) {
       const locked = prices.filter((r) => r.Version === "Locked" && r.Charge === c);
       const unlocked = prices.filter((r) => r.Version === "Base" && r.Charge === c);
@@ -75,7 +75,7 @@ describe("locked years on Southlake", () => {
       { Date: "2028-07-01", Charge: c, Price: "20", Revenue: null },
     ]));
     expect(report.errors).toEqual({});
-    const prices = engine.result(PRICES).rows;
+    const prices = engine.result(MODEL_PRICES).rows;
     const locked = prices.filter((r) => r.Version === "Locked" && r.Charge === c);
     // FY2028: the known revenue is the actual revenue given; the price shown is what it implies
     expect(locked[0]!.Revenue).toBe(higher.toString());
@@ -98,7 +98,7 @@ describe("locked years on Southlake", () => {
     const years = ["2027-07-01", "2028-07-01", "2029-07-01", "2030-07-01", "2031-07-01"];
     const { engine, report } = run(lockedState(years.map((y, i) => ({ Date: y, Charge: c, Price: String(100 + i), Revenue: i === 0 ? "5" : null }))));
     expect(report.errors).toEqual({});
-    const locked = engine.result(PRICES).rows.filter((r) => r.Version === "Locked" && r.Charge === c);
+    const locked = engine.result(MODEL_PRICES).rows.filter((r) => r.Version === "Locked" && r.Charge === c);
     expect(locked.map((r) => r.Price)).toEqual(["100", "101", "102", "103", "104"]);
     expect(locked[0]!.Revenue).toBe("5");
     expect(close(d(locked[1]!.Revenue), d("101").times(d(locked[1]!.Volume)).dividedBy(1000))).toBe(true);
@@ -107,7 +107,7 @@ describe("locked years on Southlake", () => {
 
 describe("the past_prices dataset", () => {
   it("is read by prices only when loaded; a blank row unlocks a parent's year; an unknown charge or an undated row is an error (covers CALC-PRC-014)", () => {
-    const reads = (state: ModelState) => modelNodes(state.datasets).find((n) => n.id === PRICES)!.reads.nodes;
+    const reads = (state: ModelState) => modelNodes(state.datasets).find((n) => n.id === MODEL_PRICES)!.reads.nodes;
     expect(reads(southlakeState())).not.toContain(inputNodeId(PAST_PRICES));
     expect(reads(lockedState([]))).toContain(inputNodeId(PAST_PRICES));
     // A row in Base is inherited by Locked; Locked's blank row for the same key unlocks it there.
@@ -116,11 +116,48 @@ describe("the past_prices dataset", () => {
       { Version: "Base", Date: "2027-07-01", Charge: c, Price: "1" },
       { Version: "Locked", Date: "2027-07-01", Charge: c, Price: null, Revenue: null },
     ]));
-    const prices = engine.result(PRICES).rows;
+    const prices = engine.result(MODEL_PRICES).rows;
     expect(at(prices, "Base", "FY2028", c).Price).toBe("1");
     expect(at(prices, "Locked", "FY2028", c).Locked).toBe("No");
     expect(at(prices, "High pax", "FY2028", c).Locked).toBe("Yes");
-    expect(run(lockedState([{ Date: "2027-07-01", Charge: "Interntional passenger", Price: "1" }])).report.errors[PRICES]).toMatch(/"Interntional passenger" \(Locked\) is not a charge/);
-    expect(run(lockedState([{ Date: null, Charge: c, Price: "1" }])).report.errors[PRICES]).toMatch(/no date; a locked year needs one/);
+    expect(run(lockedState([{ Date: "2027-07-01", Charge: "Interntional passenger", Price: "1" }])).report.errors[MODEL_PRICES]).toMatch(/"Interntional passenger" \(Locked\) is not a charge/);
+    expect(run(lockedState([{ Date: null, Charge: c, Price: "1" }])).report.errors[MODEL_PRICES]).toMatch(/no date; a locked year needs one/);
+  });
+});
+
+describe("prices actually charged", () => {
+  /** Southlake with a past_prices file that has no Version column. */
+  function chargedState(rows: { Date: string; Charge: string; Price: string }[]): ModelState {
+    const state = southlakeState();
+    state.datasets[PAST_PRICES] = {
+      name: PAST_PRICES,
+      columns: [
+        { name: "Date", role: "date", type: "date" },
+        { name: "Charge", role: "dimension", type: "string" },
+        { name: "Price", role: "fact", type: "decimal", unit: "$ per unit of basis" },
+      ],
+      rows,
+    };
+    return state;
+  }
+
+  it("locks the year in every version alike, at the price charged, and the rest of the period recovers the difference (covers CALC-PAST-001)", () => {
+    const c = "International passenger";
+    const { engine, report } = run(chargedState([{ Date: "2027-07-01", Charge: c, Price: "7.5" }]));
+    expect(report.errors).toEqual({});
+    const prices = engine.result(MODEL_PRICES).rows;
+    const versions = [...new Set(prices.map((r) => String(r.Version)))];
+    expect(versions.length).toBeGreaterThan(1);
+    for (const v of versions) {
+      const row = at(prices, v, "FY2028", c);
+      expect(row.Price, v).toBe("7.5");
+      expect(row.Locked, v).toBe("Yes");
+      expect(at(prices, v, "FY2029", c).Locked, v).toBe("No");
+      // the period still recovers its requirement in present value
+      const own = prices.filter((r) => r.Version === v && r.Charge === c && r.Period === at(prices, v, "FY2028", c).Period);
+      expect(close(pv(own, "Revenue"), pv(own, "Revenue requirement"), "1e-18"), v).toBe(true);
+    }
+    // an unknown charge is named without a version
+    expect(run(chargedState([{ Date: "2027-07-01", Charge: "Nope", Price: "1" }])).report.errors[MODEL_PRICES]).toMatch(/"Nope" is not a charge/);
   });
 });

@@ -1,119 +1,204 @@
 /**
- * Overview (UI-OVER-001 to 004): the first tab, one screen of headline figures for the chosen pricing. A card per
- * pricing period (length, average price per passenger and its step, WACC, passengers, revenue required, assets
- * commissioned), every charge's price by period, and points to note, each figure linking to the chart behind it.
+ * Overview (UI-OVER-001 to 005): the first tab, a quick read of pricing in three charts and no text boxes: passengers,
+ * infrastructure commissioned and the price path per passenger by category, for the primary pricings, with a button
+ * that adds the secondary scenarios. Each chart opens the page behind it.
  */
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { Table } from "../../contracts/table.js";
-import { OVERVIEW, storyTab } from "../story.js";
-import { overviewData, type OverviewPeriod } from "../overview.js";
+import { distinctValues } from "../../graphing/views.js";
+import { OVERVIEW, storyTab, topic } from "../story.js";
+import { overviewCharts, periodTotal, shownPricings, type OverviewCharts, type OverviewSeries, type ShownPricing } from "../overview.js";
+import { assumedLines } from "../assumed.js";
+import type { SettingValue } from "../../contracts/state.js";
+import { INK } from "../theme.js";
 import { Glossed } from "./Glossary.js";
 import "./overview.css";
 
-const money = (v: number | null, dp = 2) => (v === null ? "–" : `$${v.toLocaleString("en-NZ", { minimumFractionDigits: dp, maximumFractionDigits: dp })}`);
-const millions = (thousands: number | null) => (thousands === null ? "–" : `$${(thousands / 1000).toLocaleString("en-NZ", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}m`);
-const pct = (v: number | null, dp = 1) => (v === null ? null : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v * 100).toFixed(dp)}%`);
-const rate = (v: number) => `${(v * 100).toFixed(2)}%`;
-const count = (v: number | null) => (v === null ? "–" : v >= 1e6 ? `${(v / 1e6).toFixed(2)}m` : Math.round(v).toLocaleString("en-NZ"));
-const tone = (v: number | null) => (v === null ? "" : v > 0 ? "up" : v < 0 ? "down" : "");
+const KIND_LABEL: Record<ShownPricing["kind"], string> = { base: "Base case", option: "Option", set: "Set" };
+const LOCKED_FILL = "#EDEBE6";
+const BAND_FILLS = ["#FFFFFF", "#F7F6F2"];
 
-/** A headline figure that opens the chart behind it. */
-function Figure(props: { label: string; value: string; sub?: ReactNode; opens: string; go: (tab: string) => void }) {
+/** A round step for about four gridlines. */
+function niceStep(span: number): number {
+  if (!(span > 0)) return 1;
+  const raw = span / 4, mag = 10 ** Math.floor(Math.log10(raw));
+  return ([1, 2, 2.5, 5, 10].find((m) => m * mag >= raw) ?? 10) * mag;
+}
+
+interface Frame {
+  W: number; H: number; L: number; R: number; T: number; B: number;
+  x: (i: number) => number; bw: number; y: (v: number) => number;
+  ticks: number[];
+}
+
+function frame(n: number, values: number[], W: number, H: number, fromZero: boolean): Frame {
+  const L = 52, R = W - 52, T = 26, B = H - 26;
+  const lo0 = values.length ? Math.min(...values) : 0, hi0 = values.length ? Math.max(...values) : 1;
+  const step = niceStep((hi0 - (fromZero ? Math.min(0, lo0) : lo0)) || Math.abs(hi0) || 1);
+  const lo = fromZero ? Math.min(0, Math.floor(lo0 / step) * step) : Math.floor(lo0 / step) * step;
+  const hi = Math.max(lo + step, Math.ceil(hi0 / step) * step);
+  const bw = (R - L) / Math.max(1, n);
+  const ticks: number[] = [];
+  for (let v = lo; v <= hi + step / 1e6; v += step) ticks.push(v);
+  return { W, H, L, R, T, B, bw, x: (i) => L + bw * (i + 0.5), y: (v) => B - ((v - lo) / (hi - lo)) * (B - T), ticks };
+}
+
+/** Period bands, the locked years shaded, gridlines and year labels. */
+function Backdrop(props: { f: Frame; charts: OverviewCharts; fmt: (v: number) => string }) {
+  const { f, charts } = props;
+  const idx = (fy: string) => charts.years.indexOf(fy);
+  const span = (a: number, b: number) => ({ x: f.x(a) - f.bw / 2, w: f.bw * (b - a + 1) });
+  const locked = charts.locked.map(idx).filter((i) => i >= 0);
+  const every = charts.years.length > 8 ? 2 : 1;
+  return <>
+    {charts.periods.map((p, k) => {
+      const a = Math.max(0, idx(p.first)), b = idx(p.last);
+      if (b < 0) return null;
+      const s = span(a, b);
+      return <g key={p.name}><rect x={s.x} y={f.T - 10} width={s.w} height={f.B - f.T + 10} fill={BAND_FILLS[k % 2]} /><text x={s.x + s.w / 2} y={f.T - 14} fontSize={11} fill={INK.muted} textAnchor="middle">{p.name}</text></g>;
+    })}
+    {locked.length > 0 && <rect className="ov-locked" x={span(Math.min(...locked), Math.max(...locked)).x} y={f.T - 10} width={span(Math.min(...locked), Math.max(...locked)).w} height={f.B - f.T + 10} fill={LOCKED_FILL} />}
+    {f.ticks.map((t) => <g key={t}><line x1={f.L} x2={f.R} y1={f.y(t)} y2={f.y(t)} stroke={INK.softRule} /><text x={f.L - 6} y={f.y(t) + 4} fontSize={11} fill={INK.muted} textAnchor="end">{props.fmt(t)}</text></g>)}
+    {charts.years.map((fy, i) => (i % every === (charts.years.length - 1) % every ? <text key={fy} x={f.x(i)} y={f.B + 16} fontSize={11} fill={INK.muted} textAnchor="middle">{`'${fy.slice(-2)}`}</text> : null))}
+  </>;
+}
+
+function pathOf(values: readonly (number | null)[], f: Frame): string {
+  let d = "", pen = false;
+  values.forEach((v, i) => {
+    if (v === null) { pen = false; return; }
+    d += `${pen ? "L" : "M"}${f.x(i).toFixed(1)} ${f.y(v).toFixed(1)} `;
+    pen = true;
+  });
+  return d.trim();
+}
+
+const lastOf = (values: readonly (number | null)[]) => {
+  for (let i = values.length - 1; i >= 0; i--) if (values[i] !== null) return { i, v: values[i]! };
+  return null;
+};
+
+function LineChart(props: { charts: OverviewCharts; lines: { s: OverviewSeries; p: ShownPricing }[]; charged?: (number | null)[] | undefined; W: number; H: number; fmt: (v: number) => string; end: (v: number) => string; label: string }) {
+  const all = [...props.lines.flatMap((l) => l.s.values), ...(props.charged ?? [])].filter((v): v is number => v !== null);
+  const f = frame(props.charts.years.length, all, props.W, props.H, false);
+  // An end label per primary line, left out when it would repeat the one before it.
+  const ends = props.lines.filter((l) => l.p.primary && l.p.kind !== "set").map((l) => ({ l, at: lastOf(l.s.values) })).filter((e) => e.at)
+    .filter((e, k, all) => k === 0 || props.end(e.at!.v) !== props.end(all[k - 1]!.at!.v));
+  const lastCharged = props.charged ? lastOf(props.charged) : null;
   return (
-    <button className="ov-figure" onClick={() => props.go(props.opens)} title={`Open the chart behind ${props.label.toLowerCase()}`}>
-      <span className="ov-label"><Glossed text={props.label} /></span>
-      <span className="ov-value">{props.value}</span>
-      {props.sub && <span className="ov-sub">{props.sub}</span>}
-    </button>
+    <svg viewBox={`0 0 ${f.W} ${f.H}`} className="ov-svg" role="img" aria-label={props.label}>
+      <Backdrop f={f} charts={props.charts} fmt={props.fmt} />
+      {[...props.lines].reverse().map((l) => <path key={l.s.name} d={pathOf(l.s.values, f)} fill="none" stroke={l.p.color} strokeWidth={l.p.width} strokeDasharray={l.p.dash || undefined} strokeLinejoin="round"><title>{l.s.name}</title></path>)}
+      {props.charged && <path className="ov-charged" d={pathOf(props.charged, f)} fill="none" stroke={INK.offBlack} strokeWidth={2.5} strokeLinejoin="round"><title>Charged</title></path>}
+      {ends.map(({ l, at }, k) => <text key={l.s.name} x={f.x(at!.i) + 6} y={f.y(at!.v) + 4 + (k > 0 && Math.abs(f.y(at!.v) - f.y(ends[0]!.at!.v)) < 12 ? 12 : 0)} fontSize={11} fontWeight={600} fill={l.p.color}>{props.end(at!.v)}</text>)}
+      {lastCharged && <text x={f.x(lastCharged.i)} y={f.y(lastCharged.v) - 10} fontSize={11} fontWeight={600} fill={INK.offBlack} textAnchor="middle">{props.end(lastCharged.v)}</text>}
+    </svg>
   );
 }
 
-function PeriodCard(props: { p: OverviewPeriod; baseline: string | null; go: (tab: string) => void }) {
-  const { p, go } = props;
-  const avgSub = <>
-    {p.averageLast !== null && p.averageLast !== p.averageFirst && <>{money(p.averageLast)} by {p.last}</>}
-    {p.averageStep !== null && <span className={tone(p.averageStep)}> · {pct(p.averageStep)} at start</span>}
-    {props.baseline && p.baselineFirst !== null && p.averageFirst !== null && <span className="ov-base"> · {pct(p.averageFirst / p.baselineFirst - 1)} on {props.baseline}</span>}
-  </>;
-  const wacc = p.wacc ? (p.wacc.low === p.wacc.high ? rate(p.wacc.low) : `${rate(p.wacc.low)} to ${rate(p.wacc.high)}`) : "–";
+function BarChart(props: { charts: OverviewCharts; bars: { s: OverviewSeries; p: ShownPricing }[]; W: number; H: number }) {
+  const { charts, bars } = props;
+  const all = bars.flatMap((b) => b.s.values).filter((v): v is number => v !== null).map((v) => v / 1000);
+  // Headroom above the tallest bar for each period's totals, one line per pricing.
+  const top = all.length ? Math.max(...all) : 0;
+  const f = frame(charts.years.length, [0, ...all, top * 1.3], props.W, props.H, true);
+  const w = (f.bw * 0.8) / Math.max(1, bars.length);
+  const money = (v: number) => `$${Math.round(v).toLocaleString("en-NZ")}m`;
+  const shown = bars.filter((b) => b.p.primary).slice(0, 3);
   return (
-    <section className="ov-period">
-      <header className="ov-period-head">
-        <h2>{p.name}</h2>
-        <span className="ov-span">{p.first} to {p.last}</span>
-        <span className={p.years === 5 ? "ov-years" : "ov-years odd"}>{p.years} {p.years === 1 ? "year" : "years"}</span>
-        <button className="ov-wacc" onClick={() => go(storyTab("wacc", 1))} title="Open the WACC charts"><Glossed text="WACC" /> <b>{wacc}</b></button>
-      </header>
-      <div className="ov-figures">
-        <Figure label={`Price per passenger, ${p.first}`} value={money(p.averageFirst)} sub={avgSub} opens={storyTab("prices", 2)} go={go} />
-        <Figure label="Passengers a year" value={count(p.passengers)} sub={p.passengerChange !== null ? <span className={tone(p.passengerChange)}>{pct(p.passengerChange)} on the period before</span> : "average over the period"} opens={storyTab("traffic", 1)} go={go} />
-        <Figure label="Revenue required" value={millions(p.required)} sub={p.revenue !== null ? `${millions(p.revenue)} from charges` : undefined} opens={storyTab("revenue", 1)} go={go} />
+    <svg viewBox={`0 0 ${f.W} ${f.H}`} className="ov-svg" role="img" aria-label="Infrastructure commissioned a year">
+      <Backdrop f={f} charts={charts} fmt={(v) => `$${v.toLocaleString("en-NZ")}`} />
+      {bars.flatMap((b, k) => b.s.values.map((v, i) => (v === null || v === 0 ? null : (
+        <rect key={`${b.s.name}${i}`} x={f.x(i) - f.bw * 0.4 + k * w} width={Math.max(1, w - 1)} y={Math.min(f.y(v / 1000), f.y(0))} height={Math.abs(f.y(0) - f.y(v / 1000))} fill={b.p.color} opacity={b.p.primary ? 1 : 0.6}><title>{`${b.s.name}, ${charts.years[i]}: ${money(v / 1000)}`}</title></rect>
+      ))))}
+      {charts.periods.map((p) => {
+        const a = Math.max(0, charts.years.indexOf(p.first)), b = charts.years.indexOf(p.last);
+        if (b < 0) return null;
+        const cx = (f.x(a) + f.x(b)) / 2;
+        return <text key={p.name} className="ov-total" x={cx} y={f.T + 4} fontSize={11} textAnchor="middle">
+          {shown.map((s, k) => <tspan key={s.s.name} x={cx} dy={k ? 13 : 0} fill={s.p.color} fontWeight={600}>{money(periodTotal(charts, s.s, p) / 1000)}</tspan>)}
+        </text>;
+      })}
+    </svg>
+  );
+}
+
+function Card(props: { title: string; sub: string; opens: string; go: (tab: string) => void; children: ReactNode; wide?: boolean; aside?: ReactNode }) {
+  return (
+    <section className={`panel ov-card${props.wide ? " wide" : ""}`}>
+      <div className="ov-card-head">
+        <div><h2>{props.title}</h2><div className="ov-card-sub">{props.sub}</div></div>
+        <span className="spacer" />
+        {props.aside}
+        <button className="link" onClick={() => props.go(props.opens)}>Open the charts →</button>
       </div>
-      <button className="ov-commissioned" onClick={() => go(storyTab("capex", 1))} title="Open the capex charts">
-        <span className="ov-label">Assets commissioned (added to the asset base)</span>
-        <span className="ov-value small">{millions(p.commissioned)}<span className="ov-sub"> · {p.projectCount} {p.projectCount === 1 ? "project" : "projects"}</span></span>
-        {p.projects.length > 0 && <ol>{p.projects.map((x) => <li key={x.name}><span className="ov-project">{x.name}</span><span>{millions(x.amount)}</span></li>)}</ol>}
-      </button>
+      {props.children}
     </section>
   );
 }
 
-export function OverviewPage(props: { results: Record<string, Table | undefined>; pick: { version: string; baseline: string | null }; warnings: readonly string[]; yearEndMonth?: number; bar: ReactNode; go: (tab: string) => void }) {
-  const data = overviewData(props.results, props.pick.version, props.pick.baseline, props.warnings, props.yearEndMonth ?? 6);
+const STEP_BY_CATEGORY = Math.max(1, topic("prices").steps.findIndex((s) => s.short === "By category") + 1);
+
+export function OverviewPage(props: { results: Record<string, Table | undefined>; go: (tab: string) => void; model?: { datasets: Readonly<Record<string, Table>>; settings: Readonly<Record<string, SettingValue>> }; version?: string }) {
+  const [scenarios, setScenarios] = useState(false);
+  // On a phone the charts are drawn narrower, so their labels stay readable when scaled to the screen.
+  const narrow = typeof window !== "undefined" && window.innerWidth < 640;
+  const wide = narrow ? 380 : 620;
+  const priced = props.results.prices ? distinctValues(props.results.prices, "Version") : [];
+  const all = shownPricings(props.model?.datasets.versions, priced);
+  const shown = all.filter((p) => p.primary || scenarios);
+  const secondary = all.filter((p) => !p.primary).length;
+  const charts = overviewCharts(props.results, shown.map((p) => p.name));
+  const assumed = props.model && props.version ? assumedLines(props.model.datasets, props.model.settings, props.results, props.version) : [];
+  const of = (list: OverviewSeries[]) => shown.map((p) => ({ p, s: list.find((s) => s.name === p.name) })).filter((x): x is { p: ShownPricing; s: OverviewSeries } => !!x.s);
   return (
     <div className="overview-page">
-      <section className="panel ov-bar">{props.bar}</section>
-      {!data ? <p className="hint">{props.pick.version} has no prices yet.</p> : <>
-        <div className="ov-periods">
-          {data.periods.map((p) => <PeriodCard key={p.name} p={p} baseline={props.pick.baseline} go={props.go} />)}
+      <div className="ov-head">
+        <div className="ov-legend">
+          {all.filter((p) => p.primary).map((p) => (
+            <span key={p.name} className="ov-chip">
+              <svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke={p.color} strokeWidth={p.width} strokeDasharray={p.dash || undefined} /></svg>
+              <b>{p.name}</b><span className="ov-kind">{KIND_LABEL[p.kind]}</span>
+            </span>
+          ))}
+          {scenarios && <span className="ov-chip"><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke={INK.muted} strokeWidth={1.25} strokeDasharray="3 3" /></svg><span className="ov-kind">Secondary scenarios</span></span>}
+          {secondary > 0 && <button className={scenarios ? "ov-toggle on" : "ov-toggle"} aria-pressed={scenarios} onClick={() => setScenarios(!scenarios)}>{scenarios ? `Hide ${secondary} secondary ${secondary === 1 ? "scenario" : "scenarios"}` : `Show ${secondary} secondary ${secondary === 1 ? "scenario" : "scenarios"}`}</button>}
         </div>
-        <div className="ov-lower">
-          <section className="panel ov-prices">
-            <div className="row"><h2>Prices by charge</h2><span className="spacer" /><button className="link" onClick={() => props.go(storyTab("prices", 1))}>Each charge by year →</button></div>
-            <div className="table-scroll">
-              <table className="ov-table">
-                <thead>
-                  <tr><th rowSpan={2}>Charge</th><th rowSpan={2}>Per</th>{data.periods.map((p) => <th key={p.name} colSpan={3} className="ov-group">{p.name}</th>)}</tr>
-                  <tr>{data.periods.map((p) => [<th key={`${p.name}f`}>{p.first}</th>, <th key={`${p.name}s`}>Step</th>, <th key={`${p.name}l`}>{p.last}</th>])}</tr>
-                </thead>
-                <tbody>
-                  {data.charges.map((c) => (
-                    <tr key={c.charge}>
-                      <td>{c.charge}</td>
-                      <td className="ov-basis">{c.basis === "MCTOW" ? "tonne" : c.basis === "Passengers" ? "passenger" : c.basis === "Movements" ? "movement" : c.basis.toLowerCase()}</td>
-                      {data.periods.map((p) => {
-                        const x = c.periods[p.name];
-                        return [
-                          <td key={`${p.name}f`} className="ov-group">{x ? money(x.first) : ""}</td>,
-                          <td key={`${p.name}s`} className={x ? `ov-step ${tone(x.step)}` : ""}>{x ? pct(x.step) ?? "" : ""}</td>,
-                          <td key={`${p.name}l`}>{x ? money(x.last) : ""}</td>,
-                        ];
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p className="hint">Step: the change from the year before the period to its first year.</p>
-          </section>
-          <section className="panel ov-notes">
-            <h2>Points to note</h2>
-            <ul>
-              {data.notes.map((n, i) => (
-                <li key={i} className={`ov-note ${n.level}`}>
-                  <span className="ov-dot" aria-hidden="true" />
-                  <span>{n.text}{n.opens && <> <button className="link" onClick={() => props.go(n.opens!)}>See →</button></>}</span>
-                </li>
+      </div>
+      {!charts ? <p className="hint">No pricing has prices yet.</p> : <>
+        <div className="ov-grid">
+          <Card title="Passengers" sub="Millions a year" opens={storyTab("traffic", 1)} go={props.go}>
+            {charts.passengers.length ? <LineChart charts={charts} lines={of(charts.passengers).map((l) => ({ ...l, s: { ...l.s, values: l.s.values.map((v) => (v === null ? null : v / 1e6)) } }))} W={wide} H={260} fmt={(v) => `${+v.toFixed(2)}`} end={(v) => `${v.toFixed(1)}m`} label="Passengers a year by pricing" /> : <p className="hint">The traffic has no Passengers.</p>}
+          </Card>
+          <Card title="Infrastructure commissioned" sub="$m added to the asset base each year; each period's total at the top" opens={storyTab("capex", 1)} go={props.go}>
+            <BarChart charts={charts} bars={of(charts.commissioned)} W={wide} H={260} />
+          </Card>
+        </div>
+        <Card wide title="Price path per passenger" sub="$ per passenger, by year" opens={storyTab("prices", STEP_BY_CATEGORY)} go={props.go}
+          aside={charts.locked.length > 0 ? <span className="ov-lock"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={INK.muted} strokeWidth="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>Grey years are locked at the prices charged</span> : null}>
+          {charts.prices.length ? (
+            <div className="ov-panels">
+              {charts.prices.map((panel) => (
+                <div key={panel.category} className="ov-panel">
+                  <h3>{panel.category.replace(/ charge$/, "")}</h3>
+                  <LineChart charts={charts} lines={of(panel.series)} charged={charts.locked.length ? panel.charged : undefined} W={narrow ? wide : charts.prices.length > 2 ? 420 : 620} H={charts.prices.length > 2 ? 250 : 260} fmt={(v) => `$${+v.toFixed(2)}`} end={(v) => `$${v.toFixed(2)}`} label={`${panel.category} price by year`} />
+                </div>
               ))}
-            </ul>
-            <h2 className="ov-more">Charts behind these</h2>
-            <div className="ov-links">
-              {OVERVIEW.map((o) => <button key={o.question} className="link" onClick={() => props.go(storyTab(o.topic, o.step))}><Glossed text={o.question} /></button>)}
-              <button className="link" onClick={() => props.go("flow")}>How are prices set?</button>
             </div>
-          </section>
-        </div>
+          ) : <p className="hint">Needs a charge on a passenger basis.</p>}
+        </Card>
       </>}
+      {assumed.length > 0 && (
+        <details className="ov-assumed">
+          <summary>Assumed or missing ({assumed.length})</summary>
+          <ul>{assumed.map((a, i) => <li key={i}>{a.text} <button className="link" onClick={() => props.go(a.opens)}>Change →</button></li>)}</ul>
+        </details>
+      )}
+      <nav className="ov-links" aria-label="Charts behind these">
+        <span className="ov-kind">Charts behind these:</span>
+        {OVERVIEW.map((o) => <button key={o.question} className="link" onClick={() => props.go(storyTab(o.topic, o.step))}><Glossed text={o.question} /></button>)}
+        <button className="link" onClick={() => props.go("flow")}>How are prices set?</button>
+      </nav>
     </div>
   );
 }

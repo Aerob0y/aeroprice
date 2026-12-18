@@ -42,7 +42,7 @@ export function saveWhatIfEdits(state: AppState, model: ModelState, base: string
     if (freshName(state, name) !== name) throw new Error(`There is already a pricing called "${name}"`);
     const row = src.raw.find((r, i) => i > 0 && (r[header.indexOf("Pricing")] ?? "").trim() === base)!;
     const capexCol = header.findIndex((h) => datasetOfColumn(h) === "capex");
-    const cells = header.map((h, i) => (h === "Pricing" ? name : h === "Status" ? "Option" : h === "Set on" ? "" : h === "Compare with" ? base : h === "Description" ? description : i === capexCol ? name : (row[i] ?? "")));
+    const cells = header.map((h, i) => (h === "Pricing" ? name : h === "Status" ? "Option" : h === "Set on" || h === "Show" ? "" : h === "Compare with" ? base : h === "Description" ? description : i === capexCol ? name : (row[i] ?? "")));
     // Without a Capex column the new version becomes the pricing's Other inputs, which inherit everything else from its parent.
     if (capexCol < 0) cells[header.indexOf("Other inputs")] = name;
     out.push({ kind: "addRow", dataset: PRICINGS, cells });

@@ -102,7 +102,6 @@ describe("glossary", () => {
       ["src/app/components/Story.tsx", "<Glossed text={s.question} />"],
       ["src/app/components/Overview.tsx", "<Glossed text={o.question} />"],
       ["src/app/components/Views.tsx", "<Glossed text={props.note} />"],
-      ["src/app/components/ChartPage.tsx", "<Glossed text={item?.question ?? t.name} />"],
       ["src/app/components/ChartPage.tsx", "<Glossed text={otherItem?.question ?? \"\"} />"],
       ["src/app/components/ChartPage.tsx", "<Glossed text={g} />"],
       ["src/app/components/HowItWorks.tsx", "<Glossed text={row.detail} />"],
@@ -111,7 +110,7 @@ describe("glossary", () => {
       ["src/app/components/WaccCalculator.tsx", "<Glossed text={r.name} />"],
       ["src/app/components/WaccCalculator.tsx", "<Glossed text={r.key === \"percentile\""],
       ["src/app/components/Assumptions.tsx", "<Glossed text={title} />"],
-      ["src/app/components/Pricings.tsx", "<Glossed text=\"Each pricing names"],
+      ["src/app/components/Pricings.tsx", "<Glossed text=\"Each column is a pricing"],
       ["src/app/components/Isolate.tsx", "<Glossed text={`${rule.mode"],
     ];
     for (const [f, use] of uses) expect(readFileSync(f, "utf8"), f).toContain(use);

@@ -16,6 +16,13 @@ import { CONFIRMATION } from "../src/calc/nodes/confirmation.js";
 
 const DEMOS = ["ridgeway", "portcalder"] as const;
 const PRICED = ["Minimal capex", "Minimal high growth", "Minimal negative growth", "Major redevelopment", "Major high growth", "Major negative growth", "Last plan"];
+/** The pricing periods in an airport's settings, as [name, first FY, last FY]. */
+const periodsOf = (id: string) =>
+  String(airportState(id).settings.pricingPeriods).split(";").map((p) => {
+    const [name, years] = p.split(":").map((x) => x.trim());
+    const [a, b] = years!.split("-").map((y) => Number(y.replace("FY", "")));
+    return [name!, a!, b!] as const;
+  });
 const passengers = (rows: Table["rows"], fy: string) => rows.filter((r) => r.Date === fy).reduce((s, r) => s + Number(r.Passengers), 0);
 
 describe.each(DEMOS)("demonstration airport %s (covers DATA-003)", (id) => {
@@ -52,11 +59,23 @@ describe.each(DEMOS)("demonstration airport %s (covers DATA-003)", (id) => {
 });
 
 describe("demonstration airport shapes (covers DATA-004)", () => {
-  it("Ridgeway Alpine is a tourist airport: jets, turboprops, business jets, scenic fixed wing and helicopters", () => {
-    const ds = airportState("ridgeway").datasets;
-    expect(new Set(ds.traffic!.rows.map((r) => r.Aircraft))).toEqual(new Set(["Narrowbody jet", "Turboprop", "Business jet", "Fixed wing", "Helicopter"]));
+  it("Ridgeway Alpine is a tourist airport in a terminal programme: airfield and terminal charges per passenger category, a set first period with fixed prices", () => {
+    const state = airportState("ridgeway");
+    const ds = state.datasets;
+    expect(new Set(ds.traffic!.rows.map((r) => r.Aircraft))).toEqual(new Set(["Narrowbody jet", "Turboprop", "Fixed wing", "Helicopter"]));
     const basis = Object.fromEntries(ds.charges!.rows.map((r) => [r.Charge, r.Basis]));
-    expect(basis).toMatchObject({ "Domestic passenger": "Passengers", "International passenger": "Passengers", "Landing 30t and over": "MCTOW", "Helicopter landing": "Movements", "GA fixed wing landing": "Movements" });
+    const categories = ["international", "domestic jet", "turboprop"];
+    for (const c of categories) for (const part of ["Airfield", "Terminal"]) expect(basis[`${part} ${c} passenger`]).toBe("Passengers");
+    expect(basis).toMatchObject({ "Helicopter landing": "Movements", "GA fixed wing landing": "Movements" });
+    const published = ds.published_charges!.rows;
+    expect([...new Set(published.map((r) => r["Published charge"]))]).toEqual(["International passenger charge", "Domestic jet passenger charge", "Turboprop passenger charge"]);
+    expect(published.length).toBe(6);
+    // the first period's prices are fixed for every pricing (no Version column), then five-year periods
+    expect(state.settings.pricingPeriods).toBe("PSE4: FY2026-FY2028; PSE5: FY2029-FY2033; PSE6: FY2034-FY2038");
+    const past = ds.past_prices!;
+    expect(past.columns.map((c) => c.name)).not.toContain("Version");
+    expect(new Set(past.rows.map((r) => r.Charge))).toEqual(new Set(Object.keys(basis)));
+    expect(new Set(past.rows.map((r) => String(r.Date).slice(0, 4)))).toEqual(new Set(["2025", "2026", "2027"]));
   });
 
   it("Port Calder International has many aircraft types and separate airfield and terminal charges", () => {
@@ -91,7 +110,7 @@ describe.each(DEMOS)("full pricing chain for %s (covers DATA-005)", (id) => {
   it("shows the Checks step for every priced version, with reasons on rows not aligned (covers UI-CHECKS-001)", () => {
     for (const v of PRICED) {
       const periods = checksFor(checks, confirmation, v);
-      expect(periods).toHaveLength(2);
+      expect(periods).toHaveLength(periodsOf(id).length);
       for (const p of periods) {
         expect(p.rows).toHaveLength(10);
         for (const r of p.rows) expect(r.why === null).toBe(r.status === "Aligned");
@@ -102,7 +121,8 @@ describe.each(DEMOS)("full pricing chain for %s (covers DATA-005)", (id) => {
   it("gives the base case a price step as PSE5 starts, for the average and each charge (covers CALC-STEP-001)", () => {
     const pse5 = steps.filter((r) => r.Version === "Minimal capex" && r.Period === "PSE5");
     expect(pse5.length).toBe(airportState(id).datasets.charges!.rows.length + 1);
-    expect(pse5.every((r) => r.FY === "FY2033")).toBe(true);
+    const start = periodsOf(id).find(([name]) => name === "PSE5")![1];
+    expect(pse5.every((r) => r.FY === `FY${start}`)).toBe(true);
   });
 
   it("runs with no errors and a positive price for every charge, version and priced year", () => {
@@ -111,7 +131,7 @@ describe.each(DEMOS)("full pricing chain for %s (covers DATA-005)", (id) => {
     for (const v of PRICED) {
       const rows = prices.filter((r) => r.Version === v);
       expect(new Set(rows.map((r) => r.Charge))).toEqual(charges);
-      expect(rows.length).toBe(charges.size * 10); // two five-year pricing periods
+      expect(rows.length).toBe(charges.size * periodsOf(id).reduce((n, [, a, b]) => n + b - a + 1, 0)); // every priced year
       for (const r of rows) expect(Number(r.Price)).toBeGreaterThan(0);
     }
   });
@@ -119,8 +139,10 @@ describe.each(DEMOS)("full pricing chain for %s (covers DATA-005)", (id) => {
   it("prices passengers lower with high growth than negative growth, and higher with the major redevelopment", () => {
     const pax = prices.filter((r) => r.FY === "FY2037" && /passenger/.test(String(r.Charge)) && !/surcharge/.test(String(r.Charge)));
     const price = (v: string, c: unknown) => Number(pax.find((r) => r.Version === v && r.Charge === c)!.Price);
+    const volume = (v: string, c: unknown) => Number(pax.find((r) => r.Version === v && r.Charge === c)!.Volume);
     for (const c of new Set(pax.map((r) => r.Charge))) {
-      expect(price("Minimal high growth", c)).toBeLessThan(price("Minimal negative growth", c));
+      // Ridgeway's turboprop passengers are flat in every forecast, so only its other charges differ by growth
+      if (volume("Minimal high growth", c) > volume("Minimal negative growth", c)) expect(price("Minimal high growth", c)).toBeLessThan(price("Minimal negative growth", c));
       expect(price("Major redevelopment", c)).toBeGreaterThan(price("Minimal capex", c));
     }
   });
@@ -139,11 +161,20 @@ describe("landing page and File menu airports (covers UI-002)", () => {
     expect(BUNDLED_AIRPORTS.map((a) => a.id)).toEqual(["southlake", ...DEMOS]);
     for (const a of BUNDLED_AIRPORTS) {
       const state = bundledAppState(a.id);
-      expect(state.settings.firstFY).toBe(2026);
+      expect(state.settings.firstFY).toBe(a.id === "ridgeway" ? 2025 : 2026);
       const { model, status } = toModelState(state);
       expect(Object.values(status).flatMap((s) => s.issues.filter((i) => i.level === "error"))).toEqual([]);
       // Plus the empty projects and revaluations tables a model with capex projects always has (CALC-PROJ-007).
       expect(Object.keys(model.datasets).sort()).toEqual([...new Set([...Object.keys(state.sources), "projects", "revaluations"])].sort());
     }
+  });
+});
+
+describe("Ridgeway's pricings (covers DATA-003)", () => {
+  it("prices five of the versions, so the Pricings and versions page stays short", () => {
+    const rows = airportState("ridgeway").datasets.pricings!.rows;
+    expect(rows.map((r) => [r.Pricing, r.Status])).toEqual([
+      ["Minimal capex", "Base case"], ["Major redevelopment", "Option"], ["Major high growth", "Option"], ["Major negative growth", "Option"], ["Last plan", "Set"],
+    ]);
   });
 });

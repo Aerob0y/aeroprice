@@ -5,13 +5,14 @@
  */
 import { useMemo, useRef, useState } from "react";
 import type { ChartData, ChartSpec } from "../../contracts/chart.js";
+import { periodFirstYears } from "../../graphing/categoryPrices.js";
 import type { Table } from "../../contracts/table.js";
 import { aggregate, BLANK, columnValues, drillState, naturalSort, toCsv } from "../../graphing/aggregate.js";
 import { totals } from "../../graphing/totals.js";
 import { isRate, measureIsRate, rowUnit, unitWords } from "../../graphing/units.js";
 import Decimal from "decimal.js";
 import { chartContext, exportFileName, subtitleWords } from "../../graphing/context.js";
-import type { ChartImageSource } from "./Chart.js";
+import { downloadChartData, type ChartImageSource } from "./Chart.js";
 import { applyView, besideSpec, isMoney, setBeside, setLinkYears, updateView, viewOf } from "../../graphing/options.js";
 import { ChartPane } from "./ChartOptions.js";
 import { DownloadImage, today } from "./DownloadImage.js";
@@ -144,6 +145,8 @@ function download(name: string, text: string, type: string) {
 }
 
 export function Explorer(props: {
+  /** The prices result, for shading the drawn version's pricing periods (GRA-BAND-001). */
+  prices?: Table | undefined;
   table: Table;
   spec: ChartSpec;
   onChange: (s: ChartSpec) => void;
@@ -214,6 +217,8 @@ export function Explorer(props: {
     <ChartPane
       context={which === "main" ? context : undefined}
       imageSource={which === "main" ? imageSource : undefined}
+      points={which === "main" ? spec.points : undefined}
+      periodStarts={props.prices ? periodFirstYears(props.prices, versionOf(raw, s)) : undefined}
       raw={raw}
       shown={sh}
       view={viewOf(spec, which)}
@@ -300,6 +305,7 @@ export function Explorer(props: {
           <div className="pop-menu">
             <button disabled={!data} onClick={() => { setShowImage(true); close(); }}>Image (PNG or SVG)…</button>
             <button disabled={!data} onClick={() => { if (data) download(fileName("csv"), toCsv(shownData!, spec.x), "text/csv"); close(); }}>Data (CSV)</button>
+            <button disabled={!data} onClick={() => { if (imageSource.current) void downloadChartData(imageSource.current, fileName("x").replace(/\.x$/, ""), props.sourceNote ?? "aeroprice"); close(); }}>Data (Excel)</button>
           </div>
         )}
       </Popover>

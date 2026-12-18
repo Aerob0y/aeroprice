@@ -19,6 +19,7 @@ import type { ModelState } from "../contracts/state.js";
 import type { Table } from "../contracts/table.js";
 import { Decimal } from "./decimal.js";
 import { editCapex } from "./capexEdits.js";
+import { applyNamed } from "./named.js";
 import { blocksSetting, isolateDatasets, ISOLATE_SETTING } from "./isolate.js";
 
 export const VERSION_COLUMN = "Version";
@@ -131,8 +132,32 @@ function impliedVersions(datasets: Readonly<Record<string, Table>>): Table {
   };
 }
 
-const PRICING_KEYS = ["cashFlowTiming", "priceEscalation", "pricingPeriods", "revenueDaysBeforeYearEnd", "expenditureDaysBeforeYearEnd"] as const;
+export const PRICING_KEYS = ["cashFlowTiming", "priceEscalation", "pricingPeriods", "revenueDaysBeforeYearEnd", "expenditureDaysBeforeYearEnd"] as const;
 const COMMON_KEYS = ["firstFY", "lastFY", "yearEndMonth"] as const;
+
+/**
+ * The setting holding each version's own pricing periods where they differ from the model's (CALC-PER-006): a JSON
+ * object of version name to pricingPeriods text, keys sorted. Worked out by `withVersionPeriods`, never typed or saved.
+ */
+export const VERSION_PERIODS_SETTING = "versionPricingPeriods";
+
+/**
+ * The model with each version's own pricing periods in setting `versionPricingPeriods` (CALC-PER-006), so the main
+ * run prices every version on its effective periods, as a mixed run would. Unchanged when no version has its own.
+ */
+export function withVersionPeriods(state: ModelState): ModelState {
+  const { [VERSION_PERIODS_SETTING]: _old, ...settings } = state.settings;
+  const clean = { ...state, settings };
+  if (!state.scenarios || !Object.keys(state.scenarios).length) return clean;
+  const versions = state.datasets.versions ?? impliedVersions(state.datasets);
+  const own: Record<string, string> = {};
+  for (const v of [...new Set(versions.rows.map((r) => String(r[VERSION_COLUMN])))].sort()) {
+    const choice = effectiveScenario(clean, { base: v }).pricing.pricingPeriods;
+    if (choice && choice.value !== settings.pricingPeriods) own[v] = String(choice.value);
+  }
+  if (!Object.keys(own).length) return clean;
+  return { ...clean, settings: { ...settings, [VERSION_PERIODS_SETTING]: JSON.stringify(own) } };
+}
 
 /** Resolve run overrides, saved version inheritance and legacy model settings in that order. */
 export function effectiveScenario(state: ModelState, mix: RunMix): EffectiveScenario {
@@ -195,7 +220,9 @@ export function mixState(state: ModelState, mix: RunMix, label: string): ModelSt
     datasets.versions = { ...v, rows: [Object.fromEntries(v.columns.map((c) => [c.name, c.name === VERSION_COLUMN ? label : null]))] };
   }
   const scenario = effectiveScenario(state, m);
-  const settings = { ...state.settings };
+  // A mix holds one version, priced on its effective periods through pricingPeriods itself.
+  const { [VERSION_PERIODS_SETTING]: _own, ...kept } = state.settings;
+  const settings = { ...kept };
   for (const [key, choice] of Object.entries(scenario.pricing)) settings[key] = choice.value;
   if (datasets.traffic?.columns.some((c) => c.name === VERSION_COLUMN)) settings.trafficVersion = label;
   // Input versions the model is not priced with (CALC-VER-013), in place of the resolved rows.
@@ -218,7 +245,9 @@ export function mixState(state: ModelState, mix: RunMix, label: string): ModelSt
     if (!shifted.traffic) throw new Error(`Mix "${label}": no traffic dataset to grow`);
     shifted.traffic = growTraffic(shifted.traffic, m.growth, yem);
   }
-  const out = m.testProjects?.length ? addTestProjects(shifted, m.testProjects, yem, label) : shifted;
+  const tested = m.testProjects?.length ? addTestProjects(shifted, m.testProjects, yem, label) : shifted;
+  // Named inputs set by value (CALC-NAMED-001): lives and commissioning years.
+  const out = m.named?.length ? applyNamed(tested, m.named, yem) : tested;
   // Isolate (CALC-ISO-001, 002): inputs narrowed last, depreciation and revaluation rules handed to asset_totals.
   if (!m.isolate) return { datasets: out, settings };
   const blocks = blocksSetting(m.isolate);

@@ -22,8 +22,8 @@ import { fyLabel } from "../time.js";
 import { ASSET_TOTALS } from "./allocation.js";
 import { BUILDING_BLOCKS } from "./buildingBlocks.js";
 import { ALL_YEARS, inputNodeId } from "./inputs.js";
-import { PERIODS, TIMING_EARLIER, TIMING_SETTINGS, timesFor, timingAt, timingLabel } from "./periods.js";
-import { PRICES } from "./prices.js";
+import { PERIODS, periodYears, TIMING_EARLIER, TIMING_SETTINGS, timesFor, timingAt, timingLabel } from "./periods.js";
+import { MODEL_PRICES } from "./prices.js";
 import { profileOptions } from "../assetProfiles.js";
 
 export const COMCOM_CHECKS = "comcom_checks";
@@ -78,30 +78,24 @@ const pct = (d: Decimal) => `${d.times(100).toDecimalPlaces(4).toString()}%`;
 
 export const comcomChecksNode: CalcNode = {
   id: COMCOM_CHECKS,
-  version: 3,
+  version: 4,
   reads: {
     datasets: [],
     settings: ["firstYearDepreciation", ...TIMING_SETTINGS],
     optionalSettings: [...TIMING_EARLIER, "firstYearDepreciationEarlier"],
-    nodes: [PRICES, BUILDING_BLOCKS, ASSET_TOTALS, PERIODS, inputNodeId("parameters")],
+    nodes: [MODEL_PRICES, BUILDING_BLOCKS, ASSET_TOTALS, PERIODS, inputNodeId("parameters")],
   },
   run({ settings, nodes }) {
     const yem = intSetting(settings, "yearEndMonth");
     const paramTable = nodes[inputNodeId("parameters")]!;
     const params = parameterLookup(paramTable);
 
-    // Global pricing periods and their years.
-    const periods = new Map<string, number[]>();
-    for (const p of nodes[PERIODS]!.rows) {
-      if (p.Period === null || p.Period === undefined) continue;
-      periods.set(String(p.Period), [...(periods.get(String(p.Period)) ?? []), Number(String(p.FY).slice(2))]);
-    }
 
     // Revenue per version, period and year; and the end points priced in each.
     const revenue = new Map<string, Decimal>();
     const ends = new Map<string, Set<string>>();
     const priced = new Set<string>();
-    for (const r of nodes[PRICES]!.rows) {
+    for (const r of nodes[MODEL_PRICES]!.rows) {
       const k = JSON.stringify([r.Version, r.Period, r.FY]);
       revenue.set(k, (revenue.get(k) ?? ZERO).plus(dec(r.Revenue)).plus(dec(r["Other revenue"])));
       const ek = JSON.stringify([r.Version, r.Period]);
@@ -142,9 +136,9 @@ export const comcomChecksNode: CalcNode = {
       });
 
     const comcomTiming = { timing: "days" as const, revenueDays: COMCOM_REVENUE_DAYS, expenditureDays: COMCOM_EXPENDITURE_DAYS };
-    const ordered = [...periods].sort(([, a], [, b]) => a[0]! - b[0]!);
     for (const version of params.versions.filter((v) => priced.has(v))) {
-      for (const [period, years] of ordered) {
+      // Each version's own pricing periods and their years (CALC-PER-006).
+      for (const [period, years] of periodYears(nodes[PERIODS]!, version)) {
         const first = years[0]!;
         const fys = years.map(fyLabel);
         const t = timingAt(settings, first);

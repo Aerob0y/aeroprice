@@ -12,8 +12,9 @@ export const FORMAT = "aero";
  * file up to date. 1: first release. 2: settings include the pricing settings. 3: saved pricing scenarios.
  * 4: Key charts can hold ready-made story views (SavedView) beside free charts.
  * 5: Key charts can hold section headings (with panel layouts) and notes.
+ * 6: Key charts entries can carry bullet points, and Key charts can hold text slides.
  */
-export const FORMAT_VERSION = 5;
+export const FORMAT_VERSION = 6;
 export const PBKDF2_ITERATIONS = 600_000;
 
 export interface AeroEnvelope {

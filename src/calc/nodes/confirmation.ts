@@ -15,7 +15,7 @@ import { ASSET_TOTALS } from "./allocation.js";
 import { BUILDING_BLOCKS } from "./buildingBlocks.js";
 import { inputNodeId } from "./inputs.js";
 import { PERIODS } from "./periods.js";
-import { PRICES } from "./prices.js";
+import { MODEL_PRICES } from "./prices.js";
 
 export const CONFIRMATION = "confirmation";
 /** The largest difference ($000) that still passes: Decimal rounding only. */
@@ -27,8 +27,8 @@ type Field = (typeof FIELDS)[number];
 
 export const confirmationNode: CalcNode = {
   id: CONFIRMATION,
-  version: 4,
-  reads: { datasets: [], settings: [], nodes: [PRICES, BUILDING_BLOCKS, ASSET_TOTALS, PERIODS, inputNodeId("parameters")] },
+  version: 5,
+  reads: { datasets: [], settings: [], nodes: [MODEL_PRICES, BUILDING_BLOCKS, ASSET_TOTALS, PERIODS, inputNodeId("parameters")] },
   run({ nodes }) {
     const params = parameterLookup(nodes[inputNodeId("parameters")]!);
     const sums = new Map<string, Record<Field, Decimal>>();
@@ -44,7 +44,7 @@ export const confirmationNode: CalcNode = {
     const pricedOn = new Map<string, Map<string, Set<string>>>();
     const dates = new Map<string, { rev: Decimal; exp: Decimal; open: Decimal; close: Decimal }>();
     const requirements = new Map<string, Decimal>();
-    for (const r of nodes[PRICES]!.rows) {
+    for (const r of nodes[MODEL_PRICES]!.rows) {
       add(r.Version, r.FY, r.Recovers, "Revenue", r.Revenue);
       add(r.Version, r.FY, r.Recovers, "Revenue", r["Other revenue"]);
       const v = String(r.Version);
@@ -66,10 +66,11 @@ export const confirmationNode: CalcNode = {
       const key = JSON.stringify([String(r.Version), String(r.FY), String(r["End point"])]);
       for (const f of ["Opening", "Closing", "Additions", "Disposals"] as const) add(r.Version, r.FY, r["End point"], f, r[f], key);
     }
+    // Each version's own pricing periods (CALC-PER-006).
     const periods = new Map<string, { fy: string; year: Decimal; discountYears: Decimal }[]>();
     for (const p of nodes[PERIODS]!.rows) {
       if (p.Period === null || p.Period === undefined) continue;
-      const name = String(p.Period);
+      const name = JSON.stringify([p.Version ?? null, String(p.Period)]);
       periods.set(name, [...(periods.get(name) ?? []), { fy: String(p.FY), year: new Decimal(String(p["Year in period"])), discountYears: new Decimal(String(p["Discount years"])) }]);
     }
     /** The periods an end point is priced on, each year with its year in period. */
@@ -93,7 +94,7 @@ export const confirmationNode: CalcNode = {
             if (f === undefined) factors.set(k, (f = ONE.dividedBy(growth.pow(t))));
             return f;
           };
-          const global = periods.get(period);
+          const global = periods.get(JSON.stringify([version, period])) ?? periods.get(JSON.stringify([null, period]));
           const at = years.map((y) => {
             // The timing `prices` discounted the year at; else the global period's discount years; else end of year.
             const g = global?.find((x) => x.fy === y.fy);

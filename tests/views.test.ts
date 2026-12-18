@@ -16,7 +16,6 @@ import { cpiIndexNode } from "../src/calc/nodes/cpiIndex.js";
 import { opexShareNode } from "../src/calc/nodes/opexMeasures.js";
 import { movedDecorate, textOn, withPeriodLabels, withPeriodMarks } from "../src/app/components/Views.js";
 import { southlakeState } from "./southlake.js";
-import { comparedVersions, comparisonYears, REQUIREMENT_STEPS, requirementBridgeData, sideBySide, TOTAL_REVENUE } from "../src/graphing/scenarios.js";
 import { BRIDGE_FALL, BRIDGE_RISE, BRIDGE_TOTAL } from "../src/graphing/bridge.js";
 
 const engine = (() => {
@@ -608,83 +607,27 @@ describe("capex moved between versions (C14)", () => {
     expect(new Set(option.series.map((s) => s.itemStyle.color)).size).toBe(3);
   });
 
-  it("shows each moved project's wash-up carried to the next reset, and a total bar of all moved together (covers GRA-CAPEX-006)", () => {
-    const washup = result("washup");
-    const data = washupMovedData(washup, "Washup", false)!;
-    const carried = (attribution: string) => sum(washup.rows.filter((r) => r.Version === "Washup" && r.Attribution === attribution).map((r) => String(r["Carried to next period"])));
+  it("shows each project's capex wash-up carried to the next reset, and a total bar (covers GRA-CAPEX-006)", () => {
+    const washups = result("washups");
+    const data = washupMovedData(washups, "Washup", false)!;
+    const rows = washups.rows.filter((r) => r.Version === "Washup" && r["Wash-up"] === data.washup);
+    expect(data.washup).toBe("Capex");
     expect(data.base).toBe("Board");
     // Graphing sums at the 20 significant digits `aggregate` uses.
     const near = (v: unknown, d: Decimal) => new Decimal(String(v)).minus(d).abs().lt("1e-12");
     expect(data.categories).toEqual([STAGE2, TOTAL]);
-    expect(near(data.series[1]!.values[0], carried("One at a time"))).toBe(true);
-    expect(near(data.series[2]!.values[1], carried("Together"))).toBe(true);
-    expect(carried("Together").gt(0)).toBe(true); // later commissioning: a refund
+    const carried = sum(rows.map((r) => String(r["Carried to next period"])));
+    expect(near(data.series[1]!.values[0], carried)).toBe(true);
+    expect(near(data.series[2]!.values[1], carried)).toBe(true);
+    expect(carried.gt(0)).toBe(true); // later commissioning: a refund
     expect(data.dueFrom.length).toBeGreaterThan(0);
     // By year: one bar per project and revenue year, the same total.
-    const byYear = washupMovedData(washup, "Washup", true, "0")!;
+    const byYear = washupMovedData(washups, "Washup", true, "0")!;
     expect(byYear.categories.every((c) => c === TOTAL || c.startsWith(`${STAGE2} · FY`))).toBe(true);
     expect(byYear.series[2]!.values.at(-1)).toBe(data.series[2]!.values.at(-1));
-    // A version with no wash-up rows has no chart.
-    expect(washupMovedData(washup, "Base", false)).toBeNull();
-
-    // The total is the "Together" amount, which need not be the sum of the one-at-a-time bars.
-    const t: Table = {
-      name: "washup",
-      columns: [],
-      rows: [
-        { Version: "V", "Base version": "B", Attribution: "Together", Project: "All moved projects", FY: "FY1", "Carried to next period": "900", "Due from": "FY3" },
-        { Version: "V", "Base version": "B", Attribution: "One at a time", Project: "P", FY: "FY1", "Carried to next period": "500", "Due from": "FY3" },
-        { Version: "V", "Base version": "B", Attribution: "One at a time", Project: "Q", FY: "FY1", "Carried to next period": "-200", "Due from": "FY3" },
-      ],
-    };
-    expect(bars(washupMovedData(t, "V", false)!)).toEqual([["Q", "-200"], ["P", "500"], [TOTAL, "900"]]);
-  });
-});
-
-describe("scenario comparison view", () => {
-  const comparison = result("comparison");
-
-  it("lists each charge's price and revenue beside its base, with a total revenue row (covers GRA-SCN-001)", () => {
-    expect(comparedVersions(comparison)).toEqual([
-      { version: "Board", base: "Base" },
-      { version: "High pax", base: "Base" },
-      { version: "Tilt -2%", base: "Base" },
-      { version: "Washup", base: "Board" },
-    ]);
-    const fy = comparisonYears(comparison, "High pax")[2]!;
-    const rows = sideBySide(comparison, "High pax", fy);
-    const node = comparison.rows.filter((r) => r.Version === "High pax" && r.FY === fy && (r.Measure === "Price" || r.Measure === "Revenue"));
-    expect(rows.length).toBe(node.length + 1);
-    for (const r of rows.filter((x) => x.item !== TOTAL_REVENUE)) {
-      const n = node.find((x) => x.Measure === r.measure && x.Item === r.item)!;
-      expect([r.base, r.value, r.difference]).toEqual([String(n["Base value"]), String(n.Value), String(n.Difference)]);
-    }
-    const total = rows.at(-1)!;
-    expect(total.item).toBe(TOTAL_REVENUE);
-    const revenue = (v: string) => sum(result("prices").rows.filter((r) => r.Version === v && r.FY === fy).map((r) => r.Revenue as string));
-    expect(new Decimal(total.value).minus(revenue("High pax")).abs().lte("1e-20")).toBe(true);
-    expect(new Decimal(total.base).minus(revenue("Base")).abs().lte("1e-20")).toBe(true);
-    expect(total.difference).toBe(new Decimal(total.value).minus(total.base).toString());
-  });
-
-  it("steps from the base's requirement to the version's, one block at a time, exactly (covers GRA-SCN-002)", () => {
-    const priced = pricedEndPoints(result("prices"));
-    for (const fys of [null, [comparisonYears(comparison, "Board")[3]!]]) {
-      const data = requirementBridgeData(comparison, "Board", priced, fys);
-      expect(data.categories).toEqual(["Base", ...REQUIREMENT_STEPS, "Board"]);
-      const steps = REQUIREMENT_STEPS.map((_, i) => valueAt(data, BRIDGE_RISE, data.categories[i + 1]!) ?? valueAt(data, BRIDGE_FALL, data.categories[i + 1]!));
-      const end = steps.reduce((t, v) => t.plus(v ?? "0"), new Decimal(valueAt(data, BRIDGE_TOTAL, "Base")!));
-      expect(end.minus(valueAt(data, BRIDGE_TOTAL, "Board")!).abs().lte("1e-20")).toBe(true);
-      const req = (col: string) => sum(comparison.rows.filter((r) => r.Version === "Board" && r.Measure === REQUIREMENT && priced.includes(String(r.Item)) && (fys === null || fys.includes(String(r.FY)))).map((r) => r[col] as string));
-      expect(req("Value").minus(valueAt(data, BRIDGE_TOTAL, "Board")!).abs().lte("1e-20")).toBe(true);
-      expect(req("Base value").minus(valueAt(data, BRIDGE_TOTAL, "Base")!).abs().lte("1e-20")).toBe(true);
-      expect(steps.some((v) => v !== null && v !== undefined && !new Decimal(v).isZero())).toBe(true);
-    }
-    // A change in other revenue is its own step, so the bridge still adds up.
-    const row = (Measure: string, Value: string, base: string) => ({ Version: "B", "Base version": "A", FY: "FY1", Measure, Item: "E", Unit: "$000", Value, "Base value": base, Difference: new Decimal(Value).minus(base).toString(), "% difference": null });
-    const toy: Table = { name: "comparison", columns: comparison.columns, rows: [row("Opex", "10", "8"), row("Other revenue", "-3", "-1"), row(REQUIREMENT, "7", "7")] };
-    const data = requirementBridgeData(toy, "B", null, null);
-    expect([valueAt(data, BRIDGE_RISE, "Opex"), valueAt(data, BRIDGE_FALL, "Other revenue"), valueAt(data, BRIDGE_TOTAL, "A"), valueAt(data, BRIDGE_TOTAL, "B")]).toEqual(["2", "-2", "7", "7"]);
+    // A version with no wash-up rows has no chart, nor a file with no capex wash-up.
+    expect(washupMovedData(washups, "Base", false)).toBeNull();
+    expect(washupMovedData({ ...washups, rows: washups.rows.filter((r) => !String(r.Input).startsWith("Capex")) }, "Washup", false)).toBeNull();
   });
 });
 

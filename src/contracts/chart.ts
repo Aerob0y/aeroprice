@@ -18,6 +18,28 @@ export const ChartView = z.object({
   axis: z.enum(["auto", "zero"]).optional(),
   /** Show the legend (default true). */
   legend: z.boolean().optional(),
+  /** Value labels (GRA-LABEL-001): every value, each series' first and last, or the start of each pricing period; none when left out. */
+  labels: z.enum(["all", "ends", "periods"]).optional(),
+  /** Show the chart as a table (GRA-TABLE-001): cells shaded by size, and money in $000 or $m; a chart when left out. */
+  table: z.object({ shade: z.boolean().optional(), scale: z.enum(["thousands", "millions"]).optional() }).optional(),
+  /** Pricing periods shaded on a chart by year (GRA-BAND-001): each in turn, or the years outside one period; none when left out. */
+  periods: z.union([z.object({ mode: z.literal("each") }), z.object({ mode: z.literal("outside"), period: z.string().min(1) })]).optional(),
+  /** Series drawn as lines over the bars (GRA-MIX-001), by series name; none when left out. */
+  lines: z.array(z.string()).optional(),
+  /** Series read against a second value axis on the right (GRA-MIX-002), by series name; none when left out. */
+  right: z.array(z.string()).optional(),
+  /** When a pricing is compared side by side, its total drawn as a dashed line over this chart (GRA-MIX-003). */
+  comparedLine: z.boolean().optional(),
+  /** The chart's total per passenger, in dollars, as a line on a right-hand axis of its own (GRA-MIX-005). */
+  perPassenger: z.boolean().optional(),
+  /** Short notes at a year with a pointer (GRA-NOTE-001): at its own value, or on top of the data there. */
+  notes: z.array(z.object({ at: z.string().min(1), text: z.string().min(1), value: z.number().optional() })).optional(),
+  /** Spans of years shaded, both ends included, each with an optional name (GRA-NOTE-002). */
+  shade: z.array(z.object({ from: z.string().min(1), to: z.string().min(1), text: z.string().optional() })).optional(),
+  /** One year highlighted, the other years' bars faded (GRA-NOTE-003). */
+  highlight: z.string().min(1).optional(),
+  /** The series drawn bold, the others thinner (GRA-BOLD-001): the shown version on an "Every version" chart. */
+  boldSeries: z.string().optional(),
 });
 export type ChartView = z.infer<typeof ChartView>;
 
@@ -35,6 +57,13 @@ export const ChartOptions = ChartView.extend({
     .optional(),
 });
 export type ChartOptions = z.infer<typeof ChartOptions>;
+
+/**
+ * A point of body text on a Key charts entry (UI-KEY-005): a bullet beside the exhibit on its slide. With `at` (a
+ * category along the chart's x axis, such as "FY2028") the point is numbered, and its number is marked on the chart.
+ */
+export const KeyPoint = z.object({ text: z.string().min(1), at: z.string().min(1).optional() });
+export type KeyPoint = z.infer<typeof KeyPoint>;
 
 export const ChartSpec = z.object({
   id: z.string().min(1),
@@ -67,6 +96,10 @@ export const ChartSpec = z.object({
   note: z.string().optional(),
   /** The reader's own subtitle, in place of the words built from the chart's state (GRA-SUB-001); the unit stays. */
   subtitle: z.string().optional(),
+  /** A view's own name in the Views list (UI-LAB-005); the chart's title when left out. */
+  view: z.string().optional(),
+  /** Bullet points beside the chart on its slide (UI-KEY-005). */
+  points: z.array(KeyPoint).optional(),
 });
 export type ChartSpec = z.infer<typeof ChartSpec>;
 
@@ -135,6 +168,10 @@ export const SavedView = z.object({
   options: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
   /** A short note shown under the view on Key charts (UI-KEY-002). */
   note: z.string().optional(),
+  /** A view's own name in the Views list (UI-LAB-005); the title when left out. */
+  view: z.string().optional(),
+  /** Bullet points beside the view on its slide (UI-KEY-005); never marked on the view. */
+  points: z.array(KeyPoint).optional(),
 });
 export type SavedView = z.infer<typeof SavedView>;
 
@@ -155,8 +192,18 @@ export const KeySection = z.object({
 });
 export type KeySection = z.infer<typeof KeySection>;
 
-/** One entry on Key charts, in page order: a free chart (ChartSpec), a ready-made story view (SavedView) or a section heading. */
-export const KeyChart = z.union([SavedView, KeySection, ChartSpec]);
+/** A text slide on Key charts (UI-KEY-005): a title and bullet points, with no chart. */
+export const KeyText = z.object({
+  kind: z.literal("text"),
+  id: z.string().min(1),
+  title: z.string(),
+  points: z.array(KeyPoint).default([]),
+  note: z.string().optional(),
+});
+export type KeyText = z.infer<typeof KeyText>;
+
+/** One entry on Key charts, in page order: a free chart (ChartSpec), a ready-made story view (SavedView), a section heading or a text slide. */
+export const KeyChart = z.union([SavedView, KeySection, KeyText, ChartSpec]);
 export type KeyChart = z.infer<typeof KeyChart>;
 
 /** Whether a Key charts entry is a ready-made story view rather than a free chart. */
@@ -169,7 +216,12 @@ export function isSection(c: KeyChart): c is KeySection {
   return (c as { kind?: unknown }).kind === "section";
 }
 
+/** Whether a Key charts entry is a text slide. */
+export function isText(c: KeyChart): c is KeyText {
+  return (c as { kind?: unknown }).kind === "text";
+}
+
 /** Whether a Key charts entry is a free chart. */
 export function isFreeChart(c: KeyChart): c is ChartSpec {
-  return !isSavedView(c) && !isSection(c);
+  return !isSavedView(c) && !isSection(c) && !isText(c);
 }

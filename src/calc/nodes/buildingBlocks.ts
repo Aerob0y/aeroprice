@@ -24,7 +24,8 @@ import type { Table } from "../../contracts/table.js";
 import { Decimal } from "../decimal.js";
 import { parameterLookup } from "../parameters.js";
 import { allocatedId, ASSET_TOTALS } from "./allocation.js";
-import { inputNodeId } from "./inputs.js";
+import { ALL_YEARS, inputNodeId } from "./inputs.js";
+import { INCENTIVES, OPENING_POSITION } from "../openingPosition.js";
 
 export const BUILDING_BLOCKS = "building_blocks";
 const ZERO = new Decimal(0);
@@ -32,11 +33,11 @@ const PARTS = ["Opex", "Opening asset value", "Depreciation", "Revaluation", "Cl
 type Part = (typeof PARTS)[number];
 
 /** Building blocks, netting off other revenue when the `other_revenue` dataset is loaded. */
-export function buildingBlocks(otherRevenue: boolean): CalcNode {
+export function buildingBlocks(otherRevenue: boolean, opening = false, incentives = false): CalcNode {
   return {
     id: BUILDING_BLOCKS,
-    version: 6,
-    reads: { datasets: [], settings: [], nodes: [allocatedId("opex"), ASSET_TOTALS, inputNodeId("parameters"), "timegrid", ...(otherRevenue ? [allocatedId("other_revenue")] : [])] },
+    version: 8,
+    reads: { datasets: [], settings: [], nodes: [allocatedId("opex"), ASSET_TOTALS, inputNodeId("parameters"), "timegrid", ...(otherRevenue ? [allocatedId("other_revenue")] : []), ...(opening ? [inputNodeId(OPENING_POSITION)] : []), ...(incentives ? [inputNodeId(INCENTIVES)] : [])] },
     run({ nodes }) {
       const params = parameterLookup(nodes[inputNodeId("parameters")]!);
       const fys = new Set(nodes.timegrid!.rows.map((r) => String(r.fy)));
@@ -56,6 +57,18 @@ export function buildingBlocks(otherRevenue: boolean): CalcNode {
       };
       for (const r of nodes[allocatedId("opex")]!.rows) adder(r.Version, r.FY, r["End point"])("Opex", r.Amount);
       if (otherRevenue) for (const r of nodes[allocatedId("other_revenue")]!.rows) adder(r.Version, r.FY, r["End point"])("Other revenue", r.Amount);
+      // Incentive costs (CALC-INC-001): a cost by year and end point, recovered like opex and shown on its own too.
+      const incentive = new Map<string, Decimal>();
+      if (incentives) {
+        for (const r of nodes[inputNodeId(INCENTIVES)]!.rows) {
+          if (r.Amount === null || r.Amount === undefined || String(r.Amount).trim() === "") continue;
+          if (r["End point"] === null || r["End point"] === undefined || String(r["End point"]).trim() === "") throw new Error("incentives: each row needs an End point");
+          if (String(r.FY) === ALL_YEARS) throw new Error("incentives: each row needs a Date");
+          adder(r.Version, r.FY, r["End point"])("Opex", r.Amount);
+          const k = JSON.stringify([String(r.Version), String(r.FY), String(r["End point"])]);
+          incentive.set(k, (incentive.get(k) ?? ZERO).plus(String(r.Amount)));
+        }
+      }
       for (const r of nodes[ASSET_TOTALS]!.rows) {
         const add = adder(r.Version, r.FY, r["End point"]);
         add("Opening asset value", r.Opening);
@@ -68,6 +81,18 @@ export function buildingBlocks(otherRevenue: boolean): CalcNode {
       const rows: Table["rows"] = [];
       /** Tax losses carried forward per version and end point; keys sort by version, then year. */
       const losses = new Map<string, Decimal>();
+      // Tax losses brought in from the opening position (CALC-OPEN-001), per version and end point.
+      if (opening) {
+        for (const r of nodes[inputNodeId(OPENING_POSITION)]!.rows) {
+          const v = r["Tax losses"];
+          if (v === null || v === undefined || String(v).trim() === "") continue;
+          if (r["End point"] === null || r["End point"] === undefined || String(r["End point"]).trim() === "") throw new Error("opening position: tax losses need an End point");
+          const amount = new Decimal(String(v));
+          if (amount.isNegative()) throw new Error(`opening position: tax losses can't be negative, got ${amount.toString()}`);
+          const k = JSON.stringify([String(r.Version), String(r["End point"])]);
+          losses.set(k, (losses.get(k) ?? ZERO).plus(amount));
+        }
+      }
       for (const key of [...sums.keys()].sort()) {
         const [version, fy, end] = JSON.parse(key) as [string, string, string];
         const s = sums.get(key)!;
@@ -106,6 +131,7 @@ export function buildingBlocks(otherRevenue: boolean): CalcNode {
           "Tax depreciation": s["Tax depreciation"].toString(),
           "Tax loss used": lossUsed.toString(),
           "Tax losses carried forward": lossOut.toString(),
+          ...(incentives ? { Incentives: (incentive.get(key) ?? ZERO).toString() } : {}),
         });
       }
       const money = (name: string) => ({ name, role: "fact" as const, type: "decimal" as const, unit: "$000" });
@@ -117,6 +143,7 @@ export function buildingBlocks(otherRevenue: boolean): CalcNode {
           { name: "End point", role: "dimension", type: "string" },
           ...["Revenue requirement", "Opex", "Depreciation", "Revaluation", "Return on capital", "Tax", "Opening asset value", "Closing asset value", "Interest", "Other revenue", "Opening gross asset value", "Tax depreciation", "Tax loss used"].map(money),
           { ...money("Tax losses carried forward"), aggregation: { kind: "snapshot" as const, period: "FY" } },
+          ...(incentives ? [money("Incentives")] : []),
         ],
         rows,
       };

@@ -38,8 +38,8 @@ import { stringSetting } from "../settings.js";
 import { ASSET_TOTALS } from "./allocation.js";
 import { BUILDING_BLOCKS } from "./buildingBlocks.js";
 import { inputNodeId } from "./inputs.js";
-import { PERIODS } from "./periods.js";
-import { chargeShares, chargeTilt, PRICES } from "./prices.js";
+import { periodRows, PERIODS } from "./periods.js";
+import { chargeShares, chargeTilt, MODEL_PRICES } from "./prices.js";
 
 export const RESIDUAL_RAB = "residual_rab";
 const ZERO = new Decimal(0);
@@ -49,8 +49,8 @@ type Field = (typeof FIELDS)[number];
 const num = (v: unknown) => (v === null || v === undefined || v === "" ? ZERO : new Decimal(String(v)));
 
 /** The horizon: every year that is in a pricing period, in order; the periods must run back to back. */
-export function levelisationHorizon(periods: Table): string[] {
-  const rows = periods.rows;
+export function levelisationHorizon(periods: Table, version: string): string[] {
+  const rows = periodRows(periods, version);
   const inPeriod = rows.map((r) => r.Period !== null && r.Period !== undefined);
   const first = inPeriod.indexOf(true);
   const last = inPeriod.lastIndexOf(true);
@@ -62,18 +62,17 @@ export function levelisationHorizon(periods: Table): string[] {
 
 export const residualRabNode: CalcNode = {
   id: RESIDUAL_RAB,
-  version: 3,
+  version: 4,
   reads: {
     datasets: ["charges"],
     settings: ["priceEscalation"],
-    nodes: [PRICES, BUILDING_BLOCKS, ASSET_TOTALS, PERIODS, inputNodeId("parameters")],
+    nodes: [MODEL_PRICES, BUILDING_BLOCKS, ASSET_TOTALS, PERIODS, inputNodeId("parameters")],
   },
   run({ datasets, settings, nodes }) {
     const escalation = stringSetting(settings, "priceEscalation");
     if (escalation !== "CPI" && escalation !== "Flat") throw new Error(`priceEscalation must be "CPI" or "Flat", got "${escalation}"`);
     const params = parameterLookup(nodes[inputNodeId("parameters")]!);
     const shares = chargeShares(datasets.charges!);
-    const horizon = levelisationHorizon(nodes[PERIODS]!);
 
     const sums = new Map<string, Record<Field, Decimal>>();
     const add = (version: unknown, fy: unknown, end: unknown, field: Field, value: unknown, key?: string) => {
@@ -103,7 +102,7 @@ export const residualRabNode: CalcNode = {
     const filled = (v: unknown) => v !== null && v !== undefined && String(v).trim() !== "";
     // Charges with their own pricing terms or a weight are not levelised (CALC-RAB-006).
     const own = new Set(datasets.charges!.rows.filter((c) => filled(c.Periods) || filled(c["First charge year"]) || String(c.Profile ?? "").trim() === "Asset growth" || filled(c.Weight)).map((c) => String(c.Charge)));
-    for (const r of nodes[PRICES]!.rows) {
+    for (const r of nodes[MODEL_PRICES]!.rows) {
       if (own.has(String(r.Charge))) continue;
       priced.set(JSON.stringify([String(r.Version), String(r.FY), String(r.Charge)]), r);
       charges.set(String(r.Charge), String(r.Recovers));
@@ -113,6 +112,8 @@ export const residualRabNode: CalcNode = {
 
     const rows: Table["rows"] = [];
     for (const version of params.versions.filter((v) => versions.has(v))) {
+      // Each version levelises over its own pricing periods (CALC-PER-006).
+      const horizon = levelisationHorizon(nodes[PERIODS]!, version);
       let acc = ONE;
       const timing = horizon.map((fy, i) => {
         const wacc = params.need(version, fy, "WACC");

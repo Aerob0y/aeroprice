@@ -1,7 +1,7 @@
 /** Asset roll-forward options: first-year depreciation, roll-forward continuity, revaluation by pool, charge profiles. */
 import { describe, expect, it } from "vitest";
 import { Decimal } from "../src/calc/decimal.js";
-import { makeWashupNode } from "../src/calc/nodes/washup.js";
+import { makeWashupsNode } from "../src/calc/nodes/washups.js";
 import { ASSET_ROLL, INTEREST_RATES, assetRollNode, makeAssetRollNode, revaluationApplies, revaluationRate } from "../src/calc/nodes/assetRoll.js";
 import { parameterLookup } from "../src/calc/parameters.js";
 import { inputNodeId } from "../src/calc/nodes/inputs.js";
@@ -394,7 +394,7 @@ describe("return on work in progress", () => {
     expect(assetRollNode.reads.nodes).not.toContain(inputNodeId(INTEREST_RATES));
     expect(makeAssetRollNode(true).reads.nodes).toContain(inputNodeId(INTEREST_RATES));
     expect(makeAssetRollNode(true).id).toBe(ASSET_ROLL);
-    expect(makeWashupNode(false).reads.nodes).not.toContain(inputNodeId(INTEREST_RATES));
-    expect(makeWashupNode(false, false, true).reads.nodes).toContain(inputNodeId(INTEREST_RATES));
+    expect(makeWashupsNode(false).reads.nodes).not.toContain(inputNodeId(INTEREST_RATES));
+    expect(makeWashupsNode(false, false, true).reads.nodes).toContain(inputNodeId(INTEREST_RATES));
   });
 });

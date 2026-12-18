@@ -12,7 +12,7 @@
  */
 import DecimalBase from "decimal.js";
 import type { Question } from "../contracts/questions.js";
-import { isFreeChart, isSection, type ChartSpec, type KeyChart, type KeySection } from "../contracts/chart.js";
+import { isFreeChart, isSection, isText, type ChartSpec, type KeyChart, type KeySection } from "../contracts/chart.js";
 import type { Cell, Table } from "../contracts/table.js";
 
 /** Sums of rows added up in a share file: wide enough that a sum of model decimals is exact. */
@@ -204,7 +204,8 @@ export function buildShare(results: Record<string, Table>, req: ShareRequest): {
     }
   }
   const kept = new Set(charts.map((c) => c.id));
-  const leftOut = (req.charts ?? []).filter((c) => !isSection(c) && !kept.has(c.id)).map((c) => c.title);
+  // Text slides are not charts: a share file never carries them, and they are not named as charts left out.
+  const leftOut = (req.charts ?? []).filter((c) => !isSection(c) && !isText(c) && !kept.has(c.id)).map((c) => c.title);
   if (req.audience === "reviewer" && req.model === undefined) throw new Error("A reviewer file needs the model");
   return {
     payload: {

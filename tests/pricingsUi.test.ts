@@ -1,16 +1,18 @@
 /** Pricings in the app: the grouped picker, Made of, swaps, renames, base case and starting a pricings file. */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { modelNodes } from "../src/calc/registry.js";
 import type { Table } from "../src/contracts/table.js";
 import { Engine } from "../src/engine/engine.js";
 import { applyEdit, toModelState, type AppState, type Edit } from "../src/state/app.js";
 import { bundledAppState } from "../src/app/southlake.js";
-import { freshName, inputChoices, madeOf, makeBaseEdits, pricingGroups, pricingsOf, renameEdits, startPricingsSource, swapEdits } from "../src/app/pricings.js";
+import { compareEdits, copyEdits, freshName, inputChoices, madeOf, makeBaseEdits, newOptionEdits, pathEdits, planEdits, pricingGroups, pricingsOf, renameEdits, showEdits, startPricingsSource, swapEdits, waccText } from "../src/app/pricings.js";
 import { saveWhatIfEdits } from "../src/app/capexWhatIf.js";
 import { reviewerModel } from "../src/app/share.js";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { VersionsPage } from "../src/app/components/Pricings.js";
+import { addPlanEdits } from "../src/app/periodPlans.js";
 
 const AT = "2026-12-14T00:00:00Z";
 const run = (s: AppState, edits: Edit[]) => edits.reduce((x, e) => applyEdit(x, e, AT), s);
@@ -29,7 +31,7 @@ describe("pricings in the app", () => {
     const shown = model.datasets.versions!.rows.map((r) => String(r.Version));
     expect(pricingGroups(model.datasets.versions, [...shown, "Elsewhere"])).toEqual([
       { label: "Base case", options: ["Minimal capex"] },
-      { label: "Options", options: ["Minimal high growth", "Minimal negative growth", "Major redevelopment", "Major high growth", "Major negative growth", "Major on last plan traffic", "Major tilted overall", "Major tilted per asset"] },
+      { label: "Options", options: ["Major redevelopment", "Major high growth", "Major negative growth"] },
       { label: "Past pricings", options: ["Last plan"] },
       { label: "Other", options: ["Elsewhere"] },
     ]);
@@ -38,26 +40,37 @@ describe("pricings in the app", () => {
   });
 
   it("lists what a pricing is made of, with the versions that hold each input (covers UI-PRICING-002)", () => {
-    const lines = madeOf(raw, "Major on last plan traffic");
+    const lines = madeOf(raw, "Major high growth");
     expect(lines.map((l) => [l.column, l.version])).toEqual([
-      ["Opex", "Major redevelopment"], ["Capex", "Major redevelopment"], ["Traffic", "Last plan"], ["Parameters", "Minimal capex"], ["Other inputs", "Major redevelopment"],
+      ["Opex", "Major redevelopment"], ["Capex", "Major redevelopment"], ["Traffic", "Minimal high growth"], ["Parameters", "Minimal capex"], ["Other inputs", "Major redevelopment"],
     ]);
     expect(lines[1]!.choices).toEqual(["Minimal capex", "Major redevelopment", "Last plan"]);
     expect(madeOf(raw, "No such pricing")).toEqual([]);
   });
 
-  it("swaps an option's input in place and copies the base case or a past pricing into a new option (covers UI-PRICING-002)", () => {
-    const inPlace = swapEdits(ridgeway, "Major redevelopment", "Traffic", "Minimal high growth");
-    expect(inPlace.show).toBe("Major redevelopment");
-    expect(pricingRow(run(ridgeway, inPlace.edits), "Major redevelopment")!.Traffic).toBe("Minimal high growth");
-    const copy = swapEdits(ridgeway, "Minimal capex", "Capex", "Major redevelopment");
-    expect(copy.show).toBe("Minimal capex option");
-    const after = run(ridgeway, copy.edits);
-    expect(pricingRow(after, "Minimal capex")!.Capex).toBe("Minimal capex");
-    expect(pricingRow(after, "Minimal capex option")).toMatchObject({ Status: "Option", "Compare with": "Minimal capex", Capex: "Major redevelopment", Traffic: "Minimal capex" });
-    expect(freshName(after, "Minimal capex option")).toBe("Minimal capex option 2");
-    // The new option is priced.
-    expect(toModelState(after).model.datasets.versions!.rows.map((r) => r.Version)).toContain("Minimal capex option");
+  it("swaps any pricing's input in place, the base case and a past pricing included, with no copy (covers UI-PRICING-002)", () => {
+    const count = (s: AppState) => s.sources.pricings!.raw.length;
+    for (const name of ["Major redevelopment", "Minimal capex", "Last plan"]) {
+      const swap = swapEdits(ridgeway, name, "Traffic", "Minimal high growth");
+      expect(swap.show).toBe(name);
+      const after = run(ridgeway, swap.edits);
+      expect(pricingRow(after, name)!.Traffic).toBe("Minimal high growth");
+      expect(count(after)).toBe(count(ridgeway));
+    }
+    expect(freshName(ridgeway, "Minimal capex")).toBe("Minimal capex 2");
+  });
+
+  it("shows a pricing's picks read-only on chart pages and changes them on Pricings and versions (covers UI-PRICING-002)", () => {
+    const app = readFileSync("src/app/App.tsx", "utf8");
+    const panel = app.slice(app.indexOf("const madeOfPanel"), app.indexOf(") : null;", app.indexOf("const madeOfPanel")));
+    expect(panel).toContain("editable={false}");
+    expect(panel).not.toContain("swapEdits");
+    const pricings = pricingsOf(raw)!;
+    const page = (editable: boolean) => renderToStaticMarkup(createElement(VersionsPage, { raw, pricings, error: null, editable, onShow: () => {}, onStart: () => null, onRename: () => null, onMakeBase: () => {} }));
+    const options = pricings.filter((p) => p.status === "Option").length;
+    expect(page(true).match(/>Make base case<\/button>/g)).toHaveLength(options);
+    expect(page(true).match(/>Rename<\/button>/g)).toHaveLength(pricings.length);
+    expect(page(false)).not.toContain("Make base case");
   });
 
   it("renames a pricing with what is compared with it, and makes an option the base case (covers UI-PRICING-002)", () => {
@@ -73,29 +86,66 @@ describe("pricings in the app", () => {
     expect(v.find((r) => r.Role === "Previous plan")!.Version).toBe("Minimal capex");
   });
 
-  it("shows the pricings as a grid and each input's versions with the pricings that use them (covers UI-PRICING-003)", () => {
-    const html = renderToStaticMarkup(createElement(VersionsPage, { raw, pricings: pricingsOf(raw), error: null, editable: true, onShow: () => {}, onStart: () => null }));
-    const rows = [...html.matchAll(/<tr( class="base")?><th scope="row"><button[^>]*>([^<]+)<\/button>/g)].map((m) => m[2]);
-    expect(rows).toEqual(["Minimal capex", "Minimal high growth", "Minimal negative growth", "Major redevelopment", "Major high growth", "Major negative growth", "Major on last plan traffic", "Major tilted overall", "Major tilted per asset", "Last plan"]);
-    expect(html).toContain("<td>Set 2022-12-01</td>");
-    // Last plan's traffic differs from the base case; its opex does not.
-    expect(html).toMatch(/Last plan<\/button><\/th><td>Set 2022-12-01<\/td><td>Minimal capex<\/td><td class="differs">Last plan<\/td>/);
-    expect(html).toContain("<h4>Traffic</h4>");
-    expect(html).toMatch(/Last plan<\/span> <span class="hint">\d+ rows<\/span><span class="used-by"> used by Major on last plan traffic, Last plan<\/span>/);
+  it("shows the pricings as columns read down, and each input's versions with how many pricings use them (covers UI-PRICING-003)", () => {
+    const html = renderToStaticMarkup(createElement(VersionsPage, { raw, pricings: pricingsOf(raw), error: null, editable: true, onShow: () => {}, onStart: () => null, onSwap: () => {} }));
+    const heads = [...html.matchAll(/<button class="link pricing-name"[^>]*>([^<]+)<\/button>/g)].map((m) => m[1]);
+    expect(heads).toEqual(["Minimal capex", "Major redevelopment", "Major high growth", "Major negative growth", "Last plan"]);
+    expect(html).toMatch(/<td colSpan="3" class="group-option">Options<\/td>/i);
+    expect(html).toContain('<span class="status">Set 2025-05-01</span>');
+    for (const t of ["What it is made of", "Comparison"]) expect(html).toContain(t);
+    // The Traffic row: the base case's own, Last plan differs; Last plan's opex is the base case's (grey).
+    const row = (label: string) => html.slice(html.indexOf(`<th scope="row">${label}`), html.indexOf("</tr>", html.indexOf(`<th scope="row">${label}`)));
+    const cells = (label: string) => [...row(label).matchAll(/<td class="([^"]+)">/g)].map((m) => m[1]);
+    expect(cells("Traffic")[0]).toBe("is-base");
+    expect(cells("Traffic")[4]).toBe("differs");
+    expect(cells("Opex")[4]).toBe("same");
+    expect(row("Traffic")).toContain('aria-label="Last plan Traffic"');
+    // Versions of each input: counts, the actuals as a shared base, and versions no pricing uses.
+    expect(html).toContain("Versions of each input");
+    // The page takes the whole screen width.
+    expect(readFileSync("src/app/App.tsx", "utf8")).toContain('tab === "versions" ? "wide-main"');
+    expect(readFileSync("src/app/styles.css", "utf8")).toContain("main.wide-main { max-width: none; }");
+    expect(html).toContain("Passenger forecasts (Traffic)");
+    expect(html).toMatch(/<span class="version-chip">Last plan<b>1 pricing<\/b><\/span>/);
+    expect(html).toMatch(/<span class="version-chip unused">Major high growth<b>not used<\/b><\/span>/);
+    expect(html).toMatch(/<span class="version-chip under">Actuals<b>shared base<\/b><\/span>/);
+    expect(html).not.toContain(" rows</span>");
     expect(html).not.toContain("Start pricings");
     const bad = renderToStaticMarkup(createElement(VersionsPage, { raw, pricings: null, error: "pricings: oops", editable: true, onShow: () => {}, onStart: () => null }));
     expect(bad).toContain("The pricings file has an error");
     expect(bad).toContain("Start pricings from these versions");
   });
 
+  it("marks each pricing Primary or Secondary and switches it in place (covers UI-PRICING-006)", () => {
+    const html = renderToStaticMarkup(createElement(VersionsPage, { raw, pricings: pricingsOf(raw), error: null, editable: true, onShow: () => {}, onStart: () => null, onShowAs: () => {} }));
+    expect(html.match(/★ Primary<\/button>/g)).toHaveLength(3);
+    expect(html.match(/☆ Secondary<\/button>/g)).toHaveLength(2);
+    const read = renderToStaticMarkup(createElement(VersionsPage, { raw, pricings: pricingsOf(raw), error: null, editable: false, onShow: () => {}, onStart: () => null, onShowAs: () => {} }));
+    expect(read).not.toContain("★ Primary</button>");
+    expect(read).toContain("★ Primary</span>");
+    // An option made Primary is written; switched back, its default is written as blank. Nothing is copied.
+    let s = run(ridgeway, showEdits(ridgeway, "Major high growth", "Primary").edits);
+    expect(pricingRow(s, "Major high growth")!.Show).toBe("Primary");
+    expect(pricingsOf(toModelState(s).raw)!.find((p) => p.name === "Major high growth")!.show).toBe("Primary");
+    s = run(s, showEdits(s, "Major high growth", "Secondary").edits);
+    expect(pricingRow(s, "Major high growth")!.Show).toBe("");
+    s = run(s, showEdits(s, "Last plan", "Secondary").edits);
+    expect(pricingRow(s, "Last plan")!.Show).toBe("Secondary");
+    expect(s.sources.pricings!.raw.length).toBe(ridgeway.sources.pricings!.raw.length);
+    // What a pricing is compared with is chosen in place too.
+    s = run(s, compareEdits(s, "Major high growth", "Minimal capex").edits);
+    expect(pricingRow(s, "Major high growth")!["Compare with"]).toBe("Minimal capex");
+    expect(() => compareEdits(s, "Last plan", "Last plan")).toThrow(/itself/);
+  });
+
   it("offers only an input's own versions on the Traffic, Opex and Capex pages (covers UI-PRICING-005)", () => {
     const shown = model.datasets.versions!.rows.map((r) => String(r.Version));
     const traffic = inputChoices(raw, model.datasets.versions, shown, "traffic")!;
     expect(traffic.map((c) => [c.label, c.show])).toEqual([
-      ["Minimal capex", "Minimal capex"], ["Minimal high growth", "Minimal high growth"], ["Minimal negative growth", "Minimal negative growth"], ["Last plan", "Last plan"],
+      ["Minimal capex", "Minimal capex"], ["Minimal high growth", "Major high growth"], ["Minimal negative growth", "Major negative growth"], ["Last plan", "Last plan"],
     ]);
-    expect(traffic[0]!.members).toEqual(["Minimal capex", "Major redevelopment", "Major tilted overall", "Major tilted per asset"]);
-    expect(traffic[3]!.members).toEqual(["Major on last plan traffic", "Last plan"]);
+    expect(traffic[0]!.members).toEqual(["Minimal capex", "Major redevelopment"]);
+    expect(traffic[3]!.members).toEqual(["Last plan"]);
     expect(inputChoices(raw, model.datasets.versions, shown, "capex")!.map((c) => c.label)).toEqual(["Minimal capex", "Major redevelopment", "Last plan"]);
     // Without pricings, each version is grouped under its nearest version holding rows of that input.
     const pc = toModelState(bundledAppState("portcalder"));
@@ -127,27 +177,111 @@ describe("pricings in the app", () => {
 
   it("keeps a capex what-if on a pricing as a capex version and a new option (covers UI-CAPEX-WHATIF-002)", () => {
     const pricings = pricingsOf(raw);
-    const steps = saveWhatIfEdits(ridgeway, raw, "Major on last plan traffic", [{ column: "Group", name: "Terminal", scale: "2" }], "Bigger terminal", "test", pricings);
+    const steps = saveWhatIfEdits(ridgeway, raw, "Major high growth", [{ column: "Group", name: "Terminal", scale: "2" }], "Bigger terminal", "test", pricings);
     expect(steps.map((s) => s.kind)).toEqual(["addRows", "addRows", "addRow"]);
     const saved = run(ridgeway, steps);
     expect(saved.sources.versions!.raw.at(-1)!.slice(0, 2)).toEqual(["Bigger terminal", "Major redevelopment"]);
-    expect(pricingRow(saved, "Bigger terminal")).toMatchObject({ Status: "Option", "Compare with": "Major on last plan traffic", Capex: "Bigger terminal", Traffic: "Last plan" });
+    expect(pricingRow(saved, "Bigger terminal")).toMatchObject({ Status: "Option", "Compare with": "Major high growth", Capex: "Bigger terminal", Traffic: "Minimal high growth" });
     const next = toModelState(saved);
     expect(next.status.pricings!.issues).toEqual([]);
     expect(next.model.datasets.versions!.rows.map((r) => r.Version)).toContain("Bigger terminal");
   });
 
   it("cuts a reviewer file to the chosen pricings and the input versions they use (covers STO-REV-001)", () => {
-    const cut = reviewerModel(ridgeway, model.datasets.versions, ["Major on last plan traffic"], []);
-    expect(cut.sources.pricings!.raw.slice(1).map((r) => r[0])).toEqual(["Major on last plan traffic"]);
+    const cut = reviewerModel(ridgeway, model.datasets.versions, ["Major high growth"], []);
+    expect(cut.sources.pricings!.raw.slice(1).map((r) => r[0])).toEqual(["Major high growth"]);
     // Compare with names a pricing left out, so it is blanked.
-    expect(pricingRow(cut, "Major on last plan traffic")!["Compare with"]).toBe("");
+    expect(pricingRow(cut, "Major high growth")!["Compare with"]).toBe("");
     const kept = new Set(cut.sources.versions!.raw.slice(1).map((r) => r[0]));
-    for (const v of ["Actuals", "Minimal capex", "Major redevelopment", "Last plan"]) expect(kept.has(v)).toBe(true);
-    expect(kept.has("Minimal high growth")).toBe(false);
+    for (const v of ["Actuals", "Minimal capex", "Major redevelopment", "Minimal high growth"]) expect(kept.has(v)).toBe(true);
+    expect(kept.has("Last plan")).toBe(false);
     const { model: m, status } = toModelState(cut);
     expect(status.pricings!.issues).toEqual([]);
-    expect(m.datasets.versions!.rows.map((r) => r.Version)).toEqual(["Major on last plan traffic"]);
+    expect(m.datasets.versions!.rows.map((r) => r.Version)).toEqual(["Major high growth"]);
   });
 });
 
+
+describe("options table (covers UI-OPT-001)", () => {
+  const ridgeway = bundledAppState("ridgeway");
+  const short = "PSE4: FY2027-FY2029; PSE5: FY2030-FY2034";
+
+  it("makes a new option from the base case and gives it a periods plan and its own traffic, without editing a file", () => {
+    const made = newOptionEdits(ridgeway);
+    expect(made.show).toBe("New option");
+    let s = run(ridgeway, made.edits);
+    expect(pricingRow(s, "New option")).toMatchObject({ Status: "Option", "Compare with": "Minimal capex" });
+    // A copy starts with Show blank (CALC-PRICING-009): a new option is a secondary scenario.
+    expect(pricingRow(s, "New option")!.Show ?? "").toBe("");
+    const copy = copyEdits(ridgeway, "Major redevelopment");
+    expect(pricingRow(ridgeway, "Major redevelopment")!.Show).toBe("Primary");
+    expect(pricingRow(run(ridgeway, copy.edits), copy.show)!.Show).toBe("");
+    s = run(s, addPlanEdits(s, short, "Short first").edits);
+    // An option changes in place, and the Pricing periods column is added.
+    const periods = planEdits(s, "New option", "Short first");
+    expect(periods.show).toBe("New option");
+    s = run(s, periods.edits);
+    expect(pricingRow(s, "New option")!["Pricing periods"]).toBe("Short first");
+    expect(pricingRow(s, "Minimal capex")!["Pricing periods"]).toBe("");
+    const traffic = swapEdits(s, "New option", "Traffic", "Minimal high growth");
+    s = run(s, traffic.edits);
+    expect(pricingRow(s, "New option")!.Traffic).toBe("Minimal high growth");
+    expect(toModelState(s).status.pricings!.issues).toEqual([]);
+    expect(toModelState(s).model.scenarios!["New option"]!.pricing.pricingPeriods).toBe(short);
+    // The base case changes in place too, with no copy; blank goes back to its settings' periods.
+    const rows = s.sources.pricings!.raw.length;
+    const fromBase = planEdits(s, "Minimal capex", "Short first");
+    expect(fromBase.show).toBe("Minimal capex");
+    s = run(s, fromBase.edits);
+    expect(pricingRow(s, "Minimal capex")!["Pricing periods"]).toBe("Short first");
+    expect(s.sources.pricings!.raw.length).toBe(rows);
+    s = run(s, planEdits(s, "New option", "").edits);
+    expect(toModelState(s).model.scenarios?.["New option"]?.pricing.pricingPeriods).toBeUndefined();
+    expect(toModelState(s).model.scenarios!["Minimal capex"]!.pricing.pricingPeriods).toBe(short);
+  });
+
+  it("draws drop-downs, a plan drop-down per pricing with no periods editor, the WACC and + New option when editable", () => {
+    let s = run(ridgeway, addPlanEdits(ridgeway, short, "Short first").edits);
+    s = run(s, planEdits(s, "Major high growth", "Short first").edits);
+    const { model, raw } = toModelState(s);
+    const html = renderToStaticMarkup(createElement(VersionsPage, {
+      raw, pricings: pricingsOf(raw), error: null, editable: true, onShow: () => {}, onStart: () => null,
+      onSwap: () => {}, onPlan: () => {}, onNewOption: () => {}, plans: [{ name: "Short first" }], openPlans: () => {},
+      periodsOf: (p: string) => ({ text: String(model.scenarios?.[p]?.pricing.pricingPeriods ?? model.settings.pricingPeriods ?? ""), own: false }),
+      waccOf: () => "7.4%",
+    }));
+    expect(html).toContain("+ New option");
+    expect(html).toContain('aria-label="Minimal capex Traffic"');
+    expect(html).toContain('aria-label="Minimal capex pricing periods"');
+    expect(html).toContain("Not from a plan");
+    expect(html).toContain('<option value="Short first" selected="">Short first</option>');
+    expect(html).toContain("PSE4 3 years, PSE5 5 years");
+    expect(html).toContain("Edit plans…");
+    expect(html).toContain("period-bands");
+    expect(html).not.toContain("Years…");
+    expect(html).not.toContain("period-strip");
+    expect(html).toContain("7.4%");
+    expect(waccText({ name: "p", columns: [], rows: [{ Version: "A", FY: "All years", Parameter: "WACC", Value: "0.0742" }] } as unknown as Table, "A")).toBe("7.42%");
+  });
+});
+
+describe("price path per option (covers UI-OPT-003)", () => {
+  it("adds the Price path column when missing and changes any pricing in place", () => {
+    const ridgeway = bundledAppState("ridgeway");
+    expect(ridgeway.sources.pricings!.raw[0]).not.toContain("Price path");
+    const first = pathEdits(ridgeway, "Major high growth", "price_real");
+    expect(first.show).toBe("Major high growth");
+    let s = run(ridgeway, first.edits);
+    expect(pricingRow(s, "Major high growth")!["Price path"]).toBe("price_real");
+    expect(pricingRow(s, "Minimal capex")!["Price path"]).toBe("");
+    const fromBase = pathEdits(s, "Minimal capex", "revenue_nominal");
+    expect(fromBase.show).toBe("Minimal capex");
+    s = run(s, fromBase.edits);
+    expect(pricingRow(s, "Minimal capex")).toMatchObject({ "Price path": "revenue_nominal", Status: "Base case" });
+    const { model, raw } = toModelState(s);
+    expect(model.datasets.price_paths!.rows.filter((r) => r.Target).map((r) => [r.Version, r.Target])).toEqual([["Minimal capex", "revenue_nominal"], ["Major high growth", "price_real"]]);
+    const html = renderToStaticMarkup(createElement(VersionsPage, { raw, pricings: pricingsOf(raw), error: null, editable: true, onShow: () => {}, onStart: () => null, onPath: () => {} }));
+    expect(html).toContain('aria-label="Major high growth price path"');
+    expect(html).toContain("Price rising with CPI");
+  });
+});
