@@ -4,6 +4,8 @@
  */
 import { withPackTemplate } from "./packTemplate.js";
 import { WACC_SCENARIOS } from "./waccScenarios.js";
+import { ReferenceChecksPage } from "./components/ReferenceChecks.js";
+import { REFERENCE_RESULTS } from "../graphing/referenceChecks.js";
 import type { TimelineStep } from "../graphing/timeline.js";
 import { ChartExportContext, chartStyleOf } from "./chartStyle.js";
 import { withDerivedInputs } from "./derived.js";
@@ -72,7 +74,7 @@ import { browserStore, canReload, pickWithHandles, recentLabel, recentRecord, re
 
 export const ENGINE_VERSION = "0.3.0";
 
-type Tab = "start" | "about" | "data" | "versions" | "periods" | "overview" | "flow" | `st:${string}` | `ds:${string}` | "keycharts" | "whatif" | "airports" | "window" | "carried" | "settings" | "audit";
+type Tab = "start" | "about" | "data" | "versions" | "periods" | "overview" | "flow" | `st:${string}` | `ds:${string}` | "keycharts" | "whatif" | "airports" | "window" | "carried" | "reference" | "settings" | "audit";
 
 export function App() {
   // The page address holds the tab and the chart shown on it (GRA-OPT-003), so a link or a reload opens it as it was.
@@ -415,7 +417,7 @@ export function App() {
                 // Presentation mode (UI-PRES-001) hides Input data and Settings with the Data menu, and Other airports.
                 if (!pageAllowed(item.page, !!readOnly) || (!show.dataMenu && (item.page === "data" || item.page === "settings")) || (presenting && item.page === "airports")) return [];
                 const label = item.page === "keycharts" ? `${item.label} (${state.charts.filter((c) => !isSection(c)).length})` : item.label;
-                return [{ key: item.page, label, on: tab === item.page, pick: () => open(item.page as Tab) }];
+                return [{ key: item.page, label, on: tab === item.page, pick: () => open(item.page as Tab), ...(item.diagnostics ? { group: "diagnostics", heading: "Diagnostics" } : {}) }];
               }
               if (!show.dataMenu) return [];
               return packDownloads(!!readOnly).map((d) => ({ key: d.label, label: d.label, group: "downloads", disabled: d.disabled ?? false, pick: () => fileAction(d.action) }));
@@ -473,6 +475,7 @@ export function App() {
         {tab === "airports" && <ReferenceAirportsPage results={results} pick={pick} bar={bar} benchmarks={raw.datasets.benchmarks} />}
         {tab === "window" && <WindowReportPage results={results} pick={pick} bar={bar} yearEndMonth={yearEndMonth ?? 6} />}
         {tab === "carried" && <MoneyCarriedPage results={results} pick={pick} bar={bar} />}
+        {tab === "reference" && <ReferenceChecksPage results={results} pick={pick} bar={bar} reference={raw.datasets[REFERENCE_RESULTS]} />}
         {tab === "whatif" && <WhatIf model={model} raw={raw} pick={pick} bar={bar} results={results} runMixes={runMixes} draft={sandbox} setDraft={setSandbox}
           kept={state.kept}
           onKeep={readOnly || presenting ? undefined : (q) => {

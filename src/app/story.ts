@@ -124,12 +124,12 @@ const preset = (name: PresetName): StepChart => ({ kind: "preset", preset: name 
 
 
 /** A page of the app that is not a story tab, as the top bar names it (UI-NAV-001). */
-export type ScreenPage = "overview" | "data" | "versions" | "periods" | "settings" | "flow" | "airports" | "window" | "carried" | "whatif" | "keycharts";
+export type ScreenPage = "overview" | "data" | "versions" | "periods" | "settings" | "flow" | "airports" | "window" | "carried" | "reference" | "whatif" | "keycharts";
 
 /** One entry of a top-bar screen's list: a story tab, another page, or the Pack downloads (UI-NAV-001, UI-NAV-004). */
 export type ScreenItem =
   | { kind: "topic"; id: TopicId; diagnostics?: true }
-  | { kind: "page"; page: ScreenPage; label: string }
+  | { kind: "page"; page: ScreenPage; label: string; diagnostics?: true }
   /** The Excel export and the share files (`packDownloads`). */
   | { kind: "downloads" };
 
@@ -177,6 +177,8 @@ export const SCREENS: readonly { id: "overview" | "inputs" | "options" | "result
       { kind: "page", page: "airports", label: "Other airports" },
       { kind: "page", page: "flow", label: "How it works" },
       { kind: "topic", id: "washups", diagnostics: true },
+      // Another model's figures beside this one's (UI-REFCHK-001).
+      { kind: "page", page: "reference", label: "Against another model", diagnostics: true },
     ],
   },
   { id: "whatif", name: "What-if", items: [{ kind: "page", page: "whatif", label: "What-if" }] },

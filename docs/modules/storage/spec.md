@@ -23,3 +23,4 @@
 - **STO-KEEP-001** The save file SHALL keep the What-if questions kept as options (UI-SANDBOX-007), each with its name, the version it came from and its mix; files saved before them have none. Test: `tests/keep.test.ts`.
 - **STO-SET-001** The save file SHALL keep each set pricing's record (CALC-SET-001), one per pricing, a new record replacing the old; older files have none. Test: `tests/reproduce.test.ts`.
 - **STO-TIME-001** The consultation timeline's steps (name and date) SHALL be kept in the model state, set as one edit (so one Undo), cleared by an empty list, and SHALL come back unchanged when the save file is opened. Test: `tests/timeline.test.ts`.
+- **STO-REFCHK-001** The `reference_results` input SHALL be left out of reviewer share files (and, as no story step draws it, of packs), so another model's figures stay on the computer that loaded them. Test: `tests/referenceChecks.test.ts`.

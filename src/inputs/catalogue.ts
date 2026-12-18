@@ -44,6 +44,7 @@ export const INPUT_FILES: readonly InputFile[] = [
   { name: "agreed_prices", purpose: "Prices agreed with airlines, by year and charge, for an agreed price path.", required: false },
   { name: "airline_agreements", purpose: "Prices agreed with an airline below the published price, by charge and years.", required: false, without: "every airline pays the published price" },
   { name: "incentives", purpose: "The cost of incentives offered to airlines, by year and end point, recovered like opex.", required: false, without: "no incentive costs are recovered" },
+  { name: "reference_results", purpose: "Another model's prices, revenue, asset values and depreciation to check this one against; never shared.", required: false },
   { name: "benchmarks", purpose: "Other airports' public figures (per passenger, by year) to set beside this one on Other airports; never priced.", required: false },
   { name: "opening_position", purpose: "Where the last period left off: money still owed either way, and tax losses.", required: false, without: "the model starts owing nothing and with no tax losses" },
 ];
@@ -71,6 +72,16 @@ export const EXAMPLES: Readonly<Record<string, { columns: readonly ExampleColumn
       { name: "Rate", role: "fact", type: "decimal" },
     ],
     row: ["Construction cost", "2027-06-30", "0.035"],
+  },
+  reference_results: {
+    columns: [
+      { name: "Measure", role: "dimension", type: "string" },
+      { name: "Year", role: "dimension", type: "string" },
+      { name: "Charge", role: "dimension", type: "string" },
+      { name: "Class", role: "dimension", type: "string" },
+      { name: "Value", role: "fact", type: "decimal" },
+    ],
+    row: ["Price", "FY2028", "International passenger", "", "12.34"],
   },
   benchmarks: {
     columns: [
