@@ -36,7 +36,7 @@ export const OUTSIDE_FILL = "rgba(100, 103, 108, 0.14)";
 /** The name of the empty series that carries the bands; it is never in the legend. */
 export const BAND_SERIES = "Pricing periods";
 
-interface Area {
+export interface Area {
   from: number;
   to: number;
   name: string;
@@ -58,22 +58,26 @@ export function bandAreas(bands: readonly PeriodBand[], categories: readonly str
   return out;
 }
 
-/**
- * The chart option with the shading added as an empty series, last so every other series keeps its place, drawn
- * behind the data, out of the legend and tooltip, with room above the plot for the names. A category axis can only
- * place an area at a year's centre, so the series sits on a second, hidden x axis that runs by value from half a
- * year before the first year to half a year after the last, exactly under the years; zooming moves both axes. No
- * band on the axis leaves the option as it is.
- */
+/** Pricing periods shaded on the chart (GRA-BAND-001, 002), through `withAreas`. */
 export function withPeriodBands<T extends { series?: unknown; grid?: unknown; xAxis?: unknown; dataZoom?: unknown }>(option: T, categories: readonly string[], starts: readonly { period: string; at: string }[], shading: PeriodShading): T {
-  const areas = bandAreas(periodBands(starts, categories), categories, shading);
+  return withAreas(option, categories, bandAreas(periodBands(starts, categories), categories, shading), BAND_SERIES);
+}
+
+/**
+ * Areas across the chart's years, added as an empty series named `name`, last so every other series keeps its
+ * place, drawn behind the data, out of the legend and tooltip, with room above the plot for their names. A category
+ * axis can only place an area at a year's centre, so the series sits on a second, hidden x axis that runs by value
+ * from half a year before the first year to half a year after the last, exactly under the years; zooming moves both
+ * axes. No area leaves the option as it is.
+ */
+export function withAreas<T extends { series?: unknown; grid?: unknown; xAxis?: unknown; dataZoom?: unknown }>(option: T, categories: readonly string[], areas: readonly Area[], name: string): T {
   if (!areas.length) return option;
   const series = (Array.isArray(option.series) ? option.series : []) as unknown[];
   const axes = Array.isArray(option.xAxis) ? (option.xAxis as unknown[]) : [option.xAxis ?? {}];
   const index = axes.length;
   const hidden = { type: "value", show: false, min: -0.5, max: categories.length - 0.5, axisPointer: { show: false } };
   const band = {
-    name: BAND_SERIES,
+    name,
     type: "line",
     xAxisIndex: index,
     data: [],
@@ -89,6 +93,6 @@ export function withPeriodBands<T extends { series?: unknown; grid?: unknown; xA
   const zooms = (Array.isArray(option.dataZoom) ? option.dataZoom : option.dataZoom ? [option.dataZoom] : []) as Record<string, unknown>[];
   const dataZoom = zooms.map((z) => ({ ...z, xAxisIndex: [...axes.map((_, i) => i), index] }));
   const grid = (option.grid ?? {}) as { top?: number };
-  // The names sit inside the top of the plot; a little more room keeps them clear of the totals over tall bars.
+  // The names sit above the plot; a little more room keeps them clear of the title.
   return { ...option, xAxis: [...axes, hidden], series: [...series, band], ...(zooms.length ? { dataZoom } : {}), grid: { ...grid, top: Math.max(grid.top ?? 0, 80) } };
 }

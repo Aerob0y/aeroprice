@@ -21,7 +21,7 @@ import { savedViewOf, topic, TOPICS, type TopicId } from "../story.js";
 import { nodeTitle } from "../names.js";
 import { isOnDemand, useDemand } from "../demand.js";
 import { Chart } from "./Chart.js";
-import { LabelsPick, PeriodsPick, SeriesTicks, viewDecorate } from "./ChartOptions.js";
+import { ChartNotes, LabelsPick, PeriodsPick, SeriesTicks, viewDecorate } from "./ChartOptions.js";
 import { ChartTableView, TableChoices } from "./ChartTable.js";
 import { periodFirstYears } from "../../graphing/categoryPrices.js";
 import { airlinePeriods, type AirlinePeriodLine } from "../../graphing/airlines.js";
@@ -218,7 +218,7 @@ export function ChartPage(props: {
   // The first year of each pricing period of the chosen pricing, for the "Start of each pricing period" labels.
   const periodStarts = useMemo(() => periodFirstYears(ctx.results.prices, ctx.pick.version), [ctx.results.prices, ctx.pick.version]);
   const labelUnit = shown?.unit && shown.unit.startsWith("index") ? shown.unit : undefined;
-  const decorateDeps = [view.legend, view.axis, view.labels, JSON.stringify(view.periods ?? null), JSON.stringify(view.lines ?? null), JSON.stringify(view.right ?? null), spec?.x, axis?.min, axis?.max, labelUnit, periodStarts, JSON.stringify(spec?.points ?? [])];
+  const decorateDeps = [view.legend, view.axis, view.labels, JSON.stringify(view.periods ?? null), JSON.stringify(view.lines ?? null), JSON.stringify(view.right ?? null), JSON.stringify([view.notes, view.shade, view.highlight]), spec?.x, axis?.min, axis?.max, labelUnit, periodStarts, JSON.stringify(spec?.points ?? [])];
   const decorate = useMemo(() => decorateWith(view, axis, { unit: labelUnit, periodStarts: spec?.x === "FY" ? periodStarts : undefined, points: spec?.points, compared }), [...decorateDeps, compared?.data, compared?.name]); // eslint-disable-line react-hooks/exhaustive-deps
   // The right panel's chart: the same choices, without the compared line (it would compare the pricing with itself).
   const decorateOther = useMemo(() => decorateWith(view, axis, { unit: labelUnit, periodStarts: spec?.x === "FY" ? periodStarts : undefined, points: spec?.points }), decorateDeps); // eslint-disable-line react-hooks/exhaustive-deps
@@ -520,6 +520,7 @@ export function ChartPage(props: {
             <TableChoices className="lab-check" value={view.table} unit={shown?.data.unit} onChange={(table) => onView({ table })} />
             {seriesNames.length > 0 && main?.type !== "line" && <SeriesTicks className="lab-check" label="Draw as lines" all={seriesNames} value={view.lines} onChange={(lines) => onView({ lines })} />}
             {seriesNames.length > 1 && <SeriesTicks className="lab-check" label="Right-hand axis" all={seriesNames} value={view.right} onChange={(right) => onView({ right })} />}
+            {shown && <ChartNotes view={view} categories={shown.data.categories} onView={onView} />}
             {canLine && <label className="lab-check"><input type="checkbox" checked={!!view.comparedLine} onChange={(e) => onView({ comparedLine: e.target.checked || undefined })} /> {ctx.pick.baseline} total as a line</label>}
             {spec.x === "FY" && periodStarts.length > 0 && <PeriodsPick className="lab-check" value={view.periods} periods={periodStarts.map((p) => p.period)} onChange={(periods) => onView({ periods })} />}
             <label className="lab-check"><input type="checkbox" checked={sameScale} onChange={(e) => setSameScale(e.target.checked)} /> Same scale on both forecasts</label>

@@ -30,6 +30,12 @@ export const ChartView = z.object({
   right: z.array(z.string()).optional(),
   /** When a pricing is compared side by side, its total drawn as a dashed line over this chart (GRA-MIX-003). */
   comparedLine: z.boolean().optional(),
+  /** Short notes at a year with a pointer (GRA-NOTE-001): at its own value, or on top of the data there. */
+  notes: z.array(z.object({ at: z.string().min(1), text: z.string().min(1), value: z.number().optional() })).optional(),
+  /** Spans of years shaded, both ends included, each with an optional name (GRA-NOTE-002). */
+  shade: z.array(z.object({ from: z.string().min(1), to: z.string().min(1), text: z.string().optional() })).optional(),
+  /** One year highlighted, the other years' bars faded (GRA-NOTE-003). */
+  highlight: z.string().min(1).optional(),
 });
 export type ChartView = z.infer<typeof ChartView>;
 

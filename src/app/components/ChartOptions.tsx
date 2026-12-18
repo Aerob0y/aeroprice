@@ -5,7 +5,7 @@
  * applies through the chart's `decorate` hook, so the shared chart code is unchanged.
  */
 import type * as echarts from "echarts";
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import type { ChartData, ChartView, KeyPoint } from "../../contracts/chart.js";
 import { MAX_PICK, optionsSummary, pickedSeries, seriesGroups, toggleSeries, type Shown } from "../../graphing/options.js";
 import { Chart, chartScale, scaled, type ChartImageSource } from "./Chart.js";
@@ -15,6 +15,7 @@ import { splitUnit } from "../../graphing/units.js";
 import { withMarkers } from "../../graphing/points.js";
 import { withPeriodBands, type PeriodShading } from "../../graphing/periodBands.js";
 import { withComparedLine, withLines, withRightAxis } from "../../graphing/mixed.js";
+import { withHighlight, withNotes, withSpans } from "../../graphing/notes.js";
 import { Popover, YearSlider } from "./FilterBar.js";
 
 type Decorate = (option: echarts.EChartsOption, data: ChartData) => echarts.EChartsOption;
@@ -28,13 +29,16 @@ export function viewDecorate(view: ChartView, labels: { unit?: string | undefine
   const marked = !!labels.points?.some((p) => p.at);
   const banded = !!view.periods && !!labels.periodStarts?.length;
   const mixed = !!view.lines?.length || !!view.right?.length || (!!view.comparedLine && !!labels.compared);
-  if (view.legend !== false && view.axis !== "auto" && !view.labels && !marked && !banded && !mixed) return undefined;
+  const noted = !!view.notes?.length || !!view.shade?.length || !!view.highlight;
+  if (view.legend !== false && view.axis !== "auto" && !view.labels && !marked && !banded && !mixed && !noted) return undefined;
   return (option, data) => {
     let out = { ...option };
     // Bars as lines, a right-hand axis and the compared pricing's total (GRA-MIX-001..003), before labels and marks.
     if (view.lines?.length) out = withLines(out, view.lines);
     if (view.right?.length) out = withRightAxis(out, view.right);
     if (view.comparedLine && labels.compared) out = withComparedLine(out, data.categories, labels.compared.data, labels.compared.name);
+    // One year highlighted (GRA-NOTE-003).
+    if (view.highlight) out = withHighlight(out, data.categories, view.highlight);
     // The numbers of the chart's marked points (GRA-POINT-002), over everything else.
     if (marked) out.series = withMarkers(out, data, labels.points).series as NonNullable<echarts.EChartsOption["series"]>;
     if (view.labels) {
@@ -43,6 +47,9 @@ export function viewDecorate(view: ChartView, labels: { unit?: string | undefine
       const scale = { ...chartScale(data, type, splitUnit(labels.unit ?? data.unit).unit), fixed: true };
       out.series = withValueLabels({ series: out.series }, data, view.labels, (v) => scaled(v, scale), (labels.periodStarts ?? []).map((p) => p.at)).series as NonNullable<echarts.EChartsOption["series"]>;
     }
+    // Notes with a pointer and shaded spans of years (GRA-NOTE-001, 002), after the data and labels.
+    if (view.notes?.length) out.series = withNotes(out, data, view.notes).series as NonNullable<echarts.EChartsOption["series"]>;
+    if (view.shade?.length) out = withSpans(out, data.categories, view.shade);
     // Pricing periods shaded (GRA-BAND-001), last, so the data series keep their places.
     if (banded) {
       const shaded = withPeriodBands({ series: out.series, grid: out.grid, xAxis: out.xAxis, dataZoom: out.dataZoom }, data.categories, labels.periodStarts!, view.periods!);
@@ -117,6 +124,67 @@ export function SeriesTicks(props: { label: string; all: readonly string[]; valu
   );
 }
 
+/**
+ * Notes on the chart (UI-NOTE-001): add a short note at a year (at a value, or on top of the data), shade a span of
+ * years with a name, and highlight one year; each note and span can be taken off again. Kept with the view.
+ */
+export function ChartNotes(props: { view: ChartView; categories: readonly string[]; onView: (patch: Partial<ChartView>) => void; className?: string }) {
+  const { view, categories, onView } = props;
+  const first = categories[0] ?? "", last = categories[categories.length - 1] ?? "";
+  const [note, setNote] = useState({ at: "", text: "", value: "" });
+  const [span, setSpan] = useState({ from: "", to: "", text: "" });
+  const notes = view.notes ?? [], spans = view.shade ?? [];
+  const count = notes.length + spans.length + (view.highlight ? 1 : 0);
+  const addNote = () => {
+    const text = note.text.trim();
+    if (!text) return;
+    const value = note.value.trim() === "" ? undefined : Number(note.value);
+    onView({ notes: [...notes, { at: note.at || last, text, ...(value !== undefined && Number.isFinite(value) ? { value } : {}) }] });
+    setNote({ at: note.at, text: "", value: "" });
+  };
+  const addSpan = () => {
+    const text = span.text.trim();
+    onView({ shade: [...spans, { from: span.from || first, to: span.to || last, ...(text ? { text } : {}) }] });
+    setSpan({ from: "", to: "", text: "" });
+  };
+  const years = (value: string, onChange: (v: string) => void, label: string, fallback: string) => (
+    <select aria-label={label} value={value || fallback} onChange={(e) => onChange(e.target.value)}>
+      {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+    </select>
+  );
+  return (
+    <details className={`chart-notes ${props.className ?? ""}`}>
+      <summary>Notes on the chart{count ? ` (${count})` : ""} ▾</summary>
+      <div className="chart-notes-body">
+        {notes.map((n, i) => (
+          <div key={`n${i}`} className="chart-note-row"><span>{n.at}: {n.text}{n.value !== undefined ? ` (at ${n.value})` : ""}</span><button type="button" className="link" aria-label={`Take off the note at ${n.at}`} onClick={() => onView({ notes: notes.filter((_, j) => j !== i).length ? notes.filter((_, j) => j !== i) : undefined })}>×</button></div>
+        ))}
+        <div className="chart-note-add">
+          {years(note.at, (at) => setNote({ ...note, at }), "Note's year", last)}
+          <input aria-label="Note" placeholder="Note" value={note.text} onChange={(e) => setNote({ ...note, text: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter") addNote(); }} />
+          <input aria-label="At value (optional)" placeholder="at value" className="chart-note-value" value={note.value} onChange={(e) => setNote({ ...note, value: e.target.value })} />
+          <button type="button" onClick={addNote} disabled={!note.text.trim()}>Add note</button>
+        </div>
+        {spans.map((s, i) => (
+          <div key={`s${i}`} className="chart-note-row"><span>Shaded {s.from} to {s.to}{s.text ? `: ${s.text}` : ""}</span><button type="button" className="link" aria-label={`Take off the shading from ${s.from}`} onClick={() => onView({ shade: spans.filter((_, j) => j !== i).length ? spans.filter((_, j) => j !== i) : undefined })}>×</button></div>
+        ))}
+        <div className="chart-note-add">
+          {years(span.from, (from) => setSpan({ ...span, from }), "Shade from", first)}
+          {years(span.to, (to) => setSpan({ ...span, to }), "Shade to", last)}
+          <input aria-label="Shading name (optional)" placeholder="name (optional)" value={span.text} onChange={(e) => setSpan({ ...span, text: e.target.value })} />
+          <button type="button" onClick={addSpan}>Shade years</button>
+        </div>
+        <label className="chart-note-add">Highlight{" "}
+          <select value={view.highlight ?? ""} onChange={(e) => onView({ highlight: e.target.value || undefined })}>
+            <option value="">No year</option>
+            {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </label>
+      </div>
+    </details>
+  );
+}
+
 /** A drop-down button with a tick box per name: at least one stays ticked and at most seven (GRA-OPT-001). */
 function Picker(props: { label: string; all: string[]; picked: string[] | null; onChange: (next: string[] | null) => void }) {
   const { all } = props;
@@ -180,7 +248,7 @@ export function ChartPane(props: {
   const from = view.years?.from ?? years[0] ?? "";
   const to = view.years?.to ?? years[years.length - 1] ?? "";
   const setYears = (f: string, t: string) => onView({ years: f === years[0] && t === years[years.length - 1] ? null : { from: f, to: t } });
-  const decorate = useMemo(() => viewDecorate(view, { unit: shown.unit ?? undefined, points: props.points, periodStarts: isYears ? props.periodStarts : undefined }), [view.legend, view.axis, view.labels, JSON.stringify(view.periods ?? null), JSON.stringify(view.lines ?? null), JSON.stringify(view.right ?? null), shown.unit, JSON.stringify(props.points ?? []), JSON.stringify(props.periodStarts ?? []), isYears]); // eslint-disable-line react-hooks/exhaustive-deps
+  const decorate = useMemo(() => viewDecorate(view, { unit: shown.unit ?? undefined, points: props.points, periodStarts: isYears ? props.periodStarts : undefined }), [view.legend, view.axis, view.labels, JSON.stringify(view.periods ?? null), JSON.stringify(view.lines ?? null), JSON.stringify(view.right ?? null), JSON.stringify([view.notes, view.shade, view.highlight]), shown.unit, JSON.stringify(props.points ?? []), JSON.stringify(props.periodStarts ?? []), isYears]); // eslint-disable-line react-hooks/exhaustive-deps
   // The axis keeps the data's own unit (scaled by the house rules, GRA-009) unless the values became an index;
   // today's dollars and a difference are said in the subtitle.
   const indexed = !!shown.unit && shown.unit.startsWith("index");
@@ -238,6 +306,7 @@ export function ChartPane(props: {
           {isYears && !!props.periodStarts?.length && <PeriodsPick value={view.periods} periods={props.periodStarts.map((p) => p.period)} onChange={(periods) => onView({ periods })} />}
           {props.type !== "line" && <SeriesTicks label="Draw as lines" all={names} value={view.lines} onChange={(lines) => onView({ lines })} />}
           {names.length > 1 && <SeriesTicks label="Right-hand axis" all={names} value={view.right} onChange={(right) => onView({ right })} />}
+          <ChartNotes view={view} categories={shown.data.categories} onView={onView} />
           {props.extra}
         </div>
             </>
