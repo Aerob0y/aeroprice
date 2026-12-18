@@ -62,7 +62,7 @@ describe("pricings in the app", () => {
 
   it("never changes a pricing's picks from a chart page and changes them on Pricings and versions (covers UI-PRICING-002)", () => {
     const app = readFileSync("src/app/App.tsx", "utf8");
-    // The chart page's Versions box only looks (UI-LAB-012): its picks are page state, never an edit.
+    // The chart page's Versions box only looks (UI-LAB-013): its picks are page state, never an edit.
     const box = app.slice(app.indexOf("const [swapState"), app.indexOf("const ctx: StoryContext"));
     expect(box).toContain("setSwapState");
     expect(box).not.toMatch(/swapEdits|apply\(/);

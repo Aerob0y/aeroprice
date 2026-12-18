@@ -1,5 +1,5 @@
 /**
- * Looking at a pricing with other input versions (UI-LAB-012): on a results page the Versions box lists each input
+ * Looking at a pricing with other input versions (UI-LAB-013): on a results page the Versions box lists each input
  * the pricing names, the version the pricing uses and the versions it could use. Picking another version runs the
  * pricing with that input swapped, beside the model; nothing is written to the pricings file (a pricing's make-up is
  * changed only on Options > Pricings and versions, UI-PRICING-002).

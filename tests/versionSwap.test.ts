@@ -9,7 +9,7 @@ import { pricingsOf } from "../src/app/pricings.js";
 import { bundledAppState } from "../src/app/southlake.js";
 import { toModelState } from "../src/state/app.js";
 
-describe("looking at a pricing with other versions (covers UI-LAB-012)", () => {
+describe("looking at a pricing with other versions (covers UI-LAB-013)", () => {
   const { model, raw } = toModelState(bundledAppState("ridgeway"));
   const pricing = pricingsOf(raw)!.find((p) => p.status === "Base case")!.name;
   const lines = swapLines(raw, pricing);

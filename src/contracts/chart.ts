@@ -36,6 +36,8 @@ export const ChartView = z.object({
   shade: z.array(z.object({ from: z.string().min(1), to: z.string().min(1), text: z.string().optional() })).optional(),
   /** One year highlighted, the other years' bars faded (GRA-NOTE-003). */
   highlight: z.string().min(1).optional(),
+  /** The series drawn bold, the others thinner (GRA-BOLD-001): the shown version on an "Every version" chart. */
+  boldSeries: z.string().optional(),
 });
 export type ChartView = z.infer<typeof ChartView>;
 
