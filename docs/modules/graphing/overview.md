@@ -19,7 +19,9 @@ shows (unit, versions, drill path, filters). Every chart offers "Download image"
 own toolbar), saving a PNG or SVG in a ratio (from the input files, or custom) at a chosen width, or a PowerPoint box,
 with that context and a source line; "Download data (CSV)" saves the numbers drawn. An optional `chart_style` input
 file lists the ratios offered and can replace the house colours with the airport's own (GRA-STYLE-001 to 004,
-`src/graphing/chartStyle.ts`); without it the house style stays.
+`src/graphing/chartStyle.ts`); without it the house style stays. On the page a chart's height follows its width by
+one screen ratio (16:9, never wider than 2:1, at most 70% of the window); horizontal bars take their height from their
+rows; the file's `Screen` rows can change both ratios (GRA-SIZE-001 to 004, `src/graphing/chartSize.ts`).
 The explorer reads as a sentence ("Show Capex by FY split by Group as Stacked compared with Nothing") above one row
 of filter pills; each pill opens chips, a tick list, a year range or a searchable tree to suit the list. On a phone the
 chart comes first and the settings fold away; see [detail](detail.md#filter-bar-gra-flt).

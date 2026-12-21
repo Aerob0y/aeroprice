@@ -8,9 +8,13 @@
  *   Colour,Series 1,#12243D        the 1st series colour (Series 1 to Series n replace the house colours in order)
  *   Colour,Other,#8A8781           the colour of "Other"
  *   Colour,Terminal,#123456        a fixed colour for any series of that name
+ *   Screen,Charts,16:9             the shape charts along years are drawn at on the page (GRA-SIZE-001)
+ *   Screen,Widest,2:1              the widest a chart may come out when its height is capped (GRA-SIZE-002)
  *
  * Everything here is pure: it reads the file's cells and rewrites an ECharts option, so it can be tested without a page.
  */
+
+import { DEFAULT_SCREEN, type ScreenRatios } from "./chartSize.js";
 
 /** A width to height ratio offered for an image. */
 export interface ExportRatio {
@@ -28,6 +32,8 @@ export interface ChartColours {
 
 export interface ChartStyle {
   ratios: ExportRatio[];
+  /** The on-screen shape of charts along years and the widest they may be (GRA-SIZE-001, GRA-SIZE-002). */
+  screen: ScreenRatios;
   /** Null when the file sets no colours: the house colours stay untouched. */
   colours: ChartColours | null;
   /** Rows that could not be read, each in words with its file row (header = row 1). */
@@ -83,7 +89,7 @@ export function sizeForRatio(r: { width: number; height: number }, width: number
  * the default (GRA-STYLE-001, GRA-STYLE-002).
  */
 export function readChartStyle(raw: readonly (readonly string[])[] | undefined, defaults: { series: readonly string[]; other: string }): ChartStyle {
-  const none: ChartStyle = { ratios: [...DEFAULT_RATIOS], colours: null, problems: [] };
+  const none: ChartStyle = { ratios: [...DEFAULT_RATIOS], screen: DEFAULT_SCREEN, colours: null, problems: [] };
   if (!raw || raw.length === 0) return none;
   const head = raw[0]!.map((h) => h.trim().toLowerCase());
   const col = (name: string) => head.indexOf(name);
@@ -94,6 +100,7 @@ export function readChartStyle(raw: readonly (readonly string[])[] | undefined, 
   const named: Record<string, string> = {};
   let other: string | null = null;
   const problems: string[] = [];
+  let screen: ScreenRatios = DEFAULT_SCREEN;
   raw.slice(1).forEach((cells, i) => {
     const row = i + 2;
     const setting = (cells[cs] ?? "").trim().toLowerCase();
@@ -112,12 +119,23 @@ export function readChartStyle(raw: readonly (readonly string[])[] | undefined, 
       if (n && Number(n[1]) >= 1) indexed[Number(n[1]) - 1] = c;
       else if (/^other$/i.test(name)) other = c;
       else named[name] = c;
-    } else problems.push(`Row ${row}: setting "${cells[cs] ?? ""}" is not Ratio or Colour.`);
+    } else if (setting === "screen") {
+      const r = parseRatio(value);
+      if (!r) return void problems.push(`Row ${row}: "${value}" is not a ratio such as 16:9.`);
+      if (/^charts?$/i.test(name)) screen = { ...screen, chart: r };
+      else if (/^widest$/i.test(name)) screen = { ...screen, widest: r };
+      else problems.push(`Row ${row}: a Screen row is named Charts or Widest, not "${name}".`);
+    } else problems.push(`Row ${row}: setting "${cells[cs] ?? ""}" is not Ratio, Colour or Screen.`);
   });
   // Series n colours fill in order; a gap keeps the house colour at that place.
   const series = indexed.length ? Array.from({ length: Math.max(indexed.length, 1) }, (_, i) => indexed[i] ?? defaults.series[i % defaults.series.length]!) : [...defaults.series];
   const colours = indexed.length || other || Object.keys(named).length ? { series, other: other ?? defaults.other, named } : null;
-  return { ratios: ratios.length ? ratios : [...DEFAULT_RATIOS], colours, problems };
+  // The widest a chart may be is never narrower than the shape it is drawn at.
+  if (screen.widest.width / screen.widest.height < screen.chart.width / screen.chart.height) {
+    problems.push(`The Screen Widest ratio ${ratioText(screen.widest)} is narrower than the Charts ratio ${ratioText(screen.chart)}: charts are drawn no wider than ${ratioText(screen.chart)}.`);
+    screen = { ...screen, widest: screen.chart };
+  }
+  return { ratios: ratios.length ? ratios : [...DEFAULT_RATIOS], screen, colours, problems };
 }
 
 /** A light tint of a colour for areas and bands: the colour mixed 80% toward white. */

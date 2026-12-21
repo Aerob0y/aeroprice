@@ -52,7 +52,8 @@ import { inputVersionList, pricingList, type VersionList } from "../versionList.
 
 type Results = Readonly<Record<string, Table>>;
 type Option = echarts.EChartsOption;
-export type Decorate = (option: Option, data: ChartData) => Option;
+/** A view's own marks; `height` is the chart's height in px as drawn (GRA-SIZE-001). */
+export type Decorate = (option: Option, data: ChartData, height?: number) => Option;
 
 const fmt = (v: string | null) => (v === null ? "" : Number(v).toLocaleString("en-NZ", { maximumFractionDigits: 2 }));
 const seriesList = (o: Option) => (Array.isArray(o.series) ? o.series : o.series ? [o.series] : []) as Record<string, unknown>[];
@@ -132,7 +133,7 @@ export const dollars = (v: number) => `$${v.toFixed(2)}`;
 const DARK = INK.offBlack;
 
 /** Apply several decorations in order. */
-const chain = (...steps: Decorate[]): Decorate => (option, data) => steps.reduce((o, d) => d(o, data), option);
+const chain = (...steps: Decorate[]): Decorate => (option, data, height) => steps.reduce((o, d) => d(o, data, height), option);
 
 /** Draw the named series as lines over the bars (not stacked), in one colour; `dashed` ones dashed and thinner. */
 export function withLines(lines: { name: string; colour: string; dashed?: boolean; yAxisIndex?: number }[]): Decorate {
@@ -178,7 +179,8 @@ export function ViewCard(props: {
   decorate?: Decorate | undefined;
   fold?: boolean;
   onPick?: ((series: string) => void) | undefined;
-  height?: number;
+  /** A height set by the chart's rows (horizontal bars); without it the height follows the width (GRA-SIZE-001). */
+  rows?: number;
   /** Shown under the chart (e.g. a small table). */
   extra?: ReactNode;
 }) {
@@ -190,7 +192,7 @@ export function ViewCard(props: {
       {props.error && <div className="issue error">{props.error}</div>}
       {!data && !props.error && <p className="hint">No results for this view yet.</p>}
       {data && (
-        <Chart data={data} type={props.type} title={props.title} unit={props.unit} decorate={props.decorate} fold={props.fold ?? true} onPick={props.onPick} height={props.height ?? 380} />
+        <Chart data={data} type={props.type} title={props.title} unit={props.unit} decorate={props.decorate} fold={props.fold ?? true} onPick={props.onPick} rows={props.rows} />
       )}
       {data && props.extra}
       {props.note && <p className="hint"><Glossed text={props.note} /></p>}
@@ -407,7 +409,7 @@ function CategoryPrices({ results, pick, options, onOptions }: { results: Result
       ) : (
         <div className="small-charts">
           {data.panels.map((p) => (
-            <ViewCard key={p.category} title={p.category} data={p.data} type="line" unit="$ per passenger" decorate={decorate} height={280} />
+            <ViewCard key={p.category} title={p.category} data={p.data} type="line" unit="$ per passenger" decorate={decorate} />
           ))}
         </div>
       )}
@@ -808,7 +810,7 @@ function CapexEffect({ results, pick, runMixes }: MixViewProps) {
       decorate={rankedEffectDecorate}
       fold={false}
       x={level}
-      height={Math.max(300, 28 * (built.data?.categories.length ?? 0) + 80)}
+      rows={Math.max(300, 28 * (built.data?.categories.length ?? 0) + 80)}
       extra={extra}
       note={built.data ? `Each bar is ${pick.version}'s price per passenger less the same version with that ${level.toLowerCase()}'s capex removed. Interaction is what the bars do not add up to against removing the whole plan at once. Nothing is saved. Capex paid for by landing charges moves landing prices, not the price per passenger.` : hint}
     />
@@ -1040,8 +1042,10 @@ const HATCH = { symbol: "rect", dashArrayX: [1, 0], dashArrayY: [2, 4], rotation
  * C12 drawing: wide bars, smaller projects hatched (ECharts decal), a major project's name inside its segment when it
  * fits (GRA-CAPEX-003), and a legend of groups only.
  */
-function capexDecorate(minor: string[], plotHeight: number): Decorate {
-  return (option, data) => {
+function capexDecorate(minor: string[]): Decorate {
+  return (option, data, height = 460) => {
+    // The plot is the chart less its title and legend margins.
+    const plotHeight = height - 56 - 80;
     const isMinor = new Set(minor);
     const totals = data.categories.map((_, i) => data.series.reduce((t, s) => t + (s.group && s.values[i] ? Math.max(0, Number(s.values[i])) : 0), 0));
     const tallest = Math.max(0, ...totals);
@@ -1082,8 +1086,6 @@ function CapexByProject({ results, pick }: { results: Results; pick: VersionPick
     return scoped ? capexTimingTable(scoped, timing, yem) : undefined;
   }, [results, priced, scope, timing, yem]);
   const [threshold, setThreshold] = useState(MAJOR_PROJECT);
-  const height = 460;
-  const plotHeight = height - 56 - 80;
   const { data, error } = useBuilt(() => {
     if (!table) return null;
     const own = capexProjectsData(table, pick.version, /^\d+(\.\d+)?$/.test(threshold) ? threshold : MAJOR_PROJECT);
@@ -1101,8 +1103,8 @@ function CapexByProject({ results, pick }: { results: Results; pick: VersionPick
   const words = timing === "spend" ? "by year of spend" : "by year commissioned";
   const minor = (data as { minor?: string[] } | null)?.minor ?? [];
   const decorate = useMemo(
-    () => chain(capexDecorate(minor, plotHeight), withLines(pick.baseline ? [{ name: `Total (${pick.baseline})`, colour: DARK, dashed: true }] : [])),
-    [minor.join("|"), plotHeight, pick.baseline], // eslint-disable-line react-hooks/exhaustive-deps
+    () => chain(capexDecorate(minor), withLines(pick.baseline ? [{ name: `Total (${pick.baseline})`, colour: DARK, dashed: true }] : [])),
+    [minor.join("|"), pick.baseline], // eslint-disable-line react-hooks/exhaustive-deps
   );
   return (
     <ViewCard
@@ -1123,7 +1125,6 @@ function CapexByProject({ results, pick }: { results: Results; pick: VersionPick
       unit={`$000 ${words} · ${pick.version}${usePriced ? " · priced share" : ""} · colours: project group · hatched: smaller projects${pick.baseline ? " · dashed: baseline total" : ""}`}
       decorate={decorate}
       fold={false}
-      height={height}
       note={`Projects of $${Number(threshold || MAJOR_PROJECT) / 1000}m or more over the years shown, or marked in an optional "Call out" column of capex, are named. Only years with capex are shown.`}
     />
   );
@@ -1158,7 +1159,7 @@ function LargestProjects({ results, pick }: { results: Results; pick: VersionPic
       decorate={horizontal}
       fold={false}
       x="Project"
-      height={460}
+      rows={460}
     />
   );
 }
@@ -1242,7 +1243,7 @@ function CapexMoved({ results, pick }: { results: Results; pick: VersionPick }) 
       decorate={movedDecorate}
       fold={false}
       x={byYear ? "Project and year" : "Project"}
-      height={460}
+      rows={460}
       note={!data ? (hint ?? "") : `Sorted low to high; the total includes ${small ? `${small} change${small === 1 ? "" : "s"} of $${Number(limit) / 1000}m or less without a bar of ${small === 1 ? "its" : "their"} own` : "every change"}.${plain ? "" : " Each project's bar moves it alone; the total moves them all together, so the bars need not add to it."}`}
     />
   );
@@ -1447,7 +1448,7 @@ function PoolSplit({ results, pick, fy, years, setFy }: AllocationProps) {
       decorate={decorate}
       fold={false}
       x="Pool"
-      height={Math.max(300, 120 + 36 * (data?.categories.length ?? 0))}
+      rows={Math.max(300, 120 + 36 * (data?.categories.length ?? 0))}
       note="Every pool's bar adds to 100%. Hover a segment for the route(s) the cost takes. Pools are every place that passes cost on, including those in between."
     />
   );
@@ -1493,7 +1494,7 @@ function PoolShareYear({ results, pick, fy, years, setFy }: AllocationProps) {
       decorate={chain(asPercent, horizontal)}
       fold={false}
       x="Pool"
-      height={Math.max(300, 120 + 36 * (data?.categories.length ?? 0))}
+      rows={Math.max(300, 120 + 36 * (data?.categories.length ?? 0))}
       note="A pool with no share to a priced end point that year has no bar."
     />
   );
@@ -1517,7 +1518,7 @@ function PoolCarries({ results, pick, fy, years, setFy, only }: AllocationProps 
       decorate={horizontal}
       fold={false}
       x="Pool"
-      height={Math.max(300, 120 + 48 * (data?.categories.length ?? 0))}
+      rows={Math.max(300, 120 + 48 * (data?.categories.length ?? 0))}
       note={`Sorted ${only ? "largest first" : "by opex plus asset value"}. A pool with no allocator rows keeps its own cost (Southlake: Commercial).`}
     />
   );
@@ -1970,7 +1971,7 @@ function ProjectRegisterView({ results, pick }: { results: Results; pick: Versio
 /** UI-PROJ-003: the projects that add most to the price per passenger, a bar per pricing period. */
 function ProjectPrice({ results, pick }: { results: Results; pick: VersionPick }) {
   const { data, error } = useBuilt(() => projectPriceData(projectRegister(results.project_impacts, results["input:capex"], results["input:asset_classes"], pick.version)), [results.project_impacts, results["input:capex"], results["input:asset_classes"], pick.version]);
-  return <ViewCard title={`Projects adding most to the price per passenger, ${pick.version}`} data={data} error={error} type="bar" unit="$ per passenger, level over each pricing period" decorate={horizontal} fold={false} x="Project" height={460} note="Each project on its own, before smoothing: the part of its revenue requirement the charges carry over the period, per passenger." />;
+  return <ViewCard title={`Projects adding most to the price per passenger, ${pick.version}`} data={data} error={error} type="bar" unit="$ per passenger, level over each pricing period" decorate={horizontal} fold={false} x="Project" rows={460} note="Each project on its own, before smoothing: the part of its revenue requirement the charges carry over the period, per passenger." />;
 }
 
 /** The Disclosure step (UI-SCHED-001): ComCom disclosure schedules S18 to S20 for the chosen version, laid out as in the template. */

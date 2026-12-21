@@ -19,6 +19,7 @@ import { DownloadImage, saveFile, today } from "./DownloadImage.js";
 import { copyImage } from "./TableCopy.js";
 import { categoryHeader, chartExcelFileName, chartSheet, chartWorkbookPlan, writeChartWorkbook } from "../../graphing/chartExcel.js";
 import { toCsv } from "../../graphing/aggregate.js";
+import { chartSize } from "../../graphing/chartSize.js";
 
 /** The toolbar's download arrow (a custom ECharts toolbox icon). */
 const DOWNLOAD_ICON = "path://M12 3v12M6 10l6 6 6-6M4 20h16";
@@ -401,7 +402,11 @@ export function Chart(props: {
   title: string;
   unit?: string | undefined;
   onPick?: ((series: string) => void) | undefined;
-  height?: number;
+  /**
+   * A height in px set by the chart's rows (horizontal bars: one row per project, pool or category). Without it the
+   * height follows the width by the screen ratio (GRA-SIZE-001 to 004).
+   */
+  rows?: number | undefined;
   /** Versions, drill path and filters in words, shown in the subtitle. */
   context?: string[] | undefined;
   /**
@@ -411,10 +416,14 @@ export function Chart(props: {
   imageSource?: { current: ChartImageSource | null } | undefined;
   /** Fold series beyond the eighth into "Other" (default true). Views that colour their own series turn it off. */
   fold?: boolean;
-  /** Last step before drawing: a view adds its own marks (period lines, overlay lines, hatching) to the option. */
-  decorate?: ((option: echarts.EChartsOption, data: ChartData) => echarts.EChartsOption) | undefined;
+  /**
+   * Last step before drawing: a view adds its own marks (period lines, overlay lines, hatching) to the option. The
+   * chart's height in px is passed for marks that need to know how much room a bar has.
+   */
+  decorate?: ((option: echarts.EChartsOption, data: ChartData, height: number) => echarts.EChartsOption) | undefined;
 }) {
   const el = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
   const chart = useRef<echarts.ECharts | null>(null);
   const pick = useRef(props.onPick);
   const shown = useRef<ChartData | null>(null);
@@ -431,6 +440,23 @@ export function Chart(props: {
   drill.current = drillTo;
   // The airport's chart colours and ratios from the input files (GRA-STYLE-003), and the source line for images.
   const { style, sourceNote } = useContext(ChartExportContext);
+  // The chart's size (GRA-SIZE-001 to 004): its height follows the width it has by the screen ratio, capped by the
+  // window's height, and it is narrowed (centred) rather than drawn wider than the widest ratio.
+  const [space, setSpace] = useState({ width: 0, window: typeof window === "undefined" ? 900 : window.innerHeight });
+  useEffect(() => {
+    const f = frame.current;
+    if (!f) return;
+    const measure = () => setSpace((s) => {
+      const width = Math.round(f.clientWidth), win = window.innerHeight;
+      return s.width === width && s.window === win ? s : { width, window: win };
+    });
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(f);
+    window.addEventListener("resize", measure);
+    return () => { ro.disconnect(); window.removeEventListener("resize", measure); };
+  }, []);
+  const size = chartSize(space.width, space.window, { screen: style.screen, rows: props.rows, phone });
   const ownSource = useRef<ChartImageSource | null>(null);
   const source = props.imageSource ?? ownSource;
   const [download, setDownload] = useState(false);
@@ -511,7 +537,7 @@ export function Chart(props: {
     const base = chartOption(data, props.type, props.title, props.unit, !!pick.current || !!drill.current, props.context);
     // A view adds its own marks (period lines, overlay lines, hatching) as the last step.
     // The decorated option keeps the house-rule option's shape (decorators only add marks), so the image export can read it.
-    const desk = props.decorate ? retotal(props.decorate(base as unknown as echarts.EChartsOption, data) as unknown as typeof base, data, props.type, props.unit) : base;
+    const desk = props.decorate ? retotal(props.decorate(base as unknown as echarts.EChartsOption, data, size.height) as unknown as typeof base, data, props.type, props.unit) : base;
     // Every chart is drawn in the airport's colours when the input files set them (GRA-STYLE-003).
     const styled = inStyle(desk, style);
     const option = phone ? phoneOption(styled, data.categories.length) : styled;
@@ -539,12 +565,14 @@ export function Chart(props: {
         return { start, end, from, to };
       },
     };
-  }, [props.data, props.type, props.title, props.unit, (props.context ?? []).join("\u0000"), props.fold, props.decorate, phone, style, locked]);
+  }, [props.data, props.type, props.title, props.unit, (props.context ?? []).join("\u0000"), props.fold, props.decorate, phone, style, locked, props.decorate ? size.height : 0]);
 
   return (
     <>
       {head && <PhoneHeadline head={head.h} text={head.text} />}
-      <div ref={el} className="chart" style={{ height: phone ? Math.min(props.height ?? 420, 340) : (props.height ?? 420) }} />
+      <div ref={frame} className="chart-frame">
+        <div ref={el} className="chart" style={{ height: size.height, width: size.width && size.width < space.width ? size.width : "100%" }} />
+      </div>
       {copied && <p className="hint chart-copied" role="status">{copied}</p>}
       {download && (
         <DownloadImage source={source} fileName={fileBase()} sourceNote={sourceNote} onClose={() => setDownload(false)} />

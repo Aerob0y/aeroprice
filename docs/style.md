@@ -110,6 +110,13 @@ Landside slate, Utilities olive, Corporate mauve. Other series take the colours 
 ### Background, size, hover
 
 - On the page the chart sits on a white panel. Images are white `#FFFFFF`.
+- Shape on the page (GRA-SIZE-001 to 004). Charts along years (price paths, passengers, opex, capex) are drawn at
+  16:9: the height follows the width, so the lines slope at about 45 degrees and changes are easy to read. The height
+  stops at 70% of the window (never under 240 px), and a chart that would then be wider than 2:1 is drawn narrower and
+  centred rather than as a flat strip. Horizontal bars take their height from their rows (one per project, pool or
+  category) and fill the width. Phones keep their own taller charts (GRA-PHONE). The `chart_style` file can change
+  both ratios with `Screen,Charts,<ratio>` and `Screen,Widest,<ratio>` rows.
+- Ratios for slides: about 16:9 for a full-width chart, 4:3 to 3:2 for a chart beside bullet points (half the slide).
 - Image presets: PowerPoint chart boxes first (full width, two-thirds, half, third, at 96 px per inch; GRA-021), then 1600 × 900 for slides and 1200 × 750 for documents (GRA-016).
 - Hover label: white background, 1px rule `#DCD6CB` border, Inter 12px off-black text.
 

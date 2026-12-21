@@ -98,7 +98,7 @@ export function ParametersView(props: { table: Table; node: string }) {
       </div>
       <p className="hint">A year's own value wins over "All years". Parameters that change by year are drawn below, one line per version.</p>
       <div className="small-charts">
-        {charts.map(({ p, data, shared }) => data && <Chart key={p} data={data} type="line" title={p} height={260} context={shared} />)}
+        {charts.map(({ p, data, shared }) => data && <Chart key={p} data={data} type="line" title={p} context={shared} />)}
       </div>
     </section>
   );

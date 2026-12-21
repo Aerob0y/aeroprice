@@ -112,7 +112,9 @@ table caption { text-align: left; color: var(--quiet); padding: 4px 8px; caption
 .chip { padding: 4px 12px; border-radius: 14px; font-size: 13px; color: var(--quiet); white-space: nowrap; }
 .chip.on { background: var(--accent-tint); border-color: var(--accent); color: var(--ink); }
 .breadcrumb { margin: 4px 0 8px; font-size: 13px; }
-.chart { width: 100%; }
+.chart { width: 100%; margin: 0 auto; }
+/* The space a chart is sized in (GRA-SIZE-001 to 004): a chart narrowed to the widest ratio is centred in it. */
+.chart-frame { width: 100%; min-width: 0; }
 .actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
 
 /* Explorer: what to chart as a sentence, the filter bar, and pop-up pickers (GRA-FLT). */
