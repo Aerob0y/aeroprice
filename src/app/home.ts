@@ -54,8 +54,8 @@ export const HOME_BOXES: readonly HomeBox[] = [
   { id: "revenue", band: "out", kind: "card", tone: "teal", label: "Revenue needed", x: 620, y: 189, w: 220, h: 72, opens: { topic: "revenue" }, icon: '<path d="M8 40h32"/><rect x="11" y="26" width="6" height="14"/><rect x="21" y="18" width="6" height="22"/><rect x="31" y="10" width="6" height="30"/>' },
   { id: "prices", band: "out", kind: "round", tone: "solid", label: "Prices", x: 956, y: 125, w: 200, h: 200, opens: { topic: "prices" }, icon: '<path d="M6 24L24 6h16v16L22 40z"/><circle cx="32" cy="14" r="3"/>' },
   { id: "pack", band: "out", kind: "card", tone: "lilac", label: "Pack", x: 1216, y: 189, w: 150, h: 72, opens: { page: "keycharts" }, icon: '<rect x="6" y="8" width="36" height="24" rx="2"/><path d="M24 32v8M16 42h16M12 26l8-8 6 6 10-10"/>' },
-  { id: "pricings", band: "choices", kind: "card", tone: "amber", label: "Pricing options", x: 45, y: 512, w: 220, h: 72, opens: { page: "versions" }, icon: '<path d="M8 14h32M8 24h32M8 34h32"/><circle cx="16" cy="14" r="4" fill="#fff"/><circle cx="32" cy="24" r="4" fill="#fff"/><circle cx="22" cy="34" r="4" fill="#fff"/>' },
-  { id: "wacc", band: "choices", kind: "card", tone: "amber", label: "Return allowed", x: 310, y: 512, w: 220, h: 72, opens: { topic: "wacc" }, icon: '<path d="M12 36L36 12"/><circle cx="15" cy="15" r="5"/><circle cx="33" cy="33" r="5"/>' },
+  { id: "wacc", band: "choices", kind: "card", tone: "amber", label: "Return allowed", x: 45, y: 512, w: 220, h: 72, opens: { topic: "wacc" }, icon: '<path d="M12 36L36 12"/><circle cx="15" cy="15" r="5"/><circle cx="33" cy="33" r="5"/>' },
+  { id: "pricings", band: "choices", kind: "card", tone: "amber", label: "Pricing options", x: 310, y: 512, w: 220, h: 72, opens: { page: "versions" }, icon: '<path d="M8 14h32M8 24h32M8 34h32"/><circle cx="16" cy="14" r="4" fill="#fff"/><circle cx="32" cy="24" r="4" fill="#fff"/><circle cx="22" cy="34" r="4" fill="#fff"/>' },
   { id: "periods", band: "choices", kind: "card", tone: "amber", label: "Pricing periods", x: 575, y: 512, w: 220, h: 72, opens: { page: "periods" }, icon: '<rect x="6" y="10" width="36" height="32" rx="3"/><path d="M6 20h36M16 6v8M32 6v8M14 28h6M28 28h6M14 35h6"/>' },
   { id: "changes", band: "compare", kind: "disc", tone: "lilac", label: "What changed", x: 895, y: 501, w: 150, h: 94, opens: { topic: "changes" }, icon: '<path d="M6 38h8V24h8v-8h8v-6h8v28"/><path d="M6 38h36"/>' },
   { id: "whatif", band: "compare", kind: "disc", tone: "lilac", label: "What if", x: 1045, y: 501, w: 150, h: 94, opens: { page: "whatif" }, icon: '<path d="M17 17a7 7 0 1 1 10 6c-2 1-3 2-3 5"/><circle cx="24" cy="36" r="1.5" fill="currentColor"/><circle cx="24" cy="24" r="19"/>' },
@@ -68,8 +68,9 @@ export const HOME_ARROWS: readonly { from: readonly string[]; to: string; path: 
   { from: ["opex", "assets"], to: "revenue", path: "M240 46H514Q532 46 532 64V283Q532 301 514 301H504M532 225H615" },
   { from: ["revenue"], to: "prices", path: "M844 225H935" },
   { from: ["passengers"], to: "prices", path: "M844 46H1034Q1056 46 1056 68V104" },
+  { from: ["wacc"], to: "revenue", tone: "amber", path: "M155 508V478Q155 470 163 470H708Q730 470 730 448V267" },
   // Along the top of the pricing choices, up between the two bottom bands and into the foot of prices.
-  { from: ["pricings", "wacc", "periods"], to: "prices", tone: "amber", path: "M420 508V496M685 508V496M155 508V504Q155 496 163 496H844Q852 496 852 488V462Q852 440 874 440H1034Q1056 440 1056 418V347" },
+  { from: ["pricings", "periods"], to: "prices", tone: "amber", path: "M685 508V496M420 508V504Q420 496 428 496H844Q852 496 852 488V462Q852 440 874 440H1034Q1056 440 1056 418V347" },
   { from: ["prices"], to: "pack", path: "M1176 225H1211" },
 ];
 
