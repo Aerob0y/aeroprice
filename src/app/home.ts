@@ -7,7 +7,7 @@
 import { storyTab, type ScreenPage, type TopicId } from "./story.js";
 
 export type HomeBandId = "inputs" | "out" | "choices" | "compare";
-export type HomeKind = "card" | "pill" | "round" | "dial" | "disc";
+export type HomeKind = "card" | "pill" | "round" | "disc";
 export type HomeTone = "blue" | "teal" | "solid" | "amber" | "lilac";
 export type HomeLink = { topic: TopicId; step?: number } | { page: ScreenPage };
 
@@ -53,9 +53,9 @@ export const HOME_BOXES: readonly HomeBox[] = [
   { id: "passengers", band: "inputs", kind: "card", tone: "blue", label: "Passengers", x: 640, y: 10, w: 220, h: 72, opens: { topic: "traffic" }, icon: '<circle cx="24" cy="12" r="6"/><path d="M12 42v-8a12 12 0 0 1 24 0v8"/><path d="M34 20l8-4M42 16l-2 6"/>' },
   { id: "revenue", band: "out", kind: "card", tone: "teal", label: "Revenue needed", x: 640, y: 189, w: 220, h: 72, opens: { topic: "revenue" }, icon: '<path d="M8 40h32"/><rect x="11" y="26" width="6" height="14"/><rect x="21" y="18" width="6" height="22"/><rect x="31" y="10" width="6" height="30"/>' },
   { id: "prices", band: "out", kind: "round", tone: "solid", label: "Prices", x: 1146, y: 125, w: 200, h: 200, opens: { topic: "prices" }, icon: '<path d="M6 24L24 6h16v16L22 40z"/><circle cx="32" cy="14" r="3"/>' },
-  { id: "pricings", band: "choices", kind: "dial", tone: "amber", label: "Pricing options", x: 24, y: 500, w: 230, h: 96, opens: { page: "versions" }, icon: '<path d="M8 14h32M8 24h32M8 34h32"/><circle cx="16" cy="14" r="4" fill="#fff"/><circle cx="32" cy="24" r="4" fill="#fff"/><circle cx="22" cy="34" r="4" fill="#fff"/>' },
-  { id: "wacc", band: "choices", kind: "dial", tone: "amber", label: "Return allowed", x: 294, y: 500, w: 230, h: 96, opens: { topic: "wacc" }, icon: '<path d="M12 36L36 12"/><circle cx="15" cy="15" r="5"/><circle cx="33" cy="33" r="5"/>' },
-  { id: "periods", band: "choices", kind: "dial", tone: "amber", label: "Pricing periods", x: 564, y: 500, w: 230, h: 96, opens: { page: "periods" }, icon: '<rect x="6" y="10" width="36" height="32" rx="3"/><path d="M6 20h36M16 6v8M32 6v8M14 28h6M28 28h6M14 35h6"/>' },
+  { id: "pricings", band: "choices", kind: "card", tone: "amber", label: "Pricing options", x: 45, y: 512, w: 220, h: 72, opens: { page: "versions" }, icon: '<path d="M8 14h32M8 24h32M8 34h32"/><circle cx="16" cy="14" r="4" fill="#fff"/><circle cx="32" cy="24" r="4" fill="#fff"/><circle cx="22" cy="34" r="4" fill="#fff"/>' },
+  { id: "wacc", band: "choices", kind: "card", tone: "amber", label: "Return allowed", x: 310, y: 512, w: 220, h: 72, opens: { topic: "wacc" }, icon: '<path d="M12 36L36 12"/><circle cx="15" cy="15" r="5"/><circle cx="33" cy="33" r="5"/>' },
+  { id: "periods", band: "choices", kind: "card", tone: "amber", label: "Pricing periods", x: 575, y: 512, w: 220, h: 72, opens: { page: "periods" }, icon: '<rect x="6" y="10" width="36" height="32" rx="3"/><path d="M6 20h36M16 6v8M32 6v8M14 28h6M28 28h6M14 35h6"/>' },
   { id: "changes", band: "compare", kind: "disc", tone: "lilac", label: "What changed", x: 875, y: 501, w: 118, h: 94, opens: { topic: "changes" }, icon: '<path d="M6 38h8V24h8v-8h8v-6h8v28"/><path d="M6 38h36"/>' },
   { id: "whatif", band: "compare", kind: "disc", tone: "lilac", label: "What if", x: 999, y: 501, w: 118, h: 94, opens: { page: "whatif" }, icon: '<path d="M17 17a7 7 0 1 1 10 6c-2 1-3 2-3 5"/><circle cx="24" cy="36" r="1.5" fill="currentColor"/><circle cx="24" cy="24" r="19"/>' },
   { id: "airports", band: "compare", kind: "disc", tone: "lilac", label: "Other airports", x: 1123, y: 501, w: 118, h: 94, opens: { page: "airports" }, icon: '<path d="M24 6l4 14 14 4-14 4-4 14-4-14-14-4 14-4z"/>' },

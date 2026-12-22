@@ -7,7 +7,7 @@ main.home-main { max-width: none; }
 .home-head select { min-height: 40px; padding: 6px 12px; border-radius: 10px; font-weight: 600; max-width: 60vw; }
 .tone-blue { --ink-c: #2F6FD6; --soft: #E6EEFB; }
 .tone-teal, .tone-solid { --ink-c: #0E6B6B; --soft: #D8ECEA; }
-.tone-amber { --ink-c: #9A5A12; --soft: #FFFFFF; }
+.tone-amber { --ink-c: #9A5A12; --soft: #F6E6CC; }
 .tone-lilac { --ink-c: #6D3FD0; --soft: #FFFFFF; }
 .home-choices { --band: #FBF5EC; }
 .home-compare { --band: #F6F2FD; }
@@ -22,7 +22,7 @@ main.home-main { max-width: none; }
 .home-card { background: var(--card); border-width: 2px; border-style: solid; }
 .home-pill { background: var(--card); border: 1px solid var(--line); border-radius: 999px; font-weight: 500; white-space: nowrap; }
 .home-pill .home-icon, .home-round .home-icon { background: none; }
-.home-dial .home-icon, .home-disc .home-icon { border: 3px solid var(--ink-c); }
+.home-disc .home-icon { border: 3px solid var(--ink-c); }
 .home-round { background: var(--card); border-width: 3px; border-style: solid; font-weight: 700; }
 .home-round.tone-solid, .home-round.tone-solid:hover:not(:disabled) { background: var(--ink-c); color: #fff; }
 .home-round.tone-solid .home-icon { color: #fff; }
@@ -43,10 +43,6 @@ main.home-main { max-width: none; }
   .home-round svg { width: calc(62 * var(--u)); height: calc(62 * var(--u)); }
   .home-round.tone-solid svg { width: calc(73 * var(--u)); height: calc(73 * var(--u)); }
   .home-round.tone-solid { font-family: "Inter Tight", Inter, sans-serif; font-size: calc(30 * var(--u)); box-shadow: 0 0 0 calc(16 * var(--u)) var(--soft); }
-  .home-dial { gap: calc(14 * var(--u)); }
-  .home-dial .home-icon { position: relative; width: calc(76 * var(--u)); height: calc(76 * var(--u)); }
-  .home-dial .home-icon::before { content: ""; position: absolute; left: calc(50% - 2 * var(--u)); top: calc(-10 * var(--u)); width: calc(4 * var(--u)); height: calc(14 * var(--u)); border-radius: 2px; background: var(--ink-c); }
-  .home-dial svg { width: calc(36 * var(--u)); height: calc(36 * var(--u)); }
   .home-disc { flex-direction: column; gap: calc(6 * var(--u)); text-align: center; font-size: max(11px, 13 * var(--u)); }
   .home-disc .home-icon { width: calc(58 * var(--u)); height: calc(58 * var(--u)); }
   .home-disc svg { width: calc(31 * var(--u)); height: calc(31 * var(--u)); }

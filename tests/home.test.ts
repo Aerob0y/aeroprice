@@ -15,7 +15,7 @@ describe("Home", () => {
     expect(inBand("inputs", "card", "round")).toEqual(["Operating costs", "Existing assets", "Capital plan", "Asset base", "Passengers"]);
     expect(inBand("inputs", "pill")).toEqual(["Escalators", "Opex allocators", "Remaining lives", "Asset allocation", "Building projects", "Useful lives", "Revaluation", "Depreciation", "Disposals"]);
     expect(inBand("out", "card", "round")).toEqual(["Revenue needed", "Prices"]);
-    expect(inBand("choices", "dial")).toEqual(["Pricing options", "Return allowed", "Pricing periods"]);
+    expect(inBand("choices", "card")).toEqual(["Pricing options", "Return allowed", "Pricing periods"]);
     expect(inBand("compare", "disc")).toEqual(["What changed", "What if", "Other airports", "Your pack"]);
     for (const b of HOME_BOXES) {
       if ("topic" in b.opens) {
