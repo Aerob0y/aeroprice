@@ -63,11 +63,13 @@ export const HOME_BOXES: readonly HomeBox[] = [
 ];
 
 /** The arrows, each with its line on the grid; costs and assets bracket into the revenue needed together. */
-export const HOME_ARROWS: readonly { from: readonly string[]; to: string; path: string }[] = [
+export const HOME_ARROWS: readonly { from: readonly string[]; to: string; path: string; tone?: "amber" }[] = [
   { from: ["existing", "capex"], to: "assets", path: "M240 216H250Q258 216 258 224V378Q258 386 250 386H240M258 301H275" },
   { from: ["opex", "assets"], to: "revenue", path: "M240 46H514Q532 46 532 64V283Q532 301 514 301H504M532 225H615" },
   { from: ["revenue"], to: "prices", path: "M844 225H935" },
   { from: ["passengers"], to: "prices", path: "M844 46H1034Q1056 46 1056 68V104" },
+  // Along the top of the pricing choices, up between the two bottom bands and into the foot of prices.
+  { from: ["pricings", "wacc", "periods"], to: "prices", tone: "amber", path: "M420 508V496M685 508V496M155 508V504Q155 496 163 496H844Q852 496 852 488V462Q852 440 874 440H1034Q1056 440 1056 418V347" },
   { from: ["prices"], to: "pack", path: "M1176 225H1211" },
 ];
 

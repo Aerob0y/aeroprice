@@ -44,8 +44,8 @@ export function HomePage(props: {
           </section>
         ))}
         <svg className="home-arrows" viewBox={`0 0 ${HOME_GRID.w} ${HOME_GRID.h}`} aria-hidden="true">
-          <defs><marker id="home-arrow" orient="auto" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="14" refX="7" refY="7"><path d="M1 2L7 7L1 12" /></marker></defs>
-          {HOME_ARROWS.map((a) => <path key={a.path} className="line" d={a.path} markerEnd="url(#home-arrow)" />)}
+          <defs>{["", "-amber"].map((t) => <marker key={t} id={`home-arrow${t}`} className={`line${t}`} orient="auto" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="14" refX="7" refY="7"><path d="M1 2L7 7L1 12" /></marker>)}</defs>
+          {HOME_ARROWS.map((a) => <path key={a.path} className={a.tone ? `line line-${a.tone}` : "line"} d={a.path} markerEnd={`url(#home-arrow${a.tone ? `-${a.tone}` : ""})`} />)}
         </svg>
       </div>
     </div>

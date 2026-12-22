@@ -31,7 +31,7 @@ describe("Home", () => {
   });
 
   it("joins the blocks in the model's order, with none overlapping (covers UI-HOME-002)", () => {
-    expect(HOME_ARROWS.map((a) => `${a.from.join("+")}>${a.to}`)).toEqual(["existing+capex>assets", "opex+assets>revenue", "revenue>prices", "passengers>prices", "prices>pack"]);
+    expect(HOME_ARROWS.map((a) => `${a.from.join("+")}>${a.to}`)).toEqual(["existing+capex>assets", "opex+assets>revenue", "revenue>prices", "passengers>prices", "pricings+wacc+periods>prices", "prices>pack"]);
     for (const b of HOME_BOXES) {
       const a = HOME_BANDS.find((x) => x.id === b.band)!.area ?? { x: 0, y: 0, ...HOME_GRID };
       expect(b.x >= a.x && b.y >= a.y && b.x + b.w <= a.x + a.w && b.y + b.h <= a.y + a.h, b.id).toBe(true);
