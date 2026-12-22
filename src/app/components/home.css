@@ -37,7 +37,7 @@ main.home-main { max-width: none; }
   .home-card { gap: calc(12 * var(--u)); padding: 0 calc(14 * var(--u)) 0 calc(8 * var(--u)); border-radius: calc(36 * var(--u)); }
   .home-card .home-icon { width: calc(52 * var(--u)); height: calc(52 * var(--u)); }
   .home-card svg { width: calc(30 * var(--u)); height: calc(30 * var(--u)); }
-  .home-pill { gap: calc(5 * var(--u)); padding: 0 calc(4 * var(--u)) 0 calc(7 * var(--u)); font-size: max(10px, 12.5 * var(--u)); }
+  .home-pill { gap: calc(8 * var(--u)); padding: 0 calc(12 * var(--u)) 0 calc(24 * var(--u)); font-size: max(10px, 12.5 * var(--u)); }
   .home-pill svg { width: calc(16 * var(--u)); height: calc(16 * var(--u)); }
   .home-round { flex-direction: column; justify-content: center; gap: calc(8 * var(--u)); border-radius: 50%; font-size: calc(17 * var(--u)); }
   .home-round svg { width: calc(62 * var(--u)); height: calc(62 * var(--u)); }

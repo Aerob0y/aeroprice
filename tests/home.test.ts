@@ -15,7 +15,13 @@ describe("Home", () => {
     expect(inBand("inputs", "card", "round")).toEqual(["Operating costs", "Existing assets", "Capital plan", "Asset base", "Passengers"]);
     expect(inBand("inputs", "pill")).toEqual(["Escalators", "Opex allocators", "Remaining lives", "Asset allocation", "Building projects", "Useful lives", "Revaluation", "Depreciation", "Disposals"]);
     expect(inBand("out", "card", "round")).toEqual(["Revenue needed", "Prices", "Pack"]);
-    expect(inBand("choices", "card")).toEqual(["Return allowed", "Pricing options", "Pricing periods"]);
+    expect(inBand("out", "pill")).toEqual(["Return allowed"]);
+    // Every small pill is as wide as the card above it.
+    for (const b of HOME_BOXES.filter((x) => x.kind === "pill")) {
+      const card = HOME_BOXES.filter((x) => x.kind === "card" && x.x === b.x && x.y < b.y).sort((l, r) => r.y - l.y)[0];
+      expect(card?.w, b.id).toBe(b.w);
+    }
+    expect(inBand("choices", "card")).toEqual(["Pricing options", "Pricing periods"]);
     expect(inBand("compare", "disc")).toEqual(["What changed", "What if", "Other airports"]);
     for (const b of HOME_BOXES) {
       if ("topic" in b.opens) {
@@ -31,7 +37,7 @@ describe("Home", () => {
   });
 
   it("joins the blocks in the model's order, with none overlapping (covers UI-HOME-002)", () => {
-    expect(HOME_ARROWS.map((a) => `${a.from.join("+")}>${a.to}`)).toEqual(["existing+capex>assets", "opex+assets>revenue", "revenue>prices", "passengers>prices", "wacc>revenue", "pricings+periods>prices", "prices>pack"]);
+    expect(HOME_ARROWS.map((a) => `${a.from.join("+")}>${a.to}`)).toEqual(["existing+capex>assets", "opex+assets>revenue", "revenue>prices", "passengers>prices", "pricings+periods>prices", "prices>pack"]);
     for (const b of HOME_BOXES) {
       const a = HOME_BANDS.find((x) => x.id === b.band)!.area ?? { x: 0, y: 0, ...HOME_GRID };
       expect(b.x >= a.x && b.y >= a.y && b.x + b.w <= a.x + a.w && b.y + b.h <= a.y + a.h, b.id).toBe(true);
