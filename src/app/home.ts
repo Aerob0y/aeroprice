@@ -1,6 +1,6 @@
 /**
  * Home (UI-HOME-001 to 003): the model as building blocks. Costs and assets make the revenue
- * needed; that ÷ passengers = prices. The pricing choices and the pages to compare and share sit in two bands below. Each
+ * needed, which with passengers makes prices. The pricing choices and the pages to compare and share sit in two bands below. Each
  * box is an icon and a name that opens its page. Positions are on a 1376 by 616 grid. Pure, so every link can be checked
  * without a browser.
  */
@@ -50,8 +50,8 @@ export const HOME_BOXES: readonly HomeBox[] = [
   { id: "revaluation", band: "inputs", kind: "pill", tone: "teal", label: "Revaluation", x: 280, y: 349, w: 134, h: 28, opens: { topic: "revaluation" }, icon: '<path d="M6 36l12-12 8 8 16-20M30 12h12v12"/>' },
   { id: "depreciation", band: "inputs", kind: "pill", tone: "teal", label: "Depreciation", x: 418, y: 349, w: 134, h: 28, opens: { topic: "depreciation" }, icon: '<path d="M6 12l12 12 8-8 16 20M30 36h12V24"/>' },
   { id: "disposals", band: "inputs", kind: "pill", tone: "teal", label: "Disposals", x: 280, y: 387, w: 134, h: 28, opens: { topic: "disposals" }, icon: '<path d="M22 8H8v32h14M18 24h24M32 14l10 10-10 10"/>' },
-  { id: "passengers", band: "inputs", kind: "card", tone: "blue", label: "Passengers", x: 844, y: 189, w: 220, h: 72, opens: { topic: "traffic" }, icon: '<circle cx="24" cy="12" r="6"/><path d="M12 42v-8a12 12 0 0 1 24 0v8"/><path d="M34 20l8-4M42 16l-2 6"/>' },
-  { id: "revenue", band: "out", kind: "card", tone: "teal", label: "Revenue needed", x: 558, y: 189, w: 220, h: 72, opens: { topic: "revenue" }, icon: '<path d="M8 40h32"/><rect x="11" y="26" width="6" height="14"/><rect x="21" y="18" width="6" height="22"/><rect x="31" y="10" width="6" height="30"/>' },
+  { id: "passengers", band: "inputs", kind: "card", tone: "blue", label: "Passengers", x: 640, y: 10, w: 220, h: 72, opens: { topic: "traffic" }, icon: '<circle cx="24" cy="12" r="6"/><path d="M12 42v-8a12 12 0 0 1 24 0v8"/><path d="M34 20l8-4M42 16l-2 6"/>' },
+  { id: "revenue", band: "out", kind: "card", tone: "teal", label: "Revenue needed", x: 640, y: 189, w: 220, h: 72, opens: { topic: "revenue" }, icon: '<path d="M8 40h32"/><rect x="11" y="26" width="6" height="14"/><rect x="21" y="18" width="6" height="22"/><rect x="31" y="10" width="6" height="30"/>' },
   { id: "prices", band: "out", kind: "round", tone: "solid", label: "Prices", x: 1146, y: 125, w: 200, h: 200, opens: { topic: "prices" }, icon: '<path d="M6 24L24 6h16v16L22 40z"/><circle cx="32" cy="14" r="3"/>' },
   { id: "pricings", band: "choices", kind: "dial", tone: "amber", label: "Pricing options", x: 24, y: 500, w: 230, h: 96, opens: { page: "versions" }, icon: '<path d="M8 14h32M8 24h32M8 34h32"/><circle cx="16" cy="14" r="4" fill="#fff"/><circle cx="32" cy="24" r="4" fill="#fff"/><circle cx="22" cy="34" r="4" fill="#fff"/>' },
   { id: "wacc", band: "choices", kind: "dial", tone: "amber", label: "Return allowed", x: 294, y: 500, w: 230, h: 96, opens: { topic: "wacc" }, icon: '<path d="M12 36L36 12"/><circle cx="15" cy="15" r="5"/><circle cx="33" cy="33" r="5"/>' },
@@ -65,13 +65,9 @@ export const HOME_BOXES: readonly HomeBox[] = [
 /** The arrows, each with its line on the grid; costs and assets bracket into the revenue needed together. */
 export const HOME_ARROWS: readonly { from: readonly string[]; to: string; path: string }[] = [
   { from: ["existing", "capex"], to: "assets", path: "M240 216H250Q258 216 258 224V378Q258 386 250 386H240M258 301H275" },
-  { from: ["opex", "assets"], to: "revenue", path: "M240 46H514Q532 46 532 64V283Q532 301 514 301H504M532 225H552" },
-];
-
-/** Revenue needed ÷ passengers = prices. */
-export const HOME_SIGNS: readonly { sign: string; after: string; before: string; x: number; y: number }[] = [
-  { sign: "÷", after: "revenue", before: "passengers", x: 811, y: 225 },
-  { sign: "=", after: "passengers", before: "prices", x: 1097, y: 225 },
+  { from: ["opex", "assets"], to: "revenue", path: "M240 46H514Q532 46 532 64V283Q532 301 514 301H504M532 225H635" },
+  { from: ["revenue"], to: "prices", path: "M864 225H1125" },
+  { from: ["passengers"], to: "prices", path: "M864 46H1224Q1246 46 1246 68V104" },
 ];
 
 /** The tab a box opens. */

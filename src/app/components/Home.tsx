@@ -3,7 +3,7 @@
  * phone the bands stack as lists of boxes with no arrows.
  */
 import type { CSSProperties } from "react";
-import { HOME_ARROWS, HOME_BANDS, HOME_BOXES, HOME_GRID, HOME_SIGNS, homeTab, type HomeArea, type HomeBox, type HomeLink } from "../home.js";
+import { HOME_ARROWS, HOME_BANDS, HOME_BOXES, HOME_GRID, homeTab, type HomeArea, type HomeBox, type HomeLink } from "../home.js";
 import "./home.css";
 
 const at = ({ x, y, w, h }: HomeArea) => ({ "--x": x, "--y": y, "--w": w, "--h": h }) as CSSProperties;
@@ -46,7 +46,6 @@ export function HomePage(props: {
         <svg className="home-arrows" viewBox={`0 0 ${HOME_GRID.w} ${HOME_GRID.h}`} aria-hidden="true">
           <defs><marker id="home-arrow" orient="auto" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="14" refX="7" refY="7"><path d="M1 2L7 7L1 12" /></marker></defs>
           {HOME_ARROWS.map((a) => <path key={a.path} className="line" d={a.path} markerEnd="url(#home-arrow)" />)}
-          {HOME_SIGNS.map((s) => <text key={s.sign} x={s.x} y={s.y}>{s.sign}</text>)}
         </svg>
       </div>
     </div>

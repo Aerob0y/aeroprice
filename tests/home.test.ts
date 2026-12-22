@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { HomePage } from "../src/app/components/Home.js";
-import { HOME_ARROWS, HOME_BANDS, HOME_BOXES, HOME_GRID, HOME_SIGNS, homeTab } from "../src/app/home.js";
+import { HOME_ARROWS, HOME_BANDS, HOME_BOXES, HOME_GRID, homeTab } from "../src/app/home.js";
 import { groupOf, parseStoryTab, screenOfPage, topic } from "../src/app/story.js";
 
 const render = (props: Partial<Parameters<typeof HomePage>[0]> = {}) =>
@@ -30,15 +30,8 @@ describe("Home", () => {
     expect(readFileSync("src/app/App.tsx", "utf8")).toContain('tab === "home" && loaded && <HomePage');
   });
 
-  it("joins the blocks in the model's order and divides by passengers, with none overlapping (covers UI-HOME-002)", () => {
-    expect(HOME_ARROWS.map((a) => `${a.from.join("+")}>${a.to}`)).toEqual(["existing+capex>assets", "opex+assets>revenue"]);
-    const box = (id: string) => HOME_BOXES.find((b) => b.id === id)!;
-    // The sum reads left to right on one line: revenue needed ÷ passengers = prices.
-    expect(HOME_SIGNS.map((s) => `${s.after}${s.sign}${s.before}`)).toEqual(["revenue÷passengers", "passengers=prices"]);
-    for (const s of HOME_SIGNS) {
-      expect(s.x > box(s.after).x + box(s.after).w && s.x < box(s.before).x, s.sign).toBe(true);
-      for (const id of [s.after, s.before]) expect(box(id).y + box(id).h / 2, id).toBe(s.y);
-    }
+  it("joins the blocks in the model's order, with none overlapping (covers UI-HOME-002)", () => {
+    expect(HOME_ARROWS.map((a) => `${a.from.join("+")}>${a.to}`)).toEqual(["existing+capex>assets", "opex+assets>revenue", "revenue>prices", "passengers>prices"]);
     for (const b of HOME_BOXES) {
       const a = HOME_BANDS.find((x) => x.id === b.band)!.area ?? { x: 0, y: 0, ...HOME_GRID };
       expect(b.x >= a.x && b.y >= a.y && b.x + b.w <= a.x + a.w && b.y + b.h <= a.y + a.h, b.id).toBe(true);
