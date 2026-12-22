@@ -53,7 +53,7 @@ describe("chart style input file", () => {
     expect(style.colours).toEqual({ series: ["#FF0000", SERIES.teal, "#00FF00"], other: "#999999", named: { Terminal: "#123456" } });
     expect(style.problems).toEqual([
       'Row 6: "red" is not a colour such as #12243D.',
-      'Row 7: setting "Size" is not Ratio or Colour.',
+      'Row 7: setting "Size" is not Ratio, Colour or Screen.',
       "Row 8: a colour needs a Name (Series 1, Other or a series name).",
     ]);
     expect(hexColour("#abc")).toBe("#AABBCC");

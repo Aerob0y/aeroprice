@@ -14,7 +14,7 @@ export function TimelineView({ steps, onSteps }: { steps: readonly TimelineStep[
   return (
     <>
       {data ? (
-        <ViewCard title="Consultation timeline" data={data} type="line" decorate={decorate} height={260} x="Date" note="The steps typed below, in date order." />
+        <ViewCard title="Consultation timeline" data={data} type="line" decorate={decorate} x="Date" note="The steps typed below, in date order." />
       ) : (
         <p className="hint">No timeline yet.{onSteps ? " Type the steps below: a name and a date each." : ""}</p>
       )}

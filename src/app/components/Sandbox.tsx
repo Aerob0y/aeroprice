@@ -550,7 +550,7 @@ export function WhatIf({ model, raw, pick, bar, results, runMixes, draft, setDra
               unit={`change on ${version}, ${measure === "perPassenger" ? "$ per passenger" : measure === "passengers" ? "passengers" : measure === "revenue" ? revenueUnit : capexUnit} · rises red, falls teal`}
               decorate={tornado}
               fold={false}
-              height={Math.max(220, 60 + 34 * (labels.length - 1))}
+              rows={Math.max(220, 60 + 34 * (labels.length - 1))}
             />
           )}
 

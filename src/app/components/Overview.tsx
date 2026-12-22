@@ -3,7 +3,7 @@
  * infrastructure commissioned and the price path per passenger by category, for the primary pricings, with a button
  * that adds the secondary scenarios. Each chart opens the page behind it.
  */
-import { useState, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
 import type { Table } from "../../contracts/table.js";
 import { distinctValues } from "../../graphing/views.js";
 import { OVERVIEW, storyTab, topic } from "../story.js";
@@ -13,6 +13,8 @@ import type { SettingValue } from "../../contracts/state.js";
 import { INK } from "../theme.js";
 import { Glossed } from "./Glossary.js";
 import "./overview.css";
+import { ChartExportContext } from "../chartStyle.js";
+import { drawingHeight } from "../../graphing/chartSize.js";
 
 const KIND_LABEL: Record<ShownPricing["kind"], string> = { base: "Base case", option: "Option", set: "Set" };
 const LOCKED_FILL = "#EDEBE6";
@@ -144,6 +146,9 @@ export function OverviewPage(props: { results: Record<string, Table | undefined>
   // On a phone the charts are drawn narrower, so their labels stay readable when scaled to the screen.
   const narrow = typeof window !== "undefined" && window.innerWidth < 640;
   const wide = narrow ? 380 : 620;
+  // Desk charts keep the screen ratio (GRA-SIZE-004); on a phone the drawings stay taller to be read.
+  const { style } = useContext(ChartExportContext);
+  const tall = (w: number, phoneHeight: number) => (narrow ? phoneHeight : drawingHeight(w, style.screen));
   const priced = props.results.prices ? distinctValues(props.results.prices, "Version") : [];
   const all = shownPricings(props.model?.datasets.versions, priced);
   const shown = all.filter((p) => p.primary || scenarios);
@@ -168,10 +173,10 @@ export function OverviewPage(props: { results: Record<string, Table | undefined>
       {!charts ? <p className="hint">No pricing has prices yet.</p> : <>
         <div className="ov-grid">
           <Card title="Passengers" sub="Millions a year" opens={storyTab("traffic", 1)} go={props.go}>
-            {charts.passengers.length ? <LineChart charts={charts} lines={of(charts.passengers).map((l) => ({ ...l, s: { ...l.s, values: l.s.values.map((v) => (v === null ? null : v / 1e6)) } }))} W={wide} H={260} fmt={(v) => `${+v.toFixed(2)}`} end={(v) => `${v.toFixed(1)}m`} label="Passengers a year by pricing" /> : <p className="hint">The traffic has no Passengers.</p>}
+            {charts.passengers.length ? <LineChart charts={charts} lines={of(charts.passengers).map((l) => ({ ...l, s: { ...l.s, values: l.s.values.map((v) => (v === null ? null : v / 1e6)) } }))} W={wide} H={tall(wide, 260)} fmt={(v) => `${+v.toFixed(2)}`} end={(v) => `${v.toFixed(1)}m`} label="Passengers a year by pricing" /> : <p className="hint">The traffic has no Passengers.</p>}
           </Card>
           <Card title="Infrastructure commissioned" sub="$m added to the asset base each year; each period's total at the top" opens={storyTab("capex", 1)} go={props.go}>
-            <BarChart charts={charts} bars={of(charts.commissioned)} W={wide} H={260} />
+            <BarChart charts={charts} bars={of(charts.commissioned)} W={wide} H={tall(wide, 260)} />
           </Card>
         </div>
         <Card wide title="Price path per passenger" sub="$ per passenger, by year" opens={storyTab("prices", STEP_BY_CATEGORY)} go={props.go}
@@ -181,7 +186,7 @@ export function OverviewPage(props: { results: Record<string, Table | undefined>
               {charts.prices.map((panel) => (
                 <div key={panel.category} className="ov-panel">
                   <h3>{panel.category.replace(/ charge$/, "")}</h3>
-                  <LineChart charts={charts} lines={of(panel.series)} charged={charts.locked.length ? panel.charged : undefined} W={narrow ? wide : charts.prices.length > 2 ? 420 : 620} H={charts.prices.length > 2 ? 250 : 260} fmt={(v) => `$${+v.toFixed(2)}`} end={(v) => `$${v.toFixed(2)}`} label={`${panel.category} price by year`} />
+                  <LineChart charts={charts} lines={of(panel.series)} charged={charts.locked.length ? panel.charged : undefined} W={narrow ? wide : charts.prices.length > 2 ? 420 : 620} H={tall(charts.prices.length > 2 ? 420 : 620, 260)} fmt={(v) => `$${+v.toFixed(2)}`} end={(v) => `$${v.toFixed(2)}`} label={`${panel.category} price by year`} />
                 </div>
               ))}
             </div>

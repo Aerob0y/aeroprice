@@ -335,7 +335,7 @@ export function WaccCalculator({ results, pick, onUseWacc, yearEndMonth, scenari
         </div>
       )}
       {monthly
-        ? <Chart data={monthly} type="line" title={`Risk-free rate and WACC, ${chartCol.scenario.name}`} unit="rate" height={320} decorate={marks as never} context={[`Monthly average of the ${term}-year government bond yield, and the WACC it gives with ${chartCol.scenario.name}'s other inputs${rf.r ? `; shaded: the ${months} months averaged for ${period?.name}` : ""}`]} fold={false} />
+        ? <Chart data={monthly} type="line" title={`Risk-free rate and WACC, ${chartCol.scenario.name}`} unit="rate" decorate={marks as never} context={[`Monthly average of the ${term}-year government bond yield, and the WACC it gives with ${chartCol.scenario.name}'s other inputs${rf.r ? `; shaded: the ${months} months averaged for ${period?.name}` : ""}`]} fold={false} />
         : <p className="hint">Load the Reserve Bank's B2 file above to chart the risk-free rate by month and the WACC it gives with the charted scenario's other inputs.</p>}
       {calc.error && <p className="hint">{calc.error}</p>}
       <p className="hint"><Glossed text="Defaults are the Commerce Commission's airport parameters ([2026] NZCC 30, as at 1 July 2026). Its draft 2026 amendment proposes asset beta 0.62, leverage 29% and standard error 0.0202; the final decision is expected in early 2027." /></p>

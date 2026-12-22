@@ -38,7 +38,6 @@ import "./chartPage.css";
 import { Glossed } from "./Glossary.js";
 
 /** Taller than a story chart: the page gives the chart the screen. */
-const CHART_HEIGHT = 540;
 
 type Decorate = (option: echarts.EChartsOption, data: ChartData) => echarts.EChartsOption;
 /** The most versions Every version draws before the rest fold into "Other" (UI-LAB-012). */
@@ -642,7 +641,7 @@ export function ChartPage(props: {
             {/* Show as a table (UI-TABLE-001): the same numbers, with the compared pricing's change when it is side by side. */}
             {view.table
               ? <ChartTableView data={shown.data} compared={rightOpen && !tabView && mode === "forecast" ? (shownOther?.data ?? null) : null} comparedName={ctx.pick.baseline} title={titles.main} options={view.table} />
-              : <div ref={leftSlot} className="lab-chart-slot"><Chart data={alignedMain ?? shown.data} type={main.type} title={titles.main} unit={shownUnit(shown)} context={context} decorate={decorate} height={CHART_HEIGHT} onPick={onDrill} /></div>}
+              : <div ref={leftSlot} className="lab-chart-slot"><Chart data={alignedMain ?? shown.data} type={main.type} title={titles.main} unit={shownUnit(shown)} context={context} decorate={decorate} onPick={onDrill} /></div>}
             {numbers && <Numbers data={shown.data} />}
           </>
         )}
@@ -672,7 +671,7 @@ export function ChartPage(props: {
           {otherItem?.kind === "spec" && !ctx.results[otherItem.node] && <p className="hint">{isOnDemand(otherItem.node) ? "Building this table…" : "No results for this chart yet."}</p>}
           {otherBuilt?.error && <div className="issue error">{otherBuilt.error}</div>}
           {otherBuilt?.data && alignedOther && otherItem && (
-            <div ref={rightSlot} className="lab-chart-slot"><Chart data={alignedOther} type={otherBuilt.spec.type} title={`${otherItem.name}: ${otherVersion}`} context={chartContext(otherBuilt.spec, otherBuilt.data, () => [])} height={CHART_HEIGHT} /></div>
+            <div ref={rightSlot} className="lab-chart-slot"><Chart data={alignedOther} type={otherBuilt.spec.type} title={`${otherItem.name}: ${otherVersion}`} context={chartContext(otherBuilt.spec, otherBuilt.data, () => [])} /></div>
           )}
         </section>
       ) : rightOpen ? (
@@ -697,7 +696,7 @@ export function ChartPage(props: {
               {shownOther.notes.map((n) => <div key={n} className="issue warning">{n}</div>)}
               {view.table
                 ? <ChartTableView data={shownOther.data} title={titles.other} options={view.table} />
-                : <div ref={rightSlot} className="lab-chart-slot"><Chart data={shownOther.data} type={other.type} title={titles.other} unit={shownUnit(shownOther)} context={otherContext} decorate={other.compare ? viewDecorate(view) : decorateOther} height={CHART_HEIGHT} /></div>}
+                : <div ref={rightSlot} className="lab-chart-slot"><Chart data={shownOther.data} type={other.type} title={titles.other} unit={shownUnit(shownOther)} context={otherContext} decorate={other.compare ? viewDecorate(view) : decorateOther} /></div>}
               {numbers && <Numbers data={shownOther.data} />}
             </>
           )}

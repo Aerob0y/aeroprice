@@ -50,7 +50,7 @@ export function WhyMoved({ results, pick, go }: { results: Results; pick: Versio
               {go && <button className="link" onClick={() => open(p.id)}>Open</button>}
             </div>
             {p.change !== null && compared && <p className="hint">{pick.version}: {CHANGE[p.id](Number(p.change))}</p>}
-            {p.data ? <Chart data={p.data} type="line" title={p.title} unit={p.data.unit ?? undefined} fold={false} height={220} /> : <p className="hint">No figures for this panel.</p>}
+            {p.data ? <Chart data={p.data} type="line" title={p.title} unit={p.data.unit ?? undefined} fold={false} /> : <p className="hint">No figures for this panel.</p>}
           </div>
         ))}
       </div>
