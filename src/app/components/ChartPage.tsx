@@ -17,6 +17,7 @@ import { applyView, updateView, viewOf, type Shown } from "../../graphing/option
 import { isRate, unitWords } from "../../graphing/units.js";
 import { CUSTOM, customChart, customCharts, keptKey, keyChartTag, mainCharts, openingStep, searchCharts, togglePin, viewName } from "../chartPage.js";
 import { activeSwaps, type SwapLine } from "../versionSwap.js";
+import { specOnLines } from "../inputVersions.js";
 import { chartForStep, compareGap, compareSpec, everyVersionSpec, entryChart, labKeyChart, labStartSpec, labStory, mainSpec, keyTitle, isOwnTitle, pageChart, pageCharts, panelTitles, openLabKeyChart, storyMove, sameColours, sharedAxis, type CompareMode, type PageChart, type SpecChart, type StepItem, type StoryEntry, type TableItem, alignYears, hasPage, type OtherTab } from "../chartPage.js";
 import { isSavedView, isSection, type SavedView } from "../../contracts/chart.js";
 import { savedViewOf, topic, TOPICS, type TopicId } from "../story.js";
@@ -208,20 +209,24 @@ export function ChartPage(props: {
   const everyOn = every && !!chart && hasVersions && !chart.allVersions;
   const other = spec && chart ? compareSpec(spec, chart, ctx.pick, mode, hasVersions) : null;
   const gap = chart ? compareGap(chart, ctx.pick, hasVersions) : step ? stepGap(step, ctx.pick, mode) : tableItem ? tableGap(ctx.pick, mode, tableItem.view) : null;
-  // Every version also draws the input versions no pricing uses, such as Actuals (UI-ACT-002).
-  const extra = everyOn && chart ? ctx.extraRows?.[chart.node] : undefined;
-  const drawn = useMemo(() => (table && extra ? { ...table, rows: [...table.rows, ...extra.rows.map((r) => Object.fromEntries(table.columns.map((c) => [c.name, r[c.name] ?? null])))] } : table), [table, extra]);
+  // On an input's page a by-version chart draws each real version of that input once (UI-VER-002), those no pricing uses
+  // included (UI-ACT-002).
+  const byVersion = everyOn || !!chart?.allVersions;
+  const lines = useMemo(() => (table && chart && byVersion && props.versionList?.kind === "input" ? ctx.versionLines?.(chart.node, table) ?? null : null), [table, chart?.node, byVersion, props.versionList?.kind, ctx.versionLines]); // eslint-disable-line react-hooks/exhaustive-deps
+  const boldVersion = lines?.nameOf(ctx.pick.version) ?? ctx.pick.version;
+  const extra = !lines && everyOn && chart ? ctx.extraRows?.[chart.node] : undefined;
+  const drawn = useMemo(() => lines?.table ?? (table && extra ? { ...table, rows: [...table.rows, ...extra.rows.map((r) => Object.fromEntries(table.columns.map((c) => [c.name, r[c.name] ?? null])))] } : table), [table, extra, lines]);
   const everyVersions = useMemo(() => (everyOn && drawn ? [...new Set(drawn.rows.map((r) => String(r.Version ?? "")))].filter(Boolean) : []), [everyOn, drawn]);
   // Up to seven versions are drawn at first (more would fold into "Other"): the shown one, the compared-with one, any
   // history version, then the rest in order (UI-LAB-012). Ticking changes it.
-  const everyTicked = spec?.filters.Version ?? (everyVersions.length > MAX_EVERY ? [...new Set([ctx.pick.version, ...(ctx.pick.baseline ? [ctx.pick.baseline] : []), ...everyVersions.filter((v) => /^actuals?$/i.test(v)), ...everyVersions])].filter((v) => everyVersions.includes(v)).slice(0, MAX_EVERY) : null);
-  const main = spec && chart ? (everyOn ? everyVersionSpec(everyTicked ? { ...spec, filters: { ...spec.filters, Version: everyTicked } } : spec) : overlaid(mainSpec(spec, chart, ctx.pick.version, hasVersions))) : null;
+  const everyTicked = (spec && lines ? specOnLines(spec, lines) : spec)?.filters.Version ?? (everyVersions.length > MAX_EVERY ? [...new Set([boldVersion, ...(ctx.pick.baseline ? [lines?.nameOf(ctx.pick.baseline) ?? ctx.pick.baseline] : []), ...everyVersions.filter((v) => /^actuals?$/i.test(v)), ...everyVersions])].filter((v) => everyVersions.includes(v)).slice(0, MAX_EVERY) : null);
+  const main = spec && chart ? (everyOn ? everyVersionSpec(everyTicked ? { ...spec, filters: { ...spec.filters, Version: everyTicked } } : spec) : overlaid(mainSpec(lines ? specOnLines(spec, lines) : spec, chart, ctx.pick.version, hasVersions))) : null;
   const built = useMemo(() => build(drawn, main, ym), [drawn, JSON.stringify(main), ym]); // eslint-disable-line react-hooks/exhaustive-deps
   const builtOther = useMemo(() => build(table, rightOpen && !tabView ? other : null, ym), [table, rightOpen, tabView, JSON.stringify(other), ym]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const ownView = spec ? viewOf(spec, "main") : {};
   // On Every version the shown version is drawn bold (UI-LAB-012).
-  const view = everyOn && !ownView.boldSeries ? { ...ownView, boldSeries: ctx.pick.version } : ownView;
+  const view = everyOn && !ownView.boldSeries ? { ...ownView, boldSeries: boldVersion } : ownView;
   const unit = built.data?.unit ?? table?.columns.find((c) => c.name === spec?.measure)?.unit;
   const show = (d: ChartData | null, version: string): Shown | null => (d && spec ? applyView(d, view, { x: spec.x, unit, cpi: ctx.cpi, version }) : null);
   const shown = show(built.data, ctx.pick.version);
@@ -270,10 +275,10 @@ export function ChartPage(props: {
   const [alignedMain, alignedOther] = shown && otherBuilt?.data ? alignYears(shown.data, otherBuilt.data) : [shown?.data ?? null, otherBuilt?.data ?? null];
   const setOther = (patch: Partial<OtherTab>) => props.otherTab && props.setOtherTab?.({ ...props.otherTab, ...patch });
 
-  const valuesOf = (col: string) => (table ? columnValues(table, col, { yearEndMonth: ym }) : []);
+  const valuesOf = (col: string) => (table ? columnValues(col === "Version" && lines ? lines.table : table, col, { yearEndMonth: ym }) : []);
   const defs = useMemo(
-    () => (table && chart ? filterDefs(table, (col) => columnValues(table, col, { yearEndMonth: ym })).filter((d) => d.column !== "Version" || chart.allVersions) : []),
-    [table, ym, chart],
+    () => (table && chart ? filterDefs(table, (col) => valuesOf(col)).filter((d) => d.column !== "Version" || chart.allVersions) : []),
+    [table, ym, chart, lines], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const set = (patch: Partial<ChartSpec>) => spec && setSpec({ ...spec, ...patch });
   const onView = (patch: Partial<ChartView>) => spec && setSpec(updateView(spec, "main", patch));
@@ -501,7 +506,7 @@ export function ChartPage(props: {
                     if (!now.length) return;
                     const { Version: _v, ...rest } = spec.filters;
                     setSpec({ ...spec, filters: now.length === everyVersions.length ? rest : { ...rest, Version: now } });
-                  }} /> {v === ctx.pick.version ? <b>{v}</b> : v}
+                  }} /> {v === boldVersion ? <b>{v}</b> : v}
                 </label>
               );
             })}
@@ -571,7 +576,7 @@ export function ChartPage(props: {
               {types.map(([ty, label]) => <button key={ty} className={spec.type === ty ? "on" : undefined} aria-pressed={spec.type === ty} onClick={() => set({ type: ty })}>{label}</button>)}
             </div>
           </div>
-          <FilterBar table={table} defs={defs} filters={spec.filters} onFilter={setFilter} years={yearsCtl} onReset={() => setSpec(start ?? spec)} stacked />
+          <FilterBar table={table} defs={defs} filters={lines ? specOnLines(spec, lines).filters : spec.filters} onFilter={setFilter} years={yearsCtl} onReset={() => setSpec(start ?? spec)} stacked />
           </>}
           {/* Options sit at the foot of Change this chart (UI-LAB-004). */}
           {chart && <>

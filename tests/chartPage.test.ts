@@ -497,7 +497,7 @@ describe("the chart side panel", () => {
     const page = readFileSync("src/app/components/ChartPage.tsx", "utf8");
     expect(page).toContain("<legend>Versions drawn</legend>");
     expect(page).toContain("const MAX_EVERY = 7;");
-    expect(page).toContain("boldSeries: ctx.pick.version");
+    expect(page).toContain("boldSeries: boldVersion");
     expect(page).toContain("ctx.extraRows?.[chart.node]");
   });
 });

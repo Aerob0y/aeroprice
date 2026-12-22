@@ -12,6 +12,7 @@ import { namedChangeLabel, type NamedChange, type RunMix } from "../contracts/ru
 import { COMCOM_AIRPORTS, impliedRiskFree, waccChange, type WaccInputs } from "../calc/wacc.js";
 import { RECORD } from "./wacc.js";
 import type { ModelState } from "../contracts/state.js";
+import { inputName } from "./inputVersions.js";
 import type { AskedQuestion } from "../graphing/whatIf.js";
 import { draftChanges, emptyDraft, type SandboxDraft } from "./sandboxDraft.js";
 
@@ -156,11 +157,11 @@ const clean = (t: string | undefined) => (t ?? "").trim().replace(/%$/, "").repl
 const signed = (t: string) => (t.startsWith("-") ? `−${t.slice(1)}` : t.startsWith("+") ? t : `+${t}`);
 const LABEL: Record<ScaleInput, string> = { traffic: "Traffic", opex: "Opex", capex: "Capex" };
 
-/** Versions that hold rows of their own in a dataset, in the versions list's order (UI-SANDBOX-003). */
+/** The real versions of an input (UI-VER-001), in the versions list's order (UI-SANDBOX-003). */
 export function inputVersions(raw: ModelState, dataset: string): string[] {
   const t = raw.datasets[dataset];
   if (!t?.columns.some((c) => c.name === VERSION_COLUMN)) return [];
-  const own = new Set(t.rows.map((r) => String(r[VERSION_COLUMN])));
+  const own = new Set(t.rows.map((r) => String(r[VERSION_COLUMN])).filter((v) => inputName(raw, dataset, v) === v));
   const listed = (raw.datasets.versions?.rows ?? []).map((r) => String(r.Version));
   return [...listed.filter((v) => own.has(v)), ...[...own].filter((v) => !listed.includes(v)).sort()];
 }
@@ -172,15 +173,16 @@ export function inputVersions(raw: ModelState, dataset: string): string[] {
 export function ownInputVersion(raw: ModelState, version: string, dataset: string): string | null {
   try {
     const p = readPricings(raw)?.find((x) => x.name === version);
-    if (p) return inputVersionOf(p, dataset);
+    if (p) { const v = inputVersionOf(p, dataset); return v === null ? null : inputName(raw, dataset, v); }
   } catch {
     return null;
   }
-  const own = new Set(inputVersions(raw, dataset));
+  const own = new Set((raw.datasets[dataset]?.rows ?? []).map((r) => String(r[VERSION_COLUMN])));
   const versions = raw.datasets.versions;
   if (!versions) return own.has(version) ? version : null;
   try {
-    return versionChain(versions, version).find((v) => own.has(v)) ?? null;
+    const nearest = [...versionChain(versions, version)].reverse().find((v) => own.has(v));
+    return nearest === undefined ? null : inputName(raw, dataset, nearest);
   } catch {
     return null;
   }

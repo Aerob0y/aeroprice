@@ -7,6 +7,7 @@ import { Glossed } from "./Glossary.js";
 import { useMemo, useState, type ReactNode } from "react";
 import type { ChartSpec, SavedView } from "../../contracts/chart.js";
 import type { Table } from "../../contracts/table.js";
+import type { VersionLines } from "../inputVersions.js";
 import { distinctValues, type VersionPick } from "../../graphing/views.js";
 import { findSavedStep, isReadyMade, nextStep, PRESET_NODE, presetSpec, previousStep, savedViewOf, storyTab, topic, TOPICS, type StepChart, type TopicId } from "../story.js";
 import type { RunMixes } from "../useEngine.js";
@@ -49,6 +50,8 @@ export interface StoryContext {
   waccScenarios?: readonly (readonly string[])[] | undefined;
   /** Each input node's rows for input versions no pricing uses (UI-ACT-002), drawn by Every version. */
   extraRows?: Readonly<Record<string, Table>> | undefined;
+  /** On an input's page or a kept chart of one: a result with one version per real input version (UI-VER-002); null where the pricings are drawn. */
+  versionLines?: ((node: string, table: Table) => VersionLines | null) | undefined;
   /** Each input node's years held by a history version (UI-ACT-001), marked as actuals. */
   actualYears?: Readonly<Record<string, readonly string[]>> | undefined;
   /** A ready-made view's own choices (SavedView options, e.g. the bridge's step order), and how to change them. */

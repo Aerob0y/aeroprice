@@ -564,6 +564,8 @@ td.same .period-bands { opacity: .45; }
 .versions-page .input-versions th { text-align: left; width: 14rem; padding: 8px; background: var(--tan); font-weight: 600; border-bottom: 1px solid var(--soft); vertical-align: top; }
 .versions-page .input-versions td { padding: 6px 8px; border-bottom: 1px solid var(--soft); }
 .version-chip { display: inline-block; border: 1px solid var(--accent-tint); background: #F1F8F5; border-radius: 14px; padding: 3px 10px; margin: 2px 6px 2px 0; }
+.version-chip .chip-name { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.version-chip .chip-name:hover { text-decoration: underline; }
 .version-chip b { font-weight: 500; color: var(--accent); margin-left: 6px; font-size: 11.5px; }
 .version-chip.under { background: var(--card); border-style: dotted; }
 .version-chip.under b { color: var(--quiet); }
