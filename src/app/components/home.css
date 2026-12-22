@@ -18,11 +18,13 @@ main.home-main { max-width: none; }
 .home-box:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .home-icon { flex: none; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--soft); color: var(--ink-c); }
 .home-icon svg { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-.home-card { background: var(--card); border: 2px solid var(--soft); }
+.home-card, .home-card:hover:not(:disabled) { border-color: var(--soft); }
+.home-round, .home-round:hover:not(:disabled) { border-color: var(--ink-c); }
+.home-card { background: var(--card); border-width: 2px; border-style: solid; }
 .home-pill { background: var(--card); border: 1px solid var(--line); border-radius: 999px; font-weight: 500; white-space: nowrap; }
 .home-pill .home-icon, .home-round .home-icon { background: none; }
 .home-dial .home-icon, .home-disc .home-icon { border: 3px solid var(--ink-c); }
-.home-round { background: var(--card); border: 3px solid var(--ink-c); font-weight: 700; }
+.home-round { background: var(--card); border-width: 3px; border-style: solid; font-weight: 700; }
 .home-round.tone-solid, .home-round.tone-solid:hover:not(:disabled) { background: var(--ink-c); color: #fff; }
 .home-round.tone-solid .home-icon { color: #fff; }
 .home-arrows { display: none; }
@@ -36,7 +38,7 @@ main.home-main { max-width: none; }
   .home-card { gap: calc(12 * var(--u)); padding: 0 calc(14 * var(--u)) 0 calc(8 * var(--u)); border-radius: calc(36 * var(--u)); }
   .home-card .home-icon { width: calc(52 * var(--u)); height: calc(52 * var(--u)); }
   .home-card svg { width: calc(30 * var(--u)); height: calc(30 * var(--u)); }
-  .home-pill { gap: calc(6 * var(--u)); padding: 0 calc(4 * var(--u)) 0 calc(8 * var(--u)); font-size: max(10px, 12.5 * var(--u)); }
+  .home-pill { gap: calc(5 * var(--u)); padding: 0 calc(4 * var(--u)) 0 calc(7 * var(--u)); font-size: max(10px, 12.5 * var(--u)); }
   .home-pill svg { width: calc(16 * var(--u)); height: calc(16 * var(--u)); }
   .home-round { flex-direction: column; justify-content: center; gap: calc(8 * var(--u)); border-radius: 50%; font-size: calc(17 * var(--u)); }
   .home-round svg { width: calc(62 * var(--u)); height: calc(62 * var(--u)); }
