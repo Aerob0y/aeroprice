@@ -351,7 +351,7 @@ describe("the Traffic page drawn", () => {
     expect(html).toMatch(/aria-expanded="false">View all \(\d+\)<\/button><div class="lab-all-list" hidden="">/);
     expect(html).toContain('<h4 class="lab-group-name">Selected charts</h4>');
     expect(readFileSync("src/app/components/ChartPage.tsx", "utf8")).toContain('<h4 className="lab-group-name"><Glossed text={g} /></h4>');
-    expect(html).toContain("click a bar to drill down");
+    for (const gone of ["click a bar to drill down", "Set up a chart", "Pin charts under"]) expect(html).not.toContain(gone);
     expect(html).not.toContain("Explore the data");
     const movements = renderPage("traffic", 4, results);
     expect(movements).toContain('aria-current="true">Movements</button>');

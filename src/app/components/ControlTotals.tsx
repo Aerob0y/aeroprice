@@ -3,6 +3,7 @@
  * figure from the airport's own system and a status: matches, differs by an amount, or not a number. Controls split
  * by version show one version at a time. Typed figures are edits, so they are undone and kept in the save file.
  */
+import { About } from "./About.js";
 import { useMemo, useState } from "react";
 import type { Table } from "../../contracts/table.js";
 import { controlStatus, controlSummary, controlTotals, type ControlLine, type ControlTable } from "../../inputs/controls.js";
@@ -64,7 +65,7 @@ export function ControlTotals({ results, entered, apply }: { results: Readonly<R
   return (
     <div className="ctrl-page">
       <h2>Control totals</h2>
-      <p className="hint">Totals of the inputs as loaded, each version's own rows. Type the figure from your own system to tick it off; a figure matches when the total rounds to it at the decimal places you type. Kept in the save file.</p>
+      <About>Totals of the inputs as loaded, each version's own rows. Type the figure from your own system to tick it off; a figure matches when the total rounds to it at the decimal places you type. Kept in the save file.</About>
       {tables.length ? tables.map((t) => <Control key={t.def.id} table={t} entered={entered} apply={apply} />) : <p className="hint">Load assets, opex, capex or traffic to see their control totals.</p>}
     </div>
   );

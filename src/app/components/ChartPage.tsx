@@ -4,6 +4,7 @@
  * The middle panel draws the chosen version's chart. The right panel starts folded and opens to compare: the
  * compared-with version's own chart on the same scale, or the difference between the two.
  */
+import { About } from "./About.js";
 import { dollarsPerUnit } from "../../graphing/mixed.js";
 import type * as echarts from "echarts";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
@@ -429,7 +430,6 @@ export function ChartPage(props: {
       {/* 1. Views: the views we talk to, each tagged with the pricing it speaks for; made only by Create view (UI-LAB-005). */}
       <details className="lab-section lab-key" open>
         <summary>Views</summary>
-        {!story.length && <p className="hint">Set up a chart, then Create view to keep it here as a slide. Views are the story you tell, one at a time, and make the Key charts pack.</p>}
         <ol className="lab-story">
           {story.map((c) => {
             const tag = keyChartTag(c, list);
@@ -527,7 +527,7 @@ export function ChartPage(props: {
       <details className="lab-section lab-main" open>
         <summary>Charts</summary>
         <ul className="lab-charts">{mains.map((c) => chartRow(c, "main"))}</ul>
-        {!mains.length && <p className="hint">{list.length ? "Pin charts under View all to keep them here." : "No charts yet: load the data for this tab."}</p>}
+        {!list.length && <p className="hint">No charts yet.</p>}
         {list.length > 0 && <button className="link lab-view-all" aria-expanded={allOpen} onClick={() => setAllOpen(!allOpen)}>{allOpen ? "Show pinned only" : `View all (${list.length})`}</button>}
         {list.length > 0 && (
           <div className="lab-all-list" hidden={!allOpen}>
@@ -593,7 +593,6 @@ export function ChartPage(props: {
           </>}
           {chart && spec && props.keyCharts.editable && (
             <div className="lab-change-buttons">
-              {unkept && <p className="hint">Changed: Keep changes to keep it this way.</p>}
               <div className="lab-buttons-row">
                 <button className="primary" disabled={!unkept} onClick={keepChanges} title="Keep this chart as it is now, in the model">Keep changes</button>
                 <button disabled={!changed && !keptHere} onClick={revert} title="Put this chart back to its defaults">Revert</button>
@@ -632,7 +631,7 @@ export function ChartPage(props: {
           <div className="lab-drill">
             <button className="link" onClick={() => set({ drill: { ...spec.drill!, path: [] } })}>All {drill.levels?.[0] ?? spec.drill.hierarchy}</button>
             {spec.drill.path.map((m, i) => <span key={i}> › <button className="link" onClick={() => set({ drill: { ...spec.drill!, path: spec.drill!.path.slice(0, i + 1) } })}>{m}</button></span>)}
-            <span className="hint">{drill.atBottom ? " · lowest level" : " · click a bar to drill down"}</span>
+            {drill.atBottom && <span className="hint"> · lowest level</span>}
           </div>
         )}
         {shown && main && (
@@ -822,7 +821,7 @@ export function AgreementsTable({ table, airlines, version }: { table: Table | u
           ])}
         </tbody>
       </table>
-      <p className="hint">Prices are solved as before: what is given up is under-recovery. A wash-up row with Input "Airline agreements" can recover it in a later period.</p>
+      <About>Prices are solved as before: what is given up is under-recovery. A wash-up row with Input "Airline agreements" can recover it in a later period.</About>
     </div>
   );
 }
@@ -897,7 +896,6 @@ export function VersionListView({ list }: { list: VersionListModel }) {
           );
         })}
       </ul>
-      {list.kind === "input" && list.items.some((i) => i.show === null) && <p className="hint">A version not in a pricing is drawn beside the others with Compare › Every version; to show it on its own, add it to a pricing under Options.</p>}
     </div>
   );
 }
@@ -933,7 +931,7 @@ export function VersionSwapBox({ pricing, lines, picks, pick, reset, status }: {
       })}
       {swapped && (
         <p className="hint lab-swap-note">
-          {status.running ? "Working out…" : status.error ? <span className="error">{status.error}</span> : <>The chart shows {pricing} with these versions; {pricing} as priced is laid over it, dashed. Nothing in {pricing} is changed.</>}{" "}
+          {status.running ? "Working out…" : status.error ? <span className="error">{status.error}</span> : null}{" "}
           <button type="button" className="link" onClick={reset}>Back to {pricing}'s own</button>
         </p>
       )}

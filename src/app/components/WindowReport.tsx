@@ -41,7 +41,6 @@ export function WindowReportPage({ results, pick, bar, yearEndMonth }: { results
       <section className="panel">{bar}</section>
       <section className="panel">
         <h2>Any years</h2>
-        <p className="hint">What is built in the years you pick, and what prices are in each of them, for {pick.version}{pick.baseline ? ` and ${pick.baseline}` : ""}.</p>
         <div className="row">
           <label>From <select aria-label="First year" value={from} onChange={(e) => setFirst(e.target.value)}>{years.map((y) => <option key={y} value={y}>{y}</option>)}</select></label>
           <label>to <select aria-label="Last year" value={to} onChange={(e) => setLast(e.target.value)}>{years.filter((y) => y >= from).map((y) => <option key={y} value={y}>{y}</option>)}</select></label>

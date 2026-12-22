@@ -6,7 +6,6 @@ import { useEffect, useState } from "react";
 import { flagsFrom, flagsText, type PeriodFlags } from "../periodFlags.js";
 import { planSummary, type PlanLine } from "../periodPlans.js";
 import { PeriodStrip } from "./Sandbox.js";
-import { Glossed } from "./Glossary.js";
 
 export interface PeriodPlansProps {
   plans: PlanLine[];
@@ -70,7 +69,6 @@ export function PeriodPlansPage(props: PeriodPlansProps) {
   return (
     <section className="panel period-plans">
       <h2>Edit pricing periods</h2>
-      <p className="hint"><Glossed text="Each plan is a named set of pricing periods. Click a year to start a period there, click a flag to take it away; the strip stays open so you can click as many as you like. Every pricing that uses a plan follows it. Choose a pricing's plan on Pricings and versions." /></p>
       {props.editable && (
         <p className="plan-top">
           <button onClick={() => setError(props.onAdd(null))}>+ New plan</button>
@@ -79,7 +77,7 @@ export function PeriodPlansPage(props: PeriodPlansProps) {
         </p>
       )}
       {error && <p className="error">{error}</p>}
-      {!props.plans.length && <p className="hint">No plans yet.{props.hasPricings ? " Start from the periods your pricings use now, so no number changes, or add a new plan." : " Add one here; pricings can choose it once there is a pricings file."}</p>}
+      {!props.plans.length && <p className="hint">No plans yet.</p>}
       {props.plans.map((p) => <PlanCard key={p.name} plan={p} years={props.years} editable={props.editable} onAdd={props.onAdd} onSet={props.onSet} onRename={props.onRename} onDelete={props.onDelete} />)}
     </section>
   );

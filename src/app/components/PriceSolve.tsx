@@ -1,4 +1,5 @@
 /** "How the price is solved" (GRA-SOLVE-001, 002, UI-SOLVE-001): the sum behind one charge's prices, or all charges. */
+import { About } from "./About.js";
 import { useMemo, useState } from "react";
 import type { Table } from "../../contracts/table.js";
 import { ALL_CHARGES, priceSolve, solveCharges } from "../../graphing/priceSolve.js";
@@ -18,9 +19,9 @@ export function PriceSolveTable({ table, version }: { table: Table | undefined; 
   return (
     <section className="panel view">
       <div className="controls"><Pick label="Charge" value={charge} options={[...charges, ALL_CHARGES]} onChange={setPicked} /></div>
-      <p className="hint">
+      <About>
         In each pricing period the price is set so that the revenue collected, discounted at the period's WACC, equals the revenue needed, discounted the same way (CALC-PRC-002). The first year's price is the discounted revenue needed divided by the discounted volume (each year's volume times its price index); each later year's price is that times its index.
-      </p>
+      </About>
       {solve.periods.map((p) => (
         <div key={p.period} className="table-wrap">
           <table className="numbers">

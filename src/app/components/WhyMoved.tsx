@@ -40,7 +40,7 @@ export function WhyMoved({ results, pick, go }: { results: Results; pick: Versio
   };
   return (
     <section className="panel view why-moved">
-      <p className="hint">{compared ? `${pick.version} (dark line) against ${compared} (teal line), year by year. Each panel opens its own page.` : "Choose a pricing to compare with to see both side by side."}</p>
+      <p className="hint">{compared ? `${pick.version} (dark line) against ${compared} (teal line), year by year.` : "Choose a pricing to compare with to see both side by side."}</p>
       <div className="why-grid">
         {panels.map((p) => (
           <div key={p.id} className="why-panel">

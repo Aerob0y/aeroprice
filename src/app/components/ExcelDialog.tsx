@@ -42,7 +42,6 @@ export function ExcelDialog(props: { results: Record<string, Table>; pick: Versi
     <div className="modal-back" onClick={props.onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <h2>Export results to Excel</h2>
-        <p className="hint">One workbook: a contents sheet, then a sheet for every result and input table. Tables by version keep only the versions ticked.</p>
         <fieldset className="tick-list">
           <legend>Versions</legend>
           {all.map((v) => <label key={v}><input type="checkbox" checked={chosen.has(v)} onChange={() => flip(v)} /> {v}</label>)}

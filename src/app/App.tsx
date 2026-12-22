@@ -948,7 +948,6 @@ function TemplatesDialog(props: { onClose: () => void }) {
     <div className="modal-back" onClick={props.onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <h2>Templates</h2>
-        <p className="hint">Southlake Regional's files, to copy the layout of. Replace the rows with your own and upload them on the Data tab.</p>
         <ul className="templates">
           <li><a href={templateXlsxUrl} download="southlake-templates.xlsx">All templates (xlsx, one sheet per dataset)</a></li>
           {Object.entries(southlakeCsvUrls).sort().map(([path, url]) => {
@@ -1024,7 +1023,6 @@ function SettingsTab(props: { state: AppState; apply: (e: Edit) => void }) {
       {text("revaluationEscalator", "Revaluation, where no Revaluation rate is given, follows (blank: CPI)", "An escalator such as 3% or a construction cost index from the escalators file; not a traffic measure")}
       {/* Switches that only exist to match an older model (UI-SET-002). */}
       {fold("advanced", "Advanced: to match an older model", <>
-        <p className="hint">Timing and treatments an older model used. Leave them as they are unless you are reproducing its figures.</p>
         {pick("cashFlowTiming", "Cash flows arrive", [["mid-year", "Mid-year"], ["end-year", "End of year"], ["days", "Days before year end (disclosure template)"]])}
         {earlier("cashFlowTiming", "mid-year to FY2032")}
         {usesDays && num("revenueDaysBeforeYearEnd", "Revenue arrives this many days before year end", 0, 364)}
@@ -1042,7 +1040,6 @@ function SettingsTab(props: { state: AppState; apply: (e: Edit) => void }) {
       </>)}
       {/* New Zealand items (UI-SET-003); the ComCom check itself stays under Results. */}
       {fold("nz", "NZ regulation", <>
-        <p className="hint">The Commerce Commission's disclosure schedules (Prices, Disclosure), its WACC columns and the Reserve Bank's risk-free rate (WACC). On for New Zealand airports; the ComCom check under Results shows either way.</p>
         <label id={settingFieldId(NZ_REGULATION)}>
           NZ regulation items
           <select value={nzRegulationOn(s) ? "on" : "off"} onChange={(e) => props.apply({ kind: "setSetting", key: NZ_REGULATION, value: e.target.value === "on" ? "" : "off" })}>
@@ -1052,7 +1049,6 @@ function SettingsTab(props: { state: AppState; apply: (e: Edit) => void }) {
         </label>
       </>)}
       {/* Wash-ups are rows of the washups input file (CALC-WASHUPS-007, UI-WASHUP-005): no settings here. */}
-      <p className="hint">Wash-ups are set as rows of the washups input file (Inputs, Input data), one row each; the Wash-ups tab under Results charts them.</p>
     </section>
   );
 }
@@ -1075,7 +1071,6 @@ function AuditTab(props: { state: AppState; result: ReturnType<typeof useEngine>
           <>
             <h3>Slowest steps</h3>
             {/* UI-AUDIT-001 */}
-            <p className="hint">Where the time went: the steps that took longest, and how many rows each gave.</p>
             <table className="numbers">
               <thead><tr><th>Step</th><th>ms</th><th>Rows</th></tr></thead>
               <tbody>
@@ -1161,7 +1156,7 @@ function SaveDialog(props: { state: AppState; onClose: () => void }) {
     <div className="modal-back" onClick={props.onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <h2>Save as .aero</h2>
-        <p className="hint">The file holds your data, column choices, hierarchies, settings, charts and the edit log, encrypted with this password. A lost password cannot be recovered.</p>
+        <p className="hint">A lost password cannot be recovered.</p>
         <input type="password" placeholder="Password (8 or more characters)" value={p1} onChange={(e) => setP1(e.target.value)} />
         <input type="password" placeholder="Repeat password" value={p2} onChange={(e) => setP2(e.target.value)} />
         {err && <div className="issue error">{err}</div>}

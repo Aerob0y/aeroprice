@@ -380,7 +380,7 @@ export function Explorer(props: {
           <button className="link" onClick={() => set({ drill: { ...spec.drill!, path: spec.drill!.path.slice(0, i + 1) } })}>{m}</button>
         </span>
       ))}
-      <span className="hint">{drill.atBottom ? " · lowest level" : " · click a bar to drill down"}</span>
+      {drill.atBottom && <span className="hint"> · lowest level</span>}
     </div>
   );
   const charts = (

@@ -755,3 +755,10 @@ main.how-main { max-width: none; }
 .change-table tr.status-moved td:nth-child(2) { color: #7a5c00; font-weight: 600; }
 .change-table tr.difference td, .what-if-grid tr.difference td { color: var(--ink-2, #666); font-style: italic; }
 .what-if-named .row { gap: 6px; margin: 4px 0; flex-wrap: wrap; }
+/* An explanation behind a small "i" (UI-TEXT-001). */
+.about-note { margin: 4px 0; }
+.about-note > summary { list-style: none; width: 20px; height: 20px; border: 1px solid var(--edge); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--quiet); font: 600 12px/1 Georgia, serif; cursor: pointer; position: relative; }
+.about-note > summary::-webkit-details-marker { display: none; }
+.about-note > summary::after { content: ""; position: absolute; inset: -11px; }
+.about-note > summary:hover, .about-note[open] > summary { color: var(--accent); border-color: var(--accent); }
+.about-note > .hint { margin-top: 6px; max-width: 75ch; }

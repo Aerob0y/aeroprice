@@ -2,6 +2,7 @@
  * Pricings in the app: the "Made of" list under the version picker (UI-PRICING-002) and the Pricings and versions
  * page (UI-PRICING-003, UI-PRICING-004, UI-PRICING-006).
  */
+import { About } from "./About.js";
 import { useEffect, useState, type ReactNode } from "react";
 import type { ResetAsk } from "../reset.js";
 import { datasetOfColumn, inputVersionOf, PRICING_META, type Pricing, type PricingShow } from "../../calc/pricings.js";
@@ -241,7 +242,6 @@ export function VersionsPage(props: {
       {props.error && <p className="error">The pricings file has an error, so the versions are priced as they are: {props.error}</p>}
       {pricings ? (
         <>
-          <p className="hint"><Glossed text="Each column is a pricing. Read down a column to see what it is made of and how it is priced. Grey means the same as the base case; highlighted means it differs. Change any value and that pricing changes; no copy is made. Primary pricings show on the Overview and on charts at first; Secondary ones are there when you want them." /></p>
           {edit && props.onNewOption && <p><button onClick={props.onNewOption}>+ New option</button></p>}
           <div className="table-scroll">
             <table className="pricings-grid" style={{ minWidth: `${8.5 + sorted.length * 7.5}rem` }}>
@@ -332,7 +332,7 @@ export function VersionsPage(props: {
                     </td>
                   ))}
                 </tr>
-                {hasPast && section("Check", "past pricings are priced again and checked against the prices recorded when they were set")}
+                {hasPast && section("Check")}
                 {hasPast && (
                   <tr>
                     <th scope="row">Set prices</th>
@@ -346,7 +346,7 @@ export function VersionsPage(props: {
         </>
       ) : (
         <>
-          <p className="hint">Each version below holds a whole set of inputs. To mix and match opex, capex, traffic and parameter versions, start a pricings file: every priced version becomes a pricing that uses its own inputs, so no number changes, and each input can then be swapped on its own.</p>
+          <About>Each version below holds a whole set of inputs. To mix and match opex, capex, traffic and parameter versions, start a pricings file: every priced version becomes a pricing that uses its own inputs, so no number changes, and each input can then be swapped on its own.</About>
           {edit && versions && <p><button onClick={() => setStartError(props.onStart())}>Start pricings from these versions</button></p>}
           {startError && <p className="error">{startError}</p>}
         </>
@@ -354,7 +354,6 @@ export function VersionsPage(props: {
       {versions && (
         <>
           <h3>Versions of each input</h3>
-          <p className="hint">A version is one forecast of an input. {pricings ? "Each pricing above picks one version of each input. This shows how many pricings use each version, so you can spot ones nothing uses." : "These are the versions each input holds."}</p>
           <table className="input-versions">
             <tbody>
               {inputs.map((d) => {
@@ -376,7 +375,6 @@ export function VersionsPage(props: {
               })}
             </tbody>
           </table>
-          {pricings && <p className="hint">"Shared base" is a version others build on, such as the actuals, so every version using it carries its rows.</p>}
         </>
       )}
     </section>

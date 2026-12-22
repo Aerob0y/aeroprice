@@ -2,6 +2,7 @@
  * Data tab: upload files, mark their columns (a Parent per dimension builds the hierarchies), see issues,
  * and edit cells. Every change goes through an Edit so it is logged and saved.
  */
+import { About } from "./About.js";
 import { useEffect, useRef, useState } from "react";
 import type { ColumnMarking, DatasetMarking, DerivedFact } from "../../contracts/marking.js";
 import { dropNonDimensions, hierarchyDimensions, parentChoices, parentsFromHierarchies, setParent } from "../../inputs/hierarchy.js";
@@ -86,7 +87,6 @@ export function DataTab(props: { state: AppState; status: Record<string, Dataset
             {canReload(recent) && <> <button className="link" onClick={() => void uploadAgain()}>Load again</button></>}
           </p>
         )}
-        <p className="hint">Files are read in this browser and never sent anywhere.</p>
         {uploadError && <div className="issue error">{uploadError}</div>}
         {names.length > 0 && <button className={selected === CONTROL_TOTALS ? "link ctrl-link active" : "link ctrl-link"} onClick={() => onSelect(CONTROL_TOTALS)}>Control totals</button>}
         <ul>
@@ -161,7 +161,7 @@ export function MarkingEditor(props: { raw: string[][]; marking: DatasetMarking;
   return (
     <details open className="panel">
       <summary>Columns</summary>
-      <p className="hint">Mark one date column, the version column, the dimensions that identify a row, attributes that describe it, and the facts (numbers) to add up. Give a dimension a parent to build a hierarchy, e.g. Department under Division; leave it blank for a main dimension.</p>
+      <About>Mark one date column, the version column, the dimensions that identify a row, attributes that describe it, and the facts (numbers) to add up. Give a dimension a parent to build a hierarchy, e.g. Department under Division; leave it blank for a main dimension.</About>
       {conflicts.length > 0 && (
         <p className="issue warning">
           {conflicts.join(", ")} {conflicts.length === 1 ? "sits" : "sit"} in more than one hierarchy ({marking.hierarchies.filter((h) => h.levels.some((l) => conflicts.includes(l))).map((h) => h.name).join(", ")}). Both are kept until you change a parent; then each column has one parent.
@@ -280,7 +280,6 @@ function Grid(props: { raw: string[][]; dataset: string; apply: (e: Edit) => voi
   return (
     <details className="panel">
       <summary>Rows ({(raw.length - 1).toLocaleString()})</summary>
-      <p className="hint">Edit a cell and press Enter or click away. Changes are kept in the model and the original file is untouched.</p>
       <div className="table-wrap">
         <table className="grid">
           <thead><tr><th></th>{header.map((h) => <th key={h}>{h}</th>)}<th></th></tr></thead>

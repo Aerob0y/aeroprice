@@ -3,6 +3,7 @@
  * Christchurch, from the Commerce Commission's public disclosure database. Reference only: nothing here changes the
  * model or goes into the save file.
  */
+import { About } from "./About.js";
 import { useMemo, useState, type ReactNode } from "react";
 import type { Table } from "../../contracts/table.js";
 import {
@@ -50,10 +51,10 @@ export function ReferenceAirportsPage({ results, pick, bar, benchmarks }: { resu
       {bar}
       <section className="panel">
         <h2>Other airports</h2>
-        <p className="hint">
+        <About>
           Public figures for Auckland, Wellington and Christchurch from the Commerce Commission's information disclosure database (actuals to FY2025), beside {pick.version || "the chosen version"}.
           They are for comparison only: they never change this model's numbers and are not saved with it. Dollars are as disclosed in each year, not adjusted for inflation; Wellington's year ends 31 March, the others' 30 June. Auckland's FY2011 and FY2012 disclosures count international passengers only, so its figures per passenger for those years run high. At the foot, Across airports adds Brisbane, Melbourne, Perth and Sydney from the ACCC's airport monitoring report, and any benchmarks file you load.
-        </p>
+        </About>
         {controls}
       </section>
       <ViewCard
