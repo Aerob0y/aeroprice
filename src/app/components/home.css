@@ -6,7 +6,6 @@ main.home-main { max-width: none; }
 .home-head label { display: inline-flex; align-items: center; gap: 10px; color: var(--quiet); }
 .home-head select { min-height: 40px; padding: 6px 12px; border-radius: 10px; font-weight: 600; max-width: 60vw; }
 .tone-blue { --ink-c: #2F6FD6; --soft: #E6EEFB; }
-.tone-cyan { --ink-c: #0E7490; --soft: #DDF0F5; }
 .tone-teal, .tone-solid { --ink-c: #0E6B6B; --soft: #D8ECEA; }
 .tone-amber { --ink-c: #9A5A12; --soft: #FFFFFF; }
 .tone-lilac { --ink-c: #6D3FD0; --soft: #FFFFFF; }

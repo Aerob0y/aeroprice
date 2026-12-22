@@ -12,7 +12,7 @@ const render = (props: Partial<Parameters<typeof HomePage>[0]> = {}) =>
 describe("Home", () => {
   it("shows the model as blocks, an icon and a name each, opening pages on the top bar (covers UI-HOME-001)", () => {
     const inBand = (id: string, ...kinds: string[]) => HOME_BOXES.filter((b) => b.band === id && kinds.includes(b.kind)).map((b) => b.label);
-    expect(inBand("inputs", "card", "round")).toEqual(["Operating costs", "Opex allocation", "Capital plan", "Existing assets", "Asset allocation", "Passengers"]);
+    expect(inBand("inputs", "card", "round")).toEqual(["Operating costs", "Capital plan", "Existing assets", "Passengers"]);
     expect(inBand("inputs", "pill")).toEqual(["Escalators", "Opex allocators", "Building projects", "Revaluation", "Depreciation", "Disposals", "Useful lives", "Remaining lives"]);
     expect(inBand("out", "round")).toEqual(["Revenue needed", "Prices"]);
     expect(inBand("choices", "dial")).toEqual(["Pricing options", "Return allowed", "Pricing periods"]);
@@ -31,7 +31,7 @@ describe("Home", () => {
   });
 
   it("joins the blocks in the model's order and divides by passengers, with none overlapping (covers UI-HOME-002)", () => {
-    expect(HOME_ARROWS.map((a) => `${a.from.join("+")}>${a.to}`)).toEqual(["opex>opexAllocation", "capex>assets", "assets>assetAllocation", "opexAllocation+assetAllocation>revenue"]);
+    expect(HOME_ARROWS.map((a) => `${a.from.join("+")}>${a.to}`)).toEqual(["capex>assets", "opex+assets>revenue"]);
     const box = (id: string) => HOME_BOXES.find((b) => b.id === id)!;
     // The sum reads left to right on one line: revenue needed ÷ passengers = prices.
     expect(HOME_SIGNS.map((s) => `${s.after}${s.sign}${s.before}`)).toEqual(["revenue÷passengers", "passengers=prices"]);
