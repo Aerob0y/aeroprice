@@ -371,7 +371,6 @@ export function VersionsPage(props: {
         <>
           <h3>Versions of each input</h3>
           {edit && props.onMergeRepeats && <p><button onClick={props.onMergeRepeats} title="Point every pricing at the version it really uses and drop the copies. No price changes.">Merge repeated versions</button></p>}
-          <p className="hint">A version is one forecast of an input. {pricings ? "Each pricing above picks one version of each input. This shows how many pricings use each version, so you can spot ones nothing uses." : "These are the versions each input holds."}</p>
           <table className="input-versions">
             <tbody>
               {inputs.map((d) => {
