@@ -60,6 +60,8 @@ main.home-main { max-width: none; }
   .home-icon { width: 44px; height: 44px; }
   .home-icon svg { width: 26px; height: 26px; }
   .home-pill { min-height: 44px; font-size: 14px; }
+  /* A main box takes the row, its small ones sit in halves under it. */
+  .home-inputs .home-card, .home-out .home-card, .home-round { grid-column: 1 / -1; }
   .home-pill .home-icon { width: 28px; height: 28px; }
   .home-pill svg { width: 20px; height: 20px; }
 }
