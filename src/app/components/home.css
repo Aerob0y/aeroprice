@@ -8,7 +8,7 @@ main.home-main { max-width: none; }
 .tone-blue { --ink-c: #2F6FD6; --soft: #E6EEFB; }
 .tone-teal, .tone-solid { --ink-c: #0E6B6B; --soft: #D8ECEA; }
 .tone-amber { --ink-c: #9A5A12; --soft: #F6E6CC; }
-.tone-lilac { --ink-c: #6D3FD0; --soft: #FFFFFF; }
+.tone-lilac { --ink-c: #6D3FD0; --soft: #EEE7FB; }
 .home-choices { --band: #FBF5EC; }
 .home-compare { --band: #F6F2FD; }
 .home-area { background: var(--band); }
@@ -22,7 +22,7 @@ main.home-main { max-width: none; }
 .home-card { background: var(--card); border-width: 2px; border-style: solid; }
 .home-pill { background: var(--card); border: 1px solid var(--line); border-radius: 999px; font-weight: 500; white-space: nowrap; }
 .home-pill .home-icon, .home-round .home-icon { background: none; }
-.home-disc .home-icon { border: 3px solid var(--ink-c); }
+.home-disc .home-icon { border: 3px solid var(--ink-c); background: #fff; }
 .home-round { background: var(--card); border-width: 3px; border-style: solid; font-weight: 700; }
 .home-round.tone-solid, .home-round.tone-solid:hover:not(:disabled) { background: var(--ink-c); color: #fff; }
 .home-round.tone-solid .home-icon { color: #fff; }
