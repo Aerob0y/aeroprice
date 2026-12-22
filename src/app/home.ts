@@ -42,8 +42,8 @@ export const HOME_BANDS: readonly HomeBand[] = [
     areas: [{ x: 0, y: 0, w: 680, h: 604 }, { x: 0, y: 464, w: 1144, h: 140 }],
     groups: [{ id: "share", label: "Airline share", x: 480, y: 122 }, { id: "choices", label: "Pricing choices", x: 16, y: 476 }],
   },
-  { id: "out", label: "What comes out", x: 1176, y: 235, areas: [{ x: 696, y: 118, w: 680, h: 138 }] },
-  { id: "compare", label: "Compare and share", x: 1176, y: 276, areas: [{ x: 1160, y: 268, w: 216, h: 336 }] },
+  { id: "out", label: "What comes out", x: 712, y: 122, areas: [{ x: 696, y: 118, w: 448, h: 138 }] },
+  { id: "compare", label: "Compare and share", x: 1176, y: 122, areas: [{ x: 1160, y: 118, w: 216, h: 486 }] },
 ];
 
 const PIE = '<path d="M24 6a18 18 0 1 0 18 18H24z"/><path d="M30 4a16 16 0 0 1 14 14H30z"/>';
@@ -57,22 +57,21 @@ export const HOME_BOXES: readonly HomeBox[] = [
   { id: "assetAllocation", band: "inputs", group: "share", label: "Asset allocation", x: 480, y: 300, opens: { topic: "capexAllocation" }, icon: PIE },
   { id: "revenue", band: "out", label: "Revenue needed", x: 712, y: 144, opens: { topic: "revenue" }, icon: '<path d="M8 40h32"/><rect x="11" y="26" width="6" height="14"/><rect x="21" y="18" width="6" height="22"/><rect x="31" y="10" width="6" height="30"/>' },
   { id: "prices", band: "out", label: "Prices", x: 944, y: 144, opens: { topic: "prices" }, icon: '<path d="M6 24L24 6h16v16L22 40z"/><circle cx="32" cy="14" r="3"/>' },
-  { id: "changes", band: "out", label: "What changed", x: 1176, y: 144, opens: { topic: "changes" }, icon: '<path d="M6 38h8V24h8v-8h8v-6h8v28"/><path d="M6 38h36"/>' },
   { id: "pricings", band: "inputs", group: "choices", label: "Pricing options", x: 16, y: 500, opens: { page: "versions" }, icon: '<path d="M8 14h32M8 24h32M8 34h32"/><circle cx="16" cy="14" r="4" fill="#fff"/><circle cx="32" cy="24" r="4" fill="#fff"/><circle cx="22" cy="34" r="4" fill="#fff"/>' },
   { id: "wacc", band: "inputs", group: "choices", label: "Return allowed", x: 712, y: 500, opens: { topic: "wacc" }, icon: '<path d="M12 36L36 12"/><circle cx="15" cy="15" r="5"/><circle cx="33" cy="33" r="5"/>' },
   { id: "periods", band: "inputs", group: "choices", label: "Pricing periods", x: 944, y: 500, opens: { page: "periods" }, icon: '<rect x="6" y="10" width="36" height="32" rx="3"/><path d="M6 20h36M16 6v8M32 6v8M14 28h6M28 28h6M14 35h6"/>' },
-  { id: "whatif", band: "compare", label: "What if…", x: 1176, y: 298, opens: { page: "whatif" }, icon: '<path d="M17 17a7 7 0 1 1 10 6c-2 1-3 2-3 5"/><circle cx="24" cy="36" r="1.5" fill="currentColor"/><circle cx="24" cy="24" r="19"/>' },
-  { id: "airports", band: "compare", label: "Other airports", x: 1176, y: 399, opens: { page: "airports" }, icon: '<path d="M24 6l4 14 14 4-14 4-4 14-4-14-14-4 14-4z"/>' },
+  { id: "changes", band: "compare", label: "What changed", x: 1176, y: 144, opens: { topic: "changes" }, icon: '<path d="M6 38h8V24h8v-8h8v-6h8v28"/><path d="M6 38h36"/>' },
+  { id: "whatif", band: "compare", label: "What if…", x: 1176, y: 263, opens: { page: "whatif" }, icon: '<path d="M17 17a7 7 0 1 1 10 6c-2 1-3 2-3 5"/><circle cx="24" cy="36" r="1.5" fill="currentColor"/><circle cx="24" cy="24" r="19"/>' },
+  { id: "airports", band: "compare", label: "Other airports", x: 1176, y: 381, opens: { page: "airports" }, icon: '<path d="M24 6l4 14 14 4-14 4-4 14-4-14-14-4 14-4z"/>' },
   { id: "pack", band: "compare", label: "Your pack", x: 1176, y: 500, opens: { page: "keycharts" }, icon: '<rect x="6" y="8" width="36" height="24" rx="2"/><path d="M24 32v8M16 42h16M12 26l8-8 6 6 10-10"/>' },
 ];
 
-/** The arrows between boxes, each with its line on the grid. What if…, Other airports and Your pack are joined to nothing. */
+/** The arrows between boxes, each with its line on the grid. The Compare and share boxes are joined to nothing. */
 export const HOME_ARROWS: readonly { from: string; to: string; path: string }[] = [
   { from: "passengers", to: "prices", path: "M200 68H1036V136" },
   { from: "opex", to: "opexAllocation", path: "M200 188H472" },
   { from: "opexAllocation", to: "revenue", path: "M664 188H704" },
   { from: "revenue", to: "prices", path: "M896 188H936" },
-  { from: "prices", to: "changes", path: "M1128 188H1168" },
   { from: "capex", to: "assets", path: "M200 344H240" },
   { from: "assets", to: "assetAllocation", path: "M432 344H472" },
   { from: "assetAllocation", to: "revenue", path: "M664 344H773V240" },

@@ -15,9 +15,9 @@ describe("Home", () => {
     expect(HOME_BANDS.map((b) => b.label)).toEqual(["What goes in", "What comes out", "Compare and share"]);
     expect(inBand("inputs")).toEqual(["Passengers", "Operating costs", "Building projects", "Assets"]);
     expect(inBand("inputs", "share")).toEqual(["Opex allocation", "Asset allocation"]);
-    expect(inBand("out")).toEqual(["Revenue needed", "Prices", "What changed"]);
+    expect(inBand("out")).toEqual(["Revenue needed", "Prices"]);
     expect(inBand("inputs", "choices")).toEqual(["Pricing options", "Return allowed", "Pricing periods"]);
-    expect(inBand("compare")).toEqual(["What if…", "Other airports", "Your pack"]);
+    expect(inBand("compare")).toEqual(["What changed", "What if…", "Other airports", "Your pack"]);
     for (const b of HOME_BOXES) {
       if ("topic" in b.opens) {
         expect(parseStoryTab(homeTab(b.opens)), b.id).toEqual({ topic: b.opens.topic, step: 1 });
@@ -32,7 +32,7 @@ describe("Home", () => {
 
   it("joins the boxes in the model's order, with none overlapping (covers UI-HOME-002)", () => {
     const joins = HOME_ARROWS.map((a) => `${a.from}>${a.to}`);
-    expect(joins).toEqual(["passengers>prices", "opex>opexAllocation", "opexAllocation>revenue", "revenue>prices", "prices>changes", "capex>assets", "assets>assetAllocation", "assetAllocation>revenue", "wacc>revenue", "periods>prices"]);
+    expect(joins).toEqual(["passengers>prices", "opex>opexAllocation", "opexAllocation>revenue", "revenue>prices", "capex>assets", "assets>assetAllocation", "assetAllocation>revenue", "wacc>revenue", "periods>prices"]);
     // Each arrow leaves its first box's edge and ends just short of its last box's.
     const box = (id: string) => HOME_BOXES.find((b) => b.id === id)!;
     const near = (id: string, [x, y]: number[]) => { const b = box(id); return x! >= b.x - 10 && x! <= b.x + HOME_BOX.w + 10 && y! >= b.y - 10 && y! <= b.y + HOME_BOX.h + 10; };
