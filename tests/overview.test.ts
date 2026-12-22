@@ -19,11 +19,11 @@ const versionsTable = (rows: Record<string, string | null>[]): Table => ({
 const render = (props: Record<string, unknown>) => renderToStaticMarkup(createElement(OverviewPage, { results, go: () => {}, ...props } as Parameters<typeof OverviewPage>[0]));
 
 describe("Overview tab", () => {
-  it("is the first tab and reads pricing in three charts, each opening the page behind it, with no text boxes (covers UI-OVER-001)", () => {
+  it("is the tab after Home and reads pricing in three charts, each opening the page behind it, with no text boxes (covers UI-OVER-001)", () => {
     const app = readFileSync("src/app/App.tsx", "utf8");
     const nav = app.slice(app.indexOf('<nav className="tabs"'));
     expect(nav).toContain("SCREENS.map");
-    expect(SCREENS[0]!.id).toBe("overview");
+    expect(SCREENS[1]!.id).toBe("overview");
     const html = render({});
     expect(html).toContain("Passengers");
     expect(html).toContain("Infrastructure commissioned");
