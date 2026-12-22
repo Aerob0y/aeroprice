@@ -35,18 +35,21 @@ export const HOME_BANDS: readonly { id: HomeBandId; label: string; area?: HomeAr
 ];
 
 export const HOME_BOXES: readonly HomeBox[] = [
-  { id: "opex", band: "inputs", kind: "card", tone: "blue", label: "Operating costs", x: 16, y: 20, w: 220, h: 72, opens: { topic: "opex" }, icon: '<circle cx="24" cy="24" r="16"/><path d="M29 18c-1-2-3-3-5-3-3 0-5 2-5 4s2 3 5 4 5 2 5 4-2 4-5 4c-2 0-4-1-5-3M24 12v3M24 33v3"/>' },
-  { id: "escalators", band: "inputs", kind: "pill", tone: "blue", label: "Escalators", x: 16, y: 104, w: 134, h: 28, opens: { topic: "escalators" }, icon: '<path d="M6 40h9v-9h9v-9h9v-9h9"/><path d="M8 24L22 10M13 9h10v10"/>' },
+  { id: "opex", band: "inputs", kind: "card", tone: "blue", label: "Operating costs", x: 16, y: 10, w: 220, h: 72, opens: { topic: "opex" }, icon: '<circle cx="24" cy="24" r="16"/><path d="M29 18c-1-2-3-3-5-3-3 0-5 2-5 4s2 3 5 4 5 2 5 4-2 4-5 4c-2 0-4-1-5-3M24 12v3M24 33v3"/>' },
+  { id: "escalators", band: "inputs", kind: "pill", tone: "blue", label: "Escalators", x: 16, y: 94, w: 134, h: 28, opens: { topic: "escalators" }, icon: '<path d="M6 40h9v-9h9v-9h9v-9h9"/><path d="M8 24L22 10M13 9h10v10"/>' },
   // The allocators are read as the pool split: where each pool sends its costs.
-  { id: "allocators", band: "inputs", kind: "pill", tone: "blue", label: "Opex allocators", x: 154, y: 104, w: 134, h: 28, opens: { topic: "allocation", step: 2 }, icon: '<circle cx="10" cy="24" r="5"/><circle cx="38" cy="10" r="5"/><circle cx="38" cy="38" r="5"/><path d="M15 22l18-10M15 26l18 10"/>' },
-  { id: "capex", band: "inputs", kind: "card", tone: "blue", label: "Capital plan", x: 16, y: 220, w: 220, h: 72, opens: { topic: "capex" }, icon: '<rect x="9" y="9" width="30" height="34" rx="3"/><path d="M18 5h12v8H18zM17 35v-7M24 35V20M31 35v-11"/>' },
-  { id: "projects", band: "inputs", kind: "pill", tone: "blue", label: "Building projects", x: 40, y: 304, w: 146, h: 28, opens: { topic: "projects" }, icon: '<path d="M8 42h32M14 42V10h4v32M18 10h22l-6 6M14 10L8 16"/><path d="M34 16v8"/><rect x="30" y="24" width="8" height="6"/>' },
-  { id: "assets", band: "inputs", kind: "card", tone: "blue", label: "Existing assets", x: 280, y: 220, w: 220, h: 72, opens: { topic: "assets" }, icon: '<path d="M6 42h36M10 42V20l14-10 14 10v22"/><path d="M18 42V28h12v14M18 22h12"/>' },
-  { id: "revaluation", band: "inputs", kind: "pill", tone: "blue", label: "Revaluation", x: 280, y: 304, w: 134, h: 28, opens: { topic: "revaluation" }, icon: '<path d="M6 36l12-12 8 8 16-20M30 12h12v12"/>' },
-  { id: "depreciation", band: "inputs", kind: "pill", tone: "blue", label: "Depreciation", x: 418, y: 304, w: 134, h: 28, opens: { topic: "depreciation" }, icon: '<path d="M6 12l12 12 8-8 16 20M30 36h12V24"/>' },
-  { id: "disposals", band: "inputs", kind: "pill", tone: "blue", label: "Disposals", x: 280, y: 342, w: 134, h: 28, opens: { topic: "disposals" }, icon: '<path d="M22 8H8v32h14M18 24h24M32 14l10 10-10 10"/>' },
-  { id: "usefulLives", band: "inputs", kind: "pill", tone: "blue", label: "Useful lives", x: 418, y: 342, w: 134, h: 28, opens: { topic: "usefulLives" }, icon: '<circle cx="24" cy="24" r="18"/><path d="M24 12v12l8 6"/>' },
-  { id: "remainingLives", band: "inputs", kind: "pill", tone: "blue", label: "Remaining lives", x: 280, y: 380, w: 134, h: 28, opens: { topic: "remainingLives" }, icon: '<path d="M12 6h24M12 42h24M15 6c0 10 18 12 18 18S15 32 15 42M33 6c0 10-18 12-18 18s18 8 18 18"/>' },
+  { id: "allocators", band: "inputs", kind: "pill", tone: "blue", label: "Opex allocators", x: 154, y: 94, w: 134, h: 28, opens: { topic: "allocation", step: 2 }, icon: '<circle cx="10" cy="24" r="5"/><circle cx="38" cy="10" r="5"/><circle cx="38" cy="38" r="5"/><path d="M15 22l18-10M15 26l18 10"/>' },
+  // The asset base page opens on what is owned today here, and on its roll-forward from the Asset base box.
+  { id: "existing", band: "inputs", kind: "card", tone: "blue", label: "Existing assets", x: 16, y: 180, w: 220, h: 72, opens: { topic: "assets", step: 1 }, icon: '<path d="M6 42h36M10 42V20l14-10 14 10v22"/><path d="M18 42V28h12v14M18 22h12"/>' },
+  { id: "remainingLives", band: "inputs", kind: "pill", tone: "blue", label: "Remaining lives", x: 16, y: 262, w: 150, h: 28, opens: { topic: "remainingLives" }, icon: '<path d="M12 6h24M12 42h24M15 6c0 10 18 12 18 18S15 32 15 42M33 6c0 10-18 12-18 18s18 8 18 18"/>' },
+  { id: "assetAllocation", band: "inputs", kind: "pill", tone: "blue", label: "Asset allocation", x: 16, y: 298, w: 150, h: 28, opens: { topic: "capexAllocation" }, icon: '<path d="M24 6a18 18 0 1 0 18 18H24z"/><path d="M30 4a16 16 0 0 1 14 14H30z"/>' },
+  { id: "capex", band: "inputs", kind: "card", tone: "blue", label: "Capital plan", x: 16, y: 350, w: 220, h: 72, opens: { topic: "capex" }, icon: '<rect x="9" y="9" width="30" height="34" rx="3"/><path d="M18 5h12v8H18zM17 35v-7M24 35V20M31 35v-11"/>' },
+  { id: "projects", band: "inputs", kind: "pill", tone: "blue", label: "Building projects", x: 16, y: 432, w: 150, h: 28, opens: { topic: "projects" }, icon: '<path d="M8 42h32M14 42V10h4v32M18 10h22l-6 6M14 10L8 16"/><path d="M34 16v8"/><rect x="30" y="24" width="8" height="6"/>' },
+  { id: "usefulLives", band: "inputs", kind: "pill", tone: "blue", label: "Useful lives", x: 172, y: 432, w: 120, h: 28, opens: { topic: "usefulLives" }, icon: '<circle cx="24" cy="24" r="18"/><path d="M24 12v12l8 6"/>' },
+  { id: "assets", band: "inputs", kind: "card", tone: "teal", label: "Asset base", x: 280, y: 265, w: 220, h: 72, opens: { topic: "assets", step: 2 }, icon: '<path d="M24 6l18 9-18 9-18-9zM6 24l18 9 18-9M6 33l18 9 18-9"/>' },
+  { id: "revaluation", band: "inputs", kind: "pill", tone: "teal", label: "Revaluation", x: 280, y: 349, w: 134, h: 28, opens: { topic: "revaluation" }, icon: '<path d="M6 36l12-12 8 8 16-20M30 12h12v12"/>' },
+  { id: "depreciation", band: "inputs", kind: "pill", tone: "teal", label: "Depreciation", x: 418, y: 349, w: 134, h: 28, opens: { topic: "depreciation" }, icon: '<path d="M6 12l12 12 8-8 16 20M30 36h12V24"/>' },
+  { id: "disposals", band: "inputs", kind: "pill", tone: "teal", label: "Disposals", x: 280, y: 387, w: 134, h: 28, opens: { topic: "disposals" }, icon: '<path d="M22 8H8v32h14M18 24h24M32 14l10 10-10 10"/>' },
   { id: "passengers", band: "inputs", kind: "round", tone: "blue", label: "Passengers", x: 880, y: 140, w: 170, h: 170, opens: { topic: "traffic" }, icon: '<circle cx="24" cy="12" r="6"/><path d="M12 42v-8a12 12 0 0 1 24 0v8"/><path d="M34 20l8-4M42 16l-2 6"/>' },
   { id: "revenue", band: "out", kind: "round", tone: "teal", label: "Revenue needed", x: 558, y: 110, w: 230, h: 230, opens: { topic: "revenue" }, icon: '<path d="M8 40h32"/><rect x="11" y="26" width="6" height="14"/><rect x="21" y="18" width="6" height="22"/><rect x="31" y="10" width="6" height="30"/>' },
   { id: "prices", band: "out", kind: "round", tone: "solid", label: "Prices", x: 1146, y: 125, w: 200, h: 200, opens: { topic: "prices" }, icon: '<path d="M6 24L24 6h16v16L22 40z"/><circle cx="32" cy="14" r="3"/>' },
@@ -61,8 +64,8 @@ export const HOME_BOXES: readonly HomeBox[] = [
 
 /** The arrows, each with its line on the grid; costs and assets bracket into the revenue needed together. */
 export const HOME_ARROWS: readonly { from: readonly string[]; to: string; path: string }[] = [
-  { from: ["capex"], to: "assets", path: "M240 256H275" },
-  { from: ["opex", "assets"], to: "revenue", path: "M240 56H510Q532 56 532 78V234Q532 256 504 256M532 225H552" },
+  { from: ["existing", "capex"], to: "assets", path: "M240 216H250Q258 216 258 224V378Q258 386 250 386H240M258 301H275" },
+  { from: ["opex", "assets"], to: "revenue", path: "M240 46H514Q532 46 532 64V283Q532 301 514 301H504M532 225H552" },
 ];
 
 /** Revenue needed ÷ passengers = prices. */
