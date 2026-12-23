@@ -5,6 +5,7 @@
 import { inputNode, inputNodeId } from "../calc/nodes/inputs.js";
 import type { ModelState } from "../contracts/state.js";
 import type { Table } from "../contracts/table.js";
+import { inputChoices, owners } from "./pricings.js";
 
 const text = (v: unknown) => (v === null || v === undefined ? "" : String(v).trim());
 
@@ -52,18 +53,18 @@ export function actualYears(raw: ModelState, datasets: readonly string[] = ["tra
 }
 
 /**
- * UI-ACT-002: each input's rows for the input versions no pricing uses (Actuals, a forecast not yet in a pricing), as
- * its input node gives them, keyed by node, so "Every version" can draw them beside the pricings. `priced` lists the
- * versions the model already has rows for.
+ * UI-ACT-002: each input's rows for the real input versions (UI-VER-001) no pricing uses (Actuals, a forecast not yet
+ * in a pricing), as its input node gives them, keyed by node, so "Every version" can draw them beside the pricings.
+ * `priced` lists the versions the model already has rows for.
  */
 export function unpricedInputRows(raw: ModelState, priced: readonly string[], datasets: readonly string[] = ["traffic", "opex", "capex"]): Record<string, Table> {
-  const have = new Set(priced);
   const out: Record<string, Table> = {};
   for (const d of datasets) {
     const table = inputTable(raw, d);
     if (!table) continue;
-    const own = new Set((raw.datasets[d]?.rows ?? []).map((r) => text(r.Version)));
-    const rows = table.rows.filter((r) => own.has(text(r.Version)) && !have.has(text(r.Version)));
+    const used = new Set((inputChoices(raw, undefined, priced, d) ?? []).map((c) => c.label));
+    const spare = new Set(owners(raw, d).filter((v) => !used.has(v)));
+    const rows = table.rows.filter((r) => spare.has(text(r.Version)));
     if (rows.length) out[inputNodeId(d)] = { ...table, rows };
   }
   return out;

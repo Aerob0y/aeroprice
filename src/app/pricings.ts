@@ -8,6 +8,7 @@ import type { DatasetMarking } from "../contracts/marking.js";
 import type { ModelState } from "../contracts/state.js";
 import type { Table } from "../contracts/table.js";
 import type { AppState, Edit, Source } from "../state/app.js";
+import { inputName, inputNames } from "./inputVersions.js";
 
 /** The picker's groups, in order: the base case, options, then past pricings (newest set first). */
 export interface PickGroup {
@@ -53,11 +54,11 @@ export interface MadeOfLine {
   choices: string[];
 }
 
-/** Versions that hold rows of their own in a dataset, in the versions list's order. */
+/** The real versions of an input (UI-VER-001): rows of their own that no earlier version repeats, in the versions list's order. */
 export function owners(raw: ModelState, dataset: string): string[] {
   const t = raw.datasets[dataset];
   const own = new Set(t ? t.rows.map((r) => String(r.Version)) : []);
-  return (raw.datasets.versions?.rows ?? []).map((r) => String(r.Version)).filter((v) => own.has(v));
+  return (raw.datasets.versions?.rows ?? []).map((r) => String(r.Version)).filter((v) => own.has(v) && inputName(raw, dataset, v) === v);
 }
 
 /**
@@ -74,7 +75,8 @@ export function madeOf(raw: ModelState, pricing: string): MadeOfLine[] {
   for (const c of t.columns) {
     if ((PRICING_META as readonly string[]).includes(c.name)) continue;
     const dataset = datasetOfColumn(c.name);
-    const version = p.from[dataset] ?? p.other ?? "";
+    const named = p.from[dataset] ?? p.other ?? "";
+    const version = named && inputName(raw, dataset, named);
     const choices = owners(raw, dataset);
     lines.push({ column: c.name, dataset, version, choices: choices.includes(version) || !version ? choices : [version, ...choices] });
   }
@@ -193,7 +195,8 @@ const STARTER_INPUTS: [string, string][] = [["opex", "Opex"], ["capex", "Capex"]
 
 /**
  * Start a pricings file from the versions as they are (UI-PRICING-004): one pricing per priced version, in the
- * versions list's order, each taking every input from that version, so every result stays the same. The version
+ * versions list's order, each taking every input from that version (named as the real version it uses, UI-VER-001), so
+ * every result stays the same. The version
  * marked Base case is the base case, the one marked Previous plan is set, and each is compared with its nearest
  * priced ancestor.
  */
@@ -210,7 +213,7 @@ export function startPricingsSource(raw: ModelState, priced: readonly string[]):
     const role = String(versions.rows.find((r) => String(r.Version) === v)?.Role ?? "").trim().toLowerCase();
     const status = role === "base case" ? "Base case" : role === "previous plan" ? "Set" : "Option";
     const description = versions.rows.find((r) => String(r.Version) === v)?.Description;
-    return [v, status, "", at ?? "", description === null || description === undefined ? "" : String(description), v, ...inputs.map(() => v)];
+    return [v, status, "", at ?? "", description === null || description === undefined ? "" : String(description), v, ...inputs.map(([d]) => inputName(raw, d, v))];
   });
   if (!rows.length) throw new Error("No version is priced yet");
   const marking: DatasetMarking = {
@@ -248,13 +251,15 @@ export function inputChoices(raw: ModelState, priced: Table | undefined, shown: 
   const pricings = pricingsOf(raw);
   const own = new Set(t.rows.map((r) => String(r.Version)));
   const parent = new Map((versions?.rows ?? []).map((r) => [String(r.Version), r.Parent === null || r.Parent === undefined ? null : String(r.Parent)]));
+  const names = inputNames(raw, dataset);
+  const named = (v: string) => names.get(v) ?? v;
   const sourceOf = (v: string): string => {
     const p = pricings?.find((x) => x.name === v);
-    if (p) return inputVersionOf(p, dataset) ?? v;
+    if (p) return named(inputVersionOf(p, dataset) ?? v);
     const seen = new Set<string>();
     for (let at: string | null = v; at !== null && !seen.has(at); at = parent.get(at) ?? null) {
       seen.add(at);
-      if (own.has(at)) return at;
+      if (own.has(at)) return named(at);
     }
     return v;
   };

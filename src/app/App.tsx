@@ -61,7 +61,8 @@ import { modelYears } from "./periodFlags.js";
 import { addPlanEdits, deletePlanEdits, planLines, renamePlanEdits, setPlanEdits, startPlansEdits } from "./periodPlans.js";
 import { PeriodPlansPage } from "./components/PeriodPlans.js";
 import { recordSet, reproduceCheck } from "./reproduce.js";
-import { chargedToEdits, compareEdits, copyEdits, makeBaseEdits, newOptionEdits, PAGE_INPUT, pathEdits, planEdits, pricingsOf, renameEdits, showEdits, startPricingsSource, swapEdits, waccText } from "./pricings.js";
+import { chargedToEdits, compareEdits, copyEdits, inputChoices, makeBaseEdits, newOptionEdits, PAGE_INPUT, pathEdits, planEdits, pricingsOf, renameEdits, showEdits, startPricingsSource, swapEdits, waccText } from "./pricings.js";
+import { specOnLines, mergeRepeatsEdits, NODE_INPUT, renameInputVersionEdits, versionLines, type VersionLines } from "./inputVersions.js";
 import { mergeSwapped, swapLines, swapMix } from "./versionSwap.js";
 import { VersionsPage } from "./components/Pricings.js";
 import { ChargedPrices } from "./components/ChargedPrices.js";
@@ -328,9 +329,27 @@ export function App() {
     for (const n of ["input:traffic", "input:opex", "input:capex"]) for (const r of results[n]?.rows ?? []) priced.add(String(r.Version ?? ""));
     return unpricedInputRows(raw, [...priced]);
   }, [raw, results]);
+  // UI-VER-004: what merging the repeated input versions would change; empty when each is held once.
+  const repeats = useMemo(() => (tab === "versions" ? mergeRepeatsEdits(state, raw) : []), [tab, state, raw]);
+  // UI-VER-002: a result with one version per real input version, named after it. Null for a result of no one input.
+  const versionLinesOf = useMemo(() => {
+    const cache = new Map<string, { table: Table; lines: VersionLines }>();
+    return (node: string, table: Table): VersionLines | null => {
+      const dataset = NODE_INPUT[node] ?? pageInput?.dataset;
+      if (!dataset || !table.columns.some((c) => c.name === "Version")) return null;
+      const had = cache.get(node);
+      if (had?.table === table) return had.lines;
+      const priced = [...new Set(table.rows.map((r) => String(r.Version ?? "")))];
+      const choices = inputChoices(raw, model.datasets.versions, priced, dataset);
+      if (!choices) return null;
+      const lines = versionLines(table, (v) => choices.find((c) => c.members.includes(v))?.label ?? v, unpriced[node]);
+      cache.set(node, { table, lines });
+      return lines;
+    };
+  }, [raw, model.datasets.versions, unpriced, pageInput?.dataset]);
   const ctx: StoryContext = {
     results, pick, runMixes, versioned, yearEndMonth, sourceNote, cpi: result?.results[CPI_NODE],
-    extraRows: unpriced, actualYears: actualByNode,
+    extraRows: unpriced, versionLines: versionLinesOf, actualYears: actualByNode,
     nzRegulation: nzRegulationOn(state.settings),
     onExplore: (s) => { setSpecs((x) => ({ ...x, [s.node]: s })); open(`ds:${s.node}`); },
     onSave: (s) => { if (readOnly) { setNotice(READ_ONLY); return; } apply({ kind: "saveChart", chart: s }); setNotice(`Added "${s.title}" to Key charts.`); },
@@ -470,8 +489,12 @@ export function App() {
             apply={apply}
             modelName={state.name}
             sourceNote={sourceNote}
-            drawFree={(c) => {
-              const table = results[c.node];
+            drawFree={(kept) => {
+              const own = results[kept.node];
+              // A kept chart of an input by version draws each real version once, as on its page (UI-VER-002).
+              const lines = own && kept.series === "Version" && NODE_INPUT[kept.node] ? versionLinesOf(kept.node, own) : null;
+              const table = lines?.table ?? own;
+              const c = lines ? specOnLines(kept, lines) : kept;
               return table ? <Explorer table={table} spec={c} prices={results.prices} yearEndMonth={yearEndMonth} sourceNote={sourceNote} cpi={result?.results[CPI_NODE]} onChange={(s) => apply({ kind: "saveChart", chart: s })} /> : <p className="hint">The data for this chart is not available.</p>;
             }}
             editable={show.chartEdits}
@@ -562,6 +585,14 @@ export function App() {
                 return err instanceof Error ? err.message : String(err);
               }
             }}
+            onRenameInput={(dataset, version, name) => {
+              try {
+                return applyAll(renameInputVersionEdits(state, raw, dataset, version, name));
+              } catch (err) {
+                return err instanceof Error ? err.message : String(err);
+              }
+            }}
+            onMergeRepeats={repeats.length ? () => { const err = applyAll(repeats); if (err) setError(err); } : undefined}
             onMakeBase={(p) => {
               const today = new Date().toISOString().slice(0, 10);
               // The old base case becomes a set pricing: its prices and inputs are recorded for the reproduce check (CALC-SET-001).
