@@ -201,14 +201,15 @@ export function legendRows(names: readonly string[], width: number, fontSize = 1
  * to hold every row at the chart's width, so the legend never pages ("1/2") and never covers the plot.
  */
 /**
- * GRA-STYLE-005: a title stops short of the toolbar's buttons, cut with "…" rather than drawn under them.
+ * GRA-STYLE-005: a title and its subtitle stop short of the toolbar's buttons, cut with "…" rather than drawn under them.
  * Applied with fitLegend, so a new width fits it again.
  */
 export function fitTitle<T>(option: T, width: number): T {
-  const o = option as { title?: { textStyle?: Record<string, unknown> }; toolbox?: { show?: boolean; feature?: Record<string, unknown> } };
+  const o = option as { title?: { textStyle?: Record<string, unknown>; subtextStyle?: Record<string, unknown> }; toolbox?: { show?: boolean; feature?: Record<string, unknown> } };
   const buttons = o.toolbox && o.toolbox.show !== false ? Object.keys(o.toolbox.feature ?? {}).length : 0;
   if (!o.title || !buttons || !width) return option;
-  return { ...option, title: { ...o.title, textStyle: { ...(o.title.textStyle ?? {}), width: Math.max(80, width - buttons * 26 - 16), overflow: "truncate", ellipsis: "…" } } } as T;
+  const fit = { width: Math.max(80, width - buttons * 26 - 16), overflow: "truncate", ellipsis: "…" };
+  return { ...option, title: { ...o.title, textStyle: { ...(o.title.textStyle ?? {}), ...fit }, subtextStyle: { ...(o.title.subtextStyle ?? {}), ...fit } } } as T;
 }
 
 export function fitLegend<T>(option: T, width: number): T {
@@ -439,7 +440,7 @@ export function Chart(props: {
   const drill = useRef(drillTo);
   drill.current = drillTo;
   // The airport's chart colours and ratios from the input files (GRA-STYLE-003), and the source line for images.
-  const { style, sourceNote } = useContext(ChartExportContext);
+  const { style, sourceNote, share } = useContext(ChartExportContext);
   // The chart's size (GRA-SIZE-001 to 004): its height follows the width it has by the screen ratio, capped by the
   // window's height, and it is narrowed (centred) rather than drawn wider than the widest ratio.
   const [space, setSpace] = useState({ width: 0, window: typeof window === "undefined" ? 900 : window.innerHeight });
@@ -456,7 +457,7 @@ export function Chart(props: {
     window.addEventListener("resize", measure);
     return () => { ro.disconnect(); window.removeEventListener("resize", measure); };
   }, []);
-  const size = chartSize(space.width, space.window, { screen: style.screen, rows: props.rows, phone });
+  const size = chartSize(space.width, space.window, { screen: style.screen, rows: props.rows, phone, share });
   const ownSource = useRef<ChartImageSource | null>(null);
   const source = props.imageSource ?? ownSource;
   const [download, setDownload] = useState(false);

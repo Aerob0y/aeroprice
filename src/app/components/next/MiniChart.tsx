@@ -1,0 +1,113 @@
+/**
+ * The small charts of the new look (UI-NEXT-003 to 007), drawn as plain SVG: Home's boxes, the thumbnails under a
+ * topic's chart, the price effect card and the tilt page. Lines or stacked bars by year, pricing periods banded.
+ */
+import { BRICK, INK, SERIES, TAN_BAND } from "../../theme.js";
+
+export const MINI_COLOURS = [SERIES.navy, SERIES.teal, SERIES.ochre, SERIES.slate, SERIES.olive, SERIES.mauve, SERIES.lightTeal, SERIES.sand];
+
+export interface MiniSeries {
+  name: string;
+  values: readonly (number | null)[];
+  color?: string;
+  dash?: boolean;
+  width?: number;
+  /** Write the last value at the line's end, with the name when `named`. */
+  end?: boolean;
+  named?: boolean;
+}
+
+/** A round step for about `lines` gridlines. */
+function niceStep(span: number, lines: number): number {
+  if (!(span > 0)) return 1;
+  const raw = span / lines, mag = 10 ** Math.floor(Math.log10(raw));
+  return ([1, 2, 2.5, 5, 10].find((m) => m * mag >= raw) ?? 10) * mag;
+}
+
+const pathOf = (values: readonly (number | null)[], x: (i: number) => number, y: (v: number) => number) => {
+  let d = "", pen = false;
+  values.forEach((v, i) => {
+    if (v === null) { pen = false; return; }
+    d += `${pen ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)} `;
+    pen = true;
+  });
+  return d.trim();
+};
+
+export function MiniChart(props: {
+  label: string;
+  years: readonly string[];
+  /** Drawn over the bars, first on top. */
+  lines?: readonly MiniSeries[];
+  /** Stacked from zero; negative values go below it. */
+  bars?: readonly MiniSeries[];
+  /** Colour single bars by sign: a rise in the price in one colour, a fall in another. */
+  signed?: boolean;
+  periods?: readonly { name: string; first: string; last: string }[];
+  w: number;
+  h: number;
+  /** Gridlines with values; without it the chart is a bare picture. */
+  axis?: boolean;
+  fmt?: (v: number) => string;
+  fromZero?: boolean;
+  /** Room at the right for the end labels. */
+  right?: number;
+}) {
+  const { years, w, h } = props;
+  const lines = props.lines ?? [], bars = props.bars ?? [], fmt = props.fmt ?? ((v: number) => String(+v.toFixed(2)));
+  const ends = lines.filter((l) => l.end);
+  const T = props.periods?.length ? 18 : 5, B = h - (props.axis ? 20 : 4);
+  const R = w - (props.right ?? (ends.length ? 40 : 3));
+  const sums = years.flatMap((_, i) => {
+    const v = bars.map((b) => b.values[i] ?? 0);
+    return [v.filter((x) => x > 0).reduce((a, b) => a + b, 0), v.filter((x) => x < 0).reduce((a, b) => a + b, 0)];
+  });
+  const all = [...lines.flatMap((l) => l.values.filter((v): v is number => v !== null)), ...(bars.length ? sums : [])];
+  const zero = props.fromZero || bars.length > 0;
+  const lo0 = Math.min(...(zero ? [0] : []), ...(all.length ? all : [0])), hi0 = Math.max(...(zero ? [0] : []), ...(all.length ? all : [1]));
+  const step = niceStep(hi0 - lo0 || Math.abs(hi0) || 1, 4);
+  const lo = props.axis ? Math.floor(lo0 / step + 1e-9) * step : lo0 - (zero && lo0 === 0 ? 0 : (hi0 - lo0) * 0.08);
+  const hi = Math.max(props.axis ? Math.ceil(hi0 / step - 1e-9) * step : hi0 + (hi0 - lo0) * 0.08, lo + (hi0 === lo0 ? step : 1e-9));
+  const ticks: number[] = [];
+  if (props.axis) for (let v = lo; v <= hi + step / 1e6; v += step) ticks.push(Math.abs(v) < step / 1e6 ? 0 : v);
+  // Room at the left for the longest axis label.
+  const L = props.axis ? 12 + 6.6 * Math.max(...ticks.map((v) => fmt(v).length)) : 3;
+  const bw = (R - L) / Math.max(1, years.length);
+  const x = (i: number) => L + bw * (i + 0.5), y = (v: number) => B - ((v - lo) / (hi - lo)) * (B - T);
+  // A label every so many years, counted back from the last so it always shows.
+  const every = Math.max(1, Math.ceil(26 / bw));
+  // End labels, moved apart where lines finish close together.
+  const at = ends.flatMap((l) => { for (let i = l.values.length - 1; i >= 0; i--) if (l.values[i] !== null && l.values[i] !== undefined) return [{ l, i, v: l.values[i]!, ty: y(l.values[i]!) }]; return []; }).sort((a, b) => a.ty - b.ty);
+  at.forEach((a, k) => { if (k && a.ty < at[k - 1]!.ty + 13) a.ty = at[k - 1]!.ty + 13; });
+  const over = at.length ? at[at.length - 1]!.ty - (B + 2) : 0;
+  if (over > 0) for (const a of at) a.ty -= over;
+  return (
+    <svg className="mini-chart" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={props.label}>
+      {props.periods?.map((p, k) => {
+        const a = Math.max(0, years.indexOf(p.first)), b = years.indexOf(p.last);
+        if (b < 0) return null;
+        return <g key={p.name}>{k % 2 === 0 && <rect x={x(a) - bw / 2} y={T - 2} width={bw * (b - a + 1)} height={B - T + 2} fill={TAN_BAND} opacity={0.55} />}<text x={(x(a) + x(b)) / 2} y={T - 6} fontSize={11} fill={INK.muted} textAnchor="middle">{p.name}</text></g>;
+      })}
+      {ticks.map((v) => <g key={v}><line x1={L} x2={R} y1={y(v)} y2={y(v)} stroke={INK.softRule} /><text x={L - 6} y={y(v) + 4} fontSize={11} fill={INK.muted} textAnchor="end">{fmt(v)}</text></g>)}
+      {props.axis && years.map((fy, i) => ((years.length - 1 - i) % every === 0 ? <text key={fy} x={x(i)} y={h - 5} fontSize={11} fill={INK.muted} textAnchor="middle">{`'${fy.slice(-2)}`}</text> : null))}
+      {years.map((fy, i) => {
+        let up = 0, down = 0;
+        return bars.map((b, k) => {
+          const v = b.values[i];
+          if (!v) return null;
+          const from = v > 0 ? up : down;
+          if (v > 0) up += v; else down += v;
+          const top = y(Math.max(from, from + v)), tall = Math.abs(y(from) - y(from + v));
+          return <rect key={`${fy}|${b.name}`} x={x(i) - bw * 0.4} width={Math.max(1, bw * 0.8)} y={top} height={Math.max(0.5, tall)} fill={props.signed ? (v > 0 ? SERIES.ochre : SERIES.teal) : b.color ?? MINI_COLOURS[k % MINI_COLOURS.length]}><title>{`${b.name}, ${fy}: ${fmt(v)}`}</title></rect>;
+        });
+      })}
+      {bars.length > 0 && <line x1={L} x2={R} y1={y(0)} y2={y(0)} stroke={INK.axis} />}
+      {[...lines].reverse().map((l) => {
+        const color = l.color ?? MINI_COLOURS[lines.indexOf(l) % MINI_COLOURS.length];
+        return <path key={`${l.name}|${l.dash ? 1 : 0}`} d={pathOf(l.values, x, y)} fill="none" stroke={color} strokeWidth={l.width ?? (l.dash ? 1.75 : 2.5)} strokeDasharray={l.dash ? "5 4" : undefined} strokeLinejoin="round" strokeLinecap="round"><title>{l.name}</title></path>;
+      })}
+      {at.map(({ l, i, v, ty }) => <text key={l.name} x={x(i) + 6} y={ty + 4} fontSize={12} fontWeight={600} fill={l.color ?? MINI_COLOURS[lines.indexOf(l) % MINI_COLOURS.length]}>{l.named ? `${l.name} ${fmt(v)}` : fmt(v)}</text>)}
+      {!all.length && <text x={w / 2} y={h / 2} fontSize={12} fill={BRICK} textAnchor="middle">No figures</text>}
+    </svg>
+  );
+}

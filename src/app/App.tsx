@@ -73,12 +73,17 @@ import { nodeTitle } from "./names.js";
 import { actualYears, unpricedInputRows } from "./actuals.js";
 import { warningList } from "./warnings.js";
 import { HomePage } from "./components/Home.js";
+import { GEAR_PAGES, itemTab, placeOf, readLook, tabForLook, writeLook, type Look } from "./next.js";
+import { LookButton, PlaceHead, PlacesNav, ScenarioSwitch } from "./components/next/Shell.js";
+import { NextHome } from "./components/next/NextHome.js";
+import { EffectCard } from "./components/next/EffectCard.js";
+import { TiltPage } from "./components/next/TiltPage.js";
 import { WarningsFlag } from "./components/WarningsFlag.js";
 import { browserStore, canReload, pickWithHandles, recentLabel, recentRecord, reloadFiles, type RecentFiles } from "./recentFile.js";
 
 export const ENGINE_VERSION = "0.3.0";
 
-type Tab = "home" | "start" | "about" | "data" | "versions" | "periods" | "overview" | "flow" | `st:${string}` | `ds:${string}` | "keycharts" | "whatif" | "airports" | "window" | "carried" | "reference" | "explainer" | "settings" | "audit";
+type Tab = "home" | "tilt" | "tiltdep" | "start" | "about" | "data" | "versions" | "periods" | "overview" | "flow" | `st:${string}` | `ds:${string}` | "keycharts" | "whatif" | "airports" | "window" | "carried" | "reference" | "explainer" | "settings" | "audit";
 
 export function App() {
   // The page address holds the tab and the chart shown on it (GRA-OPT-003), so a link or a reload opens it as it was.
@@ -88,12 +93,18 @@ export function App() {
   const [history, setHistory] = useState<AppState[]>(() => [loaded ? southlakeAppState() : emptyState("No model loaded")]);
   const state = history[history.length - 1]!;
   // Addresses from before the stories ("views", "charts") open their new tabs (UI-STORY-005).
+  // The current look or the new one beside it (UI-NEXT-001), remembered in this browser and never in the model.
+  const store = typeof window !== "undefined" ? window.localStorage : undefined;
+  const [look, setLookState] = useState<Look>(() => readLook(store));
+  const isNew = look === "new";
   const [tab, setTab] = useState<Tab>(() => {
     // The trial Traffic page became the Traffic tab (UI-LAB-001).
     const t = address.tab ? upgradeTab(address.tab === "lab:traffic" ? storyTab("traffic", 1) : address.tab) : null;
     if (t && parseStoryTab(t)) { const p = parseStoryTab(t)!; return storyTab(p.topic, p.step); }
+    if (t === "tilt" || t === "tiltdep") return tabForLook(t, readLook(store)) as Tab;
     return t && /^(home|start|about|data|overview|flow|keycharts|whatif|airports|settings|audit|ds:.+)$/.test(t) ? (t as Tab) : "start";
   });
+  const setLook = (l: Look) => { setLookState(l); writeLook(store, l); setTab((t) => tabForLook(t, l) as Tab); };
   const [selected, setSelected] = useState<string | null>(null);
   const [specs, setSpecs] = useState<Record<string, ChartSpec>>(() => (address.spec && address.tab === `ds:${address.spec.node}` ? { [address.spec.node]: address.spec } : {}));
   const shownSpec = tab.startsWith("ds:") ? (specs[tab.slice(3)] ?? null) : null;
@@ -123,7 +134,7 @@ export function App() {
   const yearEndMonth = Number(state.settings.yearEndMonth) || undefined;
   const sourceNote = `aeroprice, ${state.name}, engine ${ENGINE_VERSION}`;
   // Ratios and colours for every chart from the optional chart_style input file (GRA-STYLE-001 to 004).
-  const chartExport = useMemo(() => ({ style: chartStyleOf(state.sources), sourceNote }), [state.sources, sourceNote]);
+  const chartExport = useMemo(() => ({ style: chartStyleOf(state.sources), sourceNote, ...(isNew ? { share: 0.56 } : {}) }), [state.sources, sourceNote, isNew]);
   const { result, busy, runMixes, seed, demand } = useEngine(model);
   const versioned = useMemo(() => versionedDatasets(model.datasets), [model]);
 
@@ -230,7 +241,7 @@ export function App() {
   // Traffic, Opex and Capex offer only their own input's versions; later pages every pricing (UI-PRICING-005).
   const pageInput = currentTopic ? PAGE_INPUT[currentTopic] ?? null : null;
   const inputScope = useMemo(() => (pageInput ? { raw, ...pageInput } : null), [raw, pageInput?.dataset]);
-  const { pick, bar, setPick, label: versionLabel, scoped, list: versionList } = useVersionBar(results, model.datasets.versions, state.name, inputScope);
+  const { pick, bar, setPick, label: versionLabel, scoped, list: versionList } = useVersionBar(results, model.datasets.versions, state.name, isNew ? null : inputScope);
   // The pricings Home can show (UI-HOME-003).
   const pricedVersions = useMemo(() => (results.prices ? distinctValues(results.prices, "Version") : []), [results.prices]);
   // What the chosen pricing is made of, under the picker on the chart pages (UI-PRICING-002).
@@ -284,7 +295,7 @@ export function App() {
   // Looking at the shown pricing with other input versions (UI-LAB-013): picks kept only while that pricing is shown,
   // never saved, run beside the model; the chart draws the run with the pricing laid over it.
   const [swapState, setSwapState] = useState<{ pricing: string; picks: Record<string, string> }>({ pricing: "", picks: {} });
-  const swapHere = !!story && !!shownPricing && !scoped && hasPage(story.topic);
+  const swapHere = !!story && !!shownPricing && !scoped && !(isNew && pageInput) && hasPage(story.topic);
   const swapLinesNow = useMemo(() => (swapHere && shownPricing ? swapLines(raw, shownPricing.name) : []), [swapHere, raw, shownPricing]);
   const swapPicks = swapHere && swapState.pricing === shownPricing?.name ? swapState.picks : {};
   let swapProblem: string | null = null;
@@ -347,6 +358,11 @@ export function App() {
       return lines;
     };
   }, [raw, model.datasets.versions, unpriced, pageInput?.dataset]);
+  // What the shown scenario is made of, in the new look's switch (UI-NEXT-002).
+  const madeOfShown = useMemo(() => (isNew && shownPricing ? swapLines(raw, shownPricing.name) : []), [isNew, raw, shownPricing]);
+  const place = isNew ? placeOf(tab)?.place ?? null : null;
+  const placeData = place?.edits ?? place?.dataset;
+  const editData = placeData && !readOnly && !presenting ? () => { setSelected(placeData); open("data"); } : undefined;
   const ctx: StoryContext = {
     results, pick, runMixes, versioned, yearEndMonth, sourceNote, cpi: result?.results[CPI_NODE],
     extraRows: unpriced, versionLines: versionLinesOf, actualYears: actualByNode,
@@ -422,8 +438,14 @@ export function App() {
         {presenting
           ? <button className="brand brand-airport" title="Home" onClick={() => open(openingTab("open"))}>{state.branding?.logo && <img src={state.branding.logo} alt="" />}{presentedName(state.branding, state.name)}</button>
           : <button className="brand" title="Start page" onClick={() => setTab("start")}>aeroprice</button>}
-        {show.dataMenu && showsDataMenu(tab === "start" || tab === "about" || !loaded) && <DataMenu loaded={loaded} readOnly={!!readOnly} active={tab === "audit"} onAction={fileAction} />}
-        {loaded && <nav className="tabs" aria-label="Sections" ref={tabsRef}>
+        {show.dataMenu && !(isNew && loaded) && showsDataMenu(tab === "start" || tab === "about" || !loaded) && <DataMenu loaded={loaded} readOnly={!!readOnly} active={tab === "audit"} onAction={fileAction} />}
+        {loaded && isNew && <PlacesNav tab={tab} open={(t, place) => { const id = parseStoryTab(t)?.topic; if (id && place.id !== "compare") openTopic(id); else open(t as Tab); }} />}
+        {loaded && isNew && <ScenarioSwitch list={versionList} shown={pick.version} compared={pick.baseline} madeOf={madeOfShown} openScenarios={show.dataMenu ? () => open("versions") : undefined} />}
+        {loaded && isNew && show.dataMenu && <Menu className="next-gear" title="Model and settings" label={<GearIcon />} active={tab === "audit" || GEAR_PAGES.some((g) => itemTab(g) === tab)} choices={[
+          ...GEAR_PAGES.filter((g) => pageAllowed(itemTab(g) as Parameters<typeof pageAllowed>[0], !!readOnly)).map((g) => ({ key: g.name, label: g.name, group: "pages", on: tab === itemTab(g), pick: () => open(itemTab(g) as Tab) })),
+          ...dataMenuItems(true, !!readOnly).map((d) => ({ key: d.label, label: d.label, group: d.group, disabled: d.disabled ?? false, pick: () => fileAction(d.action) })),
+        ]} />}
+        {loaded && !isNew && <nav className="tabs" aria-label="Sections" ref={tabsRef}>
           {/* Seven screens (UI-NAV-001): Home, Overview and What-if are one page each, the other four drop-downs. */}
           {SCREENS.map((g) => {
             if (g.id === "home" || g.id === "overview" || g.id === "whatif") return <TabButton key={g.id} tab={g.id} cur={tab} set={open}>{g.name}</TabButton>;
@@ -460,15 +482,20 @@ export function App() {
       {notice && <div className="issue warning banner" onClick={() => setNotice(null)}><span>{notice}</span><button className="banner-close" title="Close" aria-label="Close">×</button></div>}
       {loaded && result?.error && <div className="issue error banner">Engine: {result.error}</div>}
       {loaded && result && Object.entries(result.report.errors).map(([n, m]) => <div key={n} className="issue error banner">{nodeTitle(n)}: {m}</div>)}
-      <main className={story && hasPage(story.topic) ? "lab-main" : tab === "flow" ? "how-main" : tab === "versions" ? "wide-main" : tab === "home" && loaded ? "home-main" : undefined}><ChartExportContext.Provider value={chartExport}><DemandContext.Provider value={demand}><ReasonsContext.Provider value={reasonsCtx}>
+      <main className={isNew && loaded && place ? (tab === "flow" ? "next-page how-main" : "next-page") : story && hasPage(story.topic) ? "lab-main" : tab === "flow" ? "how-main" : tab === "versions" ? "wide-main" : tab === "home" && loaded ? "home-main" : undefined}><ChartExportContext.Provider value={chartExport}><DemandContext.Provider value={demand}><ReasonsContext.Provider value={reasonsCtx}>
+        {isNew && loaded && <PlaceHead tab={tab} open={(t) => { const id = parseStoryTab(t)?.topic; if (id && id !== "changes") openTopic(id); else open(t as Tab); }} shown={(t) => !(presenting && t === "airports")}
+          extra={tab === "keycharts" && show.dataMenu ? <div className="next-details">{packDownloads(!!readOnly).map((d) => <button key={d.label} disabled={d.disabled ?? false} onClick={() => fileAction(d.action)}>{d.label}</button>)}</div> : undefined} />}
         {(tab === "start" || (!loaded && tab !== "about")) && <Landing onAction={fileAction} onOpen={(f) => { setOpenFile(f); setDialog("open"); }} onAbout={() => setTab("about")} />}
         {tab === "about" && <About onAction={fileAction} onHome={() => setTab("start")} />}
         {tab === "data" && !readOnly && <DataTab state={state} status={status} apply={apply} applyAll={applyAll} selected={selected} onSelect={setSelected} results={results} />}
         {tab === "flow" && <HowItWorks results={results} version={pick.version} setVersion={(v) => setPick({ version: v, baseline: pick.baseline })} go={(t) => open(t as Tab)} title={nodeTitle} />}
-        {tab === "home" && loaded && <HomePage name={presenting ? presentedName(state.branding, state.name) : state.name} versions={pricedVersions} version={pick.version} setVersion={(v) => setPick({ version: v, baseline: pick.baseline === v ? null : pick.baseline })} shown={(l) => !(presenting && "page" in l && l.page === "airports")} go={(l, t) => ("topic" in l && !l.step ? openTopic(l.topic) : open(t as Tab))} />}
+        {isNew && tab === "home" && loaded && <NextHome name={presenting ? presentedName(state.branding, state.name) : state.name} results={results} pick={pick} shown={(t) => !(presenting && t === "airports")} go={(t) => open(t as Tab)} />}
+        {isNew && loaded && (tab === "tilt" || tab === "tiltdep") && <TiltPage key={tab} view={tab === "tilt" ? "price" : "depreciation"} results={results} version={pick.version} parameters={results["input:parameters"]} runMixes={runMixes} go={(t) => open(t as Tab)} />}
+        {!isNew && tab === "home" && loaded && <HomePage name={presenting ? presentedName(state.branding, state.name) : state.name} versions={pricedVersions} version={pick.version} setVersion={(v) => setPick({ version: v, baseline: pick.baseline === v ? null : pick.baseline })} shown={(l) => !(presenting && "page" in l && l.page === "airports")} go={(l, t) => ("topic" in l && !l.step ? openTopic(l.topic) : open(t as Tab))} />}
         {tab === "overview" && <OverviewPage results={results} version={pick.version} go={(t) => open(t as Tab)} model={model} />}
         {/* Tabs with a chart page open on it, at the step's chart (UI-LAB-001); the others keep the guided story. */}
-        {story && hasPage(story.topic) && <ChartPage key={story.topic} topic={story.topic} step={story.step} ctx={swResults && swMix ? { ...ctx, results: swResults, pick: { version: swMix.label!, baseline: pick.version } } : isoResults ? { ...ctx, results: isoResults, pick: isolate.full ? { version: pick.version, baseline: fullName(pick.version) } : pick } : ctx} bar={bar} versionList={versionList} swapBox={swapBox} overlay={!!swResults} mainCharts={state.mainCharts?.[story.topic]} keptCharts={state.keptCharts} customCharts={state.customCharts?.[story.topic]} isolate={isolatePanel} note={swResults && swMix ? `${swMix.label}, with ${pick.version} as priced laid over it, dashed.` : isoResults ? `${pick.version} isolated: ${isolateNote(isolateParts, isolate)}${isolate.full ? `. Compare shows ${fullName(pick.version)}.` : "."}` : null} versionLabel={swResults ? versionLabel : isoResults ? (v) => (v === pick.version ? `${versionLabel(v)} isolated` : versionLabel(v)) : versionLabel} setPick={setPick} keyCharts={{ list: state.charts, apply, editable: !readOnly && !presenting }} datasets={show.explore ? datasets[story.topic] : []} go={(t) => open(t as Tab)} otherTab={otherTab} setOtherTab={setOtherTab} />}
+        {story && hasPage(story.topic) && <ChartPage key={story.topic} topic={story.topic} step={story.step} ctx={swResults && swMix ? { ...ctx, results: swResults, pick: { version: swMix.label!, baseline: pick.version } } : isoResults ? { ...ctx, results: isoResults, pick: isolate.full ? { version: pick.version, baseline: fullName(pick.version) } : pick } : ctx} bar={bar} versionList={versionList} swapBox={swapBox} overlay={!!swResults} mainCharts={state.mainCharts?.[story.topic]} keptCharts={state.keptCharts} customCharts={state.customCharts?.[story.topic]} isolate={isolatePanel} note={swResults && swMix ? `${swMix.label}, with ${pick.version} as priced laid over it, dashed.` : isoResults ? `${pick.version} isolated: ${isolateNote(isolateParts, isolate)}${isolate.full ? `. Compare shows ${fullName(pick.version)}.` : "."}` : null} versionLabel={swResults ? versionLabel : isoResults ? (v) => (v === pick.version ? `${versionLabel(v)} isolated` : versionLabel(v)) : versionLabel} setPick={setPick} keyCharts={{ list: state.charts, apply, editable: !readOnly && !presenting }} datasets={show.explore ? datasets[story.topic] : []} go={(t) => open(t as Tab)} otherTab={otherTab} setOtherTab={setOtherTab}
+          {...(place ? { next: { card: <EffectCard place={place} raw={raw} hasPricings={!!pricingList?.length} pick={pick} results={results} runMixes={runMixes} go={(t) => open(t as Tab)} />, editData } } : {})} />}
         {story && !hasPage(story.topic) && <StoryPage key={tab} topic={story.topic} step={story.step} ctx={ctx} go={(t) => open(t as Tab)} nav={stepRow(story.topic, "guided")} />}
         {tab.startsWith("ds:") && stepRow(topicOf(tab.slice(3)), "explore")}
         {tab.startsWith("ds:") && (() => {
@@ -678,6 +705,8 @@ export function App() {
         <span className="model-name" title={state.name}>{state.name}</span>
         {readOnly && <span className="status read-only" title={`Signed with key id ${readOnly.keyId}`}>Read-only reviewer file from {readOnly.from}</span>}
         <span className={busy ? "status busy" : "status"}>{statusLine(busy, result?.ms)}</span>
+        <span className="spacer" />
+        <LookButton look={look} set={setLook} />
       </footer>}
       {dialog === "save" && <SaveDialog state={state} onClose={() => setDialog(null)} />}
       {dialog === "open" && <OpenDialog initialFile={openFile} onClose={() => { setDialog(null); setOpenFile(null); }} onLoad={(s, note) => { setDialog(null); setOpenFile(null); load(s, openingTab("open"), note); }} />}
@@ -708,6 +737,8 @@ export function App() {
 function TabButton(props: { tab: Tab; cur: Tab; set: (t: Tab) => void; children: React.ReactNode }) {
   return <button className={props.tab === props.cur ? "tab active" : "tab"} onClick={() => props.set(props.tab)}>{props.children}</button>;
 }
+
+const GearIcon = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" role="img" aria-label="Model and settings"><circle cx="12" cy="12" r="3.2" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" /></svg>;
 
 /** A story step in the chart picker: its name. */
 function stepLabel(s: StoryStep) {

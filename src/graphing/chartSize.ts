@@ -42,12 +42,12 @@ export interface ChartSize {
  * The size to draw a chart in a space `available` px wide, in a window `windowHeight` px tall (GRA-SIZE-001 to 004).
  * `rows` is a height in px set by the chart's rows (horizontal bars): the chart then fills the width at that height.
  */
-export function chartSize(available: number, windowHeight: number, opts: { screen?: ScreenRatios | undefined; rows?: number | undefined; phone?: boolean | undefined } = {}): ChartSize {
+export function chartSize(available: number, windowHeight: number, opts: { screen?: ScreenRatios | undefined; rows?: number | undefined; phone?: boolean | undefined; share?: number | undefined } = {}): ChartSize {
   const width = Math.max(0, Math.round(available));
   if (opts.phone) return { width, height: opts.rows !== undefined ? Math.min(opts.rows, PHONE_HEIGHT) : PHONE_HEIGHT };
   if (opts.rows !== undefined) return { width, height: Math.round(opts.rows) };
   const screen = opts.screen ?? DEFAULT_SCREEN;
-  const cap = Math.max(MIN_CAP, Math.round(windowHeight * MAX_SHARE_OF_WINDOW));
+  const cap = Math.max(MIN_CAP, Math.round(windowHeight * (opts.share ?? MAX_SHARE_OF_WINDOW)));
   const height = Math.min(cap, Math.max(MIN_HEIGHT, Math.round((width * screen.chart.height) / screen.chart.width)));
   // Too wide for its height: narrow the chart to the widest ratio (it is centred in its space).
   const widest = Math.round((height * screen.widest.width) / screen.widest.height);

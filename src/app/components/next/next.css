@@ -1,0 +1,109 @@
+/* The new look (UI-NEXT-001 to 007). Everything here is under a next- class, so the current look is not touched. */
+.look-button { flex: none; padding: 1px 10px; font-size: 12px; border-radius: 999px; color: var(--accent); border-color: var(--accent); }
+
+/* Top bar */
+.next-places { align-items: center; }
+.next-place { display: inline-flex; align-items: center; flex: none; }
+.next-places .tab { padding: 0 10px; }
+.next-feeds { color: var(--quiet); font-size: 18px; line-height: 1; }
+.next-rule { width: 1px; height: 20px; margin: 0 8px; background: var(--line); }
+.next-switch { position: relative; flex: none; }
+.next-switch-button { display: flex; align-items: center; gap: 12px; padding: 5px 12px; border-radius: 999px; background: var(--bg); }
+.next-shown, .next-compared { display: inline-flex; align-items: center; gap: 6px; max-width: 190px; }
+.next-shown > b, .next-compared > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.next-shown { color: #12243D; }
+.next-compared { color: var(--quiet); }
+.next-compared > span { font-weight: 400; }
+.next-switch-list { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: min(340px, calc(100vw - 24px)); max-height: 75vh; overflow-y: auto; padding: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px rgba(18, 36, 61, .16); }
+.next-made { margin: 0 0 10px; padding-top: 8px; border-top: 1px solid var(--soft); }
+.next-made > div { display: flex; justify-content: space-between; gap: 12px; padding: 2px 6px; font-size: 13px; }
+.next-made dt { color: var(--quiet); }
+.next-made dd { margin: 0; text-align: right; }
+.next-gear .menu-list { left: auto; right: 0; }
+.next-gear .menu-button { display: flex; align-items: center; gap: 4px; }
+
+/* Pages */
+main.next-page { max-width: 1680px; }
+.next-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-bottom: 14px; }
+.next-head h1 { margin: 0; font-size: 26px; line-height: 1.2; }
+.next-details { display: flex; flex-wrap: wrap; gap: 6px; }
+.next-details button { padding: 5px 13px; border-radius: 999px; }
+.next-details button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.next-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; min-width: 0; }
+.next-card h2 { font-size: 15px; }
+.next-topic { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+.next-main { display: grid; gap: 12px; min-width: 0; }
+.next-side { display: grid; gap: 12px; min-width: 0; }
+.next-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
+.next-tools > button.on { background: var(--accent-tint); border-color: var(--accent); }
+.next-compare { display: inline-flex; align-items: center; gap: 8px; color: var(--quiet); }
+.next-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.next-pair > div, .next-pair > section { min-width: 0; }
+.next-pair .lab-panel { margin: 0; padding: 0 0 0 16px; border: 0; border-left: 1px solid var(--line); border-radius: 0; }
+.next-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.next-thumb { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 12px; border-color: var(--line); text-align: left; font-size: 13px; line-height: 1.3; }
+.next-thumb.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 600; }
+.next-thumb-all { align-items: center; justify-content: center; color: var(--accent); }
+.next-thumb-all b { font-size: 26px; font-family: var(--title-font); line-height: 1; }
+.next-all .lab-group { break-inside: avoid; margin: 0 0 12px; }
+.mini-chart { display: block; width: 100%; height: auto; font-variant-numeric: tabular-nums; }
+.next-glyph { fill: none; stroke: var(--edge); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+/* A ready-made chart brings its own frame; inside the card it needs none. */
+.next-chart .panel, .next-chart .view-card { border: 0; padding: 0; margin: 0; background: none; }
+/* The settings sections of the current look's left panel, here in the side column. */
+.next-side .lab-left { position: static; height: auto; overflow: visible; background: none; border: 0; padding: 0; }
+.next-side .lab-section { border-radius: 12px; }
+.next-against { margin: 0 0 6px; font-size: 13px; color: var(--quiet); }
+.next-periods { width: 100%; margin: 8px 0; }
+.next-periods th { background: none; font-weight: 400; position: static; }
+.next-periods td { font-weight: 600; }
+
+/* The switch on the top bar picks the scenarios, so the pages' own pickers are not repeated. */
+.next-page .version-bar, .next-page .panel:has(> .version-bar:only-child) { display: none; }
+
+/* Tilt and wash-ups */
+.next-choice { display: inline-flex; align-items: center; gap: 8px; color: var(--quiet); }
+.next-tick { display: inline-flex; align-items: center; gap: 6px; }
+.next-tilt .next-card { margin-bottom: 10px; }
+.next-tilt-table { width: 100%; }
+.next-tilt-table th.num { text-align: right; }
+
+/* Home */
+.next-home h1 { margin: 0 0 12px; font-size: 26px; line-height: 1.2; }
+.next-flow { display: grid; gap: 12px 8px; align-items: stretch; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 22px minmax(0, 1fr) 22px minmax(0, 2.15fr); grid-template-areas: "passengers costs a1 revenue a2 prices" "assets capital a1 revenue a2 prices"; }
+.next-box { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 12px 14px; border-radius: 16px; border-color: var(--line); text-align: left; font-weight: 400; transition: box-shadow .15s, border-color .15s; }
+.next-box:hover:not(:disabled) { border-color: var(--accent); box-shadow: 0 4px 16px rgba(14, 107, 107, .12); }
+.next-box:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.next-box-name { font-family: var(--title-font); font-weight: 600; font-size: 17px; }
+.next-box-prices { border: 2px solid var(--accent); }
+.next-box-prices .next-box-name { font-size: 22px; }
+.next-box .mini-chart { margin: auto 0; }
+.next-arrow { align-self: center; width: 22px; fill: none; stroke: var(--quiet); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.next-key { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 12px; color: var(--quiet); }
+.next-key span { display: inline-flex; align-items: center; gap: 5px; }
+.next-key i { width: 10px; height: 10px; border-radius: 3px; }
+.next-strips { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; margin-top: 14px; }
+.next-strip { display: flex; flex-wrap: wrap; gap: 8px; }
+.next-strip button { padding: 9px 18px; border-radius: 999px; font-weight: 600; background: #F6E6CC; border-color: #F6E6CC; }
+.next-strip:last-child button { background: #EEE7FB; border-color: #EEE7FB; }
+.next-strip button:hover:not(:disabled) { border-color: var(--ink-2); }
+
+@media (max-width: 1199px) { .next-topic { grid-template-columns: minmax(0, 1fr); } .next-side { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; } }
+@media (max-width: 899px) {
+  .next-flow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "prices prices" "passengers costs" "assets capital" "revenue revenue"; }
+  .next-arrow { display: none; }
+  .next-pair { grid-template-columns: minmax(0, 1fr); }
+  .next-pair .lab-panel { padding: 12px 0 0; border-left: 0; border-top: 1px solid var(--line); }
+  .next-head h1, .next-home h1 { font-size: 22px; }
+}
+@media (max-width: 699px) {
+  main.next-page { padding: 12px; }
+  .next-places { order: 5; flex-basis: 100%; }
+  .next-details button, .next-strip button, .next-tools button, .next-tools select { min-height: 44px; }
+  .next-shown, .next-compared { max-width: 88px; }
+  .next-switch-button { gap: 8px; padding: 5px 8px; }
+  .next-gear .menu-button { padding: 6px 8px; }
+  .next-switch { margin-left: auto; }
+  .next-switch-list { position: fixed; left: 12px; right: 12px; top: 56px; width: auto; }
+  .next-thumbs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
