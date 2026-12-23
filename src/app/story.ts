@@ -128,7 +128,7 @@ const preset = (name: PresetName): StepChart => ({ kind: "preset", preset: name 
 
 
 /** A page of the app that is not a story tab, as the top bar names it (UI-NAV-001). */
-export type ScreenPage = "overview" | "data" | "versions" | "periods" | "settings" | "flow" | "airports" | "window" | "carried" | "reference" | "explainer" | "whatif" | "keycharts";
+export type ScreenPage = "home" | "overview" | "data" | "versions" | "periods" | "settings" | "flow" | "airports" | "window" | "carried" | "reference" | "explainer" | "whatif" | "keycharts";
 
 /** One entry of a top-bar screen's list: a story tab, another page, or the Pack downloads (UI-NAV-001, UI-NAV-004). */
 export type ScreenItem =
@@ -138,11 +138,12 @@ export type ScreenItem =
   | { kind: "downloads" };
 
 /**
- * The six screens on the top bar (UI-NAV-001), in the order the work is done: Overview, Inputs, Options, Results,
- * What-if, Pack. Overview and What-if are one page each; the other four are drop-downs. The tabs that check a
+ * The seven screens on the top bar (UI-NAV-001), in the order the work is done: Home, Overview, Inputs, Options, Results,
+ * What-if, Pack. Home, Overview and What-if are one page each; the other four are drop-downs. The tabs that check a
  * calculation rather than answer a question sit last in Inputs or Results, under "Diagnostics" (UI-NAV-004).
  */
-export const SCREENS: readonly { id: "overview" | "inputs" | "options" | "results" | "whatif" | "pack"; name: string; items: readonly ScreenItem[] }[] = [
+export const SCREENS: readonly { id: "home" | "overview" | "inputs" | "options" | "results" | "whatif" | "pack"; name: string; items: readonly ScreenItem[] }[] = [
+  { id: "home", name: "Home", items: [{ kind: "page", page: "home", label: "Home" }] },
   { id: "overview", name: "Overview", items: [{ kind: "page", page: "overview", label: "Overview" }] },
   {
     id: "inputs",
@@ -210,7 +211,7 @@ export function screenTopics(id: ScreenId, diagnostics?: boolean): TopicId[] {
   return SCREENS.find((g) => g.id === id)!.items.flatMap((i) => (i.kind === "topic" && (diagnostics === undefined || !!i.diagnostics === diagnostics) ? [i.id] : []));
 }
 
-/** The screen a page sits under, or null for a page off the bar (Home, About, Audit). */
+/** The screen a page sits under, or null for a page off the bar (the landing page, About, Audit). */
 export function screenOfPage(page: string): (typeof SCREENS)[number] | null {
   return SCREENS.find((g) => g.items.some((i) => i.kind === "page" && i.page === page)) ?? null;
 }

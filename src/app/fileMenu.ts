@@ -116,11 +116,11 @@ export const ABOUT_PRINCIPLES: { title: string; note: string }[] = [
 export const LANDING_DEMOS = LANDING_EXAMPLES.map((e) => ({ id: e.id, label: BUNDLED_AIRPORTS.find((a) => a.id === e.id)!.name }));
 
 /**
- * The tab a model opens on (UI-OPEN-001): a saved model or an example opens on Overview, its summary; an empty model
- * opens on Data, since there is nothing to summarise until files are added.
+ * The tab a model opens on (UI-OPEN-001): a saved model or an example opens on Home, where every page is; an empty
+ * model opens on Data, since there is nothing to look at until files are added.
  */
-export function openingTab(kind: "open" | "demo" | "new"): "overview" | "data" {
-  return kind === "new" ? "data" : "overview";
+export function openingTab(kind: "open" | "demo" | "new"): "home" | "data" {
+  return kind === "new" ? "data" : "home";
 }
 
 /**

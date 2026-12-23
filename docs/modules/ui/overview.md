@@ -11,10 +11,10 @@ flowchart LR
 ```
 
 The app opens on a visual landing page (your saved model, the two example airports as picture cards, templates); a Data menu on the top bar
-holds new, open, save, the demonstration models and templates, and the Input data, Settings and Audit pages. Once a model is loaded the tab bar follows the model's
+holds new, open, save, the demonstration models and templates, and the Input data, Settings and Audit pages. A model opens on **Home** (`src/app/home.ts`, `components/Home.tsx`): the model as a flow of icon boxes, each opening its page. Once a model is loaded the tab bar follows the model's
 logic chain: story tabs (no numbers) grouped as **Inputs** (Traffic, Opex, Capex, Asset base, Opex allocation, Capex
 allocation), **Index** (WACC, Pricing periods, Escalators) and **Outputs** (Revenue, Prices), then **Key charts** (the airport's own saved
-charts: free charts and ready-made story views, each view kept with its versions as a `SavedView`, in the user's order with notes and section headings whose charts sit on slide panels; `src/app/keyCharts.ts`) and **What-if**, with **How it works** (the pricing model as rows beside an airport) at the right; the aeroprice name goes Home. Each story tab opens on a guided
+charts: free charts and ready-made story views, each view kept with its versions as a `SavedView`, in the user's order with notes and section headings whose charts sit on slide panels; `src/app/keyCharts.ts`) and **What-if**, with **How it works** (the pricing model as rows beside an airport) at the right; the aeroprice name goes to the landing page. Each story tab opens on a guided
 run of steps, one question and one chart each, picked from a drop-down chart picker, with Back and Next running across tabs; a Guided / Explore switch shows
 the tab's datasets with the free chart builder instead. One version bar applies to every step. The steps are listed in
 `src/app/story.ts`. Each question has a one-line answer drawn from the results (`src/app/answers.ts`, UI-STORY-010); the plan behind them is the "Chart story plan" document.

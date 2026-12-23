@@ -67,9 +67,9 @@ describe("About page (covers UI-ABOUT-001)", () => {
 });
 
 describe("the tab a model opens on (covers UI-OPEN-001)", () => {
-  it("opens a saved model or an example on Overview, and an empty model on Data", () => {
-    expect(openingTab("open")).toBe("overview");
-    expect(openingTab("demo")).toBe("overview");
+  it("opens a saved model or an example on Home, and an empty model on Data", () => {
+    expect(openingTab("open")).toBe("home");
+    expect(openingTab("demo")).toBe("home");
     expect(openingTab("new")).toBe("data");
   });
 });
@@ -81,7 +81,7 @@ describe("one top bar and a status bar at the foot (covers UI-HEAD-001)", () => 
     expect(statusLine(false, 412.4)).toBe("Up to date · 412 ms");
     expect(statusLine(false, 80741)).toBe("Up to date · 80.7 s");
   });
-  it("has the six screens, How it works under Results, and no Present or Undo button on the bar", () => {
+  it("has the seven screens, How it works under Results, and no Present or Undo button on the bar", () => {
     const app = readFileSync("src/app/App.tsx", "utf8");
     const bar = app.slice(app.indexOf('<header className="topbar">'), app.indexOf("</header>"));
     expect(bar).toContain("SCREENS.map((g) =>");
