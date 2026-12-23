@@ -2,6 +2,7 @@
  * The method as views a pack can take (UI-DIAG-001 to 003): How it works' airport drawing (a picture slide) and its
  * model rows, and the WACC calculator's cost of debt and cost of equity build-up (tables).
  */
+import { About } from "./About.js";
 import { useMemo } from "react";
 import type { Table } from "../../contracts/table.js";
 import type { VersionPick } from "../../graphing/views.js";
@@ -17,7 +18,7 @@ export function AirportDrawingView() {
   return (
     <section className="panel view how how-map">
       <AirportMap lit={[]} pools onPick={() => {}} packPicture />
-      <p className="muted how-note">Coloured by the kind of pool each part usually sits in: {Object.values(KIND_NAMES).join(", ")}. The allocation rules decide how much of each pool goes into prices. The drawing is the same for every airport.</p>
+      <About>Coloured by the kind of pool each part usually sits in: {Object.values(KIND_NAMES).join(", ")}. The allocation rules decide how much of each pool goes into prices. The drawing is the same for every airport.</About>
     </section>
   );
 }
@@ -26,7 +27,6 @@ export function AirportDrawingView() {
 export function ModelRowsView({ results, pick }: { results: Results; pick: VersionPick }) {
   const data = useMemo(() => sheetData(results, pick.version, null, null), [results, pick.version]);
   if (!data) return <p className="hint">This model has no prices yet.</p>;
-  const total = data.years.length;
   return (
     <section className="panel view">
       <div className="table-wrap">
@@ -45,7 +45,6 @@ export function ModelRowsView({ results, pick }: { results: Results; pick: Versi
           </tbody>
         </table>
       </div>
-      <p className="muted how-note">The same rows as How it works{total ? `, for ${data.years[0]} to ${data.years[total - 1]}` : ""}: typed-in lines first, then what the model works out from them, down to the price.</p>
     </section>
   );
 }
@@ -70,9 +69,9 @@ export function WaccBuildUpView({ results, pick }: { results: Results; pick: Ver
           </tbody>
         </table>
       </div>
-      <p className="hint">
+      <About>
         {b.implied ? `${pick.version} records no risk-free rate, so this uses the one its WACC implies with the other inputs. ` : ""}Inputs not recorded in the version's parameters are the Commerce Commission's airport figures; change them on the WACC calculator.
-      </p>
+      </About>
     </section>
   );
 }

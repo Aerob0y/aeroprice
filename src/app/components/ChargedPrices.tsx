@@ -3,6 +3,7 @@
  * so a past year shows what was charged rather than what the model says it should have been. A blank cell shows the
  * model's own price as a hint.
  */
+import { About } from "./About.js";
 import { useState } from "react";
 import type { Table } from "../../contracts/table.js";
 import type { SetRecord, Source } from "../../state/app.js";
@@ -44,10 +45,10 @@ export function ChargedPrices(props: {
   return (
     <section className="panel charged-prices">
       <h2>Prices actually charged</h2>
-      <p className="hint">
+      <About>
         A past year is fixed at the price that was charged, in every pricing, rather than what the model says it should have been.
         Type the prices charged; a blank cell is worked out by the model (its price shown in grey). The rest of the pricing period recovers the difference.
-      </p>
+      </About>
       {!years.length && !grid.versioned ? (
         <p className="hint">No year up to now is priced in {props.pricing}, so there is nothing to fix yet.</p>
       ) : grid.versioned ? (

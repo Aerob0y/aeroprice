@@ -146,7 +146,6 @@ export function Assumptions({ results, pick, go }: { results: Results; pick: { v
   return (
     <section className="card">
       <h2>Key assumptions: {pick.version}</h2>
-      <p className="hint">What an airline reads first. The same page opens from an airline share file.</p>
       <AssumptionCards tables={results} version={pick.version} open={open} />
     </section>
   );

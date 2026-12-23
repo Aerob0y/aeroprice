@@ -3,6 +3,7 @@
  * allocator shares and passengers by category, the compared pricing against the chosen one with what was added,
  * removed, moved or changed marked. Drawn as tables so they go into the pack as table slides.
  */
+import { About } from "./About.js";
 import { useMemo, useState, type ReactNode } from "react";
 import type { Table } from "../../contracts/table.js";
 import { ALL_CAPEX, PRICED_CAPEX, scopedCapex, type CapexScope } from "../../graphing/capexScope.js";
@@ -142,11 +143,11 @@ export function ChangeTableView(props: { kind: ChangeKind; results: Results; pic
       </div>
       <h3 className="view-title">{title}</h3>
       {built.error && <div className="issue error">{built.error}</div>}
-      {!baseline && <p className="hint">Choose a pricing to compare with to see what changed between it and the chosen pricing.</p>}
+      {!baseline && <p className="hint">Choose a pricing to compare with.</p>}
       {baseline && !table && <p className="hint">This model has no {kind === "allocation" ? "allocators" : kind} input.</p>}
       {t && <p className="hint">{unit} · {kind === "allocation" ? fy : range} · {changeSummary(t)}{kind === "capex" ? `, counted ${timing === "spend" ? "when spent" : "when commissioned"}` : ""}</p>}
       {body && <div className="table-wrap">{body}</div>}
-      {t && kind !== "allocation" && kind !== "traffic" && <p className="hint">Added: only in {pick.version}. Removed: only in {baseline}. Moved: the same total in other years. The year columns show the change. The total matches the {kind} waterfall over the same years.</p>}
+      {t && kind !== "allocation" && kind !== "traffic" && <About>Added: only in {pick.version}. Removed: only in {baseline}. Moved: the same total in other years. The year columns show the change. The total matches the {kind} waterfall over the same years.</About>}
     </section>
   );
 }

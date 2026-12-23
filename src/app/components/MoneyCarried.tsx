@@ -2,6 +2,7 @@
  * Money carried (UI-CARRY-001): one page for every mechanism's carried amount and the value check (CALC-VALUE-001),
  * for the chosen pricing and the compared-with one.
  */
+import { About } from "./About.js";
 import type { ReactNode } from "react";
 import type { Table } from "../../contracts/table.js";
 import type { VersionPick } from "../../graphing/views.js";
@@ -28,10 +29,10 @@ export function MoneyCarriedPage({ results, pick, bar }: { results: Readonly<Rec
       <section className="panel">{bar}</section>
       <section className="panel">
         <h2>Money carried between years</h2>
-        <p className="hint">
+        <About>
           Wash-ups, last period's balance, the price cap and deferrals all move revenue from one year to another. Each is carried with interest after tax, so
           moving it changes nothing in value. This page adds them up and checks that.
-        </p>
+        </About>
         {versions.map((v) => {
           const own = rows.filter((r) => r.Version === v);
           return (

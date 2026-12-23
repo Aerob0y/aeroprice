@@ -2,12 +2,14 @@
  * Pricings in the app: the "Made of" list under the version picker (UI-PRICING-002) and the Pricings and versions
  * page (UI-PRICING-003, UI-PRICING-004, UI-PRICING-006).
  */
+import { About } from "./About.js";
 import { useEffect, useState, type ReactNode } from "react";
 import type { ResetAsk } from "../reset.js";
-import { datasetOfColumn, inputVersionOf, PRICING_META, type Pricing, type PricingShow } from "../../calc/pricings.js";
+import { inputVersionOf, PRICING_META, type Pricing, type PricingShow } from "../../calc/pricings.js";
 import { versionChain } from "../../calc/versions.js";
 import type { ModelState } from "../../contracts/state.js";
-import { madeOf, PATH_CHOICES, type MadeOfLine } from "../pricings.js";
+import { madeOf, owners, PATH_CHOICES, type MadeOfLine } from "../pricings.js";
+import { inputName } from "../inputVersions.js";
 import type { ReproduceResult } from "../reproduce.js";
 import { planSummary } from "../periodPlans.js";
 import { flagsFrom, type PeriodFlags } from "../periodFlags.js";
@@ -118,31 +120,43 @@ function Pick(props: { label: string; value: string; choices: readonly { value: 
   );
 }
 
-/** Rows of a dataset per version (own rows only, before inheritance). */
-function ownRows(raw: ModelState, dataset: string): Map<string, number> {
-  const out = new Map<string, number>();
-  for (const r of raw.datasets[dataset]?.rows ?? []) out.set(String(r.Version), (out.get(String(r.Version)) ?? 0) + 1);
-  return out;
+/** The inputs whose versions are named on this page (UI-VER-003). */
+const NAMED_HERE = ["traffic", "opex", "capex"];
+
+/** An input version's name on its chip, clicked to type another (UI-VER-003). */
+function ChipName(props: { name: string; onRename: (name: string) => string | null }) {
+  const [name, setName] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const close = () => { setName(null); setError(null); };
+  const commit = () => { const err = props.onRename(name ?? ""); if (err) setError(err); else close(); };
+  if (name === null) return <button className="chip-name" title="Rename" onClick={() => setName(props.name)}>{props.name}</button>;
+  return (
+    <span className="made-of-name">
+      <input autoFocus aria-label={`New name for ${props.name}`} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") commit(); if (e.key === "Escape") close(); }} />
+      <button disabled={!name.trim() || name.trim() === props.name} onClick={commit}>Rename</button>
+      <button className="link" onClick={close}>Cancel</button>
+      {error && <span className="error">{error}</span>}
+    </span>
+  );
 }
 
 /** Which versions of each input exist, ordered as the versions list, and which a version builds on. */
 function inputVersionChips(raw: ModelState, pricings: readonly Pricing[] | null, dataset: string): { version: string; used: number; under: boolean }[] {
   const versions = raw.datasets.versions;
   if (!versions) return [];
-  const own = ownRows(raw, dataset);
-  const listed = versions.rows.map((r) => String(r.Version)).filter((v) => own.has(v));
+  // Each real version once (UI-VER-001): one that only repeats another is that other version.
+  const listed = owners(raw, dataset);
   const chain = (v: string) => { try { return versionChain(versions, v); } catch { return [v]; } };
-  // A pricing uses the nearest version, its pick or an ancestor, holding rows of the input; the versions further up
-  // that chain (the actuals, say) are a shared base its rows build on, not unused.
+  // The versions further up the chain of the one a pricing uses (the actuals, say) are a shared base, not unused.
   const used = new Map(listed.map((v) => [v, 0]));
   const under = new Set<string>();
   for (const p of pricings ?? []) {
     const pick = inputVersionOf(p, dataset);
     if (!pick) continue;
-    const held = [...chain(pick)].reverse().filter((v) => own.has(v));
-    if (!held.length) continue;
-    used.set(held[0]!, (used.get(held[0]!) ?? 0) + 1);
-    for (const v of held.slice(1)) under.add(v);
+    const name = inputName(raw, dataset, pick);
+    if (!used.has(name)) continue;
+    used.set(name, used.get(name)! + 1);
+    for (const v of chain(name)) if (v !== name && used.has(v)) under.add(v);
   }
   return listed.map((v) => ({ version: v, used: used.get(v)!, under: under.has(v) }));
 }
@@ -190,6 +204,9 @@ export function VersionsPage(props: {
   /** A pricing's name and whether an option becomes the base case (UI-PRICING-003): changed here, never from a chart page. */
   onRename?: (pricing: string, name: string) => string | null;
   onMakeBase?: (pricing: string) => void;
+  /** Name one input's version (UI-VER-003), and hold each repeated version once (UI-VER-004; absent with none). */
+  onRenameInput?: (dataset: string, version: string, name: string) => string | null;
+  onMergeRepeats?: (() => void) | undefined;
   /** Annual reset (UI-RESET-001): make the reset option; the traffic versions to pick from; set Charged to in place. */
   onReset?: (pricing: string, ask: ResetAsk) => string | null;
   trafficVersions?: readonly string[];
@@ -241,7 +258,6 @@ export function VersionsPage(props: {
       {props.error && <p className="error">The pricings file has an error, so the versions are priced as they are: {props.error}</p>}
       {pricings ? (
         <>
-          <p className="hint"><Glossed text="Each column is a pricing. Read down a column to see what it is made of and how it is priced. Grey means the same as the base case; highlighted means it differs. Change any value and that pricing changes; no copy is made. Primary pricings show on the Overview and on charts at first; Secondary ones are there when you want them." /></p>
           {edit && props.onNewOption && <p><button onClick={props.onNewOption}>+ New option</button></p>}
           <div className="table-scroll">
             <table className="pricings-grid" style={{ minWidth: `${8.5 + sorted.length * 7.5}rem` }}>
@@ -257,14 +273,14 @@ export function VersionsPage(props: {
                         ? <button className={`show-as show-${p.show.toLowerCase()}`} aria-label={`${p.name} is ${p.show}; switch`} title={p.show === "Primary" ? "Shown on the Overview and charts at first. Click to make it Secondary." : "Hidden at first. Click to make it Primary."} onClick={() => props.onShowAs!(p.name, p.show === "Primary" ? "Secondary" : "Primary")}>{p.show === "Primary" ? "★ Primary" : "☆ Secondary"}</button>
                         : <span className={`show-as show-${p.show.toLowerCase()}`}>{p.show === "Primary" ? "★ Primary" : "☆ Secondary"}</span>}
                       {edit && props.onRename && props.onMakeBase && <PricingTools pricing={p.name} option={p.status === "Option"} onRename={(n) => props.onRename!(p.name, n)} onMakeBase={() => props.onMakeBase!(p.name)} />}
-                      {edit && props.onReset && p.status !== "Set" && <ResetTool pricing={p} years={props.years ?? []} traffic={props.trafficVersions ?? []} onReset={(ask) => props.onReset!(p.name, ask)} />}
+                      {edit && props.onReset && p.status !== "Set" && <ResetTool pricing={p} used={inputName(raw, "traffic", inputVersionOf(p, "traffic") ?? "")} years={props.years ?? []} traffic={props.trafficVersions ?? []} onReset={(ask) => props.onReset!(p.name, ask)} />}
                     </th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {section("What it is made of", "one version of each input")}
-                {columns.map((c) => inputRow(c, c, (p) => inputVersionOf(p, datasetOfColumn(c)) ?? ""))}
+                {columns.map((c) => inputRow(c, c, (p) => madeOfLines.get(p.name)?.find((l) => l.column === c)?.version ?? ""))}
                 {hasOther && inputRow("Other inputs", "Other inputs", (p) => p.other ?? "", "every input without its own row")}
                 {(props.periodsOf || props.onPath || props.waccOf) && section("How it is priced")}
                 {props.periodsOf && (
@@ -332,7 +348,7 @@ export function VersionsPage(props: {
                     </td>
                   ))}
                 </tr>
-                {hasPast && section("Check", "past pricings are priced again and checked against the prices recorded when they were set")}
+                {hasPast && section("Check")}
                 {hasPast && (
                   <tr>
                     <th scope="row">Set prices</th>
@@ -346,7 +362,7 @@ export function VersionsPage(props: {
         </>
       ) : (
         <>
-          <p className="hint">Each version below holds a whole set of inputs. To mix and match opex, capex, traffic and parameter versions, start a pricings file: every priced version becomes a pricing that uses its own inputs, so no number changes, and each input can then be swapped on its own.</p>
+          <About>Each version below holds a whole set of inputs. To mix and match opex, capex, traffic and parameter versions, start a pricings file: every priced version becomes a pricing that uses its own inputs, so no number changes, and each input can then be swapped on its own.</About>
           {edit && versions && <p><button onClick={() => setStartError(props.onStart())}>Start pricings from these versions</button></p>}
           {startError && <p className="error">{startError}</p>}
         </>
@@ -354,7 +370,7 @@ export function VersionsPage(props: {
       {versions && (
         <>
           <h3>Versions of each input</h3>
-          <p className="hint">A version is one forecast of an input. {pricings ? "Each pricing above picks one version of each input. This shows how many pricings use each version, so you can spot ones nothing uses." : "These are the versions each input holds."}</p>
+          {edit && props.onMergeRepeats && <p><button onClick={props.onMergeRepeats} title="Point every pricing at the version it really uses and drop the copies. No price changes.">Merge repeated versions</button></p>}
           <table className="input-versions">
             <tbody>
               {inputs.map((d) => {
@@ -366,7 +382,9 @@ export function VersionsPage(props: {
                     <td>
                       {chips.map((c) => (
                         <span key={c.version} className={`version-chip${pricings && !c.used ? (c.under ? " under" : " unused") : ""}`}>
-                          {c.version}
+                          {edit && pricings && props.onRenameInput && NAMED_HERE.includes(d)
+                            ? <ChipName key={c.version} name={c.version} onRename={(n) => props.onRenameInput!(d, c.version, n)} />
+                            : c.version}
                           {pricings && <b>{c.used ? `${c.used} ${c.used === 1 ? "pricing" : "pricings"}` : c.under ? "shared base" : "not used"}</b>}
                         </span>
                       ))}
@@ -376,7 +394,6 @@ export function VersionsPage(props: {
               })}
             </tbody>
           </table>
-          {pricings && <p className="hint">"Shared base" is a version others build on, such as the actuals, so every version using it carries its rows.</p>}
         </>
       )}
     </section>
@@ -448,12 +465,12 @@ function WaccCell(props: { text: string; pricing: string; params: string; years?
  * "Reset for next year…" under a pricing's name (UI-RESET-001): the last year charged, a traffic version and a new WACC
  * or risk-free rate from the next year; Make the reset adds the option in one step.
  */
-function ResetTool(props: { pricing: Pricing; years: readonly number[]; traffic: readonly string[]; onReset: (ask: ResetAsk) => string | null }) {
+function ResetTool(props: { pricing: Pricing; used: string; years: readonly number[]; traffic: readonly string[]; onReset: (ask: ResetAsk) => string | null }) {
   const p = props.pricing;
   const [open, setOpen] = useState(false);
   const thisYear = new Date().getFullYear();
   const [charged, setCharged] = useState<number>(() => props.years.includes(thisYear) ? thisYear : (props.years[0] ?? thisYear));
-  const [traffic, setTraffic] = useState(p.from.traffic ?? p.other ?? "");
+  const [traffic, setTraffic] = useState(props.used);
   const [rateKind, setRateKind] = useState<"wacc" | "riskFree">("riskFree");
   const [pct, setPct] = useState("");
   const [error, setError] = useState<string | null>(null);

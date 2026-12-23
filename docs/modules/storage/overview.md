@@ -7,6 +7,9 @@ state: every uploaded file's raw cells, column markings, hierarchies, settings, 
 uses the browser's own Web Crypto: PBKDF2-SHA-256 (600,000 rounds) turns the password into a key, AES-256-GCM
 encrypts and seals the content. A lost password cannot be recovered.
 
+A file can also be saved without a password (STO-PLAIN-001), readable by anyone and by other tools: the same header
+with the state in `state` and `encrypted: false`. It has no seal against changes, and the signing key is left out.
+
 Opening a file brings it up to date: each format version has a step in `src/state/app.ts` (`upgradeState`), and
 any setting a new model has but the file lacks is added with its default, shown to the user and logged as an edit.
 When the saved state changes shape, bump `FORMAT_VERSION` in `src/storage/aero.ts` and add a step.

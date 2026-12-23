@@ -351,7 +351,7 @@ describe("the Traffic page drawn", () => {
     expect(html).toMatch(/aria-expanded="false">View all \(\d+\)<\/button><div class="lab-all-list" hidden="">/);
     expect(html).toContain('<h4 class="lab-group-name">Selected charts</h4>');
     expect(readFileSync("src/app/components/ChartPage.tsx", "utf8")).toContain('<h4 className="lab-group-name"><Glossed text={g} /></h4>');
-    expect(html).toContain("click a bar to drill down");
+    for (const gone of ["click a bar to drill down", "Set up a chart", "Pin charts under"]) expect(html).not.toContain(gone);
     expect(html).not.toContain("Explore the data");
     const movements = renderPage("traffic", 4, results);
     expect(movements).toContain('aria-current="true">Movements</button>');
@@ -497,7 +497,7 @@ describe("the chart side panel", () => {
     const page = readFileSync("src/app/components/ChartPage.tsx", "utf8");
     expect(page).toContain("<legend>Versions drawn</legend>");
     expect(page).toContain("const MAX_EVERY = 7;");
-    expect(page).toContain("boldSeries: ctx.pick.version");
+    expect(page).toContain("boldSeries: boldVersion");
     expect(page).toContain("ctx.extraRows?.[chart.node]");
   });
 });

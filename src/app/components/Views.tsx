@@ -3,6 +3,7 @@
  * controls, drawn as story steps (`../story.ts`). One version bar applies to every view. Each view keeps Export CSV and
  * Show numbers, so its sums can be checked.
  */
+import { About } from "./About.js";
 import type { ModelState } from "../../contracts/state.js";
 import { useDemand } from "../demand.js";
 import { WaccCalculator, type UseWacc } from "./WaccCalculator.js";
@@ -195,7 +196,7 @@ export function ViewCard(props: {
         <Chart data={data} type={props.type} title={props.title} unit={props.unit} decorate={props.decorate} fold={props.fold ?? true} onPick={props.onPick} rows={props.rows} />
       )}
       {data && props.extra}
-      {props.note && <p className="hint"><Glossed text={props.note} /></p>}
+      {props.note && (data ? <About><Glossed text={props.note} /></About> : <p className="hint"><Glossed text={props.note} /></p>)}
       {data && (
         <div className="actions">
           <button onClick={() => download(`${props.title}.csv`, toCsv(data, props.x ?? "FY"))}>Export CSV</button>
@@ -413,11 +414,11 @@ function CategoryPrices({ results, pick, options, onOptions }: { results: Result
           ))}
         </div>
       )}
-      <p className="hint">
+      <About>
         <Glossed text={shape === "stack" ? (stack?.grouped ? "Each category's price as the sum of its charges, stacked by the charges' Group, with the total on top." : "Each category's price as the sum of its charges, with the total on top. Give charges a Group in the charges file to stack by group.") : shape === "bars" ? (asLine ? `Each category's price in the first year of the pricing period, ${pick.version} as labelled bars and ${baseline} as the dashed line.` : "Each category's price in the first year of the pricing period, one bar per version, each labelled.") : data.source === "published"
           ? "Each published charge on a passenger basis: the charges it adds (for example airfield and terminal) summed, by year. Solid: the chosen version, labelled at the start of each pricing period; dashed: the other versions."
           : "Each passenger charge by year (no published charges add charges together). Solid: the chosen version, labelled at the start of each pricing period; dashed: the other versions."} />
-      </p>
+      </About>
       {shape !== "stack" && table && table.periods.length > 0 && (
         <div className="table-wrap">
           <table className="numbers">
@@ -959,7 +960,7 @@ function OpexByDivision({ results, pick }: { results: Results; pick: VersionPick
             {path.map((m, i) => (
               <span key={i}> › <button className="link" onClick={() => setPath(path.slice(0, i + 1))}>{m}</button></span>
             ))}
-            <span className="hint">{state?.atBottom ? " · lowest level" : " · click a bar to drill down"}</span>
+            {state?.atBottom && <span className="hint"> · lowest level</span>}
           </span>
         </>
       }
@@ -1381,7 +1382,7 @@ function AssetClasses({ results, pick }: { results: Results; pick: VersionPick }
             {path.map((m, i) => (
               <span key={i}> › <button className="link" onClick={() => setPath(path.slice(0, i + 1))}>{m}</button></span>
             ))}
-            <span className="hint">{state?.atBottom ? " · lowest level" : " · click a bar to drill down"}</span>
+            {state?.atBottom && <span className="hint"> · lowest level</span>}
           </span>
         </>
       }
@@ -1896,7 +1897,7 @@ function ComcomChecks({ results, pick, go }: { results: Results; pick: VersionPi
   };
   return (
     <section className="panel checks">
-      <p className="hint">How {pick.version}'s treatments line up with the Commerce Commission's price-setting disclosure (ID pricing template, schedules 18 and 19), and proof that the prices earn the allowed return. Green is aligned, amber is allowed but needs explaining in the template's Commentary, red differs, grey is for the record.</p>
+      <About>How {pick.version}'s treatments line up with the Commerce Commission's price-setting disclosure (ID pricing template, schedules 18 and 19), and proof that the prices earn the allowed return. Green is aligned, amber is allowed but needs explaining in the template's Commentary, red differs, grey is for the record.</About>
       {periods.map((p) => (
         <div key={p.period}>
           <h3>{p.period} <span className="badge">{checksSummary(p.rows)}</span></h3>
@@ -1939,7 +1940,7 @@ function ProjectRegisterView({ results, pick }: { results: Results; pick: Versio
   };
   return (
     <section className="panel">
-      <p className="hint">Each project on its own: its return, depreciation, tax and any opex it adds, less revaluation, for the part the charges carry, as a level price per passenger over each pricing period (before smoothing). A projects input file sets a project's status, class, life, pool, commissioning date, revaluation and the opex it adds; without one each project is priced as the capex file has it.</p>
+      <About>Each project on its own: its return, depreciation, tax and any opex it adds, less revaluation, for the part the charges carry, as a level price per passenger over each pricing period (before smoothing). A projects input file sets a project's status, class, life, pool, commissioning date, revaluation and the opex it adds; without one each project is priced as the capex file has it.</About>
       <div style={{ overflowX: "auto" }}>
         <table className="numbers">
           <thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
@@ -1982,7 +1983,7 @@ function Disclosure({ results, pick }: { results: Results; pick: VersionPick }) 
   const periods = useMemo(() => scheduleFor(table, pick.version), [table, pick.version]);
   return (
     <section className="panel checks">
-      <p className="hint">The Commerce Commission's price-setting disclosure templates (Airports ID pricing templates, 26 May 2026) filled from {pick.version}'s results. Line numbers are the template's rows; lines marked "model addition" are not in the template. The IRR uses the template's default dates (revenue 148 and expenditure 182 days before each year end), whatever timing the prices were set on.</p>
+      <About>The Commerce Commission's price-setting disclosure templates (Airports ID pricing templates, 26 May 2026) filled from {pick.version}'s results. Line numbers are the template's rows; lines marked "model addition" are not in the template. The IRR uses the template's default dates (revenue 148 and expenditure 182 days before each year end), whatever timing the prices were set on.</About>
       <div className="row">
         <label>Schedule <select value={which} onChange={(e) => setWhich(e.target.value as ScheduleId)}>{SCHEDULES.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
         <span className="spacer" />
@@ -2037,7 +2038,6 @@ function PricingPeriods({ results, pick }: { results: Results; pick: VersionPick
   );
   return (
     <section className="card">
-      <p className="hint">Each pricing period sets one path of prices. Change them in a version's parameters, or try others on the What-if tab.</p>
       {strip(pick.version, mine)}
       {other && !same && strip(pick.baseline!, other)}
       {same && <p className="hint">{pick.baseline} has the same pricing periods.</p>}

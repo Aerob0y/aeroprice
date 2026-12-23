@@ -34,9 +34,9 @@ describe("tab bar", () => {
   });
 });
 
-describe("six screens on the top bar", () => {
-  it("shows Overview, Inputs, Options, Results, What-if and Pack, every tab in one of them (covers UI-NAV-001)", () => {
-    expect(SCREENS.map((g) => g.name)).toEqual(["Overview", "Inputs", "Options", "Results", "What-if", "Pack"]);
+describe("seven screens on the top bar", () => {
+  it("shows Home, Overview, Inputs, Options, Results, What-if and Pack, every tab in one of them (covers UI-NAV-001)", () => {
+    expect(SCREENS.map((g) => g.name)).toEqual(["Home", "Overview", "Inputs", "Options", "Results", "What-if", "Pack"]);
     const shown = (id: ScreenId) => SCREENS.find((g) => g.id === id)!.items.map((i) => (i.kind === "topic" ? topic(i.id).name : i.kind === "page" ? i.label : "downloads"));
     expect(shown("inputs")).toEqual(["Traffic", "Opex", "Capex", "Projects", "Asset base", "Opex allocation", "Capex allocation", "Input data", "Escalators", "Revaluation", "Depreciation", "Disposals", "Useful lives", "Remaining lives"]);
     expect(shown("options")).toEqual(["Pricings and versions", "Edit pricing periods", "Settings", "WACC", "Pricing periods"]);
@@ -47,7 +47,7 @@ describe("six screens on the top bar", () => {
     const topics = SCREENS.flatMap((g) => g.items.flatMap((i) => (i.kind === "topic" ? [i.id] : [])));
     expect([...topics].sort()).toEqual(TOPICS.map((t) => t.id).sort());
     expect(new Set(topics).size).toBe(topics.length);
-    for (const page of ["overview", "data", "versions", "settings", "flow", "airports", "whatif", "keycharts", "window", "carried"]) expect(screenOfPage(page), page).not.toBeNull();
+    for (const page of ["home", "overview", "data", "versions", "settings", "flow", "airports", "whatif", "keycharts", "window", "carried"]) expect(screenOfPage(page), page).not.toBeNull();
     expect(groupOf("allocation").id).toBe("inputs");
     expect(groupOf("prices").id).toBe("results");
     expect(groupOf("wacc").id).toBe("options");

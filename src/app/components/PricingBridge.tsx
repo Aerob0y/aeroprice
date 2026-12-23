@@ -3,6 +3,7 @@
  * chosen one as steps, one kind of input swapped at a time, in an order the reader can change. Each step's size depends
  * on where it comes, so the order is shown on the chart and kept with a view.
  */
+import { About } from "./About.js";
 import { useMemo, useState, type DragEvent } from "react";
 import type { Table } from "../../contracts/table.js";
 import type { VersionPick } from "../../graphing/views.js";
@@ -111,7 +112,7 @@ export function PricingBridgeView(props: { results: Results; pick: VersionPick; 
             </table>
           </div>
           {!props.fixed && <div className="bridge-order">
-            <p className="hint">Order of the steps (drag a step, or use the arrows). Each step swaps that input from {compared ?? "the compared pricing"} to {chosen}'s and prices again, so a step's size depends on where it comes. Pricing periods and price path always come last.</p>
+            <b>Order of the steps</b><About>Drag a step, or use the arrows. Each step swaps that input from {compared ?? "the compared pricing"} to {chosen}'s and prices again, so a step's size depends on where it comes. Pricing periods and price path always come last.</About>
             <ol>
               {movable.map((s, i) => (
                 <li key={s.id} draggable onDragStart={() => setDragged(s.id)} onDragOver={(e) => e.preventDefault()} onDrop={dropOn(s.id)}>

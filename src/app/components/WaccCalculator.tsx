@@ -3,6 +3,7 @@
  * the Commission's cost of capital build-up for airports, and "Use in forecast", which writes the WACC into the
  * chosen version's parameters for one pricing period. The rates file is read in the browser and never saved.
  */
+import { About } from "./About.js";
 import { useMemo, useState } from "react";
 import type { Table } from "../../contracts/table.js";
 import { Decimal } from "../../calc/decimal.js";
@@ -233,10 +234,10 @@ export function WaccCalculator({ results, pick, onUseWacc, yearEndMonth, scenari
 
   return (
     <section className="panel view wacc-calculator">
-      {nz && <p className="hint">
+      {nz && <About>
         The Commission's method (Airport Services IMs, clause 5.3): the {term}-year government bond yield, interpolated between the two bonds maturing either side of {term} years out, annualised, and averaged over each business day of the {months} months before the WACC date. Download table B2 "Daily wholesale interest rates" (xlsx) from the{" "}
         <a href={RBNZ_PAGE} target="_blank" rel="noreferrer">Reserve Bank</a> and load it here; it stays in your browser.
-      </p>}
+      </About>}
       <div className="row wacc-controls">
         <label>Pricing period{" "}
           <select value={period?.name} onChange={(e) => setPeriodName(e.target.value)}>
@@ -316,8 +317,8 @@ export function WaccCalculator({ results, pick, onUseWacc, yearEndMonth, scenari
           </tbody>
         </table>
       </div>
-      <p className="hint">This model's column takes your inputs (rates in %). A grey value is one the scenario leaves out, so this model's is used. {pick.version}'s WACC now, {period?.name}: <strong>{current ?? "–"}</strong>.</p>
-      <p className="hint">Add reference scenarios (other airports, your last pricing) as an optional <code>wacc_scenarios</code> input file with the columns Scenario, Parameter and Value: a parameter named as in this table ({INPUT_ROWS.map((r) => r.name).join(", ")}, or {STATED}), rates as decimals (0.0435). It stays in your browser.</p>
+      <p className="hint">{pick.version}'s WACC now, {period?.name}: <strong>{current ?? "–"}</strong>.</p>
+      <About>Add reference scenarios (other airports, your last pricing) as an optional <code>wacc_scenarios</code> input file with the columns Scenario, Parameter and Value: a parameter named as in this table ({INPUT_ROWS.map((r) => r.name).join(", ")}, or {STATED}), rates as decimals (0.0435). It stays in your browser.</About>
       {file.error && <div className="issue error">{file.error}</div>}
       <div className="row"><span className="spacer" /><button onClick={exportCsv}>Export CSV</button><button onClick={() => void exportXlsx()}>Export Excel</button></div>
       {rates && (
@@ -336,14 +337,14 @@ export function WaccCalculator({ results, pick, onUseWacc, yearEndMonth, scenari
       )}
       {monthly
         ? <Chart data={monthly} type="line" title={`Risk-free rate and WACC, ${chartCol.scenario.name}`} unit="rate" decorate={marks as never} context={[`Monthly average of the ${term}-year government bond yield, and the WACC it gives with ${chartCol.scenario.name}'s other inputs${rf.r ? `; shaded: the ${months} months averaged for ${period?.name}` : ""}`]} fold={false} />
-        : <p className="hint">Load the Reserve Bank's B2 file above to chart the risk-free rate by month and the WACC it gives with the charted scenario's other inputs.</p>}
+        : <p className="hint">No Reserve Bank B2 file is loaded.</p>}
       {calc.error && <p className="hint">{calc.error}</p>}
-      <p className="hint"><Glossed text="Defaults are the Commerce Commission's airport parameters ([2026] NZCC 30, as at 1 July 2026). Its draft 2026 amendment proposes asset beta 0.62, leverage 29% and standard error 0.0202; the final decision is expected in early 2027." /></p>
+      <About><Glossed text="Defaults are the Commerce Commission's airport parameters ([2026] NZCC 30, as at 1 July 2026). Its draft 2026 amendment proposes asset beta 0.62, leverage 29% and standard error 0.0202; the final decision is expected in early 2027." /></About>
       <div className="row">
         <label><input type="radio" checked={basis === "post-tax"} onChange={() => setBasis("post-tax")} /> Post-tax WACC, tax without interest (ComCom's IRR test)</label>
         <label><input type="radio" checked={basis === "vanilla"} onChange={() => setBasis("vanilla")} /> Vanilla WACC, tax with notional interest</label>
       </div>
-      <p className="hint"><Glossed text="Vanilla and post-tax WACC give the same revenue requirement; they differ in the rate prices are discounted and checked at. Post-tax is what the Commission compares an airport's IRR with." /></p>
+      <About><Glossed text="Vanilla and post-tax WACC give the same revenue requirement; they differ in the rate prices are discounted and checked at. Post-tax is what the Commission compares an airport's IRR with." /></About>
       {onUseWacc && (
         <div className="row">
           <button className="primary" disabled={!calc.result} onClick={apply}>Use {show(wacc)} in {pick.version} for {period?.name}</button>

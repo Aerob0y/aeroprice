@@ -3,6 +3,7 @@
  * line chart per parameter that changes by year, one line per version (the chosen version solid, the others dashed).
  * Rates are never stacked or added to one another.
  */
+import { About } from "./About.js";
 import { useMemo } from "react";
 import type { ChartSpec } from "../../contracts/chart.js";
 import type { Table } from "../../contracts/table.js";
@@ -96,7 +97,7 @@ export function ParametersView(props: { table: Table; node: string }) {
           </tbody>
         </table>
       </div>
-      <p className="hint">A year's own value wins over "All years". Parameters that change by year are drawn below, one line per version.</p>
+      <About>A year's own value wins over "All years". Parameters that change by year are drawn below, one line per version.</About>
       <div className="small-charts">
         {charts.map(({ p, data, shared }) => data && <Chart key={p} data={data} type="line" title={p} context={shared} />)}
       </div>

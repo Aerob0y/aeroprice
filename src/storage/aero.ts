@@ -2,6 +2,7 @@
  * The .aero save file. The model state is written as JSON, then encrypted with
  * a password: PBKDF2-SHA-256 stretches the password into a key, and AES-256-GCM
  * encrypts and seals the content, so any change to the file is detected.
+ * A file can also be saved without a password (`savePlainAero`): same header, the state readable in `state`.
  * Uses the Web Crypto API built into browsers (and Node 20+). Nothing is sent anywhere.
  */
 export const FORMAT = "aero";
@@ -26,6 +27,9 @@ export interface AeroEnvelope {
   cipher: { name: "AES-GCM"; iv: string };
   data: string;
 }
+
+/** The header of a file saved without a password. */
+export type PlainEnvelope = Pick<AeroEnvelope, "format" | "formatVersion" | "engineVersion" | "createdBy"> & { encrypted: false; state: unknown };
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -66,8 +70,25 @@ export async function saveAero(state: unknown, password: string, engineVersion: 
   return JSON.stringify(envelope, null, 1);
 }
 
-export async function openAero(text: string, password: string): Promise<{ state: unknown; envelope: AeroEnvelope }> {
-  let envelope: AeroEnvelope;
+/** Save without a password, for anyone or any tool to read. The airport's private signing key is left out. */
+export function savePlainAero(state: object, engineVersion: string): string {
+  const { signingKey: _secret, ...rest } = state as { signingKey?: unknown };
+  const envelope: PlainEnvelope = { format: FORMAT, formatVersion: FORMAT_VERSION, engineVersion, createdBy: "aeroprice", encrypted: false, state: rest };
+  return JSON.stringify(envelope, null, 1);
+}
+
+/** Whether this is an .aero file saved without a password, so none need be asked for. */
+export function isPlainAero(text: string): boolean {
+  try {
+    const e = JSON.parse(text) as Partial<PlainEnvelope> | null;
+    return e?.format === FORMAT && e.encrypted === false;
+  } catch {
+    return false;
+  }
+}
+
+export async function openAero(text: string, password: string): Promise<{ state: unknown; envelope: AeroEnvelope | PlainEnvelope }> {
+  let envelope: AeroEnvelope | PlainEnvelope;
   try {
     envelope = JSON.parse(text);
   } catch {
@@ -75,6 +96,10 @@ export async function openAero(text: string, password: string): Promise<{ state:
   }
   if (envelope?.format !== FORMAT || !Number.isInteger(envelope.formatVersion) || envelope.formatVersion < 1) throw new Error("This is not an .aero file");
   if (envelope.formatVersion > FORMAT_VERSION) throw new Error("This file was saved by a newer version of the app");
+  if ("encrypted" in envelope) {
+    if (envelope.encrypted !== false || !envelope.state || typeof envelope.state !== "object") throw new Error("This is not an .aero file");
+    return { state: envelope.state, envelope };
+  }
   const key = await deriveKey(password, fromB64(envelope.kdf.salt), envelope.kdf.iterations);
   let plain: ArrayBuffer;
   try {

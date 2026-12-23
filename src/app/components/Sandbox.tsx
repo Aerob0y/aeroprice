@@ -6,6 +6,7 @@
  * passengers and assets commissioned, each charge's price at the start of each period, and the assets commissioned by
  * class group. Nothing is saved.
  */
+import { About } from "./About.js";
 import DecimalBase from "decimal.js";
 import { useMemo, useState, type ReactNode } from "react";
 import { capexEditLabel, GROWTH_MEASURES, type CapexEdit } from "../../contracts/run.js";
@@ -438,7 +439,7 @@ export function WhatIf({ model, raw, pick, bar, results, runMixes, draft, setDra
   };
   const hint = !runMixes
     ? "Background runs are not available here."
-    : !draft.questions.length ? "Add a question: pick a ready-made one or start a blank one, then press Run."
+    : !draft.questions.length ? "No questions yet."
     : !ran ? "Press Run to price every question."
     : got.busy ? `Running the model ${runs!.length} times in the background…`
     : stale ? "You have changed the questions since they ran: press Run again."
@@ -455,7 +456,7 @@ export function WhatIf({ model, raw, pick, bar, results, runMixes, draft, setDra
       {bar}
       <section className="panel">
         <h2>What-if</h2>
-        <p className="hint">Ask questions of {version || "the chosen version"}: each question is a set of changes, priced beside {version} and compared by pricing period. Nothing here is saved to the model or the save file; it goes when you close the page or press Clear all.</p>
+        <About>Ask questions of {version || "the chosen version"}: each question is a set of changes, priced beside {version} and compared by pricing period. Nothing here is saved to the model or the save file; it goes when you close the page or press Clear all.</About>
         <div className="what-if-presets" role="group" aria-label="Add a question">
           <button onClick={() => setDraft({ ...draft, questions: [...draft.questions, blankQuestion(draft.nextId)], nextId: draft.nextId + 1 })}>+ Blank question</button>
           <button onClick={() => add(sensitivityQuestions(draft, draft.nextId))} title="WACC and CPI ±1 point, traffic ±10%, capex ±20%, opex ±10%, each its own question">+ Sensitivities</button>
@@ -538,7 +539,7 @@ export function WhatIf({ model, raw, pick, bar, results, runMixes, draft, setDra
                 </table>
               </div>
             ) : <p className="hint">{hint || "No results yet."}</p>}
-            <p className="hint">Aero revenue is every charge's revenue; per passenger it is that revenue over the passengers, so landing charges count too. Assets commissioned is capex by the year it is commissioned (its spend date where none is given). Each period covers its own years in each question.</p>
+            <About>Aero revenue is every charge's revenue; per passenger it is that revenue over the passengers, so landing charges count too. Assets commissioned is capex by the year it is commissioned (its spend date where none is given). Each period covers its own years in each question.</About>
           </section>
 
           {data && impactPeriod && (
@@ -593,7 +594,7 @@ export function WhatIf({ model, raw, pick, bar, results, runMixes, draft, setDra
                   </tbody>
                 </table>
               </div>
-              <p className="hint">{ranCumulative ? "Under each question, its step: its price less the question before it (the first less the version)." : `Under each question, its price less ${version}'s.`}</p>
+              <About>{ranCumulative ? "Under each question, its step: its price less the question before it (the first less the version)." : `Under each question, its price less ${version}'s.`}</About>
             </section>
           )}
 
@@ -642,7 +643,7 @@ export function WhatIf({ model, raw, pick, bar, results, runMixes, draft, setDra
                   <tbody>{built.rows.map((r) => <tr key={r.name} className={r.name === "Total" ? "total" : undefined}><td>{r.name}</td>{r.values.map((v, j) => <td key={j} className="num">{money(v, capexUnit)}</td>)}</tr>)}</tbody>
                 </table>
               </div>
-              <p className="hint">Capex in {builtRun} by the financial year it is commissioned, so a question that moves, scales or swaps capex shows its own.</p>
+              <About>Capex in {builtRun} by the financial year it is commissioned, so a question that moves, scales or swaps capex shows its own.</About>
             </section>
           )}
         </>

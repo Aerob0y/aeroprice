@@ -31,7 +31,6 @@ export function BrandingPanel(props: { branding: Branding | undefined; modelName
         <span className="spacer" />
         <button className="primary" onClick={props.onPresent}>Present</button>
       </div>
-      <p className="hint">How the model looks when shown to others: your logo and colours, with no Data menu, editing or Explore. Kept in the saved file.</p>
       <div className="branding-fields">
         <label>Name shown<input type="text" maxLength={80} placeholder={presentedName(undefined, props.modelName)} value={draft.title ?? ""} onChange={(e) => setDraft({ ...draft, title: e.target.value })} /></label>
         <label>Main colour<input type="color" value={draft.primary ?? "#FFFFFF"} onChange={(e) => setDraft({ ...draft, primary: e.target.value.toUpperCase() })} /></label>

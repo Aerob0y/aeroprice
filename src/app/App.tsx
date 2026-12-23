@@ -16,7 +16,8 @@ import { KeyChartsPage } from "./components/KeyCharts.js";
 import { TableCopyLayer } from "./components/TableCopy.js";
 import { AppState, applyEdit, emptyState, KeptOptionSchema, openAppState, toModelState, type Edit } from "../state/app.js";
 import { CPI_NODE, fromAddress, toAddress } from "../graphing/options.js";
-import { saveAero } from "../storage/aero.js";
+import { distinctValues } from "../graphing/views.js";
+import { isPlainAero, saveAero, savePlainAero } from "../storage/aero.js";
 import { DataTab } from "./components/DataTab.js";
 import { BrandingPanel } from "./components/BrandingPanel.js";
 import { brandVars, chrome, presentedName } from "./presentation.js";
@@ -60,7 +61,8 @@ import { modelYears } from "./periodFlags.js";
 import { addPlanEdits, deletePlanEdits, planLines, renamePlanEdits, setPlanEdits, startPlansEdits } from "./periodPlans.js";
 import { PeriodPlansPage } from "./components/PeriodPlans.js";
 import { recordSet, reproduceCheck } from "./reproduce.js";
-import { chargedToEdits, compareEdits, copyEdits, makeBaseEdits, newOptionEdits, PAGE_INPUT, pathEdits, planEdits, pricingsOf, renameEdits, showEdits, startPricingsSource, swapEdits, waccText } from "./pricings.js";
+import { chargedToEdits, compareEdits, copyEdits, inputChoices, makeBaseEdits, newOptionEdits, PAGE_INPUT, pathEdits, planEdits, pricingsOf, renameEdits, showEdits, startPricingsSource, swapEdits, waccText } from "./pricings.js";
+import { specOnLines, mergeRepeatsEdits, NODE_INPUT, renameInputVersionEdits, versionLines, type VersionLines } from "./inputVersions.js";
 import { mergeSwapped, swapLines, swapMix } from "./versionSwap.js";
 import { VersionsPage } from "./components/Pricings.js";
 import { ChargedPrices } from "./components/ChargedPrices.js";
@@ -70,12 +72,13 @@ import type { Table } from "../contracts/table.js";
 import { nodeTitle } from "./names.js";
 import { actualYears, unpricedInputRows } from "./actuals.js";
 import { warningList } from "./warnings.js";
+import { HomePage } from "./components/Home.js";
 import { WarningsFlag } from "./components/WarningsFlag.js";
 import { browserStore, canReload, pickWithHandles, recentLabel, recentRecord, reloadFiles, type RecentFiles } from "./recentFile.js";
 
 export const ENGINE_VERSION = "0.3.0";
 
-type Tab = "start" | "about" | "data" | "versions" | "periods" | "overview" | "flow" | `st:${string}` | `ds:${string}` | "keycharts" | "whatif" | "airports" | "window" | "carried" | "reference" | "explainer" | "settings" | "audit";
+type Tab = "home" | "start" | "about" | "data" | "versions" | "periods" | "overview" | "flow" | `st:${string}` | `ds:${string}` | "keycharts" | "whatif" | "airports" | "window" | "carried" | "reference" | "explainer" | "settings" | "audit";
 
 export function App() {
   // The page address holds the tab and the chart shown on it (GRA-OPT-003), so a link or a reload opens it as it was.
@@ -89,7 +92,7 @@ export function App() {
     // The trial Traffic page became the Traffic tab (UI-LAB-001).
     const t = address.tab ? upgradeTab(address.tab === "lab:traffic" ? storyTab("traffic", 1) : address.tab) : null;
     if (t && parseStoryTab(t)) { const p = parseStoryTab(t)!; return storyTab(p.topic, p.step); }
-    return t && /^(start|about|data|overview|flow|keycharts|whatif|airports|settings|audit|ds:.+)$/.test(t) ? (t as Tab) : "start";
+    return t && /^(home|start|about|data|overview|flow|keycharts|whatif|airports|settings|audit|ds:.+)$/.test(t) ? (t as Tab) : "start";
   });
   const [selected, setSelected] = useState<string | null>(null);
   const [specs, setSpecs] = useState<Record<string, ChartSpec>>(() => (address.spec && address.tab === `ds:${address.spec.node}` ? { [address.spec.node]: address.spec } : {}));
@@ -228,6 +231,8 @@ export function App() {
   const pageInput = currentTopic ? PAGE_INPUT[currentTopic] ?? null : null;
   const inputScope = useMemo(() => (pageInput ? { raw, ...pageInput } : null), [raw, pageInput?.dataset]);
   const { pick, bar, setPick, label: versionLabel, scoped, list: versionList } = useVersionBar(results, model.datasets.versions, state.name, inputScope);
+  // The pricings Home can show (UI-HOME-003).
+  const pricedVersions = useMemo(() => (results.prices ? distinctValues(results.prices, "Version") : []), [results.prices]);
   // What the chosen pricing is made of, under the picker on the chart pages (UI-PRICING-002).
   const shownPricing = pricingList?.find((p) => p.name === pick.version) ?? null;
   // A change on the Pricings and versions page (UI-OPT-001): applied as one undo step to that pricing in place; only a
@@ -324,9 +329,27 @@ export function App() {
     for (const n of ["input:traffic", "input:opex", "input:capex"]) for (const r of results[n]?.rows ?? []) priced.add(String(r.Version ?? ""));
     return unpricedInputRows(raw, [...priced]);
   }, [raw, results]);
+  // UI-VER-004: what merging the repeated input versions would change; empty when each is held once.
+  const repeats = useMemo(() => (tab === "versions" ? mergeRepeatsEdits(state, raw) : []), [tab, state, raw]);
+  // UI-VER-002: a result with one version per real input version, named after it. Null for a result of no one input.
+  const versionLinesOf = useMemo(() => {
+    const cache = new Map<string, { table: Table; lines: VersionLines }>();
+    return (node: string, table: Table): VersionLines | null => {
+      const dataset = NODE_INPUT[node] ?? pageInput?.dataset;
+      if (!dataset || !table.columns.some((c) => c.name === "Version")) return null;
+      const had = cache.get(node);
+      if (had?.table === table) return had.lines;
+      const priced = [...new Set(table.rows.map((r) => String(r.Version ?? "")))];
+      const choices = inputChoices(raw, model.datasets.versions, priced, dataset);
+      if (!choices) return null;
+      const lines = versionLines(table, (v) => choices.find((c) => c.members.includes(v))?.label ?? v, unpriced[node]);
+      cache.set(node, { table, lines });
+      return lines;
+    };
+  }, [raw, model.datasets.versions, unpriced, pageInput?.dataset]);
   const ctx: StoryContext = {
     results, pick, runMixes, versioned, yearEndMonth, sourceNote, cpi: result?.results[CPI_NODE],
-    extraRows: unpriced, actualYears: actualByNode,
+    extraRows: unpriced, versionLines: versionLinesOf, actualYears: actualByNode,
     nzRegulation: nzRegulationOn(state.settings),
     onExplore: (s) => { setSpecs((x) => ({ ...x, [s.node]: s })); open(`ds:${s.node}`); },
     onSave: (s) => { if (readOnly) { setNotice(READ_ONLY); return; } apply({ kind: "saveChart", chart: s }); setNotice(`Added "${s.title}" to Key charts.`); },
@@ -394,16 +417,16 @@ export function App() {
 
   return (
     <div className={presenting ? "app presenting" : "app"} style={presenting ? brandVars(state.branding) : undefined}>
-      {/* One bar on top (UI-HEAD-001): name, Data menu, the six screens. The model's name and status sit at the bottom. */}
+      {/* One bar on top (UI-HEAD-001): name, Data menu, the seven screens. The model's name and status sit at the bottom. */}
       <header className="topbar">
         {presenting
-          ? <button className="brand brand-airport" title="Overview" onClick={() => open(openingTab("open"))}>{state.branding?.logo && <img src={state.branding.logo} alt="" />}{presentedName(state.branding, state.name)}</button>
-          : <button className="brand" title="Home" onClick={() => setTab("start")}>aeroprice</button>}
+          ? <button className="brand brand-airport" title="Home" onClick={() => open(openingTab("open"))}>{state.branding?.logo && <img src={state.branding.logo} alt="" />}{presentedName(state.branding, state.name)}</button>
+          : <button className="brand" title="Start page" onClick={() => setTab("start")}>aeroprice</button>}
         {show.dataMenu && showsDataMenu(tab === "start" || tab === "about" || !loaded) && <DataMenu loaded={loaded} readOnly={!!readOnly} active={tab === "audit"} onAction={fileAction} />}
         {loaded && <nav className="tabs" aria-label="Sections" ref={tabsRef}>
-          {/* Six screens (UI-NAV-001): Overview and What-if are one page each, the other four drop-downs. */}
+          {/* Seven screens (UI-NAV-001): Home, Overview and What-if are one page each, the other four drop-downs. */}
           {SCREENS.map((g) => {
-            if (g.id === "overview" || g.id === "whatif") return <TabButton key={g.id} tab={g.id} cur={tab} set={open}>{g.name}</TabButton>;
+            if (g.id === "home" || g.id === "overview" || g.id === "whatif") return <TabButton key={g.id} tab={g.id} cur={tab} set={open}>{g.name}</TabButton>;
             const choices: MenuChoice[] = g.items.flatMap((item): MenuChoice[] => {
               if (item.kind === "topic") {
                 const id = item.id;
@@ -437,11 +460,12 @@ export function App() {
       {notice && <div className="issue warning banner" onClick={() => setNotice(null)}><span>{notice}</span><button className="banner-close" title="Close" aria-label="Close">×</button></div>}
       {loaded && result?.error && <div className="issue error banner">Engine: {result.error}</div>}
       {loaded && result && Object.entries(result.report.errors).map(([n, m]) => <div key={n} className="issue error banner">{nodeTitle(n)}: {m}</div>)}
-      <main className={story && hasPage(story.topic) ? "lab-main" : tab === "flow" ? "how-main" : tab === "versions" ? "wide-main" : undefined}><ChartExportContext.Provider value={chartExport}><DemandContext.Provider value={demand}><ReasonsContext.Provider value={reasonsCtx}>
+      <main className={story && hasPage(story.topic) ? "lab-main" : tab === "flow" ? "how-main" : tab === "versions" ? "wide-main" : tab === "home" && loaded ? "home-main" : undefined}><ChartExportContext.Provider value={chartExport}><DemandContext.Provider value={demand}><ReasonsContext.Provider value={reasonsCtx}>
         {(tab === "start" || (!loaded && tab !== "about")) && <Landing onAction={fileAction} onOpen={(f) => { setOpenFile(f); setDialog("open"); }} onAbout={() => setTab("about")} />}
         {tab === "about" && <About onAction={fileAction} onHome={() => setTab("start")} />}
         {tab === "data" && !readOnly && <DataTab state={state} status={status} apply={apply} applyAll={applyAll} selected={selected} onSelect={setSelected} results={results} />}
         {tab === "flow" && <HowItWorks results={results} version={pick.version} setVersion={(v) => setPick({ version: v, baseline: pick.baseline })} go={(t) => open(t as Tab)} title={nodeTitle} />}
+        {tab === "home" && loaded && <HomePage name={presenting ? presentedName(state.branding, state.name) : state.name} versions={pricedVersions} version={pick.version} setVersion={(v) => setPick({ version: v, baseline: pick.baseline === v ? null : pick.baseline })} shown={(l) => !(presenting && "page" in l && l.page === "airports")} go={(l, t) => ("topic" in l && !l.step ? openTopic(l.topic) : open(t as Tab))} />}
         {tab === "overview" && <OverviewPage results={results} version={pick.version} go={(t) => open(t as Tab)} model={model} />}
         {/* Tabs with a chart page open on it, at the step's chart (UI-LAB-001); the others keep the guided story. */}
         {story && hasPage(story.topic) && <ChartPage key={story.topic} topic={story.topic} step={story.step} ctx={swResults && swMix ? { ...ctx, results: swResults, pick: { version: swMix.label!, baseline: pick.version } } : isoResults ? { ...ctx, results: isoResults, pick: isolate.full ? { version: pick.version, baseline: fullName(pick.version) } : pick } : ctx} bar={bar} versionList={versionList} swapBox={swapBox} overlay={!!swResults} mainCharts={state.mainCharts?.[story.topic]} keptCharts={state.keptCharts} customCharts={state.customCharts?.[story.topic]} isolate={isolatePanel} note={swResults && swMix ? `${swMix.label}, with ${pick.version} as priced laid over it, dashed.` : isoResults ? `${pick.version} isolated: ${isolateNote(isolateParts, isolate)}${isolate.full ? `. Compare shows ${fullName(pick.version)}.` : "."}` : null} versionLabel={swResults ? versionLabel : isoResults ? (v) => (v === pick.version ? `${versionLabel(v)} isolated` : versionLabel(v)) : versionLabel} setPick={setPick} keyCharts={{ list: state.charts, apply, editable: !readOnly && !presenting }} datasets={show.explore ? datasets[story.topic] : []} go={(t) => open(t as Tab)} otherTab={otherTab} setOtherTab={setOtherTab} />}
@@ -465,8 +489,12 @@ export function App() {
             apply={apply}
             modelName={state.name}
             sourceNote={sourceNote}
-            drawFree={(c) => {
-              const table = results[c.node];
+            drawFree={(kept) => {
+              const own = results[kept.node];
+              // A kept chart of an input by version draws each real version once, as on its page (UI-VER-002).
+              const lines = own && kept.series === "Version" && NODE_INPUT[kept.node] ? versionLinesOf(kept.node, own) : null;
+              const table = lines?.table ?? own;
+              const c = lines ? specOnLines(kept, lines) : kept;
               return table ? <Explorer table={table} spec={c} prices={results.prices} yearEndMonth={yearEndMonth} sourceNote={sourceNote} cpi={result?.results[CPI_NODE]} onChange={(s) => apply({ kind: "saveChart", chart: s })} /> : <p className="hint">The data for this chart is not available.</p>;
             }}
             editable={show.chartEdits}
@@ -557,6 +585,14 @@ export function App() {
                 return err instanceof Error ? err.message : String(err);
               }
             }}
+            onRenameInput={(dataset, version, name) => {
+              try {
+                return applyAll(renameInputVersionEdits(state, raw, dataset, version, name));
+              } catch (err) {
+                return err instanceof Error ? err.message : String(err);
+              }
+            }}
+            onMergeRepeats={repeats.length ? () => { const err = applyAll(repeats); if (err) setError(err); } : undefined}
             onMakeBase={(p) => {
               const today = new Date().toISOString().slice(0, 10);
               // The old base case becomes a set pricing: its prices and inputs are recorded for the reproduce check (CALC-SET-001).
@@ -871,11 +907,18 @@ function HubArt() {
 function OpenDialog(props: { initialFile?: File | null; onClose: () => void; onLoad: (s: AppState, notice?: string) => void }) {
   const [file, setFile] = useState<File | null>(props.initialFile ?? null);
   const [password, setPassword] = useState("");
+  const [plain, setPlain] = useState(false);
   const [opening, setOpening] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [recent, setRecent] = useState<RecentFiles | undefined>();
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => { void browserStore.get("aero").then(setRecent); }, []);
+  useEffect(() => {
+    let live = true;
+    setPlain(false);
+    void file?.text().then((t) => { if (live) setPlain(isPlainAero(t)); }, () => {});
+    return () => { live = false; };
+  }, [file]);
   async function choose() {
     setErr(null);
     const files = await pickWithHandles("aero", { "application/octet-stream": [".aero"] }, false);
@@ -927,10 +970,10 @@ function OpenDialog(props: { initialFile?: File | null; onClose: () => void; onL
             {canReload(recent) && <> <button className="link" onClick={() => void useLast()}>Use it again</button></>}
           </p>
         )}
-        <input type="password" autoFocus placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        {!plain && <input type="password" autoFocus placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} />}
         {err && <div className="issue error">{err}</div>}
         <div className="row">
-          <button className="primary" disabled={!file || !password || opening} onClick={() => void open()}>{opening ? "Opening…" : "Open"}</button>
+          <button className="primary" disabled={!file || !(plain || password) || opening} onClick={() => void open()}>{opening ? "Opening…" : "Open"}</button>
           <button onClick={props.onClose}>Cancel</button>
         </div>
       </div>
@@ -943,7 +986,6 @@ function TemplatesDialog(props: { onClose: () => void }) {
     <div className="modal-back" onClick={props.onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <h2>Templates</h2>
-        <p className="hint">Southlake Regional's files, to copy the layout of. Replace the rows with your own and upload them on the Data tab.</p>
         <ul className="templates">
           <li><a href={templateXlsxUrl} download="southlake-templates.xlsx">All templates (xlsx, one sheet per dataset)</a></li>
           {Object.entries(southlakeCsvUrls).sort().map(([path, url]) => {
@@ -1019,7 +1061,6 @@ function SettingsTab(props: { state: AppState; apply: (e: Edit) => void }) {
       {text("revaluationEscalator", "Revaluation, where no Revaluation rate is given, follows (blank: CPI)", "An escalator such as 3% or a construction cost index from the escalators file; not a traffic measure")}
       {/* Switches that only exist to match an older model (UI-SET-002). */}
       {fold("advanced", "Advanced: to match an older model", <>
-        <p className="hint">Timing and treatments an older model used. Leave them as they are unless you are reproducing its figures.</p>
         {pick("cashFlowTiming", "Cash flows arrive", [["mid-year", "Mid-year"], ["end-year", "End of year"], ["days", "Days before year end (disclosure template)"]])}
         {earlier("cashFlowTiming", "mid-year to FY2032")}
         {usesDays && num("revenueDaysBeforeYearEnd", "Revenue arrives this many days before year end", 0, 364)}
@@ -1037,7 +1078,6 @@ function SettingsTab(props: { state: AppState; apply: (e: Edit) => void }) {
       </>)}
       {/* New Zealand items (UI-SET-003); the ComCom check itself stays under Results. */}
       {fold("nz", "NZ regulation", <>
-        <p className="hint">The Commerce Commission's disclosure schedules (Prices, Disclosure), its WACC columns and the Reserve Bank's risk-free rate (WACC). On for New Zealand airports; the ComCom check under Results shows either way.</p>
         <label id={settingFieldId(NZ_REGULATION)}>
           NZ regulation items
           <select value={nzRegulationOn(s) ? "on" : "off"} onChange={(e) => props.apply({ kind: "setSetting", key: NZ_REGULATION, value: e.target.value === "on" ? "" : "off" })}>
@@ -1047,7 +1087,6 @@ function SettingsTab(props: { state: AppState; apply: (e: Edit) => void }) {
         </label>
       </>)}
       {/* Wash-ups are rows of the washups input file (CALC-WASHUPS-007, UI-WASHUP-005): no settings here. */}
-      <p className="hint">Wash-ups are set as rows of the washups input file (Inputs, Input data), one row each; the Wash-ups tab under Results charts them.</p>
     </section>
   );
 }
@@ -1070,7 +1109,6 @@ function AuditTab(props: { state: AppState; result: ReturnType<typeof useEngine>
           <>
             <h3>Slowest steps</h3>
             {/* UI-AUDIT-001 */}
-            <p className="hint">Where the time went: the steps that took longest, and how many rows each gave.</p>
             <table className="numbers">
               <thead><tr><th>Step</th><th>ms</th><th>Rows</th></tr></thead>
               <tbody>
@@ -1133,16 +1171,17 @@ function describe(e: Edit): string {
 function SaveDialog(props: { state: AppState; onClose: () => void }) {
   const [p1, setP1] = useState("");
   const [p2, setP2] = useState("");
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   async function save() {
     setBusy(true);
     try {
-      const text = await saveAero(props.state, p1, ENGINE_VERSION);
+      const text = open ? savePlainAero(props.state, ENGINE_VERSION) : await saveAero(props.state, p1, ENGINE_VERSION);
       const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${props.state.name.replace(/[^\w -]+/g, "").trim() || "model"}.aero`;
+      a.download = `${props.state.name.replace(/[^\w -]+/g, "").trim() || "model"}${open ? " (no password)" : ""}.aero`;
       a.click();
       URL.revokeObjectURL(url);
       props.onClose();
@@ -1156,12 +1195,15 @@ function SaveDialog(props: { state: AppState; onClose: () => void }) {
     <div className="modal-back" onClick={props.onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <h2>Save as .aero</h2>
-        <p className="hint">The file holds your data, column choices, hierarchies, settings, charts and the edit log, encrypted with this password. A lost password cannot be recovered.</p>
-        <input type="password" placeholder="Password (8 or more characters)" value={p1} onChange={(e) => setP1(e.target.value)} />
-        <input type="password" placeholder="Repeat password" value={p2} onChange={(e) => setP2(e.target.value)} />
+        <p className="hint">{open ? "Anyone who has this file can read it." : "A lost password cannot be recovered."}</p>
+        {!open && <>
+          <input type="password" placeholder="Password (8 or more characters)" value={p1} onChange={(e) => setP1(e.target.value)} />
+          <input type="password" placeholder="Repeat password" value={p2} onChange={(e) => setP2(e.target.value)} />
+        </>}
+        <label><input type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} /> Save without a password</label>
         {err && <div className="issue error">{err}</div>}
         <div className="row">
-          <button className="primary" disabled={busy || p1.length < 8 || p1 !== p2} onClick={() => void save()}>{busy ? "Encrypting…" : "Save"}</button>
+          <button className="primary" disabled={busy || (!open && (p1.length < 8 || p1 !== p2))} onClick={() => void save()}>{busy ? "Saving…" : "Save"}</button>
           <button onClick={props.onClose}>Cancel</button>
         </div>
       </div>

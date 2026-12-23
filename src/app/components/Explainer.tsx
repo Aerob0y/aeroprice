@@ -3,6 +3,7 @@
  * the built-in example or the loaded airport. The panels are one drawing marked for the pack, so a kept step becomes
  * a picture slide; the table goes to the workbook.
  */
+import { About } from "./About.js";
 import { useMemo, useState } from "react";
 import type { Table } from "../../contracts/table.js";
 import type { VersionPick } from "../../graphing/views.js";
@@ -128,7 +129,7 @@ export function ExplainerView(props: { results: Results; pick: VersionPick; opti
               </tbody>
             </table>
           </div>
-          {!airport && <p className="hint">A fictional airport with round numbers: $120m of assets (a runway and a terminal), a million passengers a year, a 7% WACC and one passenger charge. Every number is the model's own, worked out by the same engine as any airport.</p>}
+          {!airport && <About>A fictional airport with round numbers: $120m of assets (a runway and a terminal), a million passengers a year, a 7% WACC and one passenger charge. Every number is the model's own, worked out by the same engine as any airport.</About>}
         </>
       )}
     </section>

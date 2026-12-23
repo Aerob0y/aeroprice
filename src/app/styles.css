@@ -564,6 +564,8 @@ td.same .period-bands { opacity: .45; }
 .versions-page .input-versions th { text-align: left; width: 14rem; padding: 8px; background: var(--tan); font-weight: 600; border-bottom: 1px solid var(--soft); vertical-align: top; }
 .versions-page .input-versions td { padding: 6px 8px; border-bottom: 1px solid var(--soft); }
 .version-chip { display: inline-block; border: 1px solid var(--accent-tint); background: #F1F8F5; border-radius: 14px; padding: 3px 10px; margin: 2px 6px 2px 0; }
+.version-chip .chip-name { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.version-chip .chip-name:hover { text-decoration: underline; }
 .version-chip b { font-weight: 500; color: var(--accent); margin-left: 6px; font-size: 11.5px; }
 .version-chip.under { background: var(--card); border-style: dotted; }
 .version-chip.under b { color: var(--quiet); }
@@ -755,3 +757,10 @@ main.how-main { max-width: none; }
 .change-table tr.status-moved td:nth-child(2) { color: #7a5c00; font-weight: 600; }
 .change-table tr.difference td, .what-if-grid tr.difference td { color: var(--ink-2, #666); font-style: italic; }
 .what-if-named .row { gap: 6px; margin: 4px 0; flex-wrap: wrap; }
+/* An explanation behind a small "i" (UI-TEXT-001). */
+.about-note { margin: 4px 0; }
+.about-note > summary { list-style: none; width: 20px; height: 20px; border: 1px solid var(--edge); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--quiet); font: 600 12px/1 Georgia, serif; cursor: pointer; position: relative; }
+.about-note > summary::-webkit-details-marker { display: none; }
+.about-note > summary::after { content: ""; position: absolute; inset: -11px; }
+.about-note > summary:hover, .about-note[open] > summary { color: var(--accent); border-color: var(--accent); }
+.about-note > .hint { margin-top: 6px; max-width: 75ch; }

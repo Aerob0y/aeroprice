@@ -2,6 +2,7 @@
  * Test a project (UI-PROJ-004): type a new project on the What-if tab and see what it would price at on the chosen
  * version, without a file and without saving. It runs in the background as a what-if test project.
  */
+import { About } from "./About.js";
 import { useMemo, useState } from "react";
 import type { Table } from "../../contracts/table.js";
 import type { VersionPick } from "../../graphing/views.js";
@@ -48,7 +49,7 @@ export function ProjectTest({ results, pick, runMixes }: { results: Results; pic
   return (
     <div className="project-test">
       <section className="panel">
-        <p className="hint">Try a project that is not in the capex: enter its spend by year ({money}), its asset class and cost pool, and any opex it adds a year once commissioned. It is priced on {pick.version} as a what-if and never saved; to keep it, add it to the capex and projects files.</p>
+        <About>Try a project that is not in the capex: enter its spend by year ({money}), its asset class and cost pool, and any opex it adds a year once commissioned. It is priced on {pick.version} as a what-if and never saved; to keep it, add it to the capex and projects files.</About>
         <div className="row" style={{ flexWrap: "wrap", gap: "0.75rem" }}>
           <label>Name <input aria-label="Project name" value={form.name} size={20} onChange={(e) => set({ name: e.target.value })} /></label>
           <label>Asset class <select aria-label="Asset class" value={form.cls} onChange={(e) => set({ cls: e.target.value, pool: poolFor(e.target.value) || form.pool })}>{classNames.map((c) => <option key={c}>{c}</option>)}</select></label>

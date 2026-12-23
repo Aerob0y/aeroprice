@@ -109,7 +109,8 @@ describe("pricings in the app", () => {
     expect(readFileSync("src/app/styles.css", "utf8")).toContain("main.wide-main { max-width: none; }");
     expect(html).toContain("Passenger forecasts (Traffic)");
     expect(html).toMatch(/<span class="version-chip">Last plan<b>1 pricing<\/b><\/span>/);
-    expect(html).toMatch(/<span class="version-chip unused">Major high growth<b>not used<\/b><\/span>/);
+    // Major high growth repeats Minimal high growth's passengers, so it is no version of its own (UI-VER-001).
+    expect(html).not.toMatch(/<span class="version-chip[^"]*">Major high growth/);
     expect(html).toMatch(/<span class="version-chip under">Actuals<b>shared base<\/b><\/span>/);
     expect(html).not.toContain(" rows</span>");
     expect(html).not.toContain("Start pricings");

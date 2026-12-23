@@ -48,7 +48,7 @@ describe("looking at a pricing with other versions (covers UI-LAB-013)", () => {
     expect(merged.cpi!.rows).toHaveLength(1);
   });
 
-  it("draws chips per input, the pricing's own light and the one looked at strong, and says nothing is changed", () => {
+  it("draws chips per input, the pricing's own light and the one looked at strong, with a way back", () => {
     const traffic = lines.find((l) => l.dataset === "traffic")!;
     const other = traffic.choices.find((v) => v !== traffic.own)!;
     const draw = (picks: Record<string, string>) => renderToStaticMarkup(createElement(VersionSwapBox, { pricing, lines, picks, pick: () => {}, reset: () => {}, status: { running: false, error: null } }));
@@ -58,7 +58,6 @@ describe("looking at a pricing with other versions (covers UI-LAB-013)", () => {
     const swapped = draw({ traffic: other });
     expect(swapped).toMatch(new RegExp(`class="own" aria-pressed="false"[^>]*>${traffic.own}<`));
     expect(swapped).toMatch(new RegExp(`class="on" aria-pressed="true"[^>]*>${other}<`));
-    expect(swapped).toContain("laid over it, dashed. Nothing in");
     expect(swapped).toContain(`Back to ${pricing}&#x27;s own`);
   });
 

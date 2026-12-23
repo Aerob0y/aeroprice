@@ -3,6 +3,7 @@
  * pricing period, inside and outside it, in total and the share priced, with small projects as Misc. Its choices are
  * view options, so a kept view opens as it was.
  */
+import { About } from "./About.js";
 import { useMemo, useState } from "react";
 import type { Table } from "../../contracts/table.js";
 import { capitalPlan, scopedCapex, PRICED_CAPEX } from "../../graphing/capexScope.js";
@@ -76,9 +77,9 @@ export function CapitalPlanView(props: { results: Results; pick: VersionPick; op
           </tbody>
         </table>
       </div>
-      <p className="hint">
+      <About>
         Inside the period is what this pricing period's prices carry; outside it is earlier or later. The priced share is the part the allocation sends to end points a charge recovers. Keep this view to save the period, timing and Misc size with it.
-      </p>
+      </About>
     </section>
   );
 }

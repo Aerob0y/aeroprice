@@ -2,6 +2,7 @@
  * Checks against another model (UI-REFCHK-001, GRA-REFCHK-001, 002): the optional `reference_results` file beside
  * this model's results for the chosen pricing, a chart of the differences by year and a table of every line.
  */
+import { About } from "./About.js";
 import { useMemo, useState, type ReactNode } from "react";
 import type { Table } from "../../contracts/table.js";
 import { REFERENCE_MEASURES, referenceChecks, referenceDifferenceData, referenceMeasures } from "../../graphing/referenceChecks.js";
@@ -25,9 +26,9 @@ export function ReferenceChecksPage({ results, pick, bar, reference }: { results
       <section className="panel">{bar}</section>
       <section className="panel">
         <h2>Checks against another model</h2>
-        <p className="hint">
+        <About>
           Load another model's figures as an optional <code>reference_results</code> input file (Measure, Year, Charge, Class, Value) to see where {pick.version} differs. Measures: {REFERENCE_MEASURES.map((m) => `${m.name} (${m.note}${m.needs ? ", with a Charge" : ""})`).join("; ")}. The file is only for this check: it never changes a price, and it is left out of share files.
-        </p>
+        </About>
         {!reference && <p className="hint">No reference file is loaded.</p>}
         {checks.problems.map((p) => <div key={p} className="issue error">{p}</div>)}
       </section>

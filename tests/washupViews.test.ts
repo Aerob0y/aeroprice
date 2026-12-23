@@ -98,10 +98,9 @@ describe("Wash-ups page charts (covers UI-WASHUP-004)", () => {
 });
 
 describe("no wash-up settings (covers UI-WASHUP-005)", () => {
-  it("points to the washups file instead of offering wash-up settings", () => {
+  it("offers no wash-up settings", () => {
     const app = readFileSync(new URL("../src/app/App.tsx", import.meta.url), "utf8");
     const page = app.slice(app.indexOf("function SettingsTab"), app.indexOf("function AuditTab"));
     expect(page).not.toMatch(/washupThreshold|volumeWashupTrigger|washupCapexBasis/);
-    expect(page).toContain("Wash-ups are set as rows of the washups input file");
   });
 });

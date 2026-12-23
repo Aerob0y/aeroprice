@@ -308,7 +308,7 @@ export function KeyChartsPage(props: KeyChartsProps) {
   return (
     <div className="saved key-charts" ref={page}>
       <div className="row">
-        {!charts.length && <p className="hint">Your airport's own page of charts. Start from a starter pack, use "Add to Key charts" on a story step, or Save on any chart under Explore, and it appears here and in the saved file.</p>}
+        {!charts.length && <p className="hint">No Key charts yet.</p>}
         <span className="spacer" />
         {editable && <button className="link" onClick={addSection}>＋ Section heading</button>}
         {editable && <button className="link" onClick={addText}>＋ Text slide</button>}

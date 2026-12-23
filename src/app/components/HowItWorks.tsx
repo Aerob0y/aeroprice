@@ -4,6 +4,7 @@
  * airport the row covers, outlines the cells its formula uses in matching colours (as Excel does while a formula is
  * edited) and explains it below the drawing, with a link to its chart.
  */
+import { About } from "./About.js";
 import { useEffect, useMemo, useState } from "react";
 import { Decimal } from "../../calc/decimal.js";
 import type { Table } from "../../contracts/table.js";
@@ -104,11 +105,11 @@ export function HowItWorks(props: {
           <section className="panel how-map">
             <h3>The airport{row.pools && <span className="muted"> coloured by pool</span>}</h3>
             <AirportMap lit={parts} pools={!!row.pools} onPick={(p) => { setSel(PART_ROW[p]); setView("row"); }} />
-            <p className="muted how-note">
+            <About>
               {row.pools
                 ? `Coloured by the kind of pool each part usually sits in: ${Object.values(KIND_NAMES).join(", ")}. The allocation rules decide how much of each pool goes into prices.`
                 : parts.length ? "Outlined parts are the ones this row covers. The drawing is the same for every airport." : "This row covers the whole model, not one place."}
-            </p>
+            </About>
           </section>
           <MiniGraph view={view} setView={setView} row={row} data={data} colour={colour} onBox={pickBox} narrow={narrow} />
         <section className="panel how-sheet">
@@ -159,7 +160,7 @@ export function HowItWorks(props: {
               </tbody>
             </table>
           </div>
-          <p className="muted how-note">Tan rows are typed in; the rest are worked out by the model. The last column is the period's total; for the asset base, its value at the start and end of the period. Pick a number to see its sum.</p>
+          <About>Tan rows are typed in; the rest are worked out by the model. The last column is the period's total; for the asset base, its value at the start and end of the period. Pick a number to see its sum.</About>
         </section>
       </div>
       {/* Folded on phones, where the list runs a screen long. */}
