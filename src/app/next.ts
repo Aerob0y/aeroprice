@@ -6,7 +6,7 @@
 import type { RunMix } from "../contracts/run.js";
 import type { ModelState } from "../contracts/state.js";
 import type { Table } from "../contracts/table.js";
-import { HOME_BOXES, homeTab } from "./home.js";
+import { HOME_BANDS, HOME_BOXES, homeTab, type HomeArea, type HomeBandId, type HomeBox } from "./home.js";
 import { overviewCharts } from "./overview.js";
 import { parseStoryTab, storyTab, topicOf, type ScreenPage, type TopicId } from "./story.js";
 import { swapLines, swapMix } from "./versionSwap.js";
@@ -76,27 +76,51 @@ export function placeOf(tab: string): { place: Place; item: PlaceItem } | null {
   return null;
 }
 
-export interface HomePill { name: string; tab: string; icon: string }
+/** The charts Home's one graph can show. */
+export type HomeChartId = "passengers" | "costs" | "assets" | "capital" | "revenue" | "prices";
+export interface NextHomeBox extends Omit<HomeBox, "opens"> {
+  /** The tab it opens. */
+  tab: string;
+  /** What the graph shows while the pointer is on the box; the boxes that compare and share have none. */
+  chart: HomeChartId | null;
+}
 
-/** A small box of the current look's Home, with its own name, icon and page. */
-const boxPill = (id: string, name?: string): HomePill => {
-  const b = HOME_BOXES.find((x) => x.id === id)!;
-  return { name: name ?? b.label, tab: homeTab(b.opens), icon: b.icon };
-};
-/** The line icon of a page the current Home has no box for. */
-const TILT_ICON = '<path d="M6 40h36M6 34L40 10M31 9l10 0-2 10"/>';
-const MOVEMENTS_ICON = '<path d="M21 42l4-12 14 3 2-3-14-9 1-13a3.5 3.5 0 0 0-7 0l1 13-14 9 2 3 14-3"/>';
-const YEARS_ICON = '<path d="M6 24h36M12 18l-6 6 6 6M36 18l6 6-6 6"/>';
+/** The place of Home's graph on the grid of HOME_GRID, right of the boxes. */
+export const NEXT_HOME_GRAPH: HomeArea = { x: 880, y: 4, w: 496, h: 456 };
+export const NEXT_HOME_BANDS: readonly { id: HomeBandId; label: string; area?: HomeArea }[] = HOME_BANDS.map((b) => (b.id === "choices" ? { ...b, area: { x: 0, y: 480, w: 846, h: 136 } } : b.id === "compare" ? { ...b, area: { x: 880, y: 480, w: 496, h: 136 } } : b));
 
-/** UI-NEXT-003: the pills under each of Home's charts, straight to the page or chart behind it. */
-export const HOME_PILLS: Readonly<Partial<Record<PlaceId, readonly HomePill[]>>> = {
-  passengers: [{ name: "Movements", tab: storyTab("traffic", 4), icon: MOVEMENTS_ICON }],
-  costs: [boxPill("escalators"), boxPill("allocators")],
-  assets: [boxPill("remainingLives"), boxPill("assetAllocation"), boxPill("revaluation"), boxPill("depreciation"), boxPill("disposals"), { name: "Tilt", tab: "tiltdep", icon: TILT_ICON }],
-  capital: [boxPill("projects"), boxPill("usefulLives")],
-  revenue: [boxPill("wacc")],
-  prices: [boxPill("periods"), { name: "Tilt and wash-ups", tab: "tilt", icon: TILT_ICON }, { name: "Any years", tab: "window", icon: YEARS_ICON }],
+const HOME_CHART: Readonly<Record<string, HomeChartId>> = {
+  opex: "costs", escalators: "costs", allocators: "costs",
+  existing: "assets", remainingLives: "assets", assetAllocation: "assets", assets: "assets", revaluation: "assets", depreciation: "assets", disposals: "assets",
+  capex: "capital", projects: "capital", usefulLives: "capital",
+  passengers: "passengers", revenue: "revenue", wacc: "revenue",
+  prices: "prices", pricings: "prices", periods: "prices",
 };
+/** The three columns of the current Home, drawn closer together to make room for the graph. */
+const COLUMN: Readonly<Record<number, number>> = { 16: 8, 280: 232, 620: 456 };
+const MOVED: Readonly<Record<string, Partial<Omit<HomeBox, "opens">>>> = {
+  prices: { x: 696, y: 150, w: 150, h: 150 },
+  pricings: { x: 40, w: 200 },
+  periods: { x: 323, w: 200 },
+  changes: { x: 896, w: 116 },
+  whatif: { x: 1012, w: 116 },
+  airports: { x: 1128, w: 116 },
+  pack: { band: "compare", kind: "disc", x: 1244, y: 501, w: 116, h: 94 },
+};
+
+/** UI-NEXT-003: the current Home's boxes with room for one graph, and tilt and wash-ups beside the pricing choices. */
+export const NEXT_HOME_BOXES: readonly NextHomeBox[] = [
+  ...HOME_BOXES.map(({ opens, ...b }): NextHomeBox => ({ ...b, tab: homeTab(opens), ...(MOVED[b.id] ?? { x: COLUMN[b.x]!, w: 190 }), chart: HOME_CHART[b.id] ?? null })),
+  { id: "tilt", band: "choices", kind: "card", tone: "amber", label: "Tilt and wash-ups", x: 606, y: 512, w: 200, h: 72, tab: "tilt", icon: '<path d="M6 40h36M6 34L40 10M31 9l10 0-2 10"/>', chart: "prices" },
+];
+
+export const NEXT_HOME_ARROWS: readonly { from: readonly string[]; to: string; path: string; tone?: "amber" }[] = [
+  { from: ["existing", "capex"], to: "assets", path: "M202 198H208Q214 198 214 206V348Q214 356 208 356H202M214 277H227" },
+  { from: ["opex", "assets"], to: "revenue", path: "M202 40H424Q438 40 438 54V265Q438 277 426 277M438 225H451" },
+  { from: ["revenue"], to: "prices", path: "M650 225H676" },
+  { from: ["passengers"], to: "prices", path: "M650 40H749Q771 40 771 62V130" },
+  { from: ["pricings", "periods", "tilt"], to: "prices", tone: "amber", path: "M706 508V496M423 508V496M140 508V504Q140 496 148 496H759Q771 496 771 484V321" },
+];
 
 /** The tab to show when the look changes: a page only the new look has opens its nearest page in the current one. */
 export function tabForLook(tab: string, look: Look): string {
