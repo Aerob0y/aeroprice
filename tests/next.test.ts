@@ -9,7 +9,8 @@ import { mixState } from "../src/calc/versions.js";
 import type { RunMix } from "../src/contracts/run.js";
 import { LookButton, PlaceHead, PlacesNav } from "../src/app/components/next/Shell.js";
 import { NextHome } from "../src/app/components/next/NextHome.js";
-import { byYear, effectMix, GEAR_PAGES, hasOwnTilt, homeCharts, itemTab, LOOK_KEY, placeOf, PLACES, priceEffect, readLook, tabForLook, tiltMixes, washupEffect, writeLook } from "../src/app/next.js";
+import { HOME_BOXES, homeTab } from "../src/app/home.js";
+import { byYear, effectMix, GEAR_PAGES, HOME_PILLS, hasOwnTilt, homeCharts, itemTab, LOOK_KEY, placeOf, PLACES, priceEffect, readLook, tabForLook, tiltMixes, washupEffect, writeLook } from "../src/app/next.js";
 import { pricingsOf } from "../src/app/pricings.js";
 import { bundledAppState } from "../src/app/southlake.js";
 import { SCREENS, storyTab } from "../src/app/story.js";
@@ -68,7 +69,14 @@ describe("the new look", () => {
     expect(c.prices.length).toBeGreaterThan(1);
     expect(c.comparedPrices.map((s) => s.name)).toEqual(c.prices.map((s) => s.name));
     const html = renderToStaticMarkup(createElement(NextHome, { name: "Ridgeway", results, pick, go: () => {}, shown: (t: string) => t !== "airports" }));
-    for (const n of ["Passengers", "Costs", "Assets", "Capital plan", "Revenue needed", "Prices", "Scenarios", "Return allowed", "Pricing periods", "What changed", "What if", "Pack"]) expect(html).toContain(`>${n}<`);
+    for (const n of ["Passengers", "Costs", "Assets", "Capital plan", "Revenue needed", "Prices", "Scenarios", "What changed", "What if", "Pack"]) expect(html).toContain(`>${n}<`);
+    // Every small pill of the current Home is under its chart, with the same name and page.
+    const pills = Object.values(HOME_PILLS).flat();
+    for (const b of HOME_BOXES.filter((x) => x.kind === "pill")) {
+      expect(pills).toContainEqual({ name: b.label, tab: homeTab(b.opens), icon: b.icon });
+      expect(html).toContain(`<span>${b.label}</span>`);
+    }
+    for (const x of pills) expect(placeOf(x.tab)).not.toBeNull();
     expect(html).not.toContain("Other airports");
     expect(html).toContain("stroke-dasharray");
     expect(html).not.toContain("NaN");

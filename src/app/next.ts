@@ -6,6 +6,7 @@
 import type { RunMix } from "../contracts/run.js";
 import type { ModelState } from "../contracts/state.js";
 import type { Table } from "../contracts/table.js";
+import { HOME_BOXES, homeTab } from "./home.js";
 import { overviewCharts } from "./overview.js";
 import { parseStoryTab, storyTab, topicOf, type ScreenPage, type TopicId } from "./story.js";
 import { swapLines, swapMix } from "./versionSwap.js";
@@ -74,6 +75,28 @@ export function placeOf(tab: string): { place: Place; item: PlaceItem } | null {
   for (const place of PLACES) for (const item of place.items) if (item.kind === "topic" ? item.id === topic : item.page === tab) return { place, item };
   return null;
 }
+
+export interface HomePill { name: string; tab: string; icon: string }
+
+/** A small box of the current look's Home, with its own name, icon and page. */
+const boxPill = (id: string, name?: string): HomePill => {
+  const b = HOME_BOXES.find((x) => x.id === id)!;
+  return { name: name ?? b.label, tab: homeTab(b.opens), icon: b.icon };
+};
+/** The line icon of a page the current Home has no box for. */
+const TILT_ICON = '<path d="M6 40h36M6 34L40 10M31 9l10 0-2 10"/>';
+const MOVEMENTS_ICON = '<path d="M21 42l4-12 14 3 2-3-14-9 1-13a3.5 3.5 0 0 0-7 0l1 13-14 9 2 3 14-3"/>';
+const YEARS_ICON = '<path d="M6 24h36M12 18l-6 6 6 6M36 18l6 6-6 6"/>';
+
+/** UI-NEXT-003: the pills under each of Home's charts, straight to the page or chart behind it. */
+export const HOME_PILLS: Readonly<Partial<Record<PlaceId, readonly HomePill[]>>> = {
+  passengers: [{ name: "Movements", tab: storyTab("traffic", 4), icon: MOVEMENTS_ICON }],
+  costs: [boxPill("escalators"), boxPill("allocators")],
+  assets: [boxPill("remainingLives"), boxPill("assetAllocation"), boxPill("revaluation"), boxPill("depreciation"), boxPill("disposals"), { name: "Tilt", tab: "tiltdep", icon: TILT_ICON }],
+  capital: [boxPill("projects"), boxPill("usefulLives")],
+  revenue: [boxPill("wacc")],
+  prices: [boxPill("periods"), { name: "Tilt and wash-ups", tab: "tilt", icon: TILT_ICON }, { name: "Any years", tab: "window", icon: YEARS_ICON }],
+};
 
 /** The tab to show when the look changes: a page only the new look has opens its nearest page in the current one. */
 export function tabForLook(tab: string, look: Look): string {
