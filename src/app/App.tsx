@@ -73,7 +73,7 @@ import { nodeTitle } from "./names.js";
 import { actualYears, unpricedInputRows } from "./actuals.js";
 import { warningList } from "./warnings.js";
 import { HomePage } from "./components/Home.js";
-import { GEAR_PAGES, itemTab, placeOf, readLook, tabForLook, writeLook, type Look } from "./next.js";
+import { GEAR_PAGES, itemTab, lookStore, placeOf, readLook, tabForLook, writeLook, type Look } from "./next.js";
 import { LookButton, PlaceHead, PlacesNav, ScenarioSwitch } from "./components/next/Shell.js";
 import { NextHome } from "./components/next/NextHome.js";
 import { EffectCard } from "./components/next/EffectCard.js";
@@ -94,7 +94,7 @@ export function App() {
   const state = history[history.length - 1]!;
   // Addresses from before the stories ("views", "charts") open their new tabs (UI-STORY-005).
   // The current look or the new one beside it (UI-NEXT-001), remembered in this browser and never in the model.
-  const store = typeof window !== "undefined" ? window.localStorage : undefined;
+  const [store] = useState(lookStore);
   const [look, setLookState] = useState<Look>(() => readLook(store));
   const isNew = look === "new";
   const [tab, setTab] = useState<Tab>(() => {

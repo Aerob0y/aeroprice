@@ -15,6 +15,11 @@ export const LOOK_KEY = "aeroprice.look";
 
 type KeyValue = Pick<Storage, "getItem" | "setItem">;
 
+/** The browser's storage, or nothing where a page may not use it (reading it can itself throw). */
+export function lookStore(): KeyValue | undefined {
+  try { return typeof window === "undefined" ? undefined : window.localStorage; } catch { return undefined; }
+}
+
 /** The look this browser was last on (UI-NEXT-001); the current one when it has none, or keeps nothing. */
 export function readLook(store: KeyValue | undefined): Look {
   try { return store?.getItem(LOOK_KEY) === "new" ? "new" : "current"; } catch { return "current"; }
