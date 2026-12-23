@@ -11,7 +11,7 @@ flowchart LR
 ```
 
 The app opens on a visual landing page (your saved model, the two example airports as picture cards, templates); a Data menu on the top bar
-holds new, open, save, the demonstration models and templates, and the Input data, Settings and Audit pages. A model opens on **Home** (`src/app/home.ts`, `components/Home.tsx`): the model as a flow of icon boxes, each opening its page. Once a model is loaded the tab bar follows the model's
+holds new, open, save, the demonstration models and templates, and the Input data, Settings and Audit pages. A model opens on **Home** (`src/app/home.ts`, `components/Home.tsx`): the model as a flow of icon boxes, each opening its page. A **new look** sits beside this one (UI-NEXT-001 to 007), changed by a button in the foot bar: `src/app/next.ts` says where each page sits in it and works out its figures, `components/next/` draws its bar, Home, price effect card and tilt page, and the pages themselves are shared. Once a model is loaded the tab bar follows the model's
 logic chain: story tabs (no numbers) grouped as **Inputs** (Traffic, Opex, Capex, Asset base, Opex allocation, Capex
 allocation), **Index** (WACC, Pricing periods, Escalators) and **Outputs** (Revenue, Prices), then **Key charts** (the airport's own saved
 charts: free charts and ready-made story views, each view kept with its versions as a `SavedView`, in the user's order with notes and section headings whose charts sit on slide panels; `src/app/keyCharts.ts`) and **What-if**, with **How it works** (the pricing model as rows beside an airport) at the right; the aeroprice name goes to the landing page. Each story tab opens on a guided

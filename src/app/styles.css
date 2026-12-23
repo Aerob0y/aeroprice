@@ -764,3 +764,6 @@ main.how-main { max-width: none; }
 .about-note > summary::after { content: ""; position: absolute; inset: -11px; }
 .about-note > summary:hover, .about-note[open] > summary { color: var(--accent); border-color: var(--accent); }
 .about-note > .hint { margin-top: 6px; max-width: 75ch; }
+/* The Pricing periods chart's bands share a class name with the small strip on Pricings and versions, which squashed them. */
+.period-bands:has(> .period-strip) { display: block; height: auto; margin: 12px 0 0; overflow: visible; font-size: inherit; color: inherit; }
+.period-bands > .period-strip > .band-0 { background: #dcefe6; } .period-bands > .period-strip > .band-1 { background: #dfe7f5; } .period-bands > .period-strip > .band-2 { background: #f4ead8; } .period-bands > .period-strip > .band-3 { background: #ece0f0; }
