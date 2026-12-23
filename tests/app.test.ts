@@ -5,7 +5,7 @@ import { aggregate, toCsv, naturalSort } from "../src/graphing/aggregate.js";
 import { suggestMarking, datasetName } from "../src/inputs/suggest.js";
 import { readFileSync } from "node:fs";
 import { applyEdit, emptyState, openAppState, toModelState, upgradeState, type AppState } from "../src/state/app.js";
-import { saveAero, openAero, FORMAT_VERSION } from "../src/storage/aero.js";
+import { saveAero, savePlainAero, isPlainAero, openAero, FORMAT_VERSION } from "../src/storage/aero.js";
 import { modelNodes } from "../src/calc/registry.js";
 import { PRICES } from "../src/calc/nodes/prices.js";
 import { parseCsv } from "../src/inputs/csv.js";
@@ -211,6 +211,24 @@ describe("save file", () => {
     expect(a.kdf.salt).not.toBe(b.kdf.salt);
     expect(a.cipher.iv).not.toBe(b.cipher.iv);
     await expect(saveAero({}, "short", "t")).rejects.toThrow(/at least 8/);
+  });
+
+  it("saves without a password only when ticked, without the signing key, and opens it with none (covers STO-PLAIN-001)", async () => {
+    const state = emptyState("Open model");
+    const key = { kty: "EC" as const, crv: "P-256" as const, x: "a", y: "b", d: "private" };
+    const text = savePlainAero({ ...state, signingKey: key }, "t");
+    expect(text).toContain("Open model");
+    expect(text).not.toContain("private");
+    expect(isPlainAero(text)).toBe(true);
+    expect((await openAppState(text, "", T)).state).toEqual(state);
+    const env = JSON.parse(text);
+    await expect(openAero(JSON.stringify({ ...env, formatVersion: FORMAT_VERSION + 1 }), "")).rejects.toThrow(/newer version/);
+    await expect(openAero(JSON.stringify({ ...env, state: null }), "")).rejects.toThrow(/not an .aero file/);
+    expect(isPlainAero(await saveAero(state, "password1", "t", 1000))).toBe(false);
+    expect(isPlainAero("Version,Date")).toBe(false);
+    const app = readFileSync(new URL("../src/app/App.tsx", import.meta.url), "utf8");
+    expect(app).toContain("const [open, setOpen] = useState(false);");
+    expect(app).toContain('open ? " (no password)" : ""');
   });
 });
 

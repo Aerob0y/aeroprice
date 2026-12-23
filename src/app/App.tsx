@@ -17,7 +17,7 @@ import { TableCopyLayer } from "./components/TableCopy.js";
 import { AppState, applyEdit, emptyState, KeptOptionSchema, openAppState, toModelState, type Edit } from "../state/app.js";
 import { CPI_NODE, fromAddress, toAddress } from "../graphing/options.js";
 import { distinctValues } from "../graphing/views.js";
-import { saveAero } from "../storage/aero.js";
+import { isPlainAero, saveAero, savePlainAero } from "../storage/aero.js";
 import { DataTab } from "./components/DataTab.js";
 import { BrandingPanel } from "./components/BrandingPanel.js";
 import { brandVars, chrome, presentedName } from "./presentation.js";
@@ -907,11 +907,18 @@ function HubArt() {
 function OpenDialog(props: { initialFile?: File | null; onClose: () => void; onLoad: (s: AppState, notice?: string) => void }) {
   const [file, setFile] = useState<File | null>(props.initialFile ?? null);
   const [password, setPassword] = useState("");
+  const [plain, setPlain] = useState(false);
   const [opening, setOpening] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [recent, setRecent] = useState<RecentFiles | undefined>();
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => { void browserStore.get("aero").then(setRecent); }, []);
+  useEffect(() => {
+    let live = true;
+    setPlain(false);
+    void file?.text().then((t) => { if (live) setPlain(isPlainAero(t)); }, () => {});
+    return () => { live = false; };
+  }, [file]);
   async function choose() {
     setErr(null);
     const files = await pickWithHandles("aero", { "application/octet-stream": [".aero"] }, false);
@@ -963,10 +970,10 @@ function OpenDialog(props: { initialFile?: File | null; onClose: () => void; onL
             {canReload(recent) && <> <button className="link" onClick={() => void useLast()}>Use it again</button></>}
           </p>
         )}
-        <input type="password" autoFocus placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        {!plain && <input type="password" autoFocus placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} />}
         {err && <div className="issue error">{err}</div>}
         <div className="row">
-          <button className="primary" disabled={!file || !password || opening} onClick={() => void open()}>{opening ? "Opening…" : "Open"}</button>
+          <button className="primary" disabled={!file || !(plain || password) || opening} onClick={() => void open()}>{opening ? "Opening…" : "Open"}</button>
           <button onClick={props.onClose}>Cancel</button>
         </div>
       </div>
@@ -1164,16 +1171,17 @@ function describe(e: Edit): string {
 function SaveDialog(props: { state: AppState; onClose: () => void }) {
   const [p1, setP1] = useState("");
   const [p2, setP2] = useState("");
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   async function save() {
     setBusy(true);
     try {
-      const text = await saveAero(props.state, p1, ENGINE_VERSION);
+      const text = open ? savePlainAero(props.state, ENGINE_VERSION) : await saveAero(props.state, p1, ENGINE_VERSION);
       const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${props.state.name.replace(/[^\w -]+/g, "").trim() || "model"}.aero`;
+      a.download = `${props.state.name.replace(/[^\w -]+/g, "").trim() || "model"}${open ? " (no password)" : ""}.aero`;
       a.click();
       URL.revokeObjectURL(url);
       props.onClose();
@@ -1187,12 +1195,15 @@ function SaveDialog(props: { state: AppState; onClose: () => void }) {
     <div className="modal-back" onClick={props.onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <h2>Save as .aero</h2>
-        <p className="hint">A lost password cannot be recovered.</p>
-        <input type="password" placeholder="Password (8 or more characters)" value={p1} onChange={(e) => setP1(e.target.value)} />
-        <input type="password" placeholder="Repeat password" value={p2} onChange={(e) => setP2(e.target.value)} />
+        <p className="hint">{open ? "Anyone who has this file can read it." : "A lost password cannot be recovered."}</p>
+        {!open && <>
+          <input type="password" placeholder="Password (8 or more characters)" value={p1} onChange={(e) => setP1(e.target.value)} />
+          <input type="password" placeholder="Repeat password" value={p2} onChange={(e) => setP2(e.target.value)} />
+        </>}
+        <label><input type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} /> Save without a password</label>
         {err && <div className="issue error">{err}</div>}
         <div className="row">
-          <button className="primary" disabled={busy || p1.length < 8 || p1 !== p2} onClick={() => void save()}>{busy ? "Encrypting…" : "Save"}</button>
+          <button className="primary" disabled={busy || (!open && (p1.length < 8 || p1 !== p2))} onClick={() => void save()}>{busy ? "Saving…" : "Save"}</button>
           <button onClick={props.onClose}>Cancel</button>
         </div>
       </div>
