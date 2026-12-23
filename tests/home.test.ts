@@ -32,7 +32,7 @@ describe("Home", () => {
     }
     const html = render();
     expect((html.match(/class="home-box /g) ?? []).length).toBe(HOME_BOXES.length);
-    expect(html).not.toMatch(/<h[23]|<p/);
+    expect(html).not.toMatch(/<h[23]|<p[ >]/);
     expect(readFileSync("src/app/App.tsx", "utf8")).toContain('tab === "home" && loaded && <HomePage');
   });
 
