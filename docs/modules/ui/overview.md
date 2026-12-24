@@ -19,6 +19,11 @@ run of steps, one question and one chart each, picked from a drop-down chart pic
 the tab's datasets with the free chart builder instead. One version bar applies to every step. The steps are listed in
 `src/app/story.ts`. Each question has a one-line answer drawn from the results (`src/app/answers.ts`, UI-STORY-010); the plan behind them is the "Chart story plan" document.
 
+**Years** read FY28 on every page while the model holds FY2028. The app is built with its own JSX runtime
+(`src/app/display/`, set as `jsxImportSource`), which shortens years in text on its way to React; charts do it as their
+last step (`src/graphing/years.ts`). So write and match years in full in code. Mark an element `data-exact` to show its
+text untouched.
+
 **How it works**, at the right of the top bar, shows a drawing of an airport beside the pricing model laid out as
 spreadsheet rows (`src/app/modelSheet.ts`, `components/HowItWorks.tsx`, `components/AirportMap.tsx`): what the airport
 plans, allocation, the asset base, the building blocks, the revenue required and the price, with the chosen pricing's

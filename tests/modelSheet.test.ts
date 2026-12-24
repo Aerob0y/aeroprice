@@ -159,7 +159,7 @@ describe("the How it works page", () => {
     expect(html).toMatch(/class="n pre pre-1"/);
     expect(html).toMatch(/class="n pre pre-2"/);
     expect(html).toMatch(/class="n cur"/);
-    expect(html).toMatch(/FY20\d\d: [\d.]+% × [\d.]+ = [\d.]+/);
+    expect(html).toMatch(/FY\d\d: [\d.]+% × [\d.]+ = [\d.]+/);
     expect(html).toContain("Open WACC: ");
     expect(html).toContain("Back");
     expect(html).toContain("All charges (average per passenger)");
@@ -210,7 +210,7 @@ describe("the mini graph under the airport", () => {
     expect(bars).toContain("mini-bars");
     for (let n = 1; n <= 6; n++) expect(bars).toContain(`class="bar pre-${n}"`);
     for (const v of data.values.req!) expect(bars).toContain(`>${showValue("money", v)}</text>`);
-    for (const fy of data.years) expect(bars).toContain(`>${fy}</text>`);
+    for (const fy of data.years) expect(bars).toContain(`>${fy.replace("FY20", "FY")}</text>`);
     // The check has no yearly numbers, so it keeps the chain.
     const check = data.rows.find((r) => r.id === "check")!;
     expect(renderToStaticMarkup(createElement(MiniGraph, { view: "row", setView: () => {}, row: check, data, colour: () => 0, onBox: () => {} }))).toContain("mini-chain");
