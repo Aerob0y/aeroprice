@@ -13,7 +13,6 @@ import { withDerivedInputs } from "./derived.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isFreeChart, isSection, type ChartSpec } from "../contracts/chart.js";
 import { KeyChartsPage } from "./components/KeyCharts.js";
-import { TableCopyLayer } from "./components/TableCopy.js";
 import { AppState, applyEdit, emptyState, KeptOptionSchema, openAppState, toModelState, type Edit } from "../state/app.js";
 import { CPI_NODE, fromAddress, toAddress } from "../graphing/options.js";
 import { distinctValues } from "../graphing/views.js";
@@ -698,7 +697,6 @@ export function App() {
         {tab === "settings" && !readOnly && <SettingsTab state={state} apply={apply} />}
         {tab === "audit" && !readOnly && <AuditTab state={state} result={result} />}
       </ReasonsContext.Provider></DemandContext.Provider></ChartExportContext.Provider></main>
-      <TableCopyLayer />
       {loaded && show.statusBar && <footer className="statusbar" aria-live="polite">
         <span className="model-name" title={state.name}>{state.name}</span>
         {readOnly && <span className="status read-only" title={`Signed with key id ${readOnly.keyId}`}>Read-only reviewer file from {readOnly.from}</span>}
