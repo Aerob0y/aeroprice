@@ -4,8 +4,8 @@
  */
 import Decimal from "decimal.js";
 import type { ChartData, ChartView } from "../../contracts/chart.js";
-import { chartTable, fixed, shadeOf, signedPct, tableScale, type ChartTableRow } from "../../graphing/chartTable.js";
-import { isRate, splitUnit, unitWords } from "../../graphing/units.js";
+import { chartTable, fixed, inThousands, isPassengers, shadeOf, signedPct, tableScale, tableUnitWords, type ChartTableRow } from "../../graphing/chartTable.js";
+import { isRate, splitUnit } from "../../graphing/units.js";
 
 export function ChartTableView(props: { data: ChartData; compared?: ChartData | null; comparedName?: string | null; title: string; options: NonNullable<ChartView["table"]> }) {
   const table = chartTable(props.data, props.compared ?? null, props.comparedName ?? null);
@@ -15,6 +15,7 @@ export function ChartTableView(props: { data: ChartData; compared?: ChartData | 
   const plain = (v: string) =>
     scale ? fixed(new Decimal(v).times(scale.factor), scale.decimals)
     : rate ? `${fixed(new Decimal(v).times(unit.includes("%") ? 1 : 100), 1)}%`
+    : isPassengers(table.unit) ? inThousands(v)
     : Number(v).toLocaleString("en-NZ", { maximumFractionDigits: 2 });
   const cell = (r: ChartTableRow, v: string | null) => {
     if (r.kind === "growth" || r.kind === "changePct") return signedPct(v);
@@ -23,7 +24,7 @@ export function ChartTableView(props: { data: ChartData; compared?: ChartData | 
     return r.kind === "change" && !text.startsWith("-") && !/^[0.,%]*$/.test(text) ? `+${text}` : text;
   };
   const shade = (r: ChartTableRow, v: string | null) => (props.options.shade && r.kind === "series" && v !== null ? { background: `rgba(14, 107, 107, ${(0.04 + 0.36 * shadeOf(v, table)).toFixed(3)})` } : undefined);
-  const words = scale?.words ?? (rate ? "%" : unitWords(table.unit));
+  const words = scale?.words ?? (rate ? "%" : tableUnitWords(table.unit));
   return (
     <div className="table-wrap chart-table">
       <table className="numbers">

@@ -6,7 +6,7 @@
 import Decimal from "decimal.js";
 import type { ChartData } from "../contracts/chart.js";
 import { sum, totals } from "./totals.js";
-import { isRate, splitUnit } from "./units.js";
+import { isRate, splitUnit, unitWords } from "./units.js";
 
 export type ChartTableRowKind = "series" | "total" | "growth" | "change" | "changePct";
 
@@ -157,6 +157,15 @@ export function tableScale(unit: string | null | undefined, choice: TableScale):
     ? { factor: new Decimal(stored).div(1000), decimals: 0, words: `${sym}000` }
     : { factor: new Decimal(stored).div(1e6), decimals: 1, words: `${sym}m` };
 }
+
+/** True for a plain count of passengers, not passengers per something. */
+export const isPassengers = (unit: string | null | undefined): boolean => /^passengers$/i.test(splitUnit(unit).unit.trim());
+
+/** GRA-TABLE-005: a count in thousands to one decimal: "2345678" -> "2,345.7". */
+export const inThousands = (v: string): string => fixed(new Decimal(v).div(1000), 1);
+
+/** The unit a table's caption names: passengers in thousands (GRA-TABLE-005), rates as %, the rest as stored. */
+export const tableUnitWords = (unit: string | null | undefined): string => (isPassengers(unit) ? "thousand passengers" : isRate(unit) ? "%" : unitWords(unit));
 
 /** A fraction as a signed per cent to one decimal: "0.0512" -> "+5.1%"; null -> "". */
 export function signedPct(v: string | null): string {

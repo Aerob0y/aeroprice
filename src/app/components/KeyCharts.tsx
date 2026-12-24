@@ -456,7 +456,10 @@ function tableOf(root: HTMLElement, id: string): PackTable | undefined {
   if (!el) return undefined;
   const grid = readGrid(el);
   const header = grid.head[grid.head.length - 1];
-  return header && grid.body.length ? packTable(header, grid.body) : undefined;
+  if (!header || !grid.body.length) return undefined;
+  // The caption stays off the slide, so passengers in thousands say so in the first header cell (GRA-TABLE-005).
+  const head = /values in thousand passengers$/i.test(grid.caption ?? "") ? [`${header[0] ?? ""} (000 passengers)`.trim(), ...header.slice(1)] : header;
+  return packTable(head, grid.body);
 }
 
 /** The bytes of a data URL. */
