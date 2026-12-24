@@ -58,7 +58,11 @@ describe("the new look", () => {
     // The scenario shown and the one compared with are two chips in their own colours, and one icon on a narrow screen.
     const list = {} as Parameters<typeof ScenarioSwitch>[0]["list"];
     const chips = renderToStaticMarkup(createElement(ScenarioSwitch, { list, shown: "Plan A", compared: "Plan B", madeOf: [] }));
-    expect(chips).toMatch(/next-shown" style="--c:([^"]+)".*<b>Plan A<\/b>.*next-compared" style="--c:(?!\1)[^"]+".*<b>Plan B<\/b>.*next-switch-icon/);
+    expect(chips).toMatch(/next-shown" style="--c:([^"]+)".*<b>Plan A<\/b>.*next-compared" style="--c:(?!\1)[^"]+".*<b>Plan B<\/b>/);
+    expect(chips).not.toContain("next-switch-icon");
+    const icon = renderToStaticMarkup(createElement(ScenarioSwitch, { icon: true, list, shown: "Plan A", compared: "Plan B", madeOf: [] }));
+    expect(icon).toContain("next-switch-icon");
+    expect(icon).not.toContain("next-shown");
     expect(chips).toContain('aria-label="Showing Plan A, compared with Plan B"');
     const head = renderToStaticMarkup(createElement(PlaceHead, { tab: storyTab("disposals", 1), open: () => {} }));
     for (const name of ["Asset base", "Depreciation", "Tilted depreciation", "Revaluation", "Disposals", "Useful lives", "Remaining lives"]) expect(head).toContain(`>${name}<`);
@@ -85,6 +89,8 @@ describe("the new look", () => {
       expect(b.x >= a.x && b.y >= a.y && b.x + b.w <= a.x + a.w && b.y + b.h <= a.y + a.h, b.id).toBe(true);
       for (const o of [...NEXT_HOME_BOXES.filter((x) => x !== b), NEXT_HOME_GRAPH]) expect(o.x >= b.x + b.w || b.x >= o.x + o.w || o.y >= b.y + b.h || b.y >= o.y + o.h, b.id).toBe(true);
     }
+    expect(NEXT_HOME_BOXES.filter((b) => b.band === "compare").map((b) => `${b.label} ${b.kind} ${b.tone}`).sort()).toEqual(["Other airports", "Pack", "What changed", "What if"].map((n) => `${n} card plain`));
+    expect(html).not.toMatch(/tone-amber|tone-lilac|home-area|<h1>/);
     // One graph: prices until a box is pointed at.
     expect(html.match(/class="mini-chart"/g)).toHaveLength(1);
     expect(html).toContain('aria-label="Prices, $ per passenger"');

@@ -39,17 +39,20 @@ export const SHOWN = SERIES.navy, COMPARED = "#6D3FD0";
 
 const Stroke = ({ dash }: { dash?: boolean }) => <svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" strokeWidth="2.5" strokeDasharray={dash ? "5 4" : undefined} /></svg>;
 
-/** One switch for the whole app: the scenario shown (solid) and the one it is held against (dashed). */
-export function ScenarioSwitch(props: { list: VersionListModel; shown: string; compared: string | null; madeOf: readonly SwapLine[]; openScenarios?: (() => void) | undefined }) {
+/**
+ * One switch for the whole app: the scenario shown (solid) and the one it is held against (dashed). It has a bar of its
+ * own under the top bar; on a phone, where a second bar costs too much height, it is an icon on the top bar (`icon`).
+ */
+export function ScenarioSwitch(props: { icon?: boolean; list: VersionListModel; shown: string; compared: string | null; madeOf: readonly SwapLine[]; openScenarios?: (() => void) | undefined }) {
   const [open, setOpen] = useState(false);
   const words = `Showing ${props.shown || "no scenario"}, compared with ${props.compared ?? "nothing"}`;
   return (
-    <div className="next-switch" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
+    <div className={props.icon ? "next-switch next-switch-small" : "next-switch"} onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
       <button className="next-switch-button" aria-haspopup="dialog" aria-expanded={open} title={words} aria-label={words} onClick={() => setOpen(!open)}>
-        <span className="next-shown" style={{ "--c": SHOWN } as CSSProperties}><Stroke /><small>Showing</small><b>{props.shown || "No scenario"}</b></span>
-        <span className="next-compared" style={{ "--c": COMPARED } as CSSProperties}><Stroke dash /><small>Compared with</small><b>{props.compared ?? "nothing"}</b></span>
-        {/* On a smaller screen the two names give way to this icon: a solid line over a dashed one. */}
-        <svg className="next-switch-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18" stroke={SHOWN} /><path d="M3 16h18" stroke={props.compared ? COMPARED : INK.muted} strokeDasharray="4.5 4.25" /></svg>
+        {props.icon ? <svg className="next-switch-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18" stroke={SHOWN} /><path d="M3 16h18" stroke={props.compared ? COMPARED : INK.muted} strokeDasharray="4.5 4.25" /></svg> : <>
+          <span className="next-shown" style={{ "--c": SHOWN } as CSSProperties}><Stroke /><small>Showing</small><b>{props.shown || "No scenario"}</b></span>
+          <span className="next-compared" style={{ "--c": COMPARED } as CSSProperties}><Stroke dash /><small>Compared with</small><b>{props.compared ?? "nothing"}</b></span>
+        </>}
         <span className="caret" aria-hidden="true">▾</span>
       </button>
       {open && <div className="menu-back" onClick={() => setOpen(false)} />}

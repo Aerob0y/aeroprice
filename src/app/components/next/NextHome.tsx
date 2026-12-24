@@ -68,7 +68,8 @@ export function NextHome(props: { name: string; results: Readonly<Record<string,
   const parts = c?.revenue.filter((s) => s.values.some((v) => v)) ?? [];
   return (
     <div className="home-page next-home">
-      <div className="home-head"><h1>{props.name}</h1></div>
+      {/* The model's name is at the foot of the screen; here it is for screen readers only. */}
+      <h1 className="next-unseen">{props.name}</h1>
       <div className="home-flow">
         <section className="next-graph" style={at(NEXT_HOME_GRAPH)} aria-label="Graph" onMouseEnter={stay} onMouseLeave={leave}>
           {!c ? <p className="hint">No scenario has prices yet.</p> : <>
@@ -82,13 +83,12 @@ export function NextHome(props: { name: string; results: Readonly<Record<string,
         </section>
         {NEXT_HOME_BANDS.map((band) => (
           <section key={band.id} className={`home-band home-${band.id}`} aria-label={band.label}>
-            {band.area && <div className="home-area" style={at(band.area)} />}
             {boxes.filter((b) => b.band === band.id).map(draw)}
           </section>
         ))}
         <svg className="home-arrows" viewBox={`0 0 ${HOME_GRID.w} ${HOME_GRID.h}`} aria-hidden="true">
-          <defs>{["", "-amber"].map((t) => <marker key={t} id={`home-arrow${t}`} className={`line${t}`} orient="auto" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="14" refX="7" refY="7"><path d="M1 2L7 7L1 12" /></marker>)}</defs>
-          {NEXT_HOME_ARROWS.map((a) => <path key={a.path} className={a.tone ? `line line-${a.tone}` : "line"} d={a.path} markerEnd={`url(#home-arrow${a.tone ? `-${a.tone}` : ""})`} />)}
+          <defs><marker id="home-arrow" className="line" orient="auto" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="14" refX="7" refY="7"><path d="M1 2L7 7L1 12" /></marker></defs>
+          {NEXT_HOME_ARROWS.map((a) => <path key={a.path} className="line" d={a.path} markerEnd="url(#home-arrow)" />)}
         </svg>
       </div>
     </div>
