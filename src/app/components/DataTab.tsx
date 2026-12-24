@@ -203,7 +203,7 @@ export function MarkingEditor(props: { raw: string[][]; marking: DatasetMarking;
                   </select>
                 </td>
                 <td><input value={c?.unit ?? ""} placeholder="e.g. NZD000" onChange={(e) => update(h, e.target.value ? { unit: e.target.value } : { unit: undefined as never })} /></td>
-                <td className="hint">{samples.join(" · ")}</td>
+                <td className="hint" data-exact="">{samples.join(" · ")}</td>
               </tr>
             );
           })}

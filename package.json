@@ -4,6 +4,9 @@
   "private": true,
   "description": "Browser-side airport aeronautical pricing engine and app",
   "type": "module",
+  "imports": {
+    "#display/*": "./src/app/display/*.ts"
+  },
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",

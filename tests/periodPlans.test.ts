@@ -80,7 +80,7 @@ describe("Edit pricing periods (covers UI-OPT-002)", () => {
     expect(html).toContain("+ New plan");
     expect(html).toContain("Used by <span class=\"badge\">Major redevelopment</span>");
     expect(html).toContain("PSE4 3 years, PSE5 5 years");
-    expect(html).toContain("Start a new pricing period in FY2026");
+    expect(html).toContain("Start a new pricing period in FY26");
     // Start is offered only while there are no plans.
     expect(html).not.toContain("Start plans from the pricings");
     expect(renderToStaticMarkup(createElement(PeriodPlansPage, { ...props, plans: [] }))).toContain("Start plans from the pricings");

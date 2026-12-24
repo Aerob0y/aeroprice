@@ -19,6 +19,7 @@ import { DownloadImage, saveFile, today } from "./DownloadImage.js";
 import { copyImage } from "./TableCopy.js";
 import { categoryHeader, chartExcelFileName, chartSheet, chartWorkbookPlan, writeChartWorkbook } from "../../graphing/chartExcel.js";
 import { toCsv } from "../../graphing/aggregate.js";
+import { shortYears, shortYearsIn } from "../../graphing/years.js";
 import { chartSize } from "../../graphing/chartSize.js";
 
 /** The toolbar's download arrow (a custom ECharts toolbox icon). */
@@ -507,7 +508,7 @@ export function Chart(props: {
       const s = p.seriesIndex === undefined ? undefined : shown.current?.series[p.seriesIndex];
       if (s) pick.current?.(groupOf(s));
       const cats = shown.current?.categories ?? [];
-      const category = typeof p.name === "string" && cats.includes(p.name) ? p.name : p.dataIndex !== undefined ? cats[p.dataIndex] : undefined;
+      const category = cats.find((x) => shortYears(x) === p.name) ?? (p.dataIndex !== undefined ? cats[p.dataIndex] : undefined);
       if (s) drill.current?.({ category, series: groupOf(s), version: s.version });
     });
     // A new width can need more or fewer legend rows (GRA-LEGEND-001).
@@ -541,7 +542,8 @@ export function Chart(props: {
     const desk = props.decorate ? retotal(props.decorate(base as unknown as echarts.EChartsOption, data, size.height) as unknown as typeof base, data, props.type, props.unit) : base;
     // Every chart is drawn in the airport's colours when the input files set them (GRA-STYLE-003).
     const styled = inStyle(desk, style);
-    const option = phone ? phoneOption(styled, data.categories.length) : styled;
+    // Years read FY28 on the page and in every picture and slide made from it (GRA-YEAR-002).
+    const option = shortYearsIn(phone ? phoneOption(styled, data.categories.length) : styled);
     const h = phone ? headline(data, props.type) : null;
     const scale = chartScale(data, props.type, splitUnit(props.unit ?? data.unit).unit);
     setHead(h ? { h, text: (v) => headlineText(scaled(v, { ...scale, fixed: true }), scale.label) } : null);
@@ -563,7 +565,7 @@ export function Chart(props: {
         const last = data.categories.length - 1;
         const from = data.categories[Math.max(0, Math.min(last, z?.startValue ?? Math.round((start / 100) * last)))]!;
         const to = data.categories[Math.max(0, Math.min(last, z?.endValue ?? Math.round((end / 100) * last)))]!;
-        return { start, end, from, to };
+        return { start, end, from: shortYears(from), to: shortYears(to) };
       },
     };
   }, [props.data, props.type, props.title, props.unit, (props.context ?? []).join("\u0000"), props.fold, props.decorate, phone, style, locked, props.decorate ? size.height : 0]);
