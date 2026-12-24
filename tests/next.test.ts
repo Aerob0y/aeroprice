@@ -7,10 +7,10 @@ import { Engine } from "../src/engine/engine.js";
 import { runMix } from "../src/engine/mix.js";
 import { mixState } from "../src/calc/versions.js";
 import type { RunMix } from "../src/contracts/run.js";
-import { LookButton, PlaceHead, PlacesNav } from "../src/app/components/next/Shell.js";
-import { NextHome } from "../src/app/components/next/NextHome.js";
-import { HOME_BOXES, homeTab } from "../src/app/home.js";
-import { byYear, effectMix, GEAR_PAGES, HOME_PILLS, hasOwnTilt, homeCharts, itemTab, LOOK_KEY, placeOf, PLACES, priceEffect, readLook, tabForLook, tiltMixes, washupEffect, writeLook } from "../src/app/next.js";
+import { LookButton, PlaceHead, PlacesNav, ScenarioSwitch } from "../src/app/components/next/Shell.js";
+import { HomeGraph, NextHome } from "../src/app/components/next/NextHome.js";
+import { HOME_BOXES, HOME_GRID, homeTab } from "../src/app/home.js";
+import { byYear, effectMix, GEAR_PAGES, hasOwnTilt, homeCharts, itemTab, LOOK_KEY, NEXT_HOME_BANDS, NEXT_HOME_BOXES, NEXT_HOME_GRAPH, placeOf, PLACES, priceEffect, readLook, tabForLook, tiltMixes, washupEffect, writeLook } from "../src/app/next.js";
 import { pricingsOf } from "../src/app/pricings.js";
 import { bundledAppState } from "../src/app/southlake.js";
 import { SCREENS, storyTab } from "../src/app/story.js";
@@ -55,11 +55,16 @@ describe("the new look", () => {
     const nav = renderToStaticMarkup(createElement(PlacesNav, { tab: storyTab("wacc", 1), open: () => {} }));
     expect(nav).toMatch(/aria-current="page"[^>]*>Revenue</);
     expect(nav).not.toContain("aria-haspopup");
+    // The scenario shown and the one compared with are two chips in their own colours, and one icon on a narrow screen.
+    const list = {} as Parameters<typeof ScenarioSwitch>[0]["list"];
+    const chips = renderToStaticMarkup(createElement(ScenarioSwitch, { list, shown: "Plan A", compared: "Plan B", madeOf: [] }));
+    expect(chips).toMatch(/next-shown" style="--c:([^"]+)".*<b>Plan A<\/b>.*next-compared" style="--c:(?!\1)[^"]+".*<b>Plan B<\/b>.*next-switch-icon/);
+    expect(chips).toContain('aria-label="Showing Plan A, compared with Plan B"');
     const head = renderToStaticMarkup(createElement(PlaceHead, { tab: storyTab("disposals", 1), open: () => {} }));
     for (const name of ["Asset base", "Depreciation", "Tilted depreciation", "Revaluation", "Disposals", "Useful lives", "Remaining lives"]) expect(head).toContain(`>${name}<`);
   });
 
-  it("draws the model as a flow of live charts (covers UI-NEXT-003)", () => {
+  it("keeps the current Home's boxes with one graph beside them, prices at first (covers UI-NEXT-003)", () => {
     const c = homeCharts(results, pick)!;
     const i = c.years.indexOf("FY2030");
     expect(c.passengers.map((s) => s.name)).toEqual(["Minimal capex", "Last plan"]);
@@ -69,14 +74,25 @@ describe("the new look", () => {
     expect(c.prices.length).toBeGreaterThan(1);
     expect(c.comparedPrices.map((s) => s.name)).toEqual(c.prices.map((s) => s.name));
     const html = renderToStaticMarkup(createElement(NextHome, { name: "Ridgeway", results, pick, go: () => {}, shown: (t: string) => t !== "airports" }));
-    for (const n of ["Passengers", "Costs", "Assets", "Capital plan", "Revenue needed", "Prices", "Scenarios", "What changed", "What if", "Pack"]) expect(html).toContain(`>${n}<`);
-    // Every small pill of the current Home is under its chart, with the same name and page.
-    const pills = Object.values(HOME_PILLS).flat();
-    for (const b of HOME_BOXES.filter((x) => x.kind === "pill")) {
-      expect(pills).toContainEqual({ name: b.label, tab: homeTab(b.opens), icon: b.icon });
-      expect(html).toContain(`<span>${b.label}</span>`);
+    // Every box of the current Home, with the same name, icon and page.
+    for (const b of HOME_BOXES) expect(NEXT_HOME_BOXES).toContainEqual(expect.objectContaining({ id: b.id, label: b.label, icon: b.icon, tab: homeTab(b.opens) }));
+    for (const b of NEXT_HOME_BOXES) {
+      if (b.id !== "airports") expect(html).toContain(`<span>${b.label}</span>`);
+      expect(placeOf(b.tab) ?? b.tab, b.id).not.toBeNull();
+      // Only the boxes that compare and share leave the graph as it is; none overlap each other or the graph.
+      expect(b.chart === null, b.id).toBe(b.band === "compare");
+      const a = NEXT_HOME_BANDS.find((x) => x.id === b.band)!.area ?? { x: 0, y: 0, ...HOME_GRID };
+      expect(b.x >= a.x && b.y >= a.y && b.x + b.w <= a.x + a.w && b.y + b.h <= a.y + a.h, b.id).toBe(true);
+      for (const o of [...NEXT_HOME_BOXES.filter((x) => x !== b), NEXT_HOME_GRAPH]) expect(o.x >= b.x + b.w || b.x >= o.x + o.w || o.y >= b.y + b.h || b.y >= o.y + o.h, b.id).toBe(true);
     }
-    for (const x of pills) expect(placeOf(x.tab)).not.toBeNull();
+    // One graph: prices until a box is pointed at.
+    expect(html.match(/class="mini-chart"/g)).toHaveLength(1);
+    expect(html).toContain('aria-label="Prices, $ per passenger"');
+    for (const id of new Set(NEXT_HOME_BOXES.flatMap((b) => b.chart ?? []))) {
+      const chart = renderToStaticMarkup(createElement(HomeGraph, { id, charts: c, version: pick.version, w: 460, h: 360 }));
+      expect(chart, id).toMatch(/<rect[^>]*><title>|<path/);
+      expect(chart, id).not.toMatch(/NaN|No figures/);
+    }
     expect(html).not.toContain("Other airports");
     expect(html).toContain("stroke-dasharray");
     expect(html).not.toContain("NaN");

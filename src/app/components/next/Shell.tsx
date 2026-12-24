@@ -2,8 +2,9 @@
  * The new look's shell (UI-NEXT-001, 002): the top bar in the order the money flows, one scenario switch for every page,
  * the settings menu, each place's detail pages as buttons, and the small button that changes look.
  */
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { itemTab, placeOf, PLACES, type Look, type Place } from "../../next.js";
+import { INK, SERIES } from "../../theme.js";
 import type { SwapLine } from "../../versionSwap.js";
 import { VersionListView } from "../ChartPage.js";
 import type { VersionListModel } from "../Views.js";
@@ -33,16 +34,22 @@ export function PlacesNav(props: { tab: string; open: (tab: string, place: Place
   );
 }
 
+/** The colours of the scenario shown and the one compared with, on the top bar and in Home's graph. */
+export const SHOWN = SERIES.navy, COMPARED = "#6D3FD0";
+
 const Stroke = ({ dash }: { dash?: boolean }) => <svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" strokeWidth="2.5" strokeDasharray={dash ? "5 4" : undefined} /></svg>;
 
 /** One switch for the whole app: the scenario shown (solid) and the one it is held against (dashed). */
 export function ScenarioSwitch(props: { list: VersionListModel; shown: string; compared: string | null; madeOf: readonly SwapLine[]; openScenarios?: (() => void) | undefined }) {
   const [open, setOpen] = useState(false);
+  const words = `Showing ${props.shown || "no scenario"}, compared with ${props.compared ?? "nothing"}`;
   return (
     <div className="next-switch" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
-      <button className="next-switch-button" aria-haspopup="dialog" aria-expanded={open} aria-label="Scenario shown and compared" onClick={() => setOpen(!open)}>
-        <span className="next-shown"><Stroke /><b>{props.shown || "No scenario"}</b></span>
-        {props.compared && <span className="next-compared"><Stroke dash /><span>{props.compared}</span></span>}
+      <button className="next-switch-button" aria-haspopup="dialog" aria-expanded={open} title={words} aria-label={words} onClick={() => setOpen(!open)}>
+        <span className="next-shown" style={{ "--c": SHOWN } as CSSProperties}><Stroke /><small>Showing</small><b>{props.shown || "No scenario"}</b></span>
+        <span className="next-compared" style={{ "--c": COMPARED } as CSSProperties}><Stroke dash /><small>Compared with</small><b>{props.compared ?? "nothing"}</b></span>
+        {/* On a smaller screen the two names give way to this icon: a solid line over a dashed one. */}
+        <svg className="next-switch-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18" stroke={SHOWN} /><path d="M3 16h18" stroke={props.compared ? COMPARED : INK.muted} strokeDasharray="4.5 4.25" /></svg>
         <span className="caret" aria-hidden="true">▾</span>
       </button>
       {open && <div className="menu-back" onClick={() => setOpen(false)} />}
