@@ -437,7 +437,7 @@ export function App() {
           : <button className="brand" title="Start page" onClick={() => setTab("start")}>aeroprice</button>}
         {show.dataMenu && !(isNew && loaded) && showsDataMenu(tab === "start" || tab === "about" || !loaded) && <DataMenu loaded={loaded} readOnly={!!readOnly} active={tab === "audit"} onAction={fileAction} />}
         {loaded && isNew && <PlacesNav tab={tab} open={(t, place) => { const id = parseStoryTab(t)?.topic; if (id && place.id !== "compare") openTopic(id); else open(t as Tab); }} />}
-        {loaded && isNew && <ScenarioSwitch list={versionList} shown={pick.version} compared={pick.baseline} madeOf={madeOfShown} openScenarios={show.dataMenu ? () => open("versions") : undefined} />}
+        {loaded && isNew && <ScenarioSwitch icon list={versionList} shown={pick.version} compared={pick.baseline} madeOf={madeOfShown} openScenarios={show.dataMenu ? () => open("versions") : undefined} />}
         {loaded && isNew && show.dataMenu && <Menu className="next-gear" title="Model and settings" label={<GearIcon />} active={tab === "audit" || GEAR_PAGES.some((g) => itemTab(g) === tab)} choices={[
           ...GEAR_PAGES.filter((g) => pageAllowed(itemTab(g) as Parameters<typeof pageAllowed>[0], !!readOnly)).map((g) => ({ key: g.name, label: g.name, group: "pages", on: tab === itemTab(g), pick: () => open(itemTab(g) as Tab) })),
           ...dataMenuItems(true, !!readOnly).map((d) => ({ key: d.label, label: d.label, group: d.group, disabled: d.disabled ?? false, pick: () => fileAction(d.action) })),
@@ -475,6 +475,7 @@ export function App() {
         {/* Engine warnings sit in a "!" flag at the far right, each closable (UI-WARN-001), not in banners. */}
         {loaded && show.warnings && result && <WarningsFlag list={warningList(result.report.warnings, nodeTitle)} closed={closedWarnings} setClosed={setClosedWarnings} />}
       </header>
+      {loaded && isNew && <div className="next-bar"><ScenarioSwitch list={versionList} shown={pick.version} compared={pick.baseline} madeOf={madeOfShown} openScenarios={show.dataMenu ? () => open("versions") : undefined} /></div>}
       {error && <div className="issue error banner" onClick={() => setError(null)}><span>{error}</span><button className="banner-close" title="Close" aria-label="Close">×</button></div>}
       {notice && <div className="issue warning banner" onClick={() => setNotice(null)}><span>{notice}</span><button className="banner-close" title="Close" aria-label="Close">×</button></div>}
       {loaded && result?.error && <div className="issue error banner">Engine: {result.error}</div>}
