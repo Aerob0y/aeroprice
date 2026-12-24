@@ -27,7 +27,7 @@ Choices made where an issue left room for more than one reading. Each is listed 
   subtitle then lists the units. "rate" and "share" are both shown as %, so parameters can share one axis.
 - **Scale** is picked from the largest value the axis must reach (the tallest stack when stacked), which stands in for
   the largest tick. NZD is shown as "$" ($m, $k, $); other currencies keep their code.
-- **Numbers table and CSV** keep the exact stored values, so they name the stored unit in words ("NZD thousands"; a
+- **Numbers table and CSV** keep the stored values (but tables show passengers in thousands, GRA-TABLE-005), so they name the stored unit in words ("NZD thousands"; a
   rate as a fraction): a caption over the table, and the first CSV header cell ("FY (values in NZD thousands)").
 
 ## Totals (#8)

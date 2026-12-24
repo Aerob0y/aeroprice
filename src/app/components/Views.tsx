@@ -3,6 +3,7 @@
  * controls, drawn as story steps (`../story.ts`). One version bar applies to every view. Each view keeps Export CSV and
  * Show numbers, so its sums can be checked.
  */
+import { inThousands, isPassengers, tableUnitWords } from "../../graphing/chartTable.js";
 import { About } from "./About.js";
 import type { ModelState } from "../../contracts/state.js";
 import { useDemand } from "../demand.js";
@@ -209,9 +210,11 @@ export function ViewCard(props: {
 }
 
 function Numbers({ data }: { data: ChartData }) {
+  const passengers = isPassengers(data.unit);
   return (
     <div className="table-wrap">
       <table className="numbers">
+        {passengers && <caption>Values in {tableUnitWords(data.unit)}</caption>}
         <thead>
           <tr>
             <th>{data.seriesColumn ?? ""}</th>
@@ -224,7 +227,7 @@ function Numbers({ data }: { data: ChartData }) {
             <tr key={s.name}>
               <td>{s.group ?? s.name}</td>
               {data.versions && <td>{s.version}</td>}
-              {s.values.map((v, i) => <td key={i} className="num">{fmt(v)}</td>)}
+              {s.values.map((v, i) => <td key={i} className="num">{passengers && v !== null ? inThousands(v) : fmt(v)}</td>)}
             </tr>
           ))}
         </tbody>

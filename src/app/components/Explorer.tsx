@@ -9,7 +9,8 @@ import { periodFirstYears } from "../../graphing/categoryPrices.js";
 import type { Table } from "../../contracts/table.js";
 import { aggregate, BLANK, columnValues, drillState, naturalSort, toCsv } from "../../graphing/aggregate.js";
 import { totals } from "../../graphing/totals.js";
-import { isRate, measureIsRate, rowUnit, unitWords } from "../../graphing/units.js";
+import { isRate, measureIsRate, rowUnit } from "../../graphing/units.js";
+import { inThousands, isPassengers, tableUnitWords } from "../../graphing/chartTable.js";
 import Decimal from "decimal.js";
 import { chartContext, exportFileName, subtitleWords } from "../../graphing/context.js";
 import { downloadChartData, type ChartImageSource } from "./Chart.js";
@@ -32,6 +33,9 @@ export function pct(v: string | null): string {
 
 /** A cell in its unit: rates and shares as %, the rest as numbers. */
 export const fmtIn = (unit: string | null | undefined) => (isRate(unit) && !String(unit).includes("%") ? pct : fmt);
+
+/** A table's cell in its unit: as `fmtIn`, with passengers in thousands (GRA-TABLE-005). */
+export const tableCellIn = (unit: string | null | undefined) => (isPassengers(unit) ? (v: string | null) => (v === null ? "–" : inThousands(v)) : fmtIn(unit));
 
 export function defaultSpec(table: Table, node: string, title: string): ChartSpec {
   if (node === "price_build_up") return priceBuildUpSpec(table, title);
@@ -192,7 +196,7 @@ export function Explorer(props: {
   const context = subtitleWords(spec, chartContext(spec, data, (col) => columnValues(table, col, options)));
   // Rates and shares read as % and are never totalled (GRA-017).
   const rate = isRate(data?.unit);
-  const cell = fmtIn(data?.unit);
+  const cell = tableCellIn(data?.unit);
   const fileName = (ext: string) => exportFileName(spec.title, context, today(), ext);
   // Chart options (C25): the second chart of Compare, and each chart's own options applied to its sums.
   const twin = useMemo(() => besideSpec(spec), [spec]);
@@ -449,7 +453,7 @@ export function Explorer(props: {
       {showTable && shownData && (
         <div className="table-wrap">
           <table className="numbers">
-            {shownData.unit && <caption>Values in {isRate(shownData.unit) ? "%" : unitWords(shownData.unit)}</caption>}
+            {shownData.unit && <caption>Values in {tableUnitWords(shownData.unit)}</caption>}
             <thead>
               <tr>
                 <th>{shownData.seriesColumn ?? ""}</th>
@@ -467,7 +471,7 @@ export function Explorer(props: {
                   {shownData.versions && <td>{s.version}</td>}
                   {shownData.allYears && <td className="num">{cell(shownData.allYears[r] ?? null)}</td>}
                   {s.values.map((v, i) => <td key={i} className="num">{cell(v)}</td>)}
-                  {totalAlong && <td className="num total">{fmt(tableTotals?.bySeries[r] ?? null)}</td>}
+                  {totalAlong && <td className="num total">{cell(tableTotals?.bySeries[r] ?? null)}</td>}
                 </tr>
               ))}
             </tbody>
@@ -478,8 +482,8 @@ export function Explorer(props: {
                   <td>Total</td>
                   {shownData.versions && <td>{t.version}</td>}
                   {shownData.allYears && <td />}
-                  {t.values.map((v, i) => <td key={i} className="num">{fmt(v)}</td>)}
-                  {totalAlong && <td className="num">{fmt(t.total)}</td>}
+                  {t.values.map((v, i) => <td key={i} className="num">{cell(v)}</td>)}
+                  {totalAlong && <td className="num">{cell(t.total)}</td>}
                 </tr>
               ))}
             </tfoot>

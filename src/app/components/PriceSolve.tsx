@@ -1,4 +1,5 @@
 /** "How the price is solved" (GRA-SOLVE-001, 002, UI-SOLVE-001): the sum behind one charge's prices, or all charges. */
+import { inThousands, isPassengers } from "../../graphing/chartTable.js";
 import { About } from "./About.js";
 import { useMemo, useState } from "react";
 import type { Table } from "../../contracts/table.js";
@@ -16,6 +17,10 @@ export function PriceSolveTable({ table, version }: { table: Table | undefined; 
   const solve = useMemo(() => priceSolve(table, version, charge), [table, version, charge]);
   if (!solve) return <p className="hint">{version} has no prices.</p>;
   const all = charge === ALL_CHARGES;
+  // Passengers read in thousands, as in every table (GRA-TABLE-005).
+  const passengers = isPassengers(solve.basis);
+  const volume = (v: string | null) => (passengers && v !== null ? inThousands(v) : thousands(v));
+  const per = passengers ? " (000)" : "";
   return (
     <section className="panel view">
       <div className="controls"><Pick label="Charge" value={charge} options={[...charges, ALL_CHARGES]} onChange={setPicked} /></div>
@@ -29,7 +34,7 @@ export function PriceSolveTable({ table, version }: { table: Table | undefined; 
             <thead>
               <tr>
                 <th>Year</th><th>Revenue needed $000</th><th>Discount factor</th><th>Discounted $000</th>
-                {!all && <><th>Volume</th><th>Price index</th><th>Discounted volume</th><th>Price</th></>}
+                {!all && <><th>Volume{per}</th><th>Price index</th><th>Discounted volume{per}</th><th>Price</th></>}
                 <th>Revenue collected $000</th><th>Discounted $000</th>
               </tr>
             </thead>
@@ -38,14 +43,14 @@ export function PriceSolveTable({ table, version }: { table: Table | undefined; 
                 <tr key={y.fy}>
                   <th scope="row">{y.fy}{y.locked ? " (charged)" : ""}</th>
                   <td className="num">{thousands(y.needed)}</td><td className="num">{factor(y.discount)}</td><td className="num">{thousands(y.neededPV)}</td>
-                  {!all && <><td className="num">{thousands(y.volume)}</td><td className="num">{factor(y.index)}</td><td className="num">{thousands(y.unitsPV)}</td><td className="num">{dollars(y.price)}</td></>}
+                  {!all && <><td className="num">{volume(y.volume)}</td><td className="num">{factor(y.index)}</td><td className="num">{volume(y.unitsPV)}</td><td className="num">{dollars(y.price)}</td></>}
                   <td className="num">{thousands(y.revenue)}</td><td className="num">{thousands(y.revenuePV)}</td>
                 </tr>
               ))}
               <tr className="total">
                 <th scope="row">{p.period} total</th>
                 <td /><td /><td className="num"><b>{thousands(p.neededPV)}</b></td>
-                {!all && <><td /><td /><td className="num"><b>{thousands(p.unitsPV)}</b></td><td className="num"><b>{dollars(p.firstPrice)}</b></td></>}
+                {!all && <><td /><td /><td className="num"><b>{volume(p.unitsPV)}</b></td><td className="num"><b>{dollars(p.firstPrice)}</b></td></>}
                 <td /><td className="num"><b>{thousands(p.revenuePV)}</b></td>
               </tr>
             </tbody>
