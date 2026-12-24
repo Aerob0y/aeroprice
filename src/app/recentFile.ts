@@ -117,7 +117,7 @@ export function handlePicker(): OpenPicker | undefined {
 
 /**
  * Opens the handle-giving picker and remembers what was chosen. Returns undefined
- * where the browser has no such picker (use a plain file input instead), and an
+ * where the browser has no such picker or refuses it, as inside a frame (use a plain file input instead), and an
  * empty list if the user cancels.
  */
 export async function pickWithHandles(
@@ -131,8 +131,9 @@ export async function pickWithHandles(
   let handles: FileHandleLike[];
   try {
     handles = await pick({ multiple, types: [{ description: "Files", accept }] });
-  } catch {
-    return []; // cancelled
+  } catch (e) {
+    // Only a cancel means nothing was chosen. A page shown inside another site's frame has the picker but may not use it.
+    return (e as { name?: string } | null)?.name === "AbortError" ? [] : undefined;
   }
   await store.set(kind, recentRecord(handles.map((h) => h.name), handles));
   return Promise.all(handles.map((h) => h.getFile()));

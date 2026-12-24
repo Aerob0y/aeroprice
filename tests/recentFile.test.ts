@@ -61,6 +61,9 @@ describe("last uploaded file (covers UI-RECENT-001)", () => {
       g.showOpenFilePicker = async () => { throw new DOMException("cancelled", "AbortError"); };
       expect(await pickWithHandles("aero", {}, false, store)).toEqual([]);
       expect(store.data.get("aero")?.names).toEqual(["model.aero"]);
+      // Refused inside another site's frame: fall back to the plain file input, not a silent nothing.
+      g.showOpenFilePicker = async () => { throw new DOMException("cross origin sub frames", "SecurityError"); };
+      expect(await pickWithHandles("aero", {}, false, store)).toBeUndefined();
     } finally {
       delete g.showOpenFilePicker;
     }
