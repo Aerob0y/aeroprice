@@ -91,6 +91,9 @@ describe("the new look", () => {
     }
     expect(NEXT_HOME_BOXES.filter((b) => b.band === "compare").map((b) => `${b.label} ${b.kind} ${b.tone}`).sort()).toEqual(["Other airports", "Pack", "What changed", "What if"].map((n) => `${n} card plain`));
     expect(html).not.toMatch(/tone-amber|tone-lilac|home-area|<h1>/);
+    const spot = (id: string) => { const b = NEXT_HOME_BOXES.find((x) => x.id === id)!; return [b.x, b.y]; };
+    const [left, top] = spot("existing"), [right, low] = spot("assets");
+    expect([spot("opex"), spot("capex")]).toEqual([[right, top], [left, low]]);
     // One graph: prices until a box is pointed at.
     expect(html.match(/class="mini-chart"/g)).toHaveLength(1);
     expect(html).toContain('aria-label="Prices, $ per passenger"');
