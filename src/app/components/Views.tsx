@@ -741,7 +741,7 @@ export const rankedEffectDecorate: Decorate = (option, data) => {
     legend: { show: false },
     tooltip: { trigger: "item", formatter: (p: { name?: string; value?: number }) => `${escapeHtml(p.name ?? "")}: ${signedDollars(Number(p.value ?? 0))} per passenger` },
     xAxis: { type: "value", axisLabel: { formatter: (v: number) => signedDollars(v) }, splitLine: { lineStyle: { color: BACKGROUND_GREYS[1] } } },
-    yAxis: { type: "category", data: names, axisLabel: { interval: 0, width: 220, overflow: "truncate" } },
+    yAxis: { type: "category", data: names, axisLabel: { interval: 0, width: 220, overflow: "break" } },
     grid: { ...((option as { grid?: object }).grid ?? {}), containLabel: true },
     dataZoom: [],
   } as Option;
@@ -1134,14 +1134,14 @@ function CapexByProject({ results, pick }: { results: Results; pick: VersionPick
   );
 }
 
-/** Horizontal bars: categories down the side, largest at the top, long names cut with an ellipsis. */
+/** Horizontal bars: categories down the side, largest at the top, long names on two lines. */
 const horizontal: Decorate = (option) => {
   const cat = option.xAxis as Record<string, unknown>;
   const val = option.yAxis as Record<string, unknown>;
   return {
     ...option,
     xAxis: { ...val },
-    yAxis: { ...cat, inverse: true, axisLabel: { width: 220, overflow: "truncate" } },
+    yAxis: { ...cat, inverse: true, axisLabel: { width: 220, overflow: "break" } },
     dataZoom: [],
     grid: { ...(option.grid as object), bottom: 48 },
   } as Option;
@@ -1192,7 +1192,7 @@ export const movedDecorate: Decorate = (option) => {
   return {
     ...option,
     series,
-    xAxis: { ...x, axisLine: { ...(x.axisLine as object), onZero: false }, axisLabel: { interval: 0, rotate: 30, width: 200, overflow: "truncate" } },
+    xAxis: { ...x, axisLine: { ...(x.axisLine as object), onZero: false }, axisLabel: { interval: 0, rotate: 30, width: 200, overflow: "break" } },
     yAxis: { ...(option.yAxis as object), splitLine: { show: true, lineStyle: { color: INK.softRule } } },
     dataZoom: [],
   } as Option;

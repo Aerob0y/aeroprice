@@ -18,16 +18,24 @@ import { ASSET_ROLL } from "./assetRoll.js";
 
 export const ASSET_LIVES = "asset_lives";
 const ZERO = new Decimal(0);
+const ONE = new Decimal(1);
 const KEYS = ["Version", "FY", "Class group", "Asset class", "Pool", "Source"] as const;
 const SUMS = ["Opening", "Additions", "Revaluation", "Revalued value", "Depreciation", "Closing", "Lives ending", "Gross value ending", "Life value", "Remaining life x value", "Useful life x value", "Disposals", "Disposal proceeds", "Gain on disposal"] as const;
-const dec = (v: unknown) => (v === null || v === undefined || v === "" ? ZERO : new Decimal(String(v)));
 
 export const assetLivesNode: CalcNode = {
   id: ASSET_LIVES,
   version: 2,
+  late: true,
   reads: { datasets: [], settings: [], nodes: [ASSET_ROLL] },
   run({ nodes }) {
     const groups = new Map<string, { key: Table["rows"][number]; sums: Decimal[] }>();
+    // Versions share most of their lines' values, so each value text is read as a Decimal once.
+    const read = new Map<unknown, Decimal>();
+    const dec = (v: unknown) => {
+      let d = read.get(v);
+      if (d === undefined) read.set(v, (d = v === null || v === undefined || v === "" ? ZERO : new Decimal(String(v))));
+      return d;
+    };
     for (const r of nodes[ASSET_ROLL]!.rows) {
       const k = JSON.stringify(KEYS.map((c) => r[c] ?? null));
       let g = groups.get(k);
@@ -41,11 +49,12 @@ export const assetLivesNode: CalcNode = {
       const live = remaining !== null && remaining.gt(ZERO);
       const add = [
         dec(r.Opening), dec(r.Additions), dec(r.Revaluation), dec(r["Revalued value"]), dec(r.Depreciation), dec(r.Closing),
-        ends ? new Decimal(1) : ZERO, ends ? inService : ZERO,
+        ends ? ONE : ZERO, ends ? inService : ZERO,
         live ? inService : ZERO, live ? remaining.times(inService) : ZERO, live && r["Useful life"] !== null ? dec(r["Useful life"]).times(inService) : ZERO,
         dec(r.Disposals), dec(r["Disposal proceeds"]), dec(r["Gain on disposal"]),
       ];
-      g.sums = g.sums.map((s, i) => s.plus(add[i]!));
+      // Adding zero leaves a sum as it is, so it is skipped.
+      for (let i = 0; i < add.length; i++) if (!add[i]!.isZero()) g.sums[i] = g.sums[i]!.plus(add[i]!);
     }
     const ratio = (n: Decimal, d: Decimal) => (d.isZero() ? null : n.dividedBy(d).toString());
     const rows: Table["rows"] = [...groups.values()].map(({ key, sums }) => {

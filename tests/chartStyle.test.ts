@@ -124,11 +124,15 @@ describe("chart style input file", () => {
     for (const text of ['value="png"', 'value="svg"', "style.ratios.map", 'value="custom"', "PowerPoint chart boxes", "Width (px)"]) expect(form).toContain(text);
   });
 
-  it("cuts a long title short of the toolbar's buttons (covers GRA-STYLE-005)", () => {
+  it("runs a long title onto more lines, short of the toolbar's buttons (covers GRA-STYLE-005)", () => {
     const base = withDownload(chartOption(data, "bar", "A long title that would run under the buttons", undefined, false), () => {}, () => {}, () => {});
     const fitted = fitTitle(base, 400) as unknown as { title: { textStyle: { width: number; overflow: string } } };
-    expect(fitted.title.textStyle).toMatchObject({ width: 400 - 3 * 26 - 16, overflow: "truncate" });
-    // No buttons (a phone), no cut.
+    expect(fitted.title.textStyle).toMatchObject({ width: 400 - 3 * 26 - 16, overflow: "break" });
+    // The plot moves down for the extra line, and not for a title that fits.
+    const top = (o: unknown) => (o as { grid: { top: number } }).grid.top;
+    expect(top(fitTitle(base, 300))).toBeGreaterThan(top(base));
+    expect(top(fitTitle(base, 1200))).toBe(top(base));
+    // No buttons (a phone), no change.
     const plain = chartOption(data, "bar", "Capex", undefined, false);
     expect(fitTitle({ ...plain, toolbox: { show: false } }, 400)).toEqual({ ...plain, toolbox: { show: false } });
   });

@@ -35,6 +35,7 @@ const d = (v: unknown) => (v === null || v === undefined || v === "" ? ZERO : ne
 export const revenueSplitNode: CalcNode = {
   id: REVENUE_SPLIT,
   version: 1,
+  late: true,
   reads: { datasets: [], settings: [], optionalSettings: [ISOLATE_SETTING], nodes: [BUILDING_BLOCKS, ASSET_ROLL, ALLOCATION, inputNodeId("parameters")] },
   run({ settings, nodes }) {
     const params = parameterLookup(nodes[inputNodeId("parameters")]!);
