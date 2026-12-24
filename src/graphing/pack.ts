@@ -5,6 +5,7 @@
  * it is long (GRA-PACK-004). Pure, so the running order can be tested without a browser.
  */
 import { isSavedView, isSection, isText, type KeyChart } from "../contracts/chart.js";
+import { shortYears } from "./years.js";
 import { numberedPoints, type ShownPoint } from "./points.js";
 
 /** A table as shown on screen: its header and rows as text, and which columns hold numbers (set right). */
@@ -106,7 +107,18 @@ export function packSlides(
   }
   // A divider with no chart or table after it before the next divider or the end is dropped.
   const kept = slides.filter((s, i) => s.kind !== "section" || (slides[i + 1] && slides[i + 1]!.kind !== "section"));
-  return { slides: kept, leftOut };
+  return { slides: kept.map(inShortYears), leftOut };
+}
+
+/** A slide's words with years as the page shows them, FY28 (GRA-YEAR-002); tables and charts are read from the page. */
+function inShortYears(s: PackSlide): PackSlide {
+  return {
+    ...s,
+    title: shortYears(s.title),
+    subtitle: shortYears(s.subtitle),
+    section: shortYears(s.section),
+    ...(s.points ? { points: s.points.map((p) => ({ ...p, text: shortYears(p.text) })) } : {}),
+  };
 }
 
 /** A safe file name for the pack from the model's name. */

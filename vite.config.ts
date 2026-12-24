@@ -18,7 +18,7 @@ const csp: Plugin = {
 };
 
 export default defineConfig({
-  plugins: [react(), csp],
+  plugins: [react({ jsxImportSource: "#display" }), csp],
   base: "./",
   build: { sourcemap: false, chunkSizeWarningLimit: 3000 },
   worker: { format: "es" },

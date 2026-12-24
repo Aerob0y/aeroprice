@@ -1157,7 +1157,7 @@ function AuditTab(props: { state: AppState; result: ReturnType<typeof useEngine>
           <thead><tr><th>Time</th><th>Change</th></tr></thead>
           <tbody>
             {[...state.log].reverse().map((l, i) => (
-              <tr key={i}><td>{l.at.replace("T", " ").slice(0, 19)}</td><td>{describe(l.edit)}</td></tr>
+              <tr key={i}><td>{l.at.replace("T", " ").slice(0, 19)}</td><td data-exact="">{describe(l.edit)}</td></tr>
             ))}
           </tbody>
         </table>

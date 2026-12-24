@@ -1,5 +1,5 @@
 # aeroprice status
-_Last updated: 2026-12-23 by Claude_
+_Last updated: 2026-12-24 by Claude_
 
 Issue and PR numbers before 2026-12-11 refer to the archived `Aerob0y/aeroprice-sha256`; this repo's numbers restarted (see `docs/handover.md`).
 
@@ -20,6 +20,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - [ ] 10. First full run of the four protocols; independent check against the existing engines
 
 ## Done recently
+- 2026-12-24: years read FY28, not FY2028, on every page, chart, picture and slide (Michael's ask, GRA-YEAR-001 and 002, UI-YEAR-001); input files, settings and Excel/CSV downloads keep the full year.
 - 2026-12-23: a new look beside the current one (Michael's ask, UI-NEXT-001 to 007), switched by a small button at the bottom right and kept in the browser. The top bar is the model (Passengers, Costs, Assets, Capital plan, Revenue, Prices, then Compare and Pack) with one scenario switch for every page; Home is the current Home's boxes with one graph beside them, prices until a box is pointed at; chart pages show one chart with thumbnails and a card of what that input does to the price; Compare opens on the price bridge; Tilt and wash-ups shows the price with neither, with tilt and with wash-ups. Same engine, results and chart options (`src/app/next.ts`, `src/app/components/next/`). A chart's subtitle no longer runs under its toolbar, in either look. Next: Michael to try it and say what to change; then choose one look.
 - 2026-12-23: a model can be saved without a password (Michael's ask, STO-PLAIN-001): tick "Save without a password" in the save dialog. The file is readable JSON named "(no password)", opens without a prompt and leaves out the signing key.
 - 2026-12-22: helper text taken off every page (Michael's ask, UI-TEXT-001): instructions and introductions are gone; chart notes, methods, sources and file layouts sit behind a small "i" (`components/About.tsx`). States, errors and figures stay.
