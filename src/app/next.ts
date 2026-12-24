@@ -41,10 +41,8 @@ export interface Place {
   name: string;
   /** The place's pages; the first is the one its name on the top bar opens. */
   items: readonly PlaceItem[];
-  /** The input the place is about, for the price effect card and Edit data. */
+  /** The input the place is about, for the price effect card. */
   dataset?: "traffic" | "opex" | "capex";
-  /** The dataset Edit data opens, when it is not `dataset`. */
-  edits?: string;
 }
 
 const t = (id: TopicId, name: string): PlaceItem => ({ kind: "topic", id, name });
@@ -55,7 +53,7 @@ export const PLACES: readonly Place[] = [
   { id: "home", name: "Home", items: [p("home", "Home")] },
   { id: "passengers", name: "Passengers", dataset: "traffic", items: [t("traffic", "Passengers")] },
   { id: "costs", name: "Costs", dataset: "opex", items: [t("opex", "Operating costs"), t("allocation", "Airline share"), t("escalators", "Escalators")] },
-  { id: "assets", name: "Assets", dataset: "capex", edits: "assets", items: [t("assets", "Asset base"), t("depreciation", "Depreciation"), p("tiltdep", "Tilted depreciation"), t("revaluation", "Revaluation"), t("disposals", "Disposals"), t("usefulLives", "Useful lives"), t("remainingLives", "Remaining lives"), t("capexAllocation", "Airline share")] },
+  { id: "assets", name: "Assets", dataset: "capex", items: [t("assets", "Asset base"), t("depreciation", "Depreciation"), p("tiltdep", "Tilted depreciation"), t("revaluation", "Revaluation"), t("disposals", "Disposals"), t("usefulLives", "Useful lives"), t("remainingLives", "Remaining lives"), t("capexAllocation", "Airline share")] },
   { id: "capital", name: "Capital plan", dataset: "capex", items: [t("capex", "Capital plan"), t("projects", "Projects")] },
   { id: "revenue", name: "Revenue", items: [t("revenue", "Revenue needed"), t("wacc", "Return allowed"), p("carried", "Money carried"), p("flow", "How it works"), p("explainer", "Worked example")] },
   { id: "prices", name: "Prices", items: [t("prices", "Prices"), p("tilt", "Tilt and wash-ups"), t("washups", "Wash-up detail"), t("pricingPeriods", "Pricing periods"), p("periods", "Edit pricing periods"), p("window", "Any years")] },
