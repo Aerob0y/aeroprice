@@ -14,6 +14,8 @@ import { FONTS, INK, SERIES, WARM_GREY } from "../theme.js";
 import { headline, headlineText, isPhone, phoneFold, phoneOption, PHONE_WIDTH, type Headline } from "../../graphing/phone.js";
 import { DrillContext } from "../drill.js";
 import { ChartExportContext, inStyle } from "../chartStyle.js";
+import { PeriodsContext } from "../periodShade.js";
+import { withDefaultBands } from "../../graphing/periodBands.js";
 import { exportFileName } from "../../graphing/context.js";
 import { DownloadImage, saveFile, today } from "./DownloadImage.js";
 import { copyImage } from "./TableCopy.js";
@@ -201,16 +203,28 @@ export function legendRows(names: readonly string[], width: number, fontSize = 1
  * The option with its wrapping legend given room (GRA-LEGEND-001): a plain legend, and the plot's bottom margin raised
  * to hold every row at the chart's width, so the legend never pages ("1/2") and never covers the plot.
  */
+/** About how many lines a text takes at a width, by whole words. */
+function textLines(text: string, width: number, size: number): number {
+  let lines = 1, used = 0;
+  for (const word of text.split(" ")) {
+    const w = (word.length + 1) * size * 0.54;
+    if (used && used + w > width) { lines++; used = 0; }
+    used += w;
+  }
+  return lines;
+}
+
 /**
- * GRA-STYLE-005: a title and its subtitle stop short of the toolbar's buttons, cut with "…" rather than drawn under them.
- * Applied with fitLegend, so a new width fits it again.
+ * GRA-STYLE-005: a title and its subtitle stop short of the toolbar's buttons and run onto more lines where they are
+ * longer, never cut, with the plot moved down to make the room. Applied with fitLegend, so a new width fits it again.
  */
 export function fitTitle<T>(option: T, width: number): T {
-  const o = option as { title?: { textStyle?: Record<string, unknown>; subtextStyle?: Record<string, unknown> }; toolbox?: { show?: boolean; feature?: Record<string, unknown> } };
+  const o = option as { grid?: { top?: number }; title?: { text?: string; subtext?: string; textStyle?: Record<string, unknown>; subtextStyle?: Record<string, unknown> }; toolbox?: { show?: boolean; feature?: Record<string, unknown> } };
   const buttons = o.toolbox && o.toolbox.show !== false ? Object.keys(o.toolbox.feature ?? {}).length : 0;
   if (!o.title || !buttons || !width) return option;
-  const fit = { width: Math.max(80, width - buttons * 26 - 16), overflow: "truncate", ellipsis: "…" };
-  return { ...option, title: { ...o.title, textStyle: { ...(o.title.textStyle ?? {}), ...fit }, subtextStyle: { ...(o.title.subtextStyle ?? {}), ...fit } } } as T;
+  const room = Math.max(80, width - buttons * 26 - 16), fit = { width: room, overflow: "break" };
+  const extra = (textLines(o.title.text ?? "", room, 16) - 1) * 18 + (textLines(o.title.subtext ?? "", room, 12) - 1) * 14;
+  return { ...option, ...(extra ? { grid: { ...(o.grid ?? {}), top: (o.grid?.top ?? 0) + extra } } : {}), title: { ...o.title, textStyle: { ...(o.title.textStyle ?? {}), ...fit }, subtextStyle: { ...(o.title.subtextStyle ?? {}), ...fit } } } as T;
 }
 
 export function fitLegend<T>(option: T, width: number): T {
@@ -385,6 +399,15 @@ function totalLabels(data: ChartData, styles: ReturnType<typeof seriesStyles>, s
   }));
 }
 
+/**
+ * The same room for the value axis' labels on every chart (UI-NEXT-009), so charts of one width start and end their
+ * years at the same point. A chart with bars on their side, or a second value axis, keeps its own.
+ */
+export function evenLeft<T>(option: T): T {
+  const y = (option as { yAxis?: { type?: string; axisLabel?: object } }).yAxis;
+  return !y || Array.isArray(y) || y.type !== "value" ? option : { ...option, yAxis: { ...y, axisTick: { show: false }, axisLabel: { ...(y.axisLabel ?? {}), width: 48 } } };
+}
+
 /** What the Download image form reads from the chart on the page: its option and the zoom range shown. */
 /** Each chart on the page by its element, so a page (Key charts) can read every chart's numbers (GRA-XLSX-006). */
 export const chartSources = new WeakMap<Element, { current: ChartImageSource | null }>();
@@ -431,12 +454,14 @@ export function Chart(props: {
   const shown = useRef<ChartData | null>(null);
   // The option last drawn, before its legend was fitted to the width.
   const drawn = useRef<unknown>(null);
+  const drawnTop = useRef<number | undefined>(undefined);
   const drawnBottom = useRef<number | undefined>(undefined);
   pick.current = props.onPick;
   // Under 700 px wide the phone rules apply (GRA-PHONE-001 to 004): fewer series, a headline number, larger text.
   const phone = usePhone();
   const [head, setHead] = useState<{ h: Headline; text: (v: number) => string } | null>(null);
   // On a card that offers drill-through (UI-DRILL-001), a click also opens the rows behind the value.
+  const periods = useContext(PeriodsContext);
   const drillTo = useContext(DrillContext);
   const drill = useRef(drillTo);
   drill.current = drillTo;
@@ -458,7 +483,9 @@ export function Chart(props: {
     window.addEventListener("resize", measure);
     return () => { ro.disconnect(); window.removeEventListener("resize", measure); };
   }, []);
-  const size = chartSize(space.width, space.window, { screen: style.screen, rows: props.rows, phone, share });
+  const fits = chartSize(space.width, space.window, { screen: style.screen, rows: props.rows, phone, share });
+  // In the new look a chart by several others keeps room for its words, so its plot is not squashed (UI-NEXT-009).
+  const size = periods && !phone && props.rows === undefined ? { ...fits, height: Math.max(fits.height, 330) } : fits;
   const ownSource = useRef<ChartImageSource | null>(null);
   const source = props.imageSource ?? ownSource;
   const [download, setDownload] = useState(false);
@@ -514,9 +541,9 @@ export function Chart(props: {
     // A new width can need more or fewer legend rows (GRA-LEGEND-001).
     const resize = new ResizeObserver(() => {
       if (drawn.current && el.current) {
-        const fitted = fitTitle(fitLegend(drawn.current, el.current.clientWidth), el.current.clientWidth) as { grid?: { bottom?: number }; title?: unknown };
-        // Only the plot's bottom margin and the title's width change, merged in, so a zoom is kept.
-        if (fitted.grid?.bottom !== drawnBottom.current) { drawnBottom.current = fitted.grid?.bottom; c.setOption({ grid: fitted.grid ?? {} } as echarts.EChartsOption); }
+        const fitted = fitTitle(fitLegend(drawn.current, el.current.clientWidth), el.current.clientWidth) as { grid?: { top?: number; bottom?: number }; title?: unknown };
+        // Only the plot's margins and the title's width change, merged in, so a zoom is kept.
+        if (fitted.grid?.bottom !== drawnBottom.current || fitted.grid?.top !== drawnTop.current) { drawnBottom.current = fitted.grid?.bottom; drawnTop.current = fitted.grid?.top; c.setOption({ grid: fitted.grid ?? {} } as echarts.EChartsOption); }
         if (fitted.title) c.setOption({ title: fitted.title } as echarts.EChartsOption);
       }
       c.resize();
@@ -543,7 +570,9 @@ export function Chart(props: {
     // Every chart is drawn in the airport's colours when the input files set them (GRA-STYLE-003).
     const styled = inStyle(desk, style);
     // Years read FY28 on the page and in every picture and slide made from it (GRA-YEAR-002).
-    const option = shortYearsIn(phone ? phoneOption(styled, data.categories.length) : styled);
+    const sized = phone ? phoneOption(styled, data.categories.length) : styled;
+    // The new look shades the pricing periods behind every chart by year, and lines up every plot (UI-NEXT-008, 009).
+    const option = shortYearsIn(periods ? evenLeft(withDefaultBands(sized, data.categories, periods)) : sized);
     const h = phone ? headline(data, props.type) : null;
     const scale = chartScale(data, props.type, splitUnit(props.unit ?? data.unit).unit);
     setHead(h ? { h, text: (v) => headlineText(scaled(v, { ...scale, fixed: true }), scale.label) } : null);
@@ -553,6 +582,7 @@ export function Chart(props: {
     const fitted = fitTitle(fitLegend(shownOption, el.current?.clientWidth ?? 0), el.current?.clientWidth ?? 0);
     c.setOption(fitted, { notMerge: true });
     drawn.current = shownOption;
+    drawnTop.current = (fitted as { grid?: { top?: number } }).grid?.top;
     drawnBottom.current = (fitted as { grid?: { bottom?: number } }).grid?.bottom;
     source.current = {
       option: () => option,
@@ -568,7 +598,7 @@ export function Chart(props: {
         return { start, end, from: shortYears(from), to: shortYears(to) };
       },
     };
-  }, [props.data, props.type, props.title, props.unit, (props.context ?? []).join("\u0000"), props.fold, props.decorate, phone, style, locked, props.decorate ? size.height : 0]);
+  }, [props.data, props.type, props.title, props.unit, (props.context ?? []).join("\u0000"), props.fold, props.decorate, phone, style, locked, periods, props.decorate ? size.height : 0]);
 
   return (
     <>

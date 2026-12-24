@@ -22,6 +22,13 @@ describe("dependency graph", () => {
     expect(first).toEqual(["a", "b", "c", "d"]);
   });
 
+  it("runs late nodes after the others, but before what reads them (covers ENG-030)", () => {
+    const late = (id: string, reads: string[] = []) => ({ ...node(id, reads), late: true });
+    const list = [late("a"), node("b"), late("c", ["b"]), node("d", ["b"]), node("e", ["c"])];
+    expect(buildGraph(list).order).toEqual(["b", "d", "a", "c", "e"]);
+    expect(buildGraph([...list].reverse()).order).toEqual(["b", "d", "a", "c", "e"]);
+  });
+
   it("refuses cycles, unknown dependencies and duplicate ids (covers ENG-003)", () => {
     expect(() => buildGraph([node("a", ["b"]), node("b", ["a"])])).toThrow(/cycle/);
     expect(() => buildGraph([node("a", ["missing"])])).toThrow(/unknown node/);

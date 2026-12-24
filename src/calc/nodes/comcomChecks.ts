@@ -79,6 +79,7 @@ const pct = (d: Decimal) => `${d.times(100).toDecimalPlaces(4).toString()}%`;
 export const comcomChecksNode: CalcNode = {
   id: COMCOM_CHECKS,
   version: 4,
+  late: true,
   reads: {
     datasets: [],
     settings: ["firstYearDepreciation", ...TIMING_SETTINGS],

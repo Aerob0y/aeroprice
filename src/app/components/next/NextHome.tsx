@@ -33,18 +33,24 @@ function Fit(props: { draw: (w: number, h: number) => ReactNode }) {
   return <span className="next-fit" ref={ref}>{props.draw(size.w, size.h)}</span>;
 }
 
+/** The colours of the graph, named under it: on every graph, so all have the same shape (UI-NEXT-009). */
+const keyOf = (id: HomeChartId, c: HomeCharts, pick: { version: string; baseline: string | null }) =>
+  id === "revenue" ? c.revenue.map((s, i) => ({ name: s.name, color: MINI_COLOURS[i]!, drawn: s.values.some((v) => v) })).filter((k) => k.drawn)
+    : id === "prices" && c.prices.length ? c.prices.map((s, i) => ({ name: s.name, color: MINI_COLOURS[i % MINI_COLOURS.length]! }))
+      : [{ name: pick.version, color: SHOWN as string }, ...(pick.baseline ? [{ name: pick.baseline, color: COMPARED as string }] : [])];
+
 /** The chart of one part of the model: the shown scenario solid, the compared one dashed. */
 export function HomeGraph(props: { id: HomeChartId; charts: HomeCharts; version: string; w: number; h: number }) {
   const { id, charts: c, w, h } = props;
   const pair = (list: readonly NextSeries[]) => list.map((s) => (s.name === props.version ? { ...s, color: SHOWN, end: true } : { ...s, color: COMPARED, dash: true, end: true }));
-  const size = { w, h, axis: true, years: c.years, periods: c.periods, label: `${NAMES[id]}, ${UNITS[id]}` };
+  const size = { w, h, axis: true, years: c.years, periods: c.periods, left: 58, right: 60, label: `${NAMES[id]}, ${UNITS[id]}` };
   if (id === "revenue") return <MiniChart {...size} bars={c.revenue.map((s, i) => ({ ...s, color: MINI_COLOURS[i]! }))} fmt={money} />;
   if (id === "capital") return <MiniChart {...size} bars={c.capital.filter((s) => s.name === props.version).map((s) => ({ ...s, color: SHOWN }))} lines={c.capital.filter((s) => s.name !== props.version).map((s) => ({ ...s, color: COMPARED, dash: true }))} fmt={money} />;
   if (id === "prices") return (
-    <MiniChart {...size} fmt={(v) => `$${v.toFixed(2)}`} right={132}
-      lines={[...c.prices.map((s, i) => ({ ...s, color: MINI_COLOURS[i % MINI_COLOURS.length]!, end: true, named: true })), ...c.comparedPrices.map((s, i) => ({ ...s, color: MINI_COLOURS[i % MINI_COLOURS.length]!, dash: true })), ...(c.prices.length ? [] : pair(c.average))]} />
+    <MiniChart {...size} fmt={(v) => `$${v.toFixed(2)}`}
+      lines={[...c.prices.map((s, i) => ({ ...s, color: MINI_COLOURS[i % MINI_COLOURS.length]!, end: true })), ...c.comparedPrices.map((s, i) => ({ ...s, color: MINI_COLOURS[i % MINI_COLOURS.length]!, dash: true })), ...(c.prices.length ? [] : pair(c.average))]} />
   );
-  return <MiniChart {...size} lines={pair(c[id])} fmt={id === "passengers" ? (v) => `${v.toFixed(1)}m` : money} right={56} />;
+  return <MiniChart {...size} lines={pair(c[id])} fmt={id === "passengers" ? (v) => `${v.toFixed(1)}m` : money} />;
 }
 
 export function NextHome(props: { name: string; results: Readonly<Record<string, Table | undefined>>; pick: { version: string; baseline: string | null }; shown?: (tab: string) => boolean; go: (tab: string) => void }) {
@@ -59,13 +65,12 @@ export function NextHome(props: { name: string; results: Readonly<Record<string,
   useEffect(() => stay, []);
   const boxes = NEXT_HOME_BOXES.filter((b) => props.shown?.(b.tab) ?? true);
   const draw = (b: NextHomeBox) => (
-    <button key={b.id} className={`home-box home-${b.kind} tone-${b.tone}${b.chart === id && b.kind !== "pill" && b.band !== "choices" ? " next-lit" : ""}`} style={at(b)} onClick={() => props.go(b.tab)}
+    <button key={b.id} className={`home-box home-${b.kind} tone-${b.tone}${b.chart === id && b.kind !== "pill" && b.id !== "pricings" ? " next-lit" : ""}`} style={at(b)} onClick={() => props.go(b.tab)}
       {...(b.chart ? { onMouseEnter: () => show(b.chart!), onMouseLeave: leave, onFocus: () => show(b.chart!), onBlur: leave } : {})}>
       <span className="home-icon"><svg viewBox="0 0 48 48" aria-hidden="true" dangerouslySetInnerHTML={{ __html: b.icon }} /></span>
       <span>{b.label}</span>
     </button>
   );
-  const parts = c?.revenue.filter((s) => s.values.some((v) => v)) ?? [];
   return (
     <div className="home-page next-home">
       {/* The model's name is at the foot of the screen; here it is for screen readers only. */}
@@ -77,7 +82,7 @@ export function NextHome(props: { name: string; results: Readonly<Record<string,
             <button className="next-graph-open" onClick={() => props.go(tabOf(id))}>
               <span className="next-graph-name"><b>{NAMES[id]}</b> <span>{UNITS[id]}</span></span>
               <Fit draw={(w, h) => <HomeGraph id={id} charts={c} version={pick.version} w={w} h={h} />} />
-              {id === "revenue" && <span className="next-key">{parts.map((s) => <span key={s.name}><i style={{ background: MINI_COLOURS[c.revenue.indexOf(s)] }} />{s.name}</span>)}</span>}
+              <span className="next-key">{keyOf(id, c, pick).map((k) => <span key={k.name}><i style={{ background: k.color }} />{k.name}</span>)}</span>
             </button>
           </>}
         </section>
@@ -88,7 +93,7 @@ export function NextHome(props: { name: string; results: Readonly<Record<string,
         ))}
         <svg className="home-arrows" viewBox={`0 0 ${HOME_GRID.w} ${HOME_GRID.h}`} aria-hidden="true">
           <defs><marker id="home-arrow" className="line" orient="auto" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="14" refX="7" refY="7"><path d="M1 2L7 7L1 12" /></marker></defs>
-          {NEXT_HOME_ARROWS.map((a) => <path key={a.path} className="line" d={a.path} markerEnd="url(#home-arrow)" />)}
+          {NEXT_HOME_ARROWS.map((a) => <path key={a.path} className="line" d={a.path} {...(a.plain ? {} : { markerEnd: "url(#home-arrow)" })} />)}
         </svg>
       </div>
     </div>

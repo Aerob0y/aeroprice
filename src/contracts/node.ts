@@ -31,6 +31,11 @@ export interface CalcNode {
    * For large tables that are only viewed; no other node may read it.
    */
   onDemand?: boolean;
+  /**
+   * Run after every node that is not late, as far as what reads it allows (ENG-030). For slow tables only detail pages
+   * show, so prices are on screen first. It changes when a result comes, never what it is.
+   */
+  late?: boolean;
   run(inputs: NodeInputs): Table;
 }
 

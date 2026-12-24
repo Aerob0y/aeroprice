@@ -54,7 +54,7 @@
  *   - Lives (CALC-LIFE-001): each row carries the line's remaining life at the start of the year, its class's useful
  *     life, the value revalued, and whether its life runs out in the year.
  */
-import type { CalcNode } from "../../contracts/node.js";
+import type { CalcNode, NodeInputs } from "../../contracts/node.js";
 import type { Table } from "../../contracts/table.js";
 import { annuityClosing, annuityFactor, poolGrowth, powQuarter, profileOptions, straightLine, tilted } from "../assetProfiles.js";
 import { Decimal } from "../decimal.js";
@@ -204,7 +204,18 @@ export const assetRollNode: CalcNode = {
     optionalSettings: ["firstYearDepreciationEarlier", REVALUATION_ESCALATOR],
     nodes: [inputNodeId("assets"), inputNodeId("asset_classes"), inputNodeId("capex"), inputNodeId("parameters"), ALLOCATION, CHARGE_VOLUMES],
   },
-  run({ datasets, settings, nodes }) {
+  run(inputs) {
+    return assetRollForward(inputs);
+  },
+};
+
+/**
+ * Rows already rolled, by capital plan line and everything of its own it is rolled from. For the wash-ups' re-runs
+ * (CALC-WASH-008): they share every other input, and each moves one project, so every other line rolls as before.
+ */
+export type RolledLines = Map<string, Table["rows"]>;
+
+export function assetRollForward({ datasets, settings, nodes }: NodeInputs, rolled?: RolledLines): Table {
     const first = intSetting(settings, "firstFY");
     const last = intSetting(settings, "lastFY");
     const yem = intSetting(settings, "yearEndMonth");
@@ -447,6 +458,14 @@ export const assetRollNode: CalcNode = {
         }
         return byYear;
       };
+      /** The annuity factor of a remaining life from a year; many lines share one, so each is worked out once (ENG-029). */
+      const factors = new Map<string, Decimal>();
+      const factorOf = (rem: Decimal, years: Decimal, r: Decimal, fy: number, pool: string | null) => {
+        const key = `${rem.toString()}|${years.toString()}|${fy}|${pool ?? ""}`;
+        let f = factors.get(key);
+        if (f === undefined) factors.set(key, (f = annuityFactor(rem, years, r, (k) => step(fy + k, pool))));
+        return f;
+      };
       const roll = (l: Line) => {
         let opening = l.opening;
         // The same line under straight line, for "Carried forward".
@@ -499,7 +518,7 @@ export const assetRollNode: CalcNode = {
             if (!straight && opts.profile !== "Tilted") {
               r = params.need(version, fyLabel(fy), "WACC");
               if (opts.recut || fixed === null) {
-                charge = base.dividedBy(annuityFactor(rem, years, r, (k) => step(fy + k, l.pool)));
+                charge = base.dividedBy(factorOf(rem, years, r, fy, l.pool));
                 if (!opts.recut) fixed = { charge, index: ONE };
               } else {
                 fixed.index = fixed.index.times(ONE.plus(step(fy, l.pool)));
@@ -604,7 +623,19 @@ export const assetRollNode: CalcNode = {
         for (const l of lines) roll(l);
         if (sig !== null) shared.set(sig, rows.slice(start));
       }
-      for (const l of mine) if (l.source !== "Existing") roll(l);
+      for (const l of mine) {
+        if (l.source === "Existing") continue;
+        // Disposals share their proceeds over every line, so with a disposals file nothing is kept.
+        const key = rolled && !disposalList.length ? JSON.stringify(l) : null;
+        const before = key === null ? undefined : rolled!.get(key);
+        if (before) {
+          for (const r of before) rows.push(r);
+          continue;
+        }
+        const start = rows.length;
+        roll(l);
+        if (key !== null) rolled!.set(key, rows.slice(start));
+      }
       // Sale proceeds (CALC-DISP-003): each row's proceeds split over the lines it disposes by the value each disposes;
       // a gain or loss only on a sale to another party.
       if (disposalList.length) {
@@ -660,8 +691,7 @@ export const assetRollNode: CalcNode = {
       rows,
       hierarchies: [{ name: "Asset classes", levels: ["Class group", "Asset class"] }],
     };
-  },
-};
+}
 
 /**
  * The asset roll-forward, also reading `input:interest_rates` when that dataset is loaded (CALC-AST-020), the

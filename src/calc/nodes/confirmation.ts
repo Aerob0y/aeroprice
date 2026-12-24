@@ -28,6 +28,7 @@ type Field = (typeof FIELDS)[number];
 export const confirmationNode: CalcNode = {
   id: CONFIRMATION,
   version: 5,
+  late: true,
   reads: { datasets: [], settings: [], nodes: [MODEL_PRICES, BUILDING_BLOCKS, ASSET_TOTALS, PERIODS, inputNodeId("parameters")] },
   run({ nodes }) {
     const params = parameterLookup(nodes[inputNodeId("parameters")]!);

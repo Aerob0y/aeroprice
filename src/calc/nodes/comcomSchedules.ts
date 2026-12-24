@@ -295,6 +295,7 @@ const PRICING_READS = {
 export const comcomS19Node: CalcNode = {
   id: COMCOM_S19,
   version: 2,
+  late: true,
   reads: PRICING_READS,
   run({ settings, nodes }) {
     const yem = intSetting(settings, "yearEndMonth");
@@ -342,6 +343,7 @@ export function makeComcomS18Node(capex: boolean): CalcNode {
   return {
     id: COMCOM_S18,
     version: 2,
+    late: true,
     reads: { ...PRICING_READS, nodes: [...PRICING_READS.nodes, ...(capex ? [allocatedId("capex")] : [])] },
     run({ settings, nodes }) {
       const yem = intSetting(settings, "yearEndMonth");

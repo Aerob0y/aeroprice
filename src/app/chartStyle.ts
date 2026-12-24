@@ -23,7 +23,7 @@ export interface ChartExport {
   style: ChartStyle;
   /** "aeroprice, <file name>, engine <version>"; the date is added when an image is saved. */
   sourceNote: string;
-  /** The share of the window a chart may take; the new look leaves room for its thumbnails (UI-NEXT-004). */
+  /** The share of the window a chart may take; the new look leaves room for its chart buttons (UI-NEXT-004). */
   share?: number;
 }
 

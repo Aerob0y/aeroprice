@@ -5,7 +5,8 @@
  * applies through the chart's `decorate` hook, so the shared chart code is unchanged.
  */
 import type * as echarts from "echarts";
-import { useMemo, useState, type ReactNode } from "react";
+import { useContext, useMemo, useState, type ReactNode } from "react";
+import { PeriodsContext } from "../periodShade.js";
 import type { ChartData, ChartView, KeyPoint } from "../../contracts/chart.js";
 import { MAX_PICK, optionsSummary, pickedSeries, seriesGroups, toggleSeries, type Shown } from "../../graphing/options.js";
 import { Chart, chartScale, scaled, type ChartImageSource } from "./Chart.js";
@@ -27,7 +28,7 @@ type Decorate = (option: echarts.EChartsOption, data: ChartData) => echarts.ECha
  */
 export function viewDecorate(view: ChartView, labels: { unit?: string | undefined; periodStarts?: readonly { period: string; at: string }[] | undefined; points?: readonly KeyPoint[] | undefined; compared?: { data: ChartData; name: string } | null | undefined; actuals?: readonly string[] | undefined; passengers?: ReadonlyMap<string, string> | null | undefined } = {}): Decorate | undefined {
   const marked = !!labels.points?.some((p) => p.at);
-  const banded = !!view.periods && !!labels.periodStarts?.length;
+  const banded = !!view.periods && view.periods.mode !== "none" && !!labels.periodStarts?.length;
   const mixed = !!view.lines?.length || !!view.right?.length || (!!view.comparedLine && !!labels.compared) || (!!view.perPassenger && !!labels.passengers);
   const noted = !!view.notes?.length || !!view.shade?.length || !!view.highlight;
   const actuals = labels.actuals?.length ? labels.actuals : null;
@@ -124,13 +125,15 @@ export function LabelsPick(props: { value: LabelMode | undefined; onChange: (v: 
  * shaded. Offered only where the chart runs by year and the chosen pricing has periods.
  */
 export function PeriodsPick(props: { value: PeriodShading | undefined; periods: readonly string[]; onChange: (v: PeriodShading | undefined) => void; className?: string }) {
-  const value = !props.value ? "none" : props.value.mode === "each" ? "each" : `outside:${props.value.period}`;
+  // Where charts shade the periods by themselves (UI-NEXT-008), leaving the choice out means shaded.
+  const own = useContext(PeriodsContext) !== null;
+  const value = !props.value ? (own ? "each" : "none") : props.value.mode !== "outside" ? props.value.mode : `outside:${props.value.period}`;
   return (
     <label className={props.className}>
       Pricing periods{" "}
       <select value={value} onChange={(e) => {
         const v = e.target.value;
-        props.onChange(v === "none" ? undefined : v === "each" ? { mode: "each" } : { mode: "outside", period: v.slice("outside:".length) });
+        props.onChange(v === "none" ? (own ? { mode: "none" } : undefined) : v === "each" ? (own ? undefined : { mode: "each" }) : { mode: "outside", period: v.slice("outside:".length) });
       }}>
         <option value="none">Not shaded</option>
         <option value="each">Shade each period</option>
