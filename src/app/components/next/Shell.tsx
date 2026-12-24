@@ -5,6 +5,7 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { itemTab, placeOf, PLACES, type Look, type Place } from "../../next.js";
 import { INK, SERIES } from "../../theme.js";
+import { shortNames } from "../../shortNames.js";
 import type { SwapLine } from "../../versionSwap.js";
 import { VersionListView } from "../ChartPage.js";
 import type { VersionListModel } from "../Views.js";
@@ -40,16 +41,18 @@ const Stroke = ({ dash }: { dash?: boolean }) => <svg width="22" height="8" aria
  * One switch for the whole app: the scenario shown (solid) and the one it is held against (dashed). It has a bar of its
  * own under the top bar, after a button to the page of all scenarios; on a phone, where a second bar costs too much height, it is an icon on the top bar (`icon`).
  */
-export function ScenarioSwitch(props: { icon?: boolean; list: VersionListModel; shown: string; compared: string | null; madeOf: readonly SwapLine[]; openScenarios: () => void }) {
+export function ScenarioSwitch(props: { icon?: boolean; names?: readonly string[]; list: VersionListModel; shown: string; compared: string | null; madeOf: readonly SwapLine[]; openScenarios: () => void }) {
   const [open, setOpen] = useState(false);
+  // Short on the bar; the whole name on hover and in the list.
+  const short = shortNames(props.names ?? []);
   const words = `Showing ${props.shown || "no scenario"}, compared with ${props.compared ?? "nothing"}`;
   return (<>
     {!props.icon && <button className="next-scenarios" onClick={props.openScenarios}>Scenarios:</button>}
     <div className={props.icon ? "next-switch next-switch-small" : "next-switch"} onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
       <button className="next-switch-button" aria-haspopup="dialog" aria-expanded={open} title={words} aria-label={words} onClick={() => setOpen(!open)}>
         {props.icon ? <svg className="next-switch-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18" stroke={SHOWN} /><path d="M3 16h18" stroke={props.compared ? COMPARED : INK.muted} strokeDasharray="4.5 4.25" /></svg> : <>
-          <span className="next-shown" style={{ "--c": SHOWN } as CSSProperties}><Stroke /><small>Showing</small><b>{props.shown || "No scenario"}</b></span>
-          <span className="next-compared" style={{ "--c": COMPARED } as CSSProperties}><Stroke dash /><small>Compared with</small><b>{props.compared ?? "nothing"}</b></span>
+          <span className="next-shown" style={{ "--c": SHOWN } as CSSProperties}><Stroke /><small>Showing</small><b>{short(props.shown) || "No scenario"}</b></span>
+          <span className="next-compared" style={{ "--c": COMPARED } as CSSProperties}><Stroke dash /><small>Compared with</small><b>{props.compared ? short(props.compared) : "nothing"}</b></span>
         </>}
         <span className="caret" aria-hidden="true">▾</span>
       </button>

@@ -408,6 +408,20 @@ export function evenLeft<T>(option: T): T {
   return !y || Array.isArray(y) || y.type !== "value" ? option : { ...option, yAxis: { ...y, axisTick: { show: false }, axisLabel: { ...(y.axisLabel ?? {}), width: 48 } } };
 }
 
+/**
+ * A chart in the style of Home's graph (UI-NEXT-012): a larger title, plain lines without a ring on every year, and no
+ * words under the title for what the scenario bar already says.
+ */
+export function homeStyle<T>(option: T): T {
+  const o = option as { title?: { subtext?: string; textStyle?: object }; series?: { type?: string }[] };
+  const subtext = (o.title?.subtext ?? "").split(" · ").filter((p) => !/^(Solid: |Dashed: baseline )/.test(p)).join(" · ");
+  return {
+    ...option,
+    ...(o.title ? { title: { ...o.title, subtext, textStyle: { ...(o.title.textStyle ?? {}), fontSize: 20 } } } : {}),
+    ...(Array.isArray(o.series) ? { series: o.series.map((s) => (s.type === "line" ? { ...s, showSymbol: false } : s)) } : {}),
+  };
+}
+
 /** What the Download image form reads from the chart on the page: its option and the zoom range shown. */
 /** Each chart on the page by its element, so a page (Key charts) can read every chart's numbers (GRA-XLSX-006). */
 export const chartSources = new WeakMap<Element, { current: ChartImageSource | null }>();
@@ -572,7 +586,7 @@ export function Chart(props: {
     // Years read FY28 on the page and in every picture and slide made from it (GRA-YEAR-002).
     const sized = phone ? phoneOption(styled, data.categories.length) : styled;
     // The new look shades the pricing periods behind every chart by year, and lines up every plot (UI-NEXT-008, 009).
-    const option = shortYearsIn(periods ? evenLeft(withDefaultBands(sized, data.categories, periods)) : sized);
+    const option = shortYearsIn(periods ? homeStyle(evenLeft(withDefaultBands(sized, data.categories, periods))) : sized);
     const h = phone ? headline(data, props.type) : null;
     const scale = chartScale(data, props.type, splitUnit(props.unit ?? data.unit).unit);
     setHead(h ? { h, text: (v) => headlineText(scaled(v, { ...scale, fixed: true }), scale.label) } : null);

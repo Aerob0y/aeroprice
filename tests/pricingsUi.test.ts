@@ -258,7 +258,8 @@ describe("options table (covers UI-OPT-001)", () => {
     expect(html).toContain('aria-label="Minimal capex pricing periods"');
     expect(html).toContain("Not from a plan");
     expect(html).toContain('<option value="Short first" selected="">Short first</option>');
-    expect(html).toContain("PSE4 3 years, PSE5 5 years");
+    expect(html).toMatch(/>PSE4<\/span><span[^>]*>PSE5</);
+    expect(html).not.toContain("3 years");
     expect(html).toContain("Edit plans…");
     expect(html).toContain("period-bands");
     expect(html).not.toContain("Years…");
