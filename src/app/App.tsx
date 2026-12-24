@@ -441,7 +441,7 @@ export function App() {
           : <button className="brand" title="Start page" onClick={() => setTab("start")}>aeroprice</button>}
         {show.dataMenu && !(isNew && loaded) && showsDataMenu(tab === "start" || tab === "about" || !loaded) && <DataMenu loaded={loaded} readOnly={!!readOnly} active={tab === "audit"} onAction={fileAction} />}
         {loaded && isNew && <PlacesNav tab={tab} open={(t, place) => { const id = parseStoryTab(t)?.topic; if (id && place.id !== "compare") openTopic(id); else open(t as Tab); }} />}
-        {loaded && isNew && <ScenarioSwitch icon list={versionList} shown={pick.version} compared={pick.baseline} madeOf={madeOfShown} openScenarios={() => open("versions")} />}
+        {loaded && isNew && <ScenarioSwitch icon names={pricedVersions} list={versionList} shown={pick.version} compared={pick.baseline} madeOf={madeOfShown} openScenarios={() => open("versions")} />}
         {loaded && isNew && show.dataMenu && <Menu className="next-gear" title="Model and settings" label={<GearIcon />} active={tab === "audit" || GEAR_PAGES.some((g) => itemTab(g) === tab)} choices={[
           ...GEAR_PAGES.filter((g) => pageAllowed(itemTab(g) as Parameters<typeof pageAllowed>[0], !!readOnly)).map((g) => ({ key: g.name, label: g.name, group: "pages", on: tab === itemTab(g), pick: () => open(itemTab(g) as Tab) })),
           ...dataMenuItems(true, !!readOnly).map((d) => ({ key: d.label, label: d.label, group: d.group, disabled: d.disabled ?? false, pick: () => fileAction(d.action) })),
@@ -479,12 +479,12 @@ export function App() {
         {/* Engine warnings sit in a "!" flag at the far right, each closable (UI-WARN-001), not in banners. */}
         {loaded && show.warnings && result && <WarningsFlag list={warningList(result.report.warnings, nodeTitle)} closed={closedWarnings} setClosed={setClosedWarnings} />}
       </header>
-      {loaded && isNew && <div className="next-bar"><ScenarioSwitch list={versionList} shown={pick.version} compared={pick.baseline} madeOf={madeOfShown} openScenarios={() => open("versions")} /></div>}
+      {loaded && isNew && <div className="next-bar"><ScenarioSwitch names={pricedVersions} list={versionList} shown={pick.version} compared={pick.baseline} madeOf={madeOfShown} openScenarios={() => open("versions")} /></div>}
       {error && <div className="issue error banner" onClick={() => setError(null)}><span>{error}</span><button className="banner-close" title="Close" aria-label="Close">×</button></div>}
       {notice && <div className="issue warning banner" onClick={() => setNotice(null)}><span>{notice}</span><button className="banner-close" title="Close" aria-label="Close">×</button></div>}
       {loaded && result?.error && <div className="issue error banner">Engine: {result.error}</div>}
       {loaded && result && Object.entries(result.report.errors).map(([n, m]) => <div key={n} className="issue error banner">{nodeTitle(n)}: {m}</div>)}
-      <main className={isNew && loaded && place ? (tab === "flow" ? "next-page how-main" : "next-page") : story && hasPage(story.topic) ? "lab-main" : tab === "flow" ? "how-main" : tab === "versions" ? "wide-main" : tab === "home" && loaded ? "home-main" : undefined}><ChartExportContext.Provider value={chartExport}><PeriodsContext.Provider value={shadedPeriods}><DemandContext.Provider value={demand}><ReasonsContext.Provider value={reasonsCtx}>
+      <main className={[isNew && loaded ? "next-look" : "", isNew && loaded && place ? (tab === "flow" ? "next-page how-main" : "next-page") : story && hasPage(story.topic) ? "lab-main" : tab === "flow" ? "how-main" : tab === "versions" ? "wide-main" : tab === "home" && loaded ? "home-main" : ""].filter(Boolean).join(" ") || undefined}><ChartExportContext.Provider value={chartExport}><PeriodsContext.Provider value={shadedPeriods}><DemandContext.Provider value={demand}><ReasonsContext.Provider value={reasonsCtx}>
         {isNew && loaded && <PlaceHead tab={tab} open={(t) => { const id = parseStoryTab(t)?.topic; if (id && id !== "changes") openTopic(id); else open(t as Tab); }} shown={(t) => !(presenting && t === "airports")}
           extra={tab === "keycharts" && show.dataMenu ? <div className="next-details">{packDownloads(!!readOnly).map((d) => <button key={d.label} disabled={d.disabled ?? false} onClick={() => fileAction(d.action)}>{d.label}</button>)}</div> : undefined} />}
         {(tab === "start" || (!loaded && tab !== "about")) && <Landing onAction={fileAction} onOpen={(f) => { setOpenFile(f); setDialog("open"); }} onAbout={() => setTab("about")} />}

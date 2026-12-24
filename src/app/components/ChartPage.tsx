@@ -738,6 +738,11 @@ export function ChartPage(props: {
     return (
       <div className="next-topic">
         <div className="next-main">
+          <div className="next-details next-charts" role="group" aria-label="Charts">
+            {mains.map((c) => <button key={c.id} className={c.id === item?.id ? "on" : undefined} aria-current={c.id === item?.id ? "true" : undefined} disabled={c.kind === "spec" && !ctx.results[c.node] && !isOnDemand(c.node)} onClick={() => { setChartId(c.id); setMissing(null); setActive(null); }}>{c.name}</button>)}
+            <button className={panel === "all" ? "on" : undefined} aria-expanded={panel === "all"} onClick={() => setPanel(panel === "all" ? null : "all")}>All charts ({list.length})</button>
+          </div>
+          {panel === "all" && <section className="next-card next-all">{allCharts}</section>}
           <section className="next-card next-chart">
             <div className="next-tools">
               {spec && <div className="segmented" role="group" aria-label="Show as">
@@ -757,16 +762,11 @@ export function ChartPage(props: {
                 </label>
               )}
               <span className="spacer" />
-              <button className={panel === "change" ? "on" : undefined} disabled={!spec} aria-expanded={panel === "change"} onClick={() => setPanel(panel === "change" ? null : "change")}>Change</button>
+              {spec && <button className={panel === "change" ? "on" : undefined} aria-expanded={panel === "change"} onClick={() => setPanel(panel === "change" ? null : "change")}>Change</button>}
               {props.keyCharts.editable && <button disabled={!item || !!tableItem || (!!chart && (!spec || !table))} onClick={() => (viewForm ? setViewForm(null) : openForm(null))}>Add to pack</button>}
             </div>
             <PeriodsContext.Provider value={view.periods?.mode === "none" ? null : periodsHere}><div className={right ? "next-pair" : undefined}><div>{middle}</div>{right}</div></PeriodsContext.Provider>
           </section>
-          <div className="next-details" role="group" aria-label="Charts">
-            {mains.map((c) => <button key={c.id} className={c.id === item?.id ? "on" : undefined} aria-current={c.id === item?.id ? "true" : undefined} disabled={c.kind === "spec" && !ctx.results[c.node] && !isOnDemand(c.node)} onClick={() => { setChartId(c.id); setMissing(null); setActive(null); }}>{c.name}</button>)}
-            <button className={panel === "all" ? "on" : undefined} aria-expanded={panel === "all"} onClick={() => setPanel(panel === "all" ? null : "all")}>All charts ({list.length})</button>
-          </div>
-          {panel === "all" && <section className="next-card next-all">{allCharts}</section>}
         </div>
         <aside className="next-side">
           {/* Opened by Add to pack: the views and their form come to the top. */}

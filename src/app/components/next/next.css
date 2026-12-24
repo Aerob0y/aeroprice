@@ -66,6 +66,35 @@ main.next-page { max-width: 1680px; }
 /* The switch on the top bar picks the scenarios, so the pages' own pickers are not repeated. */
 .next-page .version-bar, .next-page .panel:has(> .version-bar:only-child) { display: none; }
 
+/* The charts of a page, lighter than its pages above them. */
+.next-charts button.on { background: var(--accent-tint); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.next-chart { border: 2px solid var(--accent); border-radius: 18px; }
+
+/* Prices in Home's style (UI-NEXT-012) */
+.next-look .controls { align-items: flex-end; }
+.next-price { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 14px; }
+.next-price .next-fit { flex: none; height: max(300px, 46vh); }
+.next-price-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.next-price-table th, .next-price-table td { position: static; padding: 8px 10px; border: 0; border-top: 1px solid var(--soft); background: none; text-align: right; font-weight: 600; }
+.next-price-table thead th { border-top: 0; vertical-align: top; }
+.next-price-table tr > :first-child { text-align: left; }
+.next-price-table small { display: block; font-size: 12px; font-weight: 400; color: var(--quiet); }
+
+/* Scenarios (UI-NEXT-011) */
+.next-look .versions-page h2 { font-family: var(--title-font); font-size: 26px; }
+.next-look .pricings-grid tbody th, .next-look .pricings-grid thead td:first-child { background: var(--card); }
+.next-look .pricings-grid th, .next-look .pricings-grid td { padding: 9px 10px; }
+.next-look .grid-heads th.head-base { background: none; }
+.next-look .grid-heads .pricing-name { font-size: 15px; }
+.next-look .versions-page .grid-heads .show-as { display: inline-block; margin: 2px 6px 0 0; padding: 0; border: 0; background: none; color: var(--accent); font-size: 16px; }
+.head-edit { display: inline-block; font-size: 12px; font-weight: 400; vertical-align: 2px; }
+.head-edit summary, .more-versions summary { cursor: pointer; color: var(--accent); }
+.more-versions { margin-top: 10px; }
+.more-versions summary { font-weight: 600; }
+.next-look .charged-prices .more-versions { margin: 0; }
+.next-look .charged-grid input { width: 7.5em; }
+.next-look .version-chip b { min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--accent-tint); text-align: center; }
+
 /* Tilt and wash-ups */
 .next-choice { display: inline-flex; align-items: center; gap: 8px; color: var(--quiet); }
 .next-tick { display: inline-flex; align-items: center; gap: 6px; }

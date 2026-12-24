@@ -11,7 +11,8 @@ import type { ModelState } from "../../contracts/state.js";
 import { madeOf, owners, PATH_CHOICES, type MadeOfLine } from "../pricings.js";
 import { inputName } from "../inputVersions.js";
 import type { ReproduceResult } from "../reproduce.js";
-import { planSummary } from "../periodPlans.js";
+import { useNewLook } from "../periodShade.js";
+import { shortNames } from "../shortNames.js";
 import { flagsFrom, type PeriodFlags } from "../periodFlags.js";
 import { Glossed } from "./Glossary.js";
 
@@ -97,7 +98,7 @@ function PeriodBands(props: { text: string }) {
   return (
     <div className="period-bands" aria-hidden="true">
       {spans.map((p, i) => (
-        <span key={p.name + p.first} className={`band band-${i % 4}`} style={{ flexGrow: p.last - p.first + 1 }} title={`${p.name}: FY${p.first}-FY${p.last}`}>{p.name} FY{String(p.first).slice(2)}–{String(p.last).slice(2)}</span>
+        <span key={p.name + p.first} className={`band band-${i % 4}`} style={{ flexGrow: p.last - p.first + 1 }} title={`${p.name}: FY${p.first}-FY${p.last}`}>{p.name}</span>
       ))}
     </div>
   );
@@ -105,10 +106,10 @@ function PeriodBands(props: { text: string }) {
 
 /**
  * A value as a drop-down that reads as text (UI-PRICING-003): the text wraps in the cell, with the drop-down laid over
- * it, so a long version name is read in full; grey when it is the base case's, marked when it differs.
+ * it, so a long version name is read in full (or `text` in its place); grey when it is the base case's, marked when it differs.
  */
-function Pick(props: { label: string; value: string; choices: readonly { value: string; label: string }[]; onChange: (v: string) => void }) {
-  const shown = props.choices.find((c) => c.value === props.value)?.label ?? (props.value || "(none)");
+function Pick(props: { label: string; text?: string | undefined; value: string; choices: readonly { value: string; label: string }[]; onChange: (v: string) => void }) {
+  const shown = props.text ?? props.choices.find((c) => c.value === props.value)?.label ?? (props.value || "(none)");
   return (
     <span className="cell-pick">
       <span className="cell-pick-text">{shown}<span className="caret" aria-hidden="true">▾</span></span>
@@ -216,6 +217,13 @@ export function VersionsPage(props: {
 }) {
   const { raw, pricings } = props;
   const [startError, setStartError] = useState<string | null>(null);
+  // The new look (UI-NEXT-011): short names, a value like the base case's as "Same", and rows alike everywhere put away.
+  const tidy = useNewLook();
+  const [everyRow, setEveryRow] = useState(false);
+  const short = tidy ? shortNames(pricings?.map((p) => p.name) ?? []) : (n: string) => n;
+  let putAway = 0;
+  /** A row, unless every scenario has the same there and the rows alike are put away. */
+  const row = (alike: boolean, node: ReactNode) => { if (!tidy || !alike) return node; putAway++; return everyRow ? node : null; };
   const versions = raw.datasets.versions;
   const inputs = Object.keys(raw.datasets).filter((d) => d !== "versions" && d !== "pricings" && raw.datasets[d]!.columns.some((c) => c.name === "Version")).sort();
   const columns = pricings && raw.datasets.pricings ? raw.datasets.pricings.columns.map((c) => c.name).filter((c) => !(PRICING_META as readonly string[]).includes(c)) : [];
@@ -233,32 +241,63 @@ export function VersionsPage(props: {
   // A cell's class: the base case's own, the same as the base case's (grey) or different (marked).
   const tone = (p: Pricing, same: boolean) => (p === base ? "is-base" : same ? "same" : "differs");
   const madeOfLines = new Map(sorted.map((p) => [p.name, madeOf(raw, p.name)]));
-  const inputRow = (column: string, label: string, valueOf: (p: Pricing) => string, hint?: string) => (
+  const like = (p: Pricing, same: boolean) => (tidy && same && p !== base ? "Same" : undefined);
+  const inputRow = (column: string, label: string, valueOf: (p: Pricing) => string, hint?: string) => row(!!base && sorted.every((p) => valueOf(p) === valueOf(base)),
     <tr key={column}>
-      <th scope="row">{label}{hint && <span className="row-hint">{hint}</span>}</th>
+      <th scope="row">{label}{hint && !tidy && <span className="row-hint">{hint}</span>}</th>
       {sorted.map((p) => {
         const v = valueOf(p);
         const line = madeOfLines.get(p.name)?.find((l) => l.column === column);
         return (
           <td key={p.name} className={tone(p, !!base && v === valueOf(base))}>
             {edit && props.onSwap && line
-              ? <Pick label={`${p.name} ${column}`} value={v} choices={line.choices.map((c) => ({ value: c, label: c }))} onChange={(nv) => props.onSwap!(p.name, column, nv)} />
-              : v || "(none)"}
+              ? <Pick label={`${p.name} ${column}`} text={like(p, !!base && v === valueOf(base))} value={v} choices={line.choices.map((c) => ({ value: c, label: c }))} onChange={(nv) => props.onSwap!(p.name, column, nv)} />
+              : like(p, !!base && v === valueOf(base)) ?? (v || "(none)")}
           </td>
         );
       })}
-    </tr>
+    </tr>,
   );
+  const toolsOf = (p: Pricing) => <>
+    {edit && props.onRename && props.onMakeBase && <PricingTools pricing={p.name} option={p.status === "Option"} onRename={(n) => props.onRename!(p.name, n)} onMakeBase={() => props.onMakeBase!(p.name)} />}
+    {edit && props.onReset && p.status !== "Set" && <ResetTool pricing={p} used={inputName(raw, "traffic", inputVersionOf(p, "traffic") ?? "")} years={props.years ?? []} traffic={props.trafficVersions ?? []} onReset={(ask) => props.onReset!(p.name, ask)} />}
+  </>;
   const span = sorted.length + 1;
-  const section = (title: string, hint?: string) => <tr className="grid-section"><td colSpan={span}>{title}{hint && <span className="row-hint"> {hint}</span>}</td></tr>;
+  const section = (title: string, hint?: string) => <tr className="grid-section"><td colSpan={span}>{title}{hint && !tidy && <span className="row-hint"> {hint}</span>}</td></tr>;
+  const inputVersions = () => <>
+    {edit && props.onMergeRepeats && <p><button onClick={props.onMergeRepeats} title="Point every pricing at the version it really uses and drop the copies. No price changes.">Merge repeated versions</button></p>}
+    <table className="input-versions">
+      <tbody>
+        {inputs.map((d) => {
+          const chips = inputVersionChips(raw, pricings, d);
+          if (!chips.length) return null;
+          return (
+            <tr key={d}>
+              <th scope="row">{(tidy ? undefined : INPUT_TITLES[d]) ?? nice(d)}</th>
+              <td>
+                {chips.map((c) => (
+                  <span key={c.version} className={`version-chip${pricings && !c.used ? (c.under ? " under" : " unused") : ""}`}>
+                    {edit && pricings && props.onRenameInput && NAMED_HERE.includes(d)
+                      ? <ChipName key={c.version} name={c.version} onRename={(n) => props.onRenameInput!(d, c.version, n)} />
+                      : c.version}
+                    {pricings && <b>{c.used ? tidy ? c.used : `${c.used} ${c.used === 1 ? "pricing" : "pricings"}` : c.under ? "shared base" : "not used"}</b>}
+                  </span>
+                ))}
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  </>;
   const hasPast = !!props.setCheck && sorted.some((p) => p.status === "Set");
   return (
     <section className="panel versions-page">
-      <h2>Pricings and versions</h2>
+      <h2>{tidy ? "Scenarios" : "Pricings and versions"}</h2>
       {props.error && <p className="error">The pricings file has an error, so the versions are priced as they are: {props.error}</p>}
       {pricings ? (
         <>
-          {edit && props.onNewOption && <p><button onClick={props.onNewOption}>+ New option</button></p>}
+          {edit && props.onNewOption && <p><button onClick={props.onNewOption}>+ New {tidy ? "scenario" : "option"}</button></p>}
           <div className="table-scroll">
             <table className="pricings-grid" style={{ minWidth: `${8.5 + sorted.length * 7.5}rem` }}>
               <thead>
@@ -267,23 +306,22 @@ export function VersionsPage(props: {
                   <td />
                   {sorted.map((p) => (
                     <th key={p.name} scope="col" className={`head-${kind(p)}`}>
-                      <span className="status">{p.status === "Set" ? `Set${p.setOn ? ` ${p.setOn}` : ""}` : p.status}</span>
-                      <button className="link pricing-name" title={p.description ?? `Show ${p.name} on the charts`} onClick={() => props.onShow(p.name)}>{p.name}</button>
+                      {!tidy && <span className="status">{p.status === "Set" ? `Set${p.setOn ? ` ${p.setOn}` : ""}` : p.status}</span>}
+                      <button className="link pricing-name" title={p.description ?? `Show ${p.name} on the charts`} onClick={() => props.onShow(p.name)}>{short(p.name)}</button>
                       {edit && props.onShowAs
-                        ? <button className={`show-as show-${p.show.toLowerCase()}`} aria-label={`${p.name} is ${p.show}; switch`} title={p.show === "Primary" ? "Shown on the Overview and charts at first. Click to make it Secondary." : "Hidden at first. Click to make it Primary."} onClick={() => props.onShowAs!(p.name, p.show === "Primary" ? "Secondary" : "Primary")}>{p.show === "Primary" ? "★ Primary" : "☆ Secondary"}</button>
-                        : <span className={`show-as show-${p.show.toLowerCase()}`}>{p.show === "Primary" ? "★ Primary" : "☆ Secondary"}</span>}
-                      {edit && props.onRename && props.onMakeBase && <PricingTools pricing={p.name} option={p.status === "Option"} onRename={(n) => props.onRename!(p.name, n)} onMakeBase={() => props.onMakeBase!(p.name)} />}
-                      {edit && props.onReset && p.status !== "Set" && <ResetTool pricing={p} used={inputName(raw, "traffic", inputVersionOf(p, "traffic") ?? "")} years={props.years ?? []} traffic={props.trafficVersions ?? []} onReset={(ask) => props.onReset!(p.name, ask)} />}
+                        ? <button className={`show-as show-${p.show.toLowerCase()}`} aria-label={`${p.name} is ${p.show}; switch`} title={p.show === "Primary" ? "Shown on the Overview and charts at first. Click to make it Secondary." : "Hidden at first. Click to make it Primary."} onClick={() => props.onShowAs!(p.name, p.show === "Primary" ? "Secondary" : "Primary")}>{p.show === "Primary" ? "★" : "☆"}{!tidy && ` ${p.show}`}</button>
+                        : <span className={`show-as show-${p.show.toLowerCase()}`}>{p.show === "Primary" ? "★" : "☆"}{!tidy && ` ${p.show}`}</span>}
+                      {tidy ? edit && <details className="head-edit"><summary>Edit</summary>{toolsOf(p)}</details> : toolsOf(p)}
                     </th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {section("What it is made of", "one version of each input")}
+                {!tidy && section("What it is made of", "one version of each input")}
                 {columns.map((c) => inputRow(c, c, (p) => madeOfLines.get(p.name)?.find((l) => l.column === c)?.version ?? ""))}
                 {hasOther && inputRow("Other inputs", "Other inputs", (p) => p.other ?? "", "every input without its own row")}
-                {(props.periodsOf || props.onPath || props.waccOf) && section("How it is priced")}
-                {props.periodsOf && (
+                {!tidy && (props.periodsOf || props.onPath || props.waccOf) && section("How it is priced")}
+                {props.periodsOf && row(!!base && sorted.every((p) => props.periodsOf!(p.name).text === props.periodsOf!(base.name).text && (p.periods ?? "") === (base.periods ?? "")), (
                   <tr>
                     <th scope="row"><Glossed text="Pricing periods" />{edit && props.openPlans && <button className="link row-link" onClick={props.openPlans} title="Name and edit the sets of pricing periods to choose from">Edit plans…</button>}</th>
                     {sorted.map((p) => {
@@ -293,62 +331,61 @@ export function VersionsPage(props: {
                         <td key={p.name} className={tone(p, same)}>
                           <div className="periods-cell">
                             {edit && props.onPlan
-                              ? <Pick label={`${p.name} pricing periods`} value={p.periods ?? ""} choices={[...(p.periods ? [] : [{ value: "", label: "Not from a plan" }]), ...(props.plans ?? []).map((x) => ({ value: x.name, label: x.name }))]} onChange={(v) => props.onPlan!(p.name, v)} />
+                              ? <Pick label={`${p.name} pricing periods`} text={like(p, same && (p.periods ?? "") === (base?.periods ?? ""))} value={p.periods ?? ""} choices={[...(p.periods ? [] : [{ value: "", label: "Not from a plan" }]), ...(props.plans ?? []).map((x) => ({ value: x.name, label: x.name }))]} onChange={(v) => props.onPlan!(p.name, v)} />
                               : <span>{p.periods ?? "Not from a plan"}</span>}
-                            <PeriodBands text={own.text} />
-                            <span className="hint">{planSummary(own.text)}</span>
+                            {like(p, same) === undefined && <PeriodBands text={own.text} />}
                           </div>
                         </td>
                       );
                     })}
                   </tr>
-                )}
-                {props.onPath && (
+                ))}
+                {props.onPath && row(!!base && sorted.every((p) => (p.path ?? "") === (base.path ?? "")), (
                   <tr>
                     <th scope="row">Price path</th>
                     {sorted.map((p) => (
                       <td key={p.name} className={tone(p, !!base && (p.path ?? "") === (base.path ?? ""))}>
                         {edit
-                          ? <Pick label={`${p.name} price path`} value={p.path ?? ""} choices={PATH_CHOICES} onChange={(v) => props.onPath!(p.name, v)} />
+                          ? <Pick label={`${p.name} price path`} text={like(p, !!base && (p.path ?? "") === (base.path ?? ""))} value={p.path ?? ""} choices={PATH_CHOICES} onChange={(v) => props.onPath!(p.name, v)} />
                           : PATH_CHOICES.find((c) => c.value === (p.path ?? ""))?.label ?? p.path}
                       </td>
                     ))}
                   </tr>
-                )}
-                {(props.onChargedTo || sorted.some((p) => p.chargedTo)) && (
+                ))}
+                {(props.onChargedTo || sorted.some((p) => p.chargedTo)) && row(sorted.every((p) => (p.chargedTo ?? "") === (sorted[0]!.chargedTo ?? "")), (
                   <tr>
-                    <th scope="row">Charged to<span className="row-hint">years kept at the compared pricing&apos;s prices</span></th>
+                    <th scope="row">Charged to{!tidy && <span className="row-hint">years kept at the compared pricing&apos;s prices</span>}</th>
                     {sorted.map((p) => (
                       <td key={p.name} className={tone(p, !!base && (p.chargedTo ?? "") === (base.chargedTo ?? ""))}>
                         {edit && props.onChargedTo && p.compareWith
-                          ? <Pick label={`${p.name} charged to`} value={p.chargedTo ?? ""} choices={[{ value: "", label: "Not reset" }, ...(props.years ?? []).map((y) => ({ value: `FY${y}`, label: `FY${y}` }))]} onChange={(v) => props.onChargedTo!(p.name, v)} />
+                          ? <Pick label={`${p.name} charged to`} text={like(p, !!base && (p.chargedTo ?? "") === (base.chargedTo ?? ""))} value={p.chargedTo ?? ""} choices={[{ value: "", label: "Not reset" }, ...(props.years ?? []).map((y) => ({ value: `FY${y}`, label: `FY${y}` }))]} onChange={(v) => props.onChargedTo!(p.name, v)} />
                           : p.chargedTo ?? <span className="none">–</span>}
                       </td>
                     ))}
                   </tr>
-                )}
-                {props.waccOf && (
+                ))}
+                {props.waccOf && row(!!base && sorted.every((p) => props.waccOf!(p.name) === props.waccOf!(base.name)), (
                   <tr>
                     <th scope="row">WACC</th>
                     {sorted.map((p) => (
                       <td key={p.name} className={tone(p, !!base && props.waccOf!(p.name) === props.waccOf!(base.name))}>
-                        {edit && props.onWacc ? <WaccCell text={props.waccOf!(p.name) ?? ""} pricing={p.name} params={props.paramsOf?.(p.name) ?? p.name} years={props.years ?? []} onSet={(r, fy) => props.onWacc!(p.name, r, fy)} /> : props.waccOf!(p.name) ?? ""}
+                        {edit && props.onWacc ? <WaccCell text={like(p, !!base && props.waccOf!(p.name) === props.waccOf!(base.name)) ?? props.waccOf!(p.name) ?? ""} pricing={p.name} params={props.paramsOf?.(p.name) ?? p.name} years={props.years ?? []} onSet={(r, fy) => props.onWacc!(p.name, r, fy)} /> : props.waccOf!(p.name) ?? ""}
                       </td>
                     ))}
                   </tr>
-                )}
-                {section("Comparison")}
+                ))}
+                {!tidy && section("Comparison")}
                 <tr>
-                  <th scope="row">Compared with<span className="row-hint">on the charts and for wash-ups</span></th>
+                  <th scope="row">Compared with{!tidy && <span className="row-hint">on the charts and for wash-ups</span>}</th>
                   {sorted.map((p) => (
                     <td key={p.name} className="plain">
                       {edit && props.onCompare
-                        ? <Pick label={`${p.name} compared with`} value={p.compareWith ?? ""} choices={[{ value: "", label: "Nothing" }, ...sorted.filter((x) => x !== p).map((x) => ({ value: x.name, label: x.name }))]} onChange={(v) => props.onCompare!(p.name, v)} />
-                        : p.compareWith ?? "Nothing"}
+                        ? <Pick label={`${p.name} compared with`} value={p.compareWith ?? ""} choices={[{ value: "", label: "Nothing" }, ...sorted.filter((x) => x !== p).map((x) => ({ value: x.name, label: short(x.name) }))]} onChange={(v) => props.onCompare!(p.name, v)} />
+                        : p.compareWith ? short(p.compareWith) : "Nothing"}
                     </td>
                   ))}
                 </tr>
-                {hasPast && section("Check")}
+                {hasPast && !tidy && section("Check")}
                 {hasPast && (
                   <tr>
                     <th scope="row">Set prices</th>
@@ -358,6 +395,7 @@ export function VersionsPage(props: {
               </tbody>
             </table>
           </div>
+          {putAway > 0 && <p><button className="link" aria-expanded={everyRow} onClick={() => setEveryRow(!everyRow)}>{everyRow ? "Hide what is the same in every scenario" : `Show ${putAway} more, the same in every scenario`}</button></p>}
           {props.resetSummary && sorted.filter((p) => p.chargedTo && p.compareWith).map((p) => <div key={p.name} className="reset-summary">{props.resetSummary!(p)}</div>)}
         </>
       ) : (
@@ -369,31 +407,7 @@ export function VersionsPage(props: {
       )}
       {versions && (
         <>
-          <h3>Versions of each input</h3>
-          {edit && props.onMergeRepeats && <p><button onClick={props.onMergeRepeats} title="Point every pricing at the version it really uses and drop the copies. No price changes.">Merge repeated versions</button></p>}
-          <table className="input-versions">
-            <tbody>
-              {inputs.map((d) => {
-                const chips = inputVersionChips(raw, pricings, d);
-                if (!chips.length) return null;
-                return (
-                  <tr key={d}>
-                    <th scope="row">{INPUT_TITLES[d] ?? nice(d)}</th>
-                    <td>
-                      {chips.map((c) => (
-                        <span key={c.version} className={`version-chip${pricings && !c.used ? (c.under ? " under" : " unused") : ""}`}>
-                          {edit && pricings && props.onRenameInput && NAMED_HERE.includes(d)
-                            ? <ChipName key={c.version} name={c.version} onRename={(n) => props.onRenameInput!(d, c.version, n)} />
-                            : c.version}
-                          {pricings && <b>{c.used ? `${c.used} ${c.used === 1 ? "pricing" : "pricings"}` : c.under ? "shared base" : "not used"}</b>}
-                        </span>
-                      ))}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          {tidy ? <details className="more-versions"><summary>Input versions</summary>{inputVersions()}</details> : <><h3>Versions of each input</h3>{inputVersions()}</>}
         </>
       )}
     </section>
@@ -407,14 +421,14 @@ const money = (n: number) => `$${n.toFixed(2)}`;
  * prices when none are, and "Copy and change" (UI-PAST-002), which adds a copy as an option compared with it.
  */
 function PastCheck(props: { pricing: Pricing; editable: boolean; check: (pricing: string) => ReproduceResult | null; onRecord: ((pricing: string) => void) | undefined; onCopy: ((pricing: string) => void) | undefined }) {
-  const p = props.pricing;
+  const p = props.pricing, tidy = useNewLook();
   const r = props.check(p.name);
   const named = (d: string) => `${nice(d)}${inputVersionOf(p, d) ? ` (${inputVersionOf(p, d)})` : ""}`;
   const edited = r ? [...r.edited.map(named), ...(r.settingsChanged ? ["its settings"] : [])] : [];
   const top = r?.moved[0];
   return (
     <div className={r ? (r.reproduces ? "repro ok" : "repro moved") : "repro none"}>
-      {!r && <span>No set prices recorded yet, so it can't be checked.</span>}
+      {!r && <span>{tidy ? "Not recorded" : "No set prices recorded yet, so it can't be checked."}</span>}
       {r && r.reproduces && <span>✓ Reproduces its set prices (recorded {r.on}).</span>}
       {r && !r.reproduces && (
         <span>
@@ -423,7 +437,7 @@ function PastCheck(props: { pricing: Pricing; editable: boolean; check: (pricing
           {edited.length ? <>Edited since it was set: {edited.join(", ")}.</> : <>No input it uses has been edited, so a change in how the model works moved it.</>}
         </span>
       )}
-      {props.editable && props.onRecord && (!r || !r.reproduces) && <button onClick={() => props.onRecord!(p.name)}>{r ? "Record today's prices as set" : "Record set prices now"}</button>}
+      {props.editable && props.onRecord && (!r || !r.reproduces) && <button onClick={() => props.onRecord!(p.name)}>{r ? "Record today's prices as set" : tidy ? "Record" : "Record set prices now"}</button>}
       {props.editable && props.onCopy && <button onClick={() => props.onCopy!(p.name)}>Copy and change</button>}
     </div>
   );

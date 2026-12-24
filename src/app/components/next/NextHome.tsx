@@ -18,7 +18,7 @@ const at = ({ x, y, w, h }: HomeArea) => ({ "--x": x, "--y": y, "--w": w, "--h":
 const money = (v: number) => `$${v >= 100 ? Math.round(v).toLocaleString("en-NZ") : +v.toFixed(1)}m`;
 
 /** A chart drawn at the size of the space it has, so its words keep their size. */
-function Fit(props: { draw: (w: number, h: number) => ReactNode }) {
+export function Fit(props: { draw: (w: number, h: number) => ReactNode }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [size, setSize] = useState({ w: 460, h: 360 });
   useEffect(() => {
@@ -34,7 +34,7 @@ function Fit(props: { draw: (w: number, h: number) => ReactNode }) {
 }
 
 /** The colours of the graph, named under it: on every graph, so all have the same shape (UI-NEXT-009). */
-const keyOf = (id: HomeChartId, c: HomeCharts, pick: { version: string; baseline: string | null }) =>
+export const keyOf = (id: HomeChartId, c: HomeCharts, pick: { version: string; baseline: string | null }) =>
   id === "revenue" ? c.revenue.map((s, i) => ({ name: s.name, color: MINI_COLOURS[i]!, drawn: s.values.some((v) => v) })).filter((k) => k.drawn)
     : id === "prices" && c.prices.length ? c.prices.map((s, i) => ({ name: s.name, color: MINI_COLOURS[i % MINI_COLOURS.length]! }))
       : [{ name: pick.version, color: SHOWN as string }, ...(pick.baseline ? [{ name: pick.baseline, color: COMPARED as string }] : [])];

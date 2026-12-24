@@ -16,10 +16,13 @@ import { pricingsOf } from "../src/app/pricings.js";
 import { bundledAppState } from "../src/app/southlake.js";
 import { SCREENS, storyTab } from "../src/app/story.js";
 import { toModelState } from "../src/state/app.js";
-import { chartOption, evenLeft } from "../src/app/components/Chart.js";
+import { chartOption, evenLeft, homeStyle } from "../src/app/components/Chart.js";
 import { PeriodsPick } from "../src/app/components/ChartOptions.js";
 import { PeriodsContext } from "../src/app/periodShade.js";
-import { periodFirstYears } from "../src/graphing/categoryPrices.js";
+import { VersionsPage } from "../src/app/components/Pricings.js";
+import { PriceGraph, PriceTable } from "../src/app/components/next/PriceGraph.js";
+import { shortNames } from "../src/app/shortNames.js";
+import { categoryFirstYears, periodFirstYears } from "../src/graphing/categoryPrices.js";
 import { BAND_SERIES, withDefaultBands, type PeriodShading } from "../src/graphing/periodBands.js";
 import { chartSize } from "../src/graphing/chartSize.js";
 import { renderPage, southlakeResults } from "./pages.js";
@@ -210,5 +213,43 @@ describe("the new look", () => {
     expect(chips.split(`<b>${long}</b>`)).toHaveLength(3);
     expect(readFileSync("src/app/components/next/next.css", "utf8")).not.toMatch(/ellipsis/);
     expect(readFileSync("src/app/components/Views.tsx", "utf8")).not.toMatch(/width: \d+, overflow: "truncate"/);
+  });
+
+  it("keeps the Scenarios page calm, with short names (covers UI-NEXT-011)", () => {
+    const names = shortNames(["Pack 2026: New", "Pack 2026: Old", "Sent", "A: Same", "B: Same", "C: Sent"]);
+    expect(["Pack 2026: New", "Pack 2026: Old", "Sent", "A: Same", "B: Same", "C: Sent"].map(names)).toEqual(["New", "Old", "Sent", "A: Same", "B: Same", "C: Sent"]);
+    const page = (starts: { period: string; at: string }[] | null) => renderToStaticMarkup(createElement(PeriodsContext.Provider, { value: starts }, createElement(VersionsPage, {
+      raw: app.raw, pricings: pricingsOf(app.raw), error: null, editable: true, onShow: () => {}, onStart: () => null, onSwap: () => {}, onRename: () => null, onMakeBase: () => {}, waccOf: () => "7%", periodsOf: () => ({ text: "PSE4: FY2027-FY2029", own: false }),
+    })));
+    const html = page([]);
+    expect(html).toContain("<h2>Scenarios</h2>");
+    expect(html).toContain('cell-pick-text">Same');
+    // The WACC and the periods are the same everywhere, so they wait behind the button.
+    expect(html).toMatch(/Show \d+ more, the same in every scenario/);
+    expect(html).not.toContain("WACC");
+    expect(html).not.toMatch(/What it is made of|one version of each input/);
+    expect(html).toContain("<summary>Edit</summary>");
+    expect(html).toContain("<summary>Input versions</summary>");
+    const current = page(null);
+    expect(current).toContain("Pricings and versions");
+    expect(current).toContain("WACC");
+    expect(current).not.toContain('cell-pick-text">Same');
+  });
+
+  it("opens Prices on one graph in Home's style (covers UI-NEXT-012)", () => {
+    const table = categoryFirstYears(results.prices, results.published_charges, [pick.version, pick.baseline])!;
+    const graph = renderToStaticMarkup(createElement(PriceGraph, { results, pick }));
+    expect(graph.match(/class="mini-chart"/g)).toHaveLength(1);
+    expect(graph).toContain("stroke-dasharray");
+    expect(graph).not.toContain("NaN");
+    const rows = renderToStaticMarkup(createElement(PriceTable, { table, pick }));
+    const first = (v: string) => `$${Number(table.lines.find((l) => l.version === v)!.values[1]).toFixed(2)}`;
+    expect(rows).toContain(`${first(pick.version)}<small`);
+    expect(rows).toContain(`>${first(pick.baseline)}</small>`);
+    const line = { categories: ["FY2028"], series: [{ name: "A", values: ["1"] }], seriesColumn: null };
+    const styled = homeStyle(chartOption(line, "line", "Chart", undefined, false, ["Solid: A; dashed or faded: other versions", "by Market"])) as unknown as { title: { subtext: string }; series: { showSymbol: boolean }[] };
+    expect(styled.title.subtext).toContain("by Market");
+    expect(styled.title.subtext).not.toContain("Solid");
+    expect(styled.series[0]!.showSymbol).toBe(false);
   });
 });

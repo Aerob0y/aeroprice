@@ -22,6 +22,8 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ChartData, ChartSpec } from "../../contracts/chart.js";
 import type { Table } from "../../contracts/table.js";
 import { aggregate, drillState, naturalSort, toCsv } from "../../graphing/aggregate.js";
+import { useNewLook } from "../periodShade.js";
+import { PriceGraph, PriceTable } from "./next/PriceGraph.js";
 import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, yearEndMonthOf, type CapexTiming, capexMovedData, FALL, MOVED_THRESHOLD, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, pricedSharePoolYearSpec, assetClassSpec, assetClassTable, assetRollData, averagePriceSpec, buildingBlocksData, CASH_NET, cashFiguresCsv, cashFiguresData, revenueBilledSpec, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, capexProjectsData, capexTotalData, labelFits, largestProjectsData, MAJOR_PROJECT, distinctValues, movementsData, PAX_PER_MOVEMENT, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX_REAL, periodCallouts, periodMarks, periodStarts, versionFilter, pricedEndPoints, pricePathSpec, REQUIREMENT, type VersionPick, AERO_MEASURES, aeroShareData, chargeCostsSpec, PRICED_PART, assetWaterfallData, pricingPeriodYears } from "../../graphing/views.js";
 import { Chart, OTHER_COLOUR, SERIES_COLOURS } from "./Chart.js";
 import { JudgementReasons, ReasonNote } from "./Reasons.js";
@@ -371,7 +373,9 @@ function CategoryPrices({ results, pick, options, onOptions }: { results: Result
   const [own, setOwn] = useState<ViewOptions>({});
   const opts = options ?? own;
   const setOpts = (o: ViewOptions) => (onOptions ? onOptions({ ...opts, ...o }) : setOwn({ ...opts, ...o }));
-  const shape = opts.categoryShow === "bars" || opts.categoryShow === "stack" ? opts.categoryShow : "lines";
+  // The new look opens on one graph of every category (UI-NEXT-012); a graph each is one of its choices.
+  const tidy = useNewLook();
+  const shape = opts.categoryShow === "bars" || opts.categoryShow === "stack" ? opts.categoryShow : tidy && opts.categoryShow !== "lines" ? "one" : "lines";
   const period = typeof opts.categoryPeriod === "string" ? opts.categoryPeriod : "";
   const setShape = (v: "lines" | "bars" | "stack") => setOpts({ categoryShow: v });
   const setPeriod = (v: string) => setOpts({ categoryPeriod: v });
@@ -390,11 +394,13 @@ function CategoryPrices({ results, pick, options, onOptions }: { results: Result
   const stack = useMemo(() => (shape === "stack" && stackYear ? categoryStack(results.prices, results.published_charges, results.charge_groups, pick.version, stackYear) : null), [shape, stackYear, results.prices, results.published_charges, results.charge_groups, pick.version]);
   const stackData = useMemo(() => (stack ? categoryStackChart(stack) : null), [stack]);
   const stackLabels = useMemo<Decorate>(() => (o, d) => withStackTotals(withValueLabels(o, d, "all", dollars), d), []);
+  const SHAPES = [["one", "All prices"], ["lines", "A graph each"], ["bars", "Bars"], ["stack", "What each adds"]] as const;
   const controls = (
     <>
-      <Pick label="Runs" value={runs === "all" ? "Every version" : "Chosen and compared-with"} options={["Chosen and compared-with", "Every version"]} onChange={(v) => setRuns(v === "Every version" ? "all" : "compared")} />
-      <Pick label="Show" value={shape === "bars" ? "Bars" : shape === "stack" ? "Stack of charges" : "Lines by year"} options={["Lines by year", "Bars", "Stack of charges"]} onChange={(v) => setShape(v === "Bars" ? "bars" : v === "Stack of charges" ? "stack" : "lines")} />
-      {shape !== "lines" && starts.length > 0 && <Pick label="Pricing period" value={shownPeriod} options={starts.map((s) => s.period)} onChange={setPeriod} />}
+      {tidy && <div className="segmented" role="group" aria-label="Show">{SHAPES.map(([v, name]) => <button key={v} className={v === shape ? "on" : undefined} aria-pressed={v === shape} onClick={() => setOpts({ categoryShow: v })}>{name}</button>)}</div>}
+      {(!tidy || shape === "lines" || shape === "bars") && <Pick label="Runs" value={runs === "all" ? "Every version" : "Chosen and compared-with"} options={["Chosen and compared-with", "Every version"]} onChange={(v) => setRuns(v === "Every version" ? "all" : "compared")} />}
+      {!tidy && <Pick label="Show" value={shape === "bars" ? "Bars" : shape === "stack" ? "Stack of charges" : "Lines by year"} options={["Lines by year", "Bars", "Stack of charges"]} onChange={(v) => setShape(v === "Bars" ? "bars" : v === "Stack of charges" ? "stack" : "lines")} />}
+      {(shape === "bars" || shape === "stack") && starts.length > 0 && <Pick label="Pricing period" value={shownPeriod} options={starts.map((s) => s.period)} onChange={setPeriod} />}
       {shape === "bars" && baseline && <Pick label={baseline} value={asLine ? "A line over the bars" : "Bars beside"} options={["A line over the bars", "Bars beside"]} onChange={(v) => setOpts({ categoryCompared: v === "Bars beside" ? "bars" : "line" })} />}
     </>
   );
@@ -403,7 +409,7 @@ function CategoryPrices({ results, pick, options, onOptions }: { results: Result
   return (
     <section className="panel view">
       <div className="controls">{controls}</div>
-      {shape === "stack" ? (
+      {shape === "one" ? <PriceGraph results={results} pick={pick} /> : shape === "stack" ? (
         <>
           <ViewCard title={`Price per passenger by category, ${pick.version}, ${stackYear}`} data={stackData} type="stacked" unit="$ per passenger" decorate={stackLabels} {...(stackData ? {} : { note: "The chosen version has no passenger charges that year." })} />
           {stack && <CategoryStackTable stack={stack} version={pick.version} year={stackYear} />}
@@ -417,12 +423,12 @@ function CategoryPrices({ results, pick, options, onOptions }: { results: Result
           ))}
         </div>
       )}
-      <About>
+      {shape !== "one" && <About>
         <Glossed text={shape === "stack" ? (stack?.grouped ? "Each category's price as the sum of its charges, stacked by the charges' Group, with the total on top." : "Each category's price as the sum of its charges, with the total on top. Give charges a Group in the charges file to stack by group.") : shape === "bars" ? (asLine ? `Each category's price in the first year of the pricing period, ${pick.version} as labelled bars and ${baseline} as the dashed line.` : "Each category's price in the first year of the pricing period, one bar per version, each labelled.") : data.source === "published"
           ? "Each published charge on a passenger basis: the charges it adds (for example airfield and terminal) summed, by year. Solid: the chosen version, labelled at the start of each pricing period; dashed: the other versions."
           : "Each passenger charge by year (no published charges add charges together). Solid: the chosen version, labelled at the start of each pricing period; dashed: the other versions."} />
-      </About>
-      {shape !== "stack" && table && table.periods.length > 0 && (
+      </About>}
+      {tidy && runs === "compared" && shape !== "stack" && table && table.periods.length > 0 ? <PriceTable table={table} pick={pick} /> : shape !== "stack" && table && table.periods.length > 0 && (
         <div className="table-wrap">
           <table className="numbers">
             <caption>Price per passenger in the first year of each pricing period of {pick.version}</caption>
