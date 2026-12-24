@@ -15,7 +15,7 @@ import { aggregate, columnValues, drillState } from "../../graphing/aggregate.js
 import { chartContext, subtitleWords } from "../../graphing/context.js";
 import { filterDefs } from "../../graphing/filters.js";
 import { applyView, updateView, viewOf, type Shown } from "../../graphing/options.js";
-import { isRate, unitWords } from "../../graphing/units.js";
+import { isPassengers, tableUnitWords } from "../../graphing/chartTable.js";
 import { CUSTOM, customChart, customCharts, keptKey, keyChartTag, mainCharts, openingStep, searchCharts, togglePin, viewName } from "../chartPage.js";
 import { activeSwaps, type SwapLine } from "../versionSwap.js";
 import { specOnLines } from "../inputVersions.js";
@@ -33,7 +33,7 @@ import { airlinePeriods, type AirlinePeriodLine } from "../../graphing/airlines.
 import { PriceSolveTable } from "./PriceSolve.js";
 import { agreementPeriods } from "../../graphing/agreements.js";
 import DecimalBase from "decimal.js";
-import { defaultSpec, fmtIn } from "./Explorer.js";
+import { defaultSpec, fmtIn, tableCellIn } from "./Explorer.js";
 import { FilterBar } from "./FilterBar.js";
 import { StepChartView, type StoryContext } from "./Story.js";
 import type { VersionListModel } from "./Views.js";
@@ -833,10 +833,10 @@ export function ResultTable({ table, version }: { table: Table | undefined; vers
     <div className="table-wrap">
       <table className="numbers">
         <caption>{versioned ? version : ""}</caption>
-        <thead><tr>{cols.map((c) => <th key={c.name}>{c.name}</th>)}</tr></thead>
+        <thead><tr>{cols.map((c) => <th key={c.name}>{c.name}{c.role === "fact" && isPassengers(c.unit) ? " (000)" : ""}</th>)}</tr></thead>
         <tbody>
           {rows.slice(0, MAX_TABLE_ROWS).map((r, i) => (
-            <tr key={i}>{cols.map((c) => <td key={c.name} className={c.role === "fact" ? "num" : undefined}>{c.role === "fact" && r[c.name] !== null ? fmtIn(c.unit)(String(r[c.name])) : String(r[c.name] ?? "")}</td>)}</tr>
+            <tr key={i}>{cols.map((c) => <td key={c.name} className={c.role === "fact" ? "num" : undefined}>{c.role === "fact" && r[c.name] !== null ? tableCellIn(c.unit)(String(r[c.name])) : String(r[c.name] ?? "")}</td>)}</tr>
           ))}
         </tbody>
       </table>
@@ -922,11 +922,11 @@ export function AgreementsTable({ table, airlines, version }: { table: Table | u
 
 /** The numbers a chart draws, one row per series, in the chart's unit. */
 function Numbers({ data }: { data: ChartData }) {
-  const cell = fmtIn(data.unit);
+  const cell = tableCellIn(data.unit);
   return (
     <div className="table-wrap">
       <table className="numbers">
-        {data.unit && <caption>Values in {isRate(data.unit) ? "%" : unitWords(data.unit)}</caption>}
+        {data.unit && <caption>Values in {tableUnitWords(data.unit)}</caption>}
         <thead>
           <tr>
             <th>{data.seriesColumn ?? ""}</th>
