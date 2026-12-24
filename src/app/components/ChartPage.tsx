@@ -137,7 +137,7 @@ export function ChartPage(props: {
   otherTab?: OtherTab | null;
   setOtherTab?: (o: OtherTab | null) => void;
   /** The new look (UI-NEXT-004): the same page as one chart with thumbnails under it and this card beside it. */
-  next?: { card: ReactNode; editData?: (() => void) | undefined };
+  next?: { card: ReactNode };
 }) {
   const { ctx, next } = props;
   const t = topic(props.topic);
@@ -739,10 +739,9 @@ export function ChartPage(props: {
         <div className="next-main">
           <section className="next-card next-chart">
             <div className="next-tools">
-              {(spec || next.editData) && <div className="segmented" role="group" aria-label="Show as">
-                <button className={!view.table ? "on" : undefined} aria-pressed={!view.table} disabled={!spec} onClick={() => onView({ table: undefined })}>Chart</button>
-                {spec && <button className={view.table ? "on" : undefined} aria-pressed={!!view.table} onClick={() => onView({ table: {} })}>Table</button>}
-                {next.editData && <button onClick={next.editData}>Edit data</button>}
+              {spec && <div className="segmented" role="group" aria-label="Show as">
+                <button className={!view.table ? "on" : undefined} aria-pressed={!view.table} onClick={() => onView({ table: undefined })}>Chart</button>
+                <button className={view.table ? "on" : undefined} aria-pressed={!!view.table} onClick={() => onView({ table: {} })}>Table</button>
               </div>}
               {(chart || (step && !step.ownCompare) || tableItem) && (
                 <label className="next-compare">Compare

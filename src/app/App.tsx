@@ -361,8 +361,6 @@ export function App() {
   // What the shown scenario is made of, in the new look's switch (UI-NEXT-002).
   const madeOfShown = useMemo(() => (isNew && shownPricing ? swapLines(raw, shownPricing.name) : []), [isNew, raw, shownPricing]);
   const place = isNew ? placeOf(tab)?.place ?? null : null;
-  const placeData = place?.edits ?? place?.dataset;
-  const editData = placeData && !readOnly && !presenting ? () => { setSelected(placeData); open("data"); } : undefined;
   const ctx: StoryContext = {
     results, pick, runMixes, versioned, yearEndMonth, sourceNote, cpi: result?.results[CPI_NODE],
     extraRows: unpriced, versionLines: versionLinesOf, actualYears: actualByNode,
@@ -495,7 +493,7 @@ export function App() {
         {tab === "overview" && <OverviewPage results={results} version={pick.version} go={(t) => open(t as Tab)} model={model} />}
         {/* Tabs with a chart page open on it, at the step's chart (UI-LAB-001); the others keep the guided story. */}
         {story && hasPage(story.topic) && <ChartPage key={story.topic} topic={story.topic} step={story.step} ctx={swResults && swMix ? { ...ctx, results: swResults, pick: { version: swMix.label!, baseline: pick.version } } : isoResults ? { ...ctx, results: isoResults, pick: isolate.full ? { version: pick.version, baseline: fullName(pick.version) } : pick } : ctx} bar={bar} versionList={versionList} swapBox={swapBox} overlay={!!swResults} mainCharts={state.mainCharts?.[story.topic]} keptCharts={state.keptCharts} customCharts={state.customCharts?.[story.topic]} isolate={isolatePanel} note={swResults && swMix ? `${swMix.label}, with ${pick.version} as priced laid over it, dashed.` : isoResults ? `${pick.version} isolated: ${isolateNote(isolateParts, isolate)}${isolate.full ? `. Compare shows ${fullName(pick.version)}.` : "."}` : null} versionLabel={swResults ? versionLabel : isoResults ? (v) => (v === pick.version ? `${versionLabel(v)} isolated` : versionLabel(v)) : versionLabel} setPick={setPick} keyCharts={{ list: state.charts, apply, editable: !readOnly && !presenting }} datasets={show.explore ? datasets[story.topic] : []} go={(t) => open(t as Tab)} otherTab={otherTab} setOtherTab={setOtherTab}
-          {...(place ? { next: { card: <EffectCard place={place} raw={raw} hasPricings={!!pricingList?.length} pick={pick} results={results} runMixes={runMixes} go={(t) => open(t as Tab)} />, editData } } : {})} />}
+          {...(place ? { next: { card: <EffectCard place={place} raw={raw} hasPricings={!!pricingList?.length} pick={pick} results={results} runMixes={runMixes} go={(t) => open(t as Tab)} /> } } : {})} />}
         {story && !hasPage(story.topic) && <StoryPage key={tab} topic={story.topic} step={story.step} ctx={ctx} go={(t) => open(t as Tab)} nav={stepRow(story.topic, "guided")} />}
         {tab.startsWith("ds:") && stepRow(topicOf(tab.slice(3)), "explore")}
         {tab.startsWith("ds:") && (() => {

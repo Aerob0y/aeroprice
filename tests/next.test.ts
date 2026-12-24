@@ -101,10 +101,11 @@ describe("the new look", () => {
 
   it("gives a topic one chart with thumbnails, and leaves the current page as it was (covers UI-NEXT-004)", () => {
     const south = southlakeResults();
-    const next = { card: createElement("p", null, "the card"), editData: () => {} };
+    const next = { card: createElement("p", null, "the card") };
     const html = renderPage("traffic", 1, south, undefined, [], { next });
     expect(html).toContain("the card");
-    for (const word of [">Table<", ">Edit data<", ">Change<", ">Add to pack<", "All charts", ">Dashed line<", ">Side by side<", ">Difference<", ">Every scenario<"]) expect(html).toContain(word);
+    for (const word of [">Table<", ">Change<", ">Add to pack<", "All charts", ">Dashed line<", ">Side by side<", ">Difference<", ">Every scenario<"]) expect(html).toContain(word);
+    expect(html).not.toContain("Edit data");
     expect(html).toContain("next-thumb on");
     expect(html).not.toContain("lab-strip");
     const current = renderPage("traffic", 1, south);
