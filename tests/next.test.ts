@@ -139,7 +139,10 @@ describe("the new look", () => {
     const south = southlakeResults();
     const next = { input: true, second: "price", setSecond: () => {}, effect: () => createElement("p", null, "the effect") };
     const html = renderPage("traffic", 1, south, undefined, [], { next });
-    for (const word of [">Table<", ">Change<", ">Add to pack<", "All charts", ">Dashed line<", ">Side by side<", ">Difference<", ">Every scenario<"]) expect(html).toContain(word);
+    for (const word of [">Table<", "All charts", ">Dashed line<", ">Side by side<", ">Difference<", ">Every scenario<"]) expect(html).toContain(word);
+    // Change and Add to pack are icons that say their name on hover and to a screen reader.
+    for (const name of ["Change this chart", "Add to pack"]) expect(html).toMatch(new RegExp(`<button class="next-icon" title="${name}" aria-label="${name}"[^>]*><svg`));
+    expect(html).not.toMatch(/>(Change|Add to pack)</);
     expect(html).not.toContain("Edit data");
     expect(html).toMatch(/aria-label="Charts"><button class="tab active" aria-current="true">/);
     // No small pictures of the page's charts: the one drawn is the second chart's.

@@ -57,6 +57,8 @@ main.next-page { max-width: 1680px; }
   .with-side .next-side { grid-template-columns: minmax(0, 1fr); }
 }
 .next-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
+.next-icon { display: inline-grid; place-items: center; flex: none; width: 36px; height: 34px; padding: 0; color: var(--accent); }
+.next-icon svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .next-tools > button.on { background: var(--accent-tint); border-color: var(--accent); }
 .next-compare { display: inline-flex; align-items: center; gap: 8px; color: var(--quiet); }
 .next-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
@@ -181,6 +183,7 @@ main.next-page { max-width: 1680px; }
   main.next-page { padding: 12px; }
   .next-places { order: 5; flex-basis: 100%; }
   .next-row .tab, .next-graph-tabs button, .next-tools button, .next-tools select { min-height: 44px; }
+  .next-icon { width: 44px; }
   .next-gear .menu-button { padding: 6px 8px; }
   .next-switch { margin-left: auto; }
   .next-switch-list { position: fixed; left: 12px; right: 12px; top: 56px; width: auto; }

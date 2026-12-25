@@ -74,6 +74,11 @@ export const intoRow = (el: HTMLElement | null) => {
   if (el && row && row.scrollWidth > row.clientWidth) row.scrollLeft += el.getBoundingClientRect().left - row.getBoundingClientRect().left - 40;
 };
 
+/** Sliders: opens a chart's options. */
+export const ChangeIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h8M18 7h2M4 17h2M12 17h8" /><circle cx="15" cy="7" r="3" /><circle cx="9" cy="17" r="3" /></svg>;
+/** A slide with a plus: adds the chart to the pack. */
+export const PackIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11V5H3v13h9M7 14v-3M11 14V9M18 14v7M14.5 17.5h7" /></svg>;
+
 /** The open place's name, where the current look has "aeroprice" (UI-NEXT-017); null on Home and behind the settings button. */
 export function placeName(tab: string): string | null {
   const here = placeOf(tab);
