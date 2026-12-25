@@ -109,6 +109,27 @@ main.next-page { max-width: 1680px; }
   .next-pair .lab-panel { padding: 12px 0 0; border-left: 0; border-top: 1px solid var(--line); }
   .next-head h1 { font-size: 22px; }
 }
+/* Home on a phone (UI-NEXT-014): a main box beside its own small ones, and the graph's buttons in one row that slides. */
+@media (max-width: 899px) {
+  .next-home .home-flow, .next-home .home-band { gap: 6px; }
+  .next-home .home-band { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .next-home .home-box { min-height: 36px; gap: 6px; padding: 3px 6px 3px 5px; font-size: 13px; border-radius: 20px; }
+  :where(.next-home) :is(.home-choices, .home-compare) { padding: 6px; border-radius: 24px; }
+  .next-home .home-icon { width: 32px; height: 32px; }
+  .next-home .home-icon svg { width: 20px; height: 20px; }
+  .next-home .home-pill { gap: 4px; }
+  .next-home .home-pill .home-icon { width: 26px; height: 26px; }
+  .next-home .home-pill svg { width: 17px; height: 17px; }
+  .next-home .home-card:has(+ .home-pill) { grid-column: 1; }
+  .next-home .home-card + .home-pill, .next-home .home-card + .home-pill + .home-pill, .next-home .home-card + .home-pill + .home-pill + .home-pill { grid-column: 2; }
+  .next-home .home-card:has(+ .home-pill + .home-pill) { grid-row: span 2; }
+  .next-home .home-card:has(+ .home-pill + .home-pill + .home-pill) { grid-row: span 3; }
+  /* One left without a neighbour takes the row. */
+  .next-home .home-pill:first-of-type, .next-home .home-choices .home-card:last-child { grid-column: 1 / -1; }
+  .next-home .next-graph-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .next-home .next-graph-tabs::-webkit-scrollbar { display: none; }
+  .next-home .next-graph-tabs button { flex: none; min-height: 36px; white-space: nowrap; }
+}
 @media (max-width: 699px) {
   main.next-page { padding: 12px; }
   .next-places { order: 5; flex-basis: 100%; }

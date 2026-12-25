@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -62,6 +63,18 @@ describe("the new look", () => {
     expect(chips).toContain('aria-label="Showing Plan A, compared with Plan B"');
     const head = renderToStaticMarkup(createElement(PlaceHead, { tab: storyTab("disposals", 1), open: () => {} }));
     for (const name of ["Asset base", "Depreciation", "Tilted depreciation", "Revaluation", "Disposals", "Useful lives", "Remaining lives"]) expect(head).toContain(`>${name}<`);
+  });
+
+  it("packs Home together on a phone, its graph buttons in one sliding row (covers UI-NEXT-014)", () => {
+    const css = readFileSync("src/app/components/next/next.css", "utf8");
+    const phone = css.slice(css.indexOf("(UI-NEXT-014)"));
+    expect(phone).toMatch(/^[^@]*@media \(max-width: 899px\)/);
+    expect(phone).toMatch(/\.next-home \.home-box \{ min-height: 36px;/);
+    expect(phone).toMatch(/\.next-graph-tabs \{ flex-wrap: nowrap; overflow-x: auto;/);
+    // A main box spans as many rows as it has small ones; the most any has is three.
+    let run = 0;
+    for (const b of NEXT_HOME_BOXES) { run = b.kind === "pill" ? run + 1 : 0; expect(run, b.id).toBeLessThanOrEqual(3); }
+    expect(phone).toContain("grid-row: span 3");
   });
 
   it("keeps the current Home's boxes with one graph beside them, prices at first (covers UI-NEXT-003)", () => {
