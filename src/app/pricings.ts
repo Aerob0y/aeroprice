@@ -3,7 +3,7 @@
  * and the edits that swap an input version, rename a pricing, make one the base case or start a pricings file. The
  * pricings themselves are read and priced by the Calculation module (`src/calc/pricings.ts`).
  */
-import { CHARGED_TO_COLUMN, datasetOfColumn, defaultShow, inputVersionOf, PERIODS_COLUMN, PRICE_PATH_COLUMN, PRICINGS, PRICING_META, readPricings, type Pricing, type PricingShow, type PricingStatus } from "../calc/pricings.js";
+import { CHART_NAME_COLUMN, CHARGED_TO_COLUMN, datasetOfColumn, defaultShow, inputVersionOf, PERIODS_COLUMN, PRICE_PATH_COLUMN, PRICINGS, PRICING_META, readPricings, type Pricing, type PricingShow, type PricingStatus } from "../calc/pricings.js";
 import type { DatasetMarking } from "../contracts/marking.js";
 import type { ModelState } from "../contracts/state.js";
 import type { Table } from "../contracts/table.js";
@@ -124,7 +124,7 @@ export function swapEdits(state: AppState, pricing: string, column: string, vers
 export function copyEdits(state: AppState, pricing: string): { edits: Edit[]; show: string } {
   const { src, header, row } = locate(state, pricing);
   const name = freshName(state, `${pricing} option`);
-  const cells = header.map((h, i) => (h === "Pricing" ? name : h === "Status" ? "Option" : h === "Set on" || h === "Show" ? "" : h === "Compare with" ? pricing : h === "Description" ? `A copy of ${pricing}, to change` : (src.raw[row]![i] ?? "")));
+  const cells = header.map((h, i) => (h === "Pricing" ? name : h === "Status" ? "Option" : h === "Set on" || h === "Show" || h === CHART_NAME_COLUMN ? "" : h === "Compare with" ? pricing : h === "Description" ? `A copy of ${pricing}, to change` : (src.raw[row]![i] ?? "")));
   const own = state.scenarios[pricing];
   const copied = own && !versionNames(state).has(pricing) ? [{ kind: "setScenario" as const, version: name, scenario: own }] : [];
   return { edits: [{ kind: "addRow", dataset: PRICINGS, cells }, ...copied], show: name };
@@ -140,7 +140,7 @@ export function newOptionEdits(state: AppState): { edits: Edit[]; show: string }
   if (!base) throw new Error("The pricings file lists no pricing");
   const from = (base[header.indexOf("Pricing")] ?? "").trim();
   const name = freshName(state, "New option");
-  const cells = header.map((h, i) => (h === "Pricing" ? name : h === "Status" ? "Option" : h === "Set on" || h === "Show" ? "" : h === "Compare with" ? from : h === "Description" ? `A copy of ${from}` : (base[i] ?? "")));
+  const cells = header.map((h, i) => (h === "Pricing" ? name : h === "Status" ? "Option" : h === "Set on" || h === "Show" || h === CHART_NAME_COLUMN ? "" : h === "Compare with" ? from : h === "Description" ? `A copy of ${from}` : (base[i] ?? "")));
   const own = state.scenarios[from];
   const copied = own && !versionNames(state).has(from) ? [{ kind: "setScenario" as const, version: name, scenario: own }] : [];
   return { edits: [{ kind: "addRow", dataset: PRICINGS, cells }, ...copied], show: name };
@@ -316,20 +316,25 @@ export function planEdits(state: AppState, pricing: string, plan: string): { edi
   return columnEdits(state, pricing, PERIODS_COLUMN, plan);
 }
 
-/** Set one of a pricing's meta columns in place, whatever its status, adding the column when missing (one undo step). */
-function columnEdits(state: AppState, pricing: string, column: string, value: string): { edits: Edit[]; show: string } {
-  const { src, header, row } = locate(state, pricing);
-  let at = header.indexOf(column);
+/** A source with one cell of a named column set, the column added when missing. */
+export function setColumn(src: Source, row: number, column: string, value: string): Source {
+  let at = (src.raw[0] ?? []).map((h) => h.trim()).indexOf(column);
   const raw = src.raw.map((r) => [...r]);
   let marking = src.marking;
   if (at < 0) {
-    at = header.length;
+    at = src.raw[0]!.length;
     raw.forEach((r, i) => { while (r.length < at) r.push(""); r.push(i === 0 ? column : ""); });
     if (marking) marking = { ...marking, columns: [...marking.columns, { name: column, role: "attribute", type: "string" }] };
   }
   while (raw[row]!.length <= at) raw[row]!.push("");
   raw[row]![at] = value;
-  return { edits: [{ kind: "removeSource", dataset: PRICINGS }, { kind: "addSource", dataset: PRICINGS, source: { ...src, raw, ...(marking ? { marking } : {}) } }], show: pricing };
+  return { ...src, raw, ...(marking ? { marking } : {}) };
+}
+
+/** Set one of a pricing's meta columns in place, whatever its status, adding the column when missing (one undo step). */
+function columnEdits(state: AppState, pricing: string, column: string, value: string): { edits: Edit[]; show: string } {
+  const { src, row } = locate(state, pricing);
+  return { edits: [{ kind: "removeSource", dataset: PRICINGS }, { kind: "addSource", dataset: PRICINGS, source: setColumn(src, row, column, value) }], show: pricing };
 }
 
 /** Set the last year a pricing charged its compared pricing's prices (UI-RESET-001, CALC-PRICING-010), in place; blank for none. */

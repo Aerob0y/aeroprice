@@ -2,10 +2,10 @@
  * Prices in Home's style (UI-NEXT-012): one graph of the price of every passenger type, the shown scenario solid and the
  * compared one dashed, and under it each type's price in the first year of each pricing period, shown over compared.
  */
-import { useMemo } from "react";
+import { useContext, useMemo } from "react";
 import type { Table } from "../../../contracts/table.js";
 import { homeCharts, type HomeCharts } from "../../next.js";
-import { shortNames } from "../../shortNames.js";
+import { ChartExportContext } from "../../chartStyle.js";
 import { Fit, HomeGraph, HomeKey } from "./NextHome.js";
 import { COMPARED, SHOWN } from "./Shell.js";
 
@@ -38,13 +38,15 @@ export function PriceGraph(props: { charts: HomeCharts | null; pick: { version: 
 
 export function PriceTable(props: { table: FirstYears; pick: { version: string; baseline: string | null } }) {
   const { table, pick } = props;
-  const names = shortNames([...new Set(table.lines.map((l) => l.version))]);
+  // The graph's own key, so it says the chart names, with the full ones on hover (UI-CNAME-003).
+  const { names: called } = useContext(ChartExportContext);
+  const names = called?.of ?? ((n: string) => n);
   const line = (category: string, version: string | null) => table.lines.find((l) => l.category === category && l.version === version);
   const compared = pick.baseline && pick.baseline !== pick.version ? pick.baseline : null;
   return (
     <div className="table-wrap">
       <table className="next-price-table">
-        <thead><tr><th><span style={{ color: SHOWN }}>{names(pick.version)}</span>{compared && <small style={{ color: COMPARED }}>{names(compared)}</small>}</th>{table.periods.map((p) => <th key={p.period}>{p.period}<small>{p.at}</small></th>)}</tr></thead>
+        <thead><tr><th><span title={pick.version} style={{ color: SHOWN }}>{names(pick.version)}</span>{compared && <small title={compared} style={{ color: COMPARED }}>{names(compared)}</small>}</th>{table.periods.map((p) => <th key={p.period}>{p.period}<small>{p.at}</small></th>)}</tr></thead>
         <tbody>
           {[...new Set(table.lines.map((l) => l.category))].map((category) => (
             <tr key={category}>

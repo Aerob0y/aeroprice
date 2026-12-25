@@ -138,7 +138,7 @@ export function phoneOption<T extends object>(option: T, categories: number): T 
       subtextStyle: { ...((title.subtextStyle as Loose | undefined) ?? {}), fontSize: PHONE_FONT.label },
     },
     legend: legendShown
-      ? { ...legend, type: "plain", bottom: 0, left: 0, itemWidth: 14, itemHeight: 14, textStyle: { ...((legend.textStyle as Loose | undefined) ?? {}), fontSize: PHONE_FONT.label }, formatter: (n: string) => shortName(n) }
+      ? { ...legend, type: "plain", bottom: 0, left: 0, itemWidth: 14, itemHeight: 14, textStyle: { ...((legend.textStyle as Loose | undefined) ?? {}), fontSize: PHONE_FONT.label }, formatter: (n: string) => shortName(typeof legend.formatter === "function" ? String((legend.formatter as (x: string) => unknown)(n)) : n) }
       : legend,
     toolbox: { show: false },
     grid: { ...grid, top: 64, bottom: legendShown ? 44 : 12 },

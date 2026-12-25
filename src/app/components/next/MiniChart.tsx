@@ -3,6 +3,8 @@
  * effect card and the tilt page. Lines or stacked bars by year, pricing periods banded.
  */
 import { BAND_FILL } from "../../../graphing/periodBands.js";
+import { useContext } from "react";
+import { ChartExportContext } from "../../chartStyle.js";
 import { BRICK, INK, SERIES } from "../../theme.js";
 
 export const MINI_COLOURS = [SERIES.navy, SERIES.teal, SERIES.ochre, SERIES.slate, SERIES.olive, SERIES.mauve, SERIES.lightTeal, SERIES.sand];
@@ -35,6 +37,7 @@ export interface KeyItem { name: string; color: string; values?: readonly (numbe
  */
 export function MiniKey(props: { items: readonly KeyItem[]; years: readonly string[]; fmt: (v: number) => string }) {
   const { items, years, fmt } = props;
+  const { names } = useContext(ChartExportContext);
   let last = years.length - 1;
   while (last >= 0 && !items.some((k) => typeof k.values?.[last] === "number")) last--;
   return (
@@ -42,7 +45,8 @@ export function MiniKey(props: { items: readonly KeyItem[]; years: readonly stri
       {last >= 0 && <span>{years[last]}</span>}
       {items.map((k) => {
         const v = k.values?.[last];
-        return <span key={k.name}><i className={k.dash ? "dash" : undefined} style={{ color: k.color }} />{k.name}{typeof v === "number" && <b>{fmt(v)}</b>}</span>;
+        const name = names?.of(k.name) ?? k.name;
+        return <span key={k.name} title={name === k.name ? undefined : k.name}><i className={k.dash ? "dash" : undefined} style={{ color: k.color }} />{name}{typeof v === "number" && <b>{fmt(v)}</b>}</span>;
       })}
     </span>
   );

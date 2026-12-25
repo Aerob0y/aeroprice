@@ -12,6 +12,7 @@ import { madeOf, owners, PATH_CHOICES, type MadeOfLine } from "../pricings.js";
 import { inputName } from "../inputVersions.js";
 import type { ReproduceResult } from "../reproduce.js";
 import { useNewLook } from "../periodShade.js";
+import type { ChartNameLine } from "../chartNames.js";
 import { shortNames } from "../shortNames.js";
 import { flagsFrom, type PeriodFlags } from "../periodFlags.js";
 import { Glossed } from "./Glossary.js";
@@ -208,6 +209,9 @@ export function VersionsPage(props: {
   /** Name one input's version (UI-VER-003), and hold each repeated version once (UI-VER-004; absent with none). */
   onRenameInput?: (dataset: string, version: string, name: string) => string | null;
   onMergeRepeats?: (() => void) | undefined;
+  /** What charts call each scenario and version (UI-CNAME-001), and giving one a chart name; "" for the automatic one. */
+  chartNames?: readonly ChartNameLine[];
+  onChartName?: (name: string, chartName: string) => string | null;
   /** Annual reset (UI-RESET-001): make the reset option; the traffic versions to pick from; set Charged to in place. */
   onReset?: (pricing: string, ask: ResetAsk) => string | null;
   trafficVersions?: readonly string[];
@@ -405,6 +409,7 @@ export function VersionsPage(props: {
           {startError && <p className="error">{startError}</p>}
         </>
       )}
+      {edit && props.onChartName && !!props.chartNames?.length && <details className="more-versions"><summary>Chart names</summary><ChartNamesTable lines={props.chartNames} onSet={props.onChartName} /></details>}
       {versions && (
         <>
           {tidy ? <details className="more-versions"><summary>Input versions</summary>{inputVersions()}</details> : <><h3>Versions of each input</h3>{inputVersions()}</>}
@@ -412,6 +417,37 @@ export function VersionsPage(props: {
       )}
     </section>
   );
+}
+
+/** Every scenario and input version with the short name charts give it, typed over the automatic one (UI-CNAME-001). */
+function ChartNamesTable(props: { lines: readonly ChartNameLine[]; onSet: (name: string, chartName: string) => string | null }) {
+  const groups = [["scenario", "Scenarios"], ["version", "Input versions"]] as const;
+  return (
+    <table className="chart-names">
+      {groups.map(([kind, title]) => {
+        const lines = props.lines.filter((l) => l.kind === kind);
+        return lines.length > 0 && (
+          <tbody key={kind}>
+            <tr><th scope="col">{title}</th><th scope="col">Chart name</th></tr>
+            {lines.map((l) => <tr key={l.name}><td>{l.name}</td><td><ChartNameBox line={l} onSet={props.onSet} /></td></tr>)}
+          </tbody>
+        );
+      })}
+    </table>
+  );
+}
+
+function ChartNameBox(props: { line: ChartNameLine; onSet: (name: string, chartName: string) => string | null }) {
+  const { line } = props;
+  const [value, setValue] = useState(line.typed);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => { setValue(line.typed); setError(null); }, [line.typed]);
+  const commit = () => setError(value.trim() === line.typed ? null : props.onSet(line.name, value));
+  return <>
+    <input aria-label={`Chart name for ${line.name}`} value={value} placeholder={line.auto} onChange={(e) => setValue(e.target.value)} onBlur={commit}
+      onKeyDown={(e) => { if (e.key === "Enter") commit(); if (e.key === "Escape") { setValue(line.typed); setError(null); } }} />
+    {error && <span className="error">{error}</span>}
+  </>;
 }
 
 const money = (n: number) => `$${n.toFixed(2)}`;

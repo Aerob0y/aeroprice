@@ -3,10 +3,11 @@
  * same scenario with that input taken from the compared one, by year and by pricing period. On Revenue, Prices and
  * Compare it is the whole difference between the two.
  */
-import { useMemo } from "react";
+import { useContext, useMemo } from "react";
 import type { ModelState } from "../../../contracts/state.js";
 import type { Table } from "../../../contracts/table.js";
 import { effectMix, priceEffect, toYears, type Place } from "../../next.js";
+import { ChartExportContext } from "../../chartStyle.js";
 import type { RunMixes } from "../../useEngine.js";
 import { signedDollars, useMixRuns } from "../Views.js";
 import { MiniChart } from "./MiniChart.js";
@@ -21,6 +22,8 @@ const bandsOf = (years: readonly { fy: string; period: string }[]) => [...new Se
 export function EffectCard(props: { place: Place; raw: ModelState; hasPricings: boolean; pick: { version: string; baseline: string | null }; results: Readonly<Record<string, Table | undefined>>; runMixes: RunMixes; years: readonly string[] | null }) {
   const { pick, results, place } = props;
   const dataset = place.dataset;
+  const { names } = useContext(ChartExportContext);
+  const short = (n: string) => names?.of(n) ?? n;
   const asked = useMemo(() => {
     if (!dataset) return { mix: null, error: null };
     try { return { mix: effectMix(props.raw, props.hasPricings, dataset, pick), error: null }; } catch (e) { return { mix: null, error: e instanceof Error ? e.message : String(e) }; }
@@ -33,10 +36,10 @@ export function EffectCard(props: { place: Place; raw: ModelState; hasPricings: 
   const years = props.years ?? effect?.years.map((y) => y.fy) ?? [];
   return (
     <div className="next-price next-effect" aria-label="Effect on the price">
-      <span className="next-graph-name"><b>{dataset ? `${NAMES[dataset]}: effect on the price` : "Change in the price"}</b> <span>$ per passenger</span></span>
+      <span className="next-graph-name"><b>{dataset ? `${NAMES[dataset]}: effect on the price` : "Change in the price"}</b> <span title={pick.baseline ?? undefined}>$ per passenger{pick.baseline ? `, against ${short(pick.baseline)}` : ""}</span></span>
       {!pick.baseline ? <p className="hint">No scenario to compare with is chosen.</p>
         : failed ? <div className="issue error">{failed}</div>
-        : dataset && !asked.mix ? <p className="hint">{pick.version} and {pick.baseline} use the same {INPUTS[dataset]}.</p>
+        : dataset && !asked.mix ? <p className="hint">{short(pick.version)} and {short(pick.baseline)} use the same {INPUTS[dataset]}.</p>
         : !effect ? <p className="hint">Working it out…</p>
         : !effect.years.length ? <p className="hint">No years are priced in both.</p>
         : <>

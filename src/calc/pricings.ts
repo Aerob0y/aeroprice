@@ -21,7 +21,10 @@ export const PRICING_STATUSES = ["Base case", "Option", "Set", "Outturn"] as con
 export type PricingStatus = (typeof PRICING_STATUSES)[number];
 
 /** Columns of the pricings dataset that are not inputs. */
-export const PRICING_META = ["Pricing", "Status", "Show", "Set on", "Compare with", "Description", "Notes", "Other inputs", "Price path", "Pricing periods", "Charged to"] as const;
+export const PRICING_META = ["Pricing", "Status", "Show", "Set on", "Compare with", "Description", "Notes", "Other inputs", "Price path", "Pricing periods", "Charged to", "Chart name"] as const;
+
+/** The column naming a pricing or an input version on charts (UI-CNAME-001); it changes no result. */
+export const CHART_NAME_COLUMN = "Chart name";
 
 /** The column naming the last year a pricing charged its compared pricing's prices (CALC-PRICING-010). */
 export const CHARGED_TO_COLUMN = "Charged to";

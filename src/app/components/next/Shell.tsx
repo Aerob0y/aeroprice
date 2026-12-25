@@ -5,7 +5,7 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { itemTab, placeOf, PLACES, type Look, type Place } from "../../next.js";
 import { INK, SERIES } from "../../theme.js";
-import { shortNames } from "../../shortNames.js";
+import type { ChartNames } from "../../chartNames.js";
 import type { SwapLine } from "../../versionSwap.js";
 import { VersionListView } from "../ChartPage.js";
 import type { VersionListModel } from "../Views.js";
@@ -41,10 +41,10 @@ const Stroke = ({ dash }: { dash?: boolean }) => <svg width="22" height="8" aria
  * One switch for the whole app: the scenario shown (solid) and the one it is held against (dashed). It has a bar of its
  * own under the top bar, after a button to the page of all scenarios; on a phone, where a second bar costs too much height, it is an icon on the top bar (`icon`).
  */
-export function ScenarioSwitch(props: { icon?: boolean; names?: readonly string[]; list: VersionListModel; shown: string; compared: string | null; madeOf: readonly SwapLine[]; openScenarios: () => void }) {
+export function ScenarioSwitch(props: { icon?: boolean; names?: ChartNames; list: VersionListModel; shown: string; compared: string | null; madeOf: readonly SwapLine[]; openScenarios: () => void }) {
   const [open, setOpen] = useState(false);
-  // Short on the bar; the whole name on hover and in the list.
-  const short = shortNames(props.names ?? []);
+  // The chart name on the bar, as in the graphs' keys; the whole name on hover and in the list.
+  const short = props.names?.of ?? ((n: string) => n);
   const words = `Showing ${props.shown || "no scenario"}, compared with ${props.compared ?? "nothing"}`;
   return (<>
     {!props.icon && <button className="next-scenarios" onClick={props.openScenarios}>Scenarios:</button>}
