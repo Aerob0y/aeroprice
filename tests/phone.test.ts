@@ -1,8 +1,9 @@
 /** Phone chart rules: easy to read over full detail under 700 px (GRA-PHONE-001 to 004). */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { ChartData } from "../src/contracts/chart.js";
 import { chartOption } from "../src/app/components/Chart.js";
-import { headline, headlineText, isPhone, phoneFold, phoneOption, PHONE_FONT, shortName, tickInterval } from "../src/graphing/phone.js";
+import { isPhone, phoneFold, phoneOption, PHONE_FONT, shortName, tickInterval } from "../src/graphing/phone.js";
 
 const years = Array.from({ length: 10 }, (_, i) => `FY${2028 + i}`);
 const flat = (v: number) => years.map(() => String(v));
@@ -33,33 +34,6 @@ describe("phone charts keep the largest series and Other (covers GRA-PHONE-001)"
     const data: ChartData = { categories: years, seriesColumn: "Pool", series: [...v("Base", 1), ...v("High", 2)], versions: { primary: "Base", list: ["Base", "High"] } };
     const others = phoneFold(data).series.filter((s) => s.group === "Other (3)");
     expect(others.map((s) => [s.name, s.version, s.values[0]])).toEqual([["Other (3) (Base)", "Base", "-0.5"], ["Other (3) (High)", "High", "-1"]]);
-  });
-});
-
-describe("phone charts lead with a headline number (covers GRA-PHONE-002)", () => {
-  it("gives the stack total in the last year and its change since the first", () => {
-    const h = headline({ ...many, series: [{ name: "A", values: ["2", ...flat(3).slice(1)] }, { name: "B", values: ["2", ...flat(1).slice(1)] }] }, "stacked")!;
-    expect(h).toEqual({ at: "FY2037", value: 4, from: { at: "FY2028", change: 0 } });
-  });
-  it("follows the largest line for several lines, the chosen version only, and skips empty years", () => {
-    const data: ChartData = {
-      seriesColumn: "Charge",
-      categories: years,
-      series: [
-        { name: "Domestic", values: [null, "8", ...flat(9).slice(2, 9), null], group: "Domestic", version: "Base" },
-        { name: "International", values: [null, "10", ...flat(12).slice(2, 9), null], group: "International", version: "Base" },
-        { name: "International (Old)", values: flat(99), group: "International", version: "Old" },
-      ],
-      versions: { primary: "Base", list: ["Base", "Old"], baseline: "Old" },
-    };
-    expect(headline(data, "line")).toEqual({ at: "FY2036", value: 12, from: { at: "FY2029", change: 0.2 } });
-    expect(headline({ categories: [], series: [], seriesColumn: null }, "line")).toBeNull();
-  });
-  it("writes money with the dollar sign first and other units after the number", () => {
-    expect(headlineText("9.09", "$ per passenger")).toBe("$9.09 per passenger");
-    expect(headlineText("12.3", "$m")).toBe("$12.3m");
-    expect(headlineText("2.35", "million passengers")).toBe("2.35 million passengers");
-    expect(headlineText("28.0%", "%")).toBe("28.0%");
   });
 });
 
@@ -99,8 +73,10 @@ describe("phone charts show few year labels and a short legend below (covers GRA
   });
 });
 
-describe("no headline off a year axis (covers GRA-PHONE-002)", () => {
-  it("gives none for a chart along pools or steps", () => {
-    expect(headline({ categories: ["Airfield", "Terminal"], series: [{ name: "A", values: ["1", "2"] }], seriesColumn: null }, "bar")).toBeNull();
+describe("no headline over a chart (covers GRA-PHONE-002)", () => {
+  it("draws no latest value or change in words", () => {
+    const chart = readFileSync("src/app/components/Chart.tsx", "utf8");
+    expect(chart).not.toMatch(/headline|▲|▼|since \{/i);
+    expect(readFileSync("src/graphing/phone.ts", "utf8")).not.toMatch(/headline/i);
   });
 });

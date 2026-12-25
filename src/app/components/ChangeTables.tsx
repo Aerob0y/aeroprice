@@ -8,7 +8,7 @@ import { About } from "./About.js";
 import { useMemo, useState, type ReactNode } from "react";
 import type { Table } from "../../contracts/table.js";
 import { ALL_CAPEX, PRICED_CAPEX, scopedCapex, type CapexScope } from "../../graphing/capexScope.js";
-import { beforeAfterLines, changeSummary, changeTable, type ChangeTable } from "../../graphing/changeTables.js";
+import { beforeAfterLines, changeTable, type ChangeTable } from "../../graphing/changeTables.js";
 import { naturalSort } from "../../graphing/aggregate.js";
 import { capexTimingTable, distinctValues, pricedEndPoints, yearEndMonthOf, type CapexTiming, type VersionPick } from "../../graphing/views.js";
 import type { ViewOptions } from "./PricingBridge.js";
@@ -150,7 +150,7 @@ export function ChangeTableView(props: { kind: ChangeKind; results: Results; pic
       {built.error && <div className="issue error">{built.error}</div>}
       {!baseline && <p className="hint">Choose a pricing to compare with.</p>}
       {baseline && !table && <p className="hint">This model has no {kind === "allocation" ? "allocators" : kind} input.</p>}
-      {t && <p className="hint">{unit} · {kind === "allocation" ? fy : range} · {changeSummary(t)}{kind === "capex" ? `, counted ${timing === "spend" ? "when spent" : "when commissioned"}` : ""}</p>}
+      {t && <p className="hint">{unit} · {kind === "allocation" ? fy : range}{kind === "capex" ? `, counted ${timing === "spend" ? "when spent" : "when commissioned"}` : ""}</p>}
       {body && <div className="table-wrap">{body}</div>}
       {t && kind !== "allocation" && kind !== "traffic" && <About>Added: only in {pick.version}. Removed: only in {baseline}. Moved: the same total in other years. The year columns show the change. The total matches the {kind} waterfall over the same years.</About>}
     </section>

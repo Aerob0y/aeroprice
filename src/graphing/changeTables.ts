@@ -120,12 +120,6 @@ export function changeTable(t: Table, o: ChangeOptions): ChangeTable {
   return { columns: cols, rows: rows.map(({ size: _s, ...r }) => r), total, baseline: o.baseline, version: o.version };
 }
 
-/** GRA-CHANGE-002: how many rows of each status, in words ("2 added, 1 moved, 3 changed"); "No change" when none. */
-export function changeSummary(t: ChangeTable): string {
-  const parts = CHANGE_STATUSES.filter((s) => s !== "Same").map((s) => [s, t.rows.filter((r) => r.status === s).length] as const).filter(([, n]) => n > 0);
-  return parts.length ? parts.map(([s, n]) => `${n} ${s.toLowerCase()}`).join(", ") : "No change";
-}
-
 /**
  * GRA-CHANGE-003: the table with each row as three lines, the compared version, the chosen version and the
  * difference (as passengers by category are shown), with the total's three lines last when values add up.

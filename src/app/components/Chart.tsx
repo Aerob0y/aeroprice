@@ -11,7 +11,7 @@ import type { ChartData } from "../../contracts/chart.js";
 import { totals } from "../../graphing/totals.js";
 import { axisScale, isRate, moneyBasis, splitUnit, type AxisScale } from "../../graphing/units.js";
 import { FONTS, INK, SERIES, WARM_GREY } from "../theme.js";
-import { headline, headlineText, isPhone, phoneFold, phoneOption, PHONE_WIDTH, type Headline } from "../../graphing/phone.js";
+import { isPhone, phoneFold, phoneOption, PHONE_WIDTH } from "../../graphing/phone.js";
 import { DrillContext } from "../drill.js";
 import { ChartExportContext, inStyle } from "../chartStyle.js";
 import { chartWords, FULL_NAMES, withChartNames } from "../chartNames.js";
@@ -424,6 +424,17 @@ export function evenPlot<T>(option: T): T {
 }
 
 /**
+ * A chart's subtitle without what the page says around it (UI-NEXT-016): no scenario names, no "by Market", no list of a
+ * bridge's steps. Units, years, filters and what a mark means stay.
+ */
+export function plainSubtitle<T>(option: T, scenarios?: ReadonlySet<string>): T {
+  const o = option as { title?: { subtext?: string } };
+  if (!o.title?.subtext) return option;
+  const known = (p: string) => !!scenarios?.size && (scenarios.has(p) || p.split(", ").every((n) => scenarios.has(n)));
+  return { ...option, title: { ...o.title, subtext: o.title.subtext.split(" · ").filter((p) => !known(p) && !/^(by [^:]+|in this order: .*)$/.test(p)).join(" · ") } };
+}
+
+/**
  * A chart in the style of Home's graph (UI-NEXT-012): a larger title, plain lines without a ring on every year, and no
  * words under the title for what the scenario bar already says.
  */
@@ -489,16 +500,15 @@ export function Chart(props: {
   const drawnTop = useRef<number | undefined>(undefined);
   const drawnBottom = useRef<number | undefined>(undefined);
   pick.current = props.onPick;
-  // Under 700 px wide the phone rules apply (GRA-PHONE-001 to 004): fewer series, a headline number, larger text.
+  // Under 700 px wide the phone rules apply (GRA-PHONE-001 to 004): fewer series, larger text.
   const phone = usePhone();
-  const [head, setHead] = useState<{ h: Headline; text: (v: number) => string } | null>(null);
   // On a card that offers drill-through (UI-DRILL-001), a click also opens the rows behind the value.
   const periods = useContext(PeriodsContext);
   const drillTo = useContext(DrillContext);
   const drill = useRef(drillTo);
   drill.current = drillTo;
   // The airport's chart colours and ratios from the input files (GRA-STYLE-003), and the source line for images.
-  const { style, sourceNote, share, names = FULL_NAMES } = useContext(ChartExportContext);
+  const { style, sourceNote, share, names = FULL_NAMES, scenarios } = useContext(ChartExportContext);
   // The chart's size (GRA-SIZE-001 to 004): its height follows the width it has by the screen ratio, capped by the
   // window's height, and it is narrowed (centred) rather than drawn wider than the widest ratio.
   const [space, setSpace] = useState({ width: 0, window: typeof window === "undefined" ? 900 : window.innerHeight });
@@ -608,11 +618,11 @@ export function Chart(props: {
     const sized = phone ? phoneOption(short, data.categories.length) : short;
     // The new look shades the pricing periods behind every chart by year, and lines up every plot (UI-NEXT-008, 009).
     const option = shortYearsIn(periods ? homeStyle(evenLeft(withDefaultBands(sized, data.categories, periods)), phone) : sized);
-    const h = phone ? headline(data, props.type) : null;
     const scale = chartScale(data, props.type, splitUnit(props.unit ?? data.unit).unit);
-    setHead(h ? { h, text: (v) => headlineText(scaled(v, { ...scale, fixed: true }), scale.label) } : null);
     // Every chart offers Download image, data (Excel) and data (CSV) from its toolbar, off on a phone (GRA-STYLE-004, GRA-CSV-001).
-    const kept = lock.current ? withAxes(option, lock.current) : option;
+    // On the page the scenario bar and the legend say it already; a picture or slide keeps the words (UI-NEXT-016).
+    const said = periods ? plainSubtitle(option, scenarios) : option;
+    const kept = lock.current ? withAxes(said, lock.current) : said;
     const shownOption = phone ? kept : withDownload(withLock(kept, !!lock.current, () => toggleLock.current()), () => openDownload.current(), () => saveExcel.current(), () => saveCsv.current(), () => copyPicture.current());
     const fitted = evenPlot(fitTitle(fitLegend(shownOption, el.current?.clientWidth ?? 0), el.current?.clientWidth ?? 0));
     c.setOption(fitted, { notMerge: true });
@@ -635,11 +645,10 @@ export function Chart(props: {
         return { start, end, from: shortYears(from), to: shortYears(to) };
       },
     };
-  }, [props.data, props.type, props.title, props.unit, (props.context ?? []).join("\u0000"), props.fold, props.decorate, phone, style, names, locked, periods, props.decorate ? size.height : 0]);
+  }, [props.data, props.type, props.title, props.unit, (props.context ?? []).join("\u0000"), props.fold, props.decorate, phone, style, names, scenarios, locked, periods, props.decorate ? size.height : 0]);
 
   return (
     <>
-      {head && <PhoneHeadline head={head.h} text={head.text} />}
       <div ref={frame} className="chart-frame">
         <div ref={el} className="chart" style={{ height: size.height, width: size.width && size.width < space.width ? size.width : "100%" }} />
       </div>
@@ -754,18 +763,4 @@ function usePhone(): boolean {
     return () => m.removeEventListener("change", on);
   }, [query]);
   return phone && isPhone(typeof window === "undefined" ? PHONE_WIDTH : window.innerWidth);
-}
-
-/** The headline number over a chart on a phone (GRA-PHONE-002): the latest value, and the change since the first year. */
-function PhoneHeadline({ head, text }: { head: Headline; text: (v: number) => string }) {
-  const change = head.from?.change;
-  return (
-    <div className="chart-headline">
-      <span className="chart-headline-value">{text(head.value)}</span>
-      <span className="chart-headline-at">{head.at}</span>
-      {head.from && change !== null && change !== undefined && Number.isFinite(change) && (
-        <span className={change >= 0 ? "chart-headline-change up" : "chart-headline-change down"}>{change >= 0 ? "▲" : "▼"} {Math.abs(change * 100).toLocaleString("en-NZ", { maximumFractionDigits: 1 })}% since {head.from.at}</span>
-      )}
-    </div>
-  );
 }

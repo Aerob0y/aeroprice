@@ -1,6 +1,6 @@
 /**
- * Phone chart rules (GRA-PHONE-001 to 004): under 700 px wide, easy to read beats full detail. A chart shows a headline
- * number first, its few largest series and Other, larger text, no data labels on every bar, at most five year labels,
+ * Phone chart rules (GRA-PHONE-001 to 004): under 700 px wide, easy to read beats full detail. A chart shows
+ * its few largest series and Other, larger text, no data labels on every bar, at most five year labels,
  * and a short legend below. Pure, so the rules can be tested without a browser.
  */
 import { NOTES_SERIES, SPANS_SERIES } from "./notes.js";
@@ -14,8 +14,8 @@ export const PHONE_SERIES = 4;
 export const PHONE_TICKS = 5;
 /** Legend names are cut to this many characters with "…". */
 export const PHONE_LEGEND_CHARS = 16;
-/** Text sizes on a phone (px): title, axis and legend labels, headline number. */
-export const PHONE_FONT = { title: 17, label: 13, headline: 26 } as const;
+/** Text sizes on a phone (px): title, axis and legend labels. */
+export const PHONE_FONT = { title: 17, label: 13 } as const;
 
 export const isPhone = (width: number) => width < PHONE_WIDTH;
 
@@ -60,49 +60,6 @@ export function shortName(name: string, chars = PHONE_LEGEND_CHARS): string {
 /** The step between year labels so that at most `PHONE_TICKS` show (ECharts' interval: labels skipped between). */
 export function tickInterval(categories: number, ticks = PHONE_TICKS): number {
   return categories <= ticks ? 0 : Math.ceil(categories / ticks) - 1;
-}
-
-export interface Headline {
-  /** The last category with a value, e.g. "FY2037". */
-  at: string;
-  value: number;
-  /** The first category with a value, and the change from it as a fraction, when there are two or more. */
-  from?: { at: string; change: number | null };
-}
-
-/**
- * The headline number shown above a chart on a phone (GRA-PHONE-002): the chosen version's value in the last category
- * with one, on a chart along years (the stack total for stacked charts and a chart of one series; the largest series for lines
- * of several), and its change from the first category with one. Null when there is nothing to show.
- */
-export function headline(data: ChartData, type: "bar" | "stacked" | "line" | "area"): Headline | null {
-  const primary = data.versions?.primary;
-  const own = data.series.filter((s) => primary === undefined || s.version === undefined || s.version === primary).filter((s) => s.version !== data.versions?.baseline || s.version === primary);
-  if (!own.length || !data.categories.length) return null;
-  // Only along years: a chart of pools, steps or projects has no first and last year to compare.
-  if (!data.categories.every((c) => /^(FY)?\d{4}/.test(c))) return null;
-  const add = type === "stacked" || type === "area" || new Set(own.map(groupOf)).size === 1;
-  const at = (i: number): number | null => {
-    const vals = own.map((s) => s.values[i]).filter((v): v is string => v !== null && v !== undefined);
-    if (!vals.length) return null;
-    return add ? vals.reduce((t, v) => t + Number(v), 0) : Math.max(...vals.map(Number));
-  };
-  // For lines of several series, follow the series largest in the last category, so first and last are the same line.
-  let value: (i: number) => number | null = at;
-  const lastIdx = [...data.categories.keys()].reverse().find((i) => at(i) !== null);
-  if (lastIdx === undefined) return null;
-  if (!add) {
-    const lead = own.reduce((a, b) => (num(b.values[lastIdx]) > num(a.values[lastIdx]) ? b : a));
-    value = (i) => (lead.values[i] === null || lead.values[i] === undefined ? null : Number(lead.values[i]));
-  }
-  const firstIdx = data.categories.findIndex((_, i) => value(i) !== null);
-  const last = value(lastIdx)!;
-  const h: Headline = { at: data.categories[lastIdx]!, value: last };
-  if (firstIdx >= 0 && firstIdx < lastIdx) {
-    const first = value(firstIdx)!;
-    h.from = { at: data.categories[firstIdx]!, change: first === 0 ? null : (last - first) / Math.abs(first) };
-  }
-  return h;
 }
 
 type Loose = Record<string, unknown>;
@@ -154,14 +111,4 @@ function phoneAxis(axis: Loose, categories: number): Loose {
   return axis.type === "category"
     ? { ...axis, axisLabel: { ...label, interval: tickInterval(categories), hideOverlap: true } }
     : { ...axis, splitNumber: 4, axisLabel: label };
-}
-
-/**
- * A headline value with its unit in words (GRA-PHONE-002): money puts the dollar sign first ("$9.09 per passenger",
- * "$12.3m"), a percentage is already in the number, and other units follow it ("2.35 million passengers").
- */
-export function headlineText(number: string, label: string): string {
-  if (label === "%" || number.endsWith("%")) return number;
-  if (label.startsWith("$")) return `$${number}${label.slice(1)}`;
-  return `${number} ${label}`.trim();
 }

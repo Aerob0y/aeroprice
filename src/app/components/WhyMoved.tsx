@@ -21,16 +21,6 @@ export const WHY_LINKS: Record<WhyPanelId, StepChart> = {
   price: { kind: "view", name: "averagePrice" },
 };
 
-const signed = (n: number, f: (x: number) => string) => (n === 0 ? "no change" : `${n > 0 ? "+" : "−"}${f(Math.abs(n))}`);
-const CHANGE: Record<WhyPanelId, (v: number) => string> = {
-  passengers: (v) => `${signed(v, (x) => (x / 1e6).toLocaleString("en-NZ", { maximumFractionDigits: 2 }) + "m")} passengers over the years shown`,
-  opex: (v) => `${signed(v, (x) => "$" + (x / 1000).toLocaleString("en-NZ", { maximumFractionDigits: 1 }) + "m")} over the years shown`,
-  capex: (v) => `${signed(v, (x) => "$" + (x / 1000).toLocaleString("en-NZ", { maximumFractionDigits: 1 }) + "m")} commissioned over the years shown`,
-  wacc: (v) => `${signed(v * 100, (x) => x.toLocaleString("en-NZ", { maximumFractionDigits: 2 }) + " pts")} in the last year`,
-  aeroShare: (v) => `${signed(v * 100, (x) => x.toLocaleString("en-NZ", { maximumFractionDigits: 1 }) + " pts")} in the last year`,
-  price: (v) => `${signed(v, (x) => "$" + x.toFixed(2))} a passenger in the last year`,
-};
-
 export function WhyMoved({ results, pick, go }: { results: Results; pick: VersionPick; go?: ((tab: string) => void) | undefined }) {
   const compared = pick.baseline && pick.baseline !== pick.version ? pick.baseline : null;
   const panels = useMemo(() => whyMovedPanels(results, pick.version, compared), [results, pick.version, compared]);
@@ -40,7 +30,6 @@ export function WhyMoved({ results, pick, go }: { results: Results; pick: Versio
   };
   return (
     <section className="panel view why-moved">
-      <p className="hint">{compared ? `${pick.version} (dark line) against ${compared} (teal line), year by year.` : "Choose a pricing to compare with to see both side by side."}</p>
       <div className="why-grid">
         {panels.map((p) => (
           <div key={p.id} className="why-panel">
@@ -49,7 +38,6 @@ export function WhyMoved({ results, pick, go }: { results: Results; pick: Versio
               <span className="spacer" />
               {go && <button className="link" onClick={() => open(p.id)}>Open</button>}
             </div>
-            {p.change !== null && compared && <p className="hint">{pick.version}: {CHANGE[p.id](Number(p.change))}</p>}
             {p.data ? <Chart data={p.data} type="line" title={p.title} unit={p.data.unit ?? undefined} fold={false} /> : <p className="hint">No figures for this panel.</p>}
           </div>
         ))}

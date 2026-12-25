@@ -28,6 +28,8 @@ export interface ChartExport {
   share?: number;
   /** The short names charts give scenarios and versions (UI-CNAME-003); full names when left out. */
   names?: ChartNames;
+  /** Every name a scenario or version goes by, full and short, so a page can leave out what its scenario bar says (UI-NEXT-016). */
+  scenarios?: ReadonlySet<string>;
 }
 
 export const ChartExportContext = createContext<ChartExport>({ style: readChartStyle(undefined, HOUSE_COLOURS), sourceNote: "aeroprice" });
