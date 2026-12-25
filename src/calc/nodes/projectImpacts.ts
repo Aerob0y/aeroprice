@@ -34,7 +34,7 @@ const ZERO = new Decimal(0);
 const PARTS = ["Spend", "Commissioned", "Opening value", "Depreciation", "Revaluation", "Closing value", "Tax depreciation", "Opex"] as const;
 type Part = (typeof PARTS)[number];
 const text = (v: unknown) => (v === null || v === undefined ? "" : String(v).trim());
-const dec = (v: unknown) => (text(v) === "" ? ZERO : new Decimal(text(v)));
+const dec = (v: unknown) => (v === "0" || text(v) === "" ? ZERO : new Decimal(text(v)));
 const fyNum = (fy: unknown) => Number(String(fy).slice(2));
 
 /** The project impacts node; it reads the projects file when `withProjects`, and the opex forecast when `withOpex`. */
@@ -42,6 +42,7 @@ export function projectImpactsNode(withProjects: boolean, withOpex: boolean): Ca
   return {
     id: PROJECT_IMPACTS,
     version: 3,
+    late: true,
     reads: {
       datasets: withProjects ? [PROJECTS] : [],
       settings: [],
@@ -69,7 +70,9 @@ export function projectImpactsNode(withProjects: boolean, withOpex: boolean): Ca
         const p = pool ?? "";
         let rec = byPool.get(p);
         if (!rec) byPool.set(p, (rec = Object.fromEntries(PARTS.map((x) => [x, ZERO])) as Record<Part, Decimal>));
-        rec[part] = rec[part].plus(dec(value));
+        const d = dec(value);
+        // Adding zero leaves a sum as it is, so it is skipped (most parts of most years are zero).
+        if (!d.isZero()) rec[part] = rec[part].plus(d);
       };
       const hasCol = (t: Table, c: string) => t.columns.some((x) => x.name === c);
       for (const r of capex.rows) {
@@ -172,7 +175,7 @@ export function projectImpactsNode(withProjects: boolean, withOpex: boolean): Ca
             const before = roc.minus(s.Revaluation).minus(interest).plus(s.Depreciation).minus(s["Tax depreciation"]);
             const tax = taxRate.isZero() ? ZERO : taxRate.dividedBy(new Decimal(1).minus(taxRate)).times(before);
             const rr = s.Opex.plus(s.Depreciation).minus(s.Revaluation).plus(roc).plus(tax);
-            for (const p of PARTS) t[p] = t[p].plus(s[p]);
+            for (const p of PARTS) if (!s[p].isZero()) t[p] = t[p].plus(s[p]);
             t["Return on capital"] = t["Return on capital"].plus(roc);
             t.Tax = t.Tax.plus(tax);
             t["Revenue requirement"] = t["Revenue requirement"].plus(rr);

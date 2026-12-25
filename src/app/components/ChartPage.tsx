@@ -7,7 +7,7 @@
 import { About } from "./About.js";
 import { dollarsPerUnit } from "../../graphing/mixed.js";
 import type * as echarts from "echarts";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { ChartData, ChartSpec, ChartView, KeyChart } from "../../contracts/chart.js";
 import type { Edit } from "../../state/app.js";
 import type { Table } from "../../contracts/table.js";
@@ -15,7 +15,7 @@ import { aggregate, columnValues, drillState } from "../../graphing/aggregate.js
 import { chartContext, subtitleWords } from "../../graphing/context.js";
 import { filterDefs } from "../../graphing/filters.js";
 import { applyView, updateView, viewOf, type Shown } from "../../graphing/options.js";
-import { isRate, unitWords } from "../../graphing/units.js";
+import { isPassengers, tableUnitWords } from "../../graphing/chartTable.js";
 import { CUSTOM, customChart, customCharts, keptKey, keyChartTag, mainCharts, openingStep, searchCharts, togglePin, viewName } from "../chartPage.js";
 import { activeSwaps, type SwapLine } from "../versionSwap.js";
 import { specOnLines } from "../inputVersions.js";
@@ -25,7 +25,7 @@ import { savedViewOf, topic, TOPICS, type TopicId } from "../story.js";
 import { nodeTitle } from "../names.js";
 import { isOnDemand, useDemand } from "../demand.js";
 import { Chart } from "./Chart.js";
-import { ChartThumb } from "./next/ChartThumb.js";
+import { PeriodsContext } from "../periodShade.js";
 import { ChartNotes, LabelsPick, PeriodsPick, SeriesTicks, viewDecorate } from "./ChartOptions.js";
 import { ChartTableView, TableChoices } from "./ChartTable.js";
 import { periodFirstYears } from "../../graphing/categoryPrices.js";
@@ -33,7 +33,7 @@ import { airlinePeriods, type AirlinePeriodLine } from "../../graphing/airlines.
 import { PriceSolveTable } from "./PriceSolve.js";
 import { agreementPeriods } from "../../graphing/agreements.js";
 import DecimalBase from "decimal.js";
-import { defaultSpec, fmtIn } from "./Explorer.js";
+import { defaultSpec, fmtIn, tableCellIn } from "./Explorer.js";
 import { FilterBar } from "./FilterBar.js";
 import { StepChartView, type StoryContext } from "./Story.js";
 import type { VersionListModel } from "./Views.js";
@@ -136,8 +136,8 @@ export function ChartPage(props: {
   /** Another tab sent to the Compare panel from the header, and how to change or clear it (UI-NAV-003). */
   otherTab?: OtherTab | null;
   setOtherTab?: (o: OtherTab | null) => void;
-  /** The new look (UI-NEXT-004): the same page as one chart with thumbnails under it and this card beside it. */
-  next?: { card: ReactNode; editData?: (() => void) | undefined };
+  /** The new look (UI-NEXT-004): the same page as one chart with its other charts as buttons under it and this card beside it. */
+  next?: { card: ReactNode };
 }) {
   const { ctx, next } = props;
   const t = topic(props.topic);
@@ -255,6 +255,7 @@ export function ChartPage(props: {
   const seriesNames = [...new Set(shown?.data.series.map((s) => s.name) ?? [])];
   const axis = rightOpen && !tabView && mode === "forecast" && sameScale && view.axis !== "auto" && spec ? sharedAxis(shown?.data ?? null, shownOther?.data ?? null, spec.type) : null;
   // The first year of each pricing period of the chosen pricing, for the "Start of each pricing period" labels.
+  const periodsHere = useContext(PeriodsContext);
   const periodStarts = useMemo(() => periodFirstYears(ctx.results.prices, ctx.pick.version), [ctx.results.prices, ctx.pick.version]);
   const labelUnit = shown?.unit && shown.unit.startsWith("index") ? shown.unit : undefined;
   // Passengers by year in the shown pricing, for the per-passenger line (GRA-MIX-005).
@@ -737,12 +738,16 @@ export function ChartPage(props: {
     return (
       <div className="next-topic">
         <div className="next-main">
+          <div className="next-details next-charts" role="group" aria-label="Charts">
+            {mains.map((c) => <button key={c.id} className={c.id === item?.id ? "on" : undefined} aria-current={c.id === item?.id ? "true" : undefined} disabled={c.kind === "spec" && !ctx.results[c.node] && !isOnDemand(c.node)} onClick={() => { setChartId(c.id); setMissing(null); setActive(null); }}>{c.name}</button>)}
+            <button className={panel === "all" ? "on" : undefined} aria-expanded={panel === "all"} onClick={() => setPanel(panel === "all" ? null : "all")}>All charts ({list.length})</button>
+          </div>
+          {panel === "all" && <section className="next-card next-all">{allCharts}</section>}
           <section className="next-card next-chart">
             <div className="next-tools">
-              {(spec || next.editData) && <div className="segmented" role="group" aria-label="Show as">
-                <button className={!view.table ? "on" : undefined} aria-pressed={!view.table} disabled={!spec} onClick={() => onView({ table: undefined })}>Chart</button>
-                {spec && <button className={view.table ? "on" : undefined} aria-pressed={!!view.table} onClick={() => onView({ table: {} })}>Table</button>}
-                {next.editData && <button onClick={next.editData}>Edit data</button>}
+              {spec && <div className="segmented" role="group" aria-label="Show as">
+                <button className={!view.table ? "on" : undefined} aria-pressed={!view.table} onClick={() => onView({ table: undefined })}>Chart</button>
+                <button className={view.table ? "on" : undefined} aria-pressed={!!view.table} onClick={() => onView({ table: {} })}>Table</button>
               </div>}
               {(chart || (step && !step.ownCompare) || tableItem) && (
                 <label className="next-compare">Compare
@@ -757,21 +762,11 @@ export function ChartPage(props: {
                 </label>
               )}
               <span className="spacer" />
-              <button className={panel === "change" ? "on" : undefined} disabled={!spec} aria-expanded={panel === "change"} onClick={() => setPanel(panel === "change" ? null : "change")}>Change</button>
+              {spec && <button className={panel === "change" ? "on" : undefined} aria-expanded={panel === "change"} onClick={() => setPanel(panel === "change" ? null : "change")}>Change</button>}
               {props.keyCharts.editable && <button disabled={!item || !!tableItem || (!!chart && (!spec || !table))} onClick={() => (viewForm ? setViewForm(null) : openForm(null))}>Add to pack</button>}
             </div>
-            <div className={right ? "next-pair" : undefined}><div>{middle}</div>{right}</div>
+            <PeriodsContext.Provider value={view.periods?.mode === "none" ? null : periodsHere}><div className={right ? "next-pair" : undefined}><div>{middle}</div>{right}</div></PeriodsContext.Provider>
           </section>
-          <div className="next-thumbs" role="group" aria-label="Charts">
-            {mains.map((c) => (
-              <button key={c.id} className={c.id === item?.id ? "next-thumb on" : "next-thumb"} aria-current={c.id === item?.id ? "true" : undefined} disabled={c.kind === "spec" && !ctx.results[c.node] && !isOnDemand(c.node)} onClick={() => { setChartId(c.id); setMissing(null); setActive(null); }}>
-                <ChartThumb chart={c} table={c.kind === "spec" ? ctx.results[c.node] : undefined} kept={c.kind === "spec" ? props.keptCharts?.[keptKey(props.topic, c.id)] : undefined} version={ctx.pick.version} yearEndMonth={ym} />
-                <span>{c.name}</span>
-              </button>
-            ))}
-            <button className={panel === "all" ? "next-thumb next-thumb-all on" : "next-thumb next-thumb-all"} aria-expanded={panel === "all"} onClick={() => setPanel(panel === "all" ? null : "all")}><b>{list.length}</b><span>All charts</span></button>
-          </div>
-          {panel === "all" && <section className="next-card next-all">{allCharts}</section>}
         </div>
         <aside className="next-side">
           {/* Opened by Add to pack: the views and their form come to the top. */}
@@ -833,10 +828,10 @@ export function ResultTable({ table, version }: { table: Table | undefined; vers
     <div className="table-wrap">
       <table className="numbers">
         <caption>{versioned ? version : ""}</caption>
-        <thead><tr>{cols.map((c) => <th key={c.name}>{c.name}</th>)}</tr></thead>
+        <thead><tr>{cols.map((c) => <th key={c.name}>{c.name}{c.role === "fact" && isPassengers(c.unit) ? " (000)" : ""}</th>)}</tr></thead>
         <tbody>
           {rows.slice(0, MAX_TABLE_ROWS).map((r, i) => (
-            <tr key={i}>{cols.map((c) => <td key={c.name} className={c.role === "fact" ? "num" : undefined}>{c.role === "fact" && r[c.name] !== null ? fmtIn(c.unit)(String(r[c.name])) : String(r[c.name] ?? "")}</td>)}</tr>
+            <tr key={i}>{cols.map((c) => <td key={c.name} className={c.role === "fact" ? "num" : undefined}>{c.role === "fact" && r[c.name] !== null ? tableCellIn(c.unit)(String(r[c.name])) : String(r[c.name] ?? "")}</td>)}</tr>
           ))}
         </tbody>
       </table>
@@ -922,11 +917,11 @@ export function AgreementsTable({ table, airlines, version }: { table: Table | u
 
 /** The numbers a chart draws, one row per series, in the chart's unit. */
 function Numbers({ data }: { data: ChartData }) {
-  const cell = fmtIn(data.unit);
+  const cell = tableCellIn(data.unit);
   return (
     <div className="table-wrap">
       <table className="numbers">
-        {data.unit && <caption>Values in {isRate(data.unit) ? "%" : unitWords(data.unit)}</caption>}
+        {data.unit && <caption>Values in {tableUnitWords(data.unit)}</caption>}
         <thead>
           <tr>
             <th>{data.seriesColumn ?? ""}</th>

@@ -28,8 +28,9 @@ export function buildGraph(nodeList: readonly CalcNode[]): Graph {
     }
     remaining.set(n.id, new Set(n.reads.nodes).size);
   }
-  // Kahn's algorithm with a sorted ready list, so the order is the same every run.
-  const ready = [...remaining].filter(([, c]) => c === 0).map(([id]) => id).sort();
+  // Kahn's algorithm with a sorted ready list, late nodes last (ENG-030), so the order is the same every run.
+  const byTurn = (a: string, b: string) => Number(!!nodes.get(a)!.late) - Number(!!nodes.get(b)!.late) || (a < b ? -1 : a > b ? 1 : 0);
+  const ready = [...remaining].filter(([, c]) => c === 0).map(([id]) => id).sort(byTurn);
   const order: string[] = [];
   while (ready.length) {
     const id = ready.shift()!;
@@ -39,7 +40,7 @@ export function buildGraph(nodeList: readonly CalcNode[]): Graph {
       remaining.set(d, left);
       if (left === 0) {
         ready.push(d);
-        ready.sort();
+        ready.sort(byTurn);
       }
     }
   }

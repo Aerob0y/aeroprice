@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -15,6 +16,14 @@ import { pricingsOf } from "../src/app/pricings.js";
 import { bundledAppState } from "../src/app/southlake.js";
 import { SCREENS, storyTab } from "../src/app/story.js";
 import { toModelState } from "../src/state/app.js";
+import { chartOption, evenLeft, homeStyle } from "../src/app/components/Chart.js";
+import { PeriodsPick } from "../src/app/components/ChartOptions.js";
+import { PeriodsContext } from "../src/app/periodShade.js";
+import { VersionsPage } from "../src/app/components/Pricings.js";
+import { PriceGraph, PriceTable } from "../src/app/components/next/PriceGraph.js";
+import { shortNames } from "../src/app/shortNames.js";
+import { categoryFirstYears, periodFirstYears } from "../src/graphing/categoryPrices.js";
+import { BAND_SERIES, withDefaultBands, type PeriodShading } from "../src/graphing/periodBands.js";
 import { chartSize } from "../src/graphing/chartSize.js";
 import { renderPage, southlakeResults } from "./pages.js";
 
@@ -55,10 +64,17 @@ describe("the new look", () => {
     const nav = renderToStaticMarkup(createElement(PlacesNav, { tab: storyTab("wacc", 1), open: () => {} }));
     expect(nav).toMatch(/aria-current="page"[^>]*>Revenue</);
     expect(nav).not.toContain("aria-haspopup");
+    expect(nav).not.toMatch(/›|&gt;/);
     // The scenario shown and the one compared with are two chips in their own colours, and one icon on a narrow screen.
     const list = {} as Parameters<typeof ScenarioSwitch>[0]["list"];
-    const chips = renderToStaticMarkup(createElement(ScenarioSwitch, { list, shown: "Plan A", compared: "Plan B", madeOf: [] }));
-    expect(chips).toMatch(/next-shown" style="--c:([^"]+)".*<b>Plan A<\/b>.*next-compared" style="--c:(?!\1)[^"]+".*<b>Plan B<\/b>.*next-switch-icon/);
+    const chips = renderToStaticMarkup(createElement(ScenarioSwitch, { list, shown: "Plan A", compared: "Plan B", madeOf: [], openScenarios: () => {} }));
+    expect(chips).toMatch(/next-shown" style="--c:([^"]+)".*<b>Plan A<\/b>.*next-compared" style="--c:(?!\1)[^"]+".*<b>Plan B<\/b>/);
+    expect(chips).not.toContain("next-switch-icon");
+    const icon = renderToStaticMarkup(createElement(ScenarioSwitch, { icon: true, list, shown: "Plan A", compared: "Plan B", madeOf: [], openScenarios: () => {} }));
+    expect(icon).toContain("next-switch-icon");
+    expect(chips).toMatch(/^<button class="next-scenarios">Scenarios:<\/button>/);
+    expect(icon).not.toContain("Scenarios:");
+    expect(icon).not.toContain("next-shown");
     expect(chips).toContain('aria-label="Showing Plan A, compared with Plan B"');
     const head = renderToStaticMarkup(createElement(PlaceHead, { tab: storyTab("disposals", 1), open: () => {} }));
     for (const name of ["Asset base", "Depreciation", "Tilted depreciation", "Revaluation", "Disposals", "Useful lives", "Remaining lives"]) expect(head).toContain(`>${name}<`);
@@ -75,7 +91,12 @@ describe("the new look", () => {
     expect(c.comparedPrices.map((s) => s.name)).toEqual(c.prices.map((s) => s.name));
     const html = renderToStaticMarkup(createElement(NextHome, { name: "Ridgeway", results, pick, go: () => {}, shown: (t: string) => t !== "airports" }));
     // Every box of the current Home, with the same name, icon and page.
-    for (const b of HOME_BOXES) expect(NEXT_HOME_BOXES).toContainEqual(expect.objectContaining({ id: b.id, label: b.label, icon: b.icon, tab: homeTab(b.opens) }));
+    for (const b of HOME_BOXES) expect(NEXT_HOME_BOXES).toContainEqual(expect.objectContaining({ id: b.id, label: b.label, icon: b.icon, tab: b.id === "pricings" ? "periods" : homeTab(b.opens) }));
+    // Six big boxes, two rows of three, lead into prices; Pricing options holds its choices as pills.
+    const rows = NEXT_HOME_BOXES.filter((b) => b.kind === "card" && b.band !== "compare").sort((l, r) => l.y - r.y || l.x - r.x);
+    expect(rows.map((b) => b.label)).toEqual(["Existing assets", "Operating costs", "Passengers", "Capital plan", "Asset base", "Pricing options"]);
+    expect(new Set(rows.map((b) => b.y)).size).toBe(2);
+    expect(NEXT_HOME_BOXES.filter((b) => b.kind === "pill" && b.x === rows[5]!.x && b.y > rows[5]!.y).sort((l, r) => l.y - r.y).map((b) => b.label)).toEqual(["Pricing periods", "Tilt and wash-ups", "Return allowed"]);
     for (const b of NEXT_HOME_BOXES) {
       if (b.id !== "airports") expect(html).toContain(`<span>${b.label}</span>`);
       expect(placeOf(b.tab) ?? b.tab, b.id).not.toBeNull();
@@ -85,6 +106,8 @@ describe("the new look", () => {
       expect(b.x >= a.x && b.y >= a.y && b.x + b.w <= a.x + a.w && b.y + b.h <= a.y + a.h, b.id).toBe(true);
       for (const o of [...NEXT_HOME_BOXES.filter((x) => x !== b), NEXT_HOME_GRAPH]) expect(o.x >= b.x + b.w || b.x >= o.x + o.w || o.y >= b.y + b.h || b.y >= o.y + o.h, b.id).toBe(true);
     }
+    expect(NEXT_HOME_BOXES.filter((b) => b.band === "compare").map((b) => `${b.label} ${b.kind} ${b.tone}`).sort()).toEqual(["Other airports", "Pack", "What changed", "What if"].map((n) => `${n} card plain`));
+    expect(html).not.toMatch(/tone-amber|tone-lilac|home-area|<h1>/);
     // One graph: prices until a box is pointed at.
     expect(html.match(/class="mini-chart"/g)).toHaveLength(1);
     expect(html).toContain('aria-label="Prices, $ per passenger"');
@@ -99,13 +122,15 @@ describe("the new look", () => {
     expect(homeCharts({}, pick)).toBeNull();
   });
 
-  it("gives a topic one chart with thumbnails, and leaves the current page as it was (covers UI-NEXT-004)", () => {
+  it("gives a topic one chart with its others as buttons, and leaves the current page as it was (covers UI-NEXT-004)", () => {
     const south = southlakeResults();
-    const next = { card: createElement("p", null, "the card"), editData: () => {} };
+    const next = { card: createElement("p", null, "the card") };
     const html = renderPage("traffic", 1, south, undefined, [], { next });
     expect(html).toContain("the card");
-    for (const word of [">Table<", ">Edit data<", ">Change<", ">Add to pack<", "All charts", ">Dashed line<", ">Side by side<", ">Difference<", ">Every scenario<"]) expect(html).toContain(word);
-    expect(html).toContain("next-thumb on");
+    for (const word of [">Table<", ">Change<", ">Add to pack<", "All charts", ">Dashed line<", ">Side by side<", ">Difference<", ">Every scenario<"]) expect(html).toContain(word);
+    expect(html).not.toContain("Edit data");
+    expect(html).toMatch(/aria-label="Charts"><button class="on" aria-current="true">/);
+    expect(html).not.toContain("mini-chart");
     expect(html).not.toContain("lab-strip");
     const current = renderPage("traffic", 1, south);
     expect(current).not.toContain("next-");
@@ -154,4 +179,77 @@ describe("the new look", () => {
     expect(w.byYear.get("FY2034")).toBeLessThan(0);
     expect(washupEffect(results, "Last plan").byYear.size).toBe(0);
   }, 60_000);
+
+  it("shades the pricing periods behind every chart by year (covers UI-NEXT-008)", () => {
+    const starts = periodFirstYears(results.prices, pick.version);
+    const data = { categories: ["FY2028", "FY2029", "FY2030", "FY2034"], series: [{ name: "A", values: ["1", "2", "3", "4"] }], seriesColumn: null };
+    const base = chartOption(data, "bar", "Chart", undefined, false);
+    type Drawn = { series: { name: string; markArea?: { data: { name?: string }[][] } }[] };
+    const names = (o: unknown) => (o as Drawn).series.find((s) => s.name === BAND_SERIES)?.markArea?.data.map((d) => d[0]!.name);
+    const once = withDefaultBands(base, data.categories, starts);
+    expect(names(once)).toEqual(["PSE5", "PSE6"]);
+    expect((once as unknown as Drawn).series[0]!.name).toBe("A");
+    expect(withDefaultBands(once, data.categories, starts)).toBe(once);
+    // A chart that marks the periods itself keeps its own names.
+    const named = { ...base, series: [{ ...base.series[0]!, markLine: { data: [{ name: "PSE5" }, { name: "PSE6" }] } }] };
+    expect(names(withDefaultBands(named, data.categories, starts))).toEqual(["", ""]);
+    expect(withDefaultBands(base, ["Land", "Airfield"], starts)).toBe(base);
+    // Shaded unless told not to, only where the look gives the periods.
+    const choice = (value: PeriodShading | undefined, own: boolean) => renderToStaticMarkup(createElement(PeriodsContext.Provider, { value: own ? starts : null }, createElement(PeriodsPick, { value, periods: ["PSE5"], onChange: () => {} }))).match(/value="([^"]+)" selected/)?.[1];
+    expect([choice(undefined, true), choice({ mode: "none" }, true), choice(undefined, false)]).toEqual(["each", "none", "none"]);
+  });
+
+  it("starts and ends the years at the same point on graphs of one width (covers UI-NEXT-009)", () => {
+    const c = homeCharts(results, pick)!;
+    const spans = (["prices", "passengers", "costs", "assets", "capital", "revenue"] as const).map((id) => renderToStaticMarkup(createElement(HomeGraph, { id, charts: c, version: pick.version, w: 460, h: 360 })).match(/<line x1="([\d.]+)" x2="([\d.]+)"/)!.slice(1, 3));
+    expect(new Set(spans.map((s) => s.join()))).toEqual(new Set(["58,400"]));
+    const width = (values: string[]) => (evenLeft(chartOption({ categories: ["FY2028"], series: [{ name: "A", values }], seriesColumn: null }, "bar", "Chart", undefined, false)) as unknown as { yAxis: { axisLabel: { width: number } } }).yAxis.axisLabel.width;
+    expect(width(["1"])).toBe(width(["123456"]));
+  });
+
+  it("shows names in full (covers UI-NEXT-010)", () => {
+    const long = "Terminal programme with the second runway and the long name";
+    const chips = renderToStaticMarkup(createElement(ScenarioSwitch, { list: {} as Parameters<typeof ScenarioSwitch>[0]["list"], shown: long, compared: long, madeOf: [], openScenarios: () => {} }));
+    expect(chips.split(`<b>${long}</b>`)).toHaveLength(3);
+    expect(readFileSync("src/app/components/next/next.css", "utf8")).not.toMatch(/ellipsis/);
+    expect(readFileSync("src/app/components/Views.tsx", "utf8")).not.toMatch(/width: \d+, overflow: "truncate"/);
+  });
+
+  it("keeps the Scenarios page calm, with short names (covers UI-NEXT-011)", () => {
+    const names = shortNames(["Pack 2026: New", "Pack 2026: Old", "Sent", "A: Same", "B: Same", "C: Sent"]);
+    expect(["Pack 2026: New", "Pack 2026: Old", "Sent", "A: Same", "B: Same", "C: Sent"].map(names)).toEqual(["New", "Old", "Sent", "A: Same", "B: Same", "C: Sent"]);
+    const page = (starts: { period: string; at: string }[] | null) => renderToStaticMarkup(createElement(PeriodsContext.Provider, { value: starts }, createElement(VersionsPage, {
+      raw: app.raw, pricings: pricingsOf(app.raw), error: null, editable: true, onShow: () => {}, onStart: () => null, onSwap: () => {}, onRename: () => null, onMakeBase: () => {}, waccOf: () => "7%", periodsOf: () => ({ text: "PSE4: FY2027-FY2029", own: false }),
+    })));
+    const html = page([]);
+    expect(html).toContain("<h2>Scenarios</h2>");
+    expect(html).toContain('cell-pick-text">Same');
+    // The WACC and the periods are the same everywhere, so they wait behind the button.
+    expect(html).toMatch(/Show \d+ more, the same in every scenario/);
+    expect(html).not.toContain("WACC");
+    expect(html).not.toMatch(/What it is made of|one version of each input/);
+    expect(html).toContain("<summary>Edit</summary>");
+    expect(html).toContain("<summary>Input versions</summary>");
+    const current = page(null);
+    expect(current).toContain("Pricings and versions");
+    expect(current).toContain("WACC");
+    expect(current).not.toContain('cell-pick-text">Same');
+  });
+
+  it("opens Prices on one graph in Home's style (covers UI-NEXT-012)", () => {
+    const table = categoryFirstYears(results.prices, results.published_charges, [pick.version, pick.baseline])!;
+    const graph = renderToStaticMarkup(createElement(PriceGraph, { results, pick }));
+    expect(graph.match(/class="mini-chart"/g)).toHaveLength(1);
+    expect(graph).toContain("stroke-dasharray");
+    expect(graph).not.toContain("NaN");
+    const rows = renderToStaticMarkup(createElement(PriceTable, { table, pick }));
+    const first = (v: string) => `$${Number(table.lines.find((l) => l.version === v)!.values[1]).toFixed(2)}`;
+    expect(rows).toContain(`${first(pick.version)}<small`);
+    expect(rows).toContain(`>${first(pick.baseline)}</small>`);
+    const line = { categories: ["FY2028"], series: [{ name: "A", values: ["1"] }], seriesColumn: null };
+    const styled = homeStyle(chartOption(line, "line", "Chart", undefined, false, ["Solid: A; dashed or faded: other versions", "by Market"])) as unknown as { title: { subtext: string }; series: { showSymbol: boolean }[] };
+    expect(styled.title.subtext).toContain("by Market");
+    expect(styled.title.subtext).not.toContain("Solid");
+    expect(styled.series[0]!.showSymbol).toBe(false);
+  });
 });

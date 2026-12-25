@@ -60,7 +60,7 @@ export function TiltPage(props: { view: "price" | "depreciation"; results: Resul
 
   const line = (name: string, m: Map<string, number>, rest: Partial<MiniSeries>, scale = 1): MiniSeries => ({ name, values: drawn!.years.map((y) => (m.has(y) ? m.get(y)! / scale : null)), end: true, named: true, ...rest });
   const wide = typeof window === "undefined" || window.innerWidth >= 700;
-  const size = wide ? { w: 1200, h: 400, right: 170 } : { w: 380, h: 280, right: 118 };
+  const size = wide ? { w: 1200, h: 400, left: 58, right: 170 } : { w: 380, h: 280, left: 52, right: 140 };
   const showWash = washups && !!drawn?.hasWashups;
   const price = (v: number | null) => (v === null ? "" : dollars(v));
   return (

@@ -42,7 +42,7 @@ import { comparisonBases } from "./comparison.js";
 import { inputNodeId } from "./inputs.js";
 import { PERIODS, TIMING_EARLIER, TIMING_SETTINGS } from "./periods.js";
 import { PAST_PRICES, MODEL_PRICES } from "./prices.js";
-import { editOf, existingTotals, projectMovesWith, rerun } from "./washup.js";
+import { editOf, existingTotals, projectMovesWith, rerun, type KeptRolls } from "./washup.js";
 
 export const WASHUPS_NODE = "washups";
 export const WASHUP_PAYMENTS = "washup_payments";
@@ -132,7 +132,7 @@ function agreementLines(rule: WashupRule, base: Table["rows"], agreements: Table
 }
 
 /** The capex lines of one rule for one pair, one set per qualifying project (CALC-WASHUPS-004). */
-function capexLines(rule: WashupRule, inputs: NodeInputs, base: Table["rows"], outturn: string, priced: string, pastPrices: boolean, carry: (period: string, fy: string) => Decimal): Line[] {
+function capexLines(rule: WashupRule, inputs: NodeInputs, base: Table["rows"], outturn: string, priced: string, pastPrices: boolean, carry: (period: string, fy: string) => Decimal, bases: Map<string, { existing: Table; kept: KeptRolls }>): Line[] {
   const { nodes, settings } = inputs;
   const basis = rule.input === "Capex timing" ? "Timing" : rule.input === "Capex amount" ? "Amount" : "Timing and amount";
   const moves = projectMovesWith(nodes[CAPEX]!, priced, outturn, intSetting(settings, "yearEndMonth"), {
@@ -145,10 +145,12 @@ function capexLines(rule: WashupRule, inputs: NodeInputs, base: Table["rows"], o
     envelope: rule.envelope,
   }).filter((m) => m.status === "Washed up");
   if (!moves.length) return [];
-  const existing = existingTotals(inputs, priced);
+  // Every pair and rule with this base shares its existing assets and the plan lines nobody moves.
+  let shared = bases.get(priced);
+  if (!shared) bases.set(priced, (shared = { existing: existingTotals(inputs, priced), kept: { lines: new Map(), read: new Map() } }));
   const lines: Line[] = [];
   for (const m of moves) {
-    const revenue = rerun(inputs, priced, new Map([[m.project, editOf(m)]]), pastPrices, existing);
+    const revenue = rerun(inputs, priced, new Map([[m.project, editOf(m)]]), pastPrices, shared.existing, shared.kept);
     const own = base.map((r) => {
       const pricedRevenue = new Decimal(String(r.Revenue));
       const difference = pricedRevenue.minus(revenue.get(JSON.stringify([String(r.FY), String(r.Charge)])) ?? ZERO);
@@ -213,6 +215,7 @@ export function washupsTable(inputs: NodeInputs, pastPrices: boolean): Table {
   const pairs = comparisonBases(datasets.versions!, pricedVersions);
   const params = parameterLookup(nodes[PARAMS]!);
   const rows: Table["rows"] = [];
+  const bases = new Map<string, { existing: Table; kept: KeptRolls }>();
   for (const rule of rules) {
     for (const [outturn, priced] of pairs) {
       if (!appliesTo(rule, outturn)) continue;
@@ -230,7 +233,7 @@ export function washupsTable(inputs: NodeInputs, pastPrices: boolean): Table {
       // After tax, value neutral (CALC-CARRY-001): an amount washed up in one year is worth (1 - its tax rate) after
       // tax, and is grossed up by the tax rate of the year it is due.
       const keep = (fy: string) => ONE.minus(taxRateOf(params, outturn, fy));
-      const lines = rule.input === "Airline agreements" ? agreementLines(rule, base, nodes[AIRLINE_AGREEMENTS], outturn) : isVolume(rule) ? volumeLines(rule, base, nodes[CHARGE_VOLUMES]!, outturn) : capexLines(rule, inputs, base, outturn, priced, pastPrices, factor);
+      const lines = rule.input === "Airline agreements" ? agreementLines(rule, base, nodes[AIRLINE_AGREEMENTS], outturn) : isVolume(rule) ? volumeLines(rule, base, nodes[CHARGE_VOLUMES]!, outturn) : capexLines(rule, inputs, base, outturn, priced, pastPrices, factor, bases);
       // Share (a recovery may take its own, CALC-WASHUPS-008), then the period limits on the carried total.
       const shareOf = (kept: Decimal) => (kept.isNegative() && rule.shareDown !== null ? rule.shareDown : rule.share);
       const limit = new Map<string, { scale: Decimal; note: string }>();

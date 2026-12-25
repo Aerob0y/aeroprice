@@ -1,19 +1,8 @@
-/** Copy a table or a chart (docs/modules/graphing/spec.md GRA-COPY-001, docs/modules/ui/spec.md UI-COPY-001, 002). */
+/** Read a table off the page and copy a chart (docs/modules/ui/spec.md UI-COPY-001, 002). */
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { chartOption, withDownload } from "../src/app/components/Chart.js";
-import { copyImage, copyTable, readGrid } from "../src/app/components/TableCopy.js";
-import { tableHtml, tableText, type TableGrid } from "../src/graphing/tableCopy.js";
-
-const grid: TableGrid = {
-  caption: "Price per passenger, Ridgeway <draft>",
-  head: [["Category", "Version", "P1 (FY2027)"]],
-  body: [
-    ["Domestic\tjet", "Base", "$12.50"],
-    ["International", "Board & airline", "1,234"],
-    ["Regional\nturboprop", "Base", "–"],
-  ],
-};
+import { copyImage, readGrid } from "../src/app/components/TableCopy.js";
 
 /** A stand-in for a table on the page: only what `readGrid` reads. */
 function fakeTable(o: { caption?: string; head: (string | { text: string; span: number } | { input: string } | { picked: string })[][]; body: (string | { text: string; span: number } | { input: string } | { picked: string })[][] }): HTMLTableElement {
@@ -31,44 +20,14 @@ class FakeSelect {}
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe("copying a table or a chart", () => {
-  it("gives a table as tab-separated text and as an HTML table, cells as shown (covers GRA-COPY-001)", () => {
-    expect(tableText(grid)).toBe("Category\tVersion\tP1 (FY2027)\nDomestic jet\tBase\t$12.50\nInternational\tBoard & airline\t1,234\nRegional turboprop\tBase\t–");
-    const html = tableHtml(grid);
-    expect(html.startsWith("<table><caption>Price per passenger, Ridgeway &lt;draft&gt;</caption><thead><tr><th>Category</th>")).toBe(true);
-    expect(html).toContain("<td>Board &amp; airline</td>");
-    // Numbers are set right, so a spreadsheet takes them as numbers; text and dashes are left as they are.
-    expect(html).toContain('<td style="text-align:right">$12.50</td>');
-    expect(html).toContain('<td style="text-align:right">1,234</td>');
-    expect(html).toContain("<td>–</td>");
-    expect(html.match(/<tr>/g)).toHaveLength(4);
-    expect(tableHtml({ caption: "", head: [], body: [["a"]] })).toBe("<table><tbody><tr><td>a</td></tr></tbody></table>");
-  });
-
-  it("copies the table the pointer is in, reading boxes, lists and spanned cells (covers UI-COPY-001)", async () => {
+describe("reading a table and copying a chart", () => {
+  it("reads boxes, lists and spanned cells as shown, with no copy button over tables (covers UI-COPY-001)", () => {
     vi.stubGlobal("HTMLSelectElement", FakeSelect);
     const read = readGrid(fakeTable({ caption: "Charges", head: [[{ text: "Prices", span: 2 }, "Unit"], ["FY2027", "FY2028", ""]], body: [[{ input: "12.5" }, "13", { picked: "Per passenger" }]] }));
     expect(read).toEqual({ caption: "Charges", head: [["Prices", "", "Unit"], ["FY2027", "FY2028", ""]], body: [["12.5", "13", "Per passenger"]] });
     // With no header the first row is one.
     expect(readGrid(fakeTable({ head: [], body: [["Year", "Price"], ["FY2027", "12"]] }))).toEqual({ caption: "", head: [["Year", "Price"]], body: [["FY2027", "12"]] });
-    // Both kinds go on the clipboard together; text alone where the browser has no ClipboardItem.
-    const written: Record<string, Blob>[] = [];
-    let plain = "";
-    vi.stubGlobal("ClipboardItem", class { constructor(public items: Record<string, Blob>) { written.push(items); } });
-    vi.stubGlobal("navigator", { clipboard: { write: async () => {}, writeText: async (t: string) => { plain = t; } } });
-    await copyTable(fakeTable({ head: [["Year", "Price"]], body: [["FY2027", "12"]] }));
-    expect(Object.keys(written[0]!)).toEqual(["text/html", "text/plain"]);
-    expect(await written[0]!["text/plain"]!.text()).toBe("Year\tPrice\nFY2027\t12");
-    expect(await written[0]!["text/html"]!.text()).toContain("<th>Year</th>");
-    vi.stubGlobal("ClipboardItem", undefined);
-    await copyTable(fakeTable({ head: [["Year"]], body: [["FY2027"]] }));
-    expect(plain).toBe("Year\nFY2027");
-    // One layer serves every table, mounted once by the app.
-    const layer = readFileSync("src/app/components/TableCopy.tsx", "utf8");
-    expect(layer).toContain('document.addEventListener("pointerover", over)');
-    expect(layer).toContain('document.addEventListener("focusin", over)');
-    expect(layer).toContain('{said ?? "Copy table"}');
-    expect(readFileSync("src/app/App.tsx", "utf8")).toContain("<TableCopyLayer />");
+    expect(readFileSync("src/app/App.tsx", "utf8")).not.toContain("TableCopy");
   });
 
   it("offers Copy image on a chart's toolbar and copies a PNG without a network request (covers UI-COPY-002)", async () => {

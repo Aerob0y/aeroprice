@@ -6,8 +6,8 @@ import { describe, expect, it } from "vitest";
 import { Decimal } from "../src/calc/decimal.js";
 import { ChartSpec, ChartView, type ChartData } from "../src/contracts/chart.js";
 import { ChartTableView } from "../src/app/components/ChartTable.js";
-import { aggregate } from "../src/graphing/aggregate.js";
-import { changeFrom, chartTable, fixed, growthAlong, shadeOf, signedPct, tableScale } from "../src/graphing/chartTable.js";
+import { aggregate, toCsv } from "../src/graphing/aggregate.js";
+import { changeFrom, chartTable, fixed, growthAlong, isPassengers, shadeOf, signedPct, tableScale, tableUnitWords } from "../src/graphing/chartTable.js";
 import { southlakeState } from "./southlake.js";
 
 const opex = southlakeState().datasets.opex!;
@@ -143,6 +143,19 @@ describe("a chart as a table", () => {
     expect(plain).not.toContain("background");
     const rate: ChartData = { categories: ["FY2027"], series: [{ name: "WACC", values: ["0.0735"] }], seriesColumn: null, unit: "rate" };
     expect(renderToStaticMarkup(createElement(ChartTableView, { data: rate, title: "WACC", options: { scale: "millions" } }))).toContain('<td class="num">7.4%</td>');
+  });
+
+  it("writes passengers in thousands and says so (covers GRA-TABLE-005)", () => {
+    const data: ChartData = { categories: ["FY2027", "FY2028"], seriesColumn: "Market", unit: "passengers", series: [{ name: "Domestic", values: ["2345678", "2400000"] }, { name: "International", values: ["950", null] }] };
+    const html = renderToStaticMarkup(createElement(ChartTableView, { data, title: "Passengers", options: {} }));
+    expect(html).toContain("<caption>Passengers · values in thousand passengers</caption>");
+    expect(html).toContain('<th scope="row">Domestic</th><td class="num">2,345.7</td><td class="num">2,400.0</td><td class="num total">4,745.7</td>');
+    expect(html).toContain('<th scope="row">International</th><td class="num">1.0</td><td class="num">–</td>');
+    expect([isPassengers("passengers"), isPassengers("passengers per movement"), isPassengers("movements"), isPassengers("$ per passenger"), isPassengers(null)]).toEqual([true, false, false, false, false]);
+    expect(tableUnitWords("movements")).toBe("movements");
+    expect(toCsv(data, "FY")).toContain("2345678");
+    const moves = renderToStaticMarkup(createElement(ChartTableView, { data: { ...data, unit: "movements" }, title: "Movements", options: {} }));
+    expect(moves).toContain('<td class="num">2,345,678</td>');
   });
 
   it("offers Show as a table on the chart pages and keeps it with the chart (covers UI-TABLE-001)", () => {

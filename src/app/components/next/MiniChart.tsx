@@ -1,8 +1,9 @@
 /**
- * The small charts of the new look (UI-NEXT-003 to 007), drawn as plain SVG: Home's boxes, the thumbnails under a
- * topic's chart, the price effect card and the tilt page. Lines or stacked bars by year, pricing periods banded.
+ * The small charts of the new look (UI-NEXT-003, 005, 007), drawn as plain SVG: Home's graph, the price
+ * effect card and the tilt page. Lines or stacked bars by year, pricing periods banded.
  */
-import { BRICK, INK, SERIES, TAN_BAND } from "../../theme.js";
+import { BAND_FILL } from "../../../graphing/periodBands.js";
+import { BRICK, INK, SERIES } from "../../theme.js";
 
 export const MINI_COLOURS = [SERIES.navy, SERIES.teal, SERIES.ochre, SERIES.slate, SERIES.olive, SERIES.mauve, SERIES.lightTeal, SERIES.sand];
 
@@ -50,6 +51,8 @@ export function MiniChart(props: {
   axis?: boolean;
   fmt?: (v: number) => string;
   fromZero?: boolean;
+  /** Room at the left for the axis' labels: the same on every graph of a set, so their years line up (UI-NEXT-009). */
+  left?: number;
   /** Room at the right for the end labels. */
   right?: number;
 }) {
@@ -71,7 +74,7 @@ export function MiniChart(props: {
   const ticks: number[] = [];
   if (props.axis) for (let v = lo; v <= hi + step / 1e6; v += step) ticks.push(Math.abs(v) < step / 1e6 ? 0 : v);
   // Room at the left for the longest axis label.
-  const L = props.axis ? 12 + 6.6 * Math.max(...ticks.map((v) => fmt(v).length)) : 3;
+  const L = props.left ?? (props.axis ? 12 + 6.6 * Math.max(...ticks.map((v) => fmt(v).length)) : 3);
   const bw = (R - L) / Math.max(1, years.length);
   const x = (i: number) => L + bw * (i + 0.5), y = (v: number) => B - ((v - lo) / (hi - lo)) * (B - T);
   // A label every so many years, counted back from the last so it always shows.
@@ -86,7 +89,7 @@ export function MiniChart(props: {
       {props.periods?.map((p, k) => {
         const a = Math.max(0, years.indexOf(p.first)), b = years.indexOf(p.last);
         if (b < 0) return null;
-        return <g key={p.name}>{k % 2 === 0 && <rect x={x(a) - bw / 2} y={T - 2} width={bw * (b - a + 1)} height={B - T + 2} fill={TAN_BAND} opacity={0.55} />}<text x={(x(a) + x(b)) / 2} y={T - 6} fontSize={11} fill={INK.muted} textAnchor="middle">{p.name}</text></g>;
+        return <g key={p.name}>{k % 2 === 0 && <rect x={x(a) - bw / 2} y={T - 2} width={bw * (b - a + 1)} height={B - T + 2} fill={BAND_FILL} />}<text x={(x(a) + x(b)) / 2} y={T - 6} fontSize={11} fill={INK.muted} textAnchor="middle">{p.name}</text></g>;
       })}
       {ticks.map((v) => <g key={v}><line x1={L} x2={R} y1={y(v)} y2={y(v)} stroke={INK.softRule} /><text x={L - 6} y={y(v) + 4} fontSize={11} fill={INK.muted} textAnchor="end">{fmt(v)}</text></g>)}
       {props.axis && years.map((fy, i) => ((years.length - 1 - i) % every === 0 ? <text key={fy} x={x(i)} y={h - 5} fontSize={11} fill={INK.muted} textAnchor="middle">{`'${fy.slice(-2)}`}</text> : null))}

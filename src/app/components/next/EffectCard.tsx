@@ -14,6 +14,9 @@ import { MiniChart } from "./MiniChart.js";
 const NAMES = { traffic: "Passengers", opex: "Operating costs", capex: "The capital plan" } as const;
 const INPUTS = { traffic: "passenger forecast", opex: "operating cost inputs", capex: "capital plan" } as const;
 
+/** Each pricing period's first and last year, to shade. */
+const bandsOf = (years: readonly { fy: string; period: string }[]) => [...new Set(years.map((y) => y.period))].map((name) => { const own = years.filter((y) => y.period === name); return { name, first: own[0]!.fy, last: own[own.length - 1]!.fy }; });
+
 export function EffectCard(props: { place: Place; raw: ModelState; hasPricings: boolean; pick: { version: string; baseline: string | null }; results: Readonly<Record<string, Table | undefined>>; runMixes: RunMixes; go: (tab: string) => void }) {
   const { pick, results, place } = props;
   const dataset = place.dataset;
@@ -36,7 +39,7 @@ export function EffectCard(props: { place: Place; raw: ModelState; hasPricings: 
         : !effect.years.length ? <p className="hint">No years are priced in both.</p>
         : <>
           <p className="next-against">$ per passenger, against {pick.baseline}</p>
-          <MiniChart w={280} h={170} axis signed label="Effect on the average price per passenger, by year" years={effect.years.map((y) => y.fy)} bars={[{ name: "Average price per passenger", values: effect.years.map((y) => y.value) }]} fmt={(v) => (v === 0 ? "$0" : signedDollars(v))} />
+          <MiniChart w={280} h={170} left={44} axis signed label="Effect on the average price per passenger, by year" years={effect.years.map((y) => y.fy)} periods={bandsOf(effect.years)} bars={[{ name: "Average price per passenger", values: effect.years.map((y) => y.value) }]} fmt={(v) => (v === 0 ? "$0" : signedDollars(v))} />
           <table className="next-periods"><tbody>{effect.periods.map((p) => <tr key={p.period}><th scope="row">{p.period}</th><td className="num">{Math.abs(p.value) < 0.005 ? "–" : signedDollars(p.value)}</td></tr>)}</tbody></table>
         </>}
       {place.id !== "prices" && <button className="link" onClick={() => props.go("st:prices:1")}>Prices →</button>}

@@ -4,8 +4,8 @@
  * the bands can be tested without a browser; the chart components add them to the ECharts option.
  */
 
-/** How a chart shows pricing periods: each period shaded in turn, or the years outside `period` shaded. */
-export type PeriodShading = { mode: "each" } | { mode: "outside"; period: string };
+/** How a chart shows pricing periods: each period shaded in turn, the years outside `period` shaded, or none. */
+export type PeriodShading = { mode: "each" } | { mode: "none" } | { mode: "outside"; period: string };
 
 export interface PeriodBand {
   period: string;
@@ -49,6 +49,7 @@ export interface Area {
  * not in `period` shaded grey, and `period` named. An unknown period shades nothing.
  */
 export function bandAreas(bands: readonly PeriodBand[], categories: readonly string[], shading: PeriodShading): Area[] {
+  if (shading.mode === "none") return [];
   if (shading.mode === "each") return bands.map((b, k) => ({ from: b.from - 0.5, to: b.to + 0.5, name: b.period, fill: k % 2 === 0 ? BAND_FILL : "rgba(0, 0, 0, 0)" }));
   const focus = bands.find((b) => b.period === shading.period);
   if (!focus) return [];
@@ -61,6 +62,19 @@ export function bandAreas(bands: readonly PeriodBand[], categories: readonly str
 /** Pricing periods shaded on the chart (GRA-BAND-001, 002), through `withAreas`. */
 export function withPeriodBands<T extends { series?: unknown; grid?: unknown; xAxis?: unknown; dataZoom?: unknown }>(option: T, categories: readonly string[], starts: readonly { period: string; at: string }[], shading: PeriodShading): T {
   return withAreas(option, categories, bandAreas(periodBands(starts, categories), categories, shading), BAND_SERIES);
+}
+
+/**
+ * Each pricing period shaded on any chart by year, unless it shades them already (UI-NEXT-008). A chart that names the
+ * periods itself keeps its own names. Charts not by year, and bars lying on their side, are left as they are.
+ */
+export function withDefaultBands<T extends { series?: unknown; grid?: unknown; xAxis?: unknown; dataZoom?: unknown }>(option: T, categories: readonly string[], starts: readonly { period: string; at: string }[]): T {
+  const x = option.xAxis as { type?: string } | undefined;
+  const series = (Array.isArray(option.series) ? option.series : []) as { name?: unknown; markLine?: unknown }[];
+  if (!x || Array.isArray(x) || x.type !== "category" || Array.isArray(option.grid) || !categories.length || !categories.every((c) => /^FY\d{4}$/.test(c)) || series.some((s) => s.name === BAND_SERIES)) return option;
+  const drawn = JSON.stringify(series.map((s) => s.markLine ?? null));
+  const areas = bandAreas(periodBands(starts, categories), categories, { mode: "each" });
+  return withAreas(option, categories, areas.map((a) => (drawn.includes(`"${a.name}`) ? { ...a, name: "" } : a)), BAND_SERIES);
 }
 
 /**

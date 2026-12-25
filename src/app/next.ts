@@ -6,7 +6,7 @@
 import type { RunMix } from "../contracts/run.js";
 import type { ModelState } from "../contracts/state.js";
 import type { Table } from "../contracts/table.js";
-import { HOME_BANDS, HOME_BOXES, homeTab, type HomeArea, type HomeBandId, type HomeBox } from "./home.js";
+import { HOME_BANDS, HOME_BOXES, homeTab, type HomeArea, type HomeBandId, type HomeBox, type HomeTone } from "./home.js";
 import { overviewCharts } from "./overview.js";
 import { parseStoryTab, storyTab, topicOf, type ScreenPage, type TopicId } from "./story.js";
 import { swapLines, swapMix } from "./versionSwap.js";
@@ -41,10 +41,8 @@ export interface Place {
   name: string;
   /** The place's pages; the first is the one its name on the top bar opens. */
   items: readonly PlaceItem[];
-  /** The input the place is about, for the price effect card and Edit data. */
+  /** The input the place is about, for the price effect card. */
   dataset?: "traffic" | "opex" | "capex";
-  /** The dataset Edit data opens, when it is not `dataset`. */
-  edits?: string;
 }
 
 const t = (id: TopicId, name: string): PlaceItem => ({ kind: "topic", id, name });
@@ -55,7 +53,7 @@ export const PLACES: readonly Place[] = [
   { id: "home", name: "Home", items: [p("home", "Home")] },
   { id: "passengers", name: "Passengers", dataset: "traffic", items: [t("traffic", "Passengers")] },
   { id: "costs", name: "Costs", dataset: "opex", items: [t("opex", "Operating costs"), t("allocation", "Airline share"), t("escalators", "Escalators")] },
-  { id: "assets", name: "Assets", dataset: "capex", edits: "assets", items: [t("assets", "Asset base"), t("depreciation", "Depreciation"), p("tiltdep", "Tilted depreciation"), t("revaluation", "Revaluation"), t("disposals", "Disposals"), t("usefulLives", "Useful lives"), t("remainingLives", "Remaining lives"), t("capexAllocation", "Airline share")] },
+  { id: "assets", name: "Assets", dataset: "capex", items: [t("assets", "Asset base"), t("depreciation", "Depreciation"), p("tiltdep", "Tilted depreciation"), t("revaluation", "Revaluation"), t("disposals", "Disposals"), t("usefulLives", "Useful lives"), t("remainingLives", "Remaining lives"), t("capexAllocation", "Airline share")] },
   { id: "capital", name: "Capital plan", dataset: "capex", items: [t("capex", "Capital plan"), t("projects", "Projects")] },
   { id: "revenue", name: "Revenue", items: [t("revenue", "Revenue needed"), t("wacc", "Return allowed"), p("carried", "Money carried"), p("flow", "How it works"), p("explainer", "Worked example")] },
   { id: "prices", name: "Prices", items: [t("prices", "Prices"), p("tilt", "Tilt and wash-ups"), t("washups", "Wash-up detail"), t("pricingPeriods", "Pricing periods"), p("periods", "Edit pricing periods"), p("window", "Any years")] },
@@ -78,7 +76,8 @@ export function placeOf(tab: string): { place: Place; item: PlaceItem } | null {
 
 /** The charts Home's one graph can show. */
 export type HomeChartId = "passengers" | "costs" | "assets" | "capital" | "revenue" | "prices";
-export interface NextHomeBox extends Omit<HomeBox, "opens"> {
+export interface NextHomeBox extends Omit<HomeBox, "opens" | "tone"> {
+  tone: HomeTone | "plain";
   /** The tab it opens. */
   tab: string;
   /** What the graph shows while the pointer is on the box; the boxes that compare and share have none. */
@@ -87,7 +86,7 @@ export interface NextHomeBox extends Omit<HomeBox, "opens"> {
 
 /** The place of Home's graph on the grid of HOME_GRID, right of the boxes. */
 export const NEXT_HOME_GRAPH: HomeArea = { x: 880, y: 4, w: 496, h: 456 };
-export const NEXT_HOME_BANDS: readonly { id: HomeBandId; label: string; area?: HomeArea }[] = HOME_BANDS.map((b) => (b.id === "choices" ? { ...b, area: { x: 0, y: 480, w: 846, h: 136 } } : b.id === "compare" ? { ...b, area: { x: 880, y: 480, w: 496, h: 136 } } : b));
+export const NEXT_HOME_BANDS: readonly { id: HomeBandId; label: string; area?: HomeArea }[] = HOME_BANDS.filter((b) => b.id !== "choices").map((b) => (b.id === "compare" ? { ...b, area: { x: 880, y: 480, w: 496, h: 136 } } : b));
 
 const HOME_CHART: Readonly<Record<string, HomeChartId>> = {
   opex: "costs", escalators: "costs", allocators: "costs",
@@ -96,30 +95,53 @@ const HOME_CHART: Readonly<Record<string, HomeChartId>> = {
   passengers: "passengers", revenue: "revenue", wacc: "revenue",
   prices: "prices", pricings: "prices", periods: "prices",
 };
-/** The three columns of the current Home, drawn closer together to make room for the graph. */
-const COLUMN: Readonly<Record<number, number>> = { 16: 8, 280: 232, 620: 456 };
-const MOVED: Readonly<Record<string, Partial<Omit<HomeBox, "opens">>>> = {
-  prices: { x: 696, y: 150, w: 150, h: 150 },
-  pricings: { x: 40, w: 200 },
-  periods: { x: 323, w: 200 },
-  changes: { x: 896, w: 116 },
-  whatif: { x: 1012, w: 116 },
-  airports: { x: 1128, w: 116 },
-  pack: { band: "compare", kind: "disc", x: 1244, y: 501, w: 116, h: 94 },
+/** The pages that compare and share: four pills alike, two by two under the graph. */
+const COMPARE = { band: "compare", kind: "card", tone: "plain", w: 244, h: 62 } as const;
+const MOVED: Readonly<Record<string, Partial<Omit<NextHomeBox, "tab" | "chart">>>> = {
+  // Six big boxes, two rows of three, that lead into prices (Michael 2026-12-24), all in one colour. Pricing options
+  // holds the pricing periods, the tilt and the return allowed; the revenue needed is a small pill with prices.
+  existing: { x: 8, y: 120, w: 190 },
+  opex: { x: 232, y: 120, w: 190 },
+  passengers: { x: 456, y: 120, w: 190 },
+  capex: { x: 8, y: 306, w: 190 },
+  assets: { tone: "blue", x: 232, y: 306, w: 190 },
+  pricings: { band: "inputs", tone: "blue", x: 456, y: 306, w: 190 },
+  periods: { band: "inputs", kind: "pill", tone: "blue", x: 456, y: 384, w: 190, h: 28 },
+  wacc: { band: "inputs", tone: "blue", x: 456, y: 452, w: 190 },
+  prices: { x: 696, y: 174, w: 150, h: 150 },
+  revenue: { kind: "pill", x: 686, y: 375, w: 170, h: 28 },
+  changes: { ...COMPARE, x: 880, y: 480 },
+  whatif: { ...COMPARE, x: 1132, y: 480 },
+  airports: { ...COMPARE, x: 880, y: 554 },
+  pack: { ...COMPARE, x: 1132, y: 554 },
 };
 
-/** UI-NEXT-003: the current Home's boxes with room for one graph, and tilt and wash-ups beside the pricing choices. */
+/** A small pill keeps its place under its main box: the nearest card above it in the current Home. */
+const underCard = (b: HomeBox): Partial<HomeBox> => {
+  const card = HOME_BOXES.filter((c) => c.kind === "card" && c.x === b.x && c.y < b.y).sort((l, r) => r.y - l.y)[0]!;
+  const at = MOVED[card.id]!;
+  return { x: at.x!, y: at.y! + b.y - card.y, w: at.w!, ...(at.tone && at.tone !== "plain" ? { tone: at.tone } : {}) };
+};
+
+const nextBox = (box: HomeBox): NextHomeBox => {
+  const { opens, ...b } = box;
+  // The page of all scenarios, the current Pricing options, opens from the scenario bar.
+  return { ...b, tab: homeTab(b.id === "pricings" ? { page: "periods" } : opens), ...(MOVED[b.id] ?? underCard(box)), chart: HOME_CHART[b.id] ?? null };
+};
+
+/** UI-NEXT-003: the current Home's boxes with room for one graph, and tilt and wash-ups with pricing periods in the pricing options. */
 export const NEXT_HOME_BOXES: readonly NextHomeBox[] = [
-  ...HOME_BOXES.map(({ opens, ...b }): NextHomeBox => ({ ...b, tab: homeTab(opens), ...(MOVED[b.id] ?? { x: COLUMN[b.x]!, w: 190 }), chart: HOME_CHART[b.id] ?? null })),
-  { id: "tilt", band: "choices", kind: "card", tone: "amber", label: "Tilt and wash-ups", x: 606, y: 512, w: 200, h: 72, tab: "tilt", icon: '<path d="M6 40h36M6 34L40 10M31 9l10 0-2 10"/>', chart: "prices" },
+  ...HOME_BOXES.filter((b) => b.id !== "wacc").map(nextBox),
+  { id: "tilt", band: "inputs", kind: "pill", tone: "blue", label: "Tilt and wash-ups", x: 456, y: 418, w: 190, h: 28, tab: "tilt", icon: '<path d="M6 40h36M6 34L40 10M31 9l10 0-2 10"/>', chart: "prices" },
+  // Last, so it follows the other two under Pricing options where the boxes stack on a phone.
+  nextBox(HOME_BOXES.find((b) => b.id === "wacc")!),
 ];
 
-export const NEXT_HOME_ARROWS: readonly { from: readonly string[]; to: string; path: string; tone?: "amber" }[] = [
-  { from: ["existing", "capex"], to: "assets", path: "M202 198H208Q214 198 214 206V348Q214 356 208 356H202M214 277H227" },
-  { from: ["opex", "assets"], to: "revenue", path: "M202 40H424Q438 40 438 54V265Q438 277 426 277M438 225H451" },
-  { from: ["revenue"], to: "prices", path: "M650 225H676" },
-  { from: ["passengers"], to: "prices", path: "M650 40H749Q771 40 771 62V130" },
-  { from: ["pricings", "periods", "tilt"], to: "prices", tone: "amber", path: "M706 508V496M423 508V496M140 508V504Q140 496 148 496H759Q771 496 771 484V321" },
+/** Each row of three runs into prices; a line between two boxes of a row has no arrowhead. */
+export const NEXT_HOME_ARROWS: readonly { path: string; plain?: boolean }[] = [
+  { path: "M202 156H228M426 156H452M202 342H228M426 342H452", plain: true },
+  { path: "M650 342H658Q666 342 666 334V249", plain: true },
+  { path: "M650 156H658Q666 156 666 164V249H676" },
 ];
 
 /** The tab to show when the look changes: a page only the new look has opens its nearest page in the current one. */

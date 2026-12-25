@@ -205,7 +205,7 @@ export const ASSET_TOTAL_FIELDS = ["Opening", "Closing", "Additions", "Revaluati
  * The asset roll-forward lines summed per Version, FY and End point, as `asset_totals` gives them (CALC-ALLOC-006),
  * optionally only the lines `only` keeps (CALC-RRS-001 sums the existing assets this way). Isolate's rules apply.
  */
-export function assetTotalRows(costs: Table, alloc: Table, isolate: unknown, only?: (r: Table["rows"][number]) => boolean): Table["rows"] {
+export function assetTotalRows(costs: Table, alloc: Table, isolate: unknown, only?: (r: Table["rows"][number]) => boolean, read = new Map<string, Decimal>()): Table["rows"] {
     // Isolate (CALC-ISO-002): a line whose depreciation (with its tax depreciation) or revaluation is not kept adds none.
     const rules = blockRules(isolate as Parameters<typeof blockRules>[0]);
     const dropped = (r: Table["rows"][number]) => {
@@ -218,8 +218,7 @@ export function assetTotalRows(costs: Table, alloc: Table, isolate: unknown, onl
     const steps = alloc.columns.filter((c) => c.name.startsWith("Step "));
     const { routesFor, shareOf } = routeFinder(alloc, steps);
     // Lines added up per version, year and pool, in the order they come. Versions share most of their lines'
-    // values (existing assets, CALC-AST-021), so each value text is read as a Decimal once.
-    const read = new Map<string, Decimal>();
+    // values (existing assets, CALC-AST-021), so each value text is read as a Decimal once; `read` holds them.
     const decimal = (v: unknown) => {
       const text = String(v);
       let d = read.get(text);
@@ -282,19 +281,22 @@ export function assetTotalsNode(source: string): CalcNode {
     version: 2,
     reads: { datasets: [], settings: [], optionalSettings: [ISOLATE_SETTING], nodes: [source, ALLOCATION] },
     run({ settings, nodes }) {
-      const rows = assetTotalRows(nodes[source]!, nodes[ALLOCATION]!, settings[ISOLATE_SETTING]);
-      const money = (name: string) => ({ name, role: "fact" as const, type: "decimal" as const, unit: "$000" });
-      return {
-        name: ASSET_TOTALS,
-        columns: [
-          { name: "Version", role: "dimension", type: "string" },
-          { name: "FY", role: "dimension", type: "string" },
-          { name: "End point", role: "dimension", type: "string" },
-          ...ASSET_TOTAL_FIELDS.map((f) => (f === "Opening" ? { ...money(f), aggregation: { kind: "snapshot" as const, period: "FY" } } : money(f))),
-        ],
-        rows,
-      };
+      return assetTotalsTable(assetTotalRows(nodes[source]!, nodes[ALLOCATION]!, settings[ISOLATE_SETTING]));
     },
+  };
+}
+
+export function assetTotalsTable(rows: Table["rows"]): Table {
+  const money = (name: string) => ({ name, role: "fact" as const, type: "decimal" as const, unit: "$000" });
+  return {
+    name: ASSET_TOTALS,
+    columns: [
+      { name: "Version", role: "dimension", type: "string" },
+      { name: "FY", role: "dimension", type: "string" },
+      { name: "End point", role: "dimension", type: "string" },
+      ...ASSET_TOTAL_FIELDS.map((f) => (f === "Opening" ? { ...money(f), aggregation: { kind: "snapshot" as const, period: "FY" } } : money(f))),
+    ],
+    rows,
   };
 }
 

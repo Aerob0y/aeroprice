@@ -56,6 +56,7 @@ import type { CalcNode } from "../../contracts/node.js";
 import type { SettingValue } from "../../contracts/state.js";
 import type { Table } from "../../contracts/table.js";
 import { Decimal } from "../decimal.js";
+import { keptPow } from "../keptPow.js";
 import { parameterLookup, type Parameters } from "../parameters.js";
 import { intSetting, parseEarlier, stringSetting } from "../settings.js";
 import { fyLabel } from "../time.js";
@@ -458,7 +459,7 @@ export function makePricesNode(pastPrices: boolean, outturns = false): CalcNode 
           // Each period is priced on the timing in force in its first year (CALC-SPLIT-002).
           const cashFlowForm = timingAt(settings, Number(yrs[0]!.fy.slice(2))).timing === "days";
           const wacc = params.need(version, yrs[0]!.fy, "WACC");
-          const df = (t: Decimal) => ONE.dividedBy(ONE.plus(wacc).pow(t));
+          const df = (t: Decimal) => ONE.dividedBy(keptPow(ONE.plus(wacc), t));
           const lines = yrs.map((y) => {
             const vols = g.members.map((m) => volume.get(JSON.stringify([version, y.fy, m.charge])) ?? ZERO);
             // Weighted units: each member's volume times its weight (an unweighted charge counts its volume as is).
@@ -542,7 +543,7 @@ export function makePricesNode(pastPrices: boolean, outturns = false): CalcNode 
             solve = solve.plus(p.toSolve.times(toStart));
             // Revenue: a year with open units earns the level x index in $000; a price target: the level x index per unit.
             weight = weight.plus(p.lines.reduce((s, l, k) => s.plus((overall === "Revenue" ? (l.openUnits.isZero() ? ZERO : ONE) : l.openUnits.dividedBy(1000)).times(out[k]!).times(l.discount)), ZERO).times(toStart));
-            toStart = toStart.dividedBy(ONE.plus(p.wacc).pow(p.lines.at(-1)!.closingYears));
+            toStart = toStart.dividedBy(keptPow(ONE.plus(p.wacc), p.lines.at(-1)!.closingYears));
             return out;
           });
           const anyOpen = prepared.some((p) => p.open);
@@ -566,7 +567,7 @@ export function makePricesNode(pastPrices: boolean, outturns = false): CalcNode 
         let carried = ZERO;
         prepared.forEach((p: Prepared, i) => {
           const { period, lines, wacc } = p;
-          const grow = (t: Decimal) => ONE.plus(wacc).pow(t);
+          const grow = (t: Decimal) => keptPow(ONE.plus(wacc), t);
           const balances: Decimal[] = [];
           let gaps = ZERO;
           if (overall === null) carried = ZERO;

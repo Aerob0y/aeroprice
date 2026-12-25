@@ -23,6 +23,7 @@
  * remaining life such as 11.17 years from a converted register) uses Decimal's own power (CALC-AST-022).
  */
 import { Decimal } from "./decimal.js";
+import { keepAnswers } from "./keptPow.js";
 import type { Parameters } from "./parameters.js";
 import type { Table } from "../contracts/table.js";
 
@@ -89,8 +90,13 @@ export function profileOptions(params: Parameters, version: string, allYears: st
 /** What an asset tilt keeps steady for each asset (CALC-TILT-004). */
 export const ASSET_TILTS = ["Revenue", "Price", "Real price"] as const;
 
-/** x^e: for e a multiple of 0.25 by multiplication and square roots, otherwise by Decimal's power (CALC-AST-022). */
-export function powQuarter(x: Decimal, e: Decimal): Decimal {
+/**
+ * x^e: for e a multiple of 0.25 by multiplication and square roots, otherwise by Decimal's power (CALC-AST-022).
+ * The same few rates and lives come up for every asset, and roots are slow, so answers are kept (ENG-029).
+ */
+export const powQuarter = keepAnswers(power);
+
+function power(x: Decimal, e: Decimal): Decimal {
   if (e.isNeg()) return ONE.dividedBy(powQuarter(x, e.negated()));
   const whole = e.floor();
   const rest = e.minus(whole);
