@@ -23,6 +23,7 @@
  * remaining life such as 11.17 years from a converted register) uses Decimal's own power (CALC-AST-022).
  */
 import { Decimal } from "./decimal.js";
+import { fastPow } from "./fastPow.js";
 import { keepAnswers } from "./keptPow.js";
 import type { Parameters } from "./parameters.js";
 import type { Table } from "../contracts/table.js";
@@ -107,7 +108,7 @@ function power(x: Decimal, e: Decimal): Decimal {
   if (rest.equals("0.5")) out = out.times(half);
   else if (rest.equals("0.25")) out = out.times(quarter);
   else if (rest.equals("0.75")) out = out.times(half).times(quarter);
-  else return x.pow(e);
+  else return fastPow(x, e);
   return out;
 }
 

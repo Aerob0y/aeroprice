@@ -4,6 +4,7 @@
  * one is exactly the one that would be worked out again.
  */
 import { Decimal } from "./decimal.js";
+import { fastPow } from "./fastPow.js";
 
 const LIMIT = 20_000;
 
@@ -21,4 +22,4 @@ export function keepAnswers(f: (x: Decimal, e: Decimal) => Decimal): (x: Decimal
   };
 }
 
-export const keptPow = keepAnswers((x, e) => x.pow(e));
+export const keptPow = keepAnswers(fastPow);

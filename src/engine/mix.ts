@@ -16,6 +16,6 @@ export function runMix(engine: Engine, state: ModelState, mix: RunMix, toState: 
   const label = mixLabel(parsed);
   const report = engine.run(toState(state, parsed, label), options);
   const results: Record<string, Table> = {};
-  if (!report.cancelled) for (const id of engine.order) if (engine.has(id) && !(id in report.errors)) results[id] = engine.result(id);
+  if (!report.cancelled) for (const id of engine.order) if (engine.has(id) && !options.leaveOut?.has(id) && !(id in report.errors)) results[id] = engine.result(id);
   return { label, mix: parsed, scenario: effectiveScenario(state, parsed), results, errors: { ...report.errors }, report };
 }

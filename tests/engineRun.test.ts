@@ -1,6 +1,6 @@
 /** Cancelling a run at node boundaries, per-node events, and the worker host built on them. */
 import { describe, expect, it, vi } from "vitest";
-import { modelNodes, SENT_ON_DEMAND } from "../src/calc/registry.js";
+import { LATER_NODES, modelNodes, SENT_ON_DEMAND } from "../src/calc/registry.js";
 import type { ModelState } from "../src/contracts/state.js";
 import { emptyReport, Engine, LARGE_RESULT_CELLS, outputHashOf, type NodeEvent } from "../src/engine/engine.js";
 import { hashValue } from "../src/engine/sha256.js";
@@ -101,9 +101,13 @@ describe("engine worker host", () => {
     expect(messages.map((m) => m.type)).toEqual(["node", "node"]);
     await drain();
     await finished;
-    const order = new Engine(full(state)).order;
+    // The detail pages' tables come after the rest is done (UI-LATER-001).
+    const all = new Engine(full(state)).order;
+    const later = LATER_NODES.filter((n) => all.includes(n));
+    const order = [...all.filter((n) => !later.includes(n)), ...later];
     expect(messages.filter((m) => m.type === "node").map((m) => m.type === "node" && m.node)).toEqual(order);
-    expect(messages.at(-1)!.type).toBe("done");
+    expect(messages.findIndex((m) => m.type === "done")).toBe(all.length - later.length);
+    expect(messages.at(-1)!.type).toBe("settled");
 
     let view = emptyView;
     for (const m of messages.slice(0, 3)) view = applyMessage(view, m, 1);
@@ -129,13 +133,45 @@ describe("engine worker host", () => {
     expect(fromFirst.every((m) => m.type === "node")).toBe(true);
     expect(fromFirst.length).toBeLessThan(new Engine(full(base)).order.length);
     const done = messages.find((m) => m.type === "done" && m.id === 2);
-    expect(done?.type === "done" && done.report.outputHashes).toEqual(new Engine(full(changed)).run(changed).outputHashes);
+    const fresh = new Engine(full(changed)).run(changed).outputHashes;
+    expect(done?.type === "done" && done.report.outputHashes).toEqual(Object.fromEntries(Object.entries(fresh).filter(([n]) => !LATER_NODES.includes(n))));
 
     // The app keeps only the newest run's messages.
     let view = emptyView;
     for (const m of messages) view = applyMessage(view, m, 2);
     expect(view.done?.id).toBe(2);
-    expect(Object.keys(view.done!.results)).toEqual(new Engine(full(changed)).order.filter((n) => !(n in SENT_ON_DEMAND)));
+    expect(Object.keys(view.done!.results).sort()).toEqual(new Engine(full(changed)).order.filter((n) => !(n in SENT_ON_DEMAND)).sort());
+  });
+
+  it("builds the detail pages' tables after the run is done, exactly as a full run gives them, and within the run once asked for (covers UI-LATER-001)", async () => {
+    const state = southlakeState();
+    const { messages, handle, drain } = host();
+    const run = handle({ id: 1, model: state });
+    await drain();
+    await run;
+    const full_ = new Engine(full(state));
+    full_.run(state);
+    const later = LATER_NODES.filter((n) => full_.order.includes(n));
+    expect(later.length).toBeGreaterThan(2);
+    const doneAt = messages.findIndex((m) => m.type === "done");
+    let view = emptyView;
+    for (const m of messages.slice(0, doneAt + 1)) view = applyMessage(view, m, 1);
+    for (const n of later) expect(view.done!.results[n]).toBeUndefined();
+    for (const m of messages.slice(doneAt + 1)) view = applyMessage(view, m, 1);
+    for (const n of later) {
+      expect(view.done!.results[n]).toEqual(full_.result(n));
+      expect(view.done!.report.ran).toContain(n);
+      expect(view.done!.report.timings[n]).toBeGreaterThanOrEqual(0);
+    }
+    // Asked for: it is in every later run. An edit made meanwhile stops the ones still to come.
+    messages.length = 0;
+    await handle({ type: "demand", nodes: [later[0]!] });
+    const second = handle({ id: 2, model: oneEdit(state) });
+    await drain();
+    await second;
+    const at = (type: string, node?: string) => messages.findIndex((m) => m.type === type && (node === undefined || (m.type === "node" && m.node === node)));
+    expect(at("node", later[0]!)).toBeLessThan(at("done"));
+    expect(at("node", later[1]!)).toBeGreaterThan(at("done"));
   });
 });
 
@@ -191,7 +227,22 @@ describe("nodes built on demand", () => {
     await handle({ id: 2, model: oneEdit(state) });
     const at = messages.findIndex((m) => m.type === "node" && m.node === "allocated:asset_roll");
     expect(at).toBeGreaterThan(-1);
-    expect(messages.at(-1)!.type).toBe("done");
+    expect(at).toBeLessThan(messages.findIndex((m) => m.type === "done"));
+  });
+
+  it("leaves a node for after the run when told to, unless a node of the run reads it (covers ENG-032)", () => {
+    const calls: string[] = [];
+    const node = (id: string, reads: string[] = []) => ({ id, version: 1, reads: { datasets: [], settings: [], nodes: reads }, run: () => { calls.push(id); return table(id); } });
+    const engine = new Engine([node("a"), node("b", ["a"]), node("detail", ["b"])]);
+    const report = engine.run(southlakeState(), { leaveOut: new Set(["b", "detail"]) });
+    expect(calls).toEqual(["a"]);
+    expect(Object.keys(report.outputHashes)).toEqual(["a"]);
+    const read = new Engine([node("a"), node("b", ["a"]), node("detail", ["b"])]);
+    read.run(southlakeState(), { leaveOut: new Set(["b"]) });
+    expect(read.has("b")).toBe(true);
+    read.run(southlakeState(), { leaveOut: new Set(["detail"]) });
+    expect(read.demand("detail").status).toBe("reused");
+    expect(() => read.demand("b")).toThrow(/not a node built on demand/);
   });
 
   it("times every node of a run (covers ENG-027)", () => {

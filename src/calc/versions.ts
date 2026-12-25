@@ -55,6 +55,7 @@ export function resolveVersion(table: Table, versions: Table, version: string): 
   for (const r of table.rows) {
     if (!known.has(String(r.Version))) throw new Error(`${table.name}: version "${String(r.Version)}" is not in the versions list`);
   }
+  const names = [...keyCols, ...attrCols, ...facts.map((f) => f.name)];
   const resolved = new Map<string, Table["rows"][number]>();
   for (const v of chain) {
     const own = new Map<string, Table["rows"][number]>();
@@ -63,7 +64,9 @@ export function resolveVersion(table: Table, versions: Table, version: string): 
       const key = JSON.stringify(keyCols.map((k) => r[k]));
       const prev = own.get(key);
       if (!prev) {
-        own.set(key, Object.fromEntries([...keyCols, ...attrCols, ...facts.map((f) => f.name)].map((k) => [k, r[k]!] as const)));
+        const row: Table["rows"][number] = {};
+        for (const k of names) row[k] = r[k]!;
+        own.set(key, row);
       } else {
         for (const a of attrCols) {
           if (prev[a] !== r[a]) {

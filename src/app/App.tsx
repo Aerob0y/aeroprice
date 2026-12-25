@@ -136,7 +136,7 @@ export function App() {
   const sourceNote = `aeroprice, ${state.name}, engine ${ENGINE_VERSION}`;
   // Ratios and colours for every chart from the optional chart_style input file (GRA-STYLE-001 to 004).
   const chartExport = useMemo(() => ({ style: chartStyleOf(state.sources), sourceNote, ...(isNew ? { share: 0.58 } : {}) }), [state.sources, sourceNote, isNew]);
-  const { result, busy, runMixes, seed, demand } = useEngine(model);
+  const { result, busy, settled, runMixes, seed, demand } = useEngine(model);
   const versioned = useMemo(() => versionedDatasets(model.datasets), [model]);
 
   // A reviewer file (UI-SHARE-004) opens read-only: who sent it and their key id; null for an ordinary model.
@@ -712,7 +712,7 @@ export function App() {
       {dialog === "save" && <SaveDialog state={state} onClose={() => setDialog(null)} />}
       {dialog === "open" && <OpenDialog initialFile={openFile} onClose={() => { setDialog(null); setOpenFile(null); }} onLoad={(s, note) => { setDialog(null); setOpenFile(null); load(s, openingTab("open"), note); }} />}
       {dialog === "templates" && <TemplatesDialog onClose={() => setDialog(null)} />}
-      {dialog === "excel" && <ExcelDialog results={engineResults ?? {}} pick={pick} model={state.name} engineVersion={ENGINE_VERSION} onClose={() => setDialog(null)} />}
+      {dialog === "excel" && <ExcelDialog results={engineResults ?? {}} pick={pick} model={state.name} engineVersion={ENGINE_VERSION} settled={settled} onClose={() => setDialog(null)} />}
       {dialog?.startsWith("share:") && (
         <ShareDialog audience={dialog.slice(6) as Audience} airport={state.name} results={engineResults ?? {}} versionsTable={model.datasets.versions} charts={shareableCharts(state.charts)} questions={state.questions ?? []} engineVersion={ENGINE_VERSION}
           makeModel={(versions, charts, name) => reviewerModel(state, model.datasets.versions, versions, charts, name)}

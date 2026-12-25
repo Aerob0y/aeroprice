@@ -35,14 +35,14 @@ import { fyLabel } from "../time.js";
 import { appliesTo, isVolume, washupRules, WASHUPS, type WashupRule } from "../washups.js";
 import { band, triggered } from "../washupTerms.js";
 import { ALLOCATION, allocatedId } from "./allocation.js";
-import { INTEREST_RATES } from "./assetRoll.js";
+import { ASSET_ROLL, INTEREST_RATES } from "./assetRoll.js";
 import { AIRLINE_AGREEMENTS } from "./airlineAgreements.js";
 import { CHARGE_VOLUMES } from "./chargeVolumes.js";
 import { comparisonBases } from "./comparison.js";
 import { inputNodeId } from "./inputs.js";
 import { PERIODS, TIMING_EARLIER, TIMING_SETTINGS } from "./periods.js";
 import { PAST_PRICES, MODEL_PRICES } from "./prices.js";
-import { editOf, existingTotals, projectMovesWith, rerun, type KeptRolls } from "./washup.js";
+import { editOf, existingTotals, keptRolls, projectMovesWith, rerun, type KeptRolls } from "./washup.js";
 
 export const WASHUPS_NODE = "washups";
 export const WASHUP_PAYMENTS = "washup_payments";
@@ -131,8 +131,31 @@ function agreementLines(rule: WashupRule, base: Table["rows"], agreements: Table
   });
 }
 
+/** What every pair and rule with one base version shares. */
+interface SharedBase {
+  /** The node's inputs, only the base's own rows. */
+  inputs: NodeInputs;
+  existing: Table;
+  kept: KeptRolls;
+  /** Revenue re-run with one project moved, by the project and its move. */
+  revenue: Map<string, Map<string, Decimal>>;
+}
+
+/**
+ * The inputs with only one version's rows (and rows of no version) in the large tables, as a re-run prices that
+ * version alone and would pass over the others every time.
+ */
+function inputsOf(inputs: NodeInputs, version: string): NodeInputs {
+  const nodes: Record<string, Table> = { ...inputs.nodes };
+  for (const id of [CAPEX, ALLOCATION, allocatedId("opex"), allocatedId("other_revenue"), CHARGE_VOLUMES]) {
+    const t = nodes[id];
+    if (t) nodes[id] = { ...t, rows: t.rows.filter((r) => r.Version === null || r.Version === undefined || String(r.Version) === version) };
+  }
+  return { ...inputs, nodes };
+}
+
 /** The capex lines of one rule for one pair, one set per qualifying project (CALC-WASHUPS-004). */
-function capexLines(rule: WashupRule, inputs: NodeInputs, base: Table["rows"], outturn: string, priced: string, pastPrices: boolean, carry: (period: string, fy: string) => Decimal, bases: Map<string, { existing: Table; kept: KeptRolls }>): Line[] {
+function capexLines(rule: WashupRule, inputs: NodeInputs, base: Table["rows"], outturn: string, priced: string, pastPrices: boolean, carry: (period: string, fy: string) => Decimal, bases: Map<string, SharedBase>): Line[] {
   const { nodes, settings } = inputs;
   const basis = rule.input === "Capex timing" ? "Timing" : rule.input === "Capex amount" ? "Amount" : "Timing and amount";
   const moves = projectMovesWith(nodes[CAPEX]!, priced, outturn, intSetting(settings, "yearEndMonth"), {
@@ -147,10 +170,17 @@ function capexLines(rule: WashupRule, inputs: NodeInputs, base: Table["rows"], o
   if (!moves.length) return [];
   // Every pair and rule with this base shares its existing assets and the plan lines nobody moves.
   let shared = bases.get(priced);
-  if (!shared) bases.set(priced, (shared = { existing: existingTotals(inputs, priced), kept: { lines: new Map(), read: new Map() } }));
+  if (!shared) {
+    const own = inputsOf(inputs, priced);
+    bases.set(priced, (shared = { inputs: own, existing: existingTotals(own, priced), kept: keptRolls(), revenue: new Map() }));
+  }
   const lines: Line[] = [];
   for (const m of moves) {
-    const revenue = rerun(inputs, priced, new Map([[m.project, editOf(m)]]), pastPrices, shared.existing, shared.kept);
+    // Two outturns with the same plan move a project the same way: its re-run is made once (ENG-029).
+    const edit = editOf(m);
+    const editKey = key(m.project, edit.move, edit.scale);
+    let revenue = shared.revenue.get(editKey);
+    if (!revenue) shared.revenue.set(editKey, (revenue = rerun(shared.inputs, priced, new Map([[m.project, edit]]), pastPrices, shared.existing, shared.kept)));
     const own = base.map((r) => {
       const pricedRevenue = new Decimal(String(r.Revenue));
       const difference = pricedRevenue.minus(revenue.get(JSON.stringify([String(r.FY), String(r.Charge)])) ?? ZERO);
@@ -215,7 +245,7 @@ export function washupsTable(inputs: NodeInputs, pastPrices: boolean): Table {
   const pairs = comparisonBases(datasets.versions!, pricedVersions);
   const params = parameterLookup(nodes[PARAMS]!);
   const rows: Table["rows"] = [];
-  const bases = new Map<string, { existing: Table; kept: KeptRolls }>();
+  const bases = new Map<string, SharedBase>();
   for (const rule of rules) {
     for (const [outturn, priced] of pairs) {
       if (!appliesTo(rule, outturn)) continue;
@@ -421,6 +451,7 @@ export function makeWashupsNode(pastPrices: boolean, otherRevenue = false, inter
         inputNodeId("asset_classes"),
         CAPEX,
         PARAMS,
+        ASSET_ROLL,
         ALLOCATION,
         allocatedId("opex"),
         "timegrid",

@@ -5,7 +5,7 @@
  * nodes changes. A newer request cancels the run in progress at its next node boundary. Each node's result is
  * posted as soon as it is done, so a chart whose inputs are ready updates before the rest of the model finishes.
  */
-import { modelNodes, SENT_ON_DEMAND } from "../calc/registry.js";
+import { LATER_NODES, modelNodes, SENT_ON_DEMAND } from "../calc/registry.js";
 import { mixState } from "../calc/versions.js";
 import type { MixedRun, RunMix } from "../contracts/run.js";
 import type { ModelState } from "../contracts/state.js";
@@ -64,6 +64,14 @@ export interface NodeMessage {
   status: NodeEvent["status"];
   table?: Table;
   error?: string;
+  /** Milliseconds it took, when it was built after the run was done (UI-LATER-001). */
+  ms?: number;
+}
+
+/** Every table of run `id` is in, those left for after it included (UI-LATER-001). */
+export interface SettledMessage {
+  type: "settled";
+  id: number;
 }
 
 /** Run `id` finished. Its results are the tables sent in its node messages. */
@@ -86,7 +94,7 @@ export interface MixesMessage {
   error?: string;
 }
 
-export type WorkerMessage = NodeMessage | DoneMessage | MixesMessage;
+export type WorkerMessage = NodeMessage | DoneMessage | SettledMessage | MixesMessage;
 
 /** How many mixes keep their own engine (and cache) between requests. */
 const MIX_ENGINES = 16;
@@ -139,7 +147,7 @@ export function createEngineHost({ post, pause, now = () => performance.now() }:
         else engine = new Engine(nodes);
         mixEngines.set(key, engine);
         while (mixEngines.size > MIX_ENGINES) mixEngines.delete(mixEngines.keys().next().value!);
-        const { report: _report, ...run } = runMix(engine, model, mix, mixState);
+        const { report: _report, ...run } = runMix(engine, model, mix, mixState, { leaveOut: new Set(LATER_NODES.filter((n) => !wanted.includes(n))) });
         runs.push({ ...run, results: Object.fromEntries(wanted.filter((n) => run.results[n]).map((n) => [n, run.results[n]!])) });
       }
       post({ type: "mixes", id, channel, runs, ms: now() - t0 });
@@ -155,14 +163,17 @@ export function createEngineHost({ post, pause, now = () => performance.now() }:
   // On-demand nodes asked for so far, and the last run that completed (ENG-026).
   const wanted = new Set<string>();
   let completed: number | null = null;
+  // The nodes the last run left for later and has not built yet (UI-LATER-001).
+  const later = new Set<string>();
   const postDemanded = (id: number, nodes: Iterable<string>) => {
     for (const node of nodes) {
-      if (!engine || !(node in SENT_ON_DEMAND)) continue;
+      if (!engine || !(node in SENT_ON_DEMAND || later.has(node))) continue;
       // Built now (an on-demand node), or a result of the run that was held back.
-      const e: NodeEvent = engine.onDemand.includes(node) ? engine.demand(node) : engine.has(node) ? { id: node, status: "reused", table: engine.result(node) } : { id: node, status: "skipped" };
+      const e: NodeEvent = engine.onDemand.includes(node) || later.delete(node) ? engine.demand(node) : engine.has(node) ? { id: node, status: "reused", table: engine.result(node) } : { id: node, status: "skipped" };
       const msg: NodeMessage = { type: "node", id, node, status: e.status };
       if (e.table) msg.table = e.table;
       if (e.error !== undefined) msg.error = e.error;
+      if (e.ms !== undefined) msg.ms = e.ms;
       post(msg);
     }
   };
@@ -198,8 +209,13 @@ export function createEngineHost({ post, pause, now = () => performance.now() }:
         shape = nextShape;
       }
       if (entries) engine.seed(entries);
+      // What only a detail page shows waits until the rest is up to date, unless such a page has asked for it.
+      const order = engine.order;
+      later.clear();
+      for (const n of LATER_NODES) if (order.includes(n) && !wanted.has(n)) later.add(n);
       const report = await engine.runAsync(model, {
         pause,
+        leaveOut: new Set(later),
         cancelled: () => latest !== id,
         onNode: (e) => {
           const msg: NodeMessage = { type: "node", id, node: e.id, status: e.status };
@@ -213,6 +229,12 @@ export function createEngineHost({ post, pause, now = () => performance.now() }:
       postDemanded(id, wanted);
       completed = id;
       post({ type: "done", id, report, ms: now() - t0 });
+      while (later.size) {
+        await pause();
+        if (latest !== id) return;
+        postDemanded(id, [...later].slice(0, 1));
+      }
+      post({ type: "settled", id });
     } catch (e) {
       if (latest !== id) return;
       post({ type: "done", id, report: emptyReport(), ms: now() - t0, error: e instanceof Error ? e.message : String(e) });
@@ -230,13 +252,21 @@ export const emptyView: EngineView = { done: null, live: null };
 
 /** Fold one worker message into the view. Messages from any run but `latest` are ignored. */
 export function applyMessage(view: EngineView, msg: WorkerMessage, latest: number): EngineView {
-  if (msg.type === "mixes" || msg.id !== latest) return view;
-  // An on-demand node built after its run was done (ENG-026) joins that run's results.
+  if (msg.type === "mixes" || msg.type === "settled" || msg.id !== latest) return view;
+  // A node built after its run was done (ENG-026, UI-LATER-001) joins that run's results and report.
   if (msg.type === "node" && !view.live && view.done?.id === msg.id) {
     const results = { ...view.done.results };
     if (msg.table) results[msg.node] = msg.table;
     else delete results[msg.node];
-    return { ...view, done: { ...view.done, results } };
+    const { report } = view.done;
+    const errors = { ...report.errors };
+    delete errors[msg.node];
+    if (msg.error !== undefined) errors[msg.node] = msg.error;
+    const timings = msg.ms === undefined ? report.timings : { ...report.timings, [msg.node]: msg.ms };
+    const once = (list: string[], on: boolean) => (on && !list.includes(msg.node) ? [...list, msg.node] : list);
+    const ran = once(report.ran, msg.status === "ran");
+    const reused = once(report.reused, msg.status === "reused" && msg.ms !== undefined);
+    return { ...view, done: { ...view.done, results, report: { ...report, ran, reused, errors, timings } } };
   }
   const live = view.live?.id === msg.id ? view.live : { id: msg.id, tables: {} };
   if (msg.type === "node") {
@@ -281,7 +311,7 @@ export function messageBatcher(onBatch: (batch: WorkerMessage[]) => void, delay 
   return {
     push(msg: WorkerMessage) {
       pending.push(msg);
-      if (msg.type === "done") flush();
+      if (msg.type === "done" || msg.type === "settled") flush();
       else if (timer === null) timer = setTimeout(flush, delay);
     },
     /** Drop what is waiting (the worker is going away). */

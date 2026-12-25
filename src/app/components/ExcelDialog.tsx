@@ -8,7 +8,7 @@ import { excelFileName, workbookPlan, writeWorkbook } from "../../graphing/excel
 import { distinctValues, type VersionPick } from "../../graphing/views.js";
 import { nodeTitle } from "../names.js";
 
-export function ExcelDialog(props: { results: Record<string, Table>; pick: VersionPick; model: string; engineVersion: string; onClose: () => void }) {
+export function ExcelDialog(props: { results: Record<string, Table>; pick: VersionPick; model: string; engineVersion: string; /** Every table is in (UI-LATER-001). */ settled: boolean; onClose: () => void }) {
   const t = props.results.prices ?? props.results.building_blocks ?? props.results["input:opex"];
   const all = t ? distinctValues(t, "Version") : [];
   const [chosen, setChosen] = useState<Set<string>>(() => new Set([props.pick.version, props.pick.baseline].filter((v): v is string => !!v && all.includes(v))));
@@ -50,7 +50,7 @@ export function ExcelDialog(props: { results: Record<string, Table>; pick: Versi
         <label><input type="checkbox" checked={exact} onChange={(e) => setExact(e.target.checked)} /> Decimals as exact text (every digit; Excel cannot add them up)</label>
         {err && <div className="issue error">{err}</div>}
         <div className="row">
-          <button className="primary" disabled={busy || (all.length > 0 && chosen.size === 0)} onClick={() => void run()}>{busy ? "Building workbook…" : "Export"}</button>
+          <button className="primary" disabled={busy || !props.settled || (all.length > 0 && chosen.size === 0)} onClick={() => void run()}>{busy ? "Building workbook…" : props.settled ? "Export" : "Waiting for the last tables…"}</button>
           <button onClick={props.onClose}>Cancel</button>
         </div>
       </div>

@@ -23,7 +23,7 @@ import type { CalcNode } from "../../contracts/node.js";
 import type { Table } from "../../contracts/table.js";
 import { Decimal } from "../decimal.js";
 import { parameterLookup } from "../parameters.js";
-import { allocatedId, ASSET_TOTALS } from "./allocation.js";
+import { allocatedId, amountsByEndPoint, ASSET_TOTALS } from "./allocation.js";
 import { ALL_YEARS, inputNodeId } from "./inputs.js";
 import { INCENTIVES, OPENING_POSITION } from "../openingPosition.js";
 
@@ -55,8 +55,14 @@ export function buildingBlocks(otherRevenue: boolean, opening = false, incentive
           rec[part] = rec[part].plus(String(value));
         };
       };
-      for (const r of nodes[allocatedId("opex")]!.rows) adder(r.Version, r.FY, r["End point"])("Opex", r.Amount);
-      if (otherRevenue) for (const r of nodes[allocatedId("other_revenue")]!.rows) adder(r.Version, r.FY, r["End point"])("Other revenue", r.Amount);
+      const addAll = (part: Part, table: Table) => {
+        for (const [key, amount] of amountsByEndPoint(table)) {
+          const [version, fy, end] = JSON.parse(key) as [string | null, string | null, string | null];
+          adder(version, fy, end)(part, amount);
+        }
+      };
+      addAll("Opex", nodes[allocatedId("opex")]!);
+      if (otherRevenue) addAll("Other revenue", nodes[allocatedId("other_revenue")]!);
       // Incentive costs (CALC-INC-001): a cost by year and end point, recovered like opex and shown on its own too.
       const incentive = new Map<string, Decimal>();
       if (incentives) {

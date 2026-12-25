@@ -20,6 +20,8 @@ export function useEngine(model: ModelState) {
   /** The nodes asked for on demand so far (ENG-026). */
   const asked = useRef(new Set<string>());
   const [busy, setBusy] = useState(false);
+  /** Whether every table is in, those built after the run included (UI-LATER-001). */
+  const [settled, setSettled] = useState(false);
 
   useEffect(() => {
     const w = new Worker(new URL("./engine.worker.ts", import.meta.url), { type: "module" });
@@ -37,6 +39,7 @@ export function useEngine(model: ModelState) {
     const batcher = messageBatcher((batch) => {
       setView((v) => batch.reduce((acc, m) => applyMessage(acc, m, latest.current), v));
       if (batch.some((m) => m.type === "done")) setBusy(false);
+      if (batch.some((m) => m.type === "settled" && m.id === latest.current)) setSettled(true);
     });
     worker.current = w;
     // A view opened straight from its address asks for its nodes before the worker exists (a child's effects run
@@ -52,6 +55,7 @@ export function useEngine(model: ModelState) {
     if (!worker.current) return;
     latest.current += 1;
     setBusy(true);
+    setSettled(false);
     const req: WorkerRequest = { id: latest.current, model };
     worker.current.postMessage(req);
   }, [model]);
@@ -85,5 +89,5 @@ export function useEngine(model: ModelState) {
   }, []);
 
   const result = useMemo(() => currentResult(view), [view]);
-  return { result, busy, runMixes, seed, demand };
+  return { result, busy, settled, runMixes, seed, demand };
 }

@@ -16,6 +16,7 @@
 import type { CalcNode } from "../../contracts/node.js";
 import type { Table } from "../../contracts/table.js";
 import { Decimal } from "../decimal.js";
+import { fastPow } from "../fastPow.js";
 import { parameterLookup } from "../parameters.js";
 import { earlierKey, intSetting, parseEarlier, settingAt } from "../settings.js";
 import { fyLabel } from "../time.js";
@@ -48,7 +49,7 @@ export function npv(flows: Flow[], r: Decimal): { value: Decimal; slope: Decimal
   let value = ZERO;
   let slope = ZERO;
   for (const f of flows) {
-    const term = f.amount.dividedBy(g.pow(f.t));
+    const term = f.amount.dividedBy(fastPow(g, f.t));
     value = value.plus(term);
     slope = slope.minus(term.times(f.t).dividedBy(g));
   }

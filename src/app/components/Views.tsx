@@ -1988,6 +1988,7 @@ function ProjectPrice({ results, pick }: { results: Results; pick: VersionPick }
 function Disclosure({ results, pick }: { results: Results; pick: VersionPick }) {
   const [which, setWhich] = useState<ScheduleId>("S19");
   const schedule = SCHEDULES.find((s) => s.id === which)!;
+  useDemand(schedule.node);
   const table = results[schedule.node];
   const periods = useMemo(() => scheduleFor(table, pick.version), [table, pick.version]);
   return (
@@ -1998,7 +1999,7 @@ function Disclosure({ results, pick }: { results: Results; pick: VersionPick }) 
         <span className="spacer" />
         <button disabled={!periods.length} onClick={() => download(`${which} ${pick.version}.csv`, scheduleCsv(table, pick.version))}>Export CSV</button>
       </div>
-      {!periods.length && <p className="hint">No disclosure schedules for {pick.version}: they are filled for priced versions only.</p>}
+      {!periods.length && <p className="hint">{table ? `No disclosure schedules for ${pick.version}: they are filled for priced versions only.` : "Building this table…"}</p>}
       {periods.map((p) => (
         <div key={p.period}>
           <h3>{p.period}</h3>
