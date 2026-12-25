@@ -4,7 +4,7 @@
  */
 import { useMemo } from "react";
 import type { Table } from "../../../contracts/table.js";
-import { homeCharts } from "../../next.js";
+import { homeCharts, type HomeCharts } from "../../next.js";
 import { shortNames } from "../../shortNames.js";
 import { Fit, HomeGraph, HomeKey } from "./NextHome.js";
 import { COMPARED, SHOWN } from "./Shell.js";
@@ -17,9 +17,15 @@ export interface FirstYears {
 const short = (category: string) => category.replace(/ (passenger )?charge$/, "");
 const dollars = (v: string | null | undefined) => (v === null || v === undefined ? "–" : `$${Number(v).toFixed(2)}`);
 
-export function PriceGraph(props: { results: Readonly<Record<string, Table | undefined>>; pick: { version: string; baseline: string | null } }) {
+/** The graph from a model's results, on every priced year. */
+export function PricesNow(props: { results: Readonly<Record<string, Table | undefined>>; pick: { version: string; baseline: string | null } }) {
   const { results, pick } = props;
   const c = useMemo(() => homeCharts(results, pick), [results, pick.version, pick.baseline]);
+  return <PriceGraph charts={c} pick={pick} />;
+}
+
+export function PriceGraph(props: { charts: HomeCharts | null; pick: { version: string; baseline: string | null } }) {
+  const { charts: c, pick } = props;
   if (!c) return <p className="hint">No scenario has prices yet.</p>;
   return (
     <div className="next-price">

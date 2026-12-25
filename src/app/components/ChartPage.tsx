@@ -26,6 +26,9 @@ import { nodeTitle } from "../names.js";
 import { isOnDemand, useDemand } from "../demand.js";
 import { Chart } from "./Chart.js";
 import { PeriodsContext } from "../periodShade.js";
+import { homeCharts, onYears, type SecondChart } from "../next.js";
+import { PriceGraph } from "./next/PriceGraph.js";
+import { intoRow } from "./next/Shell.js";
 import { ChartNotes, LabelsPick, PeriodsPick, SeriesTicks, viewDecorate } from "./ChartOptions.js";
 import { ChartTableView, TableChoices } from "./ChartTable.js";
 import { periodFirstYears } from "../../graphing/categoryPrices.js";
@@ -136,8 +139,12 @@ export function ChartPage(props: {
   /** Another tab sent to the Compare panel from the header, and how to change or clear it (UI-NAV-003). */
   otherTab?: OtherTab | null;
   setOtherTab?: (o: OtherTab | null) => void;
-  /** The new look (UI-NEXT-004): the same page as one chart with its other charts as buttons under it and this card beside it. */
-  next?: { card: ReactNode };
+  /**
+   * The new look (UI-NEXT-004): the page's chart beside a second one (UI-NEXT-015), the prices unless another is chosen;
+   * the choice stays from page to page. `effect` draws what the page's input (or, with no `input`, everything) does to the
+   * price, on these years.
+   */
+  next?: { input: boolean; effect: (years: readonly string[] | null) => ReactNode; second: SecondChart; setSecond: (s: SecondChart) => void };
 }) {
   const { ctx, next } = props;
   const t = topic(props.topic);
@@ -149,17 +156,21 @@ export function ChartPage(props: {
   const [edits, setEdits] = useState<Record<string, ChartSpec>>({});
   const [leftOpen, setLeftOpen] = useState(true);
   // A tab sent from the header opens the Compare panel on it (UI-NAV-003), here and on each tab opened after.
-  const [rightOpen, setRightOpen] = useState(!!props.otherTab);
+  // The new look has its own choice of second chart: this then opens only for the compared scenario or the difference.
+  const [rightOpen, setRightOpen] = useState(!next && !!props.otherTab);
   const [leftSlot, rightSlot] = useAlignedCharts();
   const [mode, setMode] = useState<CompareMode>("forecast");
   const [showTab, setShowTab] = useState(!!props.otherTab);
-  const otherKey = props.otherTab ? `${props.otherTab.topic}` : "";
+  const otherKey = props.otherTab && !next ? `${props.otherTab.topic}` : "";
+  // The prices page is the price already: beside it stands what makes it.
+  const second: SecondChart | null = !next || rightOpen ? null : next.second === "price" && props.topic === "prices" ? "other" : next.second;
+  const otherTab: OtherTab | null = props.otherTab ?? (next ? { topic: props.topic === "revenue" ? "opex" : "revenue", chartId: null, version: null } : null);
   useEffect(() => {
     if (!otherKey) { setShowTab(false); return; }
     setShowTab(true);
     setRightOpen(true);
   }, [otherKey]);
-  const tabView = rightOpen && showTab && !!props.otherTab;
+  const tabView = next ? second === "other" : rightOpen && showTab && !!otherTab;
   const [sameScale, setSameScale] = useState(true);
   const [active, setActive] = useState<string | null>(null);
   // A ready-made view's own choices (e.g. the bridge's step order, UI-PBRIDGE-001): kept with a view made from it.
@@ -274,21 +285,29 @@ export function ChartPage(props: {
   const decorateOther = useMemo(() => decorateWith(view, axis, { unit: labelUnit, periodStarts: spec?.x === "FY" ? periodStarts : undefined, points: spec?.points, actuals }), decorateDeps); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The other tab's chart (UI-NAV-003): built here so both charts can share the same years.
-  const otherList = useMemo(() => (props.otherTab ? pageCharts(props.otherTab.topic, ctx.results) : []), [props.otherTab?.topic, ctx.results]); // eslint-disable-line react-hooks/exhaustive-deps
-  const otherItem = props.otherTab ? pageChart(otherList, props.otherTab.chartId ?? chartForStep(props.otherTab.topic, 1, otherList)) : null;
-  const otherVersion = props.otherTab?.version ?? ctx.pick.version;
-  useDemand(otherItem?.kind === "spec" ? otherItem.node : null);
+  const otherList = useMemo(() => (otherTab ? pageCharts(otherTab.topic, ctx.results) : []), [otherTab?.topic, ctx.results]); // eslint-disable-line react-hooks/exhaustive-deps
+  const otherItem = otherTab ? pageChart(otherList, otherTab.chartId ?? chartForStep(otherTab.topic, next ? openingStep(otherTab.topic) : 1, otherList)) : null;
+  const otherVersion = otherTab?.version ?? ctx.pick.version;
+  useDemand(otherItem?.kind === "spec" && (!next || tabView) ? otherItem.node : null);
   const otherBuilt = useMemo(() => {
     if (!tabView || !otherItem || otherItem.kind !== "spec") return null;
     const t2 = ctx.results[otherItem.node];
     if (!t2) return null;
     const measures = t2.columns.filter((c) => c.role === "fact").map((c) => c.name);
-    const s2 = mainSpec(labStartSpec(otherItem, defaultSpec(t2, otherItem.node, otherItem.name), measures), otherItem, otherVersion, t2.columns.some((c) => c.name === "Version"));
+    const versioned = t2.columns.some((c) => c.name === "Version");
+    const s1 = mainSpec(labStartSpec(otherItem, defaultSpec(t2, otherItem.node, otherItem.name), measures), otherItem, otherVersion, versioned);
+    // Both charts of the new look compare: the compared scenario is dashed on this one too.
+    const s2 = next && dashed && versioned && !otherItem.allVersions && s1.type === "line" && ctx.pick.baseline && ctx.pick.baseline !== otherVersion ? { ...s1, baseline: ctx.pick.baseline } : s1;
     const b = build(t2, s2, ym);
     return { spec: s2, ...b };
-  }, [tabView, otherItem, otherVersion, ctx.results, ym]);
-  const [alignedMain, alignedOther] = shown && otherBuilt?.data ? alignYears(shown.data, otherBuilt.data) : [shown?.data ?? null, otherBuilt?.data ?? null];
-  const setOther = (patch: Partial<OtherTab>) => props.otherTab && props.setOtherTab?.({ ...props.otherTab, ...patch });
+  }, [tabView, otherItem, otherVersion, ctx.results, ym, !!next && dashed, ctx.pick.baseline]);
+  // The price beside the chart, on the same years as it (UI-NEXT-015): the chart's own where some were chosen.
+  const priced = useMemo(() => (second === "price" || second === "effect" ? homeCharts(ctx.results, ctx.pick) : null), [second, ctx.results, ctx.pick.version, ctx.pick.baseline]); // eslint-disable-line react-hooks/exhaustive-deps
+  const byFy = !!shown && spec?.x === "FY" && !view.table;
+  const alignTo: ChartData | null = priced && byFy && !view.years ? { ...shown.data, categories: priced.years, series: [] } : null;
+  const [alignedMain, alignedOther] = shown && otherBuilt?.data ? alignYears(shown.data, otherBuilt.data) : [shown && alignTo ? alignYears(shown.data, alignTo)[0] : shown?.data ?? null, otherBuilt?.data ?? null];
+  const priceYears = priced && byFy && alignedMain ? alignedMain.categories : null;
+  const setOther = (patch: Partial<OtherTab>) => otherTab && props.setOtherTab?.({ ...otherTab, ...patch });
 
   const valuesOf = (col: string) => (table ? columnValues(col === "Version" && lines ? lines.table : table, col, { yearEndMonth: ym }) : []);
   const defs = useMemo(
@@ -670,10 +689,10 @@ export function ChartPage(props: {
           </>
         )}
   </>;
-  const right = tabView && props.otherTab ? (
+  const right = tabView && otherTab ? (
         <section className="lab-panel lab-right lab-other" aria-label="Another tab">
           <div className="lab-head lab-other-head">
-            <select aria-label="Tab on the right" value={props.otherTab.topic} onChange={(e) => setOther({ topic: e.target.value as TopicId, chartId: null })}>
+            <select aria-label="Tab on the right" value={otherTab.topic} onChange={(e) => setOther({ topic: e.target.value as TopicId, chartId: null })}>
               {TOPICS.filter((x) => hasPage(x.id)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
             </select>
             <select aria-label="Chart on the right" value={otherItem?.id ?? ""} onChange={(e) => setOther({ chartId: e.target.value })}>
@@ -682,19 +701,19 @@ export function ChartPage(props: {
               ))}
             </select>
             <label className="lab-check" title="Keep this chart on its own version while the version bar changes">
-              <input type="checkbox" checked={props.otherTab.version !== null} onChange={(e) => setOther({ version: e.target.checked ? ctx.pick.version : null })} /> 🔒 {props.otherTab.version ?? "Hold version"}
+              <input type="checkbox" checked={otherTab.version !== null} onChange={(e) => setOther({ version: e.target.checked ? ctx.pick.version : null })} /> 🔒 {otherTab.version ?? (next ? "Hold scenario" : "Hold version")}
             </label>
-            <span className="spacer" />
+            {!next && <><span className="spacer" />
             <button className="link" onClick={() => props.setOtherTab?.(null)} title="Take this tab off the Compare panel">Unpin</button>
-            <button className="link" onClick={() => setRightOpen(false)} title="Fold the comparison away">Hide ▶</button>
+            <button className="link" onClick={() => setRightOpen(false)} title="Fold the comparison away">Hide ▶</button></>}
           </div>
-          <h3 className="lab-other-question"><Glossed text={otherItem?.question ?? ""} /></h3>
+          {!next && <h3 className="lab-other-question"><Glossed text={otherItem?.question ?? ""} /></h3>}
           {otherItem?.kind === "step" && <StepChartView key={`${otherItem.id}|${otherVersion}`} chart={otherItem.chart} ctx={otherItem.ownCompare ? { ...ctx, pick: { ...ctx.pick, version: otherVersion } } : pickTo(otherVersion)} title={otherItem.name} />}
           {otherItem?.kind === "table" && <ResultTable table={ctx.results[otherItem.node]} version={otherVersion} />}
           {otherItem?.kind === "spec" && !ctx.results[otherItem.node] && <p className="hint">{isOnDemand(otherItem.node) ? "Building this table…" : "No results for this chart yet."}</p>}
           {otherBuilt?.error && <div className="issue error">{otherBuilt.error}</div>}
           {otherBuilt?.data && alignedOther && otherItem && (
-            <div ref={rightSlot} className="lab-chart-slot"><Chart data={alignedOther} type={otherBuilt.spec.type} title={`${otherItem.name}: ${otherVersion}`} context={chartContext(otherBuilt.spec, otherBuilt.data, () => [])} /></div>
+            <div ref={rightSlot} className="lab-chart-slot"><Chart data={alignedOther} type={otherBuilt.spec.type} title={next ? otherItem.name : `${otherItem.name}: ${otherVersion}`} context={chartContext(otherBuilt.spec, otherBuilt.data, () => [])} /></div>
           )}
         </section>
       ) : rightOpen ? (
@@ -705,7 +724,7 @@ export function ChartPage(props: {
               <button className={mode === "difference" ? "on" : undefined} aria-pressed={mode === "difference"} onClick={() => setMode("difference")}>Difference</button>
             </div>
             <span className="spacer" />
-            <button className="link" onClick={() => setRightOpen(false)} title="Fold the comparison away">Hide ▶</button>
+            {!next && <button className="link" onClick={() => setRightOpen(false)} title="Fold the comparison away">Hide ▶</button>}
           </div>
           {gap && <p className="hint">{gap}</p>}
           {tableItem && !gap && ctx.pick.baseline && tableItem.view === "airlinePeriods" && <AirlinePeriodsTable table={ctx.results[tableItem.node]} version={mode === "difference" ? ctx.pick.version : ctx.pick.baseline} baseline={mode === "difference" ? ctx.pick.baseline : null} />}
@@ -724,25 +743,29 @@ export function ChartPage(props: {
             </>
           )}
         </section>
-      ) : null;
+      ) : second === "effect" ? <div ref={rightSlot} className="next-fill">{next!.effect(priceYears)}</div>
+        : second === "price" ? <div ref={rightSlot} className="next-fill"><PriceGraph charts={priced && priceYears ? onYears(priced, priceYears) : priced} pick={ctx.pick} /></div>
+          : null;
 
   if (next) {
-    const compare = tabView ? "tab" : everyOn ? "every" : !ctx.pick.baseline ? "none" : rightOpen ? mode : dashed ? "dashed" : "none";
+    const compare = everyOn ? "every" : !ctx.pick.baseline ? "none" : rightOpen ? mode : dashed ? "dashed" : "none";
     const setCompare = (v: string) => {
       setDashed(v === "dashed");
       setEvery(v === "every");
-      setRightOpen(v === "forecast" || v === "difference" || v === "tab");
-      if (v === "forecast" || v === "difference") { setMode(v); setShowTab(false); }
-      if (v === "tab") { if (props.otherTab) setShowTab(true); else props.setOtherTab?.({ topic: props.topic === "prices" ? "revenue" : "prices", chartId: null, version: null }); }
+      setRightOpen(v === "forecast" || v === "difference");
+      if (v === "forecast" || v === "difference") setMode(v);
     };
+    const seconds: [SecondChart, string][] = [...(props.topic === "prices" ? [] : [["price", "Prices"] as [SecondChart, string]]), ["effect", next.input ? "Effect on the price" : "Change in the price"], ["other", "Another chart"]];
+    const beside = panel === "change" && spec || viewForm;
     return (
-      <div className="next-topic">
+      <div className={beside ? "next-topic with-side" : "next-topic"}>
         <div className="next-main">
           <div className="next-details next-charts" role="group" aria-label="Charts">
-            {mains.map((c) => <button key={c.id} className={c.id === item?.id ? "on" : undefined} aria-current={c.id === item?.id ? "true" : undefined} disabled={c.kind === "spec" && !ctx.results[c.node] && !isOnDemand(c.node)} onClick={() => { setChartId(c.id); setMissing(null); setActive(null); }}>{c.name}</button>)}
+            {mains.map((c) => <button key={c.id} ref={c.id === item?.id ? intoRow : undefined} className={c.id === item?.id ? "on" : undefined} aria-current={c.id === item?.id ? "true" : undefined} disabled={c.kind === "spec" && !ctx.results[c.node] && !isOnDemand(c.node)} onClick={() => { setChartId(c.id); setMissing(null); setActive(null); }}>{c.name}</button>)}
             <button className={panel === "all" ? "on" : undefined} aria-expanded={panel === "all"} onClick={() => setPanel(panel === "all" ? null : "all")}>All charts ({list.length})</button>
           </div>
           {panel === "all" && <section className="next-card next-all">{allCharts}</section>}
+          <PeriodsContext.Provider value={view.periods?.mode === "none" ? null : periodsHere}><div className="next-pair">
           <section className="next-card next-chart">
             <div className="next-tools">
               {spec && <div className="segmented" role="group" aria-label="Show as">
@@ -757,7 +780,6 @@ export function ChartPage(props: {
                     {ctx.pick.baseline && <option value="forecast">Side by side</option>}
                     {ctx.pick.baseline && <option value="difference">Difference</option>}
                     {chart && hasVersions && !chart.allVersions && <option value="every">Every scenario</option>}
-                    <option value="tab">Another page's chart</option>
                   </select>
                 </label>
               )}
@@ -765,14 +787,22 @@ export function ChartPage(props: {
               {spec && <button className={panel === "change" ? "on" : undefined} aria-expanded={panel === "change"} onClick={() => setPanel(panel === "change" ? null : "change")}>Change</button>}
               {props.keyCharts.editable && <button disabled={!item || !!tableItem || (!!chart && (!spec || !table))} onClick={() => (viewForm ? setViewForm(null) : openForm(null))}>Add to pack</button>}
             </div>
-            <PeriodsContext.Provider value={view.periods?.mode === "none" ? null : periodsHere}><div className={right ? "next-pair" : undefined}><div>{middle}</div>{right}</div></PeriodsContext.Provider>
+            {middle}
           </section>
+          <section className="next-card next-chart next-second" aria-label="Second chart">
+            <div className="next-tools">
+              <div className="segmented" role="group" aria-label="Second chart">
+                {seconds.map(([v, name]) => <button key={v} className={second === v ? "on" : undefined} aria-pressed={second === v} onClick={() => { if (rightOpen) { setRightOpen(false); setDashed(true); } next.setSecond(v); }}>{name}</button>)}
+              </div>
+            </div>
+            {right}
+          </section>
+          </div></PeriodsContext.Provider>
         </div>
         <aside className="next-side">
           {/* Opened by Add to pack: the views and their form come to the top. */}
           {viewForm && viewsSection}
           {panel === "change" && spec && <div className="lab-left next-options" ref={openSections}>{changeSection}{everyTicks}</div>}
-          {next.card}
           <div className="lab-left next-more">{!viewForm && (story.length > 0) && viewsSection}{swapSection}{isolateSection}</div>
         </aside>
       </div>

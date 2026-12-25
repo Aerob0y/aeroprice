@@ -68,6 +68,12 @@ export function ScenarioSwitch(props: { icon?: boolean; names?: readonly string[
   </>);
 }
 
+/** Slides a row of buttons that runs past a phone's edge so the open one shows (UI-NEXT-015). */
+export const intoRow = (el: HTMLElement | null) => {
+  const row = el?.parentElement;
+  if (el && row && row.scrollWidth > row.clientWidth) row.scrollLeft += el.getBoundingClientRect().left - row.getBoundingClientRect().left - 40;
+};
+
 /** The page's name and its place's other pages, as buttons; `extra` sits at the right (Pack's downloads). */
 export function PlaceHead(props: { tab: string; open: (tab: string) => void; shown?: (tab: string) => boolean; extra?: ReactNode }) {
   const here = placeOf(props.tab);
@@ -78,7 +84,7 @@ export function PlaceHead(props: { tab: string; open: (tab: string) => void; sho
       <h1>{here.place.name}</h1>
       {items.length > 1 && (
         <div className="next-details" role="group" aria-label={`${here.place.name} pages`}>
-          {items.map((i) => <button key={i.name} className={i === here.item ? "on" : undefined} aria-current={i === here.item ? "page" : undefined} onClick={() => props.open(itemTab(i))}>{i.name}</button>)}
+          {items.map((i) => <button key={i.name} ref={i === here.item ? intoRow : undefined} className={i === here.item ? "on" : undefined} aria-current={i === here.item ? "page" : undefined} onClick={() => props.open(itemTab(i))}>{i.name}</button>)}
         </div>
       )}
       {props.extra && <><span className="spacer" />{props.extra}</>}

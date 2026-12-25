@@ -151,7 +151,7 @@ describe("trial Traffic page", () => {
     expect(css).toMatch(/@media \(max-width: 899px\)[\s\S]*grid-template-columns: minmax\(0, 1fr\)/);
     const page = readFileSync("src/app/components/ChartPage.tsx", "utf8");
     expect(page).toContain("useState(true)"); // left open at first
-    expect(page).toMatch(/\[rightOpen, setRightOpen\] = useState\(!!props\.otherTab\)/); // folded unless a tab was sent (UI-NAV-003)
+    expect(page).toMatch(/\[rightOpen, setRightOpen\] = useState\(!next && !!props\.otherTab\)/); // folded unless a tab was sent (UI-NAV-003); the new look keeps its own second chart (UI-NEXT-015)
     const order = ["<summary>Views</summary>", "<summary>{props.versionList?.heading ?? \"Versions\"}</summary>", "<summary>Charts</summary>", "<summary>Change this chart</summary>"].map((h) => page.indexOf(h));
     expect(order.every((i, k) => i > 0 && (k === 0 || i > order[k - 1]!))).toBe(true);
     // Every section folds on its own (no accordion name); Views, the list and Charts start open.

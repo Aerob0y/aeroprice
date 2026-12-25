@@ -210,6 +210,22 @@ export function homeCharts(results: Readonly<Record<string, Table | undefined>>,
   };
 }
 
+/** What the second chart of a page shows (UI-NEXT-015): the prices, what the page's input does to them, or any page's chart. */
+export type SecondChart = "price" | "effect" | "other";
+
+/** Values by year put on other years: null where there were none. */
+export const toYears = <T,>(from: readonly string[], values: readonly (T | null)[], to: readonly string[]): (T | null)[] => to.map((y) => values[from.indexOf(y)] ?? null);
+
+/** Home's charts on the years of the chart beside them (UI-NEXT-015), each pricing period cut to those years. */
+export function onYears(c: HomeCharts, years: readonly string[]): HomeCharts {
+  const fit = (list: NextSeries[]) => list.map((s) => ({ name: s.name, values: toYears(c.years, s.values, years) }));
+  const periods = c.periods.flatMap((p) => {
+    const own = years.filter((y) => y >= p.first && y <= p.last);
+    return own.length ? [{ name: p.name, first: own[0]!, last: own[own.length - 1]! }] : [];
+  });
+  return { years: [...years], periods, passengers: fit(c.passengers), costs: fit(c.costs), assets: fit(c.assets), capital: fit(c.capital), revenue: fit(c.revenue), prices: fit(c.prices), comparedPrices: fit(c.comparedPrices), average: fit(c.average) };
+}
+
 /**
  * UI-NEXT-005: the shown pricing with one input taken from the compared pricing. Null when both use the same version
  * of it (its effect is nil), or there is nothing to compare with.

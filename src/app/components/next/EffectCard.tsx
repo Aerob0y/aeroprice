@@ -6,10 +6,11 @@
 import { useMemo } from "react";
 import type { ModelState } from "../../../contracts/state.js";
 import type { Table } from "../../../contracts/table.js";
-import { effectMix, priceEffect, type Place } from "../../next.js";
+import { effectMix, priceEffect, toYears, type Place } from "../../next.js";
 import type { RunMixes } from "../../useEngine.js";
 import { signedDollars, useMixRuns } from "../Views.js";
 import { MiniChart } from "./MiniChart.js";
+import { Fit } from "./NextHome.js";
 
 const NAMES = { traffic: "Passengers", opex: "Operating costs", capex: "The capital plan" } as const;
 const INPUTS = { traffic: "passenger forecast", opex: "operating cost inputs", capex: "capital plan" } as const;
@@ -17,7 +18,7 @@ const INPUTS = { traffic: "passenger forecast", opex: "operating cost inputs", c
 /** Each pricing period's first and last year, to shade. */
 const bandsOf = (years: readonly { fy: string; period: string }[]) => [...new Set(years.map((y) => y.period))].map((name) => { const own = years.filter((y) => y.period === name); return { name, first: own[0]!.fy, last: own[own.length - 1]!.fy }; });
 
-export function EffectCard(props: { place: Place; raw: ModelState; hasPricings: boolean; pick: { version: string; baseline: string | null }; results: Readonly<Record<string, Table | undefined>>; runMixes: RunMixes; go: (tab: string) => void }) {
+export function EffectCard(props: { place: Place; raw: ModelState; hasPricings: boolean; pick: { version: string; baseline: string | null }; results: Readonly<Record<string, Table | undefined>>; runMixes: RunMixes; years: readonly string[] | null }) {
   const { pick, results, place } = props;
   const dataset = place.dataset;
   const asked = useMemo(() => {
@@ -29,20 +30,22 @@ export function EffectCard(props: { place: Place; raw: ModelState; hasPricings: 
   const other = !dataset ? { table: results.average_price, version: pick.baseline ?? "" } : run.runs?.[0] ? { table: run.runs[0].results.average_price, version: run.runs[0].label } : null;
   const effect = useMemo(() => (other && pick.baseline ? priceEffect(results.average_price, pick.version, other.table, other.version) : null), [results.average_price, other?.table, other?.version, pick.version, pick.baseline]);
   const failed = asked.error ?? run.error ?? Object.values(run.runs?.[0]?.errors ?? {})[0] ?? null;
+  const years = props.years ?? effect?.years.map((y) => y.fy) ?? [];
   return (
-    <section className="next-card next-effect" aria-label="Effect on the price">
-      <h2>{dataset ? `${NAMES[dataset]}: effect on the price` : "Change in the price"}</h2>
+    <div className="next-price next-effect" aria-label="Effect on the price">
+      <span className="next-graph-name"><b>{dataset ? `${NAMES[dataset]}: effect on the price` : "Change in the price"}</b> <span>$ per passenger</span></span>
       {!pick.baseline ? <p className="hint">No scenario to compare with is chosen.</p>
         : failed ? <div className="issue error">{failed}</div>
         : dataset && !asked.mix ? <p className="hint">{pick.version} and {pick.baseline} use the same {INPUTS[dataset]}.</p>
         : !effect ? <p className="hint">Working it out…</p>
         : !effect.years.length ? <p className="hint">No years are priced in both.</p>
         : <>
-          <p className="next-against">$ per passenger, against {pick.baseline}</p>
-          <MiniChart w={280} h={170} left={44} axis signed label="Effect on the average price per passenger, by year" years={effect.years.map((y) => y.fy)} periods={bandsOf(effect.years)} bars={[{ name: "Average price per passenger", values: effect.years.map((y) => y.value) }]} fmt={(v) => (v === 0 ? "$0" : signedDollars(v))} />
-          <table className="next-periods"><tbody>{effect.periods.map((p) => <tr key={p.period}><th scope="row">{p.period}</th><td className="num">{Math.abs(p.value) < 0.005 ? "–" : signedDollars(p.value)}</td></tr>)}</tbody></table>
+          <Fit draw={(w, h) => <MiniChart w={w} h={h} left={46} axis signed label="Effect on the average price per passenger, by year" years={years} periods={bandsOf(effect.years.filter((y) => years.includes(y.fy)))} bars={[{ name: "Average price per passenger", values: toYears(effect.years.map((y) => y.fy), effect.years.map((y) => y.value), years) }]} fmt={(v) => (v === 0 ? "$0" : signedDollars(v))} />} />
+          <div className="table-wrap"><table className="next-periods">
+            <thead><tr>{effect.periods.map((p) => <th key={p.period} scope="col">{p.period}</th>)}</tr></thead>
+            <tbody><tr>{effect.periods.map((p) => <td key={p.period} className="num">{Math.abs(p.value) < 0.005 ? "–" : signedDollars(p.value)}</td>)}</tr></tbody>
+          </table></div>
         </>}
-      {place.id !== "prices" && <button className="link" onClick={() => props.go("st:prices:1")}>Prices →</button>}
-    </section>
+    </div>
   );
 }
