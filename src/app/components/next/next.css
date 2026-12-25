@@ -33,13 +33,18 @@
 .next-gear .menu-list { left: auto; right: 0; }
 .next-gear .menu-button { display: flex; align-items: center; gap: 4px; }
 
+/* The open place's name keeps one width, so the menu beside it stays put from place to place (UI-NEXT-017). */
+.topbar .next-name { box-sizing: border-box; min-width: 124px; margin: 0; font-size: 20px; line-height: 1.2; text-align: left; white-space: nowrap; }
+/* The bars under the menu: the place's pages, then the page's charts, each one row that slides sideways when it is too long. */
+.next-row { display: flex; align-items: stretch; overflow-x: auto; scrollbar-width: none; padding: 0 16px; background: var(--card); border-bottom: 1px solid var(--line); }
+.next-row::-webkit-scrollbar { display: none; }
+.next-row .tab { flex: none; min-height: 38px; padding: 0 12px; }
+.next-row .tab.active { background: var(--tab-on); }
+.next-charts { background: var(--bg); }
+.next-charts .tab { min-height: 34px; font-size: 13px; }
+
 /* Pages */
 main.next-page { max-width: 1680px; }
-.next-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-bottom: 14px; }
-.next-head h1 { margin: 0; font-size: 26px; line-height: 1.2; }
-.next-details { display: flex; flex-wrap: wrap; gap: 6px; }
-.next-details button { padding: 5px 13px; border-radius: 999px; }
-.next-details button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 .next-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; min-width: 0; }
 .next-card h2 { font-size: 15px; }
 /* The two charts take the whole width, the views and settings under them; Change and Add to pack open beside them. */
@@ -80,8 +85,6 @@ main.next-page { max-width: 1680px; }
 /* The switch on the top bar picks the scenarios, so the pages' own pickers are not repeated. */
 .next-page .version-bar, .next-page .panel:has(> .version-bar:only-child) { display: none; }
 
-/* The charts of a page, lighter than its pages above them. */
-.next-charts button.on { background: var(--accent-tint); border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .next-chart { border: 2px solid var(--accent); border-radius: 18px; }
 
 /* Prices in Home's style (UI-NEXT-012) */
@@ -152,7 +155,6 @@ main.next-page { max-width: 1680px; }
   .next-fit { flex: none; height: 270px; }
   .next-pair { grid-template-columns: minmax(0, 1fr); }
   .next-pair .next-price .next-fit { min-height: 270px; }
-  .next-head h1 { font-size: 22px; }
 }
 /* Home on a phone (UI-NEXT-014): a main box beside its own small ones, and the graph's buttons in one row that slides. */
 @media (max-width: 899px) {
@@ -177,11 +179,8 @@ main.next-page { max-width: 1680px; }
 }
 @media (max-width: 699px) {
   main.next-page { padding: 12px; }
-  /* A page's rows of buttons slide sideways, so both charts come sooner (UI-NEXT-015). */
-  .next-head .next-details, .next-charts { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
-  .next-details button { flex: none; }
   .next-places { order: 5; flex-basis: 100%; }
-  .next-details button, .next-graph-tabs button, .next-tools button, .next-tools select { min-height: 44px; }
+  .next-row .tab, .next-graph-tabs button, .next-tools button, .next-tools select { min-height: 44px; }
   .next-gear .menu-button { padding: 6px 8px; }
   .next-switch { margin-left: auto; }
   .next-switch-list { position: fixed; left: 12px; right: 12px; top: 56px; width: auto; }
