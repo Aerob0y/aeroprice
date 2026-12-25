@@ -1,4 +1,5 @@
 /** Change tables between two pricings (GRA-CHANGE-001 to 003, UI-CHANGE-001). */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { applyPricings } from "../src/calc/pricings.js";
 import { applyProjects, withProjectTables } from "../src/calc/projects.js";
@@ -6,7 +7,7 @@ import { withVersionPeriods } from "../src/calc/versions.js";
 import { modelNodes } from "../src/calc/registry.js";
 import { Engine } from "../src/engine/engine.js";
 import type { Table } from "../src/contracts/table.js";
-import { beforeAfterLines, changeSummary, changeTable } from "../src/graphing/changeTables.js";
+import { beforeAfterLines, changeTable } from "../src/graphing/changeTables.js";
 import { categoryBridgeData } from "../src/graphing/views.js";
 import { topic } from "../src/app/story.js";
 import { airportState } from "./airports.js";
@@ -39,16 +40,16 @@ describe("change tables", () => {
     expect(c.total!.totalBefore).toBe("19");
     expect(c.total!.totalAfter).toBe("23");
     expect(c.total!.totalChange).toBe("4");
-    expect(changeSummary(c)).toBe("1 added, 1 removed, 1 moved, 1 changed");
     // Shares are not added: no totals, a row changed or the same.
     const s = changeTable(table, { measure: "Amount", by: "Project", baseline: "A", version: "B", additive: false });
     expect(s.total).toBeNull();
     expect(s.rows.find((r) => r.key === "Apron")!.status).toBe("Changed");
   });
 
-  it("names the count of each status, or no change (covers GRA-CHANGE-002)", () => {
+  it("leaves each row's status to its column, with no sentence counting them (covers GRA-CHANGE-002)", () => {
     const same = changeTable(t([["A", "FY2026", "Fence", 1], ["B", "FY2026", "Fence", 1]]), { measure: "Amount", by: "Project", baseline: "A", version: "B" });
-    expect(changeSummary(same)).toBe("No change");
+    expect(same.rows.map((r) => r.status)).toEqual(["Same"]);
+    expect(readFileSync("src/app/components/ChangeTables.tsx", "utf8")).not.toContain("changeSummary");
   });
 
   it("shows each row as the compared pricing, the chosen one and the difference, with the total last (covers GRA-CHANGE-003)", () => {

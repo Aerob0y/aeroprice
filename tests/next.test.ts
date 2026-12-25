@@ -17,7 +17,7 @@ import { pricingsOf } from "../src/app/pricings.js";
 import { bundledAppState } from "../src/app/southlake.js";
 import { SCREENS, storyTab } from "../src/app/story.js";
 import { toModelState } from "../src/state/app.js";
-import { chartOption, evenLeft, evenPlot, homeStyle } from "../src/app/components/Chart.js";
+import { chartOption, evenLeft, evenPlot, homeStyle, plainSubtitle } from "../src/app/components/Chart.js";
 import { PeriodsPick } from "../src/app/components/ChartOptions.js";
 import { PeriodsContext } from "../src/app/periodShade.js";
 import { VersionsPage } from "../src/app/components/Pricings.js";
@@ -181,6 +181,15 @@ describe("the new look", () => {
     expect(css).toMatch(/\.next-pair \{ display: grid; grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\)/);
     expect(css).toMatch(/\.next-head \.next-details, \.next-charts \{ flex-wrap: nowrap; overflow-x: auto;/);
     expect(css).toMatch(/@media \(max-width: 899px\) \{[^@]*\.next-pair \{ grid-template-columns: minmax\(0, 1fr\); \}/);
+  });
+
+  it("leaves out of a subtitle what the page says already (covers UI-NEXT-016)", () => {
+    const said = (subtext: string) => plainSubtitle({ title: { text: "T", subtext } }, new Set(["Plan A", "Plan B"])).title.subtext;
+    expect(said("million passengers · Plan A · by Market")).toBe("million passengers");
+    expect(said("$m, nominal · Plan A, Plan B · FY26 to FY28 · Pool: Airfield · cumulative")).toBe("$m, nominal · FY26 to FY28 · Pool: Airfield · cumulative");
+    expect(said("$ per passenger, nominal · in this order: Traffic → Opex")).toBe("$ per passenger, nominal");
+    expect(said("$m · hatched: not priced")).toBe("$m · hatched: not priced");
+    expect(plainSubtitle({ title: { subtext: "$m · Other" } }).title.subtext).toBe("$m · Other");
   });
 
   it("prices the shown scenario with one input from the compared one (covers UI-NEXT-005)", () => {

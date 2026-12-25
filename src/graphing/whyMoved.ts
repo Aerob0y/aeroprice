@@ -21,8 +21,6 @@ export interface WhyPanel {
   title: string;
   /** Lines: the chosen pricing, then the compared one (its name), each by year; null where neither has figures. */
   data: ChartData | null;
-  /** The chosen pricing's figure less the compared one's, summed over the years both have (rates and prices: the last year's). */
-  change: string | null;
 }
 
 /** One measure of a table summed by FY for a version (rows passing `keep`), exact. */
@@ -42,16 +40,6 @@ function lines(sides: { name: string; values: Map<string, string> }[], unit: str
   return { categories: [...all], series: sides.map((s) => ({ name: s.name, values: all.map((y) => s.values.get(y) ?? null) })), seriesColumn: "Pricing", versions: null, unit };
 }
 
-/** The change between the two lines: summed over shared years for amounts, the last shared year for rates. */
-function changeOf(d: ChartData | null, add: boolean): string | null {
-  if (!d || d.series.length < 2) return null;
-  const [a, b] = d.series as [ChartData["series"][number], ChartData["series"][number]];
-  const both = d.categories.map((_, i) => i).filter((i) => a.values[i] !== null && b.values[i] !== null);
-  if (!both.length) return null;
-  if (!add) { const i = both.at(-1)!; return new Exact(String(a.values[i])).minus(String(b.values[i])).toString(); }
-  return both.reduce((t, i) => t.plus(String(a.values[i])).minus(String(b.values[i])), new Exact(0)).toString();
-}
-
 /**
  * GRA-WHY-001: the six panels for `chosen` against `compared` (alone when compared is null), over the years the
  * average price covers: passengers (`average_price`), opex (`opex_forecast`, else `input:opex`), capex by the year it is
@@ -64,9 +52,9 @@ export function whyMovedPanels(results: Results, chosen: string, compared: strin
   const yem = yearEndMonthOf(results.timegrid) ?? 6;
   const capex = results["input:capex"] ? capexTimingTable(results["input:capex"], "commissioning", yem) : undefined;
   const opex = results.opex_forecast ?? results["input:opex"];
-  const panel = (id: WhyPanelId, title: string, unit: string, of: (v: string) => Map<string, string>, add: boolean): WhyPanel => {
+  const panel = (id: WhyPanelId, title: string, unit: string, of: (v: string) => Map<string, string>): WhyPanel => {
     const data = lines(versions.map((v) => ({ name: v, values: of(v) })), unit, years.length ? years : undefined);
-    return { id, title, data, change: changeOf(data, add) };
+    return { id, title, data };
   };
   const wacc = (v: string) => {
     const d = waccByYearData(results["input:parameters"], results.average_price, v);
@@ -74,11 +62,11 @@ export function whyMovedPanels(results: Results, chosen: string, compared: strin
     return new Map((d?.categories ?? []).flatMap((c, i) => (s?.values[i] === null || s?.values[i] === undefined ? [] : [[c, String(s.values[i])] as [string, string]])));
   };
   return [
-    panel("passengers", "Passengers", "passengers", (v) => byYear(results.average_price, "Passengers", v), true),
-    panel("opex", "Opex", opex?.columns.find((c) => c.name === "Amount")?.unit ?? "$000", (v) => byYear(opex, "Amount", v), true),
-    panel("capex", "Capex commissioned", capex?.columns.find((c) => c.name === "Amount")?.unit ?? "$000", (v) => byYear(capex, "Amount", v), true),
-    panel("wacc", "WACC", "rate", wacc, false),
-    panel("aeroShare", "Aeronautical share of opex", "share", (v) => byYear(results.aero_share, "Priced share", v, (r) => text(r.Measure) === "Opex"), false),
-    panel("price", "Average price per passenger", "$ per passenger", (v) => byYear(results.average_price, "Average price", v), false),
+    panel("passengers", "Passengers", "passengers", (v) => byYear(results.average_price, "Passengers", v)),
+    panel("opex", "Opex", opex?.columns.find((c) => c.name === "Amount")?.unit ?? "$000", (v) => byYear(opex, "Amount", v)),
+    panel("capex", "Capex commissioned", capex?.columns.find((c) => c.name === "Amount")?.unit ?? "$000", (v) => byYear(capex, "Amount", v)),
+    panel("wacc", "WACC", "rate", wacc),
+    panel("aeroShare", "Aeronautical share of opex", "share", (v) => byYear(results.aero_share, "Priced share", v, (r) => text(r.Measure) === "Opex")),
+    panel("price", "Average price per passenger", "$ per passenger", (v) => byYear(results.average_price, "Average price", v)),
   ];
 }

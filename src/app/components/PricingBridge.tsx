@@ -116,7 +116,7 @@ export function PricingBridgeView(props: { results: Results; pick: VersionPick; 
             <ol>
               {movable.map((s, i) => (
                 <li key={s.id} draggable onDragStart={() => setDragged(s.id)} onDragOver={(e) => e.preventDefault()} onDrop={dropOn(s.id)}>
-                  <span className="grip" aria-hidden>⋮⋮</span> {s.name} <span className="hint">({s.datasets.join(", ")})</span>
+                  <span className="grip" aria-hidden>⋮⋮</span> {s.name}
                   <button className="link" disabled={i === 0} onClick={() => move(s.id, -1)} aria-label={`Move ${s.name} earlier`}>↑</button>
                   <button className="link" disabled={i === movable.length - 1} onClick={() => move(s.id, 1)} aria-label={`Move ${s.name} later`}>↓</button>
                 </li>

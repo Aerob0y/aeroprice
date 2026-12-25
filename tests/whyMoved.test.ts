@@ -27,7 +27,8 @@ describe("why did the price move", () => {
       expect(x.data!.series.map((s) => s.name)).toEqual(["Major redevelopment", "Minimal capex"]);
     }
     // Major redevelopment builds more and costs more; same traffic and WACC.
-    const change = (id: string) => Number(p.find((x) => x.id === id)!.change);
+    const sums = (id: string) => p.find((x) => x.id === id)!.data!.series.map((s) => s.values.reduce((a, v) => a + Number(v ?? 0), 0));
+    const change = (id: string) => sums(id)[0]! - sums(id)[1]!;
     expect(change("capex")).toBeGreaterThan(100000);
     expect(change("price")).toBeGreaterThan(0);
     expect(change("passengers")).toBe(0);
@@ -41,6 +42,7 @@ describe("why did the price move", () => {
     const html = renderToStaticMarkup(createElement(WhyMoved, { results, pick: { version: "Major redevelopment", baseline: "Minimal capex" }, go: () => {} }));
     expect(html).toContain("Aeronautical share of opex");
     expect(html).toContain("Next: the bridge from Minimal capex to Major redevelopment");
+    expect(html).not.toMatch(/dark line|over the years shown|in the last year/);
     expect((html.match(/>Open</g) ?? []).length).toBe(6);
   });
 });

@@ -139,7 +139,8 @@ export function App() {
   // What charts call each scenario and version (UI-CNAME-001 to 003).
   const nameLines = useMemo(() => chartNameLines(raw), [raw]);
   const chartNames = useMemo(() => chartNamesOf(nameLines), [nameLines]);
-  const chartExport = useMemo(() => ({ style: chartStyleOf(state.sources), sourceNote, names: chartNames, ...(isNew ? { share: 0.58 } : {}) }), [state.sources, sourceNote, isNew, chartNames]);
+  const scenarioNames = useMemo(() => new Set(nameLines.flatMap((l) => [l.name, l.typed || l.auto])), [nameLines]);
+  const chartExport = useMemo(() => ({ style: chartStyleOf(state.sources), sourceNote, names: chartNames, scenarios: scenarioNames, ...(isNew ? { share: 0.58 } : {}) }), [state.sources, sourceNote, isNew, chartNames, scenarioNames]);
   const { result, busy, settled, runMixes, seed, demand } = useEngine(model);
   const versioned = useMemo(() => versionedDatasets(model.datasets), [model]);
 
