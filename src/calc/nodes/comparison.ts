@@ -146,6 +146,7 @@ export function compareVersions(prices: Table, blocks: Table, pairs: readonly (r
 export const comparisonNode: CalcNode = {
   id: COMPARISON,
   version: 4,
+  late: true,
   reads: { datasets: ["versions"], settings: [], nodes: [PRICES, BUILDING_BLOCKS] },
   run({ datasets, nodes }) {
     const prices = nodes[PRICES]!;

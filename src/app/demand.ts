@@ -3,12 +3,12 @@
  * about to show; the engine builds it from the latest results, and keeps it up to date from then on.
  */
 import { createContext, useContext, useEffect } from "react";
-import { SENT_ON_DEMAND } from "../calc/registry.js";
+import { LATER_NODES, SENT_ON_DEMAND } from "../calc/registry.js";
 
 export const DemandContext = createContext<(nodes: string[]) => void>(() => {});
 
-/** Whether a result is sent (or built) only on demand. */
-export const isOnDemand = (node: string | null | undefined): boolean => !!node && node in SENT_ON_DEMAND;
+/** Whether a result is sent (or built) only on demand, or left for after the run until a page asks for it (UI-LATER-001). */
+export const isOnDemand = (node: string | null | undefined): boolean => !!node && (node in SENT_ON_DEMAND || LATER_NODES.includes(node));
 
 /** The on-demand results that can be had with these results (the result that shows it is in), not yet sent. */
 export function demandable(results: Readonly<Record<string, unknown>>): string[] {

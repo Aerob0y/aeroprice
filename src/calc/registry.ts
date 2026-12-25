@@ -5,10 +5,10 @@ import { ESCALATORS_DATASET } from "./escalators.js";
 import { AIRLINE, airlineChargesNode } from "./nodes/airlineCharges.js";
 import { allocatedId, allocatedNode, allocationNode, ASSET_TOTALS, assetTotalsNode } from "./nodes/allocation.js";
 import { ASSET_ROLL, INTEREST_RATES, makeAssetRollNode } from "./nodes/assetRoll.js";
-import { assetLivesNode } from "./nodes/assetLives.js";
+import { ASSET_LIVES, assetLivesNode } from "./nodes/assetLives.js";
 import { REVALUATIONS } from "./revaluations.js";
 import { PROJECTS } from "./projects.js";
-import { projectImpactsNode } from "./nodes/projectImpacts.js";
+import { PROJECT_IMPACTS, projectImpactsNode } from "./nodes/projectImpacts.js";
 import { DISPOSALS } from "./disposals.js";
 import { WASHUPS } from "./washups.js";
 import { makeWashupsNode, washupPaymentsNode } from "./nodes/washups.js";
@@ -20,7 +20,7 @@ import { revenueSplitNode } from "./nodes/revenueSplit.js";
 import { cashFiguresNode } from "./nodes/cashFigures.js";
 import { chargeVolumesNode } from "./nodes/chargeVolumes.js";
 import { comcomChecksNode } from "./nodes/comcomChecks.js";
-import { comcomS19Node, comcomS20Node, makeComcomS18Node } from "./nodes/comcomSchedules.js";
+import { COMCOM_S18, COMCOM_S19, COMCOM_S20, comcomS19Node, comcomS20Node, makeComcomS18Node } from "./nodes/comcomSchedules.js";
 import { comparisonNode } from "./nodes/comparison.js";
 import { confirmationNode } from "./nodes/confirmation.js";
 import { cpiIndexNode } from "./nodes/cpiIndex.js";
@@ -65,6 +65,12 @@ export const ON_DEMAND_NODES: readonly string[] = [allocatedId(ASSET_ROLL)];
  */
 export const SENT_ON_DEMAND: Readonly<Record<string, string>> = { [allocatedId(ASSET_ROLL)]: ASSET_TOTALS, [ASSET_ROLL]: ASSET_TOTALS };
 
+/**
+ * Slow tables that only their own pages show and nothing else reads: the app builds them after the rest of the model is
+ * up to date (UI-LATER-001), or within the run once a page has asked for them.
+ */
+export const LATER_NODES: readonly string[] = [COMCOM_S18, COMCOM_S19, COMCOM_S20, ASSET_LIVES, PROJECT_IMPACTS];
+
 export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[] {
   const withParameters = has(datasets.parameters, "Parameter", "Value");
   const inputs = inputNodes(datasets);
@@ -95,7 +101,8 @@ export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[
     for (const name of Object.keys(datasets).sort()) {
       const t = datasets[name]!;
       if (name !== "allocators" && has(t, "Pool") && t.columns.some((c) => c.role === "date") && t.columns.some((c) => c.role === "fact")) {
-        nodes.push(name === "opex" ? allocatedNode(name, opexSource) : allocatedNode(name));
+        // Prices are not worked from allocated capex (only from the assets it becomes), so it waits (ENG-030).
+        nodes.push(name === "opex" ? allocatedNode(name, opexSource) : { ...allocatedNode(name), ...(name === "capex" ? { late: true } : {}) });
       }
     }
   }

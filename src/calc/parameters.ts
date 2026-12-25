@@ -19,7 +19,7 @@ export interface Parameters {
 
 export function parameterLookup(table: Table): Parameters {
   const values = new Map<string, Decimal>();
-  const key = (v: string, fy: string, n: string) => JSON.stringify([v, fy, n]);
+  const key = (v: string, fy: string, n: string) => `${v}\u0000${fy}\u0000${n}`;
   /** Dated CPI years per version, to hold the last rate after the CPI rows end. */
   const cpiYears = new Map<string, number[]>();
   for (const r of table.rows) {

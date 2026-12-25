@@ -27,6 +27,7 @@ const ZERO = new Decimal(0);
 export const cashFiguresNode: CalcNode = {
   id: CASH_FIGURES,
   version: 1,
+  late: true,
   reads: { datasets: [], settings: [], nodes: [PRICES, BUILDING_BLOCKS, allocatedId("capex")] },
   run({ nodes }) {
     const priced = new Map<string, Set<string>>();

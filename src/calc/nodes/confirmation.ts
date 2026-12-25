@@ -10,6 +10,7 @@
 import type { CalcNode } from "../../contracts/node.js";
 import type { Table } from "../../contracts/table.js";
 import { Decimal } from "../decimal.js";
+import { fastPow } from "../fastPow.js";
 import { parameterLookup } from "../parameters.js";
 import { ASSET_TOTALS } from "./allocation.js";
 import { BUILDING_BLOCKS } from "./buildingBlocks.js";
@@ -92,7 +93,7 @@ export const confirmationNode: CalcNode = {
           const df = (t: Decimal) => {
             const k = t.toString();
             let f = factors.get(k);
-            if (f === undefined) factors.set(k, (f = ONE.dividedBy(growth.pow(t))));
+            if (f === undefined) factors.set(k, (f = ONE.dividedBy(fastPow(growth, t))));
             return f;
           };
           const global = periods.get(JSON.stringify([version, period])) ?? periods.get(JSON.stringify([null, period]));

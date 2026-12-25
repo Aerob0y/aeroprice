@@ -31,6 +31,7 @@ const ZERO = new Decimal(0);
 export const priceBuildUpNode: CalcNode = {
   id: PRICE_BUILD_UP,
   version: 2,
+  late: true,
   reads: { datasets: [], settings: [], nodes: [MODEL_PRICES, BUILDING_BLOCKS] },
   run({ nodes }) {
     const blocks = new Map<string, Table["rows"][number]>();

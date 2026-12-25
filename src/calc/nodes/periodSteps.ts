@@ -38,6 +38,7 @@ function steps(version: string, item: string, basis: string, years: { fy: string
 export const periodStepsNode: CalcNode = {
   id: PERIOD_STEPS,
   version: 1,
+  late: true,
   reads: { datasets: [], settings: [], nodes: [PRICES, AVERAGE_PRICE] },
   run({ nodes }) {
     const groups = new Map<string, { version: string; item: string; basis: string; years: { fy: string; period: string | null; price: string | null }[] }>();

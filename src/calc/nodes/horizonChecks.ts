@@ -44,6 +44,7 @@ export function horizonChecksNode(opexSource: string, notForecast = "", withTraf
   return {
     id: HORIZON_CHECKS,
     version: 5,
+    late: true,
     reads: {
       datasets: ["charges"],
       settings: ["firstFY", "lastFY", "pricingPeriods"],
@@ -72,8 +73,12 @@ export function horizonChecksNode(opexSource: string, notForecast = "", withTraf
       const lastYear = (t: Table, version: string) => {
         // A loop, not Math.max(...): a large model's roll-forward has far more rows than the call stack takes.
         let last: number | null = null;
+        // Rows repeat a few years, so each year is read once.
+        const seen = new Set<unknown>();
         for (const r of t.rows) {
-          if (r.Version === version && /^FY\d{4}$/.test(String(r.FY))) last = Math.max(last ?? 0, fyNum(r.FY));
+          if (r.Version !== version || seen.has(r.FY)) continue;
+          seen.add(r.FY);
+          if (/^FY\d{4}$/.test(String(r.FY))) last = Math.max(last ?? 0, fyNum(r.FY));
         }
         return last;
       };

@@ -40,7 +40,7 @@ export const revenueSplitNode: CalcNode = {
   run({ settings, nodes }) {
     const params = parameterLookup(nodes[inputNodeId("parameters")]!);
     const existing = new Map<string, Table["rows"][number]>();
-    for (const r of assetTotalRows(nodes[ASSET_ROLL]!, nodes[ALLOCATION]!, settings[ISOLATE_SETTING], (x) => x.Source === EXISTING_SOURCE)) {
+    for (const r of assetTotalRows(nodes[ASSET_ROLL]!, nodes[ALLOCATION]!, settings[ISOLATE_SETTING], { source: EXISTING_SOURCE })) {
       existing.set(JSON.stringify([String(r.Version), String(r.FY), String(r["End point"])]), r);
     }
     const rows: Table["rows"] = [];

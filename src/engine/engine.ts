@@ -50,9 +50,16 @@ export interface NodeEvent {
   table?: Table;
   outputHash?: string;
   error?: string;
+  /** Milliseconds the node took, when it was built after its run (ENG-026, ENG-032). */
+  ms?: number;
 }
 
 export interface RunOptions {
+  /**
+   * Nodes to leave for after the run (ENG-032), each then built with `demand`. One that a node in the run reads is run
+   * all the same.
+   */
+  leaveOut?: ReadonlySet<string>;
   /** Checked before each node; returning true stops the run there. */
   cancelled?: () => boolean;
   /** Called after each node, in run order. */
@@ -74,6 +81,8 @@ export class Engine {
   /** The model and failed nodes of the last run, for building on-demand nodes from its results (ENG-026). */
   private lastState: ModelState | null = null;
   private failed = new Set<string>();
+  /** The nodes the last run left for later (ENG-032). */
+  private left = new Set<string>();
 
   constructor(nodes: readonly CalcNode[]) {
     this.graph = buildGraph(nodes);
@@ -97,7 +106,7 @@ export class Engine {
 
   run(state: ModelState, options: RunOptions = {}): RunReport {
     const report = emptyReport();
-    for (const _ of this.steps(state, report, options.onNode)) {
+    for (const _ of this.steps(state, report, options)) {
       if (options.cancelled?.()) {
         report.cancelled = true;
         break;
@@ -109,7 +118,7 @@ export class Engine {
   /** Like `run`, but awaits `pause` before each node so a newer edit can cancel it at a node boundary. */
   async runAsync(state: ModelState, options: AsyncRunOptions = {}): Promise<RunReport> {
     const report = emptyReport();
-    for (const _ of this.steps(state, report, options.onNode)) {
+    for (const _ of this.steps(state, report, options)) {
       if (options.pause) await options.pause();
       if (options.cancelled?.()) {
         report.cancelled = true;
@@ -119,8 +128,15 @@ export class Engine {
     return report;
   }
 
+  /** Of the nodes asked to be left out, those no other node of the run reads (ENG-032). */
+  private leaves(leaveOut: ReadonlySet<string> | undefined): Set<string> {
+    const read = new Set<string>();
+    for (const n of this.graph.nodes.values()) if (!leaveOut?.has(n.id)) for (const r of n.reads.nodes) read.add(r);
+    return new Set(this.graph.order.filter((id) => leaveOut?.has(id) && !read.has(id)));
+  }
+
   /** Walk the nodes in order; yields before each node, which is where a run can be cancelled. */
-  private *steps(state: ModelState, report: RunReport, onNode?: (event: NodeEvent) => void): Generator<void> {
+  private *steps(state: ModelState, report: RunReport, { onNode, leaveOut }: RunOptions): Generator<void> {
     const failed = new Set<string>();
     // Each run hashes the datasets afresh, so a table changed in place is still seen as changed.
     this.runDatasets = new Map();
@@ -134,10 +150,11 @@ export class Engine {
     }
     this.lastState = state;
     this.failed = failed;
+    this.left = this.leaves(leaveOut);
     for (const id of this.graph.order) {
       const node = this.graph.nodes.get(id)!;
-      // Built only when asked for (ENG-026).
-      if (node.onDemand) continue;
+      // Built only when asked for (ENG-026), or left for after the run (ENG-032).
+      if (node.onDemand || this.left.has(id)) continue;
       yield;
       if (node.reads.nodes.some((n) => failed.has(n))) {
         failed.add(id);
@@ -223,13 +240,13 @@ export class Engine {
   }
 
   /**
-   * Build an on-demand node (ENG-026) from the results of the last run, or reuse its cached result when its inputs
+   * Build an on-demand node (ENG-026), or one the last run left for later (ENG-032), from the results of the last run, or reuse its cached result when its inputs
    * are unchanged. Throws when the node is unknown or not on demand, no run has been made, or a node it reads
    * failed or was not reached.
    */
   demand(id: string): NodeEvent {
     const node = this.graph.nodes.get(id);
-    if (!node?.onDemand) throw new Error(`${id} is not a node built on demand`);
+    if (!node || !(node.onDemand || this.left.has(id))) throw new Error(`${id} is not a node built on demand`);
     const state = this.lastState;
     if (!state) throw new Error(`No run yet to build ${id} from`);
     const missing = node.reads.nodes.find((n) => this.failed.has(n) || !this.cache.has(n));
@@ -238,9 +255,10 @@ export class Engine {
       return { id, status: "skipped" };
     }
     try {
+      const t0 = performance.now();
       const status = this.runNode(node, state, emptyReport());
       const r = this.cache.get(id)!;
-      return { id, status, table: r.table, outputHash: r.outputHash };
+      return { id, status, table: r.table, outputHash: r.outputHash, ms: performance.now() - t0 };
     } catch (e) {
       this.cache.delete(id);
       return { id, status: "failed", error: e instanceof Error ? e.message : String(e) };
@@ -294,7 +312,7 @@ export class Engine {
  * Hashing a large asset roll-forward took longer than calculating it; nodes are pure, so the same inputs always
  * give the same result.
  */
-export const LARGE_RESULT_CELLS = 500_000;
+export const LARGE_RESULT_CELLS = 200_000;
 
 /** The output hash of a result: its content hash, or for a large result one made from its input hash (ENG-028). */
 export function outputHashOf(table: Table, inputHash: string): string {
