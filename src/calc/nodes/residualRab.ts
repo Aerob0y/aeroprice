@@ -63,6 +63,7 @@ export function levelisationHorizon(periods: Table, version: string): string[] {
 export const residualRabNode: CalcNode = {
   id: RESIDUAL_RAB,
   version: 4,
+  late: true,
   reads: {
     datasets: ["charges"],
     settings: ["priceEscalation"],

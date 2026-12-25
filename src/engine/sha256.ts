@@ -16,6 +16,7 @@ const K = new Int32Array([
 ]);
 
 const encoder = new TextEncoder();
+let buffer = new Uint8Array(1 << 18);
 
 /**
  * A streaming SHA-256: feed text in pieces with `update`, then read the hex digest once. Each piece is encoded as
@@ -29,7 +30,9 @@ export class Sha256 {
   private bytes = 0;
 
   update(text: string): this {
-    return this.updateBytes(encoder.encode(text));
+    // Encoded into one buffer that is used again, as large tables come in thousands of pieces.
+    if (buffer.length < text.length * 3) buffer = new Uint8Array(text.length * 3);
+    return this.updateBytes(buffer.subarray(0, encoder.encodeInto(text, buffer).written));
   }
 
   updateBytes(data: Uint8Array): this {

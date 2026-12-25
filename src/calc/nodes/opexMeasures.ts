@@ -34,20 +34,30 @@ export function pricedEndPointSet(charges: Table): Set<string> {
 export const opexShareNode: CalcNode = {
   id: OPEX_SHARE,
   version: 1,
+  late: true,
   reads: { datasets: ["charges"], settings: [], nodes: [inputNodeId("opex"), allocatedId("opex")] },
   run({ datasets, nodes }) {
     const priced = pricedEndPointSet(datasets.charges!);
     const sums = new Map<string, { total: Decimal; priced: Decimal }>();
+    const known = new Map<string, { total: Decimal; priced: Decimal }>();
     const at = (r: Table["rows"][number]) => {
-      const key = JSON.stringify([str(r.Version), str(r.FY), str(r.Division)]);
-      const s = sums.get(key) ?? { total: ZERO, priced: ZERO };
-      sums.set(key, s);
+      const quick = `${r.Version ?? "\u0001"}\u0000${r.FY ?? "\u0001"}\u0000${r.Division ?? "\u0001"}`;
+      let s = known.get(quick);
+      if (!s) {
+        const key = JSON.stringify([str(r.Version), str(r.FY), str(r.Division)]);
+        s = sums.get(key) ?? { total: ZERO, priced: ZERO };
+        sums.set(key, s);
+        known.set(quick, s);
+      }
       return s;
     };
-    for (const r of nodes[inputNodeId("opex")]!.rows) if (r.Amount !== null && r.Amount !== undefined) at(r).total = at(r).total.plus(String(r.Amount));
+    const add = (s: { total: Decimal; priced: Decimal }, part: "total" | "priced", amount: unknown) => {
+      if (amount !== "0") s[part] = s[part].plus(String(amount));
+    };
+    for (const r of nodes[inputNodeId("opex")]!.rows) if (r.Amount !== null && r.Amount !== undefined) add(at(r), "total", r.Amount);
     for (const r of nodes[allocatedId("opex")]!.rows) {
       if (r.Amount === null || r.Amount === undefined || !priced.has(String(r["End point"]))) continue;
-      at(r).priced = at(r).priced.plus(String(r.Amount));
+      add(at(r), "priced", r.Amount);
     }
     const rows: Table["rows"] = [...sums.keys()].sort().map((key) => {
       const [version, fy, division] = JSON.parse(key) as [string | null, string | null, string | null];
@@ -79,6 +89,7 @@ export const opexShareNode: CalcNode = {
 export const opexPerPassengerNode: CalcNode = {
   id: OPEX_PER_PASSENGER,
   version: 1,
+  late: true,
   reads: { datasets: [], settings: [], nodes: [OPEX_SHARE, inputNodeId("traffic"), CPI_INDEX] },
   run({ nodes }) {
     const add = (m: Map<string, Decimal>, key: string, v: unknown) => {

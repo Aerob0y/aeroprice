@@ -14,6 +14,7 @@ import { FONTS, INK, SERIES, WARM_GREY } from "../theme.js";
 import { headline, headlineText, isPhone, phoneFold, phoneOption, PHONE_WIDTH, type Headline } from "../../graphing/phone.js";
 import { DrillContext } from "../drill.js";
 import { ChartExportContext, inStyle } from "../chartStyle.js";
+import { chartWords, FULL_NAMES, withChartNames } from "../chartNames.js";
 import { PeriodsContext } from "../periodShade.js";
 import { withDefaultBands } from "../../graphing/periodBands.js";
 import { exportFileName } from "../../graphing/context.js";
@@ -405,19 +406,33 @@ function totalLabels(data: ChartData, styles: ReturnType<typeof seriesStyles>, s
  */
 export function evenLeft<T>(option: T): T {
   const y = (option as { yAxis?: { type?: string; axisLabel?: object } }).yAxis;
-  return !y || Array.isArray(y) || y.type !== "value" ? option : { ...option, yAxis: { ...y, axisTick: { show: false }, axisLabel: { ...(y.axisLabel ?? {}), width: 48 } } };
+  return !y || Array.isArray(y) || y.type !== "value" ? option : { ...option, yAxis: { ...y, axisTick: { show: false }, axisLabel: { ...(y.axisLabel ?? {}), width: LABEL_ROOM } } };
+}
+
+/** The value labels' room evenLeft gives, and the margins Home's graphs have (NextHome's HomeGraph). */
+const LABEL_ROOM = 48, PLOT = { left: 46, right: 10, yearLabels: 22 };
+
+/**
+ * A chart by year that evenLeft marked, its plot set to the margins of Home's graphs, so it lines up with the price beside it
+ * (UI-NEXT-009, 015). Applied last, once the legend has its rows: the years' own labels then need room under the plot.
+ */
+export function evenPlot<T>(option: T): T {
+  const o = option as { yAxis?: { axisLabel?: { width?: number } }; xAxis?: { data?: unknown[] } | { data?: unknown[] }[]; grid?: { bottom?: number } };
+  const years = (Array.isArray(o.xAxis) ? o.xAxis[0] : o.xAxis)?.data;
+  if (Array.isArray(o.yAxis) || o.yAxis?.axisLabel?.width !== LABEL_ROOM || !years?.length || !years.every((y) => /^FY\d{2,4}$/.test(String(y)))) return option;
+  return { ...option, grid: { ...(o.grid ?? {}), left: PLOT.left, right: PLOT.right, bottom: Number(o.grid?.bottom ?? 0) + PLOT.yearLabels, containLabel: false } };
 }
 
 /**
  * A chart in the style of Home's graph (UI-NEXT-012): a larger title, plain lines without a ring on every year, and no
  * words under the title for what the scenario bar already says.
  */
-export function homeStyle<T>(option: T): T {
+export function homeStyle<T>(option: T, phone = false): T {
   const o = option as { title?: { subtext?: string; textStyle?: object }; series?: { type?: string }[] };
   const subtext = (o.title?.subtext ?? "").split(" · ").filter((p) => !/^(Solid: |Dashed: baseline )/.test(p)).join(" · ");
   return {
     ...option,
-    ...(o.title ? { title: { ...o.title, subtext, textStyle: { ...(o.title.textStyle ?? {}), fontSize: 20 } } } : {}),
+    ...(o.title ? { title: { ...o.title, subtext, textStyle: { ...(o.title.textStyle ?? {}), fontSize: phone ? 15 : 20 } } } : {}),
     ...(Array.isArray(o.series) ? { series: o.series.map((s) => (s.type === "line" ? { ...s, showSymbol: false } : s)) } : {}),
   };
 }
@@ -433,6 +448,9 @@ export interface ChartImageSource {
   zoom: () => { start: number; end: number; from: string; to: string } | null;
   /** The value axis' scale, for a real PowerPoint chart in the axis' own unit (GRA-PACK-007). */
   scale?: () => AxisScale;
+  /** The title and subtitle with full names, for the numbers' downloads, and the chart name of a series (UI-CNAME-003). */
+  fullTitle?: () => { text?: string; subtext?: string };
+  word?: (name: string) => string;
 }
 
 export function Chart(props: {
@@ -480,7 +498,7 @@ export function Chart(props: {
   const drill = useRef(drillTo);
   drill.current = drillTo;
   // The airport's chart colours and ratios from the input files (GRA-STYLE-003), and the source line for images.
-  const { style, sourceNote, share } = useContext(ChartExportContext);
+  const { style, sourceNote, share, names = FULL_NAMES } = useContext(ChartExportContext);
   // The chart's size (GRA-SIZE-001 to 004): its height follows the width it has by the screen ratio, capped by the
   // window's height, and it is narrowed (centred) rather than drawn wider than the widest ratio.
   const [space, setSpace] = useState({ width: 0, window: typeof window === "undefined" ? 900 : window.innerHeight });
@@ -555,7 +573,7 @@ export function Chart(props: {
     // A new width can need more or fewer legend rows (GRA-LEGEND-001).
     const resize = new ResizeObserver(() => {
       if (drawn.current && el.current) {
-        const fitted = fitTitle(fitLegend(drawn.current, el.current.clientWidth), el.current.clientWidth) as { grid?: { top?: number; bottom?: number }; title?: unknown };
+        const fitted = evenPlot(fitTitle(fitLegend(drawn.current, el.current.clientWidth), el.current.clientWidth)) as { grid?: { top?: number; bottom?: number }; title?: unknown };
         // Only the plot's margins and the title's width change, merged in, so a zoom is kept.
         if (fitted.grid?.bottom !== drawnBottom.current || fitted.grid?.top !== drawnTop.current) { drawnBottom.current = fitted.grid?.bottom; drawnTop.current = fitted.grid?.top; c.setOption({ grid: fitted.grid ?? {} } as echarts.EChartsOption); }
         if (fitted.title) c.setOption({ title: fitted.title } as echarts.EChartsOption);
@@ -584,16 +602,19 @@ export function Chart(props: {
     // Every chart is drawn in the airport's colours when the input files set them (GRA-STYLE-003).
     const styled = inStyle(desk, style);
     // Years read FY28 on the page and in every picture and slide made from it (GRA-YEAR-002).
-    const sized = phone ? phoneOption(styled, data.categories.length) : styled;
+    // Scenarios and versions under their chart names (UI-CNAME-003); a series that is not one keeps its own.
+    const plain = new Set(data.seriesColumn && data.seriesColumn !== "Version" ? data.series.filter((s) => s.version === undefined).map((s) => s.name) : []);
+    const short = withChartNames(styled, names, plain);
+    const sized = phone ? phoneOption(short, data.categories.length) : short;
     // The new look shades the pricing periods behind every chart by year, and lines up every plot (UI-NEXT-008, 009).
-    const option = shortYearsIn(periods ? homeStyle(evenLeft(withDefaultBands(sized, data.categories, periods))) : sized);
+    const option = shortYearsIn(periods ? homeStyle(evenLeft(withDefaultBands(sized, data.categories, periods)), phone) : sized);
     const h = phone ? headline(data, props.type) : null;
     const scale = chartScale(data, props.type, splitUnit(props.unit ?? data.unit).unit);
     setHead(h ? { h, text: (v) => headlineText(scaled(v, { ...scale, fixed: true }), scale.label) } : null);
     // Every chart offers Download image, data (Excel) and data (CSV) from its toolbar, off on a phone (GRA-STYLE-004, GRA-CSV-001).
     const kept = lock.current ? withAxes(option, lock.current) : option;
     const shownOption = phone ? kept : withDownload(withLock(kept, !!lock.current, () => toggleLock.current()), () => openDownload.current(), () => saveExcel.current(), () => saveCsv.current(), () => copyPicture.current());
-    const fitted = fitTitle(fitLegend(shownOption, el.current?.clientWidth ?? 0), el.current?.clientWidth ?? 0);
+    const fitted = evenPlot(fitTitle(fitLegend(shownOption, el.current?.clientWidth ?? 0), el.current?.clientWidth ?? 0));
     c.setOption(fitted, { notMerge: true });
     drawn.current = shownOption;
     drawnTop.current = (fitted as { grid?: { top?: number } }).grid?.top;
@@ -602,6 +623,8 @@ export function Chart(props: {
       option: () => option,
       data: () => folded,
       scale: () => scale,
+      fullTitle: () => shortYearsIn({ title: { text: String(styled.title?.text ?? ""), subtext: String(styled.title?.subtext ?? "") } }).title,
+      word: chartWords(styled, names, plain),
       zoom: () => {
         const z = (c.getOption() as { dataZoom?: { start?: number; end?: number; startValue?: number; endValue?: number }[] }).dataZoom?.[0];
         const start = z?.start ?? 0, end = z?.end ?? 100;
@@ -612,7 +635,7 @@ export function Chart(props: {
         return { start, end, from: shortYears(from), to: shortYears(to) };
       },
     };
-  }, [props.data, props.type, props.title, props.unit, (props.context ?? []).join("\u0000"), props.fold, props.decorate, phone, style, locked, periods, props.decorate ? size.height : 0]);
+  }, [props.data, props.type, props.title, props.unit, (props.context ?? []).join("\u0000"), props.fold, props.decorate, phone, style, names, locked, periods, props.decorate ? size.height : 0]);
 
   return (
     <>
@@ -633,7 +656,7 @@ export function Chart(props: {
  * source line, then the categories as rows and the series as columns.
  */
 export async function downloadChartData(src: ChartImageSource, fileBase: string, sourceNote: string): Promise<void> {
-  const o = src.option() as { title?: { text?: string; subtext?: string } };
+  const o = { title: src.fullTitle?.() ?? (src.option() as { title?: { text?: string; subtext?: string } }).title };
   const sheet = chartSheet(withDrawnSeries(src.data(), src.option()), { title: o.title?.text ?? fileBase, subtitle: o.title?.subtext ?? "", source: `Source: ${sourceNote}` });
   const bytes = await writeChartWorkbook(chartWorkbookPlan([sheet]));
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));

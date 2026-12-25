@@ -5,6 +5,7 @@
  */
 import { createContext } from "react";
 import { CHART_STYLE, readChartStyle, recolour, type ChartStyle } from "../graphing/chartStyle.js";
+import type { ChartNames } from "./chartNames.js";
 import { SERIES, TINTS, WARM_GREY } from "./theme.js";
 
 export const HOUSE_COLOURS = { series: Object.values(SERIES) as string[], other: WARM_GREY as string, tints: TINTS };
@@ -25,6 +26,8 @@ export interface ChartExport {
   sourceNote: string;
   /** The share of the window a chart may take; the new look leaves room for its chart buttons (UI-NEXT-004). */
   share?: number;
+  /** The short names charts give scenarios and versions (UI-CNAME-003); full names when left out. */
+  names?: ChartNames;
 }
 
 export const ChartExportContext = createContext<ChartExport>({ style: readChartStyle(undefined, HOUSE_COLOURS), sourceNote: "aeroprice" });

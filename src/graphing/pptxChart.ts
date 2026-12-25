@@ -62,9 +62,10 @@ export function numberFormat(decimals: number): string {
 
 /**
  * The native chart for a drawn chart option, or null when the chart is drawn its own way and stays a picture.
+ * `word` gives a series or category its chart name (UI-CNAME-003).
  * `scale` is the axis' scale (values are multiplied by its factor, as the axis labels are).
  */
-export function nativeChartOf(option: unknown, scale: { factor: number; decimals: number } = { factor: 1, decimals: 2 }): NativeChart | null {
+export function nativeChartOf(option: unknown, scale: { factor: number; decimals: number } = { factor: 1, decimals: 2 }, word: (name: string) => string = (n) => n): NativeChart | null {
   const o = option as Loose;
   const x = first(o.xAxis), y = first(o.yAxis);
   if (!x || x.type !== "category" || !Array.isArray(x.data)) return null;
@@ -72,7 +73,7 @@ export function nativeChartOf(option: unknown, scale: { factor: number; decimals
   // A right-hand axis labelled as the left one is (GRA-MIX-002) shares its scale; a view's own right axis does not.
   const yAxes = (Array.isArray(o.yAxis) ? o.yAxis : [o.yAxis]) as (Loose | undefined)[];
   const rightShared = !!yAxes[1] && yAxes[1]!.axisLabel === yAxes[0]?.axisLabel;
-  const categories = (x.data as unknown[]).map((c) => String(c && typeof c === "object" && "value" in (c as Loose) ? (c as Loose).value : c));
+  const categories = (x.data as unknown[]).map((c) => String(c && typeof c === "object" && "value" in (c as Loose) ? (c as Loose).value : c)).map(word);
   const palette = (Array.isArray(o.color) ? o.color : []) as unknown[];
   const all = (Array.isArray(o.series) ? o.series : []) as Loose[];
   const series: NativeSeries[] = [];
@@ -103,7 +104,7 @@ export function nativeChartOf(option: unknown, scale: { factor: number; decimals
     if ((s.label as Loose | undefined)?.show === true) labels = true;
     const line = (s.lineStyle ?? {}) as Loose;
     const colour = hexOf(style.color) ?? hexOf(line.color) ?? hexOf(palette[i % Math.max(palette.length, 1)]) ?? FALLBACK[series.length % FALLBACK.length]!;
-    series.push({ name: String(s.name ?? `Series ${series.length + 1}`), values: values.slice(0, categories.length), colour, kind: s.type === "bar" ? "bar" : area ? "area" : "line", right: onRight, dashed: line.type === "dashed" || line.type === "dotted" });
+    series.push({ name: word(String(s.name ?? `Series ${series.length + 1}`)), values: values.slice(0, categories.length), colour, kind: s.type === "bar" ? "bar" : area ? "area" : "line", right: onRight, dashed: line.type === "dashed" || line.type === "dotted" });
   }
   // Bars in more than one stack (versions side by side, each stacked) have no native form.
   if (!series.length || stacks.size > 1) return null;

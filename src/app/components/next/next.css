@@ -42,15 +42,29 @@ main.next-page { max-width: 1680px; }
 .next-details button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 .next-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; min-width: 0; }
 .next-card h2 { font-size: 15px; }
-.next-topic { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+/* The two charts take the whole width, the views and settings under them; Change and Add to pack open beside them. */
+.next-topic { display: grid; gap: 16px; align-items: start; }
 .next-main { display: grid; gap: 12px; min-width: 0; }
-.next-side { display: grid; gap: 12px; min-width: 0; }
+.next-side { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; min-width: 0; align-items: start; }
+.next-side:empty { display: none; }
+@media (min-width: 1200px) {
+  .next-topic.with-side { grid-template-columns: minmax(0, 1fr) 320px; }
+  .with-side .next-side { grid-template-columns: minmax(0, 1fr); }
+}
 .next-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
 .next-tools > button.on { background: var(--accent-tint); border-color: var(--accent); }
 .next-compare { display: inline-flex; align-items: center; gap: 8px; color: var(--quiet); }
 .next-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
 .next-pair > div, .next-pair > section { min-width: 0; }
-.next-pair .lab-panel { margin: 0; padding: 0 0 0 16px; border: 0; border-left: 1px solid var(--line); border-radius: 0; }
+.next-pair .lab-panel { margin: 0; padding: 0; border: 0; border-radius: 0; }
+/* The second chart fills its card, so both end at the same height (UI-NEXT-015). */
+.next-pair > .next-chart { display: flex; flex-direction: column; }
+.next-fill, .next-tilt .next-chart > .next-price { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+/* Beside a long table it keeps a graph's height and stays in view. */
+@media (min-width: 900px) { .next-fill { position: sticky; top: 8px; max-height: max(480px, 66vh); } }
+.next-pair .next-price { flex: 1; margin: 0; }
+.next-pair .next-price .next-fit { flex: 1 0 auto; height: auto; min-height: max(300px, 40vh); }
+.next-pair .next-price > .hint { margin: auto; }
 .next-all .lab-group { break-inside: avoid; margin: 0 0 12px; }
 .mini-chart { display: block; width: 100%; height: auto; font-variant-numeric: tabular-nums; }
 /* A ready-made chart brings its own frame; inside the card it needs none. */
@@ -58,9 +72,9 @@ main.next-page { max-width: 1680px; }
 /* The settings sections of the current look's left panel, here in the side column. */
 .next-side .lab-left { position: static; height: auto; overflow: visible; background: none; border: 0; padding: 0; }
 .next-side .lab-section { border-radius: 12px; }
-.next-against { margin: 0 0 6px; font-size: 13px; color: var(--quiet); }
-.next-periods { width: 100%; margin: 8px 0; }
-.next-periods th { background: none; font-weight: 400; position: static; }
+.next-periods { width: 100%; }
+.next-periods th, .next-periods td.num { padding: 2px 6px; border: 0; background: none; position: static; text-align: center; font-variant-numeric: tabular-nums; }
+.next-periods th { font-weight: 400; color: var(--quiet); }
 .next-periods td { font-weight: 600; }
 
 /* The switch on the top bar picks the scenarios, so the pages' own pickers are not repeated. */
@@ -133,12 +147,11 @@ main.next-page { max-width: 1680px; }
 .next-key i.dash { border-top-style: dashed; }
 .next-key b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 
-@media (max-width: 1199px) { .next-topic { grid-template-columns: minmax(0, 1fr); } .next-side { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; } }
 @media (max-width: 899px) {
   .next-graph-tabs { display: flex; }
   .next-fit { flex: none; height: 270px; }
   .next-pair { grid-template-columns: minmax(0, 1fr); }
-  .next-pair .lab-panel { padding: 12px 0 0; border-left: 0; border-top: 1px solid var(--line); }
+  .next-pair .next-price .next-fit { min-height: 270px; }
   .next-head h1 { font-size: 22px; }
 }
 /* Home on a phone (UI-NEXT-014): a main box beside its own small ones, and the graph's buttons in one row that slides. */
@@ -164,6 +177,9 @@ main.next-page { max-width: 1680px; }
 }
 @media (max-width: 699px) {
   main.next-page { padding: 12px; }
+  /* A page's rows of buttons slide sideways, so both charts come sooner (UI-NEXT-015). */
+  .next-head .next-details, .next-charts { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+  .next-details button { flex: none; }
   .next-places { order: 5; flex-basis: 100%; }
   .next-details button, .next-graph-tabs button, .next-tools button, .next-tools select { min-height: 44px; }
   .next-gear .menu-button { padding: 6px 8px; }

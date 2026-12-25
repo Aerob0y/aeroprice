@@ -14,6 +14,7 @@
 import type { CalcNode } from "../../contracts/node.js";
 import type { Table } from "../../contracts/table.js";
 import { Decimal } from "../decimal.js";
+import { runsByVersion } from "../sharedRows.js";
 import { ASSET_ROLL } from "./assetRoll.js";
 
 export const ASSET_LIVES = "asset_lives";
@@ -28,7 +29,7 @@ export const assetLivesNode: CalcNode = {
   late: true,
   reads: { datasets: [], settings: [], nodes: [ASSET_ROLL] },
   run({ nodes }) {
-    const groups = new Map<string, { key: Table["rows"][number]; sums: Decimal[] }>();
+    type Groups = Map<string, { key: Table["rows"][number]; sums: Decimal[] }>;
     // Versions share most of their lines' values, so each value text is read as a Decimal once.
     const read = new Map<unknown, Decimal>();
     const dec = (v: unknown) => {
@@ -36,8 +37,8 @@ export const assetLivesNode: CalcNode = {
       if (d === undefined) read.set(v, (d = v === null || v === undefined || v === "" ? ZERO : new Decimal(String(v))));
       return d;
     };
-    for (const r of nodes[ASSET_ROLL]!.rows) {
-      const k = JSON.stringify(KEYS.map((c) => r[c] ?? null));
+    const addLine = (groups: Groups, r: Table["rows"][number]) => {
+      const k = KEYS.map((c) => (r[c] === null || r[c] === undefined ? "\u0001" : String(r[c]))).join("\u0000");
       let g = groups.get(k);
       if (!g) {
         g = { key: Object.fromEntries(KEYS.map((c) => [c, r[c] ?? null])), sums: SUMS.map(() => ZERO) };
@@ -55,9 +56,31 @@ export const assetLivesNode: CalcNode = {
       ];
       // Adding zero leaves a sum as it is, so it is skipped.
       for (let i = 0; i < add.length; i++) if (!add[i]!.isZero()) g.sums[i] = g.sums[i]!.plus(add[i]!);
+    };
+    const source = nodes[ASSET_ROLL]!.rows;
+    const groups: { key: Table["rows"][number]; sums: Decimal[] }[] = [];
+    const byVersion = runsByVersion(source);
+    // A run of lines that repeats another version's adds up to the same groups (ENG-031). A run holds one Source
+    // (existing or planned), which is one of the keys, so runs never share a group.
+    if (byVersion) {
+      const done = new Map<number, Groups>();
+      for (const { version, runs } of byVersion) {
+        for (const run of runs) {
+          let g = done.get(run.content);
+          if (!g) {
+            done.set(run.content, (g = new Map()));
+            for (let i = run.start; i < run.end; i++) addLine(g, source[i]!);
+          }
+          for (const { key, sums } of g.values()) groups.push({ key: { ...key, Version: version }, sums });
+        }
+      }
+    } else {
+      const all: Groups = new Map();
+      for (const r of source) addLine(all, r);
+      groups.push(...all.values());
     }
     const ratio = (n: Decimal, d: Decimal) => (d.isZero() ? null : n.dividedBy(d).toString());
-    const rows: Table["rows"] = [...groups.values()].map(({ key, sums }) => {
+    const rows: Table["rows"] = groups.map(({ key, sums }) => {
       const at = (name: (typeof SUMS)[number]) => sums[SUMS.indexOf(name)]!;
       return {
         ...key,

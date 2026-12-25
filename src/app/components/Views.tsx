@@ -23,7 +23,7 @@ import type { ChartData, ChartSpec } from "../../contracts/chart.js";
 import type { Table } from "../../contracts/table.js";
 import { aggregate, drillState, naturalSort, toCsv } from "../../graphing/aggregate.js";
 import { useNewLook } from "../periodShade.js";
-import { PriceGraph, PriceTable } from "./next/PriceGraph.js";
+import { PricesNow, PriceTable } from "./next/PriceGraph.js";
 import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, yearEndMonthOf, type CapexTiming, capexMovedData, FALL, MOVED_THRESHOLD, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, pricedSharePoolYearSpec, assetClassSpec, assetClassTable, assetRollData, averagePriceSpec, buildingBlocksData, CASH_NET, cashFiguresCsv, cashFiguresData, revenueBilledSpec, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, capexProjectsData, capexTotalData, labelFits, largestProjectsData, MAJOR_PROJECT, distinctValues, movementsData, PAX_PER_MOVEMENT, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX_REAL, periodCallouts, periodMarks, periodStarts, versionFilter, pricedEndPoints, pricePathSpec, REQUIREMENT, type VersionPick, AERO_MEASURES, aeroShareData, chargeCostsSpec, PRICED_PART, assetWaterfallData, pricingPeriodYears } from "../../graphing/views.js";
 import { Chart, OTHER_COLOUR, SERIES_COLOURS } from "./Chart.js";
 import { JudgementReasons, ReasonNote } from "./Reasons.js";
@@ -409,7 +409,7 @@ function CategoryPrices({ results, pick, options, onOptions }: { results: Result
   return (
     <section className="panel view">
       <div className="controls">{controls}</div>
-      {shape === "one" ? <PriceGraph results={results} pick={pick} /> : shape === "stack" ? (
+      {shape === "one" ? <PricesNow results={results} pick={pick} /> : shape === "stack" ? (
         <>
           <ViewCard title={`Price per passenger by category, ${pick.version}, ${stackYear}`} data={stackData} type="stacked" unit="$ per passenger" decorate={stackLabels} {...(stackData ? {} : { note: "The chosen version has no passenger charges that year." })} />
           {stack && <CategoryStackTable stack={stack} version={pick.version} year={stackYear} />}
@@ -1988,6 +1988,7 @@ function ProjectPrice({ results, pick }: { results: Results; pick: VersionPick }
 function Disclosure({ results, pick }: { results: Results; pick: VersionPick }) {
   const [which, setWhich] = useState<ScheduleId>("S19");
   const schedule = SCHEDULES.find((s) => s.id === which)!;
+  useDemand(schedule.node);
   const table = results[schedule.node];
   const periods = useMemo(() => scheduleFor(table, pick.version), [table, pick.version]);
   return (
@@ -1998,7 +1999,7 @@ function Disclosure({ results, pick }: { results: Results; pick: VersionPick }) 
         <span className="spacer" />
         <button disabled={!periods.length} onClick={() => download(`${which} ${pick.version}.csv`, scheduleCsv(table, pick.version))}>Export CSV</button>
       </div>
-      {!periods.length && <p className="hint">No disclosure schedules for {pick.version}: they are filled for priced versions only.</p>}
+      {!periods.length && <p className="hint">{table ? `No disclosure schedules for ${pick.version}: they are filled for priced versions only.` : "Building this table…"}</p>}
       {periods.map((p) => (
         <div key={p.period}>
           <h3>{p.period}</h3>

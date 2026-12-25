@@ -147,7 +147,7 @@ export function OverviewPage(props: { results: Record<string, Table | undefined>
   const narrow = typeof window !== "undefined" && window.innerWidth < 640;
   const wide = narrow ? 380 : 620;
   // Desk charts keep the screen ratio (GRA-SIZE-004); on a phone the drawings stay taller to be read.
-  const { style } = useContext(ChartExportContext);
+  const { style, names } = useContext(ChartExportContext);
   const tall = (w: number, phoneHeight: number) => (narrow ? phoneHeight : drawingHeight(w, style.screen));
   const priced = props.results.prices ? distinctValues(props.results.prices, "Version") : [];
   const all = shownPricings(props.model?.datasets.versions, priced);
@@ -161,9 +161,9 @@ export function OverviewPage(props: { results: Record<string, Table | undefined>
       <div className="ov-head">
         <div className="ov-legend">
           {all.filter((p) => p.primary).map((p) => (
-            <span key={p.name} className="ov-chip">
+            <span key={p.name} className="ov-chip" title={p.name}>
               <svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke={p.color} strokeWidth={p.width} strokeDasharray={p.dash || undefined} /></svg>
-              <b>{p.name}</b><span className="ov-kind">{KIND_LABEL[p.kind]}</span>
+              <b>{names?.of(p.name) ?? p.name}</b><span className="ov-kind">{KIND_LABEL[p.kind]}</span>
             </span>
           ))}
           {scenarios && <span className="ov-chip"><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke={INK.muted} strokeWidth={1.25} strokeDasharray="3 3" /></svg><span className="ov-kind">Secondary scenarios</span></span>}

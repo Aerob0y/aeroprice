@@ -88,9 +88,16 @@ export function opexForecastNode(withMethods: boolean, withEscalators = false, w
       const pools = new Set(opex.rows.map((r) => text(r.Pool)));
       for (const pool of methods.keys()) if (!pools.has(pool)) throw new Error(`opex_forecast: pool ${pool} has no opex`);
 
+      // Every line of a version grows by the same few factors, so each is worked out once (ENG-029).
+      const factors = new Map<string, Decimal>();
       const growth = (method: string, version: string, fy: number, pool: string) => {
+        const k = `${method}\u0000${version}\u0000${fy}`;
+        const known = factors.get(k);
+        if (known) return known;
         try {
-          return escalators.factor(method, version, fy);
+          const factor = escalators.factor(method, version, fy);
+          factors.set(k, factor);
+          return factor;
         } catch (e) {
           throw new Error(`opex_forecast: pool ${pool} grows with ${method}, but ${(e as Error).message}`);
         }

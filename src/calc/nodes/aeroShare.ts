@@ -16,7 +16,7 @@
 import type { CalcNode } from "../../contracts/node.js";
 import type { Table } from "../../contracts/table.js";
 import { Decimal } from "../decimal.js";
-import { allocatedId, ASSET_TOTALS } from "./allocation.js";
+import { allocatedId, amountsByEndPoint, ASSET_TOTALS } from "./allocation.js";
 import { pricedEndPointSet } from "./opexMeasures.js";
 import { chargeShares } from "./prices.js";
 
@@ -38,7 +38,11 @@ function byEndPoint(nodes: Record<string, Table>): Map<string, { assets: Decimal
     return s;
   };
   for (const r of nodes[ASSET_TOTALS]!.rows) if (given(r.Closing)) at(r).assets = at(r).assets.plus(String(r.Closing));
-  for (const r of nodes[allocatedId("opex")]!.rows) if (given(r.Amount)) at(r).opex = at(r).opex.plus(String(r.Amount));
+  for (const [key, amount] of amountsByEndPoint(nodes[allocatedId("opex")]!)) {
+    const s = out.get(key);
+    if (s) s.opex = amount;
+    else out.set(key, { assets: ZERO, opex: amount });
+  }
   return out;
 }
 
@@ -47,6 +51,7 @@ const READS = { datasets: ["charges"], settings: [], nodes: [ASSET_TOTALS, alloc
 export const aeroShareNode: CalcNode = {
   id: AERO_SHARE,
   version: 1,
+  late: true,
   reads: READS,
   run({ datasets, nodes }) {
     const priced = pricedEndPointSet(datasets.charges!);
@@ -95,6 +100,7 @@ export const aeroShareNode: CalcNode = {
 export const chargeCostsNode: CalcNode = {
   id: CHARGE_COSTS,
   version: 1,
+  late: true,
   reads: READS,
   run({ datasets, nodes }) {
     const charges = datasets.charges!;

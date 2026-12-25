@@ -233,7 +233,7 @@ export function KeyChartsPage(props: KeyChartsProps) {
         }
         const src = sl.kind === "chart" ? sourceOf(sl.id) : undefined;
         if (!src) return [];
-        const o = src.option() as { title?: { text?: string; subtext?: string } };
+        const o = { title: src.fullTitle?.() ?? (src.option() as { title?: { text?: string; subtext?: string } }).title };
         return [chartSheet(withDrawnSeries(src.data(), src.option()), { title: o.title?.text || sl.title, subtitle: o.title?.subtext ?? "", source })];
       });
       if (!sheets.length) throw new Error("Nothing on this page has numbers to export yet.");
@@ -281,7 +281,7 @@ export function KeyChartsPage(props: KeyChartsProps) {
           const chart = sl.kind === "chart" ? chartOf(sl.id) : undefined;
           const host = chart?.getDom();
           const drawn = host ? chartSources.get(host)?.current : null;
-          const native = drawn ? nativeChartOf(drawn.option(), drawn.scale?.()) : null;
+          const native = drawn ? nativeChartOf(drawn.option(), drawn.scale?.(), drawn.word) : null;
           if (native) natives.set(sl.id, native);
         }
         const template = props.template ? await readTemplate(fromBase64(props.template.data)) : null;

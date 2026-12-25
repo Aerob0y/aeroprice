@@ -5,7 +5,7 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { itemTab, placeOf, PLACES, type Look, type Place } from "../../next.js";
 import { INK, SERIES } from "../../theme.js";
-import { shortNames } from "../../shortNames.js";
+import type { ChartNames } from "../../chartNames.js";
 import type { SwapLine } from "../../versionSwap.js";
 import { VersionListView } from "../ChartPage.js";
 import type { VersionListModel } from "../Views.js";
@@ -41,10 +41,10 @@ const Stroke = ({ dash }: { dash?: boolean }) => <svg width="22" height="8" aria
  * One switch for the whole app: the scenario shown (solid) and the one it is held against (dashed). It has a bar of its
  * own under the top bar, after a button to the page of all scenarios; on a phone, where a second bar costs too much height, it is an icon on the top bar (`icon`).
  */
-export function ScenarioSwitch(props: { icon?: boolean; names?: readonly string[]; list: VersionListModel; shown: string; compared: string | null; madeOf: readonly SwapLine[]; openScenarios: () => void }) {
+export function ScenarioSwitch(props: { icon?: boolean; names?: ChartNames; list: VersionListModel; shown: string; compared: string | null; madeOf: readonly SwapLine[]; openScenarios: () => void }) {
   const [open, setOpen] = useState(false);
-  // Short on the bar; the whole name on hover and in the list.
-  const short = shortNames(props.names ?? []);
+  // The chart name on the bar, as in the graphs' keys; the whole name on hover and in the list.
+  const short = props.names?.of ?? ((n: string) => n);
   const words = `Showing ${props.shown || "no scenario"}, compared with ${props.compared ?? "nothing"}`;
   return (<>
     {!props.icon && <button className="next-scenarios" onClick={props.openScenarios}>Scenarios:</button>}
@@ -68,6 +68,12 @@ export function ScenarioSwitch(props: { icon?: boolean; names?: readonly string[
   </>);
 }
 
+/** Slides a row of buttons that runs past a phone's edge so the open one shows (UI-NEXT-015). */
+export const intoRow = (el: HTMLElement | null) => {
+  const row = el?.parentElement;
+  if (el && row && row.scrollWidth > row.clientWidth) row.scrollLeft += el.getBoundingClientRect().left - row.getBoundingClientRect().left - 40;
+};
+
 /** The page's name and its place's other pages, as buttons; `extra` sits at the right (Pack's downloads). */
 export function PlaceHead(props: { tab: string; open: (tab: string) => void; shown?: (tab: string) => boolean; extra?: ReactNode }) {
   const here = placeOf(props.tab);
@@ -78,7 +84,7 @@ export function PlaceHead(props: { tab: string; open: (tab: string) => void; sho
       <h1>{here.place.name}</h1>
       {items.length > 1 && (
         <div className="next-details" role="group" aria-label={`${here.place.name} pages`}>
-          {items.map((i) => <button key={i.name} className={i === here.item ? "on" : undefined} aria-current={i === here.item ? "page" : undefined} onClick={() => props.open(itemTab(i))}>{i.name}</button>)}
+          {items.map((i) => <button key={i.name} ref={i === here.item ? intoRow : undefined} className={i === here.item ? "on" : undefined} aria-current={i === here.item ? "page" : undefined} onClick={() => props.open(itemTab(i))}>{i.name}</button>)}
         </div>
       )}
       {props.extra && <><span className="spacer" />{props.extra}</>}

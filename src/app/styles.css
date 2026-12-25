@@ -563,6 +563,11 @@ td.same .period-bands { opacity: .45; }
 .versions-page .input-versions { border-collapse: collapse; width: 100%; font-size: 13px; }
 .versions-page .input-versions th { text-align: left; width: 14rem; padding: 8px; background: var(--tan); font-weight: 600; border-bottom: 1px solid var(--soft); vertical-align: top; }
 .versions-page .input-versions td { padding: 6px 8px; border-bottom: 1px solid var(--soft); }
+.chart-names { border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+.chart-names th { text-align: left; padding: 10px 16px 4px 0; font-weight: 600; }
+.chart-names td { padding: 4px 16px 4px 0; border-top: 1px solid var(--soft); }
+.chart-names input { width: 14rem; max-width: 100%; }
+.chart-names .error { margin-left: 10px; }
 .version-chip { display: inline-block; border: 1px solid var(--accent-tint); background: #F1F8F5; border-radius: 14px; padding: 3px 10px; margin: 2px 6px 2px 0; }
 .version-chip .chip-name { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; }
 .version-chip .chip-name:hover { text-decoration: underline; }

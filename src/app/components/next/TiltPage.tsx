@@ -1,7 +1,8 @@
 /**
  * Tilt and wash-ups (UI-NEXT-007): the shown scenario's average price with no tilt, with the tilt chosen here, and with the
- * wash-ups added, on one chart with each pricing period's averages under it; and its depreciation, tilted against
- * straight line. The runs sit beside the model: nothing chosen here is kept or moves another page.
+ * wash-ups added, on one graph, each pricing period's averages under the pair; and its depreciation, tilted against
+ * straight line. Two graphs side by side (UI-NEXT-015): the price beside the revenue it brings in, and depreciation beside
+ * the price. The runs sit beside the model: nothing chosen here is kept or moves another page.
  */
 import { useMemo, useState } from "react";
 import type { Table } from "../../../contracts/table.js";
@@ -9,6 +10,7 @@ import { byYear, hasOwnTilt, tiltMixes, TILT_STEADY, washupEffect, type TiltKind
 import type { RunMixes } from "../../useEngine.js";
 import { SERIES, WARM_GREY } from "../../theme.js";
 import { dollars, useMixRuns } from "../Views.js";
+import { Fit } from "./NextHome.js";
 import { axisDollars, axisMillions, MiniChart, MiniKey, type MiniSeries } from "./MiniChart.js";
 
 type Results = Readonly<Record<string, Table | undefined>>;
@@ -21,7 +23,7 @@ const Choice = <T extends string>(props: { label: string; value: T; options: rea
   </div>
 );
 
-export function TiltPage(props: { view: "price" | "depreciation"; results: Results; version: string; parameters: Table | undefined; runMixes: RunMixes; go: (tab: string) => void }) {
+export function TiltPage(props: { view: "price" | "depreciation"; results: Results; version: string; parameters: Table | undefined; runMixes: RunMixes }) {
   const { results, version, view } = props;
   const own = useMemo(() => hasOwnTilt(props.parameters, version), [props.parameters, version]);
   // Only an asset tilt moves depreciation, so that view offers no other.
@@ -52,20 +54,24 @@ export function TiltPage(props: { view: "price" | "depreciation"; results: Resul
     const after = new Map([...b.before].map(([fy, p]) => [fy, p + (wash.byYear.get(fy) ?? 0)]));
     const dep = (r: Results, v: string) => byYear(r.asset_totals, v, "Depreciation");
     return {
-      years, plain: a.before, tilted: b.before, after, hasWashups: wash.byYear.size > 0,
+      years, pax: b.pax, plain: a.before, tilted: b.before, after, hasWashups: wash.byYear.size > 0,
       periods: names.map((name) => { const ys = years.filter((y) => periodOf.get(y) === name); return { name, first: ys[0]!, last: ys[ys.length - 1]!, plain: mean(a.before, name), tilted: mean(b.before, name), after: mean(after, name) }; }),
       straight: dep(plain.results, plain.label), sloped: dep(tilted.results, tilted.label),
     };
   }, [plain, tilted, results, version]);
 
   const line = (name: string, m: Map<string, number>, rest: Partial<MiniSeries>, scale = 1): MiniSeries => ({ name, values: drawn!.years.map((y) => (m.has(y) ? m.get(y)! / scale : null)), ...rest });
-  const wide = typeof window === "undefined" || window.innerWidth >= 700;
-  const size = wide ? { w: 1200, h: 400, left: 46 } : { w: 380, h: 280, left: 46 };
-  const showWash = washups && !!drawn?.hasWashups;
+  const showWash = view === "price" && washups && !!drawn?.hasWashups;
   const price = (v: number | null) => (v === null ? "" : dollars(v));
   const priceLines = drawn ? [...(showWash ? [line("With wash-ups", drawn.after, { color: SERIES.ochre })] : []), line("With tilt", drawn.tilted, { color: SERIES.teal }), line("No tilt", drawn.plain, { color: WARM_GREY, dash: true })] : [];
+  // What each price brings in: the price by the shown scenario's passengers, $m.
+  const revenueLines: MiniSeries[] = priceLines.map((l) => ({ ...l, values: l.values.map((v, i) => { const pax = drawn!.pax.get(drawn!.years[i]!); return v === null || pax === undefined ? null : (v * pax) / 1e6; }) }));
   const depLines = drawn ? [line("Tilted", drawn.sloped, { color: SERIES.teal }, 1000), line("Straight line", drawn.straight, { color: WARM_GREY, dash: true }, 1000)] : [];
   const keyItems = (list: readonly MiniSeries[]) => list.map((l) => ({ name: l.name, color: l.color!, values: l.values, dash: !!l.dash }));
+  const millions = (v: number) => `$${+v.toFixed(1)}m`;
+  const priceGraph = { name: "Average price", unit: "$ per passenger", label: showWash ? "Average price per passenger with no tilt, with tilt and with wash-ups" : "Average price per passenger with no tilt and with tilt", fmt: (v: number) => `$${v.toFixed(2)}`, tick: axisDollars, lines: priceLines, fromZero: false };
+  const revenueGraph = { name: "Revenue", unit: "$m a year from these prices", label: "Revenue a year at each price", fmt: millions, tick: axisMillions, lines: revenueLines, fromZero: false };
+  const depreciationGraph = { name: "Depreciation", unit: "$m a year", label: "Depreciation a year, tilted and straight line", fmt: millions, tick: axisMillions, lines: depLines, fromZero: true };
   return (
     <div className="next-tilt">
       <div className="next-tools">
@@ -74,28 +80,27 @@ export function TiltPage(props: { view: "price" | "depreciation"; results: Resul
         {view === "price" && <label className="next-tick"><input type="checkbox" checked={showWash} disabled={!drawn?.hasWashups} onChange={(e) => setWashups(e.target.checked)} /> Wash-ups</label>}
         {view === "price" && drawn && !drawn.hasWashups && <span className="hint">{version} has no wash-ups.</span>}
       </div>
-      <section className="next-card">
-        {failed ? <div className="issue error">{failed}</div> : !drawn ? <p className="hint">Working it out…</p> : view === "price" ? <>
-          <h2>Average price per passenger</h2>
-          <MiniChart {...size} axis label="Average price per passenger with no tilt, with tilt and with wash-ups" years={drawn.years} periods={drawn.periods} fmt={(v) => `$${v.toFixed(2)}`} tick={axisDollars}
-            lines={priceLines} />
-          <MiniKey items={keyItems(priceLines)} years={drawn.years} fmt={(v) => `$${v.toFixed(2)}`} />
-          <div className="table-wrap"><table className="numbers next-tilt-table">
-            <thead><tr><th>Pricing period average</th>{drawn.periods.map((p) => <th key={p.name} className="num">{p.name}</th>)}</tr></thead>
-            <tbody>
-              <tr><th scope="row">No tilt</th>{drawn.periods.map((p) => <td key={p.name} className="num">{price(p.plain)}</td>)}</tr>
-              <tr><th scope="row">With tilt</th>{drawn.periods.map((p) => <td key={p.name} className="num">{price(p.tilted)}</td>)}</tr>
-              {showWash && <tr><th scope="row">With wash-ups</th>{drawn.periods.map((p) => <td key={p.name} className="num">{price(p.after)}</td>)}</tr>}
-            </tbody>
-          </table></div>
-        </> : <>
-          <h2>Depreciation a year, $m</h2>
-          <MiniChart {...size} axis fromZero label="Depreciation a year, tilted and straight line" years={drawn.years} periods={drawn.periods} fmt={(v) => `$${+v.toFixed(1)}m`} tick={axisMillions}
-            lines={depLines} />
-          <MiniKey items={keyItems(depLines)} years={drawn.years} fmt={(v) => `$${+v.toFixed(1)}m`} />
-        </>}
-      </section>
-      {view === "depreciation" && <button className="link" onClick={() => props.go("tilt")}>Effect on the price →</button>}
+      {failed ? <div className="issue error">{failed}</div> : !drawn ? <p className="hint">Working it out…</p> : <>
+        <div className="next-pair">
+          {(view === "price" ? [priceGraph, revenueGraph] : [depreciationGraph, priceGraph]).map((g) => (
+            <section key={g.name} className="next-card next-chart">
+              <div className="next-price">
+                <span className="next-graph-name"><b>{g.name}</b> <span>{g.unit}</span></span>
+                <Fit draw={(w, h) => <MiniChart w={w} h={h} left={46} axis fromZero={g.fromZero} label={g.label} years={drawn.years} periods={drawn.periods} fmt={g.fmt} tick={g.tick} lines={g.lines} />} />
+                <MiniKey items={keyItems(g.lines)} years={drawn.years} fmt={g.fmt} />
+              </div>
+            </section>
+          ))}
+        </div>
+        <div className="next-card table-wrap"><table className="numbers next-tilt-table">
+          <thead><tr><th>Average price per passenger</th>{drawn.periods.map((p) => <th key={p.name} className="num">{p.name}</th>)}</tr></thead>
+          <tbody>
+            <tr><th scope="row">No tilt</th>{drawn.periods.map((p) => <td key={p.name} className="num">{price(p.plain)}</td>)}</tr>
+            <tr><th scope="row">With tilt</th>{drawn.periods.map((p) => <td key={p.name} className="num">{price(p.tilted)}</td>)}</tr>
+            {showWash && <tr><th scope="row">With wash-ups</th>{drawn.periods.map((p) => <td key={p.name} className="num">{price(p.after)}</td>)}</tr>}
+          </tbody>
+        </table></div>
+      </>}
     </div>
   );
 }

@@ -20,11 +20,11 @@ import { parameterLookup } from "../parameters.js";
 import { intSetting, stringSetting } from "../settings.js";
 import { triggered, type Trigger } from "../washupTerms.js";
 import { financialYearOf, fyLabel } from "../time.js";
-import { addAssetTotals, ALLOCATION, allocatedId, ASSET_TOTALS, assetTotalRows, assetTotalsTable } from "./allocation.js";
+import { addAssetTotals, ALLOCATION, allocatedId, ASSET_TOTALS, assetTotalRows, assetTotalsTable, keptTotals, lineTotalRows, type KeptTotals } from "./allocation.js";
 import { ESCALATORS_DATASET, REVALUATION_ESCALATOR } from "../escalators.js";
 import { REVALUATIONS } from "../revaluations.js";
 import { DISPOSALS } from "../disposals.js";
-import { ASSET_ROLL, assetRollForward, INTEREST_RATES, type RolledLines } from "./assetRoll.js";
+import { ASSET_ROLL, assetRollForward, INTEREST_RATES, type RolledLine } from "./assetRoll.js";
 import { BUILDING_BLOCKS, buildingBlocks } from "./buildingBlocks.js";
 import { CHARGE_VOLUMES } from "./chargeVolumes.js";
 import { comparisonBases } from "./comparison.js";
@@ -185,14 +185,16 @@ export function editOf(m: ProjectMove): ProjectEdit {
   return { move: t ? m.move : 0, scale: !a ? ONE : m.scale ?? (!m.amount.isZero() ? m.outturnAmount.dividedBy(m.amount) : ONE) };
 }
 
-/** What the re-runs of one base share (ENG-029): the lines already rolled, and the value texts already read. */
+/** What the re-runs of one base share (ENG-029): its capital plan as priced, rolled once, and the pools already added up. */
 export interface KeptRolls {
-  lines: RolledLines;
-  read: Map<string, Decimal>;
+  plan: RolledLine[] | null;
+  totals: KeptTotals;
 }
 
-/** The asset totals of a roll-forward of the given assets and capex, for one version's parameters. */
-function rolledTotals(inputs: NodeInputs, params: Table, assets: Table, capex: Table, kept?: KeptRolls): Table {
+export const keptRolls = (): KeptRolls => ({ plan: null, totals: keptTotals() });
+
+/** The roll-forward of the given capex alone, for one version's parameters; `lines` collects each line's rows. */
+function rollPlan(inputs: NodeInputs, params: Table, capex: Table, lines?: RolledLine[]): Table {
   const { settings, nodes } = inputs;
   // The interest-rate file, when the model loads one, carries work in progress as in the base (CALC-AST-020).
   const interest = nodes[inputNodeId(INTEREST_RATES)];
@@ -202,19 +204,29 @@ function rolledTotals(inputs: NodeInputs, params: Table, assets: Table, capex: T
   const revaluations = inputs.datasets[REVALUATIONS];
   // And the disposals, as in the base roll-forward (CALC-DISP-001).
   const disposals = inputs.datasets[DISPOSALS];
-  const roll = assetRollForward({
+  return assetRollForward({
     datasets: { ...(revaluations ? { [REVALUATIONS]: revaluations } : {}), ...(disposals ? { [DISPOSALS]: disposals } : {}) },
     settings: { firstFY: settings.firstFY!, lastFY: settings.lastFY!, yearEndMonth: settings.yearEndMonth!, firstYearDepreciation: settings.firstYearDepreciation ?? "next-year", ...(settings.firstYearDepreciationEarlier !== undefined ? { firstYearDepreciationEarlier: settings.firstYearDepreciationEarlier } : {}), ...(settings[REVALUATION_ESCALATOR] !== undefined ? { [REVALUATION_ESCALATOR]: settings[REVALUATION_ESCALATOR] } : {}) },
-    nodes: { [inputNodeId("assets")]: assets, [inputNodeId("asset_classes")]: nodes[inputNodeId("asset_classes")]!, [CAPEX]: capex, [PARAMS]: params, ...(interest ? { [inputNodeId(INTEREST_RATES)]: interest } : {}), ...(escalators ? { [inputNodeId(ESCALATORS_DATASET)]: escalators } : {}) },
-  }, kept?.lines);
-  return assetTotalsTable(assetTotalRows(roll, nodes[ALLOCATION]!, undefined, undefined, kept?.read));
+    nodes: { [inputNodeId("assets")]: { ...nodes[inputNodeId("assets")]!, rows: [] }, [inputNodeId("asset_classes")]: nodes[inputNodeId("asset_classes")]!, [CAPEX]: capex, [PARAMS]: params, ...(interest ? { [inputNodeId(INTEREST_RATES)]: interest } : {}), ...(escalators ? { [inputNodeId(ESCALATORS_DATASET)]: escalators } : {}) },
+  }, lines);
 }
 
-/** The existing assets' totals for a priced version (its capital plan left out), rolled once for all its re-runs. */
+/** The asset totals of a version's capital plan with some projects edited; `before` is the plan as priced. */
+function planTotals(inputs: NodeInputs, params: Table, before: Table, after: Table, edited: ReadonlySet<string>, kept?: KeptRolls): Table {
+  const allocation = inputs.nodes[ALLOCATION]!;
+  if (!kept) return assetTotalsTable(assetTotalRows(rollPlan(inputs, params, after), allocation, undefined));
+  if (!kept.plan) rollPlan(inputs, params, before, (kept.plan = []));
+  // Lines never mix projects, so only the edited projects' are rolled again, each then put back in its place.
+  const at = after.rows.flatMap((r, i) => (edited.has(String(r.Project)) ? [i] : []));
+  const moved: RolledLine[] = [];
+  rollPlan(inputs, params, { ...after, rows: at.map((i) => after.rows[i]!) }, moved);
+  const lines = [...kept.plan.filter((l) => !edited.has(l.project)), ...moved.map((l) => ({ ...l, at: at[l.at]! }))].sort((a, b) => a.at - b.at);
+  return assetTotalsTable(lineTotalRows(lines.map((l) => l.rows), allocation, kept.totals));
+}
+
+/** The existing assets' totals for a priced version (its capital plan left out), from the roll-forward; no capex move changes them. */
 export function existingTotals(inputs: NodeInputs, priced: string): Table {
-  const { nodes } = inputs;
-  const params: Table = { ...nodes[PARAMS]!, rows: nodes[PARAMS]!.rows.filter((r) => String(r.Version) === priced) };
-  return rolledTotals(inputs, params, nodes[inputNodeId("assets")]!, { ...nodes[CAPEX]!, rows: [] });
+  return assetTotalsTable(assetTotalRows(inputs.nodes[ASSET_ROLL]!, inputs.nodes[ALLOCATION]!, undefined, { source: "Existing", version: priced }));
 }
 
 /**
@@ -227,18 +239,17 @@ export function rerun(inputs: NodeInputs, priced: string, edits: ReadonlyMap<str
   const otherRevenue = nodes[allocatedId("other_revenue")] !== undefined;
   const capex = nodes[CAPEX]!;
   const params: Table = { ...nodes[PARAMS]!, rows: nodes[PARAMS]!.rows.filter((r) => String(r.Version) === priced) };
-  const capexRows = capex.rows
-    .filter((r) => String(r.Version) === priced)
-    .map((r) => {
-      const e = edits.get(String(r.Project));
-      if (!e) return r;
-      const out = { ...r };
-      if (e.move !== 0) out["Commissioning date"] = shiftDate(String(r["Commissioning date"]), e.move);
-      if (!e.scale.equals(ONE)) out.Amount = new Decimal(String(r.Amount ?? 0)).times(e.scale).toString();
-      return out;
-    });
+  const before = capex.rows.filter((r) => String(r.Version) === priced);
+  const after = before.map((r) => {
+    const e = edits.get(String(r.Project));
+    if (!e) return r;
+    const out = { ...r };
+    if (e.move !== 0) out["Commissioning date"] = shiftDate(String(r["Commissioning date"]), e.move);
+    if (!e.scale.equals(ONE)) out.Amount = new Decimal(String(r.Amount ?? 0)).times(e.scale).toString();
+    return out;
+  });
   // Only the capital plan is rolled again; the existing assets' totals, which no capex move changes, are added (CALC-WASH-008).
-  const totals = addAssetTotals(existing, rolledTotals(inputs, params, { ...nodes[inputNodeId("assets")]!, rows: [] }, { ...capex, rows: capexRows }, kept));
+  const totals = addAssetTotals(existing, planTotals(inputs, params, { ...capex, rows: before }, { ...capex, rows: after }, new Set(edits.keys()), kept));
   const blocks = buildingBlocks(otherRevenue).run({
     datasets: {},
     settings: {},

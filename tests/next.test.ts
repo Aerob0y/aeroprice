@@ -12,16 +12,16 @@ import { LookButton, PlaceHead, PlacesNav, ScenarioSwitch } from "../src/app/com
 import { HomeGraph, HomeKey, NextHome } from "../src/app/components/next/NextHome.js";
 import { MiniChart } from "../src/app/components/next/MiniChart.js";
 import { HOME_BOXES, HOME_GRID, homeTab } from "../src/app/home.js";
-import { byYear, effectMix, GEAR_PAGES, hasOwnTilt, homeCharts, itemTab, LOOK_KEY, NEXT_HOME_BANDS, NEXT_HOME_BOXES, NEXT_HOME_GRAPH, placeOf, PLACES, priceEffect, readLook, tabForLook, tiltMixes, washupEffect, writeLook } from "../src/app/next.js";
+import { byYear, effectMix, GEAR_PAGES, hasOwnTilt, homeCharts, itemTab, LOOK_KEY, onYears, NEXT_HOME_BANDS, NEXT_HOME_BOXES, NEXT_HOME_GRAPH, placeOf, PLACES, priceEffect, readLook, tabForLook, tiltMixes, washupEffect, writeLook } from "../src/app/next.js";
 import { pricingsOf } from "../src/app/pricings.js";
 import { bundledAppState } from "../src/app/southlake.js";
 import { SCREENS, storyTab } from "../src/app/story.js";
 import { toModelState } from "../src/state/app.js";
-import { chartOption, evenLeft, homeStyle } from "../src/app/components/Chart.js";
+import { chartOption, evenLeft, evenPlot, homeStyle } from "../src/app/components/Chart.js";
 import { PeriodsPick } from "../src/app/components/ChartOptions.js";
 import { PeriodsContext } from "../src/app/periodShade.js";
 import { VersionsPage } from "../src/app/components/Pricings.js";
-import { PriceGraph, PriceTable } from "../src/app/components/next/PriceGraph.js";
+import { PricesNow, PriceTable } from "../src/app/components/next/PriceGraph.js";
 import { shortNames } from "../src/app/shortNames.js";
 import { categoryFirstYears, periodFirstYears } from "../src/graphing/categoryPrices.js";
 import { BAND_SERIES, withDefaultBands, type PeriodShading } from "../src/graphing/periodBands.js";
@@ -135,21 +135,52 @@ describe("the new look", () => {
     expect(homeCharts({}, pick)).toBeNull();
   });
 
-  it("gives a topic one chart with its others as buttons, and leaves the current page as it was (covers UI-NEXT-004)", () => {
+  it("gives a topic its chart with its others as buttons, and leaves the current page as it was (covers UI-NEXT-004)", () => {
     const south = southlakeResults();
-    const next = { card: createElement("p", null, "the card") };
+    const next = { input: true, second: "price", setSecond: () => {}, effect: () => createElement("p", null, "the effect") };
     const html = renderPage("traffic", 1, south, undefined, [], { next });
-    expect(html).toContain("the card");
     for (const word of [">Table<", ">Change<", ">Add to pack<", "All charts", ">Dashed line<", ">Side by side<", ">Difference<", ">Every scenario<"]) expect(html).toContain(word);
     expect(html).not.toContain("Edit data");
     expect(html).toMatch(/aria-label="Charts"><button class="on" aria-current="true">/);
-    expect(html).not.toContain("mini-chart");
+    // No small pictures of the page's charts: the one drawn is the second chart's.
+    expect(html.slice(0, html.indexOf('aria-label="Second chart"'))).not.toContain("mini-chart");
     expect(html).not.toContain("lab-strip");
     const current = renderPage("traffic", 1, south);
     expect(current).not.toContain("next-");
     expect(current).toContain("Change this chart");
     // The chart leaves room for the row under it.
     expect(chartSize(1000, 800, { share: 0.56 }).height).toBeLessThan(chartSize(1000, 800).height);
+  });
+
+  it("keeps space for a second chart, the prices at first (covers UI-NEXT-015)", () => {
+    const south = southlakeResults();
+    const page = (id: "traffic" | "prices", second: string, input = true) => renderPage(id, 1, south, undefined, [], { next: { input, second, setSecond: () => {}, effect: () => createElement("p", null, "the effect") } });
+    const beside = (html: string) => html.slice(html.indexOf('aria-label="Second chart"'));
+    const price = beside(page("traffic", "price"));
+    expect(price).toContain('aria-label="Prices, $ per passenger"');
+    expect(price).toMatch(/aria-pressed="true">Prices<.*>Effect on the price<.*>Another chart</);
+    expect(beside(page("traffic", "effect"))).toContain("the effect");
+    expect(beside(page("traffic", "effect", false))).toContain(">Change in the price<");
+    expect(beside(page("traffic", "other"))).toMatch(/<option value="revenue" selected="">/);
+    // Prices is the price already: what it is made from stands beside it.
+    const own = beside(page("prices", "price", false));
+    expect(own).toMatch(/aria-pressed="true">Another chart</);
+    expect(own).toMatch(/<option value="revenue" selected="">/);
+    expect(renderPage("traffic", 1, south)).not.toContain("Second chart");
+    // The prices on the years of the chart beside them, and both plots with the same margins.
+    const c = homeCharts(results, pick)!;
+    const years = ["FY2020", ...c.years.slice(0, 5)];
+    const fitted = onYears(c, years);
+    expect(fitted.years).toEqual(years);
+    expect(fitted.prices[0]!.values).toEqual([null, ...c.prices[0]!.values.slice(0, 5)]);
+    for (const p of fitted.periods) expect(years).toEqual(expect.arrayContaining([p.first, p.last]));
+    const plot = (categories: string[]) => (evenPlot(evenLeft(chartOption({ categories, series: [{ name: "A", values: categories.map(() => "1") }], seriesColumn: null }, "bar", "Chart", undefined, false))) as unknown as { grid: { left: number; right: number; containLabel: boolean } }).grid;
+    expect(plot(["FY2028", "FY2029"])).toMatchObject({ left: 46, right: 10, containLabel: false });
+    expect(plot(["Domestic", "International"]).containLabel).toBe(true);
+    const css = readFileSync("src/app/components/next/next.css", "utf8");
+    expect(css).toMatch(/\.next-pair \{ display: grid; grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\)/);
+    expect(css).toMatch(/\.next-head \.next-details, \.next-charts \{ flex-wrap: nowrap; overflow-x: auto;/);
+    expect(css).toMatch(/@media \(max-width: 899px\) \{[^@]*\.next-pair \{ grid-template-columns: minmax\(0, 1fr\); \}/);
   });
 
   it("prices the shown scenario with one input from the compared one (covers UI-NEXT-005)", () => {
@@ -269,7 +300,7 @@ describe("the new look", () => {
 
   it("opens Prices on one graph in Home's style (covers UI-NEXT-012)", () => {
     const table = categoryFirstYears(results.prices, results.published_charges, [pick.version, pick.baseline])!;
-    const graph = renderToStaticMarkup(createElement(PriceGraph, { results, pick }));
+    const graph = renderToStaticMarkup(createElement(PricesNow, { results, pick }));
     expect(graph.match(/class="mini-chart"/g)).toHaveLength(1);
     expect(graph).toContain("stroke-dasharray");
     expect(graph).not.toContain("NaN");
