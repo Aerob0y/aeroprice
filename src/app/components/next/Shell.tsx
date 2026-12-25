@@ -74,6 +74,11 @@ export const intoRow = (el: HTMLElement | null) => {
   if (el && row && row.scrollWidth > row.clientWidth) row.scrollLeft += el.getBoundingClientRect().left - row.getBoundingClientRect().left - 40;
 };
 
+/** The buttons over a chart (UI-NEXT-004), each named on hover: shown as a chart or as a table. */
+export const BarsIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 16v-4M12 16V5M17 16V9" /></svg>;
+export const TableIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M4 14.5h16M10 5v14" /></svg>;
+/** A solid line and a dashed one, as the scenarios are drawn: what the chart is compared with. */
+export const CompareIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l6-4 5 2 7-5" /><path d="M3 19l6-4 5 2 7-5" strokeDasharray="3 3.2" /></svg>;
 /** Sliders: opens a chart's options. */
 export const ChangeIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h8M18 7h2M4 17h2M12 17h8" /><circle cx="15" cy="7" r="3" /><circle cx="9" cy="17" r="3" /></svg>;
 /** A slide with a plus: adds the chart to the pack. */

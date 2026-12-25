@@ -29,7 +29,7 @@ import { Chart } from "./Chart.js";
 import { PeriodsContext } from "../periodShade.js";
 import { homeCharts, onYears, type SecondChart } from "../next.js";
 import { PriceGraph } from "./next/PriceGraph.js";
-import { ChangeIcon, intoRow, PackIcon } from "./next/Shell.js";
+import { BarsIcon, ChangeIcon, CompareIcon, intoRow, PackIcon, TableIcon } from "./next/Shell.js";
 import { ChartNotes, LabelsPick, PeriodsPick, SeriesTicks, viewDecorate } from "./ChartOptions.js";
 import { ChartTableView, TableChoices } from "./ChartTable.js";
 import { periodFirstYears } from "../../graphing/categoryPrices.js";
@@ -772,12 +772,13 @@ export function ChartPage(props: {
           <section className="next-card next-chart">
             <div className="next-tools">
               {spec && <div className="segmented" role="group" aria-label="Show as">
-                <button className={!view.table ? "on" : undefined} aria-pressed={!view.table} onClick={() => onView({ table: undefined })}>Chart</button>
-                <button className={view.table ? "on" : undefined} aria-pressed={!!view.table} onClick={() => onView({ table: {} })}>Table</button>
+                <button className={!view.table ? "next-icon on" : "next-icon"} title="Chart" aria-label="Chart" aria-pressed={!view.table} onClick={() => onView({ table: undefined })}><BarsIcon /></button>
+                <button className={view.table ? "next-icon on" : "next-icon"} title="Table" aria-label="Table" aria-pressed={!!view.table} onClick={() => onView({ table: {} })}><TableIcon /></button>
               </div>}
               {(chart || (step && !step.ownCompare) || tableItem) && (
-                <label className="next-compare">Compare
-                  <select value={compare} onChange={(e) => setCompare(e.target.value)}>
+                <label className={compare === "none" ? "next-icon next-compare" : "next-icon next-compare on"} title="Compare">
+                  <CompareIcon />
+                  <select aria-label="Compare" value={compare} onChange={(e) => setCompare(e.target.value)}>
                     <option value="none">None</option>
                     {canLine && hasVersions && !chart?.allVersions && <option value="dashed">Dashed line</option>}
                     {ctx.pick.baseline && <option value="forecast">Side by side</option>}
@@ -786,7 +787,6 @@ export function ChartPage(props: {
                   </select>
                 </label>
               )}
-              <span className="spacer" />
               {spec && <button className={panel === "change" ? "next-icon on" : "next-icon"} title="Change this chart" aria-label="Change this chart" aria-expanded={panel === "change"} onClick={() => setPanel(panel === "change" ? null : "change")}><ChangeIcon /></button>}
               {props.keyCharts.editable && <button className={viewForm ? "next-icon on" : "next-icon"} title="Add to pack" aria-label="Add to pack" disabled={!item || !!tableItem || (!!chart && (!spec || !table))} onClick={() => (viewForm ? setViewForm(null) : openForm(null))}><PackIcon /></button>}
             </div>

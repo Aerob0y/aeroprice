@@ -139,10 +139,12 @@ describe("the new look", () => {
     const south = southlakeResults();
     const next = { input: true, second: "price", setSecond: () => {}, effect: () => createElement("p", null, "the effect") };
     const html = renderPage("traffic", 1, south, undefined, [], { next });
-    for (const word of [">Table<", "All charts", ">Dashed line<", ">Side by side<", ">Difference<", ">Every scenario<"]) expect(html).toContain(word);
-    // Change and Add to pack are icons that say their name on hover and to a screen reader.
+    for (const word of ["All charts", ">Dashed line<", ">Side by side<", ">Difference<", ">Every scenario<"]) expect(html).toContain(word);
+    // The buttons over the chart are icons, side by side, that say their name on hover and to a screen reader.
     for (const name of ["Change this chart", "Add to pack"]) expect(html).toMatch(new RegExp(`<button class="next-icon" title="${name}" aria-label="${name}"[^>]*><svg`));
-    expect(html).not.toMatch(/>(Change|Add to pack)</);
+    for (const name of ["Chart", "Table"]) expect(html).toMatch(new RegExp(`<button class="next-icon( on)?" title="${name}" aria-label="${name}"[^>]*><svg`));
+    expect(html).toMatch(/<label class="next-icon next-compare( on)?" title="Compare"><svg.*?<\/svg><select aria-label="Compare">/);
+    expect(html).not.toMatch(/>(Chart|Table|Compare|Change|Add to pack)</);
     expect(html).not.toContain("Edit data");
     expect(html).toMatch(/aria-label="Charts"><button class="tab active" aria-current="true">/);
     // No small pictures of the page's charts: the one drawn is the second chart's.

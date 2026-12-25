@@ -59,8 +59,13 @@ main.next-page { max-width: 1680px; }
 .next-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
 .next-icon { display: inline-grid; place-items: center; flex: none; width: 36px; height: 34px; padding: 0; color: var(--accent); }
 .next-icon svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.next-tools > button.on { background: var(--accent-tint); border-color: var(--accent); }
-.next-compare { display: inline-flex; align-items: center; gap: 8px; color: var(--quiet); }
+.next-tools > .next-icon.on { background: var(--accent-tint); border-color: var(--accent); }
+.next-tools .segmented .next-icon { padding: 0; flex: none; }
+/* Compare is its icon with the list of choices laid over it, unseen, so it opens as the browser's own list. */
+.next-compare { position: relative; box-sizing: border-box; border: 1px solid var(--edge); border-radius: 6px; background: var(--card); }
+.next-compare:hover { background: var(--bg); }
+.next-compare:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.next-compare select { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; opacity: 0; cursor: pointer; }
 .next-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
 .next-pair > div, .next-pair > section { min-width: 0; }
 .next-pair .lab-panel { margin: 0; padding: 0; border: 0; border-radius: 0; }
@@ -183,7 +188,7 @@ main.next-page { max-width: 1680px; }
   main.next-page { padding: 12px; }
   .next-places { order: 5; flex-basis: 100%; }
   .next-row .tab, .next-graph-tabs button, .next-tools button, .next-tools select { min-height: 44px; }
-  .next-icon { width: 44px; }
+  .next-icon { width: 44px; height: 44px; }
   .next-gear .menu-button { padding: 6px 8px; }
   .next-switch { margin-left: auto; }
   .next-switch-list { position: fixed; left: 12px; right: 12px; top: 56px; width: auto; }
