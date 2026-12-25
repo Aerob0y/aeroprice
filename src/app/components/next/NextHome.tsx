@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import type { Table } from "../../../contracts/table.js";
 import { HOME_GRID, type HomeArea } from "../../home.js";
 import { homeCharts, itemTab, NEXT_HOME_ARROWS, NEXT_HOME_BANDS, NEXT_HOME_BOXES, NEXT_HOME_GRAPH, PLACES, type HomeChartId, type HomeCharts, type NextHomeBox, type NextSeries } from "../../next.js";
-import { MiniChart, MINI_COLOURS } from "./MiniChart.js";
+import { axisDollars, axisMillions, MiniChart, MiniKey, MINI_COLOURS, type KeyItem } from "./MiniChart.js";
 import "../home.css";
 import { COMPARED, SHOWN } from "./Shell.js";
 
@@ -33,24 +33,33 @@ export function Fit(props: { draw: (w: number, h: number) => ReactNode }) {
   return <span className="next-fit" ref={ref}>{props.draw(size.w, size.h)}</span>;
 }
 
-/** The colours of the graph, named under it: on every graph, so all have the same shape (UI-NEXT-009). */
-export const keyOf = (id: HomeChartId, c: HomeCharts, pick: { version: string; baseline: string | null }) =>
+const price = (v: number) => `$${v.toFixed(2)}`;
+const people = (v: number) => `${v.toFixed(1)}m`;
+const wordsOf = (id: HomeChartId) => (id === "prices" ? price : id === "passengers" ? people : money);
+
+/** The colours of the graph, named under it with the last year's values: on every graph, so all have the same shape (UI-NEXT-009, 013). */
+export const keyOf = (id: HomeChartId, c: HomeCharts, pick: { version: string; baseline: string | null }): KeyItem[] =>
   id === "revenue" ? c.revenue.map((s, i) => ({ name: s.name, color: MINI_COLOURS[i]!, drawn: s.values.some((v) => v) })).filter((k) => k.drawn)
-    : id === "prices" && c.prices.length ? c.prices.map((s, i) => ({ name: s.name, color: MINI_COLOURS[i % MINI_COLOURS.length]! }))
-      : [{ name: pick.version, color: SHOWN as string }, ...(pick.baseline ? [{ name: pick.baseline, color: COMPARED as string }] : [])];
+    : id === "prices" && c.prices.length ? c.prices.map((s, i) => ({ name: s.name, color: MINI_COLOURS[i % MINI_COLOURS.length]!, values: s.values }))
+      : [{ name: pick.version, color: SHOWN as string }, ...(pick.baseline ? [{ name: pick.baseline, color: COMPARED as string, dash: true }] : [])]
+        .map((k) => ({ ...k, ...(id === "capital" ? {} : { values: (id === "prices" ? c.average : c[id]).find((s) => s.name === k.name)?.values ?? [] }) }));
+
+export function HomeKey(props: { id: HomeChartId; charts: HomeCharts; pick: { version: string; baseline: string | null } }) {
+  return <MiniKey items={keyOf(props.id, props.charts, props.pick)} years={props.charts.years} fmt={wordsOf(props.id)} />;
+}
 
 /** The chart of one part of the model: the shown scenario solid, the compared one dashed. */
 export function HomeGraph(props: { id: HomeChartId; charts: HomeCharts; version: string; w: number; h: number }) {
   const { id, charts: c, w, h } = props;
-  const pair = (list: readonly NextSeries[]) => list.map((s) => (s.name === props.version ? { ...s, color: SHOWN, end: true } : { ...s, color: COMPARED, dash: true, end: true }));
-  const size = { w, h, axis: true, years: c.years, periods: c.periods, left: 58, right: 60, label: `${NAMES[id]}, ${UNITS[id]}` };
-  if (id === "revenue") return <MiniChart {...size} bars={c.revenue.map((s, i) => ({ ...s, color: MINI_COLOURS[i]! }))} fmt={money} />;
-  if (id === "capital") return <MiniChart {...size} bars={c.capital.filter((s) => s.name === props.version).map((s) => ({ ...s, color: SHOWN }))} lines={c.capital.filter((s) => s.name !== props.version).map((s) => ({ ...s, color: COMPARED, dash: true }))} fmt={money} />;
+  const pair = (list: readonly NextSeries[]) => list.map((s) => (s.name === props.version ? { ...s, color: SHOWN } : { ...s, color: COMPARED, dash: true }));
+  const size = { w, h, axis: true, years: c.years, periods: c.periods, left: 46, right: 10, fmt: wordsOf(id), tick: id === "prices" ? axisDollars : id === "passengers" ? people : axisMillions, label: `${NAMES[id]}, ${UNITS[id]}` };
+  if (id === "revenue") return <MiniChart {...size} bars={c.revenue.map((s, i) => ({ ...s, color: MINI_COLOURS[i]! }))} />;
+  if (id === "capital") return <MiniChart {...size} bars={c.capital.filter((s) => s.name === props.version).map((s) => ({ ...s, color: SHOWN }))} lines={c.capital.filter((s) => s.name !== props.version).map((s) => ({ ...s, color: COMPARED, dash: true }))} />;
   if (id === "prices") return (
-    <MiniChart {...size} fmt={(v) => `$${v.toFixed(2)}`}
-      lines={[...c.prices.map((s, i) => ({ ...s, color: MINI_COLOURS[i % MINI_COLOURS.length]!, end: true })), ...c.comparedPrices.map((s, i) => ({ ...s, color: MINI_COLOURS[i % MINI_COLOURS.length]!, dash: true })), ...(c.prices.length ? [] : pair(c.average))]} />
+    <MiniChart {...size}
+      lines={[...c.prices.map((s, i) => ({ ...s, color: MINI_COLOURS[i % MINI_COLOURS.length]! })), ...c.comparedPrices.map((s, i) => ({ ...s, color: MINI_COLOURS[i % MINI_COLOURS.length]!, dash: true })), ...(c.prices.length ? [] : pair(c.average))]} />
   );
-  return <MiniChart {...size} lines={pair(c[id])} fmt={id === "passengers" ? (v) => `${v.toFixed(1)}m` : money} />;
+  return <MiniChart {...size} lines={pair(c[id])} />;
 }
 
 export function NextHome(props: { name: string; results: Readonly<Record<string, Table | undefined>>; pick: { version: string; baseline: string | null }; shown?: (tab: string) => boolean; go: (tab: string) => void }) {
@@ -82,7 +91,7 @@ export function NextHome(props: { name: string; results: Readonly<Record<string,
             <button className="next-graph-open" onClick={() => props.go(tabOf(id))}>
               <span className="next-graph-name"><b>{NAMES[id]}</b> <span>{UNITS[id]}</span></span>
               <Fit draw={(w, h) => <HomeGraph id={id} charts={c} version={pick.version} w={w} h={h} />} />
-              <span className="next-key">{keyOf(id, c, pick).map((k) => <span key={k.name}><i style={{ background: k.color }} />{k.name}</span>)}</span>
+              <HomeKey id={id} charts={c} pick={pick} />
             </button>
           </>}
         </section>

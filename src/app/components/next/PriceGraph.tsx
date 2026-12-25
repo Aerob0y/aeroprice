@@ -6,7 +6,7 @@ import { useMemo } from "react";
 import type { Table } from "../../../contracts/table.js";
 import { homeCharts } from "../../next.js";
 import { shortNames } from "../../shortNames.js";
-import { Fit, HomeGraph, keyOf } from "./NextHome.js";
+import { Fit, HomeGraph, HomeKey } from "./NextHome.js";
 import { COMPARED, SHOWN } from "./Shell.js";
 
 export interface FirstYears {
@@ -25,7 +25,7 @@ export function PriceGraph(props: { results: Readonly<Record<string, Table | und
     <div className="next-price">
       <span className="next-graph-name"><b>Prices</b> <span>$ per passenger</span></span>
       <Fit draw={(w, h) => <HomeGraph id="prices" charts={c} version={pick.version} w={w} h={h} />} />
-      <span className="next-key">{keyOf("prices", c, pick).map((k) => <span key={k.name}><i style={{ background: k.color }} />{k.name}</span>)}</span>
+      <HomeKey id="prices" charts={c} pick={pick} />
     </div>
   );
 }

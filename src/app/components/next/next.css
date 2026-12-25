@@ -129,7 +129,9 @@ main.next-page { max-width: 1680px; }
 }
 .next-key { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 12px; color: var(--quiet); }
 .next-key span { display: inline-flex; align-items: center; gap: 5px; }
-.next-key i { width: 10px; height: 10px; border-radius: 3px; }
+.next-key i { width: 14px; border-top: 3px solid; }
+.next-key i.dash { border-top-style: dashed; }
+.next-key b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 @media (max-width: 1199px) { .next-topic { grid-template-columns: minmax(0, 1fr); } .next-side { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; } }
 @media (max-width: 899px) {

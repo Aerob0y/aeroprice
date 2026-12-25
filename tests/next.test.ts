@@ -9,7 +9,8 @@ import { runMix } from "../src/engine/mix.js";
 import { mixState } from "../src/calc/versions.js";
 import type { RunMix } from "../src/contracts/run.js";
 import { LookButton, PlaceHead, PlacesNav, ScenarioSwitch } from "../src/app/components/next/Shell.js";
-import { HomeGraph, NextHome } from "../src/app/components/next/NextHome.js";
+import { HomeGraph, HomeKey, NextHome } from "../src/app/components/next/NextHome.js";
+import { MiniChart } from "../src/app/components/next/MiniChart.js";
 import { HOME_BOXES, HOME_GRID, homeTab } from "../src/app/home.js";
 import { byYear, effectMix, GEAR_PAGES, hasOwnTilt, homeCharts, itemTab, LOOK_KEY, NEXT_HOME_BANDS, NEXT_HOME_BOXES, NEXT_HOME_GRAPH, placeOf, PLACES, priceEffect, readLook, tabForLook, tiltMixes, washupEffect, writeLook } from "../src/app/next.js";
 import { pricingsOf } from "../src/app/pricings.js";
@@ -202,9 +203,27 @@ describe("the new look", () => {
   it("starts and ends the years at the same point on graphs of one width (covers UI-NEXT-009)", () => {
     const c = homeCharts(results, pick)!;
     const spans = (["prices", "passengers", "costs", "assets", "capital", "revenue"] as const).map((id) => renderToStaticMarkup(createElement(HomeGraph, { id, charts: c, version: pick.version, w: 460, h: 360 })).match(/<line x1="([\d.]+)" x2="([\d.]+)"/)!.slice(1, 3));
-    expect(new Set(spans.map((s) => s.join()))).toEqual(new Set(["58,400"]));
+    expect(new Set(spans.map((s) => s.join()))).toEqual(new Set(["46,450"]));
     const width = (values: string[]) => (evenLeft(chartOption({ categories: ["FY2028"], series: [{ name: "A", values }], seriesColumn: null }, "bar", "Chart", undefined, false)) as unknown as { yAxis: { axisLabel: { width: number } } }).yAxis.axisLabel.width;
     expect(width(["1"])).toBe(width(["123456"]));
+  });
+
+  it("keeps names and values in the key, not beside the lines (covers UI-NEXT-013)", () => {
+    const c = homeCharts(results, pick)!;
+    const svg = renderToStaticMarkup(createElement(HomeGraph, { id: "prices", charts: c, version: pick.version, w: 330, h: 270 }));
+    const words = [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]!);
+    for (const s of c.prices) expect(words.some((w) => w.includes(s.name))).toBe(false);
+    expect(words.some((w) => /\$\d+\.\d\d$/.test(w) && !/\.(25|50|75)$/.test(w))).toBe(false);
+    const key = renderToStaticMarkup(createElement(HomeKey, { id: "prices", charts: c, pick }));
+    for (const s of c.prices) expect(key).toContain(`${s.name}<b>$${s.values[c.years.length - 1]!.toFixed(2)}</b>`);
+    // Seven periods, most a year long: the names left never run into each other.
+    const years = Array.from({ length: 19 }, (_, i) => `FY${2021 + i}`);
+    const periods = [[0, 0], [1, 1], [2, 2], [3, 3], [4, 8], [9, 17], [18, 18]].map(([a, b], i) => ({ name: `P${i + 1}`, first: years[a!]!, last: years[b!]! }));
+    const tight = renderToStaticMarkup(createElement(MiniChart, { label: "Tight", years, periods, w: 250, h: 200, axis: true, lines: [{ name: "A", values: years.map((_, i) => i) }] }));
+    const named = [...tight.matchAll(/<text x="([\d.]+)"[^>]*>(P\d)<\/text>/g)].map((m) => Number(m[1]));
+    expect(named.length).toBeGreaterThan(2);
+    named.forEach((x, i) => { if (i) expect(x - named[i - 1]!).toBeGreaterThanOrEqual(14); });
+    expect(tight.match(/<rect/g)).toHaveLength(4);
   });
 
   it("shows names in full (covers UI-NEXT-010)", () => {
