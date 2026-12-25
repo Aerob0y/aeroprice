@@ -20,7 +20,8 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - [ ] 10. First full run of the four protocols; independent check against the existing engines
 
 ## Done recently
-- 2026-12-25: new look: Change and Add to pack are icons over a chart (Michael's ask, UI-NEXT-004).
+- 2026-12-25: new look: the menu, pages and charts bars are navy, teal and pale teal, and slimmer (Michael's ask, UI-NEXT-018).
+- 2026-12-25: new look: Chart, Table, Compare, Change and Add to pack are icons in one row over a chart (Michael's ask, UI-NEXT-004).
 - 2026-12-25: new look (Michael's ask, UI-NEXT-017): the open place's name on the top bar in place of "aeroprice", and its pages and charts as two bars under the menu in place of pills.
 - 2026-12-25: extra text off the charts (Michael's ask, GRA-PHONE-002, GRA-CHANGE-002, UI-WHY-001, UI-NEXT-016): no headline value and change over charts on a phone, no change sentences on Why it moved and the change tables, and in the new look subtitles without the scenario's name or the split.
 - 2026-12-25: every chart page of the new look keeps space for two charts (Michael's ask, UI-NEXT-015): its own beside the prices, with the effect on the price or any page's chart as the other choices, on the same years; side by side on a computer, one under the other on a phone, where rows of buttons now slide.

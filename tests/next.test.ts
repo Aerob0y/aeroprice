@@ -139,10 +139,12 @@ describe("the new look", () => {
     const south = southlakeResults();
     const next = { input: true, second: "price", setSecond: () => {}, effect: () => createElement("p", null, "the effect") };
     const html = renderPage("traffic", 1, south, undefined, [], { next });
-    for (const word of [">Table<", "All charts", ">Dashed line<", ">Side by side<", ">Difference<", ">Every scenario<"]) expect(html).toContain(word);
-    // Change and Add to pack are icons that say their name on hover and to a screen reader.
+    for (const word of ["All charts", ">Dashed line<", ">Side by side<", ">Difference<", ">Every scenario<"]) expect(html).toContain(word);
+    // The buttons over the chart are icons, side by side, that say their name on hover and to a screen reader.
     for (const name of ["Change this chart", "Add to pack"]) expect(html).toMatch(new RegExp(`<button class="next-icon" title="${name}" aria-label="${name}"[^>]*><svg`));
-    expect(html).not.toMatch(/>(Change|Add to pack)</);
+    for (const name of ["Chart", "Table"]) expect(html).toMatch(new RegExp(`<button class="next-icon( on)?" title="${name}" aria-label="${name}"[^>]*><svg`));
+    expect(html).toMatch(/<label class="next-icon next-compare( on)?" title="Compare"><svg.*?<\/svg><select aria-label="Compare">/);
+    expect(html).not.toMatch(/>(Chart|Table|Compare|Change|Add to pack)</);
     expect(html).not.toContain("Edit data");
     expect(html).toMatch(/aria-label="Charts"><button class="tab active" aria-current="true">/);
     // No small pictures of the page's charts: the one drawn is the second chart's.
@@ -203,6 +205,21 @@ describe("the new look", () => {
     const css = readFileSync("src/app/components/next/next.css", "utf8");
     expect(css).toMatch(/\.next-row \{ display: flex; align-items: stretch; overflow-x: auto;/);
     expect(css).toMatch(/\.next-name \{[^}]*min-width:/);
+  });
+
+  it("colours the three bars apart, slim and easy to read (covers UI-NEXT-018)", () => {
+    const css = readFileSync("src/app/components/next/next.css", "utf8");
+    const light = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i]!, 0);
+    const contrast = (a: string, b: string) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x! + 0.05) / (y! + 0.05); };
+    const navy = /--bar: (#[0-9A-F]{6})/.exec(css)![1]!, pale = /\.next-charts \{ background: (#[0-9A-F]{6})/.exec(css)![1]!, teal = "#0E6B6B";
+    expect(css).toContain(".next-pages { background: var(--accent); }");
+    expect(css).toContain(`.next-pages .tab.active { background: ${pale};`);
+    expect(readFileSync("src/app/styles.css", "utf8")).toContain(`--accent: ${teal}`);
+    for (const [words, bar] of [["#FFFFFF", navy], ["#FFFFFF", teal], ["#3B3D41", pale], [teal, pale]] as const) expect(contrast(words, bar), `${words} on ${bar}`).toBeGreaterThanOrEqual(4.5);
+    expect(css).toMatch(/\.topbar \.next-places \.tab \{ min-height: 40px; \}/);
+    expect(css).toMatch(/\.next-row \.tab \{ flex: none; min-height: 32px;/);
+    expect(css).toMatch(/\.next-charts \.tab \{ min-height: 30px;/);
+    expect(css).toContain(".app:not(.presenting) > .topbar:has(.next-places)");
   });
 
   it("leaves out of a subtitle what the page says already (covers UI-NEXT-016)", () => {

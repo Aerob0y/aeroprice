@@ -19,7 +19,7 @@
 .next-page .pill, .next-page .tick-name, .next-page .fold-sum, .next-page .pill .pill-value { max-width: none; overflow: visible; white-space: normal; overflow-wrap: anywhere; }
 .next-switch-icon { width: 24px; height: 24px; fill: none; stroke-width: 2.8; }
 /* The scenarios' own bar, under the top bar; a phone has the icon on the top bar instead. */
-.next-bar { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 4px 16px; background: var(--card); border-bottom: 1px solid var(--line); }
+.next-bar { display: flex; align-items: center; gap: 12px; min-height: 38px; padding: 3px 16px; background: var(--card); border-bottom: 1px solid var(--line); }
 .next-scenarios { flex: none; padding: 4px 12px; border-radius: 999px; font-weight: 600; }
 .next-bar .next-switch-list { left: 0; right: auto; }
 .next-switch-small { display: none; }
@@ -36,12 +36,27 @@
 /* The open place's name keeps one width, so the menu beside it stays put from place to place (UI-NEXT-017). */
 .topbar .next-name { box-sizing: border-box; min-width: 124px; margin: 0; font-size: 20px; line-height: 1.2; text-align: left; white-space: nowrap; }
 /* The bars under the menu: the place's pages, then the page's charts, each one row that slides sideways when it is too long. */
-.next-row { display: flex; align-items: stretch; overflow-x: auto; scrollbar-width: none; padding: 0 16px; background: var(--card); border-bottom: 1px solid var(--line); }
+.next-row { display: flex; align-items: stretch; overflow-x: auto; scrollbar-width: none; padding: 0 16px; }
 .next-row::-webkit-scrollbar { display: none; }
-.next-row .tab { flex: none; min-height: 38px; padding: 0 12px; }
-.next-row .tab.active { background: var(--tab-on); }
-.next-charts { background: var(--bg); }
-.next-charts .tab { min-height: 34px; font-size: 13px; }
+.next-row .tab { flex: none; min-height: 32px; padding: 0 12px; border-bottom: 0; }
+.next-charts .tab { min-height: 30px; font-size: 13px; }
+/* Navy, teal, then pale: the open choice of each bar takes the colour of the bar it opens (UI-NEXT-018). A presentation keeps the airport's colours. */
+.topbar:has(.next-places) { min-height: 40px; }
+.topbar .next-places .tab { min-height: 40px; }
+.app:not(.presenting) > .topbar:has(.next-places) { --bar: #12243D; background: var(--bar); border-bottom: 0; }
+.app:not(.presenting) > .topbar .next-name, .app:not(.presenting) .next-places .tab { color: #FFFFFF; }
+.app:not(.presenting) .next-places .tab { border-bottom: 0; }
+.app:not(.presenting) .next-places .tab:hover:not(.active) { background: #24395A; }
+.app:not(.presenting) .next-places .tab.active { background: var(--accent); }
+.app:not(.presenting) .next-rule { background: #4A5C78; }
+.next-pages { background: var(--accent); }
+.next-pages .tab { color: #FFFFFF; }
+.next-pages .tab:hover:not(.active) { background: #0A5656; }
+.next-pages .tab.active { background: #E3F0EE; color: var(--ink); }
+.next-charts { background: #E3F0EE; }
+.next-charts .tab:hover:not(.active) { background: var(--accent-tint); }
+.next-charts .tab.active { color: var(--accent); box-shadow: inset 0 -3px var(--accent); }
+.next-row .tab:focus-visible, .next-places .tab:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
 
 /* Pages */
 main.next-page { max-width: 1680px; }
@@ -59,8 +74,13 @@ main.next-page { max-width: 1680px; }
 .next-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
 .next-icon { display: inline-grid; place-items: center; flex: none; width: 36px; height: 34px; padding: 0; color: var(--accent); }
 .next-icon svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.next-tools > button.on { background: var(--accent-tint); border-color: var(--accent); }
-.next-compare { display: inline-flex; align-items: center; gap: 8px; color: var(--quiet); }
+.next-tools > .next-icon.on { background: var(--accent-tint); border-color: var(--accent); }
+.next-tools .segmented .next-icon { padding: 0; flex: none; }
+/* Compare is its icon with the list of choices laid over it, unseen, so it opens as the browser's own list. */
+.next-compare { position: relative; box-sizing: border-box; border: 1px solid var(--edge); border-radius: 6px; background: var(--card); }
+.next-compare:hover { background: var(--bg); }
+.next-compare:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.next-compare select { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; opacity: 0; cursor: pointer; }
 .next-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
 .next-pair > div, .next-pair > section { min-width: 0; }
 .next-pair .lab-panel { margin: 0; padding: 0; border: 0; border-radius: 0; }
@@ -182,8 +202,10 @@ main.next-page { max-width: 1680px; }
 @media (max-width: 699px) {
   main.next-page { padding: 12px; }
   .next-places { order: 5; flex-basis: 100%; }
-  .next-row .tab, .next-graph-tabs button, .next-tools button, .next-tools select { min-height: 44px; }
-  .next-icon { width: 44px; }
+  .next-row .tab, .topbar .next-places .tab { min-height: 40px; }
+  .app:not(.presenting) > .topbar .next-places { border-top-color: #24395A; }
+  .next-graph-tabs button, .next-tools button, .next-tools select { min-height: 44px; }
+  .next-icon { width: 44px; height: 44px; }
   .next-gear .menu-button { padding: 6px 8px; }
   .next-switch { margin-left: auto; }
   .next-switch-list { position: fixed; left: 12px; right: 12px; top: 56px; width: auto; }
