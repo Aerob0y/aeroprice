@@ -13,9 +13,6 @@ export interface MiniSeries {
   color?: string;
   dash?: boolean;
   width?: number;
-  /** Write the last value at the line's end, with the name when `named`. */
-  end?: boolean;
-  named?: boolean;
 }
 
 /** A round step for about `lines` gridlines. */
@@ -23,6 +20,32 @@ function niceStep(span: number, lines: number): number {
   if (!(span > 0)) return 1;
   const raw = span / lines, mag = 10 ** Math.floor(Math.log10(raw));
   return ([1, 2, 2.5, 5, 10].find((m) => m * mag >= raw) ?? 10) * mag;
+}
+
+/** Short dollars for an axis: no cents on whole dollars. */
+export const axisDollars = (v: number) => (Math.abs(v - Math.round(v)) < 1e-6 ? `$${Math.round(v)}` : `$${v.toFixed(2)}`);
+/** Short $m for an axis: billions from a thousand million. */
+export const axisMillions = (v: number) => (Math.abs(v) >= 1000 ? `$${+(v / 1000).toFixed(2)}b` : `$${+v.toFixed(1)}m`);
+
+export interface KeyItem { name: string; color: string; values?: readonly (number | null)[]; dash?: boolean }
+
+/**
+ * The key under a chart (UI-NEXT-013): each line's colour and name with its value in the last year, so the plot keeps
+ * the full width. Items without values are named only.
+ */
+export function MiniKey(props: { items: readonly KeyItem[]; years: readonly string[]; fmt: (v: number) => string }) {
+  const { items, years, fmt } = props;
+  let last = years.length - 1;
+  while (last >= 0 && !items.some((k) => typeof k.values?.[last] === "number")) last--;
+  return (
+    <span className="next-key">
+      {last >= 0 && <span>{years[last]}</span>}
+      {items.map((k) => {
+        const v = k.values?.[last];
+        return <span key={k.name}><i className={k.dash ? "dash" : undefined} style={{ color: k.color }} />{k.name}{typeof v === "number" && <b>{fmt(v)}</b>}</span>;
+      })}
+    </span>
+  );
 }
 
 const pathOf = (values: readonly (number | null)[], x: (i: number) => number, y: (v: number) => number) => {
@@ -50,17 +73,19 @@ export function MiniChart(props: {
   /** Gridlines with values; without it the chart is a bare picture. */
   axis?: boolean;
   fmt?: (v: number) => string;
+  /** The value axis' own labels, where they can be shorter than the values. */
+  tick?: (v: number) => string;
   fromZero?: boolean;
   /** Room at the left for the axis' labels: the same on every graph of a set, so their years line up (UI-NEXT-009). */
   left?: number;
-  /** Room at the right for the end labels. */
+  /** Room at the right, for half the last year's label. Names and values go in the key under the chart (UI-NEXT-013). */
   right?: number;
 }) {
   const { years, w, h } = props;
   const lines = props.lines ?? [], bars = props.bars ?? [], fmt = props.fmt ?? ((v: number) => String(+v.toFixed(2)));
-  const ends = lines.filter((l) => l.end);
+  const tick = props.tick ?? fmt;
   const T = props.periods?.length ? 18 : 5, B = h - (props.axis ? 20 : 4);
-  const R = w - (props.right ?? (ends.length ? 40 : 3));
+  const R = w - (props.right ?? (props.axis ? 10 : 3));
   const sums = years.flatMap((_, i) => {
     const v = bars.map((b) => b.values[i] ?? 0);
     return [v.filter((x) => x > 0).reduce((a, b) => a + b, 0), v.filter((x) => x < 0).reduce((a, b) => a + b, 0)];
@@ -74,24 +99,24 @@ export function MiniChart(props: {
   const ticks: number[] = [];
   if (props.axis) for (let v = lo; v <= hi + step / 1e6; v += step) ticks.push(Math.abs(v) < step / 1e6 ? 0 : v);
   // Room at the left for the longest axis label.
-  const L = props.left ?? (props.axis ? 12 + 6.6 * Math.max(...ticks.map((v) => fmt(v).length)) : 3);
+  const L = props.left ?? (props.axis ? 12 + 6.6 * Math.max(...ticks.map((v) => tick(v).length)) : 3);
   const bw = (R - L) / Math.max(1, years.length);
   const x = (i: number) => L + bw * (i + 0.5), y = (v: number) => B - ((v - lo) / (hi - lo)) * (B - T);
   // A label every so many years, counted back from the last so it always shows.
   const every = Math.max(1, Math.ceil(26 / bw));
-  // End labels, moved apart where lines finish close together.
-  const at = ends.flatMap((l) => { for (let i = l.values.length - 1; i >= 0; i--) if (l.values[i] !== null && l.values[i] !== undefined) return [{ l, i, v: l.values[i]!, ty: y(l.values[i]!) }]; return []; }).sort((a, b) => a.ty - b.ty);
-  at.forEach((a, k) => { if (k && a.ty < at[k - 1]!.ty + 13) a.ty = at[k - 1]!.ty + 13; });
-  const over = at.length ? at[at.length - 1]!.ty - (B + 2) : 0;
-  if (over > 0) for (const a of at) a.ty -= over;
+  // A period too narrow for its name beside the one before keeps its shading and goes unnamed.
+  let clear = -Infinity;
+  const bands = (props.periods ?? []).flatMap((p, k) => {
+    const a = Math.max(0, years.indexOf(p.first)), b = years.indexOf(p.last);
+    if (b < 0) return [];
+    const mid = (x(a) + x(b)) / 2, half = (p.name.length * 7) / 2, named = mid - half >= clear;
+    if (named) clear = mid + half + 4;
+    return [{ name: p.name, a, b, mid, named, shaded: k % 2 === 0 }];
+  });
   return (
     <svg className="mini-chart" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={props.label}>
-      {props.periods?.map((p, k) => {
-        const a = Math.max(0, years.indexOf(p.first)), b = years.indexOf(p.last);
-        if (b < 0) return null;
-        return <g key={p.name}>{k % 2 === 0 && <rect x={x(a) - bw / 2} y={T - 2} width={bw * (b - a + 1)} height={B - T + 2} fill={BAND_FILL} />}<text x={(x(a) + x(b)) / 2} y={T - 6} fontSize={11} fill={INK.muted} textAnchor="middle">{p.name}</text></g>;
-      })}
-      {ticks.map((v) => <g key={v}><line x1={L} x2={R} y1={y(v)} y2={y(v)} stroke={INK.softRule} /><text x={L - 6} y={y(v) + 4} fontSize={11} fill={INK.muted} textAnchor="end">{fmt(v)}</text></g>)}
+      {bands.map((p) => <g key={p.name}>{p.shaded && <rect x={x(p.a) - bw / 2} y={T - 2} width={bw * (p.b - p.a + 1)} height={B - T + 2} fill={BAND_FILL} />}{p.named && <text x={p.mid} y={T - 6} fontSize={11} fill={INK.muted} textAnchor="middle">{p.name}</text>}</g>)}
+      {ticks.map((v) => <g key={v}><line x1={L} x2={R} y1={y(v)} y2={y(v)} stroke={INK.softRule} /><text x={L - 6} y={y(v) + 4} fontSize={11} fill={INK.muted} textAnchor="end">{tick(v)}</text></g>)}
       {props.axis && years.map((fy, i) => ((years.length - 1 - i) % every === 0 ? <text key={fy} x={x(i)} y={h - 5} fontSize={11} fill={INK.muted} textAnchor="middle">{`'${fy.slice(-2)}`}</text> : null))}
       {years.map((fy, i) => {
         let up = 0, down = 0;
@@ -109,7 +134,6 @@ export function MiniChart(props: {
         const color = l.color ?? MINI_COLOURS[lines.indexOf(l) % MINI_COLOURS.length];
         return <path key={`${l.name}|${l.dash ? 1 : 0}`} d={pathOf(l.values, x, y)} fill="none" stroke={color} strokeWidth={l.width ?? (l.dash ? 1.75 : 2.5)} strokeDasharray={l.dash ? "5 4" : undefined} strokeLinejoin="round" strokeLinecap="round"><title>{l.name}</title></path>;
       })}
-      {at.map(({ l, i, v, ty }) => <text key={l.name} x={x(i) + 6} y={ty + 4} fontSize={12} fontWeight={600} fill={l.color ?? MINI_COLOURS[lines.indexOf(l) % MINI_COLOURS.length]}>{l.named ? `${l.name} ${fmt(v)}` : fmt(v)}</text>)}
       {!all.length && <text x={w / 2} y={h / 2} fontSize={12} fill={BRICK} textAnchor="middle">No figures</text>}
     </svg>
   );

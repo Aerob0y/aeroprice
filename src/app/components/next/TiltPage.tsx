@@ -9,7 +9,7 @@ import { byYear, hasOwnTilt, tiltMixes, TILT_STEADY, washupEffect, type TiltKind
 import type { RunMixes } from "../../useEngine.js";
 import { SERIES, WARM_GREY } from "../../theme.js";
 import { dollars, useMixRuns } from "../Views.js";
-import { MiniChart, type MiniSeries } from "./MiniChart.js";
+import { axisDollars, axisMillions, MiniChart, MiniKey, type MiniSeries } from "./MiniChart.js";
 
 type Results = Readonly<Record<string, Table | undefined>>;
 const KIND_NAME: Record<TiltKind, string> = { own: "As priced", overall: "Whole price", asset: "Asset by asset" };
@@ -58,11 +58,14 @@ export function TiltPage(props: { view: "price" | "depreciation"; results: Resul
     };
   }, [plain, tilted, results, version]);
 
-  const line = (name: string, m: Map<string, number>, rest: Partial<MiniSeries>, scale = 1): MiniSeries => ({ name, values: drawn!.years.map((y) => (m.has(y) ? m.get(y)! / scale : null)), end: true, named: true, ...rest });
+  const line = (name: string, m: Map<string, number>, rest: Partial<MiniSeries>, scale = 1): MiniSeries => ({ name, values: drawn!.years.map((y) => (m.has(y) ? m.get(y)! / scale : null)), ...rest });
   const wide = typeof window === "undefined" || window.innerWidth >= 700;
-  const size = wide ? { w: 1200, h: 400, left: 58, right: 170 } : { w: 380, h: 280, left: 52, right: 140 };
+  const size = wide ? { w: 1200, h: 400, left: 46 } : { w: 380, h: 280, left: 46 };
   const showWash = washups && !!drawn?.hasWashups;
   const price = (v: number | null) => (v === null ? "" : dollars(v));
+  const priceLines = drawn ? [...(showWash ? [line("With wash-ups", drawn.after, { color: SERIES.ochre })] : []), line("With tilt", drawn.tilted, { color: SERIES.teal }), line("No tilt", drawn.plain, { color: WARM_GREY, dash: true })] : [];
+  const depLines = drawn ? [line("Tilted", drawn.sloped, { color: SERIES.teal }, 1000), line("Straight line", drawn.straight, { color: WARM_GREY, dash: true }, 1000)] : [];
+  const keyItems = (list: readonly MiniSeries[]) => list.map((l) => ({ name: l.name, color: l.color!, values: l.values, dash: !!l.dash }));
   return (
     <div className="next-tilt">
       <div className="next-tools">
@@ -74,8 +77,9 @@ export function TiltPage(props: { view: "price" | "depreciation"; results: Resul
       <section className="next-card">
         {failed ? <div className="issue error">{failed}</div> : !drawn ? <p className="hint">Working it out…</p> : view === "price" ? <>
           <h2>Average price per passenger</h2>
-          <MiniChart {...size} axis label="Average price per passenger with no tilt, with tilt and with wash-ups" years={drawn.years} periods={drawn.periods} fmt={(v) => `$${v.toFixed(2)}`}
-            lines={[...(showWash ? [line("With wash-ups", drawn.after, { color: SERIES.ochre })] : []), line("With tilt", drawn.tilted, { color: SERIES.teal }), line("No tilt", drawn.plain, { color: WARM_GREY, dash: true })]} />
+          <MiniChart {...size} axis label="Average price per passenger with no tilt, with tilt and with wash-ups" years={drawn.years} periods={drawn.periods} fmt={(v) => `$${v.toFixed(2)}`} tick={axisDollars}
+            lines={priceLines} />
+          <MiniKey items={keyItems(priceLines)} years={drawn.years} fmt={(v) => `$${v.toFixed(2)}`} />
           <div className="table-wrap"><table className="numbers next-tilt-table">
             <thead><tr><th>Pricing period average</th>{drawn.periods.map((p) => <th key={p.name} className="num">{p.name}</th>)}</tr></thead>
             <tbody>
@@ -86,8 +90,9 @@ export function TiltPage(props: { view: "price" | "depreciation"; results: Resul
           </table></div>
         </> : <>
           <h2>Depreciation a year, $m</h2>
-          <MiniChart {...size} axis fromZero label="Depreciation a year, tilted and straight line" years={drawn.years} periods={drawn.periods} fmt={(v) => `$${+v.toFixed(1)}m`}
-            lines={[line("Tilted", drawn.sloped, { color: SERIES.teal }, 1000), line("Straight line", drawn.straight, { color: WARM_GREY, dash: true }, 1000)]} />
+          <MiniChart {...size} axis fromZero label="Depreciation a year, tilted and straight line" years={drawn.years} periods={drawn.periods} fmt={(v) => `$${+v.toFixed(1)}m`} tick={axisMillions}
+            lines={depLines} />
+          <MiniKey items={keyItems(depLines)} years={drawn.years} fmt={(v) => `$${+v.toFixed(1)}m`} />
         </>}
       </section>
       {view === "depreciation" && <button className="link" onClick={() => props.go("tilt")}>Effect on the price →</button>}

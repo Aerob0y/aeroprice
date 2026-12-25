@@ -20,6 +20,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - [ ] 10. First full run of the four protocols; independent check against the existing engines
 
 ## Done recently
+- 2026-12-25: labels no longer squash the new look's graphs (Michael's ask, UI-NEXT-013): on Home, Prices and Tilt the lines use the full width, with names and last-year values in the key under the graph, shorter axis labels and no overlapping period names.
 - 2026-12-24: tables show passengers in thousands to one decimal, and say so (Michael's ask, GRA-TABLE-005). Inputs, CSV and chart downloads keep the exact numbers.
 - 2026-12-24: new look, second round (Michael's asks, UI-NEXT-008 to 012): scenarios on their own bar, whose "Scenarios:" button opens a calmer Scenarios page with short names; six big boxes into Prices on Home; Prices as one Home-style graph with a small table; pricing periods shaded behind charts by year; no Edit data on chart pages and no floating Copy table button. The engine puts prices on screen about twice as fast with the same results (ENG-029, 030). Files open when the page sits inside another site's frame (UI-RECENT-001).
 - 2026-12-24: years read FY28, not FY2028, on every page, chart, picture and slide (Michael's ask, GRA-YEAR-001 and 002, UI-YEAR-001); input files, settings and Excel/CSV downloads keep the full year.
