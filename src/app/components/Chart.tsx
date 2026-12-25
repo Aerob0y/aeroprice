@@ -14,6 +14,7 @@ import { FONTS, INK, SERIES, WARM_GREY } from "../theme.js";
 import { headline, headlineText, isPhone, phoneFold, phoneOption, PHONE_WIDTH, type Headline } from "../../graphing/phone.js";
 import { DrillContext } from "../drill.js";
 import { ChartExportContext, inStyle } from "../chartStyle.js";
+import { chartWords, FULL_NAMES, withChartNames } from "../chartNames.js";
 import { PeriodsContext } from "../periodShade.js";
 import { withDefaultBands } from "../../graphing/periodBands.js";
 import { exportFileName } from "../../graphing/context.js";
@@ -433,6 +434,9 @@ export interface ChartImageSource {
   zoom: () => { start: number; end: number; from: string; to: string } | null;
   /** The value axis' scale, for a real PowerPoint chart in the axis' own unit (GRA-PACK-007). */
   scale?: () => AxisScale;
+  /** The title and subtitle with full names, for the numbers' downloads, and the chart name of a series (UI-CNAME-003). */
+  fullTitle?: () => { text?: string; subtext?: string };
+  word?: (name: string) => string;
 }
 
 export function Chart(props: {
@@ -480,7 +484,7 @@ export function Chart(props: {
   const drill = useRef(drillTo);
   drill.current = drillTo;
   // The airport's chart colours and ratios from the input files (GRA-STYLE-003), and the source line for images.
-  const { style, sourceNote, share } = useContext(ChartExportContext);
+  const { style, sourceNote, share, names = FULL_NAMES } = useContext(ChartExportContext);
   // The chart's size (GRA-SIZE-001 to 004): its height follows the width it has by the screen ratio, capped by the
   // window's height, and it is narrowed (centred) rather than drawn wider than the widest ratio.
   const [space, setSpace] = useState({ width: 0, window: typeof window === "undefined" ? 900 : window.innerHeight });
@@ -584,7 +588,10 @@ export function Chart(props: {
     // Every chart is drawn in the airport's colours when the input files set them (GRA-STYLE-003).
     const styled = inStyle(desk, style);
     // Years read FY28 on the page and in every picture and slide made from it (GRA-YEAR-002).
-    const sized = phone ? phoneOption(styled, data.categories.length) : styled;
+    // Scenarios and versions under their chart names (UI-CNAME-003); a series that is not one keeps its own.
+    const plain = new Set(data.seriesColumn && data.seriesColumn !== "Version" ? data.series.filter((s) => s.version === undefined).map((s) => s.name) : []);
+    const short = withChartNames(styled, names, plain);
+    const sized = phone ? phoneOption(short, data.categories.length) : short;
     // The new look shades the pricing periods behind every chart by year, and lines up every plot (UI-NEXT-008, 009).
     const option = shortYearsIn(periods ? homeStyle(evenLeft(withDefaultBands(sized, data.categories, periods))) : sized);
     const h = phone ? headline(data, props.type) : null;
@@ -602,6 +609,8 @@ export function Chart(props: {
       option: () => option,
       data: () => folded,
       scale: () => scale,
+      fullTitle: () => shortYearsIn({ title: { text: String(styled.title?.text ?? ""), subtext: String(styled.title?.subtext ?? "") } }).title,
+      word: chartWords(styled, names, plain),
       zoom: () => {
         const z = (c.getOption() as { dataZoom?: { start?: number; end?: number; startValue?: number; endValue?: number }[] }).dataZoom?.[0];
         const start = z?.start ?? 0, end = z?.end ?? 100;
@@ -612,7 +621,7 @@ export function Chart(props: {
         return { start, end, from: shortYears(from), to: shortYears(to) };
       },
     };
-  }, [props.data, props.type, props.title, props.unit, (props.context ?? []).join("\u0000"), props.fold, props.decorate, phone, style, locked, periods, props.decorate ? size.height : 0]);
+  }, [props.data, props.type, props.title, props.unit, (props.context ?? []).join("\u0000"), props.fold, props.decorate, phone, style, names, locked, periods, props.decorate ? size.height : 0]);
 
   return (
     <>
@@ -633,7 +642,7 @@ export function Chart(props: {
  * source line, then the categories as rows and the series as columns.
  */
 export async function downloadChartData(src: ChartImageSource, fileBase: string, sourceNote: string): Promise<void> {
-  const o = src.option() as { title?: { text?: string; subtext?: string } };
+  const o = { title: src.fullTitle?.() ?? (src.option() as { title?: { text?: string; subtext?: string } }).title };
   const sheet = chartSheet(withDrawnSeries(src.data(), src.option()), { title: o.title?.text ?? fileBase, subtitle: o.title?.subtext ?? "", source: `Source: ${sourceNote}` });
   const bytes = await writeChartWorkbook(chartWorkbookPlan([sheet]));
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));

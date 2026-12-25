@@ -5,7 +5,7 @@
  * pricing it resets, so the bridge between the two says what moved next year's price.
  */
 import DecimalBase from "decimal.js";
-import { CHARGED_TO_COLUMN, inputVersionOf, PRICINGS, readPricings } from "../calc/pricings.js";
+import { CHART_NAME_COLUMN, CHARGED_TO_COLUMN, inputVersionOf, PRICINGS, readPricings } from "../calc/pricings.js";
 import { financialYearOf } from "../calc/time.js";
 import { resolveVersion } from "../calc/versions.js";
 import { waccChange } from "../calc/wacc.js";
@@ -86,7 +86,7 @@ export function resetEdits(state: AppState, raw: ModelState, pricing: string, as
   const cell = (h: string, i: number) => {
     if (h === "Pricing") return name;
     if (h === "Status") return "Option";
-    if (h === "Show" || h === "Set on" || h === "Notes") return "";
+    if (h === "Show" || h === "Set on" || h === "Notes" || h === CHART_NAME_COLUMN) return "";
     if (h === "Compare with") return pricing;
     if (h === "Description") return `Annual reset of ${pricing}: charged to FY${ask.chargedTo}, priced again from FY${next}`;
     if (h === CHARGED_TO_COLUMN) return `FY${ask.chargedTo}`;

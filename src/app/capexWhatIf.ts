@@ -8,7 +8,7 @@ import type { CapexEdit } from "../contracts/run.js";
 import type { ModelState } from "../contracts/state.js";
 import type { Cell } from "../contracts/table.js";
 import type { AppState, Edit } from "../state/app.js";
-import { datasetOfColumn, inputVersionOf, PRICINGS, type Pricing } from "../calc/pricings.js";
+import { CHART_NAME_COLUMN, datasetOfColumn, inputVersionOf, PRICINGS, type Pricing } from "../calc/pricings.js";
 import { freshName } from "./pricings.js";
 
 const text = (v: Cell | undefined) => (v === null || v === undefined ? "" : String(v));
@@ -42,7 +42,7 @@ export function saveWhatIfEdits(state: AppState, model: ModelState, base: string
     if (freshName(state, name) !== name) throw new Error(`There is already a pricing called "${name}"`);
     const row = src.raw.find((r, i) => i > 0 && (r[header.indexOf("Pricing")] ?? "").trim() === base)!;
     const capexCol = header.findIndex((h) => datasetOfColumn(h) === "capex");
-    const cells = header.map((h, i) => (h === "Pricing" ? name : h === "Status" ? "Option" : h === "Set on" || h === "Show" ? "" : h === "Compare with" ? base : h === "Description" ? description : i === capexCol ? name : (row[i] ?? "")));
+    const cells = header.map((h, i) => (h === "Pricing" ? name : h === "Status" ? "Option" : h === "Set on" || h === "Show" || h === CHART_NAME_COLUMN ? "" : h === "Compare with" ? base : h === "Description" ? description : i === capexCol ? name : (row[i] ?? "")));
     // Without a Capex column the new version becomes the pricing's Other inputs, which inherit everything else from its parent.
     if (capexCol < 0) cells[header.indexOf("Other inputs")] = name;
     out.push({ kind: "addRow", dataset: PRICINGS, cells });
