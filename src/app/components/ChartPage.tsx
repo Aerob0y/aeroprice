@@ -29,7 +29,7 @@ import { Chart } from "./Chart.js";
 import { PeriodsContext } from "../periodShade.js";
 import { homeCharts, onYears, type SecondChart } from "../next.js";
 import { PriceGraph } from "./next/PriceGraph.js";
-import { intoRow } from "./next/Shell.js";
+import { ChangeIcon, intoRow, PackIcon } from "./next/Shell.js";
 import { ChartNotes, LabelsPick, PeriodsPick, SeriesTicks, viewDecorate } from "./ChartOptions.js";
 import { ChartTableView, TableChoices } from "./ChartTable.js";
 import { periodFirstYears } from "../../graphing/categoryPrices.js";
@@ -787,8 +787,8 @@ export function ChartPage(props: {
                 </label>
               )}
               <span className="spacer" />
-              {spec && <button className={panel === "change" ? "on" : undefined} aria-expanded={panel === "change"} onClick={() => setPanel(panel === "change" ? null : "change")}>Change</button>}
-              {props.keyCharts.editable && <button disabled={!item || !!tableItem || (!!chart && (!spec || !table))} onClick={() => (viewForm ? setViewForm(null) : openForm(null))}>Add to pack</button>}
+              {spec && <button className={panel === "change" ? "next-icon on" : "next-icon"} title="Change this chart" aria-label="Change this chart" aria-expanded={panel === "change"} onClick={() => setPanel(panel === "change" ? null : "change")}><ChangeIcon /></button>}
+              {props.keyCharts.editable && <button className={viewForm ? "next-icon on" : "next-icon"} title="Add to pack" aria-label="Add to pack" disabled={!item || !!tableItem || (!!chart && (!spec || !table))} onClick={() => (viewForm ? setViewForm(null) : openForm(null))}><PackIcon /></button>}
             </div>
             {middle}
           </section>
