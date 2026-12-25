@@ -207,6 +207,21 @@ describe("the new look", () => {
     expect(css).toMatch(/\.next-name \{[^}]*min-width:/);
   });
 
+  it("colours the three bars apart, slim and easy to read (covers UI-NEXT-018)", () => {
+    const css = readFileSync("src/app/components/next/next.css", "utf8");
+    const light = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i]!, 0);
+    const contrast = (a: string, b: string) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x! + 0.05) / (y! + 0.05); };
+    const navy = /--bar: (#[0-9A-F]{6})/.exec(css)![1]!, pale = /\.next-charts \{ background: (#[0-9A-F]{6})/.exec(css)![1]!, teal = "#0E6B6B";
+    expect(css).toContain(".next-pages { background: var(--accent); }");
+    expect(css).toContain(`.next-pages .tab.active { background: ${pale};`);
+    expect(readFileSync("src/app/styles.css", "utf8")).toContain(`--accent: ${teal}`);
+    for (const [words, bar] of [["#FFFFFF", navy], ["#FFFFFF", teal], ["#3B3D41", pale], [teal, pale]] as const) expect(contrast(words, bar), `${words} on ${bar}`).toBeGreaterThanOrEqual(4.5);
+    expect(css).toMatch(/\.topbar \.next-places \.tab \{ min-height: 40px; \}/);
+    expect(css).toMatch(/\.next-row \.tab \{ flex: none; min-height: 32px;/);
+    expect(css).toMatch(/\.next-charts \.tab \{ min-height: 30px;/);
+    expect(css).toContain(".app:not(.presenting) > .topbar:has(.next-places)");
+  });
+
   it("leaves out of a subtitle what the page says already (covers UI-NEXT-016)", () => {
     const said = (subtext: string) => plainSubtitle({ title: { text: "T", subtext } }, new Set(["Plan A", "Plan B"])).title.subtext;
     expect(said("million passengers · Plan A · by Market")).toBe("million passengers");
