@@ -8,7 +8,7 @@ import { Engine } from "../src/engine/engine.js";
 import { runMix } from "../src/engine/mix.js";
 import { mixState } from "../src/calc/versions.js";
 import type { RunMix } from "../src/contracts/run.js";
-import { LookButton, PlaceHead, PlacesNav, ScenarioSwitch } from "../src/app/components/next/Shell.js";
+import { LookButton, PagesBar, placeName, PlacesNav, ScenarioSwitch } from "../src/app/components/next/Shell.js";
 import { HomeGraph, HomeKey, NextHome } from "../src/app/components/next/NextHome.js";
 import { MiniChart } from "../src/app/components/next/MiniChart.js";
 import { HOME_BOXES, HOME_GRID, homeTab } from "../src/app/home.js";
@@ -77,7 +77,7 @@ describe("the new look", () => {
     expect(icon).not.toContain("Scenarios:");
     expect(icon).not.toContain("next-shown");
     expect(chips).toContain('aria-label="Showing Plan A, compared with Plan B"');
-    const head = renderToStaticMarkup(createElement(PlaceHead, { tab: storyTab("disposals", 1), open: () => {} }));
+    const head = renderToStaticMarkup(createElement(PagesBar, { tab: storyTab("disposals", 1), open: () => {} }));
     for (const name of ["Asset base", "Depreciation", "Tilted depreciation", "Revaluation", "Disposals", "Useful lives", "Remaining lives"]) expect(head).toContain(`>${name}<`);
   });
 
@@ -141,7 +141,7 @@ describe("the new look", () => {
     const html = renderPage("traffic", 1, south, undefined, [], { next });
     for (const word of [">Table<", ">Change<", ">Add to pack<", "All charts", ">Dashed line<", ">Side by side<", ">Difference<", ">Every scenario<"]) expect(html).toContain(word);
     expect(html).not.toContain("Edit data");
-    expect(html).toMatch(/aria-label="Charts"><button class="on" aria-current="true">/);
+    expect(html).toMatch(/aria-label="Charts"><button class="tab active" aria-current="true">/);
     // No small pictures of the page's charts: the one drawn is the second chart's.
     expect(html.slice(0, html.indexOf('aria-label="Second chart"'))).not.toContain("mini-chart");
     expect(html).not.toContain("lab-strip");
@@ -179,8 +179,27 @@ describe("the new look", () => {
     expect(plot(["Domestic", "International"]).containLabel).toBe(true);
     const css = readFileSync("src/app/components/next/next.css", "utf8");
     expect(css).toMatch(/\.next-pair \{ display: grid; grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\)/);
-    expect(css).toMatch(/\.next-head \.next-details, \.next-charts \{ flex-wrap: nowrap; overflow-x: auto;/);
     expect(css).toMatch(/@media \(max-width: 899px\) \{[^@]*\.next-pair \{ grid-template-columns: minmax\(0, 1fr\); \}/);
+  });
+
+  it("puts the place's name on the top bar and its pages and charts in bars under the menu (covers UI-NEXT-017)", () => {
+    expect(placeName(storyTab("opex", 1))).toBe("Costs");
+    expect(placeName("home")).toBeNull();
+    expect(placeName("settings")).toBeNull();
+    const pages = renderToStaticMarkup(createElement(PagesBar, { tab: storyTab("opex", 1), open: () => {} }));
+    expect(pages).toMatch(/^<nav class="next-row next-pages" aria-label="Costs pages">/);
+    expect(pages).toMatch(/class="tab active" aria-current="page">Operating costs</);
+    expect(pages).not.toContain("<h1");
+    // A place of one page has no bar of pages.
+    expect(renderToStaticMarkup(createElement(PagesBar, { tab: storyTab("traffic", 1), open: () => {} }))).toBe("");
+    // Menu, pages, charts, then scenarios.
+    const app = readFileSync("src/app/App.tsx", "utf8");
+    const at = ["<PlacesNav", "<PagesBar", "ref={setChartsBar}", 'className="next-bar"'].map((x) => app.indexOf(x));
+    expect(at.every((n) => n > 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    const css = readFileSync("src/app/components/next/next.css", "utf8");
+    expect(css).toMatch(/\.next-row \{ display: flex; align-items: stretch; overflow-x: auto;/);
+    expect(css).toMatch(/\.next-name \{[^}]*min-width:/);
   });
 
   it("leaves out of a subtitle what the page says already (covers UI-NEXT-016)", () => {

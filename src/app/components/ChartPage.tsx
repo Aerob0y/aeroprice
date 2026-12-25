@@ -8,6 +8,7 @@ import { About } from "./About.js";
 import { dollarsPerUnit } from "../../graphing/mixed.js";
 import type * as echarts from "echarts";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import type { ChartData, ChartSpec, ChartView, KeyChart } from "../../contracts/chart.js";
 import type { Edit } from "../../state/app.js";
 import type { Table } from "../../contracts/table.js";
@@ -144,7 +145,7 @@ export function ChartPage(props: {
    * the choice stays from page to page. `effect` draws what the page's input (or, with no `input`, everything) does to the
    * price, on these years.
    */
-  next?: { input: boolean; effect: (years: readonly string[] | null) => ReactNode; second: SecondChart; setSecond: (s: SecondChart) => void };
+  next?: { input: boolean; effect: (years: readonly string[] | null) => ReactNode; second: SecondChart; setSecond: (s: SecondChart) => void; bar: HTMLElement | null };
 }) {
   const { ctx, next } = props;
   const t = topic(props.topic);
@@ -756,14 +757,16 @@ export function ChartPage(props: {
       if (v === "forecast" || v === "difference") setMode(v);
     };
     const seconds: [SecondChart, string][] = [...(props.topic === "prices" ? [] : [["price", "Prices"] as [SecondChart, string]]), ["effect", next.input ? "Effect on the price" : "Change in the price"], ["other", "Another chart"]];
+    // The bar of charts sits with the page's other bars at the top of the screen (UI-NEXT-017).
+    const inBar = (bar: ReactNode) => (next.bar ? createPortal(bar, next.bar) : bar);
     const beside = panel === "change" && spec || viewForm;
     return (
       <div className={beside ? "next-topic with-side" : "next-topic"}>
         <div className="next-main">
-          <div className="next-details next-charts" role="group" aria-label="Charts">
-            {mains.map((c) => <button key={c.id} ref={c.id === item?.id ? intoRow : undefined} className={c.id === item?.id ? "on" : undefined} aria-current={c.id === item?.id ? "true" : undefined} disabled={c.kind === "spec" && !ctx.results[c.node] && !isOnDemand(c.node)} onClick={() => { setChartId(c.id); setMissing(null); setActive(null); }}>{c.name}</button>)}
-            <button className={panel === "all" ? "on" : undefined} aria-expanded={panel === "all"} onClick={() => setPanel(panel === "all" ? null : "all")}>All charts ({list.length})</button>
-          </div>
+          {inBar(<div className="next-row next-charts" role="group" aria-label="Charts">
+            {mains.map((c) => <button key={c.id} ref={c.id === item?.id ? intoRow : undefined} className={c.id === item?.id ? "tab active" : "tab"} aria-current={c.id === item?.id ? "true" : undefined} disabled={c.kind === "spec" && !ctx.results[c.node] && !isOnDemand(c.node)} onClick={() => { setChartId(c.id); setMissing(null); setActive(null); }}>{c.name}</button>)}
+            <button className={panel === "all" ? "tab active" : "tab"} aria-expanded={panel === "all"} onClick={() => setPanel(panel === "all" ? null : "all")}>All charts ({list.length})</button>
+          </div>)}
           {panel === "all" && <section className="next-card next-all">{allCharts}</section>}
           <PeriodsContext.Provider value={view.periods?.mode === "none" ? null : periodsHere}><div className="next-pair">
           <section className="next-card next-chart">

@@ -1,6 +1,6 @@
 /**
  * The new look's shell (UI-NEXT-001, 002): the top bar in the order the money flows, one scenario switch for every page,
- * the settings menu, each place's detail pages as buttons, and the small button that changes look.
+ * the settings menu, the open place's name and the bar of its pages, and the small button that changes look.
  */
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { itemTab, placeOf, PLACES, type Look, type Place } from "../../next.js";
@@ -74,20 +74,22 @@ export const intoRow = (el: HTMLElement | null) => {
   if (el && row && row.scrollWidth > row.clientWidth) row.scrollLeft += el.getBoundingClientRect().left - row.getBoundingClientRect().left - 40;
 };
 
-/** The page's name and its place's other pages, as buttons; `extra` sits at the right (Pack's downloads). */
-export function PlaceHead(props: { tab: string; open: (tab: string) => void; shown?: (tab: string) => boolean; extra?: ReactNode }) {
+/** The open place's name, where the current look has "aeroprice" (UI-NEXT-017); null on Home and behind the settings button. */
+export function placeName(tab: string): string | null {
+  const here = placeOf(tab);
+  return here && here.place.id !== "home" ? here.place.name : null;
+}
+
+/** The open place's pages as a bar under the menu; `extra` sits in it too (Pack's downloads). */
+export function PagesBar(props: { tab: string; open: (tab: string) => void; shown?: (tab: string) => boolean; extra?: ReactNode }) {
   const here = placeOf(props.tab);
   if (!here || here.place.id === "home") return null;
   const items = here.place.items.filter((i) => props.shown?.(itemTab(i)) ?? true);
+  if (items.length < 2 && !props.extra) return null;
   return (
-    <div className="next-head">
-      <h1>{here.place.name}</h1>
-      {items.length > 1 && (
-        <div className="next-details" role="group" aria-label={`${here.place.name} pages`}>
-          {items.map((i) => <button key={i.name} ref={i === here.item ? intoRow : undefined} className={i === here.item ? "on" : undefined} aria-current={i === here.item ? "page" : undefined} onClick={() => props.open(itemTab(i))}>{i.name}</button>)}
-        </div>
-      )}
-      {props.extra && <><span className="spacer" />{props.extra}</>}
-    </div>
+    <nav key={here.place.id} className="next-row next-pages" aria-label={`${here.place.name} pages`}>
+      {items.length > 1 && items.map((i) => <button key={i.name} ref={i === here.item ? intoRow : undefined} className={i === here.item ? "tab active" : "tab"} aria-current={i === here.item ? "page" : undefined} onClick={() => props.open(itemTab(i))}>{i.name}</button>)}
+      {props.extra}
+    </nav>
   );
 }
