@@ -17,7 +17,7 @@ import { pricingsOf } from "../src/app/pricings.js";
 import { bundledAppState } from "../src/app/southlake.js";
 import { SCREENS, storyTab } from "../src/app/story.js";
 import { toModelState } from "../src/state/app.js";
-import { chartOption, evenLeft, evenPlot, homeStyle, plainSubtitle } from "../src/app/components/Chart.js";
+import { chartOption, evenLeft, evenPlot, homeStyle, lowOption, plainSubtitle } from "../src/app/components/Chart.js";
 import { PeriodsPick } from "../src/app/components/ChartOptions.js";
 import { PeriodsContext } from "../src/app/periodShade.js";
 import { VersionsPage } from "../src/app/components/Pricings.js";
@@ -25,7 +25,7 @@ import { PricesNow, PriceTable } from "../src/app/components/next/PriceGraph.js"
 import { shortNames } from "../src/app/shortNames.js";
 import { categoryFirstYears, periodFirstYears } from "../src/graphing/categoryPrices.js";
 import { BAND_SERIES, withDefaultBands, type PeriodShading } from "../src/graphing/periodBands.js";
-import { chartSize } from "../src/graphing/chartSize.js";
+import { chartSize, MIN_PAIR_CARD, MIN_PAIR_CHART, PHONE_AROUND_PAIR, phoneCardHeight, phonePairHeight } from "../src/graphing/chartSize.js";
 import { renderPage, southlakeResults } from "./pages.js";
 
 const app = toModelState(bundledAppState("ridgeway"));
@@ -55,15 +55,18 @@ describe("the new look", () => {
     expect(renderToStaticMarkup(createElement(LookButton, { look: "current", set: () => {} }))).toContain("New look");
   });
 
-  it("reaches every page of the current look from nine places and the settings menu (covers UI-NEXT-002)", () => {
-    expect(PLACES.map((p) => p.name)).toEqual(["Home", "Passengers", "Costs", "Assets", "Capital plan", "Revenue", "Prices", "Compare", "Pack"]);
+  it("reaches every page of the current look from seven places and the settings menu (covers UI-NEXT-002)", () => {
+    expect(PLACES.map((p) => p.name)).toEqual(["Home", "Passengers", "Costs", "Assets", "Results", "Compare", "Pack"]);
+    const firstTwo = (id: string) => PLACES.find((p) => p.id === id)!.items.slice(0, 2).map(itemTab);
+    expect(firstTwo("assets")).toEqual([storyTab("capex", 1), storyTab("projects", 1)]);
+    expect(firstTwo("results")).toEqual([storyTab("revenue", 1), storyTab("prices", 1)]);
     const reached = new Set([...PLACES.flatMap((p) => p.items), ...GEAR_PAGES].map((i) => (i.kind === "topic" ? `topic:${i.id}` : i.page)));
     for (const s of SCREENS) for (const i of s.items) if (i.kind !== "downloads") expect(reached).toContain(i.kind === "topic" ? `topic:${i.id}` : i.page);
     for (const p of PLACES) for (const i of p.items) expect(placeOf(itemTab(i))).toEqual({ place: p, item: i });
     expect(placeOf("ds:opex_forecast")?.place.id).toBe("costs");
     expect(placeOf("settings")).toBeNull();
     const nav = renderToStaticMarkup(createElement(PlacesNav, { tab: storyTab("wacc", 1), open: () => {} }));
-    expect(nav).toMatch(/aria-current="page"[^>]*>Revenue</);
+    expect(nav).toMatch(/aria-current="page"[^>]*>Results</);
     expect(nav).not.toContain("aria-haspopup");
     expect(nav).not.toMatch(/›|&gt;/);
     // The scenario shown and the one compared with are two chips in their own colours, and one icon on a narrow screen.
@@ -220,6 +223,27 @@ describe("the new look", () => {
     expect(css).toMatch(/\.next-row \.tab \{ flex: none; min-height: 32px;/);
     expect(css).toMatch(/\.next-charts \.tab \{ min-height: 30px;/);
     expect(css).toContain(".app:not(.presenting) > .topbar:has(.next-places)");
+  });
+
+  it("fits two whole charts on a phone's screen (covers UI-NEXT-019)", () => {
+    // Two cards and all that is around them are no taller than the screen.
+    for (const screen of [640, 664, 770, 850]) expect(2 * phoneCardHeight(screen) + PHONE_AROUND_PAIR).toBeLessThanOrEqual(screen);
+    expect(phoneCardHeight(400)).toBe(MIN_PAIR_CARD);
+    // The chart takes what its buttons leave, and beside a long table keeps a chart's height.
+    expect(phonePairHeight(770, 54)).toBe(phoneCardHeight(770) - 54);
+    expect(phonePairHeight(770, 5000)).toBeGreaterThanOrEqual(MIN_PAIR_CHART);
+    const css = readFileSync("src/app/components/next/next.css", "utf8");
+    const phone = css.slice(css.lastIndexOf("@media (max-width: 699px)"));
+    expect(phone).toContain(`--card: max(${MIN_PAIR_CARD}px, calc((100svh - ${PHONE_AROUND_PAIR}px) / 2))`);
+    expect(phone).toMatch(/\.topbar \.next-name \{ position: absolute; width: 1px;/);
+    type Low = { title: { text: string; subtext: string }; grid: { top: number; bottom: number } };
+    const low = (names: string[], subtext: string, width = 370) => lowOption({ title: { text: "Investment: Plan A", subtext }, legend: { data: names }, grid: {} }, width) as unknown as Low;
+    const one = low(["Airfield", "Terminal"], "$m, nominal");
+    expect(one.title).toMatchObject({ text: "{name|Investment: Plan A}  {unit|$m, nominal}", subtext: "" });
+    const two = low(["Airfield", "Terminal"], "$m, nominal · FY26 to FY28 · Pool: Airfield");
+    expect(two.title.subtext).toContain("Pool: Airfield");
+    expect(two.grid.top).toBeGreaterThan(one.grid.top);
+    expect(low(["Airfield", "Terminal", "Landside", "Buildings", "Equipment", "Land"], "$m").grid.bottom).toBeGreaterThan(one.grid.bottom);
   });
 
   it("leaves out of a subtitle what the page says already (covers UI-NEXT-016)", () => {

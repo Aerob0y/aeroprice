@@ -20,6 +20,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - [ ] 10. First full run of the four protocols; independent check against the existing engines
 
 ## Done recently
+- 2026-12-26: new look (Michael's ask, UI-NEXT-002, UI-NEXT-019): a shorter menu, with Capital plan and Projects first under Assets and Revenue and Prices first under a new Results; and on a phone two whole charts fit on one screen.
 - 2026-12-25: new look: the menu, pages and charts bars are navy, teal and pale teal, and slimmer (Michael's ask, UI-NEXT-018).
 - 2026-12-25: new look: Chart, Table, Compare, Change and Add to pack are icons in one row over a chart (Michael's ask, UI-NEXT-004).
 - 2026-12-25: new look (Michael's ask, UI-NEXT-017): the open place's name on the top bar in place of "aeroprice", and its pages and charts as two bars under the menu in place of pills.

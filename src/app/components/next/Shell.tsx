@@ -16,7 +16,7 @@ export function LookButton(props: { look: Look; set: (l: Look) => void }) {
   return <button className="look-button" onClick={() => props.set(other)}>{other === "new" ? "New look" : "Current look"}</button>;
 }
 
-const APART = new Set(["home", "prices"]);
+const APART = new Set(["home", "results"]);
 
 export function PlacesNav(props: { tab: string; open: (tab: string, place: Place) => void }) {
   const here = placeOf(props.tab)?.place.id;
@@ -24,7 +24,7 @@ export function PlacesNav(props: { tab: string; open: (tab: string, place: Place
     <nav className="tabs next-places" aria-label="Sections">
       {PLACES.map((p) => (
         <span key={p.id} className="next-place">
-          <button className={p.id === here ? "tab active" : "tab"} aria-current={p.id === here ? "page" : undefined} onClick={() => props.open(itemTab(p.items[0]!), p)}>{p.name}</button>
+          <button ref={p.id === here ? intoRow : undefined} className={p.id === here ? "tab active" : "tab"} aria-current={p.id === here ? "page" : undefined} onClick={() => props.open(itemTab(p.items[0]!), p)}>{p.name}</button>
           {APART.has(p.id) && <span className="next-rule" aria-hidden="true" />}
         </span>
       ))}
@@ -70,8 +70,11 @@ export function ScenarioSwitch(props: { icon?: boolean; names?: ChartNames; list
 
 /** Slides a row of buttons that runs past a phone's edge so the open one shows (UI-NEXT-015). */
 export const intoRow = (el: HTMLElement | null) => {
-  const row = el?.parentElement;
-  if (el && row && row.scrollWidth > row.clientWidth) row.scrollLeft += el.getBoundingClientRect().left - row.getBoundingClientRect().left - 40;
+  const row = el?.closest<HTMLElement>("nav, .next-row") ?? el?.parentElement;
+  if (!el || !row || row.scrollWidth <= row.clientWidth) return;
+  const at = el.getBoundingClientRect(), view = row.getBoundingClientRect();
+  if (at.left >= view.left && at.right <= view.right) return;
+  row.scrollLeft += at.left - view.left - 40;
 };
 
 /** The buttons over a chart (UI-NEXT-004), each named on hover: shown as a chart or as a table. */

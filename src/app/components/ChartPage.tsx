@@ -29,6 +29,7 @@ import { Chart } from "./Chart.js";
 import { PeriodsContext } from "../periodShade.js";
 import { homeCharts, onYears, type SecondChart } from "../next.js";
 import { PriceGraph } from "./next/PriceGraph.js";
+import { UnderPair } from "./next/PriceGraph.js";
 import { BarsIcon, ChangeIcon, CompareIcon, intoRow, PackIcon, TableIcon } from "./next/Shell.js";
 import { ChartNotes, LabelsPick, PeriodsPick, SeriesTicks, viewDecorate } from "./ChartOptions.js";
 import { ChartTableView, TableChoices } from "./ChartTable.js";
@@ -180,6 +181,8 @@ export function ChartPage(props: {
   // and chart options open on a button (UI-NEXT-004).
   const [dashed, setDashed] = useState(true);
   const [panel, setPanel] = useState<"change" | "all" | null>(null);
+  // Under the two charts: where a phone puts a chart's own table, so the second chart stays in view (UI-NEXT-019).
+  const [under, setUnder] = useState<HTMLElement | null>(null);
   // An open view's chart as it was kept: shown while the view is open, never written into the chart's own changes.
   const [viewSpec, setViewSpec] = useState<{ id: string; chartId: string; spec: ChartSpec } | null>(null);
   const [missing, setMissing] = useState<string | null>(null);
@@ -672,7 +675,8 @@ export function ChartPage(props: {
         {tableItem && (tableItem.view === "priceSolve" ? <PriceSolveTable table={ctx.results[tableItem.node]} version={ctx.pick.version} /> : tableItem.view === "airlinePeriods" ? <AirlinePeriodsTable table={ctx.results[tableItem.node]} version={ctx.pick.version} /> : tableItem.view === "airlineAgreements" ? <AgreementsTable table={ctx.results[tableItem.node]} airlines={ctx.results.airline_charges} version={ctx.pick.version} /> : <ResultTable table={ctx.results[tableItem.node]} version={ctx.pick.version} />)}
         {chart && !table && <p className="hint">{isOnDemand(chart.node) ? "Building this table…" : "No results for this chart yet."}</p>}
         {built.error && <div className="issue error">{built.error}</div>}
-        {spec?.drill && drill && (
+        {/* At the top level the new look leaves out "All Market", which opens nothing. */}
+        {spec?.drill && drill && (!next || spec.drill.path.length > 0) && (
           <div className="lab-drill">
             <button className="link" onClick={() => set({ drill: { ...spec.drill!, path: [] } })}>All {drill.levels?.[0] ?? spec.drill.hierarchy}</button>
             {spec.drill.path.map((m, i) => <span key={i}> › <button className="link" onClick={() => set({ drill: { ...spec.drill!, path: spec.drill!.path.slice(0, i + 1) } })}>{m}</button></span>)}
@@ -768,6 +772,7 @@ export function ChartPage(props: {
             <button className={panel === "all" ? "tab active" : "tab"} aria-expanded={panel === "all"} onClick={() => setPanel(panel === "all" ? null : "all")}>All charts ({list.length})</button>
           </div>)}
           {panel === "all" && <section className="next-card next-all">{allCharts}</section>}
+          <UnderPair.Provider value={under}>
           <PeriodsContext.Provider value={view.periods?.mode === "none" ? null : periodsHere}><div className="next-pair">
           <section className="next-card next-chart">
             <div className="next-tools">
@@ -801,6 +806,8 @@ export function ChartPage(props: {
             {right}
           </section>
           </div></PeriodsContext.Provider>
+          <div ref={setUnder} className="next-under" />
+          </UnderPair.Provider>
         </div>
         <aside className="next-side">
           {/* Opened by Add to pack: the views and their form come to the top. */}

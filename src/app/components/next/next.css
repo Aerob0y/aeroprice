@@ -34,7 +34,7 @@
 .next-gear .menu-button { display: flex; align-items: center; gap: 4px; }
 
 /* The open place's name keeps one width, so the menu beside it stays put from place to place (UI-NEXT-017). */
-.topbar .next-name { box-sizing: border-box; min-width: 124px; margin: 0; font-size: 20px; line-height: 1.2; text-align: left; white-space: nowrap; }
+.topbar .next-name { box-sizing: border-box; min-width: 112px; margin: 0; font-size: 20px; line-height: 1.2; text-align: left; white-space: nowrap; }
 /* The bars under the menu: the place's pages, then the page's charts, each one row that slides sideways when it is too long. */
 .next-row { display: flex; align-items: stretch; overflow-x: auto; scrollbar-width: none; padding: 0 16px; }
 .next-row::-webkit-scrollbar { display: none; }
@@ -200,13 +200,51 @@ main.next-page { max-width: 1680px; }
   .next-home .next-graph-tabs button { flex: none; min-height: 36px; white-space: nowrap; }
 }
 @media (max-width: 699px) {
-  main.next-page { padding: 12px; }
-  .next-places { order: 5; flex-basis: 100%; }
-  .next-row .tab, .topbar .next-places .tab { min-height: 40px; }
-  .app:not(.presenting) > .topbar .next-places { border-top-color: #24395A; }
-  .next-graph-tabs button, .next-tools button, .next-tools select { min-height: 44px; }
-  .next-icon { width: 44px; height: 44px; }
-  .next-gear .menu-button { padding: 6px 8px; }
+  main.next-page { padding: 8px; }
+  /* One bar on top: the menu says where you are, so the name is left to screen readers and the charts get its room (UI-NEXT-019). */
+  .topbar .next-name { position: absolute; width: 1px; min-width: 0; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  .app:not(.presenting) > .topbar:has(.next-places) { flex-wrap: nowrap; padding: 0 8px 0 0; column-gap: 6px; }
+  .app:not(.presenting) > .topbar .next-places { order: 0; flex: 1 1 0; margin: 0; padding: 0; border-top: 0; }
+  .app:not(.presenting) > .topbar .warn-flag { margin-left: 0; }
+  .topbar .next-switch-button, .topbar .next-gear .menu-button { min-height: 34px; padding: 3px 6px; }
+  .next-places .tab { padding: 0 8px; }
+  .next-rule { margin: 0 3px; }
+  .next-row { padding: 0 8px; }
+  .topbar .next-places .tab { min-height: 40px; }
+  .next-row .tab { min-height: 34px; }
+  .next-graph-tabs button { min-height: 44px; }
+  .next-tools button, .next-tools select { min-height: 34px; }
+  .next-icon { width: 42px; height: 34px; }
+  /* Two charts on one screen (UI-NEXT-019): PHONE_AROUND_PAIR in chartSize.ts is the same 162px. */
+  .next-pair { --card: max(230px, calc((100svh - 162px) / 2)); gap: 8px; }
+  .next-main, .next-topic { gap: 8px; }
+  .next-pair > .next-card { padding: 6px 8px; border-radius: 12px; }
+  .next-pair .next-tools { flex-wrap: nowrap; gap: 6px; margin-bottom: 4px; }
+  .next-pair .next-tools .segmented button { padding: 4px 8px; }
+  .next-pair .next-tools .segmented .next-icon { padding: 0; }
+  .next-pair .next-price { gap: 2px; margin: 0; }
+  .next-pair .next-graph-name b { font-size: 15px; }
+  .next-pair > .next-card:has(> .next-fill, > .next-price) { height: var(--card); }
+  .next-pair .next-price .next-fit { flex: 1 1 0; height: auto; min-height: 90px; }
+  .next-pair .panel .next-price { height: calc(var(--card) - 58px); }
+  .next-pair .panel .controls { margin-bottom: 4px; }
+  /* A chart's one setting shares the row with the icons (one icon, or two), its label left to screen readers. */
+  .next-pair > .next-card > .next-tools:not(:has(> :nth-child(3))) + .view > .controls:not(:has(> :nth-child(2))) { flex-wrap: nowrap; margin: -38px 0 4px 96px; min-height: 34px; overflow-x: auto; scrollbar-width: none; }
+  .next-pair > .next-card > .next-tools:not(:has(> :nth-child(2))) + .view > .controls:not(:has(> :nth-child(2))) { margin-left: 48px; }
+  .next-pair > .next-card > .next-tools:not(:has(> :nth-child(3))) + .view > .controls:not(:has(> :nth-child(2))) > label { flex: 1; min-width: 0; font-size: 0; }
+  .next-pair > .next-card > .next-tools:not(:has(> :nth-child(3))) + .view > .controls:not(:has(> :nth-child(2))) select { width: 100%; min-height: 34px; font-size: 13px; }
+  .next-pair .panel .controls .segmented { flex: none; }
+  .next-pair .panel .controls .segmented button { min-height: 32px; padding: 4px 6px; font-size: 13px; }
+  .next-tilt .next-pair { --card: max(230px, calc((100svh - 212px) / 2)); }
+  .next-tilt .next-pair > .next-card { margin: 0; }
+  .next-tilt > .next-tools { gap: 4px 10px; margin-bottom: 6px; }
+  .next-tilt .next-choice, .next-tilt .next-tick { font-size: 13px; }
+  .next-tilt .next-tools .segmented button { padding: 4px 7px; }
+  /* A ready-made chart's downloads and notes are for a larger screen. */
+  .next-pair .view > .actions, .next-pair .panel > .about-note { display: none; }
+  .next-pair .lab-other-head { display: flex; flex-wrap: nowrap; gap: 6px; margin-bottom: 4px; }
+  .next-pair .lab-other-head select { flex: 1 1 0; min-width: 0; padding: 3px 6px; }
+  .next-pair .lab-other-head .lab-check, .next-second .view > .controls { display: none; }
   .next-switch { margin-left: auto; }
-  .next-switch-list { position: fixed; left: 12px; right: 12px; top: 56px; width: auto; }
+  .next-switch-list { position: fixed; left: 12px; right: 12px; top: 46px; width: auto; }
 }

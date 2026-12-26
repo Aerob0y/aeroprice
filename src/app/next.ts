@@ -31,7 +31,7 @@ export function writeLook(store: KeyValue | undefined, look: Look): void {
 }
 
 export type NextPage = ScreenPage | "home" | "tilt" | "tiltdep" | "audit";
-export type PlaceId = "home" | "passengers" | "costs" | "assets" | "capital" | "revenue" | "prices" | "compare" | "pack";
+export type PlaceId = "home" | "passengers" | "costs" | "assets" | "results" | "compare" | "pack";
 
 /** One page inside a place: a story tab or another page, under the name its button carries. */
 export type PlaceItem = { name: string } & ({ kind: "topic"; id: TopicId } | { kind: "page"; page: NextPage });
@@ -53,10 +53,8 @@ export const PLACES: readonly Place[] = [
   { id: "home", name: "Home", items: [p("home", "Home")] },
   { id: "passengers", name: "Passengers", dataset: "traffic", items: [t("traffic", "Passengers")] },
   { id: "costs", name: "Costs", dataset: "opex", items: [t("opex", "Operating costs"), t("allocation", "Airline share"), t("escalators", "Escalators")] },
-  { id: "assets", name: "Assets", dataset: "capex", items: [t("assets", "Asset base"), t("depreciation", "Depreciation"), p("tiltdep", "Tilted depreciation"), t("revaluation", "Revaluation"), t("disposals", "Disposals"), t("usefulLives", "Useful lives"), t("remainingLives", "Remaining lives"), t("capexAllocation", "Airline share")] },
-  { id: "capital", name: "Capital plan", dataset: "capex", items: [t("capex", "Capital plan"), t("projects", "Projects")] },
-  { id: "revenue", name: "Revenue", items: [t("revenue", "Revenue needed"), t("wacc", "Return allowed"), p("carried", "Money carried"), p("flow", "How it works"), p("explainer", "Worked example")] },
-  { id: "prices", name: "Prices", items: [t("prices", "Prices"), p("tilt", "Tilt and wash-ups"), t("washups", "Wash-up detail"), t("pricingPeriods", "Pricing periods"), p("periods", "Edit pricing periods"), p("window", "Any years")] },
+  { id: "assets", name: "Assets", dataset: "capex", items: [t("capex", "Capital plan"), t("projects", "Projects"), t("assets", "Asset base"), t("depreciation", "Depreciation"), p("tiltdep", "Tilted depreciation"), t("revaluation", "Revaluation"), t("disposals", "Disposals"), t("usefulLives", "Useful lives"), t("remainingLives", "Remaining lives"), t("capexAllocation", "Airline share")] },
+  { id: "results", name: "Results", items: [t("revenue", "Revenue"), t("prices", "Prices"), p("tilt", "Tilt and wash-ups"), t("washups", "Wash-up detail"), t("wacc", "Return allowed"), p("carried", "Money carried"), t("pricingPeriods", "Pricing periods"), p("periods", "Edit pricing periods"), p("window", "Any years"), p("flow", "How it works"), p("explainer", "Worked example")] },
   { id: "compare", name: "Compare", items: [t("changes", "What changed"), p("whatif", "What if"), p("overview", "All scenarios"), p("airports", "Other airports"), p("reference", "Against another model")] },
   { id: "pack", name: "Pack", items: [p("keycharts", "Pack")] },
 ];
@@ -74,8 +72,10 @@ export function placeOf(tab: string): { place: Place; item: PlaceItem } | null {
   return null;
 }
 
-/** The charts Home's one graph can show. */
+/** The charts Home's one graph can show, and the page each opens. */
 export type HomeChartId = "passengers" | "costs" | "assets" | "capital" | "revenue" | "prices";
+const HOME_CHART_TOPIC: Readonly<Record<HomeChartId, TopicId>> = { passengers: "traffic", costs: "opex", assets: "assets", capital: "capex", revenue: "revenue", prices: "prices" };
+export const homeChartTab = (id: HomeChartId): string => storyTab(HOME_CHART_TOPIC[id], 1);
 export interface NextHomeBox extends Omit<HomeBox, "opens" | "tone"> {
   tone: HomeTone | "plain";
   /** The tab it opens. */
