@@ -34,10 +34,10 @@ export const MIN_CAP = 320;
 export const PHONE_HEIGHT = 340;
 
 /**
- * What a phone's screen holds besides the new look's two chart cards (px): the three bars, the foot bar and the gaps
+ * What a phone's screen holds besides the new look's two chart cards (px): the bars on top, the foot bar and the gaps
  * (UI-NEXT-019). next.css has the same number.
  */
-export const PHONE_AROUND_PAIR = 162;
+export const PHONE_AROUND_PAIR = 172;
 /** A card on a phone is never lower than this, nor its chart than the second, however short the screen. */
 export const MIN_PAIR_CARD = 230;
 export const MIN_PAIR_CHART = 150;

@@ -48,10 +48,10 @@ export function HomeKey(props: { id: HomeChartId; charts: HomeCharts; pick: { ve
 }
 
 /** The chart of one part of the model: the shown scenario solid, the compared one dashed. */
-export function HomeGraph(props: { id: HomeChartId; charts: HomeCharts; version: string; w: number; h: number }) {
+export function HomeGraph(props: { id: HomeChartId; charts: HomeCharts; version: string; w: number; h: number; beside?: { up: number; down: number } | undefined }) {
   const { id, charts: c, w, h } = props;
   const pair = (list: readonly NextSeries[]) => list.map((s) => (s.name === props.version ? { ...s, color: SHOWN } : { ...s, color: COMPARED, dash: true }));
-  const size = { w, h, axis: true, years: c.years, periods: c.periods, left: 46, right: 10, fmt: wordsOf(id), tick: id === "prices" ? axisDollars : id === "passengers" ? people : axisMillions, label: `${NAMES[id]}, ${UNITS[id]}` };
+  const size = { w, h, axis: true, beside: props.beside, years: c.years, periods: c.periods, left: 46, right: 10, fmt: wordsOf(id), tick: id === "prices" ? axisDollars : id === "passengers" ? people : axisMillions, label: `${NAMES[id]}, ${UNITS[id]}` };
   if (id === "revenue") return <MiniChart {...size} bars={c.revenue.map((s, i) => ({ ...s, color: MINI_COLOURS[i]! }))} />;
   if (id === "capital") return <MiniChart {...size} bars={c.capital.filter((s) => s.name === props.version).map((s) => ({ ...s, color: SHOWN }))} lines={c.capital.filter((s) => s.name !== props.version).map((s) => ({ ...s, color: COMPARED, dash: true }))} />;
   if (id === "prices") return (

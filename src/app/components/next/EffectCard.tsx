@@ -10,6 +10,7 @@ import { effectMix, priceEffect, toYears, type Place } from "../../next.js";
 import { ChartExportContext } from "../../chartStyle.js";
 import type { RunMixes } from "../../useEngine.js";
 import { signedDollars, useMixRuns } from "../Views.js";
+import { PairContext, PairFrame } from "./pair.js";
 import { MiniChart } from "./MiniChart.js";
 import { Fit } from "./NextHome.js";
 
@@ -33,7 +34,19 @@ export function EffectCard(props: { place: Place; raw: ModelState; hasPricings: 
   const other = !dataset ? { table: results.average_price, version: pick.baseline ?? "" } : run.runs?.[0] ? { table: run.runs[0].results.average_price, version: run.runs[0].label } : null;
   const effect = useMemo(() => (other && pick.baseline ? priceEffect(results.average_price, pick.version, other.table, other.version) : null), [results.average_price, other?.table, other?.version, pick.version, pick.baseline]);
   const failed = asked.error ?? run.error ?? Object.values(run.runs?.[0]?.errors ?? {})[0] ?? null;
-  const years = props.years ?? effect?.years.map((y) => y.fy) ?? [];
+  const pair = useContext(PairContext);
+  const own = props.years ?? effect?.years.map((y) => y.fy) ?? [];
+  const years = pair?.shared.years ?? own;
+  const title = dataset ? `${NAMES[dataset]}: effect on the price` : "Change in the price", unit = `$ per passenger${pick.baseline ? `, against ${short(pick.baseline)}` : ""}`;
+  const graph = (w: number, h: number, beside?: { up: number; down: number }) => <MiniChart w={w} h={h} beside={beside} left={46} axis signed label="Effect on the average price per passenger, by year" years={years} periods={bandsOf(effect!.years.filter((y) => years.includes(y.fy)))} bars={[{ name: "Average price per passenger", values: toYears(effect!.years.map((y) => y.fy), effect!.years.map((y) => y.value), years) }]} fmt={(v) => (v === 0 ? "$0" : signedDollars(v))} />;
+  const table = effect && <div className="table-wrap"><table className="next-periods">
+            <thead><tr>{effect.periods.map((p) => <th key={p.period} scope="col">{p.period}</th>)}</tr></thead>
+            <tbody><tr>{effect.periods.map((p) => <td key={p.period} className="num">{Math.abs(p.value) < 0.005 ? "–" : signedDollars(p.value)}</td>)}</tr></tbody>
+          </table></div>;
+  if (pair?.side && pair.shared.height && effect?.years.length && !failed) {
+    const values = effect.years.filter((y) => years.includes(y.fy)).map((y) => y.value);
+    return <PairFrame title={title} unit={unit} unitText={unit} years={own} low={Math.min(0, ...values)} high={Math.max(0, ...values)} draw={graph}>{table}</PairFrame>;
+  }
   return (
     <div className="next-price next-effect" aria-label="Effect on the price">
       <span className="next-graph-name"><b>{dataset ? `${NAMES[dataset]}: effect on the price` : "Change in the price"}</b> <span title={pick.baseline ?? undefined}>$ per passenger{pick.baseline ? `, against ${short(pick.baseline)}` : ""}</span></span>
@@ -43,11 +56,8 @@ export function EffectCard(props: { place: Place; raw: ModelState; hasPricings: 
         : !effect ? <p className="hint">Working it out…</p>
         : !effect.years.length ? <p className="hint">No years are priced in both.</p>
         : <>
-          <Fit draw={(w, h) => <MiniChart w={w} h={h} left={46} axis signed label="Effect on the average price per passenger, by year" years={years} periods={bandsOf(effect.years.filter((y) => years.includes(y.fy)))} bars={[{ name: "Average price per passenger", values: toYears(effect.years.map((y) => y.fy), effect.years.map((y) => y.value), years) }]} fmt={(v) => (v === 0 ? "$0" : signedDollars(v))} />} />
-          <div className="table-wrap"><table className="next-periods">
-            <thead><tr>{effect.periods.map((p) => <th key={p.period} scope="col">{p.period}</th>)}</tr></thead>
-            <tbody><tr>{effect.periods.map((p) => <td key={p.period} className="num">{Math.abs(p.value) < 0.005 ? "–" : signedDollars(p.value)}</td>)}</tr></tbody>
-          </table></div>
+          <Fit draw={(w, h) => graph(w, h)} />
+          {table}
         </>}
     </div>
   );

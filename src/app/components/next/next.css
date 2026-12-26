@@ -18,14 +18,14 @@
 /* Names are shown in full, on more lines where they need them, never cut with "…" (UI-NEXT-010). */
 .next-page .pill, .next-page .tick-name, .next-page .fold-sum, .next-page .pill .pill-value { max-width: none; overflow: visible; white-space: normal; overflow-wrap: anywhere; }
 .next-switch-icon { width: 24px; height: 24px; fill: none; stroke-width: 2.8; }
-/* The scenarios' own bar, under the top bar; a phone has the icon on the top bar instead. */
-.next-bar { display: flex; align-items: center; gap: 12px; min-height: 38px; padding: 3px 16px; background: var(--card); border-bottom: 1px solid var(--line); }
+/* The scenarios along the foot of the screen; a phone has them as an icon there. Their list opens upwards. */
+.app:has(> .statusbar .next-switch) { padding-bottom: 42px; }
+.statusbar:has(.next-switch) { min-height: 42px; box-sizing: border-box; }
 .next-scenarios { flex: none; padding: 4px 12px; border-radius: 999px; font-weight: 600; }
-.next-bar .next-switch-list { left: 0; right: auto; }
 .next-switch-small { display: none; }
-.next-switch-small .next-switch-button { gap: 4px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
-@media (max-width: 699px) { .next-bar { display: none; } .next-switch-small { display: block; } }
-.next-switch-list { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: min(340px, calc(100vw - 24px)); max-height: 75vh; overflow-y: auto; padding: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px rgba(18, 36, 61, .16); }
+.next-switch-small .next-switch-button { flex-wrap: nowrap; gap: 4px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+@media (max-width: 699px) { .next-scenarios, .next-switch-wide { display: none; } .next-switch-small { display: block; } }
+.next-switch-list { position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 30; width: min(340px, calc(100vw - 24px)); max-height: 75vh; overflow-y: auto; padding: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px rgba(18, 36, 61, .16); }
 .next-made { margin: 0 0 10px; padding-top: 8px; border-top: 1px solid var(--soft); }
 .next-made > div { display: flex; justify-content: space-between; gap: 12px; padding: 2px 6px; font-size: 13px; }
 .next-made dt { color: var(--quiet); }
@@ -33,29 +33,32 @@
 .next-gear .menu-list { left: auto; right: 0; }
 .next-gear .menu-button { display: flex; align-items: center; gap: 4px; }
 
-/* The open place's name keeps one width, so the menu beside it stays put from place to place (UI-NEXT-017). */
-.topbar .next-name { box-sizing: border-box; min-width: 112px; margin: 0; font-size: 20px; line-height: 1.2; text-align: left; white-space: nowrap; }
-/* The bars under the menu: the place's pages, then the page's charts, each one row that slides sideways when it is too long. */
-.next-row { display: flex; align-items: stretch; overflow-x: auto; scrollbar-width: none; padding: 0 16px; }
-.next-row::-webkit-scrollbar { display: none; }
-.next-row .tab { flex: none; min-height: 32px; padding: 0 12px; border-bottom: 0; }
-.next-charts .tab { min-height: 30px; font-size: 13px; }
-/* Navy, teal, then pale: the open choice of each bar takes the colour of the bar it opens (UI-NEXT-018). A presentation keeps the airport's colours. */
-.topbar:has(.next-places) { min-height: 40px; }
-.topbar .next-places .tab { min-height: 40px; }
+/* One navy bar, then one light row: the place's pages, a line, the page's charts. Each level is smaller and lighter than the
+   one above, and what is open is underlined on all of them (UI-NEXT-018). A presentation keeps the airport's colours. */
+.topbar .next-name { box-sizing: border-box; margin: 0; font-size: 19px; line-height: 1.2; white-space: nowrap; }
+.topbar:has(.next-places) { min-height: 42px; }
+.topbar .next-places .tab { min-height: 42px; border-bottom: 0; background: none; font-size: 15px; font-weight: 500; }
 .app:not(.presenting) > .topbar:has(.next-places) { --bar: #12243D; background: var(--bar); border-bottom: 0; }
-.app:not(.presenting) > .topbar .next-name, .app:not(.presenting) .next-places .tab { color: #FFFFFF; }
-.app:not(.presenting) .next-places .tab { border-bottom: 0; }
-.app:not(.presenting) .next-places .tab:hover:not(.active) { background: #24395A; }
-.app:not(.presenting) .next-places .tab.active { background: var(--accent); }
-.app:not(.presenting) .next-rule { background: #4A5C78; }
-.next-pages { background: var(--accent); }
-.next-pages .tab { color: #FFFFFF; }
-.next-pages .tab:hover:not(.active) { background: #0A5656; }
-.next-pages .tab.active { background: #E3F0EE; color: var(--ink); }
-.next-charts { background: #E3F0EE; }
-.next-charts .tab:hover:not(.active) { background: var(--accent-tint); }
-.next-charts .tab.active { color: var(--accent); box-shadow: inset 0 -3px var(--accent); }
+.app:not(.presenting) > .topbar .next-name { color: #FFFFFF; }
+.app:not(.presenting) .next-places .tab { color: #C9D2DF; }
+.app:not(.presenting) .next-places .tab:hover, .app:not(.presenting) .next-places .tab.active { color: #FFFFFF; background: none; }
+.next-places .tab.active { font-weight: 600; box-shadow: inset 0 -3px #5CC2B8; }
+.app:not(.presenting) .next-rule { background: #3A4C69; }
+.app:not(.presenting) > .topbar .next-gear .menu-button { border: 0; background: none; color: #C9D2DF; }
+.app:not(.presenting) > .topbar .next-gear .menu-button:hover, .app:not(.presenting) > .topbar .next-gear .menu-button[aria-expanded="true"] { color: #FFFFFF; }
+.next-gear .caret { display: none; }
+.next-sub { display: flex; flex-wrap: wrap; align-items: stretch; column-gap: 12px; padding: 0 16px; background: #F1F6F5; }
+.next-sub:has(.next-row) { border-bottom: 1px solid var(--line); }
+.next-sub > * { min-width: 0; max-width: 100%; }
+.next-row { display: flex; align-items: stretch; overflow-x: auto; scrollbar-width: none; }
+.next-row::-webkit-scrollbar { display: none; }
+.next-row .tab { flex: none; min-height: 34px; padding: 0 10px; border-bottom: 0; background: none; }
+.next-row .tab:first-child { margin-left: -10px; }
+.next-pages .tab { font-size: 14px; font-weight: 600; color: var(--ink-2); }
+.next-charts .tab { font-size: 13px; font-weight: 400; color: #4B5563; }
+.next-row .tab:hover:not(.active) { color: var(--accent); }
+.next-row .tab.active { color: var(--accent); box-shadow: inset 0 -2px var(--accent); }
+.next-charts .tab.active { font-weight: 600; }
 .next-row .tab:focus-visible, .next-places .tab:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
 
 /* Pages */
@@ -84,6 +87,31 @@ main.next-page { max-width: 1680px; }
 .next-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
 .next-pair > div, .next-pair > section { min-width: 0; }
 .next-pair .lab-panel { margin: 0; padding: 0; border: 0; border-radius: 0; }
+/* Both cards start with one row of buttons of one height, so the charts under them start together (UI-NEXT-021). */
+.next-pair .next-tools { flex-wrap: nowrap; min-height: 36px; }
+.next-pair .next-tools .segmented { min-width: 0; }
+.next-second .next-tools .segmented > * { white-space: nowrap; font-size: 13px; padding: 4px 9px; }
+.next-other { position: relative; display: flex; flex-direction: row; align-items: center; gap: 4px; cursor: pointer; color: inherit; border-left: 1px solid var(--edge); }
+.next-other.on { background: var(--accent-tint); }
+.next-other select { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; opacity: 0; cursor: pointer; }
+.next-other:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* A ready-made chart comes first in its card: its settings slide in the row of buttons over the first chart, their labels
+   left to screen readers, and go under the second. */
+.next-slot { flex: 1 1 0; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.next-slot .controls { flex-wrap: nowrap; align-items: center; gap: 6px; margin: 0; }
+.next-slot .controls > * { flex: none; }
+.next-slot .controls > label { font-size: 0; }
+.next-slot .controls select, .next-slot .controls input { min-height: 34px; font-size: 13px; }
+.next-slot .segmented button { padding: 4px 9px; font-size: 13px; white-space: nowrap; }
+.next-pair .view:has(> .chart-frame, > .next-price, > .next-aligned) { display: flex; flex-direction: column; }
+.next-pair .view > .chart-frame { order: -2; }
+.next-pair .view > .controls { order: -1; margin: 8px 0 0; }
+.next-pair .view:not(:has(> .chart-frame)) > .controls { order: -3; margin: 0 0 8px; }
+.next-look .view-actions, .next-pair .panel > .about-note { display: none; }
+.next-aligned { display: flex; flex-direction: column; }
+.next-aligned-head { flex: none; overflow: hidden; }
+.next-aligned-head b { display: block; line-height: 24px; font-family: var(--title-font); font-weight: 600; }
+.next-aligned-head span { display: block; margin-top: 4px; line-height: 16px; font-size: 12px; color: var(--quiet); }
 /* The second chart fills its card, so both end at the same height (UI-NEXT-015). */
 .next-pair > .next-chart { display: flex; flex-direction: column; }
 .next-fill, .next-tilt .next-chart > .next-price { flex: 1; display: flex; flex-direction: column; min-height: 0; }
@@ -97,7 +125,7 @@ main.next-page { max-width: 1680px; }
 /* A ready-made chart brings its own frame; inside the card it needs none. */
 .next-chart .panel, .next-chart .view-card { border: 0; padding: 0; margin: 0; background: none; }
 /* The settings sections of the current look's left panel, here in the side column. */
-.next-side .lab-left { position: static; height: auto; overflow: visible; background: none; border: 0; padding: 0; }
+.next-side .lab-left { position: static; margin: 0; height: auto; overflow: visible; background: none; border: 0; padding: 0; }
 .next-side .lab-section { border-radius: 12px; }
 .next-periods { width: 100%; }
 .next-periods th, .next-periods td.num { padding: 2px 6px; border: 0; background: none; position: static; text-align: center; font-variant-numeric: tabular-nums; }
@@ -161,7 +189,7 @@ main.next-page { max-width: 1680px; }
 @media (max-width: 899px) { .next-home .home-choices, .next-home .home-compare { padding: 0; background: none; border-radius: 0; } }
 @media (min-width: 900px) {
   /* The scenario bar stands in for the name the current look has over its boxes. */
-  .next-home .home-flow { --u: min(100cqw / 1376, max(.7px, (100vh - 166px) / 616), 1.35px); }
+  .next-home .home-flow { --u: min(100cqw / 1376, max(.7px, (100vh - 142px) / 616), 1.35px); }
   .next-graph { position: absolute; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); width: calc(var(--w) * var(--u)); height: calc(var(--h) * var(--u)); }
   .next-home .home-round.tone-solid { font-size: calc(25 * var(--u)); gap: calc(4 * var(--u)); }
   .next-home .home-round.tone-solid svg { width: calc(56 * var(--u)); height: calc(56 * var(--u)); }
@@ -202,21 +230,23 @@ main.next-page { max-width: 1680px; }
 @media (max-width: 699px) {
   main.next-page { padding: 8px; }
   /* One bar on top: the menu says where you are, so the name is left to screen readers and the charts get its room (UI-NEXT-019). */
-  .topbar .next-name { position: absolute; width: 1px; min-width: 0; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  .topbar .next-name { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
   .app:not(.presenting) > .topbar:has(.next-places) { flex-wrap: nowrap; padding: 0 8px 0 0; column-gap: 6px; }
   .app:not(.presenting) > .topbar .next-places { order: 0; flex: 1 1 0; margin: 0; padding: 0; border-top: 0; }
   .app:not(.presenting) > .topbar .warn-flag { margin-left: 0; }
-  .topbar .next-switch-button, .topbar .next-gear .menu-button { min-height: 34px; padding: 3px 6px; }
+  .next-switch-small { flex: none; }
+  .next-switch-small .next-switch-button, .topbar .next-gear .menu-button { min-height: 34px; padding: 3px 6px; }
   .next-places .tab { padding: 0 8px; }
   .next-rule { margin: 0 3px; }
-  .next-row { padding: 0 8px; }
+  .next-sub { padding: 0 8px; }
+  .next-sub > * { flex: 0 0 100%; }
   .topbar .next-places .tab { min-height: 40px; }
   .next-row .tab { min-height: 34px; }
   .next-graph-tabs button { min-height: 44px; }
   .next-tools button, .next-tools select { min-height: 34px; }
   .next-icon { width: 42px; height: 34px; }
-  /* Two charts on one screen (UI-NEXT-019): PHONE_AROUND_PAIR in chartSize.ts is the same 162px. */
-  .next-pair { --card: max(230px, calc((100svh - 162px) / 2)); gap: 8px; }
+  /* Two charts on one screen (UI-NEXT-019): PHONE_AROUND_PAIR in chartSize.ts is the same 172px. */
+  .next-pair { --card: max(230px, calc((100svh - 172px) / 2)); gap: 8px; }
   .next-main, .next-topic { gap: 8px; }
   .next-pair > .next-card { padding: 6px 8px; border-radius: 12px; }
   .next-pair .next-tools { flex-wrap: nowrap; gap: 6px; margin-bottom: 4px; }
@@ -226,16 +256,10 @@ main.next-page { max-width: 1680px; }
   .next-pair .next-graph-name b { font-size: 15px; }
   .next-pair > .next-card:has(> .next-fill, > .next-price) { height: var(--card); }
   .next-pair .next-price .next-fit { flex: 1 1 0; height: auto; min-height: 90px; }
-  .next-pair .panel .next-price { height: calc(var(--card) - 58px); }
+  .next-pair .panel .next-price { flex: none; height: calc(var(--card) - 58px); }
   .next-pair .panel .controls { margin-bottom: 4px; }
-  /* A chart's one setting shares the row with the icons (one icon, or two), its label left to screen readers. */
-  .next-pair > .next-card > .next-tools:not(:has(> :nth-child(3))) + .view > .controls:not(:has(> :nth-child(2))) { flex-wrap: nowrap; margin: -38px 0 4px 96px; min-height: 34px; overflow-x: auto; scrollbar-width: none; }
-  .next-pair > .next-card > .next-tools:not(:has(> :nth-child(2))) + .view > .controls:not(:has(> :nth-child(2))) { margin-left: 48px; }
-  .next-pair > .next-card > .next-tools:not(:has(> :nth-child(3))) + .view > .controls:not(:has(> :nth-child(2))) > label { flex: 1; min-width: 0; font-size: 0; }
-  .next-pair > .next-card > .next-tools:not(:has(> :nth-child(3))) + .view > .controls:not(:has(> :nth-child(2))) select { width: 100%; min-height: 34px; font-size: 13px; }
-  .next-pair .panel .controls .segmented { flex: none; }
-  .next-pair .panel .controls .segmented button { min-height: 32px; padding: 4px 6px; font-size: 13px; }
-  .next-tilt .next-pair { --card: max(230px, calc((100svh - 212px) / 2)); }
+  .next-pair .panel .controls .segmented button, .next-slot .segmented button { min-height: 32px; padding: 4px 6px; font-size: 13px; }
+  .next-tilt .next-pair { --card: max(215px, calc((100svh - 220px) / 2)); }
   .next-tilt .next-pair > .next-card { margin: 0; }
   .next-tilt > .next-tools { gap: 4px 10px; margin-bottom: 6px; }
   .next-tilt .next-choice, .next-tilt .next-tick { font-size: 13px; }
@@ -245,6 +269,5 @@ main.next-page { max-width: 1680px; }
   .next-pair .lab-other-head { display: flex; flex-wrap: nowrap; gap: 6px; margin-bottom: 4px; }
   .next-pair .lab-other-head select { flex: 1 1 0; min-width: 0; padding: 3px 6px; }
   .next-pair .lab-other-head .lab-check, .next-second .view > .controls { display: none; }
-  .next-switch { margin-left: auto; }
-  .next-switch-list { position: fixed; left: 12px; right: 12px; top: 46px; width: auto; }
+  .next-switch-list { position: fixed; left: 12px; right: 12px; bottom: 50px; width: auto; }
 }

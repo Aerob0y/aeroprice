@@ -714,6 +714,25 @@ export function mainCharts(id: TopicId, list: readonly PageChart[], pinned: read
   return out;
 }
 
+/** The fact a listed chart draws; null for a hand-drawn view with none of its own. */
+const factOf = (c: PageChart): string | null =>
+  c.id === "preset:chargeVolumes" ? "Charge volumes" : c.id === "view:movements" ? "Movements"
+    : c.kind !== "spec" ? null : c.start.kind === "generated" ? c.start.fact : c.start.kind === "custom" ? c.start.spec.measure : c.start.kind === "fixed" ? c.start.measure ?? null : null;
+
+/** The charts of one of the pages a topic is split into (UI-NEXT-020). */
+export const partCharts = (list: readonly PageChart[], part: { holds: (fact: string | null) => boolean }): PageChart[] => list.filter((c) => part.holds(factOf(c)));
+
+/**
+ * The bar of charts on such a page: the reader's own pins that are on it; with none there, the charts its steps open,
+ * then the generated ones, up to MAIN_DEFAULT.
+ */
+export function partMains(id: TopicId, list: readonly PageChart[], part: { steps: readonly number[] }, pinned: readonly string[] | undefined): PageChart[] {
+  const own = pinned ? mainCharts(id, list, pinned) : [];
+  if (own.length) return own;
+  const opens = part.steps.map((n) => list.find((c) => c.id === chartForStep(id, n, list))).filter((c): c is PageChart => !!c);
+  return [...new Set([...opens, ...list.filter((c) => c.kind === "spec" && c.start.kind === "generated")])].slice(0, MAIN_DEFAULT);
+}
+
 /** The pins after pinning or unpinning a chart (UI-LAB-007): a new pin goes last. */
 export function togglePin(id: TopicId, list: readonly PageChart[], pinned: readonly string[] | undefined, chart: string): string[] {
   const now = mainCharts(id, list, pinned).map((c) => c.id);

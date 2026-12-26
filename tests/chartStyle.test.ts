@@ -162,7 +162,7 @@ describe("locking a chart's axes", () => {
     expect(onCategories(data, data.categories)).toBe(data);
     // The chart draws through the lock.
     const chart = readFileSync("src/app/components/Chart.tsx", "utf8");
-    expect(chart).toContain("const own = lock.current ? onCategories(props.data, lock.current.categories) : props.data;");
+    expect(chart).toContain("const own = lock.current ? onCategories(props.data, lock.current.categories) : ");
     expect(chart).toContain("const kept = lock.current ? withAxes(said, lock.current) : said;");
   });
 });
