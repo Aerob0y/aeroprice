@@ -6,14 +6,13 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Table } from "../../../contracts/table.js";
 import { HOME_GRID, type HomeArea } from "../../home.js";
-import { homeCharts, itemTab, NEXT_HOME_ARROWS, NEXT_HOME_BANDS, NEXT_HOME_BOXES, NEXT_HOME_GRAPH, PLACES, type HomeChartId, type HomeCharts, type NextHomeBox, type NextSeries } from "../../next.js";
+import { homeCharts, homeChartTab, NEXT_HOME_ARROWS, NEXT_HOME_BANDS, NEXT_HOME_BOXES, NEXT_HOME_GRAPH, type HomeChartId, type HomeCharts, type NextHomeBox, type NextSeries } from "../../next.js";
 import { axisDollars, axisMillions, MiniChart, MiniKey, MINI_COLOURS, type KeyItem } from "./MiniChart.js";
 import "../home.css";
 import { COMPARED, SHOWN } from "./Shell.js";
 
 const NAMES: Readonly<Record<HomeChartId, string>> = { prices: "Prices", passengers: "Passengers", costs: "Operating costs", assets: "Asset base", capital: "Capital plan", revenue: "Revenue needed" };
 const UNITS: Readonly<Record<HomeChartId, string>> = { prices: "$ per passenger", passengers: "a year", costs: "a year", assets: "at year end", capital: "commissioned a year", revenue: "a year" };
-const tabOf = (id: HomeChartId) => itemTab(PLACES.find((p) => p.id === id)!.items[0]!);
 const at = ({ x, y, w, h }: HomeArea) => ({ "--x": x, "--y": y, "--w": w, "--h": h }) as CSSProperties;
 const money = (v: number) => `$${v >= 100 ? Math.round(v).toLocaleString("en-NZ") : +v.toFixed(1)}m`;
 
@@ -49,10 +48,10 @@ export function HomeKey(props: { id: HomeChartId; charts: HomeCharts; pick: { ve
 }
 
 /** The chart of one part of the model: the shown scenario solid, the compared one dashed. */
-export function HomeGraph(props: { id: HomeChartId; charts: HomeCharts; version: string; w: number; h: number }) {
+export function HomeGraph(props: { id: HomeChartId; charts: HomeCharts; version: string; w: number; h: number; beside?: { up: number; down: number } | undefined }) {
   const { id, charts: c, w, h } = props;
   const pair = (list: readonly NextSeries[]) => list.map((s) => (s.name === props.version ? { ...s, color: SHOWN } : { ...s, color: COMPARED, dash: true }));
-  const size = { w, h, axis: true, years: c.years, periods: c.periods, left: 46, right: 10, fmt: wordsOf(id), tick: id === "prices" ? axisDollars : id === "passengers" ? people : axisMillions, label: `${NAMES[id]}, ${UNITS[id]}` };
+  const size = { w, h, axis: true, beside: props.beside, years: c.years, periods: c.periods, left: 46, right: 10, fmt: wordsOf(id), tick: id === "prices" ? axisDollars : id === "passengers" ? people : axisMillions, label: `${NAMES[id]}, ${UNITS[id]}` };
   if (id === "revenue") return <MiniChart {...size} bars={c.revenue.map((s, i) => ({ ...s, color: MINI_COLOURS[i]! }))} />;
   if (id === "capital") return <MiniChart {...size} bars={c.capital.filter((s) => s.name === props.version).map((s) => ({ ...s, color: SHOWN }))} lines={c.capital.filter((s) => s.name !== props.version).map((s) => ({ ...s, color: COMPARED, dash: true }))} />;
   if (id === "prices") return (
@@ -88,7 +87,7 @@ export function NextHome(props: { name: string; results: Readonly<Record<string,
         <section className="next-graph" style={at(NEXT_HOME_GRAPH)} aria-label="Graph" onMouseEnter={stay} onMouseLeave={leave}>
           {!c ? <p className="hint">No scenario has prices yet.</p> : <>
             <div className="next-graph-tabs" role="group" aria-label="Graph shown">{(Object.keys(NAMES) as HomeChartId[]).map((k) => <button key={k} aria-pressed={k === id} className={k === id ? "on" : undefined} onClick={() => show(k)}>{NAMES[k]}</button>)}</div>
-            <button className="next-graph-open" onClick={() => props.go(tabOf(id))}>
+            <button className="next-graph-open" onClick={() => props.go(homeChartTab(id))}>
               <span className="next-graph-name"><b>{NAMES[id]}</b> <span>{UNITS[id]}</span></span>
               <Fit draw={(w, h) => <HomeGraph id={id} charts={c} version={pick.version} w={w} h={h} />} />
               <HomeKey id={id} charts={c} pick={pick} />

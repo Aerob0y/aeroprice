@@ -33,6 +33,27 @@ export const MIN_CAP = 320;
 /** On a phone (GRA-PHONE) a chart along years is this tall (px); row-sized charts are capped at it. */
 export const PHONE_HEIGHT = 340;
 
+/**
+ * What a phone's screen holds besides the new look's two chart cards (px): the bars on top, the foot bar and the gaps
+ * (UI-NEXT-019). next.css has the same number.
+ */
+export const PHONE_AROUND_PAIR = 172;
+/** A card on a phone is never lower than this, nor its chart than the second, however short the screen. */
+export const MIN_PAIR_CARD = 230;
+export const MIN_PAIR_CHART = 150;
+
+/** The height of each of two cards that share a phone's screen (UI-NEXT-019). */
+export const phoneCardHeight = (windowHeight: number): number => Math.max(MIN_PAIR_CARD, Math.floor((windowHeight - PHONE_AROUND_PAIR) / 2));
+
+/**
+ * The height of the chart in such a card, whose buttons and margins take `others` px of it. A card that also holds a
+ * long table cannot fit whatever its chart does, so the chart keeps the height it has over a row of buttons alone.
+ */
+export function phonePairHeight(windowHeight: number, others: number): number {
+  const card = phoneCardHeight(windowHeight), left = card - Math.round(others);
+  return left >= MIN_PAIR_CHART ? left : Math.max(MIN_PAIR_CHART, card - 56);
+}
+
 export interface ChartSize {
   width: number;
   height: number;

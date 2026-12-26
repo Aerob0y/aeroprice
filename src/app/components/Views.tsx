@@ -3,6 +3,7 @@
  * controls, drawn as story steps (`../story.ts`). One version bar applies to every view. Each view keeps Export CSV and
  * Show numbers, so its sums can be checked.
  */
+import { CardControls, ShowAsContext } from "./next/pair.js";
 import { inThousands, isPassengers, tableUnitWords } from "../../graphing/chartTable.js";
 import { About } from "./About.js";
 import type { ModelState } from "../../contracts/state.js";
@@ -18,7 +19,7 @@ import { withComparedLine } from "../../graphing/mixed.js";
 import { washupPaymentData, washupPeriodData, washupPriceData, washupYearData } from "../../graphing/washupViews.js";
 import type * as echarts from "echarts";
 import DecimalBase from "decimal.js";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ChartData, ChartSpec } from "../../contracts/chart.js";
 import type { Table } from "../../contracts/table.js";
 import { aggregate, drillState, naturalSort, toCsv } from "../../graphing/aggregate.js";
@@ -190,18 +191,22 @@ export function ViewCard(props: {
 }) {
   const [numbers, setNumbers] = useState(false);
   const { data } = props;
+  // The new look's Chart and Table buttons over the first chart show the numbers in its place (UI-NEXT-021).
+  const as = useContext(ShowAsContext), offer = as?.offer, has = !!data;
+  useEffect(() => { if (!offer || !has) return; offer(true); return () => offer(false); }, [offer, has]);
   return (
     <section className="panel view">
-      {props.controls && <div className="controls">{props.controls}</div>}
+      {props.controls && <CardControls>{props.controls}</CardControls>}
       {props.error && <div className="issue error">{props.error}</div>}
       {!data && !props.error && <p className="hint">No results for this view yet.</p>}
-      {data && (
+      {data && as?.table && <Numbers data={data} />}
+      {data && !as?.table && (
         <Chart data={data} type={props.type} title={props.title} unit={props.unit} decorate={props.decorate} fold={props.fold ?? true} onPick={props.onPick} rows={props.rows} />
       )}
       {data && props.extra}
       {props.note && (data ? <About><Glossed text={props.note} /></About> : <p className="hint"><Glossed text={props.note} /></p>)}
       {data && (
-        <div className="actions">
+        <div className="actions view-actions">
           <button onClick={() => download(`${props.title}.csv`, toCsv(data, props.x ?? "FY"))}>Export CSV</button>
           <button onClick={() => setNumbers(!numbers)}>{numbers ? "Hide numbers" : "Show numbers"}</button>
         </div>
@@ -408,7 +413,7 @@ function CategoryPrices({ results, pick, options, onOptions }: { results: Result
   const money = (v: string | null) => (v === null ? "–" : `$${Number(v).toFixed(2)}`);
   return (
     <section className="panel view">
-      <div className="controls">{controls}</div>
+      <CardControls>{controls}</CardControls>
       {shape === "one" ? <PricesNow results={results} pick={pick} /> : shape === "stack" ? (
         <>
           <ViewCard title={`Price per passenger by category, ${pick.version}, ${stackYear}`} data={stackData} type="stacked" unit="$ per passenger" decorate={stackLabels} {...(stackData ? {} : { note: "The chosen version has no passenger charges that year." })} />

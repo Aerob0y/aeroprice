@@ -5,6 +5,7 @@
  * the legend below the plot so it never overlaps the data.
  */
 import { withDrawnSeries } from "../../graphing/mixed.js";
+import { PAIR, PairContext, pairTitle, rowsOf, sharedStep, usePairNeeds, wordsWidth, yearStep, type PairShared } from "./next/pair.js";
 import * as echarts from "echarts";
 import { useEffect, useRef, useState, useContext } from "react";
 import type { ChartData } from "../../contracts/chart.js";
@@ -23,7 +24,7 @@ import { copyImage } from "./TableCopy.js";
 import { categoryHeader, chartExcelFileName, chartSheet, chartWorkbookPlan, writeChartWorkbook } from "../../graphing/chartExcel.js";
 import { toCsv } from "../../graphing/aggregate.js";
 import { shortYears, shortYearsIn } from "../../graphing/years.js";
-import { chartSize } from "../../graphing/chartSize.js";
+import { chartSize, phonePairHeight } from "../../graphing/chartSize.js";
 
 /** The toolbar's download arrow (a custom ECharts toolbox icon). */
 const DOWNLOAD_ICON = "path://M12 3v12M6 10l6 6 6-6M4 20h16";
@@ -425,14 +426,95 @@ export function evenPlot<T>(option: T): T {
 
 /**
  * A chart's subtitle without what the page says around it (UI-NEXT-016): no scenario names, no "by Market", no list of a
- * bridge's steps. Units, years, filters and what a mark means stay.
+ * bridge's steps, no dashed line the key names. Units, years, filters and what a mark means stay.
  */
 export function plainSubtitle<T>(option: T, scenarios?: ReadonlySet<string>): T {
   const o = option as { title?: { subtext?: string } };
   if (!o.title?.subtext) return option;
   const known = (p: string) => !!scenarios?.size && (scenarios.has(p) || p.split(", ").every((n) => scenarios.has(n)));
-  return { ...option, title: { ...o.title, subtext: o.title.subtext.split(" · ").filter((p) => !known(p) && !/^(by [^:]+|in this order: .*)$/.test(p)).join(" · ") } };
+  return { ...option, title: { ...o.title, subtext: o.title.subtext.split(" · ").filter((p) => !known(p) && !/^dashed: baseline/.test(p) && !(p.startsWith("dashed: ") && known(p.slice(8))) && !/^(by [^:]+|in this order: .*)$/.test(p)).join(" · ") } };
 }
+
+/** Words without the marks that would start a style in ECharts' rich text. */
+const plainText = (t: string) => t.replace(/[{}|]/g, " ");
+
+/**
+ * A phone chart that shares the screen with another (UI-NEXT-019): the unit beside the title where both fit on one
+ * line, and no spare room over the plot or its key.
+ */
+export function lowOption<T>(option: T, width: number): T {
+  const o = option as { title?: { text?: string; subtext?: string; textStyle?: object }; grid?: object; legend?: { show?: boolean; data?: unknown[]; textStyle?: object; formatter?: (n: string) => string }; series?: { name?: string }[] };
+  const text = o.title?.text ?? "", unit = o.title?.subtext ?? "";
+  const one = !unit || text.length * 7.3 + unit.length * 6.5 + 16 <= width;
+  const title = o.title && one && unit
+    ? { ...o.title, top: 0, subtext: "", text: `{name|${plainText(text)}}  {unit|${plainText(unit)}}`, textStyle: { ...(o.title.textStyle ?? {}), rich: { name: { fontFamily: FONTS.title, fontSize: 15, fontWeight: 600, color: INK.offBlack }, unit: { fontFamily: FONTS.body, fontSize: 12, fontWeight: 400, color: INK.muted } } } }
+    : o.title && { ...o.title, top: 0, itemGap: 3 };
+  const legend = o.legend;
+  const shown = legend && legend.show !== false;
+  const names = shown ? (legend.data ?? (o.series ?? []).map((s) => s.name ?? "")).map((d) => { const n = typeof d === "string" ? d : (d as { name?: string }).name ?? ""; return legend.formatter ? legend.formatter(n) : n; }) : [];
+  const rows = lowRows(names, width);
+  return {
+    ...option,
+    ...(title ? { title } : {}),
+    ...(shown ? { legend: { ...legend, type: "plain", itemWidth: 10, itemHeight: 10, itemGap: 8, padding: 0, textStyle: { ...(legend.textStyle ?? {}), fontSize: 12, lineHeight: 12 } } } : {}),
+    grid: { ...(o.grid ?? {}), top: one ? 46 : 64, bottom: rows * LOW_ROW + 2 },
+  } as T;
+}
+/** The height of a row of the key under such a chart (px). */
+const LOW_ROW = 20;
+
+/** How many rows its key takes, from the words' drawn widths: a guess leaves an empty row that the plot needs. */
+const lowRows = (names: readonly string[], width: number): number => rowsOf(names.map((n) => 10 + 5 + wordsWidth(n, 12)), width - 4, 8);
+
+/** The names in an option's key, as they are written there. */
+function keyNames(option: unknown): string[] {
+  const { legend, series } = option as { legend?: { show?: boolean; data?: unknown[]; formatter?: unknown }; series?: { name?: string }[] };
+  if (!legend || legend.show === false) return [];
+  const raw = (legend.data ?? (series ?? []).map((s) => s.name)).map((d) => (typeof d === "string" ? d : String((d as { name?: string } | undefined)?.name ?? "")));
+  return typeof legend.formatter === "function" ? raw.map((n) => String((legend.formatter as (x: string) => string)(n))) : raw;
+}
+
+type YearAxis = { data?: unknown[]; axisLabel?: object };
+
+/**
+ * A chart beside another (UI-NEXT-021): the title on one line where a smaller size allows it, stopping short of the
+ * buttons, the subtitle under it across the chart, and the plot and key where the two share them.
+ */
+export function pairOption<T>(option: T, width: number, height: number, shared: PairShared): { option: T; top: number; key: number } {
+  const o = option as { grid?: object; title?: { text?: string; subtext?: string; textStyle?: object; subtextStyle?: object }; toolbox?: { show?: boolean; feature?: object }; legend?: { show?: boolean } };
+  const buttons = o.toolbox && o.toolbox.show !== false ? Object.keys(o.toolbox.feature ?? {}).length : 0;
+  const room = Math.max(80, width - buttons * 26 - 8);
+  const head = pairTitle(o.title?.text ?? "", o.title?.subtext ?? "", room, width);
+  const names = keyNames(option);
+  const own = names.length ? rowsOf(names.map((n) => 12 + 5 + wordsWidth(n, 12)), width - 4, 10) * PAIR.row : 0;
+  const top = Math.max(head.top, shared.top), key = Math.max(own, shared.key);
+  const plot = evenPlot({ ...option, grid: { ...(o.grid ?? {}), top, bottom: key } }) as T & { grid: { containLabel?: boolean }; xAxis?: YearAxis | YearAxis[] };
+  const byYear = plot.grid.containLabel === false;
+  const everyFew = (x: YearAxis): YearAxis => ({ ...x, axisLabel: { ...(x.axisLabel ?? {}), interval: yearStep(x.data?.length ?? 1, width - PLOT.left - PLOT.right) - 1 } });
+  return {
+    top: head.top,
+    key: own,
+    option: {
+      ...plot,
+      ...(o.title ? { title: { ...o.title, top: 0, padding: 0, itemGap: PAIR.gap, textStyle: { ...(o.title.textStyle ?? {}), fontSize: head.size, lineHeight: PAIR.title, width: room, overflow: "break" }, subtextStyle: { ...(o.title.subtextStyle ?? {}), fontSize: 12, lineHeight: PAIR.sub, width: width - 4, overflow: "break" } } } : {}),
+      // The buttons on the title's line, clear of the subtitle.
+      ...(o.toolbox ? { toolbox: { ...o.toolbox, top: -8 } } : {}),
+      ...(names.length ? { legend: { ...o.legend, type: "plain", top: height - key, bottom: "auto", padding: 0, itemGap: 10 } } : {}),
+      ...(byYear ? { xAxis: Array.isArray(plot.xAxis) ? plot.xAxis.map(everyFew) : plot.xAxis && everyFew(plot.xAxis) } : {}),
+    },
+  };
+}
+
+/** The ends of the value axis as drawn; null where there is not one from zero. */
+function drawnLines(c: echarts.ECharts, option: unknown): { low: number; high: number } | null {
+  if (Array.isArray((option as { yAxis?: unknown }).yAxis) || (option as { yAxis?: { type?: string } }).yAxis?.type !== "value") return null;
+  const scale = (c as unknown as { getModel: () => { getComponent: (t: string, i: number) => { axis?: { scale?: { getExtent: () => [number, number] } } } | undefined } }).getModel().getComponent("yAxis", 0)?.axis?.scale;
+  const [low, high] = scale?.getExtent() ?? [1, 0];
+  return low <= 0 && high >= 0 && high > low ? { low, high } : null;
+}
+
+/** An option fitted to the width it is drawn at: its title and key given their lines, and its plot lined up. */
+const fitWidth = <T,>(option: T, width: number, low: boolean): T => evenPlot(low ? lowOption(option, width) : fitTitle(fitLegend(option, width), width));
 
 /**
  * A chart in the style of Home's graph (UI-NEXT-012): a larger title, plain lines without a ring on every year, and no
@@ -497,6 +579,10 @@ export function Chart(props: {
   const shown = useRef<ChartData | null>(null);
   // The option last drawn, before its legend was fitted to the width.
   const drawn = useRef<unknown>(null);
+  // How the option is fitted to a width: by itself, as one of two on a phone (UI-NEXT-019), or beside another (UI-NEXT-021).
+  const fit = useRef<(option: unknown, width: number) => unknown>((o) => o);
+  const pair = useContext(PairContext), say = usePairNeeds();
+  const beside = useRef(false);
   const drawnTop = useRef<number | undefined>(undefined);
   const drawnBottom = useRef<number | undefined>(undefined);
   pick.current = props.onPick;
@@ -511,23 +597,30 @@ export function Chart(props: {
   const { style, sourceNote, share, names = FULL_NAMES, scenarios } = useContext(ChartExportContext);
   // The chart's size (GRA-SIZE-001 to 004): its height follows the width it has by the screen ratio, capped by the
   // window's height, and it is narrowed (centred) rather than drawn wider than the widest ratio.
-  const [space, setSpace] = useState({ width: 0, window: typeof window === "undefined" ? 900 : window.innerHeight });
+  const [space, setSpace] = useState<{ width: number; window: number; pair: number | null }>({ width: 0, window: typeof window === "undefined" ? 900 : window.innerHeight, pair: null });
   useEffect(() => {
     const f = frame.current;
     if (!f) return;
     const measure = () => setSpace((s) => {
       const width = Math.round(f.clientWidth), win = window.innerHeight;
-      return s.width === width && s.window === win ? s : { width, window: win };
+      // One of the new look's two cards: on a phone both fit the screen, whatever else this one holds (UI-NEXT-019). The
+      // page's own height stays put while a phone's address bar slides away, so the charts do not jump on a scroll.
+      const card = f.closest<HTMLElement>(".next-pair > .next-card");
+      const pair = card && card.querySelectorAll(".chart-frame").length === 1 ? phonePairHeight(document.documentElement.clientHeight, card.offsetHeight - f.offsetHeight) : null;
+      return s.width === width && s.window === win && s.pair === pair ? s : { width, window: win, pair };
     });
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(f);
+    const card = f.closest(".next-pair > .next-card");
+    if (card) ro.observe(card);
     window.addEventListener("resize", measure);
     return () => { ro.disconnect(); window.removeEventListener("resize", measure); };
   }, []);
   const fits = chartSize(space.width, space.window, { screen: style.screen, rows: props.rows, phone, share });
   // In the new look a chart by several others keeps room for its words, so its plot is not squashed (UI-NEXT-009).
-  const size = periods && !phone && props.rows === undefined ? { ...fits, height: Math.max(fits.height, 330) } : fits;
+  const paired = phone && props.rows === undefined ? space.pair : null;
+  const size = paired !== null ? { ...fits, height: paired } : periods && !phone && props.rows === undefined ? { ...fits, height: Math.max(fits.height, 330) } : fits;
   const ownSource = useRef<ChartImageSource | null>(null);
   const source = props.imageSource ?? ownSource;
   const [download, setDownload] = useState(false);
@@ -583,10 +676,10 @@ export function Chart(props: {
     // A new width can need more or fewer legend rows (GRA-LEGEND-001).
     const resize = new ResizeObserver(() => {
       if (drawn.current && el.current) {
-        const fitted = evenPlot(fitTitle(fitLegend(drawn.current, el.current.clientWidth), el.current.clientWidth)) as { grid?: { top?: number; bottom?: number }; title?: unknown };
+        const fitted = fit.current(drawn.current, el.current.clientWidth) as { grid?: { top?: number; bottom?: number }; title?: unknown; legend?: unknown; xAxis?: unknown };
         // Only the plot's margins and the title's width change, merged in, so a zoom is kept.
         if (fitted.grid?.bottom !== drawnBottom.current || fitted.grid?.top !== drawnTop.current) { drawnBottom.current = fitted.grid?.bottom; drawnTop.current = fitted.grid?.top; c.setOption({ grid: fitted.grid ?? {} } as echarts.EChartsOption); }
-        if (fitted.title) c.setOption({ title: fitted.title } as echarts.EChartsOption);
+        if (fitted.title) c.setOption({ title: fitted.title, ...(beside.current ? { legend: fitted.legend, xAxis: fitted.xAxis } : {}) } as echarts.EChartsOption);
       }
       c.resize();
     });
@@ -601,7 +694,9 @@ export function Chart(props: {
     const c = chart.current;
     if (!c) return;
     // Locked axes keep the categories they had (GRA-LOCK-001): values on others are left out, missing ones blank.
-    const own = lock.current ? onCategories(props.data, lock.current.categories) : props.data;
+    const byYear = props.data.categories.length > 0 && props.data.categories.every((x) => /^FY\d{4}$/.test(x));
+    const years = pair && props.rows === undefined && byYear ? pair.shared.years : null;
+    const own = lock.current ? onCategories(props.data, lock.current.categories) : years ? onCategories(props.data, years) : props.data;
     const folded = props.fold === false ? own : foldOther(own);
     const data = largestFirst(phone && props.fold !== false ? phoneFold(folded) : folded, props.type);
     shown.current = data;
@@ -624,8 +719,21 @@ export function Chart(props: {
     const said = periods ? plainSubtitle(option, scenarios) : option;
     const kept = lock.current ? withAxes(said, lock.current) : said;
     const shownOption = phone ? kept : withDownload(withLock(kept, !!lock.current, () => toggleLock.current()), () => openDownload.current(), () => saveExcel.current(), () => saveCsv.current(), () => copyPicture.current());
-    const fitted = evenPlot(fitTitle(fitLegend(shownOption, el.current?.clientWidth ?? 0), el.current?.clientWidth ?? 0));
+    const wide = el.current?.clientWidth ?? 0;
+    const aligned = pair && !phone && pair.side && props.rows === undefined ? pair.shared : null;
+    beside.current = !!aligned;
+    fit.current = (o, w) => (aligned ? pairOption(o, w, size.height, aligned).option : fitWidth(o, w, paired !== null));
+    const fitted = fit.current(shownOption, wide) as typeof shownOption;
     c.setOption(fitted, { notMerge: true });
+    if (pair && props.rows === undefined) {
+      const needs = aligned ? pairOption(shownOption, wide, size.height, aligned) : { top: 0, key: 0 };
+      const y = lock.current ? null : drawnLines(c, fitted);
+      say({ years: byYear ? props.data.categories : null, top: needs.top, key: needs.key, span: y, height: size.height });
+      if (aligned?.lines && y) {
+        const step = sharedStep(y.low, y.high, aligned.lines);
+        c.setOption({ yAxis: { min: 0 - aligned.lines.down * step, max: aligned.lines.up * step, interval: step } });
+      }
+    }
     drawn.current = shownOption;
     drawnTop.current = (fitted as { grid?: { top?: number } }).grid?.top;
     drawnBottom.current = (fitted as { grid?: { bottom?: number } }).grid?.bottom;
@@ -645,7 +753,7 @@ export function Chart(props: {
         return { start, end, from: shortYears(from), to: shortYears(to) };
       },
     };
-  }, [props.data, props.type, props.title, props.unit, (props.context ?? []).join("\u0000"), props.fold, props.decorate, phone, style, names, scenarios, locked, periods, props.decorate ? size.height : 0]);
+  }, [props.data, props.type, props.title, props.unit, (props.context ?? []).join("\u0000"), props.fold, props.decorate, phone, style, names, scenarios, locked, periods, paired, pair, props.rows, props.decorate || pair ? size.height : 0]);
 
   return (
     <>
@@ -751,7 +859,7 @@ export function withLock<T>(option: T, locked: boolean, onClick: () => void): T 
 }
 
 /** Whether the screen is phone-sized (narrower than PHONE_WIDTH), following rotation and resizing. */
-function usePhone(): boolean {
+export function usePhone(): boolean {
   const query = `(max-width: ${PHONE_WIDTH - 1}px)`;
   const [phone, setPhone] = useState(() => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(query).matches);
   useEffect(() => {

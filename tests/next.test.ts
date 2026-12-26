@@ -8,8 +8,10 @@ import { Engine } from "../src/engine/engine.js";
 import { runMix } from "../src/engine/mix.js";
 import { mixState } from "../src/calc/versions.js";
 import type { RunMix } from "../src/contracts/run.js";
-import { LookButton, PagesBar, placeName, PlacesNav, ScenarioSwitch } from "../src/app/components/next/Shell.js";
+import { LookButton, PagesBar, PlacesNav, ScenarioSwitch, TableButton } from "../src/app/components/next/Shell.js";
 import { HomeGraph, HomeKey, NextHome } from "../src/app/components/next/NextHome.js";
+import { pairTitle, sharedLines, sharedNeeds, sharedStep } from "../src/app/components/next/pair.js";
+import { pageCharts, partCharts, partMains } from "../src/app/chartPage.js";
 import { MiniChart } from "../src/app/components/next/MiniChart.js";
 import { HOME_BOXES, HOME_GRID, homeTab } from "../src/app/home.js";
 import { byYear, effectMix, GEAR_PAGES, hasOwnTilt, homeCharts, itemTab, LOOK_KEY, onYears, NEXT_HOME_BANDS, NEXT_HOME_BOXES, NEXT_HOME_GRAPH, placeOf, PLACES, priceEffect, readLook, tabForLook, tiltMixes, washupEffect, writeLook } from "../src/app/next.js";
@@ -17,7 +19,7 @@ import { pricingsOf } from "../src/app/pricings.js";
 import { bundledAppState } from "../src/app/southlake.js";
 import { SCREENS, storyTab } from "../src/app/story.js";
 import { toModelState } from "../src/state/app.js";
-import { chartOption, evenLeft, evenPlot, homeStyle, plainSubtitle } from "../src/app/components/Chart.js";
+import { chartOption, evenLeft, evenPlot, homeStyle, lowOption, pairOption, plainSubtitle } from "../src/app/components/Chart.js";
 import { PeriodsPick } from "../src/app/components/ChartOptions.js";
 import { PeriodsContext } from "../src/app/periodShade.js";
 import { VersionsPage } from "../src/app/components/Pricings.js";
@@ -25,7 +27,7 @@ import { PricesNow, PriceTable } from "../src/app/components/next/PriceGraph.js"
 import { shortNames } from "../src/app/shortNames.js";
 import { categoryFirstYears, periodFirstYears } from "../src/graphing/categoryPrices.js";
 import { BAND_SERIES, withDefaultBands, type PeriodShading } from "../src/graphing/periodBands.js";
-import { chartSize } from "../src/graphing/chartSize.js";
+import { chartSize, MIN_PAIR_CARD, MIN_PAIR_CHART, PHONE_AROUND_PAIR, phoneCardHeight, phonePairHeight } from "../src/graphing/chartSize.js";
 import { renderPage, southlakeResults } from "./pages.js";
 
 const app = toModelState(bundledAppState("ridgeway"));
@@ -55,15 +57,18 @@ describe("the new look", () => {
     expect(renderToStaticMarkup(createElement(LookButton, { look: "current", set: () => {} }))).toContain("New look");
   });
 
-  it("reaches every page of the current look from nine places and the settings menu (covers UI-NEXT-002)", () => {
-    expect(PLACES.map((p) => p.name)).toEqual(["Home", "Passengers", "Costs", "Assets", "Capital plan", "Revenue", "Prices", "Compare", "Pack"]);
+  it("reaches every page of the current look from seven places and the settings menu (covers UI-NEXT-002)", () => {
+    expect(PLACES.map((p) => p.name)).toEqual(["Home", "Traffic", "Costs", "Assets", "Results", "Compare", "Pack"]);
+    const firstTwo = (id: string) => PLACES.find((p) => p.id === id)!.items.slice(0, 2).map(itemTab);
+    expect(firstTwo("assets")).toEqual([storyTab("capex", 1), storyTab("projects", 1)]);
+    expect(firstTwo("results")).toEqual([storyTab("revenue", 1), storyTab("prices", 1)]);
     const reached = new Set([...PLACES.flatMap((p) => p.items), ...GEAR_PAGES].map((i) => (i.kind === "topic" ? `topic:${i.id}` : i.page)));
     for (const s of SCREENS) for (const i of s.items) if (i.kind !== "downloads") expect(reached).toContain(i.kind === "topic" ? `topic:${i.id}` : i.page);
     for (const p of PLACES) for (const i of p.items) expect(placeOf(itemTab(i))).toEqual({ place: p, item: i });
     expect(placeOf("ds:opex_forecast")?.place.id).toBe("costs");
     expect(placeOf("settings")).toBeNull();
     const nav = renderToStaticMarkup(createElement(PlacesNav, { tab: storyTab("wacc", 1), open: () => {} }));
-    expect(nav).toMatch(/aria-current="page"[^>]*>Revenue</);
+    expect(nav).toMatch(/aria-current="page"[^>]*>Results</);
     expect(nav).not.toContain("aria-haspopup");
     expect(nav).not.toMatch(/›|&gt;/);
     // The scenario shown and the one compared with are two chips in their own colours, and one icon on a narrow screen.
@@ -91,6 +96,9 @@ describe("the new look", () => {
     let run = 0;
     for (const b of NEXT_HOME_BOXES) { run = b.kind === "pill" ? run + 1 : 0; expect(run, b.id).toBeLessThanOrEqual(3); }
     expect(phone).toContain("grid-row: span 3");
+    // Each main box's own small ones come right after it.
+    const at = NEXT_HOME_BOXES.findIndex((b) => b.id === "passengers");
+    expect(NEXT_HOME_BOXES.slice(at + 1, at + 3).map((b) => b.label)).toEqual(["Movements", "Pricing units"]);
   });
 
   it("keeps the current Home's boxes with one graph beside them, prices at first (covers UI-NEXT-003)", () => {
@@ -104,10 +112,10 @@ describe("the new look", () => {
     expect(c.comparedPrices.map((s) => s.name)).toEqual(c.prices.map((s) => s.name));
     const html = renderToStaticMarkup(createElement(NextHome, { name: "Ridgeway", results, pick, go: () => {}, shown: (t: string) => t !== "airports" }));
     // Every box of the current Home, with the same name, icon and page.
-    for (const b of HOME_BOXES) expect(NEXT_HOME_BOXES).toContainEqual(expect.objectContaining({ id: b.id, label: b.label, icon: b.icon, tab: b.id === "pricings" ? "periods" : homeTab(b.opens) }));
+    for (const b of HOME_BOXES) expect(NEXT_HOME_BOXES).toContainEqual(expect.objectContaining({ id: b.id, label: b.id === "passengers" ? "Traffic" : b.label, icon: b.icon, tab: b.id === "pricings" ? "periods" : homeTab(b.opens) }));
     // Six big boxes, two rows of three, lead into prices; Pricing options holds its choices as pills.
     const rows = NEXT_HOME_BOXES.filter((b) => b.kind === "card" && b.band !== "compare").sort((l, r) => l.y - r.y || l.x - r.x);
-    expect(rows.map((b) => b.label)).toEqual(["Existing assets", "Operating costs", "Passengers", "Capital plan", "Asset base", "Pricing options"]);
+    expect(rows.map((b) => b.label)).toEqual(["Existing assets", "Operating costs", "Traffic", "Capital plan", "Asset base", "Pricing options"]);
     expect(new Set(rows.map((b) => b.y)).size).toBe(2);
     expect(NEXT_HOME_BOXES.filter((b) => b.kind === "pill" && b.x === rows[5]!.x && b.y > rows[5]!.y).sort((l, r) => l.y - r.y).map((b) => b.label)).toEqual(["Pricing periods", "Tilt and wash-ups", "Return allowed"]);
     for (const b of NEXT_HOME_BOXES) {
@@ -142,7 +150,10 @@ describe("the new look", () => {
     for (const word of ["All charts", ">Dashed line<", ">Side by side<", ">Difference<", ">Every scenario<"]) expect(html).toContain(word);
     // The buttons over the chart are icons, side by side, that say their name on hover and to a screen reader.
     for (const name of ["Change this chart", "Add to pack"]) expect(html).toMatch(new RegExp(`<button class="next-icon" title="${name}" aria-label="${name}"[^>]*><svg`));
-    for (const name of ["Chart", "Table"]) expect(html).toMatch(new RegExp(`<button class="next-icon( on)?" title="${name}" aria-label="${name}"[^>]*><svg`));
+    // One button flicks between the chart and its table, showing what a press gives.
+    expect(html).toMatch(/<button class="next-icon" title="Show the table" aria-label="Show the table"><svg/);
+    expect(html).not.toContain("Show the chart");
+    expect(renderToStaticMarkup(createElement(TableButton, { table: true, flick: () => {} }))).toContain('title="Show the chart"');
     expect(html).toMatch(/<label class="next-icon next-compare( on)?" title="Compare"><svg.*?<\/svg><select aria-label="Compare">/);
     expect(html).not.toMatch(/>(Chart|Table|Compare|Change|Add to pack)</);
     expect(html).not.toContain("Edit data");
@@ -163,14 +174,14 @@ describe("the new look", () => {
     const beside = (html: string) => html.slice(html.indexOf('aria-label="Second chart"'));
     const price = beside(page("traffic", "price"));
     expect(price).toContain('aria-label="Prices, $ per passenger"');
-    expect(price).toMatch(/aria-pressed="true">Prices<.*>Effect on the price<.*>Another chart</);
+    expect(price).toMatch(/aria-pressed="true">Prices<.*>Effect on the price<.*>Another chart </);
     expect(beside(page("traffic", "effect"))).toContain("the effect");
     expect(beside(page("traffic", "effect", false))).toContain(">Change in the price<");
-    expect(beside(page("traffic", "other"))).toMatch(/<option value="revenue" selected="">/);
+    expect(beside(page("traffic", "other"))).toMatch(/<option value="revenue\|view:requiredRevenue" selected="">/);
     // Prices is the price already: what it is made from stands beside it.
     const own = beside(page("prices", "price", false));
-    expect(own).toMatch(/aria-pressed="true">Another chart</);
-    expect(own).toMatch(/<option value="revenue" selected="">/);
+    expect(own).toMatch(/<label class="next-other on"[^>]*>Another chart </);
+    expect(own).toMatch(/<option value="revenue\|view:requiredRevenue" selected="">/);
     expect(renderPage("traffic", 1, south)).not.toContain("Second chart");
     // The prices on the years of the chart beside them, and both plots with the same margins.
     const c = homeCharts(results, pick)!;
@@ -187,39 +198,107 @@ describe("the new look", () => {
     expect(css).toMatch(/@media \(max-width: 899px\) \{[^@]*\.next-pair \{ grid-template-columns: minmax\(0, 1fr\); \}/);
   });
 
-  it("puts the place's name on the top bar and its pages and charts in bars under the menu (covers UI-NEXT-017)", () => {
-    expect(placeName(storyTab("opex", 1))).toBe("Costs");
-    expect(placeName("home")).toBeNull();
-    expect(placeName("settings")).toBeNull();
+  it("names an open page once, its pages and charts in one row under the menu (covers UI-NEXT-017)", () => {
     const pages = renderToStaticMarkup(createElement(PagesBar, { tab: storyTab("opex", 1), open: () => {} }));
     expect(pages).toMatch(/^<nav class="next-row next-pages" aria-label="Costs pages">/);
     expect(pages).toMatch(/class="tab active" aria-current="page">Operating costs</);
     expect(pages).not.toContain("<h1");
-    // A place of one page has no bar of pages.
-    expect(renderToStaticMarkup(createElement(PagesBar, { tab: storyTab("traffic", 1), open: () => {} }))).toBe("");
-    // Menu, pages, charts, then scenarios.
+    // A place of one page has no list of pages.
+    expect(renderToStaticMarkup(createElement(PagesBar, { tab: "home", open: () => {} }))).toBe("");
+    // Menu, pages, charts, then the page; the scenarios along the foot.
     const app = readFileSync("src/app/App.tsx", "utf8");
-    const at = ["<PlacesNav", "<PagesBar", "ref={setChartsBar}", 'className="next-bar"'].map((x) => app.indexOf(x));
+    const at = ["<PlacesNav", 'className="next-sub"', "<PagesBar", "ref={setChartsBar}", 'className="statusbar"', "<ScenarioSwitch"].map((x) => app.indexOf(x));
     expect(at.every((n) => n > 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     const css = readFileSync("src/app/components/next/next.css", "utf8");
+    expect(css).toMatch(/\.next-sub \{ display: flex; flex-wrap: wrap;/);
     expect(css).toMatch(/\.next-row \{ display: flex; align-items: stretch; overflow-x: auto;/);
-    expect(css).toMatch(/\.next-name \{[^}]*min-width:/);
+    expect(css).toMatch(/\.next-switch-list \{ position: absolute; left: 0; bottom: calc\(100% \+ 8px\)/);
   });
 
-  it("colours the three bars apart, slim and easy to read (covers UI-NEXT-018)", () => {
+  it("marks what is open the same way on every level, easy to read (covers UI-NEXT-018)", () => {
     const css = readFileSync("src/app/components/next/next.css", "utf8");
     const light = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i]!, 0);
     const contrast = (a: string, b: string) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x! + 0.05) / (y! + 0.05); };
-    const navy = /--bar: (#[0-9A-F]{6})/.exec(css)![1]!, pale = /\.next-charts \{ background: (#[0-9A-F]{6})/.exec(css)![1]!, teal = "#0E6B6B";
-    expect(css).toContain(".next-pages { background: var(--accent); }");
-    expect(css).toContain(`.next-pages .tab.active { background: ${pale};`);
+    const found = (r: RegExp) => r.exec(css)![1]!;
+    const navy = found(/--bar: (#[0-9A-F]{6})/), row = found(/\.next-sub \{[^}]*background: (#[0-9A-F]{6})/);
+    const menu = found(/\.next-places \.tab \{ color: (#[0-9A-F]{6})/), charts = found(/\.next-charts \.tab \{[^}]*color: (#[0-9A-F]{6})/), teal = "#0E6B6B";
     expect(readFileSync("src/app/styles.css", "utf8")).toContain(`--accent: ${teal}`);
-    for (const [words, bar] of [["#FFFFFF", navy], ["#FFFFFF", teal], ["#3B3D41", pale], [teal, pale]] as const) expect(contrast(words, bar), `${words} on ${bar}`).toBeGreaterThanOrEqual(4.5);
-    expect(css).toMatch(/\.topbar \.next-places \.tab \{ min-height: 40px; \}/);
-    expect(css).toMatch(/\.next-row \.tab \{ flex: none; min-height: 32px;/);
-    expect(css).toMatch(/\.next-charts \.tab \{ min-height: 30px;/);
+    for (const [words, bar] of [["#FFFFFF", navy], [menu, navy], [teal, row], [charts, row]] as const) expect(contrast(words, bar), `${words} on ${bar}`).toBeGreaterThanOrEqual(4.5);
+    // A line under it on each level, and no block of colour.
+    expect(css).toMatch(/\.next-places \.tab\.active \{[^}]*box-shadow: inset 0 -3px/);
+    expect(css).toMatch(/\.next-row \.tab\.active \{ color: var\(--accent\); box-shadow: inset 0 -2px var\(--accent\); \}/);
+    expect(css).not.toMatch(/\.tab\.active \{[^}]*background: (?!none)/);
+    expect([/\.next-places \.tab \{[^}]*font-size: (\d+)px/, /\.next-pages \.tab \{ font-size: (\d+)px/, /\.next-charts \.tab \{ font-size: (\d+)px/].map((r) => found(r))).toEqual(["15", "14", "13"]);
     expect(css).toContain(".app:not(.presenting) > .topbar:has(.next-places)");
+  });
+
+  it("splits Traffic into passengers, movements and pricing units (covers UI-NEXT-020)", () => {
+    const items = PLACES.find((p) => p.id === "traffic")!.items;
+    expect(items.map((i) => i.name)).toEqual(["Passengers", "Movements", "Pricing units"]);
+    const list = pageCharts("traffic", southlakeResults());
+    const parts = items.map((i) => (i.kind === "topic" ? i.part! : null)!);
+    const lists = parts.map((p) => partCharts(list, p));
+    // Every chart is on one page, and only one.
+    expect(lists.flat().map((c) => c.id).sort()).toEqual(list.map((c) => c.id).sort());
+    lists.forEach((own, i) => {
+      expect(own.length, items[i]!.name).toBeGreaterThan(0);
+      const mains = partMains("traffic", own, parts[i]!, undefined);
+      expect(mains.length).toBeGreaterThan(0);
+      for (const c of mains) expect(own).toContain(c);
+      expect(placeOf(itemTab(items[i]!))?.item).toBe(items[i]);
+    });
+    const page = renderPage("traffic", 4, southlakeResults(), undefined, [], { next: { input: true, second: "price", setSecond: () => {}, effect: () => null, part: parts[1]! } });
+    const bar = page.slice(page.indexOf('aria-label="Charts"'), page.indexOf("All charts"));
+    expect(bar).toContain(">Movements<");
+    expect(bar).not.toContain(">Passengers by");
+  });
+
+  it("lines two charts up from top to bottom (covers UI-NEXT-021)", () => {
+    const left = { years: ["FY2025", "FY2026", "FY2027"], top: 68, key: 44, span: { low: 0, high: 38 }, height: 400 }, right = { years: ["FY2026", "FY2027", "FY2028"], top: 84, key: 22, span: { low: 0, high: 25.2 } };
+    const both = sharedNeeds([left, right]);
+    expect(both).toMatchObject({ years: ["FY2025", "FY2026", "FY2027", "FY2028"], top: 84, key: 44, height: 400 });
+    expect(sharedNeeds([left, right], ["FY2026"]).years).toEqual(["FY2026"]);
+    // The same gridlines on both, zero among them, each on a round step that covers its values.
+    for (const [a, b] of [[left.span, right.span], [{ low: -8, high: 70 }, right.span], [{ low: -5, high: 4 }, { low: -1, high: 9 }]] as const) {
+      const lines = sharedLines([a, b])!;
+      for (const s of [a, b]) {
+        const step = sharedStep(s.low, s.high, lines);
+        expect(step * lines.up).toBeGreaterThanOrEqual(s.high);
+        expect(step * lines.down).toBeGreaterThanOrEqual(-s.low);
+        expect((s.high - s.low) / (step * (lines.up + lines.down))).toBeGreaterThan(0.45);
+      }
+    }
+    // Two charts with different titles and keys draw their plots at the same heights and label the same years.
+    const drawn = (title: string, series: string[]) => pairOption(chartOption({ categories: both.years!, series: series.map((name) => ({ name, values: ["1", "2", "3", "4"] })), seriesColumn: null }, "bar", title, "$m", false), 420, 400, both).option as unknown as { grid: { top: number; bottom: number }; legend: { top: number }; xAxis: { axisLabel: { interval: number } } };
+    const one = drawn("Investment", ["Airfield", "Terminal"]), two = drawn("Required revenue", ["Opex"]);
+    expect(one.grid).toMatchObject({ top: 84, bottom: 44 });
+    expect(two.grid).toMatchObject({ top: 84, bottom: 44 });
+    expect(one.xAxis.axisLabel.interval).toBe(two.xAxis.axisLabel.interval);
+    // A long title is made smaller before it is broken onto a second line.
+    expect(pairTitle("Required revenue by building block", "$m", 290, 420).size).toBeLessThan(20);
+    expect(readFileSync("src/app/components/next/next.css", "utf8")).toMatch(/\.next-look [^{]*\.view-actions[^{]*\{ display: none; \}/);
+  });
+
+  it("fits two whole charts on a phone's screen (covers UI-NEXT-019)", () => {
+    // Two cards and all that is around them are no taller than the screen.
+    for (const screen of [640, 664, 770, 850]) expect(2 * phoneCardHeight(screen) + PHONE_AROUND_PAIR).toBeLessThanOrEqual(screen);
+    expect(phoneCardHeight(400)).toBe(MIN_PAIR_CARD);
+    // The chart takes what its buttons leave, and beside a long table keeps a chart's height.
+    expect(phonePairHeight(770, 54)).toBe(phoneCardHeight(770) - 54);
+    expect(phonePairHeight(770, 5000)).toBeGreaterThanOrEqual(MIN_PAIR_CHART);
+    const css = readFileSync("src/app/components/next/next.css", "utf8");
+    const phone = css.slice(css.lastIndexOf("@media (max-width: 699px)"));
+    expect(phone).toContain(`--card: max(${MIN_PAIR_CARD}px, calc((100svh - ${PHONE_AROUND_PAIR}px) / 2))`);
+    expect(phone).toMatch(/\.topbar \.next-name \{ position: absolute; width: 1px;/);
+    type Low = { title: { text: string; subtext: string }; grid: { top: number; bottom: number } };
+    const low = (names: string[], subtext: string, width = 370) => lowOption({ title: { text: "Investment: Plan A", subtext }, legend: { data: names }, grid: {} }, width) as unknown as Low;
+    const one = low(["Airfield", "Terminal"], "$m, nominal");
+    expect(one.title).toMatchObject({ text: "{name|Investment: Plan A}  {unit|$m, nominal}", subtext: "" });
+    const two = low(["Airfield", "Terminal"], "$m, nominal · FY26 to FY28 · Pool: Airfield");
+    expect(two.title.subtext).toContain("Pool: Airfield");
+    expect(two.grid.top).toBeGreaterThan(one.grid.top);
+    expect(low(["Airfield", "Terminal", "Landside", "Buildings", "Equipment", "Land"], "$m").grid.bottom).toBeGreaterThan(one.grid.bottom);
   });
 
   it("leaves out of a subtitle what the page says already (covers UI-NEXT-016)", () => {

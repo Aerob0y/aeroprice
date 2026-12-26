@@ -31,10 +31,23 @@ export function writeLook(store: KeyValue | undefined, look: Look): void {
 }
 
 export type NextPage = ScreenPage | "home" | "tilt" | "tiltdep" | "audit";
-export type PlaceId = "home" | "passengers" | "costs" | "assets" | "capital" | "revenue" | "prices" | "compare" | "pack";
+export type PlaceId = "home" | "traffic" | "costs" | "assets" | "results" | "compare" | "pack";
 
 /** One page inside a place: a story tab or another page, under the name its button carries. */
-export type PlaceItem = { name: string } & ({ kind: "topic"; id: TopicId } | { kind: "page"; page: NextPage });
+export type PlaceItem = { name: string } & ({ kind: "topic"; id: TopicId; part?: TopicPart } | { kind: "page"; page: NextPage });
+
+/** One of the pages a topic is split into (UI-NEXT-020): the story steps that open it, its charts in the order of its bar. */
+export interface TopicPart {
+  steps: readonly number[];
+  holds: (fact: string | null) => boolean;
+}
+const isPassengers = (f: string | null) => !f || /passenger|\bpax\b/i.test(f), isMovements = (f: string | null) => !!f && /movement/i.test(f);
+/** Traffic's pages: who flies, how many aircraft, and the units the charges are set on (their volumes, and what is weighed). */
+const TRAFFIC: Readonly<Record<"passengers" | "movements" | "units", TopicPart>> = {
+  passengers: { steps: [1, 2], holds: isPassengers },
+  movements: { steps: [4, 5], holds: isMovements },
+  units: { steps: [6], holds: (f) => !isPassengers(f) && !isMovements(f) },
+};
 
 export interface Place {
   id: PlaceId;
@@ -45,18 +58,16 @@ export interface Place {
   dataset?: "traffic" | "opex" | "capex";
 }
 
-const t = (id: TopicId, name: string): PlaceItem => ({ kind: "topic", id, name });
+const t = (id: TopicId, name: string, part?: TopicPart): PlaceItem => ({ kind: "topic", id, name, ...(part ? { part } : {}) });
 const p = (page: NextPage, name: string): PlaceItem => ({ kind: "page", page, name });
 
 /** The top bar (UI-NEXT-002): the model in the order the money flows, then comparing and the pack. */
 export const PLACES: readonly Place[] = [
   { id: "home", name: "Home", items: [p("home", "Home")] },
-  { id: "passengers", name: "Passengers", dataset: "traffic", items: [t("traffic", "Passengers")] },
+  { id: "traffic", name: "Traffic", dataset: "traffic", items: [t("traffic", "Passengers", TRAFFIC.passengers), t("traffic", "Movements", TRAFFIC.movements), t("traffic", "Pricing units", TRAFFIC.units)] },
   { id: "costs", name: "Costs", dataset: "opex", items: [t("opex", "Operating costs"), t("allocation", "Airline share"), t("escalators", "Escalators")] },
-  { id: "assets", name: "Assets", dataset: "capex", items: [t("assets", "Asset base"), t("depreciation", "Depreciation"), p("tiltdep", "Tilted depreciation"), t("revaluation", "Revaluation"), t("disposals", "Disposals"), t("usefulLives", "Useful lives"), t("remainingLives", "Remaining lives"), t("capexAllocation", "Airline share")] },
-  { id: "capital", name: "Capital plan", dataset: "capex", items: [t("capex", "Capital plan"), t("projects", "Projects")] },
-  { id: "revenue", name: "Revenue", items: [t("revenue", "Revenue needed"), t("wacc", "Return allowed"), p("carried", "Money carried"), p("flow", "How it works"), p("explainer", "Worked example")] },
-  { id: "prices", name: "Prices", items: [t("prices", "Prices"), p("tilt", "Tilt and wash-ups"), t("washups", "Wash-up detail"), t("pricingPeriods", "Pricing periods"), p("periods", "Edit pricing periods"), p("window", "Any years")] },
+  { id: "assets", name: "Assets", dataset: "capex", items: [t("capex", "Capital plan"), t("projects", "Projects"), t("assets", "Asset base"), t("depreciation", "Depreciation"), p("tiltdep", "Tilted depreciation"), t("revaluation", "Revaluation"), t("disposals", "Disposals"), t("usefulLives", "Useful lives"), t("remainingLives", "Remaining lives"), t("capexAllocation", "Airline share")] },
+  { id: "results", name: "Results", items: [t("revenue", "Revenue"), t("prices", "Prices"), p("tilt", "Tilt and wash-ups"), t("washups", "Wash-up detail"), t("wacc", "Return allowed"), p("carried", "Money carried"), t("pricingPeriods", "Pricing periods"), p("periods", "Edit pricing periods"), p("window", "Any years"), p("flow", "How it works"), p("explainer", "Worked example")] },
   { id: "compare", name: "Compare", items: [t("changes", "What changed"), p("whatif", "What if"), p("overview", "All scenarios"), p("airports", "Other airports"), p("reference", "Against another model")] },
   { id: "pack", name: "Pack", items: [p("keycharts", "Pack")] },
 ];
@@ -65,17 +76,20 @@ export const PLACES: readonly Place[] = [
 export const GEAR_PAGES: readonly PlaceItem[] = [p("versions", "Scenarios"), p("data", "Input data"), p("settings", "Settings")];
 
 /** The tab a page opens; What changed opens on its bridge, the price first (UI-NEXT-006). */
-export const itemTab = (i: PlaceItem): string => (i.kind === "topic" ? storyTab(i.id, i.id === "changes" ? 2 : 1) : i.page);
+export const itemTab = (i: PlaceItem): string => (i.kind === "topic" ? storyTab(i.id, i.id === "changes" ? 2 : i.part?.steps[0] ?? 1) : i.page);
 
 /** The place and page a tab belongs to; null for a page behind the settings button, the landing page and About. */
 export function placeOf(tab: string): { place: Place; item: PlaceItem } | null {
-  const topic = parseStoryTab(tab)?.topic ?? (tab.startsWith("ds:") ? topicOf(tab.slice(3)) : null);
-  for (const place of PLACES) for (const item of place.items) if (item.kind === "topic" ? item.id === topic : item.page === tab) return { place, item };
-  return null;
+  const story = parseStoryTab(tab), topic = story?.topic ?? (tab.startsWith("ds:") ? topicOf(tab.slice(3)) : null);
+  const all = PLACES.flatMap((place) => place.items.filter((i) => (i.kind === "topic" ? i.id === topic : i.page === tab)).map((item) => ({ place, item })));
+  // A topic split into pages: the one with this step, else its first.
+  return all.find(({ item }) => item.kind === "topic" && !!story && item.part?.steps.includes(story.step)) ?? all[0] ?? null;
 }
 
-/** The charts Home's one graph can show. */
+/** The charts Home's one graph can show, and the page each opens. */
 export type HomeChartId = "passengers" | "costs" | "assets" | "capital" | "revenue" | "prices";
+const HOME_CHART_TOPIC: Readonly<Record<HomeChartId, TopicId>> = { passengers: "traffic", costs: "opex", assets: "assets", capital: "capex", revenue: "revenue", prices: "prices" };
+export const homeChartTab = (id: HomeChartId): string => storyTab(HOME_CHART_TOPIC[id], 1);
 export interface NextHomeBox extends Omit<HomeBox, "opens" | "tone"> {
   tone: HomeTone | "plain";
   /** The tab it opens. */
@@ -102,7 +116,7 @@ const MOVED: Readonly<Record<string, Partial<Omit<NextHomeBox, "tab" | "chart">>
   // holds the pricing periods, the tilt and the return allowed; the revenue needed is a small pill with prices.
   existing: { x: 8, y: 120, w: 190 },
   opex: { x: 232, y: 120, w: 190 },
-  passengers: { x: 456, y: 120, w: 190 },
+  passengers: { label: "Traffic", x: 456, y: 120, w: 190 },
   capex: { x: 8, y: 306, w: 190 },
   assets: { tone: "blue", x: 232, y: 306, w: 190 },
   pricings: { band: "inputs", tone: "blue", x: 456, y: 306, w: 190 },
@@ -129,9 +143,13 @@ const nextBox = (box: HomeBox): NextHomeBox => {
   return { ...b, tab: homeTab(b.id === "pricings" ? { page: "periods" } : opens), ...(MOVED[b.id] ?? underCard(box)), chart: HOME_CHART[b.id] ?? null };
 };
 
+/** Traffic's other two pages, right after its box so they stay beside it where the boxes stack on a phone. */
+const TRAFFIC_PILLS: readonly NextHomeBox[] = ([["movements", "Movements", 4, '<path d="M4 28l40-14-12 26-8-10zM24 30v12"/>'], ["units", "Pricing units", 6, '<path d="M8 14h32v20H8zM16 14v8M24 14v11M32 14v8"/>']] as const).map(([id, label, step, icon], i): NextHomeBox => (
+    { id, band: "inputs", kind: "pill", tone: "blue", label, x: 456, y: 198 + 34 * i, w: 190, h: 28, tab: storyTab("traffic", step), icon, chart: "passengers" }));
+
 /** UI-NEXT-003: the current Home's boxes with room for one graph, and tilt and wash-ups with pricing periods in the pricing options. */
 export const NEXT_HOME_BOXES: readonly NextHomeBox[] = [
-  ...HOME_BOXES.filter((b) => b.id !== "wacc").map(nextBox),
+  ...HOME_BOXES.filter((b) => b.id !== "wacc").flatMap((b) => (b.id === "passengers" ? [nextBox(b), ...TRAFFIC_PILLS] : [nextBox(b)])),
   { id: "tilt", band: "inputs", kind: "pill", tone: "blue", label: "Tilt and wash-ups", x: 456, y: 418, w: 190, h: 28, tab: "tilt", icon: '<path d="M6 40h36M6 34L40 10M31 9l10 0-2 10"/>', chart: "prices" },
   // Last, so it follows the other two under Pricing options where the boxes stack on a phone.
   nextBox(HOME_BOXES.find((b) => b.id === "wacc")!),
