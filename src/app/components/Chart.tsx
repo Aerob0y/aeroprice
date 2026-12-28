@@ -684,7 +684,15 @@ export function Chart(props: {
       c.resize();
     });
     resize.observe(el.current);
+    // A phone can drop a canvas's picture while the browser is in the background, leaving the chart blank: draw it all
+    // again when the picture is given back and when the page is shown (GRA-REDRAW-001). The events do not bubble.
+    const redraw = () => { if (!document.hidden) repaint(c); };
+    const box = el.current;
+    box.addEventListener("contextrestored", redraw, true);
+    document.addEventListener("visibilitychange", redraw);
     return () => {
+      box.removeEventListener("contextrestored", redraw, true);
+      document.removeEventListener("visibilitychange", redraw);
       resize.disconnect();
       c.dispose();
     };
@@ -856,6 +864,11 @@ export function withLock<T>(option: T, locked: boolean, onClick: () => void): T 
   if (!o.toolbox || o.toolbox.show === false) return option;
   const lockButton = { show: true, title: locked ? "Unlock the axes" : "Lock the axes as they are", icon: locked ? LOCK_ICON : UNLOCK_ICON, onclick: onClick, ...(locked ? { iconStyle: { borderColor: "#C08A12", borderWidth: 1.6 } } : {}) };
   return { ...o, toolbox: { ...o.toolbox, feature: { myLock: lockButton, ...(o.toolbox.feature ?? {}) } } } as T;
+}
+
+/** Draws every layer of a chart again, though nothing in it has changed (GRA-REDRAW-001). */
+export function repaint(c: Pick<echarts.ECharts, "getZr">): void {
+  (c.getZr() as unknown as { painter: { refresh: (opt: { paintAll: boolean }) => void } }).painter.refresh({ paintAll: true });
 }
 
 /** Whether the screen is phone-sized (narrower than PHONE_WIDTH), following rotation and resizing. */

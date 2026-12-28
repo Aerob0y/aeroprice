@@ -30,7 +30,7 @@ import { PeriodsContext } from "../periodShade.js";
 import { homeCharts, onYears, type SecondChart, type TopicPart } from "../next.js";
 import { PriceGraph } from "./next/PriceGraph.js";
 import { UnderPair } from "./next/PriceGraph.js";
-import { ChangeIcon, CompareIcon, intoRow, PackIcon, HoldIcon, TableButton } from "./next/Shell.js";
+import { ChangeIcon, CompareIcon, EffectIcon, HoldIcon, intoRow, OtherIcon, PackIcon, PriceIcon, TableButton } from "./next/Shell.js";
 import { PairProvider, ShowAsContext } from "./next/pair.js";
 import { ChartNotes, LabelsPick, PeriodsPick, SeriesTicks, viewDecorate } from "./ChartOptions.js";
 import { ChartTableView, TableChoices } from "./ChartTable.js";
@@ -821,11 +821,11 @@ export function ChartPage(props: {
           </section>
           <section className="next-card next-chart next-second" aria-label="Second chart">
             <div className="next-tools">
-              <div className="segmented" role="group" aria-label="Second chart">
-                {seconds.map(([v, name]) => <button key={v} className={second === v ? "on" : undefined} aria-pressed={second === v} onClick={() => pickSecond(v)}>{name}</button>)}
+              <div className="next-choices" role="group" aria-label="Second chart">
+                {seconds.map(([v, name]) => <button key={v} className={second === v ? "next-icon on" : "next-icon"} title={name} aria-label={name} aria-pressed={second === v} onClick={() => pickSecond(v)}>{v === "price" ? <PriceIcon /> : <EffectIcon />}</button>)}
                 {/* Any page's chart, from one list laid over its button. */}
-                <label className={second === "other" ? "next-other on" : "next-other"} title={second === "other" ? otherItem?.name : undefined}>
-                  Another chart <span className="caret" aria-hidden="true">▾</span>
+                <label className={second === "other" ? "next-icon next-compare on" : "next-icon next-compare"} title={second === "other" && otherItem ? `Another chart: ${otherItem.name}` : "Another chart"}>
+                  <OtherIcon />
                   <select aria-label="Another chart" value={second === "other" && otherTab ? `${otherTab.topic}|${otherItem?.id ?? ""}` : ""} onChange={(e) => { const at = e.target.value.indexOf("|"); if (at < 0) return; props.setOtherTab?.({ topic: e.target.value.slice(0, at) as TopicId, chartId: e.target.value.slice(at + 1), version: otherTab?.version ?? null }); pickSecond("other"); }}>
                     {second !== "other" && <option value="">Choose a chart</option>}
                     {everyChart.map((g) => <optgroup key={g.topic} label={g.name}>{g.charts.map((c) => <option key={c.id} value={`${g.topic}|${c.id}`}>{c.name}</option>)}</optgroup>)}

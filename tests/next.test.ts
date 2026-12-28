@@ -174,13 +174,15 @@ describe("the new look", () => {
     const beside = (html: string) => html.slice(html.indexOf('aria-label="Second chart"'));
     const price = beside(page("traffic", "price"));
     expect(price).toContain('aria-label="Prices, $ per passenger"');
-    expect(price).toMatch(/aria-pressed="true">Prices<.*>Effect on the price<.*>Another chart </);
+    expect(price).toMatch(/title="Prices" aria-label="Prices" aria-pressed="true"><svg.*title="Effect on the price".*<label [^>]*title="Another chart"><svg/);
+    // Icons, named on hover and to a screen reader, with no words on them.
+    expect(price).not.toMatch(/>(Prices|Effect on the price|Another chart ?)<\/?(button|span)/);
     expect(beside(page("traffic", "effect"))).toContain("the effect");
-    expect(beside(page("traffic", "effect", false))).toContain(">Change in the price<");
+    expect(beside(page("traffic", "effect", false))).toContain('aria-label="Change in the price"');
     expect(beside(page("traffic", "other"))).toMatch(/<option value="revenue\|view:requiredRevenue" selected="">/);
     // Prices is the price already: what it is made from stands beside it.
     const own = beside(page("prices", "price", false));
-    expect(own).toMatch(/<label class="next-other on"[^>]*>Another chart </);
+    expect(own).toMatch(/<label class="next-icon next-compare on" title="Another chart: [^"]+">/);
     expect(own).toMatch(/<option value="revenue\|view:requiredRevenue" selected="">/);
     expect(renderPage("traffic", 1, south)).not.toContain("Second chart");
     // The prices on the years of the chart beside them, and both plots with the same margins.
@@ -290,6 +292,10 @@ describe("the new look", () => {
     const css = readFileSync("src/app/components/next/next.css", "utf8");
     const phone = css.slice(css.lastIndexOf("@media (max-width: 699px)"));
     expect(phone).toContain(`--card: max(${MIN_PAIR_CARD}px, calc((100svh - ${PHONE_AROUND_PAIR}px) / 2))`);
+    // Around them: the menu (42), two rows (34 each) and a line, the page's edges (8 each), the gap between, the foot bar (42).
+    expect(PHONE_AROUND_PAIR).toBeGreaterThanOrEqual(42 + 2 * 34 + 1 + 2 * 8 + 8 + 42);
+    // Nothing under the cards takes no room, or the page would slide a few pixels under a finger.
+    expect(css).toContain(".next-side:empty, .next-side:has(> .next-more:only-child:empty), .next-under:empty { display: none; }");
     expect(phone).toMatch(/\.topbar \.next-name \{ position: absolute; width: 1px;/);
     type Low = { title: { text: string; subtext: string }; grid: { top: number; bottom: number } };
     const low = (names: string[], subtext: string, width = 370) => lowOption({ title: { text: "Investment: Plan A", subtext }, legend: { data: names }, grid: {} }, width) as unknown as Low;
