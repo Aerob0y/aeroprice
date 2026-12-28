@@ -461,10 +461,10 @@ export function lineTitle(title: string, width: number): { text: string; size: n
 
 /**
  * A phone chart that shares the screen with another (UI-NEXT-019): the unit beside the title where both fit on one
- * line, and no spare room over the plot or its key.
+ * line, and no spare room over the plot.
  */
 export function lowOption<T>(option: T, width: number): T {
-  const o = option as { title?: { text?: string; subtext?: string; textStyle?: object }; grid?: object; legend?: { show?: boolean; data?: unknown[]; textStyle?: object; formatter?: (n: string) => string }; series?: { name?: string }[] };
+  const o = option as { title?: { text?: string; subtext?: string; textStyle?: object }; grid?: object };
   const text = o.title?.text ?? "", unit = o.title?.subtext ?? "";
   const one = !unit || wordsWidth(text, 15, 600, FONTS.title) + wordsWidth(unit, 12) + 20 <= width;
   // On one line where it can be (UI-SITE-004); a title still too long runs onto the next, never cut.
@@ -473,22 +473,37 @@ export function lowOption<T>(option: T, width: number): T {
   const title = o.title && one && unit
     ? { ...o.title, top: 0, padding: [5, 0], subtext: "", text: `{name|${plainText(text)}}  {unit|${plainText(unit)}}`, textStyle: { ...(o.title.textStyle ?? {}), rich: { name: { fontFamily: FONTS.title, fontSize: 15, fontWeight: 600, color: INK.offBlack }, unit: { fontFamily: FONTS.body, fontSize: 12, fontWeight: 400, color: INK.muted } } } }
     : o.title && { ...o.title, top: 0, padding: [5, 0], itemGap: 3, text: line.text, textStyle: { ...(o.title.textStyle ?? {}), fontSize: line.size, lineHeight: 18, width: width - 8, overflow: "break" } };
-  const legend = o.legend;
-  const shown = legend && legend.show !== false;
-  const names = shown ? (legend.data ?? (o.series ?? []).map((s) => s.name ?? "")).map((d) => { const n = typeof d === "string" ? d : (d as { name?: string }).name ?? ""; return legend.formatter ? legend.formatter(n) : n; }) : [];
-  const rows = lowRows(names, width);
   return {
     ...option,
     ...(title ? { title } : {}),
-    ...(shown ? { legend: { ...legend, type: "plain", itemWidth: 10, itemHeight: 10, itemGap: 8, padding: 0, textStyle: { ...(legend.textStyle ?? {}), fontSize: 12, lineHeight: 12 } } } : {}),
-    grid: { ...(o.grid ?? {}), top: (one ? 46 : 64) + (titleRows - 1) * 18, bottom: rows * LOW_ROW + 2 },
+    grid: { ...(o.grid ?? {}), top: (one ? 46 : 64) + (titleRows - 1) * 18 },
   } as T;
 }
-/** The height of a row of the key under such a chart (px). */
-const LOW_ROW = 20;
+/** The height of the key under a chart on a phone (px): one line, which slides sideways. styles.css has the same number. */
+export const PHONE_KEY = 26;
 
-/** How many rows its key takes, from the words' drawn widths: a guess leaves an empty row that the plot needs. */
-const lowRows = (names: readonly string[], width: number): number => rowsOf(names.map((n) => 10 + 5 + wordsWidth(n, 12)), width - 4, 8);
+/** A phone chart whose key is the page's own sliding line (GRA-PHONE-004), not drawn in the picture: one row of room for it. */
+export function slideKey<T>(option: T): T {
+  const o = option as { legend?: object; grid?: object };
+  const some = keyNames(option).length > 0;
+  return { ...option, ...(some ? { legend: { ...o.legend, show: false } } : {}), grid: { ...(o.grid ?? {}), bottom: some ? PHONE_KEY + 2 : 4 } };
+}
+
+/** One name in a phone chart's key: the series, its words there, and how it is drawn. */
+export interface KeyMark { series: string; name: string; color: string; mark: "box" | "line" | "dash" }
+
+/** The key of an option, in its legend's order, with each series' colour as drawn. */
+export function keyMarks(option: unknown, colour: (series: string, index: number) => string): KeyMark[] {
+  const o = option as { legend?: { data?: unknown[] }; series?: { name?: string; type?: string; areaStyle?: unknown; lineStyle?: { type?: unknown } }[] };
+  const series = o.series ?? [];
+  const raw = (o.legend?.data ?? series.map((s) => s.name)).map((d) => (typeof d === "string" ? d : String((d as { name?: string } | undefined)?.name ?? "")));
+  return keyNames(option).flatMap((name, i) => {
+    const at = series.findIndex((s) => s.name === raw[i]), s = series[at];
+    if (!s) return [];
+    const line = s.type === "line" && !s.areaStyle;
+    return [{ series: raw[i]!, name, color: colour(raw[i]!, at), mark: line ? (s.lineStyle?.type && s.lineStyle.type !== "solid" ? "dash" : "line") : "box" }];
+  });
+}
 
 /** Where two cards side by side start and what they hold besides their charts, to size the charts to the screen (UI-NEXT-023). */
 interface Desk { window: number; top: number; others: number; settings: boolean }
@@ -572,7 +587,7 @@ export function stepNames<T>(option: T, width: number): T {
 }
 
 /** An option fitted to the width it is drawn at: its title and key given their lines, and its plot lined up. */
-const fitWidth = <T,>(option: T, width: number, low: boolean): T => stepNames(evenPlot(low ? evenYears(lowOption(option, width), width) : fitTitle(fitLegend(option, width), width)), width);
+const fitWidth = <T,>(option: T, width: number, phone: boolean, low: boolean): T => stepNames(evenPlot(low ? evenYears(slideKey(lowOption(option, width)), width) : fitTitle(phone ? slideKey(option) : fitLegend(option, width), width)), width);
 
 /** A phone chart with the screen's height to itself: its title still on one line; one too long for that is left to wrap. */
 function phoneTitle<T>(option: T, width: number): T {
@@ -650,6 +665,13 @@ export function Chart(props: {
   const fit = useRef<(option: unknown, width: number) => unknown>((o) => o);
   const pair = useContext(PairContext), say = usePairNeeds();
   const beside = useRef(false);
+  // A phone's key, and the series a tap on it has put away.
+  const [key, setKey] = useState<KeyMark[]>([]);
+  const [off, setOff] = useState<string[]>([]);
+  const tapKey = (name: string) => {
+    chart.current?.dispatchAction({ type: "legendToggleSelect", name });
+    setOff((k) => (k.includes(name) ? k.filter((n) => n !== name) : [...k, name]));
+  };
   const drawnTop = useRef<number | undefined>(undefined);
   const drawnBottom = useRef<number | undefined>(undefined);
   pick.current = props.onPick;
@@ -817,9 +839,13 @@ export function Chart(props: {
     const wide = el.current?.clientWidth ?? 0;
     const aligned = pair && !phone && pair.side && props.rows === undefined ? pair.shared : null;
     beside.current = !!aligned;
-    fit.current = (o, w) => (aligned ? pairOption(o, w, size.height, aligned).option : fitWidth(phone && paired === null ? phoneTitle(o, w) : o, w, paired !== null));
+    fit.current = (o, w) => (aligned ? pairOption(o, w, size.height, aligned).option : fitWidth(phone && paired === null ? phoneTitle(o, w) : o, w, phone, paired !== null));
     const fitted = fit.current(shownOption, wide) as typeof shownOption;
     c.setOption(fitted, { notMerge: true });
+    // On a phone the key is a line of the page's own under the plot, which slides (GRA-PHONE-004); drawn afresh, all show.
+    const marks = phone ? keyMarks(shownOption, (_, seriesIndex) => String(c.getVisual({ seriesIndex }, "color") ?? INK.muted)) : [];
+    setKey((k) => (JSON.stringify(k) === JSON.stringify(marks) ? k : marks));
+    setOff((k) => (k.length ? [] : k));
     if (pair && props.rows === undefined) {
       const needs = aligned ? pairOption(shownOption, wide, size.height, aligned) : { top: 0, key: 0, size: undefined };
       const y = lock.current ? null : drawnLines(c, fitted);
@@ -854,6 +880,7 @@ export function Chart(props: {
     <>
       <div ref={frame} className="chart-frame" onMouseEnter={() => hover(true)} onMouseLeave={() => hover(false)}>
         <div ref={el} className="chart" style={{ height: size.height, width: size.width && size.width < space.width ? size.width : "100%" }} />
+        {key.length > 0 && <div className="chart-key slide-key" role="group" aria-label="Key">{key.map((k) => <button key={k.series} aria-pressed={!off.includes(k.series)} onClick={() => tapKey(k.series)}><i className={k.mark} style={{ color: k.color }} />{k.name}</button>)}</div>}
       </div>
       {row && !phone && createPortal(
         <Menu className={locked ? "next-more-tools on" : "next-more-tools"} title="Download, copy or lock" label={<DownloadIcon />} choices={[

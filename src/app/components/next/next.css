@@ -6,24 +6,24 @@
 .next-places .tab { padding: 0 10px; }
 .next-rule { width: 1px; height: 20px; margin: 0 8px; background: var(--line); }
 .next-switch { position: relative; min-width: 0; }
-.next-switch-button { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0; border: 0; background: none; }
-.next-switch-button:hover:not(:disabled) { background: none; }
 .next-shown, .next-compared { display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px; border-radius: 999px; border: 1.5px solid var(--c); color: var(--c); }
-.next-shown { background: #E7EBF2; }
-.next-compared { background: #F3EEFD; border-style: dashed; }
+.next-shown, .next-shown:hover:not(:disabled) { background: #E7EBF2; }
+.next-compared, .next-compared:hover:not(:disabled) { background: #F3EEFD; border-style: dashed; }
 .next-shown svg, .next-compared svg { flex: none; color: var(--c); }
 .next-switch small { flex: none; font-size: 12px; font-weight: 400; }
 .next-switch-button b { font-weight: 600; text-align: left; }
 /* Names are shown in full, on more lines where they need them, never cut with "…" (UI-NEXT-010). */
 .next-page .pill, .next-page .tick-name, .next-page .fold-sum, .next-page .pill .pill-value { max-width: none; overflow: visible; white-space: normal; overflow-wrap: anywhere; }
-.next-switch-icon { width: 24px; height: 24px; fill: none; stroke-width: 2.8; }
-/* The scenarios along the foot of the screen; a phone has them as an icon there. Their list opens upwards. */
+/* Along the foot of the screen, the base at the left and what it is compared with at the right (UI-NEXT-026). Their lists open upwards. */
 .app:has(> .statusbar .next-switch) { padding-bottom: 42px; }
 .statusbar:has(.next-switch) { min-height: 42px; box-sizing: border-box; }
-.next-scenarios { flex: none; padding: 4px 12px; border-radius: 999px; font-weight: 600; }
-.next-switch-small { display: none; }
-.next-switch-small .next-switch-button { flex-wrap: nowrap; gap: 4px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
-@media (max-width: 699px) { .next-scenarios, .next-switch-wide { display: none; } .next-switch-small { display: block; } }
+.next-foot-mid { flex: 1; display: flex; justify-content: center; gap: 12px; text-align: center; }
+.next-foot-compare .next-switch-list { left: auto; right: 0; }
+.next-switch-list h3 { margin: 10px 6px 2px; font: 600 12px var(--body-font, inherit); color: var(--quiet); }
+.next-switch-list section:first-child h3 { margin-top: 0; }
+.next-choice-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 34px; padding: 6px; border: 0; border-radius: 6px; background: none; text-align: left; white-space: normal; }
+.next-choice-row small { flex: none; color: var(--quiet); }
+.next-choice-row.on { background: var(--soft); font-weight: 600; }
 .next-switch-list { position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 30; width: min(340px, calc(100vw - 24px)); max-height: 75vh; overflow-y: auto; padding: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px rgba(18, 36, 61, .16); }
 .next-made { margin: 0 0 10px; padding-top: 8px; border-top: 1px solid var(--soft); }
 .next-made > div { display: flex; justify-content: space-between; gap: 12px; padding: 2px 6px; font-size: 13px; }
@@ -255,8 +255,7 @@ main.next-page { max-width: 1680px; }
   .app:not(.presenting) > .topbar:has(.next-places) { flex-wrap: nowrap; padding: 0 4px 0 0; column-gap: 0; }
   .app:not(.presenting) > .topbar .next-places { order: 0; flex: 1 1 0; margin: 0; border-top: 0; }
   .app:not(.presenting) > .topbar .warn-flag { margin-left: 0; }
-  .next-switch-small { flex: none; }
-  .next-switch-small .next-switch-button, .topbar .next-gear .menu-button { min-height: 34px; padding: 3px 6px; }
+  .topbar .next-gear .menu-button { min-height: 34px; padding: 3px 6px; }
  /* All seven places fit at 412px. Where a row runs on, its edges fade; the room at its ends keeps the first and last clear. */
   .topbar .next-places, .next-sub .next-row { --fade: 12px; padding-left: 8px; padding-right: var(--fade); mask-image: linear-gradient(to right, transparent, #000 8px, #000 calc(100% - var(--fade)), transparent); }
   .topbar .next-places { --fade: 8px; padding-left: 4px; }
@@ -287,6 +286,7 @@ main.next-page { max-width: 1680px; }
   .next-pair { margin: 0 -8px; }
   .next-pair > .next-card { padding: 6px 8px; border: 0; border-radius: 0; background: var(--card); }
   .next-pair > .next-card + .next-card { background: #EAF3F1; }
+  .next-pair .lab-other { background: none; }
   .next-home .next-graph { margin: -8px -8px 0; border: 0; border-radius: 0; }
   .next-topic > .next-side { padding: 6px 0; }
   .next-topic .next-all { margin: 8px 0; }
@@ -301,6 +301,7 @@ main.next-page { max-width: 1680px; }
   .next-pair .panel .controls { margin-bottom: 4px; }
   .next-pair .panel .controls .segmented button, .next-slot .segmented button { min-height: 32px; padding: 4px 6px; font-size: 13px; }
   .next-tilt .next-pair { --card-h: max(215px, calc((100svh - 204px) / 2)); }
+  .next-tilt .next-pair .next-price .next-fit { min-height: 90px; }
   .next-tilt .next-pair > .next-card { margin: 0; }
   .next-tilt > .next-tools { gap: 4px 10px; margin-bottom: 6px; }
   .next-tilt .next-choice, .next-tilt .next-tick { font-size: 13px; }
@@ -310,8 +311,15 @@ main.next-page { max-width: 1680px; }
   .next-pair .lab-other-head { display: flex; flex-wrap: nowrap; gap: 6px; margin-bottom: 4px; }
   .next-pair .lab-other-head select { flex: 1 1 0; min-width: 0; padding: 3px 6px; }
   .next-pair .lab-other-head .lab-check, .next-second .view > .controls { display: none; }
-  /* The model's name in full, on two lines where it must. */
-  .statusbar:has(.next-switch) .model-name { white-space: normal; overflow: visible; line-height: 1.2; }
+  /* The two choices share the foot, half each, a long name on two lines. */
+  .statusbar:has(.next-switch) { gap: 6px; padding: 3px 8px; }
+  .next-switch { flex: 1 1 0; }
+  .next-switch-button { width: 100%; min-height: 34px; gap: 5px; padding: 2px 10px; }
+  .next-switch-button svg { width: 16px; }
+  .next-switch-button b { flex: 1; font-size: 12px; line-height: 1.15; }
+  .next-foot-mid { flex: none; }
+  .next-foot-mid:empty { display: none; }
+  .next-choice-row { min-height: 44px; }
   /* A ready-made chart's settings share what the icons leave. */
   .next-slot .controls > label:has(> select) { flex: 0 1 auto; min-width: 0; }
   .next-slot .controls select { width: 100%; padding: 3px 4px 3px 8px; }
@@ -323,7 +331,7 @@ main.next-page { max-width: 1680px; }
   .next-page .numbers thead th:first-child { z-index: 2; background: var(--tan); }
   .next-page .numbers tbody th:first-child { background: var(--tan); }
   .topbar .next-gear .menu-button { padding: 3px 4px; }
-  .next-switch-list { position: fixed; left: 12px; right: 12px; bottom: 50px; width: auto; }
+  .next-switch .next-switch-list { position: fixed; left: 12px; right: 12px; bottom: 50px; width: auto; }
 }
 
 /* The site map (UI-SITE-001): a column for each place, flowing onto as many rows as the screen needs. */

@@ -64,6 +64,7 @@ import { recordSet, reproduceCheck } from "./reproduce.js";
 import { chargedToEdits, compareEdits, copyEdits, inputChoices, makeBaseEdits, newOptionEdits, PAGE_INPUT, pathEdits, planEdits, pricingsOf, renameEdits, showEdits, startPricingsSource, swapEdits, waccText } from "./pricings.js";
 import { specOnLines, mergeRepeatsEdits, NODE_INPUT, renameInputVersionEdits, versionLines, type VersionLines } from "./inputVersions.js";
 import { mergeSwapped, swapLines, swapMix } from "./versionSwap.js";
+import { compareGroups, versusLines, versusMix, type Versus } from "./versus.js";
 import { VersionsPage } from "./components/Pricings.js";
 import { ChargedPrices } from "./components/ChargedPrices.js";
 import { chargedEdits, PAST_PRICES_SOURCE, unversionEdits } from "./chargedPrices.js";
@@ -239,7 +240,36 @@ export function App() {
   const openTopic = (id: TopicId) => open(lastTab[id] ?? storyTab(id, 1));
   // The input a page is about, if any: its pages show that input's own versions (UI-VER-002).
   const pageInput = currentTopic ? PAGE_INPUT[currentTopic] ?? null : null;
-  const { pick, bar, setPick, label: versionLabel, list: versionList } = useVersionBar(results, model.datasets.versions, state.name, null);
+  const { pick, bar, setPick: setScenarios, label: versionLabel, list: versionList } = useVersionBar(results, model.datasets.versions, state.name, null);
+  // The base compared with itself on another version of one input (UI-NEXT-026), on Home and the chart pages. What changed
+  // steps between two scenarios, and the pages with their own pickers compare scenarios, so there the scenario stays.
+  // It lasts until another scenario is compared with, here or on a page's own picker.
+  const [versus, setVersus] = useState<{ model: string; over: string | null; at: Versus } | null>(null);
+  const setPick: typeof setScenarios = (p) => { setVersus(null); setScenarios(p); };
+  const versusHere = tab === "home" || (!!story && story.topic !== "changes" && hasPage(story.topic));
+  const versusOf = useMemo(() => versusLines(raw, pick.version), [raw, pick.version]);
+  const versusAt = versusHere && versus?.model === state.name && versus.over === pick.baseline ? versus.at : null;
+  const asked = useMemo<{ mix: RunMix | null; error: string | null }>(() => {
+    try { return { mix: versusMix(raw, pick.version, versusOf, versusAt, chartNames.of), error: null }; } catch (e) { return { mix: null, error: e instanceof Error ? e.message : String(e) }; }
+  }, [raw, pick.version, versusOf, versusAt, chartNames]);
+  const vsKey = asked.mix ? JSON.stringify(asked.mix) : "";
+  const [vsRun, setVsRun] = useState<{ key: string; model: unknown; results: Record<string, Table> | null; error: string | null }>({ key: "", model: null, results: null, error: null });
+  useEffect(() => {
+    if (!asked.mix) return;
+    let live = true;
+    void runMixes("versus", [asked.mix], Object.keys(nodeReads(model.datasets)).filter((n) => !isOnDemand(n))).then((m) => {
+      if (!live || m.cancelled) return;
+      const run = m.runs[0], failed = run ? Object.entries(run.errors)[0] : undefined;
+      setVsRun({ key: vsKey, model, results: run?.results ?? null, error: m.error ?? (failed ? `${nodeTitle(failed[0])}: ${failed[1]}` : null) });
+    });
+    return () => { live = false; };
+  }, [vsKey, model, runMixes]); // eslint-disable-line react-hooks/exhaustive-deps
+  const vsDone = !!asked.mix && vsRun.key === vsKey && vsRun.model === model;
+  const vsLabel = asked.mix?.label ?? null;
+  // What Home and the chart pages draw: while the run is on its way, the base alone.
+  const seen = useMemo(() => (vsDone && vsRun.results ? mergeSwapped(results, vsRun.results) : results), [vsDone, vsRun, results]);
+  const seenPick = useMemo(() => (vsLabel ? { version: pick.version, baseline: vsDone && vsRun.results ? vsLabel : null } : pick), [vsLabel, vsDone, vsRun, pick]);
+  const footGroups = useMemo(() => compareGroups({ lines: versusHere ? versusOf : [], scenarios: versionList.items, base: pick.version, section: placeOf(tab)?.place.dataset ?? null, compared: pick.baseline, versus: vsLabel ? versusAt : null }), [versusHere, versusOf, versionList.items, pick, tab, vsLabel, versusAt]);
   // The shown scenario's pricing periods, shaded behind every chart by year (UI-NEXT-008).
   const shadedPeriods = useMemo(() => periodSpans(results.prices, pick.version), [results.prices, pick.version]);
   // What the chosen pricing is made of, under the picker on the chart pages (UI-PRICING-002).
@@ -288,7 +318,7 @@ export function App() {
     }, 250);
     return () => { live = false; clearTimeout(timer); };
   }, [isoKey, runMixes]); // eslint-disable-line react-hooks/exhaustive-deps
-  const isoResults = useMemo(() => (isoMix && isoRun.key === isoKey && isoRun.results ? mergeIsolated(results, pick.version, isoRun.results) : null), [isoKey, isoRun, results, pick.version]); // eslint-disable-line react-hooks/exhaustive-deps
+  const isoResults = useMemo(() => (isoMix && isoRun.key === isoKey && isoRun.results ? mergeIsolated(seen, pick.version, isoRun.results) : null), [isoKey, isoRun, seen, pick.version]); // eslint-disable-line react-hooks/exhaustive-deps
   const isolatePanel = isolateHere ? <IsolatePanel sections={isolateParts} draft={isolate} setDraft={setIsolate} version={pick.version} status={{ running: !!isoMix && (isoRun.key !== isoKey || isoRun.running), error: isoMix && isoRun.key === isoKey ? isoRun.error : null }} /> : null;
   // Looking at the shown pricing with other input versions (UI-LAB-013): picks kept only while that pricing is shown,
   // never saved, run beside the model; the chart draws the run with the pricing laid over it.
@@ -348,24 +378,26 @@ export function App() {
       if (!dataset || !table.columns.some((c) => c.name === "Version")) return null;
       const had = cache.get(node);
       if (had?.table === table) return had.lines;
-      const priced = [...new Set(table.rows.map((r) => String(r.Version ?? "")))];
+      // A comparison run beside the model is not a version of its own (UI-NEXT-026).
+      const own = vsLabel ? { ...table, rows: table.rows.filter((r) => r.Version !== vsLabel) } : table;
+      const priced = [...new Set(own.rows.map((r) => String(r.Version ?? "")))];
       const choices = inputChoices(raw, model.datasets.versions, priced, dataset);
       if (!choices) return null;
-      const lines = versionLines(table, (v) => choices.find((c) => c.members.includes(v))?.label ?? v, unpriced[node]);
+      const lines = versionLines(own, (v) => choices.find((c) => c.members.includes(v))?.label ?? v, unpriced[node]);
       cache.set(node, { table, lines });
       return lines;
     };
-  }, [raw, model.datasets.versions, unpriced, pageInput?.dataset]);
+  }, [raw, model.datasets.versions, unpriced, pageInput?.dataset, vsLabel]);
   // What the shown scenario is made of, in the scenario switch (UI-NEXT-002).
   const madeOfShown = useMemo(() => (shownPricing ? swapLines(raw, shownPricing.name) : []), [raw, shownPricing]);
   const here = placeOf(tab);
   const ctx: StoryContext = {
-    results, pick, runMixes, versioned, yearEndMonth, sourceNote, cpi: result?.results[CPI_NODE],
+    results: seen, pick: seenPick, runMixes, versioned, yearEndMonth, sourceNote, cpi: result?.results[CPI_NODE],
     extraRows: unpriced, versionLines: versionLinesOf, actualYears: actualByNode,
     nzRegulation: nzRegulationOn(state.settings),
     onExplore: (s) => { setSpecs((x) => ({ ...x, [s.node]: s })); open(`ds:${s.node}`); },
     onSave: (s) => { if (readOnly) { setNotice(READ_ONLY); return; } apply({ kind: "saveChart", chart: s }); setNotice(`Added "${s.title}" to Key charts.`); },
-    onSaveView: (v) => { if (readOnly) { setNotice(READ_ONLY); return; } apply({ kind: "saveChart", chart: v }); setNotice(`Added "${v.title}" (${v.baseline ? `${v.version} against ${v.baseline}` : v.version}) to Key charts.`); },
+    onSaveView: (kept) => { if (readOnly) { setNotice(READ_ONLY); return; } const v = vsLabel && kept.baseline === vsLabel ? { ...kept, baseline: null } : kept; apply({ kind: "saveChart", chart: v }); setNotice(`Added "${v.title}" (${v.baseline ? `${v.version} against ${v.baseline}` : v.version}) to Key charts.`); },
     // A capex what-if kept as a new version, child of the one it came from (UI-CAPEX-WHATIF-002): one step, so one undo.
     onSaveWhatIf: (base, edits, name) => {
       if (readOnly) return READ_ONLY;
@@ -413,7 +445,7 @@ export function App() {
 
   return (
     <div className={presenting ? "app presenting" : "app"} style={presenting ? brandVars(state.branding) : undefined}>
-      {/* One bar on top (UI-HEAD-001): name, the seven places, the settings and files menu. The model's name and status sit at the bottom. */}
+      {/* One bar on top (UI-HEAD-001): name, the seven places, the settings and files menu. The scenarios sit at the bottom. */}
       <header className="topbar">
         {presenting
           ? <button className="brand brand-airport" title="Home" onClick={() => open(openingTab("open"))}>{state.branding?.logo && <img src={state.branding.logo} alt="" />}{presentedName(state.branding, state.name)}</button>
@@ -435,6 +467,7 @@ export function App() {
       <div ref={setChartsBar} /></div>}
       {error && <div className="issue error banner" onClick={() => setError(null)}><span>{error}</span><button className="banner-close" title="Close" aria-label="Close">×</button></div>}
       {notice && <div className="issue warning banner" onClick={() => setNotice(null)}><span>{notice}</span><button className="banner-close" title="Close" aria-label="Close">×</button></div>}
+      {(asked.error ?? (vsDone ? vsRun.error : null)) && <div className="issue error banner">{asked.error ?? vsRun.error}</div>}
       {loaded && result?.error && <div className="issue error banner">Engine: {result.error}</div>}
       {loaded && result && Object.entries(result.report.errors).map(([n, m]) => <div key={n} className="issue error banner">{nodeTitle(n)}: {m}</div>)}
       <main className={[loaded ? "next-look" : "", loaded && here ? "next-page" : "", tab === "flow" ? "how-main" : tab === "versions" ? "wide-main" : ""].filter(Boolean).join(" ") || undefined}><ChartExportContext.Provider value={chartExport}><PeriodsContext.Provider value={shadedPeriods}><DemandContext.Provider value={demand}><ReasonsContext.Provider value={reasonsCtx}>
@@ -442,13 +475,13 @@ export function App() {
         {tab === "about" && <About onAction={fileAction} onHome={() => setTab("start")} />}
         {tab === "data" && !readOnly && <DataTab state={state} status={status} apply={apply} applyAll={applyAll} selected={selected} onSelect={setSelected} results={results} />}
         {tab === "flow" && <HowItWorks results={results} version={pick.version} setVersion={(v) => setPick({ version: v, baseline: pick.baseline })} go={(t) => open(t as Tab)} title={nodeTitle} />}
-        {tab === "home" && loaded && <NextHome name={presenting ? presentedName(state.branding, state.name) : state.name} results={results} pick={pick} shown={(t) => !(presenting && t === "airports")} go={(t) => open(t as Tab)} />}
+        {tab === "home" && loaded && <NextHome name={presenting ? presentedName(state.branding, state.name) : state.name} results={seen} pick={seenPick} shown={(t) => !(presenting && t === "airports")} go={(t) => open(t as Tab)} />}
         {tab === "sitemap" && loaded && <SiteMap results={results} custom={state.customCharts} shown={(t) => !(presenting && t === "airports")} gear={show.dataMenu ? GEAR_PAGES.filter((g) => pageAllowed(itemTab(g) as Parameters<typeof pageAllowed>[0], !!readOnly)) : []} go={(t, chart) => open(t as Tab, chart)} />}
         {loaded && (tab === "tilt" || tab === "tiltdep") && <TiltPage key={tab} view={tab === "tilt" ? "price" : "depreciation"} results={results} version={pick.version} parameters={results["input:parameters"]} runMixes={runMixes} />}
         {tab === "overview" && <OverviewPage results={results} version={pick.version} go={(t) => open(t as Tab)} model={model} />}
         {/* Tabs with a chart page open on it, at the step's chart (UI-LAB-001). */}
-        {story && hasPage(story.topic) && <ChartPage key={story.topic} topic={story.topic} step={story.step} openOn={openOn} ctx={swResults && swMix ? { ...ctx, results: swResults, pick: { version: swMix.label!, baseline: pick.version } } : isoResults ? { ...ctx, results: isoResults, pick: isolate.full ? { version: pick.version, baseline: fullName(pick.version) } : pick } : ctx} swapBox={swapBox} overlay={!!swResults} mainCharts={state.mainCharts?.[story.topic]} keptCharts={state.keptCharts} customCharts={state.customCharts?.[story.topic]} isolate={isolatePanel} note={swResults && swMix ? `${swMix.label}, with ${pick.version} as priced laid over it, dashed.` : isoResults ? `${pick.version} isolated: ${isolateNote(isolateParts, isolate)}${isolate.full ? `. Compare shows ${fullName(pick.version)}.` : "."}` : null} versionLabel={swResults ? versionLabel : isoResults ? (v) => (v === pick.version ? `${versionLabel(v)} isolated` : versionLabel(v)) : versionLabel} setPick={setPick} keyCharts={{ list: state.charts, apply, editable: !readOnly && !presenting }} otherTab={otherTab} setOtherTab={setOtherTab}
-          next={{ input: !!here?.place.dataset, second, setSecond, bar: chartsBar, part: here?.item.kind === "topic" ? (here.item as { part?: TopicPart }).part : undefined, effect: (years: readonly string[] | null) => here && <EffectCard place={here.place} raw={raw} hasPricings={!!pricingList?.length} pick={pick} results={results} runMixes={runMixes} years={years} /> }} />}
+        {story && hasPage(story.topic) && <ChartPage key={story.topic} topic={story.topic} step={story.step} openOn={openOn} ctx={swResults && swMix ? { ...ctx, results: swResults, pick: { version: swMix.label!, baseline: pick.version } } : isoResults ? { ...ctx, results: isoResults, pick: isolate.full ? { version: pick.version, baseline: fullName(pick.version) } : seenPick } : ctx} unsaved={vsLabel && seenPick.baseline === vsLabel ? vsLabel : null} swapBox={swapBox} overlay={!!swResults} mainCharts={state.mainCharts?.[story.topic]} keptCharts={state.keptCharts} customCharts={state.customCharts?.[story.topic]} isolate={isolatePanel} note={swResults && swMix ? `${swMix.label}, with ${pick.version} as priced laid over it, dashed.` : isoResults ? `${pick.version} isolated: ${isolateNote(isolateParts, isolate)}${isolate.full ? `. Compare shows ${fullName(pick.version)}.` : "."}` : null} versionLabel={swResults ? versionLabel : isoResults ? (v) => (v === pick.version ? `${versionLabel(v)} isolated` : versionLabel(v)) : versionLabel} setPick={setPick} keyCharts={{ list: state.charts, apply, editable: !readOnly && !presenting }} otherTab={otherTab} setOtherTab={setOtherTab}
+          next={{ input: !!here?.place.dataset, second, setSecond, bar: chartsBar, part: here?.item.kind === "topic" ? (here.item as { part?: TopicPart }).part : undefined, effect: (years: readonly string[] | null) => here && <EffectCard place={here.place} raw={raw} hasPricings={!!pricingList?.length} pick={seenPick} swapped={vsLabel ? versusAt?.dataset ?? null : null} results={seen} runMixes={runMixes} years={years} /> }} />}
         {tab.startsWith("ds:") && show.explore && exploreBar(topicOf(tab.slice(3)))}
         {tab.startsWith("ds:") && (() => {
           const node = tab.slice(3);
@@ -661,13 +694,14 @@ export function App() {
         {tab === "audit" && !readOnly && <AuditTab state={state} result={result} />}
       </ReasonsContext.Provider></DemandContext.Provider></PeriodsContext.Provider></ChartExportContext.Provider></main>
       {loaded && <footer className="statusbar">
-        {/* The scenarios sit along the foot, an icon on a phone (UI-NEXT-002). */}
-        {[false, true].map((icon) => <ScenarioSwitch key={String(icon)} icon={icon} names={chartNames} list={versionList} shown={pick.version} compared={pick.baseline} madeOf={madeOfShown} openScenarios={() => open("versions")} />)}
-        {show.statusBar && <>
-        <span className="model-name" title={state.name}>{state.name}</span>
-        {readOnly && <span className="status read-only" title={`Signed with key id ${readOnly.keyId}`}>Read-only reviewer file from {readOnly.from}</span>}
-        <span className={busy ? "status busy" : "status"} aria-live="polite" title={statusLine(busy, result?.ms)}>{statusLine(busy, result?.ms).split(" · ")[0]}</span>
-        </>}
+        {/* The base at the left and what it is compared with at the right (UI-NEXT-002, UI-NEXT-026). */}
+        <ScenarioSwitch names={chartNames} list={versionList} base={pick.version} compared={vsLabel ?? pick.baseline} groups={footGroups} madeOf={madeOfShown} openScenarios={() => open("versions")}
+          compare={(i) => { setVersus(i?.versus ? { model: state.name, over: pick.baseline, at: i.versus } : null); if (!i?.versus) versionList.compare(i?.label ?? null); }}>
+          {show.statusBar && <>
+          {readOnly && <span className="status read-only" title={`Signed with key id ${readOnly.keyId}`}>Read-only reviewer file from {readOnly.from}</span>}
+          {statusLine(busy || (!!vsLabel && !vsDone)) && <span className="status busy" aria-live="polite">{statusLine(true)}</span>}
+          </>}
+        </ScenarioSwitch>
       </footer>}
       {dialog === "save" && <SaveDialog state={state} onClose={() => setDialog(null)} />}
       {dialog === "open" && <OpenDialog initialFile={openFile} onClose={() => { setDialog(null); setOpenFile(null); }} onLoad={(s, note) => { setDialog(null); setOpenFile(null); load(s, openingTab("open"), note); }} />}

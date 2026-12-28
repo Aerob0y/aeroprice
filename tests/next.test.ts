@@ -60,17 +60,10 @@ describe("the shell and its pages", () => {
     expect(nav).toMatch(/aria-current="page"[^>]*>Results</);
     expect(nav).not.toContain("aria-haspopup");
     expect(nav).not.toMatch(/›|&gt;/);
-    // The scenario shown and the one compared with are two chips in their own colours, and one icon on a narrow screen.
-    const list = {} as Parameters<typeof ScenarioSwitch>[0]["list"];
-    const chips = renderToStaticMarkup(createElement(ScenarioSwitch, { list, shown: "Plan A", compared: "Plan B", madeOf: [], openScenarios: () => {} }));
-    expect(chips).toMatch(/next-shown" style="--c:([^"]+)".*<b>Plan A<\/b>.*next-compared" style="--c:(?!\1)[^"]+".*<b>Plan B<\/b>/);
-    expect(chips).not.toContain("next-switch-icon");
-    const icon = renderToStaticMarkup(createElement(ScenarioSwitch, { icon: true, list, shown: "Plan A", compared: "Plan B", madeOf: [], openScenarios: () => {} }));
-    expect(icon).toContain("next-switch-icon");
-    expect(chips).toMatch(/^<button class="next-scenarios">Scenarios:<\/button>/);
-    expect(icon).not.toContain("Scenarios:");
-    expect(icon).not.toContain("next-shown");
-    expect(chips).toContain('aria-label="Showing Plan A, compared with Plan B"');
+    // The base and what it is compared with, each in its own colour, along the foot.
+    const foot = renderToStaticMarkup(createElement(ScenarioSwitch, { list: { items: [], choose: () => {} }, base: "Plan A", compared: "Plan B", groups: [], compare: () => {}, madeOf: [], openScenarios: () => {} }));
+    expect(foot).toMatch(/next-shown" style="--c:([^"]+)".*<small>Base<\/small><b>Plan A<\/b>.*next-compared" style="--c:(?!\1)[^"]+".*<small>Compare<\/small><b>Plan B<\/b>/);
+    expect(foot).toContain('aria-label="Compare: Plan B"');
     const head = renderToStaticMarkup(createElement(PagesBar, { tab: storyTab("disposals", 1), open: () => {} }));
     for (const name of ["Asset base", "Depreciation", "Tilted depreciation", "Revaluation", "Disposals", "Useful lives", "Remaining lives"]) expect(head).toContain(`>${name}<`);
   });
@@ -305,7 +298,10 @@ describe("the shell and its pages", () => {
     const two = low(["Airfield", "Terminal"], "$m, nominal · FY26 to FY28 · Pool: Airfield");
     expect(two.title.subtext).toContain("Pool: Airfield");
     expect(two.grid.top).toBeGreaterThan(one.grid.top);
-    expect(low(["Airfield", "Terminal", "Landside", "Buildings", "Equipment", "Land"], "$m").grid.bottom).toBeGreaterThan(one.grid.bottom);
+    // The key is one line that slides on every graph, so its names never take room from the plot.
+    expect(readFileSync("src/app/components/next/MiniChart.tsx", "utf8")).toContain('className="next-key slide-key"');
+    // Tilt's graphs shrink to their cards too, so neither runs over the other or its key.
+    expect(phone).toContain(".next-tilt .next-pair .next-price .next-fit { min-height: 90px; }");
   });
 
   it("gives each chart a band of colour on a phone, not a box (covers UI-NEXT-022)", () => {
@@ -328,10 +324,11 @@ describe("the shell and its pages", () => {
     expect(deskPairHeight(2000, 93, 110, 660, 370)).toBe(660);
   });
 
-  it("gives the model's name in full and no run time on the foot bar (covers UI-NEXT-024)", () => {
-    const css = readFileSync("src/app/components/next/next.css", "utf8");
-    expect(css).toContain(".statusbar:has(.next-switch) .model-name { white-space: normal; overflow: visible;");
-    expect(readFileSync("src/app/App.tsx", "utf8")).toContain('statusLine(busy, result?.ms).split(" · ")[0]');
+  it("gives no file name and no run time on the foot bar (covers UI-NEXT-024)", () => {
+    const app = readFileSync("src/app/App.tsx", "utf8");
+    const foot = app.slice(app.indexOf('<footer className="statusbar">'), app.indexOf("</footer>"));
+    expect(foot).not.toMatch(/state\.name\}<|result\?\.ms|Up to date/);
+    expect(foot).toContain("statusLine(");
   });
 
   it("slides a wide table under its first column on a phone (covers UI-NEXT-025)", () => {
@@ -455,7 +452,7 @@ describe("the shell and its pages", () => {
 
   it("shows names in full (covers UI-NEXT-010)", () => {
     const long = "Terminal programme with the second runway and the long name";
-    const chips = renderToStaticMarkup(createElement(ScenarioSwitch, { list: {} as Parameters<typeof ScenarioSwitch>[0]["list"], shown: long, compared: long, madeOf: [], openScenarios: () => {} }));
+    const chips = renderToStaticMarkup(createElement(ScenarioSwitch, { list: { items: [], choose: () => {} }, base: long, compared: long, groups: [], compare: () => {}, madeOf: [], openScenarios: () => {} }));
     expect(chips.split(`<b>${long}</b>`)).toHaveLength(3);
     expect(readFileSync("src/app/components/next/next.css", "utf8")).not.toMatch(/ellipsis/);
     expect(readFileSync("src/app/components/Views.tsx", "utf8")).not.toMatch(/width: \d+, overflow: "truncate"/);

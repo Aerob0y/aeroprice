@@ -42,7 +42,7 @@ export function MiniKey(props: { items: readonly KeyItem[]; years: readonly stri
   let last = years.length - 1;
   while (last >= 0 && !items.some((k) => typeof k.values?.[last] === "number")) last--;
   return (
-    <span className="next-key">
+    <span className="next-key slide-key">
       {last >= 0 && <span>{years[last]}</span>}
       {items.map((k) => {
         const v = k.values?.[last];
