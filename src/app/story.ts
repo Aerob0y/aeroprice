@@ -168,6 +168,7 @@ export const TOPICS: readonly Topic[] = [
       { short: "Against traffic", question: "Is investment keeping pace with traffic?", chart: view("capexPax") },
       { short: "Since last plan", question: "What moved since the compared-with version?", chart: view("capexMoved") },
       { short: "Change table", question: "Which projects were added, removed, moved or changed, year by year?", chart: view("changeCapex") },
+      { short: "Year by year", question: "What is in the capital plan, year by year, inside and outside a pricing period?", chart: view("capitalPlan") },
     ],
   },
   {
@@ -178,7 +179,6 @@ export const TOPICS: readonly Topic[] = [
     steps: [
       { short: "Project register", question: "What is each project, what is assumed, and what does it add to the price?", chart: view("projectRegister") },
       { short: "Largest price effects", question: "Which projects add most to the price per passenger?", chart: view("projectPrice") },
-      { short: "Capital plan", question: "What is in the capital plan, year by year, inside and outside a pricing period?", chart: view("capitalPlan") },
     ],
   },
   {
@@ -491,14 +491,20 @@ export function savedViewOf(id: TopicId, step: number, pick: { version: string; 
   return { kind: "view", id: `view:${id}:${c.kind}:${key}:${pick.version}:${baseline ?? ""}`, title: s.short, topic: id, step: ref, version: pick.version, baseline };
 }
 
-/** The story step a saved view draws, found by its chart wherever the step now sits; null when it has gone. */
+/**
+ * The story step a saved view draws, found by its chart wherever the step now sits, on its own tab first, then on any
+ * other (the capital plan table moved from Projects to Capex); null when it has gone.
+ */
 export function findSavedStep(v: SavedView): { topic: TopicId; step: number; storyStep: StoryStep } | null {
-  const t = TOPICS.find((x) => x.id === v.topic);
-  if (!t) return null;
-  const i = t.steps.findIndex((s) => {
-    const c = s.chart;
-    // A saved decision or decision summary (gone with the Options and Pricing tabs) finds no step.
-    return c.kind === "view" && v.step.kind === "view" && c.name === v.step.name;
-  });
-  return i < 0 ? null : { topic: t.id, step: i + 1, storyStep: t.steps[i]! };
+  const own = TOPICS.find((x) => x.id === v.topic);
+  if (!own) return null;
+  for (const t of [own, ...TOPICS.filter((x) => x !== own)]) {
+    const i = t.steps.findIndex((s) => {
+      const c = s.chart;
+      // A saved decision or decision summary (gone with the Options and Pricing tabs) finds no step.
+      return c.kind === "view" && v.step.kind === "view" && c.name === v.step.name;
+    });
+    if (i >= 0) return { topic: t.id, step: i + 1, storyStep: t.steps[i]! };
+  }
+  return null;
 }

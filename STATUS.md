@@ -20,6 +20,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - [ ] 10. First full run of the four protocols; independent check against the existing engines
 
 ## Done recently
+- 2026-12-28: Capital plan and Projects no longer overlap (Michael's ask, UI-PROJ-001, UI-CAPPLAN-001): the year by year table is on Capital plan, the spend by plan chart is listed there only, and Projects is now called Project price effects.
 - 2026-12-28: the foot bar is Base at the left and Compare at the right (Michael's ask, UI-NEXT-026): Compare lists the open section's versions first (Opex on Costs), then the scenarios, then the other inputs' versions, and an input's version is compared with everything else the same; no file name, "Up to date" or run time any more.
 - 2026-12-28: on a phone every chart's key is one line that slides sideways (Michael's ask, GRA-PHONE-004), in place of rows that took room from the plot; a tap on a name still puts its series away.
 - 2026-12-28: one look and a site map (Michael's ask, UI-SITE-001 to 004): the old look and its switch are gone; Site map under Home lists every page and, with a tick, every chart; no page or chart sits in two places any more, with tests that keep it so; and words that ran over each other or off the edge on seven charts are fixed.

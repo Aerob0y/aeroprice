@@ -337,6 +337,7 @@ export const LISTED_ELSEWHERE: Partial<Record<TopicId, Readonly<Record<string, {
   remainingLives: { "lives:remaining:ending": { topic: "depreciation", id: "view:livesEnding" } },
   prices: { "Revenue|Charge": { topic: "revenue", id: "view:revenueBilled" } },
   revenue: { "view:explainer": { page: "explainer" } },
+  projects: { "proj:spend": { topic: "capex", id: "Amount|Plan" } },
 };
 
 /** What a chart draws, so two with the same key are the same picture whatever they are called (UI-SITE-003). */
@@ -719,9 +720,10 @@ export function keyChartTag(entry: StoryEntry, list: readonly PageChart[]): stri
 
 /**
  * Pages whose Main charts start on story steps out of step order (UI-LAB-007, by step number): Prices leads with the price each
- * category of passenger pays (airfield and terminal added), then each charge, then the average.
+ * category of passenger pays (airfield and terminal added), then each charge, then the average; Capital plan has its
+ * year by year table third.
  */
-const MAIN_STEPS: Partial<Record<TopicId, number[]>> = { prices: [7, 1, 2, 3, 4, 5, 6] };
+const MAIN_STEPS: Partial<Record<TopicId, number[]>> = { prices: [7, 1, 2, 3, 4, 5, 6], capex: [1, 2, 6, 3, 4, 5] };
 
 /** The step a page opens on when sent to its first step (UI-LAB-007): Prices opens on By category. */
 export function openingStep(id: TopicId): number {
@@ -730,11 +732,13 @@ export function openingStep(id: TopicId): number {
 
 /** How many charts a page pins as its Main charts before the reader pins their own (UI-LAB-007). */
 export const MAIN_DEFAULT = 4;
+/** Pages that pin more: Capital plan has its year by year table beside its four charts. */
+const MAIN_COUNT: Partial<Record<TopicId, number>> = { capex: 5 };
 
 /**
  * A page's Main charts (UI-LAB-007): the reader's pins kept in the model for this page, in pin order, dropping charts
  * the page no longer lists; with none kept, the charts the tab's story steps open on, in step order (a step that is a
- * generated chart gives that chart), then the other hand-picked charts, never a table, up to MAIN_DEFAULT.
+ * generated chart gives that chart), then the other hand-picked charts, never a table, up to MAIN_DEFAULT (or the page's MAIN_COUNT).
  */
 export function mainCharts(id: TopicId, list: readonly PageChart[], pinned: readonly string[] | undefined): PageChart[] {
   if (pinned) return pinned.flatMap((p) => list.filter((c) => c.id === p));
@@ -744,7 +748,7 @@ export function mainCharts(id: TopicId, list: readonly PageChart[], pinned: read
   for (const x of ids) {
     const c = list.find((y) => y.id === x);
     if (c && c.kind !== "table" && !out.includes(c)) out.push(c);
-    if (out.length === MAIN_DEFAULT) break;
+    if (out.length === (MAIN_COUNT[id] ?? MAIN_DEFAULT)) break;
   }
   return out;
 }

@@ -422,6 +422,8 @@ describe("the chart side panel", () => {
     expect(prices.indexOf("view:categoryPrices")).toBe(0);
     expect(openingStep("prices")).toBe(7);
     expect(openingStep("traffic")).toBe(1);
+    // Capital plan pins five: its year by year table third (UI-CAPPLAN-001).
+    expect(mainCharts("capex", pageCharts("capex", southlakeResults()), undefined).map((c) => c.name)).toEqual(["Investment", "Big projects", "Year by year", "Against traffic", "Since last plan"]);
 
     // Search keeps the charts holding every word, case ignored.
     expect(searchCharts(list, "").length).toBe(list.length);

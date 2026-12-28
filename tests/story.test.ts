@@ -9,7 +9,8 @@ import { aggregate } from "../src/graphing/aggregate.js";
 import { distinctValues } from "../src/graphing/views.js";
 import { defaultSpec } from "../src/app/components/Explorer.js";
 import { defaultVersionPick, exploreDatasets, findSavedStep, OVERVIEW, PRESET_NODE, presetSpec, parseStoryTab, storyTab, topic, topicOf, TOPICS, upgradeTab, WHATIF_CAPEX_TOOLS, type PresetName, type TopicId } from "../src/app/story.js";
-import { hasPage, PAGES } from "../src/app/chartPage.js";
+import { hasPage, LISTED_ELSEWHERE, PAGES } from "../src/app/chartPage.js";
+import { PLACES } from "../src/app/next.js";
 import type { SavedView } from "../src/contracts/chart.js";
 import { southlakeState } from "./southlake.js";
 
@@ -60,7 +61,9 @@ describe("Index tabs", () => {
 
 describe("Projects tab", () => {
   it("sits after Capex with the register, the largest price effects and project_impacts charts (covers UI-PROJ-001)", () => {
-    expect([topic("projects").name, topic("projects").steps.map((s) => s.short), topic("projects").datasets]).toEqual(["Projects", ["Project register", "Largest price effects", "Capital plan"], ["input:projects", "project_impacts"]]);
+    expect([topic("projects").name, topic("projects").steps.map((s) => s.short), topic("projects").datasets]).toEqual(["Projects", ["Project register", "Largest price effects"], ["input:projects", "project_impacts"]]);
+    expect(PLACES.flatMap((p) => p.items).find((i) => i.kind === "topic" && i.id === "projects")!.name).toBe("Project price effects");
+    expect(LISTED_ELSEWHERE.projects).toEqual({ "proj:spend": { topic: "capex", id: "Amount|Plan" } });
     expect(hasPage("projects")).toBe(true);
     const extra = PAGES.projects!.extra!;
     expect(extra.every((c) => c.node === "project_impacts")).toBe(true);
