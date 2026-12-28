@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { ChartData } from "../src/contracts/chart.js";
-import { chartOption } from "../src/app/components/Chart.js";
+import { chartOption, keyMarks, PHONE_KEY, slideKey } from "../src/app/components/Chart.js";
 import { isPhone, phoneFold, phoneOption, PHONE_FONT, tickInterval } from "../src/graphing/phone.js";
 
 const years = Array.from({ length: 10 }, (_, i) => `FY${2028 + i}`);
@@ -54,7 +54,7 @@ describe("phone charts use larger text and no data labels (covers GRA-PHONE-003)
 });
 
 describe("phone charts show few year labels and a short legend below (covers GRA-PHONE-004)", () => {
-  it("shows at most five year labels, four gridlines and a short wrapping legend at the foot", () => {
+  it("shows at most five year labels, four gridlines and the legend at the foot", () => {
     expect(tickInterval(5)).toBe(0);
     expect(tickInterval(10)).toBe(1);
     expect(tickInterval(25)).toBe(4);
@@ -71,6 +71,23 @@ describe("phone charts show few year labels and a short legend below (covers GRA
     expect(flipped.xAxis.splitNumber).toBe(4);
     // Its names each have a row, so every one shows (UI-SITE-004).
     expect(flipped.yAxis.axisLabel).toMatchObject({ interval: 0, hideOverlap: true });
+  });
+
+  it("draws the legend as one line that slides, whatever the names, and its marks as the series are drawn", () => {
+    const o = phoneOption(chartOption(many, "stacked", "Opex", "$000", false), years.length);
+    const slid = slideKey(o) as unknown as { legend: { show: boolean; data: string[] }; grid: { bottom: number } };
+    // The picture leaves one row, and the page draws the names there.
+    expect(slid.legend.show).toBe(false);
+    expect(slid.grid.bottom).toBe(PHONE_KEY + 2);
+    const long = { ...many, series: many.series.map((x) => ({ ...x, name: `${x.name} with a very long name indeed` })) };
+    expect((slideKey(phoneOption(chartOption(long, "stacked", "Opex", "$000", false), years.length)) as unknown as typeof slid).grid.bottom).toBe(slid.grid.bottom);
+    expect(keyMarks(o, (n) => `c-${n}`).map((k) => k.name)).toEqual(slid.legend.data);
+    const marks = keyMarks({ legend: { data: ["Bar", "Line", "Compared"] }, series: [{ name: "Bar", type: "bar" }, { name: "Line", type: "line" }, { name: "Compared", type: "line", lineStyle: { type: "dashed" } }] }, () => "#000");
+    expect(marks.map((k) => k.mark)).toEqual(["box", "line", "dash"]);
+    const css = readFileSync("src/app/styles.css", "utf8");
+    expect(css).toMatch(new RegExp(`\\.slide-key \\{[^}]*flex-wrap: nowrap;[^}]*height: ${PHONE_KEY}px;[^}]*overflow-x: auto;`));
+    // One series needs no key and takes no room for one.
+    expect((slideKey({ legend: { show: false }, grid: {} }) as unknown as typeof slid).grid.bottom).toBeLessThan(10);
   });
 });
 

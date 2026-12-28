@@ -305,7 +305,10 @@ describe("the shell and its pages", () => {
     const two = low(["Airfield", "Terminal"], "$m, nominal · FY26 to FY28 · Pool: Airfield");
     expect(two.title.subtext).toContain("Pool: Airfield");
     expect(two.grid.top).toBeGreaterThan(one.grid.top);
-    expect(low(["Airfield", "Terminal", "Landside", "Buildings", "Equipment", "Land"], "$m").grid.bottom).toBeGreaterThan(one.grid.bottom);
+    // The key is one line that slides on every graph, so its names never take room from the plot.
+    expect(readFileSync("src/app/components/next/MiniChart.tsx", "utf8")).toContain('className="next-key slide-key"');
+    // Tilt's graphs shrink to their cards too, so neither runs over the other or its key.
+    expect(phone).toContain(".next-tilt .next-pair .next-price .next-fit { min-height: 90px; }");
   });
 
   it("gives each chart a band of colour on a phone, not a box (covers UI-NEXT-022)", () => {

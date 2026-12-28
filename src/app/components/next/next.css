@@ -287,6 +287,7 @@ main.next-page { max-width: 1680px; }
   .next-pair { margin: 0 -8px; }
   .next-pair > .next-card { padding: 6px 8px; border: 0; border-radius: 0; background: var(--card); }
   .next-pair > .next-card + .next-card { background: #EAF3F1; }
+  .next-pair .lab-other { background: none; }
   .next-home .next-graph { margin: -8px -8px 0; border: 0; border-radius: 0; }
   .next-topic > .next-side { padding: 6px 0; }
   .next-topic .next-all { margin: 8px 0; }
@@ -301,6 +302,7 @@ main.next-page { max-width: 1680px; }
   .next-pair .panel .controls { margin-bottom: 4px; }
   .next-pair .panel .controls .segmented button, .next-slot .segmented button { min-height: 32px; padding: 4px 6px; font-size: 13px; }
   .next-tilt .next-pair { --card-h: max(215px, calc((100svh - 204px) / 2)); }
+  .next-tilt .next-pair .next-price .next-fit { min-height: 90px; }
   .next-tilt .next-pair > .next-card { margin: 0; }
   .next-tilt > .next-tools { gap: 4px 10px; margin-bottom: 6px; }
   .next-tilt .next-choice, .next-tilt .next-tick { font-size: 13px; }

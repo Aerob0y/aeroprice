@@ -61,7 +61,7 @@ const isTotal = (s: Loose) => s.silent === true && /^Total( \(.*\))?$/.test(Stri
 /**
  * The house-rule chart option adjusted for a phone (GRA-PHONE-003, GRA-PHONE-004): larger title and labels, the
  * subtitle cut to its unit, no data labels on bars or points (totals over stacks dropped) but a bridge's, at most five
- * year labels, four value gridlines, a wrapping legend below in larger text, and no zoom toolbar.
+ * year labels, four value gridlines, the legend below in larger text (on the page a line that slides, GRA-PHONE-004), and no zoom toolbar.
  */
 export function phoneOption<T extends object>(option: T, categories: number): T {
   const o = option as unknown as Loose;

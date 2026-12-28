@@ -107,7 +107,20 @@ table caption { text-align: left; color: var(--quiet); padding: 4px 8px; caption
 .breadcrumb { margin: 4px 0 8px; font-size: 13px; }
 .chart { width: 100%; margin: 0 auto; }
 /* The space a chart is sized in (GRA-SIZE-001 to 004): a chart narrowed to the widest ratio is centred in it. */
-.chart-frame { width: 100%; min-width: 0; }
+.chart-frame { position: relative; width: 100%; min-width: 0; }
+/* On a phone a chart's key is one line that slides sideways, its edges faded where it runs on (GRA-PHONE-004). */
+@media (max-width: 699px) {
+  .slide-key { display: flex; flex-wrap: nowrap; flex: none; align-items: center; gap: 12px; height: 26px; margin: 0 -8px; padding: 0 12px 0 8px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; font-size: 12px; mask-image: linear-gradient(to right, transparent, #000 8px, #000 calc(100% - 12px), transparent); }
+  .slide-key::-webkit-scrollbar { display: none; }
+  .slide-key > * { flex: none; white-space: nowrap; }
+}
+/* Over the foot of the drawing, which leaves it the same 26px (PHONE_KEY in Chart.tsx). */
+.chart-key { position: absolute; left: 0; right: 0; bottom: 0; }
+.chart-key button { display: inline-flex; align-items: center; gap: 5px; height: 26px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--ink); font: inherit; }
+.chart-key button[aria-pressed="false"] { opacity: .4; }
+.chart-key i { width: 14px; border-top: 3px solid; }
+.chart-key i.dash { border-top-style: dashed; }
+.chart-key i.box { width: 10px; height: 10px; border: 0; border-radius: 2px; background: currentColor; }
 .actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
 
 /* Explorer: what to chart as a sentence, the filter bar, and pop-up pickers (GRA-FLT). */
