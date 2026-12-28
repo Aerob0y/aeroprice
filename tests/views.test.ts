@@ -259,7 +259,7 @@ describe("opex and CPI nodes", () => {
     const opex: Table = { name: "input:opex", columns: [], rows: [{ Version: "V", FY: "FY1", Division: "D", Amount: "0", Pool: "P" }] };
     const allocated: Table = { name: "allocated:opex", columns: [], rows: [{ Version: "V", FY: "FY1", Division: "D", Amount: "0", "End point": "E" }] };
     const charges: Table = { name: "charges", columns: [], rows: [{ Charge: "C", Recovers: "E" }] };
-    const rows = opexShareNode.run({ datasets: { charges }, settings: {}, nodes: { "input:opex": opex, "allocated:opex": allocated } }).rows;
+    const rows = opexShareNode().run({ datasets: { charges }, settings: {}, nodes: { "input:opex": opex, "allocated:opex": allocated } }).rows;
     expect(rows).toEqual([{ Version: "V", FY: "FY1", Division: "D", "Total opex": "0", "Priced opex": "0", "Priced share": null }]);
   });
 

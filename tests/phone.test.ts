@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { ChartData } from "../src/contracts/chart.js";
-import { chartOption, keyMarks, PHONE_KEY, slideKey } from "../src/app/components/Chart.js";
+import { chartOption, foldOther, keyMarks, PHONE_KEY, slideKey } from "../src/app/components/Chart.js";
 import { isPhone, phoneFold, phoneOption, PHONE_FONT, tickInterval } from "../src/graphing/phone.js";
 
 const years = Array.from({ length: 10 }, (_, i) => `FY${2028 + i}`);
@@ -34,6 +34,36 @@ describe("phone charts keep the largest series and Other (covers GRA-PHONE-001)"
     const data: ChartData = { categories: years, seriesColumn: "Pool", series: [...v("Base", 1), ...v("High", 2)], versions: { primary: "Base", list: ["Base", "High"] } };
     const others = phoneFold(data).series.filter((s) => s.group === "Other (3)");
     expect(others.map((s) => [s.name, s.version, s.values[0]])).toEqual([["Other (3) (Base)", "Base", "-0.5"], ["Other (3) (High)", "High", "-1"]]);
+  });
+});
+
+describe("only series that add up are folded into Other (covers GRA-FOLD-001)", () => {
+  const pools: ChartData = { categories: years, seriesColumn: "Pool", unit: "share", series: Array.from({ length: 12 }, (_, i) => ({ name: `Pool ${i + 1}`, values: flat(0.9) })) };
+  const other = (d: ChartData) => d.series.filter((s) => s.name.startsWith("Other"));
+  it("draws every pool's share, on a phone too, so nothing passes 100%", () => {
+    expect(foldOther(pools, "line")).toBe(pools);
+    expect(phoneFold(pools, undefined, "line")).toBe(pools);
+  });
+  it("keeps prices and ratios apart too", () => {
+    for (const kind of ["none", "ratio"] as const) {
+      const prices: ChartData = { ...pools, unit: "$ per passenger", aggregation: { kind, acrossCategories: false, acrossSeries: kind === "ratio" } };
+      expect(foldOther(prices, "bar")).toBe(prices);
+    }
+  });
+  it("gives Other the share of the rest together when the parts are known, for each version", () => {
+    // Three large divisions, then one of 100 at 90% and one of 300 at 50%: together 240 of 400, 60%.
+    const line = (name: string, version: string, priced: number, total: number) => ({ name: `${name} (${version})`, group: name, version, values: flat(priced / total), ratioParts: { numerator: flat(priced), denominator: flat(total), scale: 1 } });
+    const share: ChartData = {
+      categories: years, seriesColumn: "Division", unit: "share", versions: { primary: "Base", list: ["Base", "High"] },
+      aggregation: { kind: "ratio", acrossCategories: true, acrossSeries: true },
+      series: ["Base", "High"].flatMap((v) => [line("A", v, 10, 10), line("B", v, 95, 100), line("C", v, 92, 100), line("D", v, 90, 100), line("E", v, v === "Base" ? 150 : 270, 300)]),
+    };
+    const others = phoneFold(share, undefined, "line").series.filter((s) => s.group === "Other (2)");
+    expect(others.map((s) => [s.version, s.values[0]])).toEqual([["Base", "0.6"], ["High", "0.9"]]);
+  });
+  it("still folds amounts, and shares the chart stacks", () => {
+    expect(other(foldOther({ ...pools, unit: "$000" }, "line"))).toHaveLength(1);
+    expect(other(foldOther(pools, "stacked"))).toHaveLength(1);
   });
 });
 

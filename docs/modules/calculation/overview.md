@@ -70,7 +70,7 @@ flowchart LR
 | `average_price` | `prices` | Average price per passenger: passenger-charge revenue over passengers, by version and year | Charts (#42) |
 | `period_steps` | `prices`, `average_price` | Price change as each pricing period starts, per charge and on average, by version | Overview callouts (#47) |
 | `cpi_index` | `input:parameters` (CPI), `timegrid` | CPI index, 1 in the first model year, by version and year | Charts (#48) |
-| `opex_share` | dataset `charges`, `input:opex`, `allocated:opex` | Total and priced opex and the priced share, by version, year and division | Charts (#48) |
+| `opex_share` | dataset `charges`, `opex_forecast` (or `input:opex`), `allocated:opex` | Total and priced opex and the priced share, by version, year and division | Charts (#48) |
 | `opex_per_passenger` | `opex_share`, `input:traffic`, `cpi_index` | Priced opex per passenger, nominal and in first-year dollars | Charts (#48) |
 
 Money is in $000 throughout; prices are in dollars per unit of the charge's basis (passenger, tonne MCTOW, movement).
