@@ -16,17 +16,17 @@ export interface PeriodBand {
 
 /**
  * The periods as bands over the chart's categories: each period runs from its first year to the year before the next
- * period starts (the last to the end of the axis). Starts not on the axis are dropped; years before the first start
+ * period starts (the last to its own last year where that is given as `to`, else to the end of the axis). Starts not on the axis are dropped; years before the first start
  * belong to no band.
  */
-export function periodBands(starts: readonly { period: string; at: string }[], categories: readonly string[]): PeriodBand[] {
+export function periodBands(starts: readonly { period: string; at: string; to?: string }[], categories: readonly string[]): PeriodBand[] {
   const on = starts
-    .map((s) => ({ period: s.period, i: categories.indexOf(s.at) }))
+    .map((s) => ({ period: s.period, i: categories.indexOf(s.at), to: s.to }))
     .filter((s) => s.i >= 0)
     .sort((a, b) => a.i - b.i)
     // Two periods starting in the same year keep the first.
     .filter((s, k, all) => k === 0 || all[k - 1]!.i !== s.i);
-  return on.map((s, k) => ({ period: s.period, from: s.i, to: k + 1 < on.length ? on[k + 1]!.i - 1 : categories.length - 1 }));
+  return on.map((s, k) => ({ period: s.period, from: s.i, to: k + 1 < on.length ? on[k + 1]!.i - 1 : s.to === undefined ? categories.length - 1 : Math.max(s.i, categories.reduce((last, c, i) => (c <= s.to! ? i : last), s.i)) }));
 }
 
 /** Light shading for a band, and the grey for years outside the consulted period. */
@@ -60,7 +60,7 @@ export function bandAreas(bands: readonly PeriodBand[], categories: readonly str
 }
 
 /** Pricing periods shaded on the chart (GRA-BAND-001, 002), through `withAreas`. */
-export function withPeriodBands<T extends { series?: unknown; grid?: unknown; xAxis?: unknown; dataZoom?: unknown }>(option: T, categories: readonly string[], starts: readonly { period: string; at: string }[], shading: PeriodShading): T {
+export function withPeriodBands<T extends { series?: unknown; grid?: unknown; xAxis?: unknown; dataZoom?: unknown }>(option: T, categories: readonly string[], starts: readonly { period: string; at: string; to?: string }[], shading: PeriodShading): T {
   return withAreas(option, categories, bandAreas(periodBands(starts, categories), categories, shading), BAND_SERIES);
 }
 
@@ -68,7 +68,7 @@ export function withPeriodBands<T extends { series?: unknown; grid?: unknown; xA
  * Each pricing period shaded on any chart by year, unless it shades them already (UI-NEXT-008). A chart that names the
  * periods itself keeps its own names. Charts not by year, and bars lying on their side, are left as they are.
  */
-export function withDefaultBands<T extends { series?: unknown; grid?: unknown; xAxis?: unknown; dataZoom?: unknown }>(option: T, categories: readonly string[], starts: readonly { period: string; at: string }[]): T {
+export function withDefaultBands<T extends { series?: unknown; grid?: unknown; xAxis?: unknown; dataZoom?: unknown }>(option: T, categories: readonly string[], starts: readonly { period: string; at: string; to?: string }[]): T {
   const x = option.xAxis as { type?: string } | undefined;
   const series = (Array.isArray(option.series) ? option.series : []) as { name?: unknown; markLine?: unknown }[];
   if (!x || Array.isArray(x) || x.type !== "category" || Array.isArray(option.grid) || !categories.length || !categories.every((c) => /^FY\d{4}$/.test(c)) || series.some((s) => s.name === BAND_SERIES)) return option;

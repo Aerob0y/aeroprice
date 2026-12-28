@@ -455,8 +455,7 @@ export function WhatIf({ model, raw, pick, bar, results, runMixes, draft, setDra
     <div className="sandbox what-if">
       {bar}
       <section className="panel">
-        <h2>What-if</h2>
-        <About>Ask questions of {version || "the chosen version"}: each question is a set of changes, priced beside {version} and compared by pricing period. Nothing here is saved to the model or the save file; it goes when you close the page or press Clear all.</About>
+        <div className="title-note"><h2>What if</h2><About>Ask questions of {version || "the chosen version"}: each question is a set of changes, priced beside {version} and compared by pricing period. Nothing here is saved to the model or the save file; it goes when you close the page or press Clear all.</About></div>
         <div className="what-if-presets" role="group" aria-label="Add a question">
           <button onClick={() => setDraft({ ...draft, questions: [...draft.questions, blankQuestion(draft.nextId)], nextId: draft.nextId + 1 })}>+ Blank question</button>
           <button onClick={() => add(sensitivityQuestions(draft, draft.nextId))} title="WACC and CPI ±1 point, traffic ±10%, capex ±20%, opex ±10%, each its own question">+ Sensitivities</button>

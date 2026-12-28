@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { ChartData } from "../src/contracts/chart.js";
 import { chartOption } from "../src/app/components/Chart.js";
-import { isPhone, phoneFold, phoneOption, PHONE_FONT, shortName, tickInterval } from "../src/graphing/phone.js";
+import { isPhone, phoneFold, phoneOption, PHONE_FONT, tickInterval } from "../src/graphing/phone.js";
 
 const years = Array.from({ length: 10 }, (_, i) => `FY${2028 + i}`);
 const flat = (v: number) => years.map(() => String(v));
@@ -64,8 +64,8 @@ describe("phone charts show few year labels and a short legend below (covers GRA
     expect(o.yAxis.splitNumber).toBe(4);
     expect(o.legend.bottom).toBe(0);
     expect(o.legend.type).toBe("plain");
-    expect(o.legend.formatter("Specified terminal services and charges")).toBe("Specified termi…");
-    expect(shortName("Airfield")).toBe("Airfield");
+    // Names are whole, never cut with "…".
+    expect(o.legend.formatter).toBeUndefined();
     // A horizontal bar chart keeps its value axis as a value axis.
     const flipped = phoneOption({ xAxis: { type: "value" }, yAxis: { type: "category" }, series: [] }, 12) as unknown as Record<string, any>;
     expect(flipped.xAxis.splitNumber).toBe(4);

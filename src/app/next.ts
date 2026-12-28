@@ -111,19 +111,22 @@ const HOME_CHART: Readonly<Record<string, HomeChartId>> = {
 };
 /** The pages that compare and share: four pills alike, two by two under the graph. */
 const COMPARE = { band: "compare", kind: "card", tone: "plain", w: 244, h: 62 } as const;
+/** The two rows of main boxes, from the top of the graph's card to its foot, each box over its small ones. */
+const ROWS = [4, 250] as const, CARD = { w: 190, h: 88 } as const;
+const pillAt = (row: 0 | 1, i: number) => ({ y: ROWS[row] + CARD.h + 10 + 40 * i, w: CARD.w, h: 32 });
 const MOVED: Readonly<Record<string, Partial<Omit<NextHomeBox, "tab" | "chart">>>> = {
   // Six big boxes, two rows of three, that lead into prices (Michael 2026-12-24), all in one colour. Pricing options
   // holds the pricing periods, the tilt and the return allowed; the revenue needed is a small pill with prices.
-  existing: { x: 8, y: 120, w: 190 },
-  opex: { x: 232, y: 120, w: 190 },
-  passengers: { label: "Traffic", x: 456, y: 120, w: 190 },
-  capex: { x: 8, y: 306, w: 190 },
-  assets: { tone: "blue", x: 232, y: 306, w: 190 },
-  pricings: { band: "inputs", tone: "blue", x: 456, y: 306, w: 190 },
-  periods: { band: "inputs", kind: "pill", tone: "blue", x: 456, y: 384, w: 190, h: 28 },
-  wacc: { band: "inputs", tone: "blue", x: 456, y: 452, w: 190 },
-  prices: { x: 696, y: 174, w: 150, h: 150 },
-  revenue: { kind: "pill", x: 686, y: 375, w: 170, h: 28 },
+  existing: { x: 8, y: ROWS[0], ...CARD },
+  opex: { x: 232, y: ROWS[0], ...CARD },
+  passengers: { label: "Traffic", x: 456, y: ROWS[0], ...CARD },
+  capex: { x: 8, y: ROWS[1], ...CARD },
+  assets: { tone: "blue", x: 232, y: ROWS[1], ...CARD },
+  pricings: { band: "inputs", tone: "blue", x: 456, y: ROWS[1], ...CARD },
+  periods: { band: "inputs", kind: "pill", tone: "blue", x: 456, ...pillAt(1, 0) },
+  wacc: { band: "inputs", tone: "blue", x: 456, ...pillAt(1, 2) },
+  prices: { x: 696, y: 96, w: 150, h: 150 },
+  revenue: { kind: "pill", x: 686, y: 297, w: 170, h: 32 },
   changes: { ...COMPARE, x: 880, y: 480 },
   whatif: { ...COMPARE, x: 1132, y: 480 },
   airports: { ...COMPARE, x: 880, y: 554 },
@@ -134,7 +137,8 @@ const MOVED: Readonly<Record<string, Partial<Omit<NextHomeBox, "tab" | "chart">>
 const underCard = (b: HomeBox): Partial<HomeBox> => {
   const card = HOME_BOXES.filter((c) => c.kind === "card" && c.x === b.x && c.y < b.y).sort((l, r) => r.y - l.y)[0]!;
   const at = MOVED[card.id]!;
-  return { x: at.x!, y: at.y! + b.y - card.y, w: at.w!, ...(at.tone && at.tone !== "plain" ? { tone: at.tone } : {}) };
+  // The current Home's small boxes are 34 apart, the first 78 below the top of the main one.
+  return { x: at.x!, ...pillAt(at.y === ROWS[0] ? 0 : 1, Math.round((b.y - card.y - 78) / 34)), ...(at.tone && at.tone !== "plain" ? { tone: at.tone } : {}) };
 };
 
 const nextBox = (box: HomeBox): NextHomeBox => {
@@ -145,21 +149,21 @@ const nextBox = (box: HomeBox): NextHomeBox => {
 
 /** Traffic's other two pages, right after its box so they stay beside it where the boxes stack on a phone. */
 const TRAFFIC_PILLS: readonly NextHomeBox[] = ([["movements", "Movements", 4, '<path d="M4 28l40-14-12 26-8-10zM24 30v12"/>'], ["units", "Pricing units", 6, '<path d="M8 14h32v20H8zM16 14v8M24 14v11M32 14v8"/>']] as const).map(([id, label, step, icon], i): NextHomeBox => (
-    { id, band: "inputs", kind: "pill", tone: "blue", label, x: 456, y: 198 + 34 * i, w: 190, h: 28, tab: storyTab("traffic", step), icon, chart: "passengers" }));
+    { id, band: "inputs", kind: "pill", tone: "blue", label, x: 456, ...pillAt(0, i), tab: storyTab("traffic", step), icon, chart: "passengers" }));
 
 /** UI-NEXT-003: the current Home's boxes with room for one graph, and tilt and wash-ups with pricing periods in the pricing options. */
 export const NEXT_HOME_BOXES: readonly NextHomeBox[] = [
   ...HOME_BOXES.filter((b) => b.id !== "wacc").flatMap((b) => (b.id === "passengers" ? [nextBox(b), ...TRAFFIC_PILLS] : [nextBox(b)])),
-  { id: "tilt", band: "inputs", kind: "pill", tone: "blue", label: "Tilt and wash-ups", x: 456, y: 418, w: 190, h: 28, tab: "tilt", icon: '<path d="M6 40h36M6 34L40 10M31 9l10 0-2 10"/>', chart: "prices" },
+  { id: "tilt", band: "inputs", kind: "pill", tone: "blue", label: "Tilt and wash-ups", x: 456, ...pillAt(1, 1), tab: "tilt", icon: '<path d="M6 40h36M6 34L40 10M31 9l10 0-2 10"/>', chart: "prices" },
   // Last, so it follows the other two under Pricing options where the boxes stack on a phone.
   nextBox(HOME_BOXES.find((b) => b.id === "wacc")!),
 ];
 
 /** Each row of three runs into prices; a line between two boxes of a row has no arrowhead. */
 export const NEXT_HOME_ARROWS: readonly { path: string; plain?: boolean }[] = [
-  { path: "M202 156H228M426 156H452M202 342H228M426 342H452", plain: true },
-  { path: "M650 342H658Q666 342 666 334V249", plain: true },
-  { path: "M650 156H658Q666 156 666 164V249H676" },
+  { path: "M202 48H228M426 48H452M202 294H228M426 294H452", plain: true },
+  { path: "M650 294H658Q666 294 666 286V171", plain: true },
+  { path: "M650 48H658Q666 48 666 56V171H676" },
 ];
 
 /** The tab to show when the look changes: a page only the new look has opens its nearest page in the current one. */

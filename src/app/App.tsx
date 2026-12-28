@@ -77,7 +77,7 @@ import { GEAR_PAGES, itemTab, lookStore, placeOf, readLook, tabForLook, writeLoo
 import { LookButton, PagesBar, PlacesNav, ScenarioSwitch } from "./components/next/Shell.js";
 import { NextHome } from "./components/next/NextHome.js";
 import { PeriodsContext } from "./periodShade.js";
-import { periodFirstYears } from "../graphing/categoryPrices.js";
+import { periodSpans } from "../graphing/categoryPrices.js";
 import { EffectCard } from "./components/next/EffectCard.js";
 import { TiltPage } from "./components/next/TiltPage.js";
 import { WarningsFlag } from "./components/WarningsFlag.js";
@@ -252,7 +252,7 @@ export function App() {
   const inputScope = useMemo(() => (pageInput ? { raw, ...pageInput } : null), [raw, pageInput?.dataset]);
   const { pick, bar, setPick, label: versionLabel, scoped, list: versionList } = useVersionBar(results, model.datasets.versions, state.name, isNew ? null : inputScope);
   // The shown scenario's pricing periods, shaded behind every chart by year in the new look (UI-NEXT-008).
-  const shadedPeriods = useMemo(() => (isNew ? periodFirstYears(results.prices, pick.version) : null), [isNew, results.prices, pick.version]);
+  const shadedPeriods = useMemo(() => (isNew ? periodSpans(results.prices, pick.version) : null), [isNew, results.prices, pick.version]);
   // The pricings Home can show (UI-HOME-003).
   const pricedVersions = useMemo(() => (results.prices ? distinctValues(results.prices, "Version") : []), [results.prices]);
   // What the chosen pricing is made of, under the picker on the chart pages (UI-PRICING-002).
@@ -488,7 +488,7 @@ export function App() {
       </header>
       {/* One light row under the menu: the place's pages, then the page's charts, which a chart page puts here (UI-NEXT-017). */}
       {isNew && loaded && <div className="next-sub"><PagesBar tab={tab} open={(t) => { const id = parseStoryTab(t)?.topic; if (id && id !== "changes" && (!lastTab[id] || placeOf(lastTab[id])?.item === placeOf(t)?.item)) openTopic(id); else open(t as Tab); }} shown={(t) => !(presenting && t === "airports")}
-        extra={tab === "keycharts" && show.dataMenu ? <>{packDownloads(!!readOnly).map((d) => <button key={d.label} className="tab" disabled={d.disabled ?? false} onClick={() => fileAction(d.action)}>{d.label}</button>)}</> : undefined} />
+        extra={tab === "keycharts" && show.dataMenu ? <>{packDownloads(!!readOnly).map((d) => <button key={d.label} className="next-action" disabled={d.disabled ?? false} onClick={() => fileAction(d.action)}>{d.label}</button>)}</> : undefined} />
       <div ref={setChartsBar} /></div>}
       {error && <div className="issue error banner" onClick={() => setError(null)}><span>{error}</span><button className="banner-close" title="Close" aria-label="Close">×</button></div>}
       {notice && <div className="issue warning banner" onClick={() => setNotice(null)}><span>{notice}</span><button className="banner-close" title="Close" aria-label="Close">×</button></div>}
@@ -724,7 +724,7 @@ export function App() {
         {show.statusBar && <>
         <span className="model-name" title={state.name}>{state.name}</span>
         {readOnly && <span className="status read-only" title={`Signed with key id ${readOnly.keyId}`}>Read-only reviewer file from {readOnly.from}</span>}
-        <span className={busy ? "status busy" : "status"} aria-live="polite">{statusLine(busy, result?.ms)}</span>
+        <span className={busy ? "status busy" : "status"} aria-live="polite" title={isNew ? statusLine(busy, result?.ms) : undefined}>{isNew ? statusLine(busy, result?.ms).split(" · ")[0] : statusLine(busy, result?.ms)}</span>
         <span className="spacer" />
         <LookButton look={look} set={setLook} />
         </>}

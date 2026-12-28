@@ -521,6 +521,8 @@ export const waterfallDecorate = (total: (v: number) => string, step: (v: number
           itemStyle: { ...(s.itemStyle as object), color: colours[name], borderRadius: 0 },
           label: {
             show: true,
+            // A bridge's few values stay on a phone (GRA-PHONE-003).
+            onPhone: true,
             position: "top",
             color: DARK,
             formatter: (p: { dataIndex: number }) => {

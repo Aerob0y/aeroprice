@@ -308,7 +308,7 @@ export function KeyChartsPage(props: KeyChartsProps) {
   return (
     <div className="saved key-charts" ref={page}>
       <div className="row">
-        {!charts.length && <p className="hint">No Key charts yet.</p>}
+        {!charts.length && <p className="hint">No charts in the pack yet.</p>}
         <span className="spacer" />
         {editable && <button className="link" onClick={addSection}>＋ Section heading</button>}
         {editable && <button className="link" onClick={addText}>＋ Text slide</button>}
@@ -323,9 +323,11 @@ export function KeyChartsPage(props: KeyChartsProps) {
         {editable && props.onTemplate && (props.template
           ? <span className="pack-template" title="PowerPoint packs use this template's slide master, layouts, fonts and colours">Template: {props.template.name} <button className="link" aria-label="Stop using the template" onClick={() => { props.onTemplate?.(null); setPackNote("PowerPoint packs are back in the house style."); }}>×</button></span>
           : <label className="link pack-template" title="Load a .pptx or .potx: the pack then uses its slide master, layouts, fonts and colours">Use a PowerPoint template…<input type="file" accept=".pptx,.potx" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void loadTemplate(f); }} /></label>)}
+        <div className="pack-downloads">
         <button disabled={!charts.length} onClick={() => void downloadPack("pptx")}>Download PowerPoint</button>
         <button disabled={!charts.length} onClick={() => void downloadPack("pdf")}>Download PDF</button>
         <button disabled={!charts.length} onClick={() => void downloadPackData()}>Download data (Excel)</button>
+        </div>
       </div>
       {packNote && <p className="hint">{packNote}</p>}
       {groups.map((g, gi) => (
