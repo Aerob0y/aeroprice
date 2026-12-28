@@ -7,7 +7,7 @@
 import { withDrawnSeries } from "../../graphing/mixed.js";
 import { PAIR, PairContext, pairTitle, rowsOf, sharedStep, usePairNeeds, wordsWidth, yearStep, type PairShared } from "./next/pair.js";
 import * as echarts from "echarts";
-import { useEffect, useRef, useState, useContext } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ChartData } from "../../contracts/chart.js";
 import { totals } from "../../graphing/totals.js";
 import { axisScale, isRate, moneyBasis, splitUnit, type AxisScale } from "../../graphing/units.js";
@@ -598,7 +598,8 @@ export function Chart(props: {
   // The chart's size (GRA-SIZE-001 to 004): its height follows the width it has by the screen ratio, capped by the
   // window's height, and it is narrowed (centred) rather than drawn wider than the widest ratio.
   const [space, setSpace] = useState<{ width: number; window: number; pair: number | null }>({ width: 0, window: typeof window === "undefined" ? 900 : window.innerHeight, pair: null });
-  useEffect(() => {
+  // Before the page is painted, so a chart never shows at one height and then jumps to another.
+  useLayoutEffect(() => {
     const f = frame.current;
     if (!f) return;
     const measure = () => setSpace((s) => {
@@ -606,7 +607,7 @@ export function Chart(props: {
       // One of the new look's two cards: on a phone both fit the screen, whatever else this one holds (UI-NEXT-019). The
       // page's own height stays put while a phone's address bar slides away, so the charts do not jump on a scroll.
       const card = f.closest<HTMLElement>(".next-pair > .next-card");
-      const pair = card && card.querySelectorAll(".chart-frame").length === 1 ? phonePairHeight(document.documentElement.clientHeight, card.offsetHeight - f.offsetHeight) : null;
+      const pair = card && card.querySelectorAll(".chart-frame").length === 1 ? phonePairHeight(document.documentElement.clientHeight, card.offsetHeight - f.offsetHeight, !!f.closest(".next-topic.with-row")) : null;
       return s.width === width && s.window === win && s.pair === pair ? s : { width, window: win, pair };
     });
     measure();
@@ -614,6 +615,9 @@ export function Chart(props: {
     ro.observe(f);
     const card = f.closest(".next-pair > .next-card");
     if (card) ro.observe(card);
+    // A row of settings that comes or goes under the charts changes the room they have.
+    const under = f.closest(".next-topic")?.querySelector(":scope > .next-side");
+    if (under) ro.observe(under);
     window.addEventListener("resize", measure);
     return () => { ro.disconnect(); window.removeEventListener("resize", measure); };
   }, []);
@@ -684,7 +688,15 @@ export function Chart(props: {
       c.resize();
     });
     resize.observe(el.current);
+    // A phone can drop a canvas's picture while the browser is in the background, leaving the chart blank: draw it all
+    // again when the picture is given back and when the page is shown (GRA-REDRAW-001). The events do not bubble.
+    const redraw = () => { if (!document.hidden) repaint(c); };
+    const box = el.current;
+    box.addEventListener("contextrestored", redraw, true);
+    document.addEventListener("visibilitychange", redraw);
     return () => {
+      box.removeEventListener("contextrestored", redraw, true);
+      document.removeEventListener("visibilitychange", redraw);
       resize.disconnect();
       c.dispose();
     };
@@ -856,6 +868,11 @@ export function withLock<T>(option: T, locked: boolean, onClick: () => void): T 
   if (!o.toolbox || o.toolbox.show === false) return option;
   const lockButton = { show: true, title: locked ? "Unlock the axes" : "Lock the axes as they are", icon: locked ? LOCK_ICON : UNLOCK_ICON, onclick: onClick, ...(locked ? { iconStyle: { borderColor: "#C08A12", borderWidth: 1.6 } } : {}) };
   return { ...o, toolbox: { ...o.toolbox, feature: { myLock: lockButton, ...(o.toolbox.feature ?? {}) } } } as T;
+}
+
+/** Draws every layer of a chart again, though nothing in it has changed (GRA-REDRAW-001). */
+export function repaint(c: Pick<echarts.ECharts, "getZr">): void {
+  (c.getZr() as unknown as { painter: { refresh: (opt: { paintAll: boolean }) => void } }).painter.refresh({ paintAll: true });
 }
 
 /** Whether the screen is phone-sized (narrower than PHONE_WIDTH), following rotation and resizing. */

@@ -27,7 +27,7 @@ import { PricesNow, PriceTable } from "../src/app/components/next/PriceGraph.js"
 import { shortNames } from "../src/app/shortNames.js";
 import { categoryFirstYears, periodFirstYears } from "../src/graphing/categoryPrices.js";
 import { BAND_SERIES, withDefaultBands, type PeriodShading } from "../src/graphing/periodBands.js";
-import { chartSize, MIN_PAIR_CARD, MIN_PAIR_CHART, PHONE_AROUND_PAIR, phoneCardHeight, phonePairHeight } from "../src/graphing/chartSize.js";
+import { chartSize, MIN_PAIR_CARD, MIN_PAIR_CHART, PHONE_AROUND_PAIR, PHONE_SETTINGS_ROW, phoneCardHeight, phonePairHeight } from "../src/graphing/chartSize.js";
 import { renderPage, southlakeResults } from "./pages.js";
 
 const app = toModelState(bundledAppState("ridgeway"));
@@ -174,13 +174,15 @@ describe("the new look", () => {
     const beside = (html: string) => html.slice(html.indexOf('aria-label="Second chart"'));
     const price = beside(page("traffic", "price"));
     expect(price).toContain('aria-label="Prices, $ per passenger"');
-    expect(price).toMatch(/aria-pressed="true">Prices<.*>Effect on the price<.*>Another chart </);
+    expect(price).toMatch(/title="Prices" aria-label="Prices" aria-pressed="true"><svg.*title="Effect on the price".*<label [^>]*title="Another chart"><svg/);
+    // Icons, named on hover and to a screen reader, with no words on them.
+    expect(price).not.toMatch(/>(Prices|Effect on the price|Another chart ?)<\/?(button|span)/);
     expect(beside(page("traffic", "effect"))).toContain("the effect");
-    expect(beside(page("traffic", "effect", false))).toContain(">Change in the price<");
+    expect(beside(page("traffic", "effect", false))).toContain('aria-label="Change in the price"');
     expect(beside(page("traffic", "other"))).toMatch(/<option value="revenue\|view:requiredRevenue" selected="">/);
     // Prices is the price already: what it is made from stands beside it.
     const own = beside(page("prices", "price", false));
-    expect(own).toMatch(/<label class="next-other on"[^>]*>Another chart </);
+    expect(own).toMatch(/<label class="next-icon next-compare on" title="Another chart: [^"]+">/);
     expect(own).toMatch(/<option value="revenue\|view:requiredRevenue" selected="">/);
     expect(renderPage("traffic", 1, south)).not.toContain("Second chart");
     // The prices on the years of the chart beside them, and both plots with the same margins.
@@ -283,6 +285,8 @@ describe("the new look", () => {
   it("fits two whole charts on a phone's screen (covers UI-NEXT-019)", () => {
     // Two cards and all that is around them are no taller than the screen.
     for (const screen of [640, 664, 770, 850]) expect(2 * phoneCardHeight(screen) + PHONE_AROUND_PAIR).toBeLessThanOrEqual(screen);
+    for (const screen of [664, 770, 850]) expect(2 * phoneCardHeight(screen, true) + PHONE_AROUND_PAIR + PHONE_SETTINGS_ROW).toBeLessThanOrEqual(screen);
+    expect(phonePairHeight(770, 54, true)).toBe(phoneCardHeight(770, true) - 54);
     expect(phoneCardHeight(400)).toBe(MIN_PAIR_CARD);
     // The chart takes what its buttons leave, and beside a long table keeps a chart's height.
     expect(phonePairHeight(770, 54)).toBe(phoneCardHeight(770) - 54);
@@ -290,6 +294,13 @@ describe("the new look", () => {
     const css = readFileSync("src/app/components/next/next.css", "utf8");
     const phone = css.slice(css.lastIndexOf("@media (max-width: 699px)"));
     expect(phone).toContain(`--card: max(${MIN_PAIR_CARD}px, calc((100svh - ${PHONE_AROUND_PAIR}px) / 2))`);
+    expect(phone).toContain(`.next-topic.with-row .next-pair { --card: max(${MIN_PAIR_CARD}px, calc((100svh - ${PHONE_AROUND_PAIR + PHONE_SETTINGS_ROW}px) / 2)); }`);
+    // Its settings, shut, are one row.
+    expect(phone).toContain(".next-more > .lab-section { flex: 1 1 0;");
+    // Around them: the menu (42), two rows (34 each) and a line, the foot bar (42).
+    expect(PHONE_AROUND_PAIR).toBeGreaterThanOrEqual(42 + 2 * 34 + 1 + 42);
+    // Nothing under the cards takes no room, or the page would slide a few pixels under a finger.
+    expect(css).toContain(".next-side:empty, .next-side:has(> .next-more:only-child:empty), .next-under:empty { display: none; }");
     expect(phone).toMatch(/\.topbar \.next-name \{ position: absolute; width: 1px;/);
     type Low = { title: { text: string; subtext: string }; grid: { top: number; bottom: number } };
     const low = (names: string[], subtext: string, width = 370) => lowOption({ title: { text: "Investment: Plan A", subtext }, legend: { data: names }, grid: {} }, width) as unknown as Low;
@@ -299,6 +310,17 @@ describe("the new look", () => {
     expect(two.title.subtext).toContain("Pool: Airfield");
     expect(two.grid.top).toBeGreaterThan(one.grid.top);
     expect(low(["Airfield", "Terminal", "Landside", "Buildings", "Equipment", "Land"], "$m").grid.bottom).toBeGreaterThan(one.grid.bottom);
+  });
+
+  it("gives each chart a band of colour on a phone, not a box (covers UI-NEXT-022)", () => {
+    const css = readFileSync("src/app/components/next/next.css", "utf8");
+    const phone = css.slice(css.lastIndexOf("@media (max-width: 699px)"));
+    expect(phone).toContain(".next-pair { margin: 0 -8px; }");
+    expect(phone).toContain(".next-pair > .next-card { padding: 6px 8px; border: 0; border-radius: 0; background: var(--card); }");
+    expect(phone).toMatch(/\.next-pair > \.next-card \+ \.next-card \{ background: #[0-9A-F]{6}; \}/);
+    expect(phone).toMatch(/\.next-home \.next-graph \{ [^}]*border: 0;/);
+    // A wider screen keeps its boxes.
+    expect(css).toContain(".next-chart { border: 2px solid var(--accent); border-radius: 18px; }");
   });
 
   it("leaves out of a subtitle what the page says already (covers UI-NEXT-016)", () => {

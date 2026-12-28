@@ -11,7 +11,7 @@ import { moveYearHandle } from "../src/graphing/filters.js";
 import { defaultSpec, pct } from "../src/app/components/Explorer.js";
 import { datedParameters, parameterRows } from "../src/app/components/ParametersView.js";
 import type { ChartData, ChartSpec } from "../src/contracts/chart.js";
-import { BAR_GAP, largestFirst, scaled, chartOption, chartScale, retotal, FIXED_COLOURS, foldOther, OTHER_COLOUR, SERIES_COLOURS, seriesStyles } from "../src/app/components/Chart.js";
+import { BAR_GAP, repaint, largestFirst, scaled, chartOption, chartScale, retotal, FIXED_COLOURS, foldOther, OTHER_COLOUR, SERIES_COLOURS, seriesStyles } from "../src/app/components/Chart.js";
 import { modelNodes } from "../src/calc/registry.js";
 import { chartContext, exportFileName } from "../src/graphing/context.js";
 import { fontScale, IMAGE_SIZES, imageOption, pngWithDensity, renderImage, SLIDE_PPI, wrapParts } from "../src/app/components/imageExport.js";
@@ -499,5 +499,16 @@ describe("chart polish", () => {
     expect(bar.barCategoryGap).toBe("20%");
     expect(bar.barGap).toBe("20%");
     expect(bar).not.toHaveProperty("barMaxWidth");
+  });
+});
+
+describe("a chart the browser has blanked", () => {
+  it("draws every layer again, changed or not (covers GRA-REDRAW-001)", () => {
+    const asked: unknown[] = [];
+    repaint({ getZr: () => ({ painter: { refresh: (o: unknown) => asked.push(o) } }) } as unknown as Parameters<typeof repaint>[0]);
+    expect(asked).toEqual([{ paintAll: true }]);
+    const source = readFileSync("src/app/components/Chart.tsx", "utf8");
+    expect(source).toContain('addEventListener("contextrestored", redraw, true)');
+    expect(source).toContain('addEventListener("visibilitychange", redraw)');
   });
 });

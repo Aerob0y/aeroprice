@@ -87,6 +87,11 @@ export function TableButton(props: { table: boolean; flick: () => void }) {
 }
 /** A solid line and a dashed one, as the scenarios are drawn: what the chart is compared with. */
 export const CompareIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l6-4 5 2 7-5" /><path d="M3 19l6-4 5 2 7-5" strokeDasharray="3 3.2" /></svg>;
+/** The second chart's choices (UI-NEXT-015): a dollar for the prices, a line stepping up by an arrow for the effect on them,
+    and four small charts for any other. */
+export const PriceIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M16.5 7.5C15.8 6 14.2 5.3 12 5.3c-2.6 0-4.5 1.1-4.5 3.2 0 4.7 9.3 2.3 9.3 7 0 2.1-2 3.3-4.8 3.3-2.5 0-4.3-.9-5-2.6" /></svg>;
+export const EffectIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h7M14 6h7M12 18V7M8.5 10.5L12 7l3.5 3.5" /></svg>;
+export const OtherIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z" /></svg>;
 /** A padlock: keeps the second chart on its scenario. */
 export const HoldIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v9H5zM8 11V8a4 4 0 0 1 8 0v3" /></svg>;
 /** Sliders: opens a chart's options. */
