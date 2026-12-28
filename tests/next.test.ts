@@ -297,8 +297,8 @@ describe("the new look", () => {
     expect(phone).toContain(`.next-topic.with-row .next-pair { --card: max(${MIN_PAIR_CARD}px, calc((100svh - ${PHONE_AROUND_PAIR + PHONE_SETTINGS_ROW}px) / 2)); }`);
     // Its settings, shut, are one row.
     expect(phone).toContain(".next-more > .lab-section { flex: 1 1 0;");
-    // Around them: the menu (42), two rows (34 each) and a line, the page's edges (8 each), the gap between, the foot bar (42).
-    expect(PHONE_AROUND_PAIR).toBeGreaterThanOrEqual(42 + 2 * 34 + 1 + 2 * 8 + 8 + 42);
+    // Around them: the menu (42), two rows (34 each) and a line, the foot bar (42).
+    expect(PHONE_AROUND_PAIR).toBeGreaterThanOrEqual(42 + 2 * 34 + 1 + 42);
     // Nothing under the cards takes no room, or the page would slide a few pixels under a finger.
     expect(css).toContain(".next-side:empty, .next-side:has(> .next-more:only-child:empty), .next-under:empty { display: none; }");
     expect(phone).toMatch(/\.topbar \.next-name \{ position: absolute; width: 1px;/);
@@ -310,6 +310,17 @@ describe("the new look", () => {
     expect(two.title.subtext).toContain("Pool: Airfield");
     expect(two.grid.top).toBeGreaterThan(one.grid.top);
     expect(low(["Airfield", "Terminal", "Landside", "Buildings", "Equipment", "Land"], "$m").grid.bottom).toBeGreaterThan(one.grid.bottom);
+  });
+
+  it("gives each chart a band of colour on a phone, not a box (covers UI-NEXT-022)", () => {
+    const css = readFileSync("src/app/components/next/next.css", "utf8");
+    const phone = css.slice(css.lastIndexOf("@media (max-width: 699px)"));
+    expect(phone).toContain(".next-pair { margin: 0 -8px; }");
+    expect(phone).toContain(".next-pair > .next-card { padding: 6px 8px; border: 0; border-radius: 0; background: var(--card); }");
+    expect(phone).toMatch(/\.next-pair > \.next-card \+ \.next-card \{ background: #[0-9A-F]{6}; \}/);
+    expect(phone).toMatch(/\.next-home \.next-graph \{ [^}]*border: 0;/);
+    // A wider screen keeps its boxes.
+    expect(css).toContain(".next-chart { border: 2px solid var(--accent); border-radius: 18px; }");
   });
 
   it("leaves out of a subtitle what the page says already (covers UI-NEXT-016)", () => {
