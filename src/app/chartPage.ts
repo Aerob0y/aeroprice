@@ -234,6 +234,20 @@ export const PRESET_FACT: Partial<Record<PresetName, { node: string; fact: strin
   forecastsCompared: { node: "input:traffic", fact: "Passengers", dimension: "Version" },
 };
 
+/**
+ * Story views that draw the same picture as a generated chart (GRA-TRAF-001): the page lists only the generated one, and
+ * the step, kept views and pins open it.
+ */
+export const VIEW_FACT: Partial<Record<ViewName, { node: string; fact: string; dimension: string }>> = {
+  movements: { node: "input:traffic", fact: "Movements", dimension: "Market" },
+};
+
+/** The generated chart a "view:<name>" id stands for (VIEW_FACT), when the page lists it; otherwise the id itself. */
+function standsFor(charts: readonly PageChart[], id: string): string {
+  const f = id.startsWith("view:") ? VIEW_FACT[id.slice(5) as ViewName] : undefined;
+  return (f && generatedId(charts, f.node, f.fact, f.dimension)) ?? id;
+}
+
 /** Ready-made views that compare the versions themselves, so the comparison panel has nothing to add. */
 /** How a ready-made view that is plain data starts as an editable chart (UI-LAB-010). */
 type FixedStart = { node: string; measure: string; series: string | null; type: ChartSpec["type"]; filters?: Record<string, string[]>; drill?: string; x?: string };
@@ -293,6 +307,7 @@ export function pageCharts(id: TopicId, results: Readonly<Record<string, Table>>
       out.push({ kind: "spec", id: key, name: s.short, question: s.question, group: SELECTED, node: presetNode(s.chart.preset), start: { kind: "preset", preset: s.chart.preset } });
       return;
     }
+    if (VIEW_FACT[s.chart.name]) return;
     const fixed = s.chart.kind === "view" ? EDITABLE_VIEWS[s.chart.name] : undefined;
     // A plain-data view whose result is there is listed as an editable chart, under the step's own id (UI-LAB-010).
     const sign = fixed ? (SENT_ON_DEMAND as Readonly<Record<string, string>>)[fixed.node] : undefined;
@@ -389,7 +404,7 @@ export function chartForStep(id: TopicId, step: number, charts: readonly PageCha
     const f = PRESET_FACT[s.chart.preset];
     if (f) return generatedId(charts, f.node, f.fact, f.dimension) ?? first;
   }
-  const key = stepKey(s.chart);
+  const key = standsFor(charts, stepKey(s.chart));
   return charts.some((c) => c.id === key) ? key : first;
 }
 
@@ -612,8 +627,9 @@ export function entryChart(entry: KeyChart, id: TopicId, list: readonly PageChar
   if (isSavedView(entry)) {
     if (entry.topic !== id) return null;
     const key = entry.step.kind === "view" ? `view:${entry.step.name}` : entry.step.kind === "decision" ? `decision:${entry.step.decision}` : "summary";
+    const at = standsFor(list, key);
     // A step rebuilt as an editable chart keeps the step's id, so views kept from it still open it (UI-LAB-010).
-    return list.find((c) => (c.kind === "step" || c.kind === "spec") && c.id === key) ?? null;
+    return list.find((c) => (c.kind === "step" || c.kind === "spec") && c.id === at) ?? null;
   }
   if (!isFreeChart(entry)) return null;
   const k = parseKeyId(entry.id);
@@ -737,7 +753,7 @@ export const MAIN_DEFAULT = 4;
  * generated chart gives that chart), then the other hand-picked charts, never a table, up to MAIN_DEFAULT.
  */
 export function mainCharts(id: TopicId, list: readonly PageChart[], pinned: readonly string[] | undefined): PageChart[] {
-  if (pinned) return pinned.flatMap((p) => list.filter((c) => c.id === p));
+  if (pinned) return [...new Set(pinned.map((p) => standsFor(list, p)))].flatMap((p) => list.filter((c) => c.id === p));
   const order = MAIN_STEPS[id] ?? topic(id).steps.map((_, i) => i + 1);
   const ids = [...order.map((n) => chartForStep(id, n, list)), ...list.filter((c) => c.group === SELECTED).map((c) => c.id)];
   const out: PageChart[] = [];
@@ -751,7 +767,7 @@ export function mainCharts(id: TopicId, list: readonly PageChart[], pinned: read
 
 /** The fact a listed chart draws; null for a hand-drawn view with none of its own. */
 const factOf = (c: PageChart): string | null =>
-  c.id === "preset:chargeVolumes" ? "Charge volumes" : c.id === "view:movements" ? "Movements"
+  c.id === "preset:chargeVolumes" ? "Charge volumes"
     : c.kind !== "spec" ? null : c.start.kind === "generated" ? c.start.fact : c.start.kind === "custom" ? c.start.spec.measure : c.start.kind === "fixed" ? c.start.measure ?? null : null;
 
 /** The charts of one of the pages a topic is split into (UI-NEXT-020). */
