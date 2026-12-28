@@ -121,7 +121,7 @@ export function ShareDialog(props: {
           <fieldset className="share-pick">
             <legend>Key charts</legend>
             {props.charts.map((c) => <label key={c.id}><input type="checkbox" checked={chartIds.includes(c.id)} onChange={() => setChartIds(toggle(chartIds, c.id))} /> {c.title}</label>)}
-            {!props.charts.length && <span className="hint">No Key charts yet. Add some from Explore with Save.</span>}
+            {!props.charts.length && <span className="hint">No charts in the pack yet.</span>}
           </fieldset>
         )}
         {audience === "airline" && <label><input type="checkbox" checked={assetLines} onChange={(e) => setAssetLines(e.target.checked)} /> Show each asset line (otherwise assets by class)</label>}

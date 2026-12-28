@@ -12,8 +12,6 @@ export const PHONE_WIDTH = 700;
 export const PHONE_SERIES = 4;
 /** Year labels along the axis on a phone, at most. */
 export const PHONE_TICKS = 5;
-/** Legend names are cut to this many characters with "…". */
-export const PHONE_LEGEND_CHARS = 16;
 /** Text sizes on a phone (px): title, axis and legend labels. */
 export const PHONE_FONT = { title: 17, label: 13 } as const;
 
@@ -52,11 +50,6 @@ export function phoneFold(data: ChartData, max = PHONE_SERIES): ChartData {
   return { ...data, series: [...kept, ...others] };
 }
 
-/** A legend name cut short for a phone: at most `PHONE_LEGEND_CHARS` characters, ending "…" when cut. */
-export function shortName(name: string, chars = PHONE_LEGEND_CHARS): string {
-  return name.length <= chars ? name : `${name.slice(0, chars - 1).trimEnd()}…`;
-}
-
 /** The step between year labels so that at most `PHONE_TICKS` show (ECharts' interval: labels skipped between). */
 export function tickInterval(categories: number, ticks = PHONE_TICKS): number {
   return categories <= ticks ? 0 : Math.ceil(categories / ticks) - 1;
@@ -67,8 +60,8 @@ const isTotal = (s: Loose) => s.silent === true && /^Total( \(.*\))?$/.test(Stri
 
 /**
  * The house-rule chart option adjusted for a phone (GRA-PHONE-003, GRA-PHONE-004): larger title and labels, the
- * subtitle cut to its unit, no data labels on bars or points (totals over stacks dropped), at most five year labels,
- * four value gridlines, a short wrapping legend below in larger text, and no zoom toolbar.
+ * subtitle cut to its unit, no data labels on bars or points (totals over stacks dropped) but a bridge's, at most five
+ * year labels, four value gridlines, a wrapping legend below in larger text, and no zoom toolbar.
  */
 export function phoneOption<T extends object>(option: T, categories: number): T {
   const o = option as unknown as Loose;
@@ -80,7 +73,7 @@ export function phoneOption<T extends object>(option: T, categories: number): T 
   // Notes and shaded spans of years are left out too (GRA-NOTE-001, 002).
   const series = ((o.series ?? []) as Loose[]).filter((s) => !isTotal(s) && s.name !== NOTES_SERIES && s.name !== SPANS_SERIES).map((s) => ({
     ...s,
-    label: { ...((s.label as Loose | undefined) ?? {}), show: false },
+    label: { ...((s.label as Loose | undefined) ?? {}), show: (s.label as Loose | undefined)?.onPhone === true },
     // Labels set on single points (a price at each period start, a callout) go too.
     ...(Array.isArray(s.data) ? { data: (s.data as unknown[]).map((d) => (d && typeof d === "object" && !Array.isArray(d) && "label" in d ? { ...(d as Loose), label: { show: false } } : d)) } : {}),
     ...(s.markPoint ? { markPoint: { ...(s.markPoint as Loose), label: { show: false } } } : {}),
@@ -95,7 +88,7 @@ export function phoneOption<T extends object>(option: T, categories: number): T 
       subtextStyle: { ...((title.subtextStyle as Loose | undefined) ?? {}), fontSize: PHONE_FONT.label },
     },
     legend: legendShown
-      ? { ...legend, type: "plain", bottom: 0, left: 0, itemWidth: 14, itemHeight: 14, textStyle: { ...((legend.textStyle as Loose | undefined) ?? {}), fontSize: PHONE_FONT.label }, formatter: (n: string) => shortName(typeof legend.formatter === "function" ? String((legend.formatter as (x: string) => unknown)(n)) : n) }
+      ? { ...legend, type: "plain", bottom: 0, left: 0, itemWidth: 14, itemHeight: 14, textStyle: { ...((legend.textStyle as Loose | undefined) ?? {}), fontSize: PHONE_FONT.label } }
       : legend,
     toolbox: { show: false },
     grid: { ...grid, top: 64, bottom: legendShown ? 44 : 12 },

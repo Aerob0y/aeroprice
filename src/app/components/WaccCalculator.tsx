@@ -255,7 +255,7 @@ export function WaccCalculator({ results, pick, onUseWacc, yearEndMonth, scenari
             {[3, 4, 5, 7, 10].map((t) => <option key={t} value={t}>{t} years{t === 5 ? " (ComCom)" : ""}</option>)}
           </select>
         </label>
-        {nz && <label className="file">B2 rates file <input type="file" accept=".xlsx,.csv" onChange={(e) => void load(e.target.files?.[0])} /></label>}
+        {nz && <label className="file-button">Choose B2 rates file<input type="file" accept=".xlsx,.csv" onChange={(e) => void load(e.target.files?.[0])} /></label>}
       </div>
       {rates && <p className="hint">{rates.name}: {rates.data.bonds.length} government bonds, {rates.data.first} to {rates.data.last}.</p>}
       {rf.error && <div className="issue error">{rf.error}</div>}

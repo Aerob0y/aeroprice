@@ -35,10 +35,10 @@ export const PHONE_HEIGHT = 340;
 
 /**
  * What a phone's screen holds besides a page's two chart cards (px): the menu, the two rows under it and the
- * foot bar, 153 in all, and a little over for rounding (UI-NEXT-019). Any less and the page is taller than the
+ * foot bar, 137 in all, and a little over for rounding (UI-NEXT-019). Any less and the page is taller than the
  * screen, so it slides under a finger. next.css has the same number.
  */
-export const PHONE_AROUND_PAIR = 155;
+export const PHONE_AROUND_PAIR = 139;
 /** The row of settings under the two cards, on a page that has any, and the room round it. next.css has the same number. */
 export const PHONE_SETTINGS_ROW = 48;
 /** A card on a phone is never lower than this, nor its chart than the second, however short the screen. */
@@ -55,6 +55,20 @@ export const phoneCardHeight = (windowHeight: number, settings = false): number 
 export function phonePairHeight(windowHeight: number, others: number, settings = false): number {
   const card = phoneCardHeight(windowHeight, settings), left = card - Math.round(others);
   return left >= MIN_PAIR_CHART ? left : Math.max(MIN_PAIR_CHART, card - 56);
+}
+
+/** What a computer's screen holds under the two cards (px): the page's margin and the foot bar; then the shut row of settings where there is one. */
+export const DESK_UNDER_PAIR = 64;
+export const DESK_SETTINGS_ROW = 62;
+
+/**
+ * The height of two charts side by side on a computer (UI-NEXT-023): down to the foot bar, never lower than the height
+ * their width gives them (`least`), nor taller than they are wide. `top` is where the cards start on the page, `others` what they hold
+ * besides the chart, a table under it included.
+ */
+export function deskPairHeight(windowHeight: number, top: number, others: number, width: number, least: number, settings = false): number {
+  const left = Math.floor(windowHeight - top - others - DESK_UNDER_PAIR - (settings ? DESK_SETTINGS_ROW : 0));
+  return Math.max(least, Math.min(left, Math.round(width)));
 }
 
 export interface ChartSize {

@@ -5,9 +5,11 @@
  * the legend below the plot so it never overlaps the data.
  */
 import { withDrawnSeries } from "../../graphing/mixed.js";
-import { PAIR, PairContext, pairTitle, rowsOf, sharedStep, usePairNeeds, wordsWidth, yearStep, type PairShared } from "./next/pair.js";
+import { linesOf, PAIR, PairContext, pairTitle, rowsOf, sharedStep, usePairNeeds, wordsWidth, yearStep, type PairShared } from "./next/pair.js";
 import * as echarts from "echarts";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Menu } from "./Menu.js";
 import type { ChartData } from "../../contracts/chart.js";
 import { totals } from "../../graphing/totals.js";
 import { axisScale, isRate, moneyBasis, splitUnit, type AxisScale } from "../../graphing/units.js";
@@ -24,7 +26,9 @@ import { copyImage } from "./TableCopy.js";
 import { categoryHeader, chartExcelFileName, chartSheet, chartWorkbookPlan, writeChartWorkbook } from "../../graphing/chartExcel.js";
 import { toCsv } from "../../graphing/aggregate.js";
 import { shortYears, shortYearsIn } from "../../graphing/years.js";
-import { chartSize, phonePairHeight } from "../../graphing/chartSize.js";
+import { chartSize, deskPairHeight, phonePairHeight } from "../../graphing/chartSize.js";
+
+const DownloadIcon = () => <span className="next-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" /></svg></span>;
 
 /** The toolbar's download arrow (a custom ECharts toolbox icon). */
 const DOWNLOAD_ICON = "path://M12 3v12M6 10l6 6 6-6M4 20h16";
@@ -223,9 +227,12 @@ function textLines(text: string, width: number, size: number): number {
 export function fitTitle<T>(option: T, width: number): T {
   const o = option as { grid?: { top?: number }; title?: { text?: string; subtext?: string; textStyle?: Record<string, unknown>; subtextStyle?: Record<string, unknown> }; toolbox?: { show?: boolean; feature?: Record<string, unknown> } };
   const buttons = o.toolbox && o.toolbox.show !== false ? Object.keys(o.toolbox.feature ?? {}).length : 0;
-  if (!o.title || !buttons || !width) return option;
+  // On a phone, which has no buttons, a title that fits stays as it is.
+  const none = !buttons;
+  if (!o.title || !width || (none && o.toolbox?.show !== false)) return option;
   const room = Math.max(80, width - buttons * 26 - 16), fit = { width: room, overflow: "break" };
   const extra = (textLines(o.title.text ?? "", room, 16) - 1) * 18 + (textLines(o.title.subtext ?? "", room, 12) - 1) * 14;
+  if (none && !extra) return option;
   return { ...option, ...(extra ? { grid: { ...(o.grid ?? {}), top: (o.grid?.top ?? 0) + extra } } : {}), title: { ...o.title, textStyle: { ...(o.title.textStyle ?? {}), ...fit }, subtextStyle: { ...(o.title.subtextStyle ?? {}), ...fit } } } as T;
 }
 
@@ -459,11 +466,13 @@ export function lineTitle(title: string, width: number): { text: string; size: n
 export function lowOption<T>(option: T, width: number): T {
   const o = option as { title?: { text?: string; subtext?: string; textStyle?: object }; grid?: object; legend?: { show?: boolean; data?: unknown[]; textStyle?: object; formatter?: (n: string) => string }; series?: { name?: string }[] };
   const text = o.title?.text ?? "", unit = o.title?.subtext ?? "";
+  const one = !unit || wordsWidth(text, 15, 600, FONTS.title) + wordsWidth(unit, 12) + 20 <= width;
+  // On one line where it can be (UI-SITE-004); a title still too long runs onto the next, never cut.
   const line = lineTitle(text, width - 8);
-  const one = !unit || text.length * 7.3 + unit.length * 6.5 + 16 <= width;
+  const titleRows = one && unit ? 1 : Math.max(1, rowsOf(line.text.split(" ").map((x) => wordsWidth(x, line.size, 600, FONTS.title)), width - 8, 4.5));
   const title = o.title && one && unit
-    ? { ...o.title, top: 0, subtext: "", text: `{name|${plainText(text)}}  {unit|${plainText(unit)}}`, textStyle: { ...(o.title.textStyle ?? {}), rich: { name: { fontFamily: FONTS.title, fontSize: 15, fontWeight: 600, color: INK.offBlack }, unit: { fontFamily: FONTS.body, fontSize: 12, fontWeight: 400, color: INK.muted } } } }
-    : o.title && { ...o.title, top: 0, itemGap: 3, text: line.text, textStyle: { ...(o.title.textStyle ?? {}), fontSize: line.size, width, overflow: "truncate" } };
+    ? { ...o.title, top: 0, padding: [5, 0], subtext: "", text: `{name|${plainText(text)}}  {unit|${plainText(unit)}}`, textStyle: { ...(o.title.textStyle ?? {}), rich: { name: { fontFamily: FONTS.title, fontSize: 15, fontWeight: 600, color: INK.offBlack }, unit: { fontFamily: FONTS.body, fontSize: 12, fontWeight: 400, color: INK.muted } } } }
+    : o.title && { ...o.title, top: 0, padding: [5, 0], itemGap: 3, text: line.text, textStyle: { ...(o.title.textStyle ?? {}), fontSize: line.size, lineHeight: 18, width: width - 8, overflow: "break" } };
   const legend = o.legend;
   const shown = legend && legend.show !== false;
   const names = shown ? (legend.data ?? (o.series ?? []).map((s) => s.name ?? "")).map((d) => { const n = typeof d === "string" ? d : (d as { name?: string }).name ?? ""; return legend.formatter ? legend.formatter(n) : n; }) : [];
@@ -472,7 +481,7 @@ export function lowOption<T>(option: T, width: number): T {
     ...option,
     ...(title ? { title } : {}),
     ...(shown ? { legend: { ...legend, type: "plain", itemWidth: 10, itemHeight: 10, itemGap: 8, padding: 0, textStyle: { ...(legend.textStyle ?? {}), fontSize: 12, lineHeight: 12 } } } : {}),
-    grid: { ...(o.grid ?? {}), top: one ? 46 : 64, bottom: rows * LOW_ROW + 2 },
+    grid: { ...(o.grid ?? {}), top: (one ? 46 : 64) + (titleRows - 1) * 18, bottom: rows * LOW_ROW + 2 },
   } as T;
 }
 /** The height of a row of the key under such a chart (px). */
@@ -480,6 +489,23 @@ const LOW_ROW = 20;
 
 /** How many rows its key takes, from the words' drawn widths: a guess leaves an empty row that the plot needs. */
 const lowRows = (names: readonly string[], width: number): number => rowsOf(names.map((n) => 10 + 5 + wordsWidth(n, 12)), width - 4, 8);
+
+/** Where two cards side by side start and what they hold besides their charts, to size the charts to the screen (UI-NEXT-023). */
+interface Desk { window: number; top: number; others: number; settings: boolean }
+function deskOf(card: HTMLElement): Desk {
+  const others = [...(card.parentElement?.children ?? [])].map((c) => {
+    const el = c.querySelector(".chart-frame, .next-aligned");
+    if (!el) return 0;
+    const box = el.getBoundingClientRect(), edge = parseFloat(getComputedStyle(c).paddingBottom) || 0;
+    let below = 0;
+    for (let n: Element = el; n !== c; n = n.parentElement!) for (const s of n.parentElement!.children) {
+      const r = s.getBoundingClientRect();
+      if (s !== n && r.height && r.top >= box.bottom - 1) below = Math.max(below, r.bottom - box.bottom);
+    }
+    return box.top - c.getBoundingClientRect().top + below + edge;
+  });
+  return { window: document.documentElement.clientHeight, top: Math.round(card.getBoundingClientRect().top + window.scrollY), others: Math.ceil(Math.max(0, ...others)), settings: !!card.closest(".next-topic.with-row") };
+}
 
 /** The names in an option's key, as they are written there. */
 function keyNames(option: unknown): string[] {
@@ -495,7 +521,7 @@ type YearAxis = { data?: unknown[]; axisLabel?: object };
  * A chart beside another (UI-NEXT-021): the title on one line where a smaller size allows it, stopping short of the
  * buttons, the subtitle under it across the chart, and the plot and key where the two share them.
  */
-export function pairOption<T>(option: T, width: number, height: number, shared: PairShared): { option: T; top: number; key: number } {
+export function pairOption<T>(option: T, width: number, height: number, shared: PairShared): { option: T; top: number; key: number; size: number } {
   const o = option as { grid?: object; title?: { text?: string; subtext?: string; textStyle?: object; subtextStyle?: object }; toolbox?: { show?: boolean; feature?: object }; legend?: { show?: boolean } };
   const buttons = o.toolbox && o.toolbox.show !== false ? Object.keys(o.toolbox.feature ?? {}).length : 0;
   const room = Math.max(80, width - buttons * 26 - 8);
@@ -509,9 +535,10 @@ export function pairOption<T>(option: T, width: number, height: number, shared: 
   return {
     top: head.top,
     key: own,
+    size: head.size,
     option: {
       ...plot,
-      ...(o.title ? { title: { ...o.title, top: 0, padding: 0, itemGap: PAIR.gap, textStyle: { ...(o.title.textStyle ?? {}), fontSize: head.size, lineHeight: PAIR.title, width: room, overflow: "break" }, subtextStyle: { ...(o.title.subtextStyle ?? {}), fontSize: 12, lineHeight: PAIR.sub, width: width - 4, overflow: "break" } } } : {}),
+      ...(o.title ? { title: { ...o.title, top: 0, padding: 0, itemGap: PAIR.gap, textStyle: { ...(o.title.textStyle ?? {}), fontSize: Math.min(head.size, shared.size ?? head.size), lineHeight: PAIR.title, width: room, overflow: "break" }, subtextStyle: { ...(o.title.subtextStyle ?? {}), fontSize: 12, lineHeight: PAIR.sub, width: width - 4, overflow: "break" } } } : {}),
       // The buttons on the title's line, clear of the subtitle.
       ...(o.toolbox ? { toolbox: { ...o.toolbox, top: -8 } } : {}),
       ...(names.length ? { legend: { ...o.legend, type: "plain", top: height - key, bottom: "auto", padding: 0, itemGap: 10 } } : {}),
@@ -528,15 +555,32 @@ function drawnLines(c: echarts.ECharts, option: unknown): { low: number; high: n
   return low <= 0 && high >= 0 && high > low ? { low, high } : null;
 }
 
-/** An option fitted to the width it is drawn at: its title and key given their lines, and its plot lined up. */
-const fitWidth = <T,>(option: T, width: number, low: boolean): T => evenPlot(low ? lowOption(option, width) : fitTitle(fitLegend(option, width), width));
+/** On a phone, the years named at the same steps and size as on the graph beside it (UI-NEXT-021). */
+function evenYears<T>(option: T, width: number): T {
+  const x = (option as { xAxis?: YearAxis | YearAxis[] }).xAxis;
+  if (!x || !(Array.isArray(x) ? x[0] : x)?.data?.every((y) => /^FY\d{2,4}$/.test(String(y)))) return option;
+  const one = (a: YearAxis): YearAxis => (a.data ? { ...a, axisLabel: { ...(a.axisLabel ?? {}), fontSize: 12, hideOverlap: false, interval: yearStep(a.data.length, width - PLOT.left - PLOT.right) - 1 } } : a);
+  return { ...option, xAxis: Array.isArray(x) ? x.map(one) : one(x) };
+}
 
-/** A phone chart with the screen's height to itself: its title still on one line. */
+/** A bridge's few steps are all named on a phone, each on as many lines as its bar's width needs (GRA-PHONE-004). */
+export function stepNames<T>(option: T, width: number): T {
+  const o = option as { toolbox?: { show?: boolean }; xAxis?: YearAxis & { axisLabel?: { overflow?: string; fontSize?: number } } };
+  const n = o.xAxis?.data?.length ?? 0, each = n ? Math.floor((width - 56) / n) - 4 : 0;
+  if (o.toolbox?.show !== false || o.xAxis?.axisLabel?.overflow !== "break" || each < 44) return option;
+  return { ...option, xAxis: { ...o.xAxis, axisLabel: { ...o.xAxis.axisLabel, interval: 0, hideOverlap: false, width: each, fontSize: 12 } } };
+}
+
+/** An option fitted to the width it is drawn at: its title and key given their lines, and its plot lined up. */
+const fitWidth = <T,>(option: T, width: number, low: boolean): T => stepNames(evenPlot(low ? evenYears(lowOption(option, width), width) : fitTitle(fitLegend(option, width), width)), width);
+
+/** A phone chart with the screen's height to itself: its title still on one line; one too long for that is left to wrap. */
 function phoneTitle<T>(option: T, width: number): T {
   const o = option as { title?: { text?: string; textStyle?: object } };
   if (!o.title || !width) return option;
   const line = lineTitle(o.title.text ?? "", width - 16);
-  return { ...option, title: { ...o.title, text: line.text, textStyle: { ...(o.title.textStyle ?? {}), fontSize: line.size, width: width - 8, overflow: "truncate" } } };
+  if (wordsWidth(line.text, line.size, 600, FONTS.title) > width - 16) return option;
+  return { ...option, title: { ...o.title, text: line.text, textStyle: { ...(o.title.textStyle ?? {}), fontSize: line.size } } };
 }
 
 /**
@@ -620,7 +664,9 @@ export function Chart(props: {
   const { style, sourceNote, share, names = FULL_NAMES, scenarios } = useContext(ChartExportContext);
   // The chart's size (GRA-SIZE-001 to 004): its height follows the width it has by the screen ratio, capped by the
   // window's height, and it is narrowed (centred) rather than drawn wider than the widest ratio.
-  const [space, setSpace] = useState<{ width: number; window: number; pair: number | null }>({ width: 0, window: typeof window === "undefined" ? 900 : window.innerHeight, pair: null });
+  const [space, setSpace] = useState<{ width: number; window: number; pair: number | null; desk: Desk | null }>({ width: 0, window: typeof window === "undefined" ? 900 : window.innerHeight, pair: null, desk: null });
+  // The row of buttons over a chart that has a card to itself: its downloads and lock go there (UI-NEXT-004).
+  const [row, setRow] = useState<Element | null>(null);
   // Before the page is painted, so a chart never shows at one height and then jumps to another.
   useLayoutEffect(() => {
     const f = frame.current;
@@ -630,11 +676,15 @@ export function Chart(props: {
       // One of a page's two cards: on a phone both fit the screen, whatever else this one holds (UI-NEXT-019). The
       // page's own height stays put while a phone's address bar slides away, so the charts do not jump on a scroll.
       const card = f.closest<HTMLElement>(".next-pair > .next-card");
-      const pair = card && card.querySelectorAll(".chart-frame").length === 1 ? phonePairHeight(document.documentElement.clientHeight, card.offsetHeight - f.offsetHeight, !!f.closest(".next-topic.with-row")) : null;
-      return s.width === width && s.window === win && s.pair === pair ? s : { width, window: win, pair };
+      const alone = !!card && card.querySelectorAll(".chart-frame").length === 1;
+      const desk = alone && !isPhone(window.innerWidth) ? deskOf(card) : null;
+      const pair = card && alone ? phonePairHeight(document.documentElement.clientHeight, card.offsetHeight - f.offsetHeight, !!f.closest(".next-topic.with-row")) : null;
+      return s.width === width && s.window === win && s.pair === pair && JSON.stringify(s.desk) === JSON.stringify(desk) ? s : { width, window: win, pair, desk };
     });
-    measure();
-    const ro = new ResizeObserver(measure);
+    const measureRow = () => { const card = f.closest(".next-pair > .next-card"); setRow(card && card.querySelectorAll(".chart-frame").length === 1 ? card.querySelector(":scope > .next-tools") : null); };
+    const all = () => { measure(); measureRow(); };
+    all();
+    const ro = new ResizeObserver(all);
     ro.observe(f);
     const card = f.closest(".next-pair > .next-card");
     if (card) ro.observe(card);
@@ -647,7 +697,8 @@ export function Chart(props: {
   const fits = chartSize(space.width, space.window, { screen: style.screen, rows: props.rows, phone, share });
   // A chart by several others keeps room for its words, so its plot is not squashed (UI-NEXT-009).
   const paired = phone && props.rows === undefined ? space.pair : null;
-  const size = paired !== null ? { ...fits, height: paired } : periods && !phone && props.rows === undefined ? { ...fits, height: Math.max(fits.height, 330) } : fits;
+  const desk = pair?.side && !phone && props.rows === undefined ? space.desk : null;
+  const size = desk ? { width: space.width, height: deskPairHeight(desk.window, desk.top, desk.others, space.width, Math.max(fits.height, 330), desk.settings) } : paired !== null ? { ...fits, height: paired } : periods && !phone && props.rows === undefined ? { ...fits, height: Math.max(fits.height, 330) } : fits;
   const ownSource = useRef<ChartImageSource | null>(null);
   const source = props.imageSource ?? ownSource;
   const [download, setDownload] = useState(false);
@@ -663,6 +714,13 @@ export function Chart(props: {
     setLocked(true);
   };
   const openDownload = useRef(() => setDownload(true));
+  // A small chart's own buttons show while the pointer is over it; where nothing can hover they always show.
+  const over = useRef(typeof window !== "undefined" && !!window.matchMedia?.("(hover: none)").matches);
+  const hover = (on: boolean) => {
+    if (phone || row || !periods || lock.current || window.matchMedia("(hover: none)").matches) return;
+    over.current = on;
+    chart.current?.setOption({ toolbox: { iconStyle: { opacity: on ? 1 : 0 } } });
+  };
   const fileBase = () => exportFileName(props.title || "chart", props.context ?? [], today(), "x").replace(/\.x$/, "");
   const saveExcel = useRef(() => {});
   saveExcel.current = () => {
@@ -753,7 +811,9 @@ export function Chart(props: {
     // On the page the scenario bar and the legend say it already; a picture or slide keeps the words (UI-NEXT-016).
     const said = periods ? plainSubtitle(option, scenarios) : option;
     const kept = lock.current ? withAxes(said, lock.current) : said;
-    const shownOption = phone ? kept : withDownload(withLock(kept, !!lock.current, () => toggleLock.current()), () => openDownload.current(), () => saveExcel.current(), () => saveCsv.current(), () => copyPicture.current());
+    const withTools = () => withDownload(withLock(kept, !!lock.current, () => toggleLock.current()), () => openDownload.current(), () => saveExcel.current(), () => saveCsv.current(), () => copyPicture.current());
+    // They are one button in the row over the chart, or, on one of several small charts, show under the pointer.
+    const shownOption = phone ? kept : row ? { ...kept, toolbox: { ...kept.toolbox, show: false } } as typeof kept : periods && !lock.current ? { ...withTools(), toolbox: { ...withTools().toolbox, iconStyle: { opacity: over.current ? 1 : 0 } } } as typeof kept : withTools();
     const wide = el.current?.clientWidth ?? 0;
     const aligned = pair && !phone && pair.side && props.rows === undefined ? pair.shared : null;
     beside.current = !!aligned;
@@ -761,12 +821,12 @@ export function Chart(props: {
     const fitted = fit.current(shownOption, wide) as typeof shownOption;
     c.setOption(fitted, { notMerge: true });
     if (pair && props.rows === undefined) {
-      const needs = aligned ? pairOption(shownOption, wide, size.height, aligned) : { top: 0, key: 0 };
+      const needs = aligned ? pairOption(shownOption, wide, size.height, aligned) : { top: 0, key: 0, size: undefined };
       const y = lock.current ? null : drawnLines(c, fitted);
-      say({ years: byYear ? props.data.categories : null, top: needs.top, key: needs.key, span: y, height: size.height });
+      say({ years: byYear ? props.data.categories : null, top: needs.top, key: needs.key, span: y, height: size.height, ...(needs.size ? { size: needs.size } : {}) });
       if (aligned?.lines && y) {
-        const step = sharedStep(y.low, y.high, aligned.lines);
-        c.setOption({ yAxis: { min: 0 - aligned.lines.down * step, max: aligned.lines.up * step, interval: step } });
+        const lines = linesOf(y.low, aligned.lines), step = sharedStep(y.low, y.high, lines);
+        c.setOption({ yAxis: { min: 0 - lines.down * step, max: lines.up * step, interval: step } });
       }
     }
     drawn.current = shownOption;
@@ -788,13 +848,21 @@ export function Chart(props: {
         return { start, end, from: shortYears(from), to: shortYears(to) };
       },
     };
-  }, [props.data, props.type, props.title, props.unit, (props.context ?? []).join("\u0000"), props.fold, props.decorate, phone, style, names, scenarios, locked, periods, paired, pair, props.rows, props.decorate || pair ? size.height : 0, props.decorate ? space.width : 0]);
+  }, [props.data, props.type, props.title, props.unit, (props.context ?? []).join("\u0000"), props.fold, props.decorate, phone, style, names, scenarios, locked, periods, paired, pair, row, props.rows, props.decorate || pair ? size.height : 0, props.decorate ? space.width : 0]);
 
   return (
     <>
-      <div ref={frame} className="chart-frame">
+      <div ref={frame} className="chart-frame" onMouseEnter={() => hover(true)} onMouseLeave={() => hover(false)}>
         <div ref={el} className="chart" style={{ height: size.height, width: size.width && size.width < space.width ? size.width : "100%" }} />
       </div>
+      {row && !phone && createPortal(
+        <Menu className={locked ? "next-more-tools on" : "next-more-tools"} title="Download, copy or lock" label={<DownloadIcon />} choices={[
+          { key: "image", label: "Download image", pick: () => openDownload.current() },
+          { key: "excel", label: "Download data (Excel)", pick: () => saveExcel.current() },
+          { key: "csv", label: "Download data (CSV)", pick: () => saveCsv.current() },
+          { key: "copy", label: "Copy image", pick: () => copyPicture.current() },
+          { key: "lock", label: locked ? "Unlock the axes" : "Lock the axes", group: "lock", on: locked, pick: () => toggleLock.current() },
+        ]} />, row)}
       {copied && <p className="hint chart-copied" role="status">{copied}</p>}
       {download && (
         <DownloadImage source={source} fileName={fileBase()} sourceNote={sourceNote} onClose={() => setDownload(false)} />

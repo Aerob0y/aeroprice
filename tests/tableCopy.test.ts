@@ -54,6 +54,6 @@ describe("reading a table and copying a chart", () => {
     expect(chart).toContain('excludeComponents: ["toolbox", "dataZoom"] }))');
     expect(chart).toContain("Copied the chart as a picture.");
     // Off on a phone, with the other toolbar buttons.
-    expect(chart).toContain("const shownOption = phone ? kept : withDownload(");
+    expect(chart).toContain("const shownOption = phone ? kept : row");
   });
 });

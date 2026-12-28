@@ -6,7 +6,7 @@ import { BAND_FILL } from "../../../graphing/periodBands.js";
 import { useContext } from "react";
 import { ChartExportContext } from "../../chartStyle.js";
 import { BRICK, INK, SERIES } from "../../theme.js";
-import { sharedStep, yearStep } from "./pair.js";
+import { BESIDE_TOP, linesOf, sharedStep, yearStep } from "./pair.js";
 
 export const MINI_COLOURS = [SERIES.navy, SERIES.teal, SERIES.ochre, SERIES.slate, SERIES.olive, SERIES.mauve, SERIES.lightTeal, SERIES.sand];
 
@@ -88,10 +88,11 @@ export function MiniChart(props: {
   /** Beside another chart (UI-NEXT-021): the gridlines above and below zero it shares, its years named as there. */
   beside?: { up: number; down: number } | undefined;
 }) {
-  const { years, w, h } = props;
+  const { years, w, h, beside } = props;
   const lines = props.lines ?? [], bars = props.bars ?? [], fmt = props.fmt ?? ((v: number) => String(+v.toFixed(2)));
   const tick = props.tick ?? fmt;
-  const T = props.periods?.length ? 18 : 5, B = h - (props.axis ? 20 : 4);
+  // Beside a chart of the other kind, its periods' names and years sit where that one has them (UI-NEXT-021).
+  const T = props.periods?.length || beside ? (beside ? BESIDE_TOP : 18) : 5, B = h - (props.axis ? 20 : 4);
   const R = w - (props.right ?? (props.axis ? 10 : 3));
   const sums = years.flatMap((_, i) => {
     const v = bars.map((b) => b.values[i] ?? 0);
@@ -100,18 +101,18 @@ export function MiniChart(props: {
   const all = [...lines.flatMap((l) => l.values.filter((v): v is number => v !== null)), ...(bars.length ? sums : [])];
   const zero = props.fromZero || bars.length > 0;
   const lo0 = Math.min(...(zero ? [0] : []), ...(all.length ? all : [0])), hi0 = Math.max(...(zero ? [0] : []), ...(all.length ? all : [1]));
-  const { beside } = props;
-  const step = beside ? sharedStep(lo0, hi0, beside) : niceStep(hi0 - lo0 || Math.abs(hi0) || 1, 4);
-  const lo = beside ? 0 - beside.down * step : props.axis ? Math.floor(lo0 / step + 1e-9) * step : lo0 - (zero && lo0 === 0 ? 0 : (hi0 - lo0) * 0.08);
-  const hi = beside ? beside.up * step : Math.max(props.axis ? Math.ceil(hi0 / step - 1e-9) * step : hi0 + (hi0 - lo0) * 0.08, lo + (hi0 === lo0 ? step : 1e-9));
+  const shared = beside && linesOf(lo0, beside);
+  const step = shared ? sharedStep(lo0, hi0, shared) : niceStep(hi0 - lo0 || Math.abs(hi0) || 1, 4);
+  const lo = shared ? 0 - shared.down * step : props.axis ? Math.floor(lo0 / step + 1e-9) * step : lo0 - (zero && lo0 === 0 ? 0 : (hi0 - lo0) * 0.08);
+  const hi = shared ? shared.up * step : Math.max(props.axis ? Math.ceil(hi0 / step - 1e-9) * step : hi0 + (hi0 - lo0) * 0.08, lo + (hi0 === lo0 ? step : 1e-9));
   const ticks: number[] = [];
   if (props.axis) for (let v = lo; v <= hi + step / 1e6; v += step) ticks.push(Math.abs(v) < step / 1e6 ? 0 : v);
   // Room at the left for the longest axis label.
   const L = props.left ?? (props.axis ? 12 + 6.6 * Math.max(...ticks.map((v) => tick(v).length)) : 3);
   const bw = (R - L) / Math.max(1, years.length);
   const x = (i: number) => L + bw * (i + 0.5), y = (v: number) => B - ((v - lo) / (hi - lo)) * (B - T);
-  // A label every so many years, counted back from the last so it always shows.
-  const every = beside ? yearStep(years.length, R - L) : Math.max(1, Math.ceil(26 / bw));
+  // A label every so many years, counted from the first, written as on every other chart (UI-NEXT-021).
+  const every = yearStep(years.length, R - L);
   // A period too narrow for its name beside the one before keeps its shading and goes unnamed.
   let clear = -Infinity;
   const bands = (props.periods ?? []).flatMap((p, k) => {
@@ -123,9 +124,9 @@ export function MiniChart(props: {
   });
   return (
     <svg className="mini-chart" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={props.label}>
-      {bands.map((p) => <g key={p.name}>{p.shaded && <rect x={x(p.a) - bw / 2} y={T - 2} width={bw * (p.b - p.a + 1)} height={B - T + 2} fill={BAND_FILL} />}{p.named && <text x={p.mid} y={T - 6} fontSize={11} fill={INK.muted} textAnchor="middle">{p.name}</text>}</g>)}
+      {bands.map((p) => <g key={p.name}>{p.shaded && <rect x={x(p.a) - bw / 2} y={beside ? T : T - 2} width={bw * (p.b - p.a + 1)} height={B - T + (beside ? 0 : 2)} fill={BAND_FILL} />}{p.named && <text x={p.mid} y={beside ? T - 14 : T - 6} fontSize={11} fill={INK.muted} textAnchor="middle">{p.name}</text>}</g>)}
       {ticks.map((v) => <g key={v}><line x1={L} x2={R} y1={y(v)} y2={y(v)} stroke={INK.softRule} /><text x={L - 6} y={y(v) + 4} fontSize={11} fill={INK.muted} textAnchor="end">{tick(v)}</text></g>)}
-      {props.axis && years.map((fy, i) => ((beside ? i : years.length - 1 - i) % every === 0 ? <text key={fy} x={x(i)} y={h - 5} fontSize={beside ? 12 : 11} fill={INK.muted} textAnchor="middle">{`${beside ? "FY" : "'"}${fy.slice(-2)}`}</text> : null))}
+      {props.axis && years.map((fy, i) => (i % every === 0 ? <text key={fy} x={x(i)} y={beside ? h - 2 : h - 5} fontSize={12} fill={INK.muted} textAnchor="middle">{`FY${fy.slice(-2)}`}</text> : null))}
       {years.map((fy, i) => {
         let up = 0, down = 0;
         return bars.map((b, k) => {

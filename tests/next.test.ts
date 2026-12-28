@@ -11,7 +11,7 @@ import { mixState } from "../src/calc/versions.js";
 import type { RunMix } from "../src/contracts/run.js";
 import { PagesBar, PlacesNav, ScenarioSwitch, TableButton } from "../src/app/components/next/Shell.js";
 import { HomeGraph, HomeKey, NextHome } from "../src/app/components/next/NextHome.js";
-import { pairTitle, sharedLines, sharedNeeds, sharedStep } from "../src/app/components/next/pair.js";
+import { linesOf, pairTitle, sharedLines, sharedNeeds, sharedStep } from "../src/app/components/next/pair.js";
 import { pageCharts, partCharts, partMains } from "../src/app/chartPage.js";
 import { MiniChart } from "../src/app/components/next/MiniChart.js";
 import { HOME_BANDS, HOME_BOXES, HOME_GRAPH, HOME_GRID } from "../src/app/home.js";
@@ -20,15 +20,15 @@ import { pricingsOf } from "../src/app/pricings.js";
 import { bundledAppState } from "../src/app/southlake.js";
 import { storyTab, TOPICS } from "../src/app/story.js";
 import { toModelState } from "../src/state/app.js";
-import { chartOption, evenLeft, evenPlot, homeStyle, lowOption, pairOption, plainSubtitle } from "../src/app/components/Chart.js";
+import { chartOption, evenLeft, evenPlot, homeStyle, lowOption, pairOption, plainSubtitle, stepNames } from "../src/app/components/Chart.js";
 import { PeriodsPick } from "../src/app/components/ChartOptions.js";
 import { PeriodsContext } from "../src/app/periodShade.js";
 import { VersionsPage } from "../src/app/components/Pricings.js";
 import { PricesNow, PriceTable } from "../src/app/components/next/PriceGraph.js";
 import { shortNames } from "../src/app/shortNames.js";
-import { categoryFirstYears, periodFirstYears } from "../src/graphing/categoryPrices.js";
-import { BAND_SERIES, withDefaultBands, type PeriodShading } from "../src/graphing/periodBands.js";
-import { chartSize, MIN_PAIR_CARD, MIN_PAIR_CHART, PHONE_AROUND_PAIR, PHONE_SETTINGS_ROW, phoneCardHeight, phonePairHeight } from "../src/graphing/chartSize.js";
+import { categoryFirstYears, periodFirstYears, periodSpans } from "../src/graphing/categoryPrices.js";
+import { BAND_SERIES, periodBands, withDefaultBands, type PeriodShading } from "../src/graphing/periodBands.js";
+import { chartSize, deskPairHeight, MIN_PAIR_CARD, MIN_PAIR_CHART, PHONE_AROUND_PAIR, PHONE_SETTINGS_ROW, phoneCardHeight, phonePairHeight } from "../src/graphing/chartSize.js";
 import { renderPage, southlakeResults } from "./pages.js";
 
 const app = toModelState(bundledAppState("ridgeway"));
@@ -104,6 +104,10 @@ describe("the shell and its pages", () => {
     const rows = HOME_BOXES.filter((b) => b.kind === "card" && b.band !== "compare").sort((l, r) => l.y - r.y || l.x - r.x);
     expect(rows.map((b) => b.label)).toEqual(["Existing assets", "Operating costs", "Traffic", "Capital plan", "Asset base", "Pricing options"]);
     expect(new Set(rows.map((b) => b.y)).size).toBe(2);
+    // The block of boxes starts and ends with the graph's card.
+    const block = HOME_BOXES.filter((b) => b.x < rows[5]!.x + rows[5]!.w && b.band === "inputs");
+    expect(Math.min(...block.map((b) => b.y))).toBe(HOME_GRAPH.y);
+    expect(Math.max(...block.map((b) => b.y + b.h))).toBe(HOME_GRAPH.y + HOME_GRAPH.h);
     expect(HOME_BOXES.filter((b) => b.kind === "pill" && b.x === rows[5]!.x && b.y > rows[5]!.y).sort((l, r) => l.y - r.y).map((b) => b.label)).toEqual(["Pricing periods", "Tilt and wash-ups", "Return allowed"]);
     for (const b of HOME_BOXES) {
       if (b.id !== "airports") expect(html).toContain(`<span>${b.label}</span>`);
@@ -188,6 +192,10 @@ describe("the shell and its pages", () => {
     expect(pages).toMatch(/^<nav class="next-row next-pages" aria-label="Costs pages">/);
     expect(pages).toMatch(/class="tab active" aria-current="page">Operating costs</);
     expect(pages).not.toContain("<h1");
+    // What a page does is a button, not a page; a line parts the pages from the charts; a row that runs on fades.
+    expect(readFileSync("src/app/App.tsx", "utf8")).toContain('className="next-action"');
+    expect(readFileSync("src/app/components/next/next.css", "utf8")).toMatch(/\.next-sub > div:has\(\.next-row\)::before \{[^}]*width: 1px;[^@]*/);
+    expect(readFileSync("src/app/components/next/next.css", "utf8")).toContain("mask-image: linear-gradient(to right");
     // A place of one page has no list of pages.
     expect(renderToStaticMarkup(createElement(PagesBar, { tab: "keycharts", open: () => {} }))).toBe("");
     // Menu, pages, charts, then the page; the scenarios along the foot.
@@ -248,9 +256,12 @@ describe("the shell and its pages", () => {
     for (const [a, b] of [[left.span, right.span], [{ low: -8, high: 70 }, right.span], [{ low: -5, high: 4 }, { low: -1, high: 9 }]] as const) {
       const lines = sharedLines([a, b])!;
       for (const s of [a, b]) {
-        const step = sharedStep(s.low, s.high, lines);
-        expect(step * lines.up).toBeGreaterThanOrEqual(s.high);
-        expect(step * lines.down).toBeGreaterThanOrEqual(-s.low);
+        const own = linesOf(s.low, lines), step = sharedStep(s.low, s.high, own);
+        // On the same gridlines, one with nothing below zero starts there.
+        expect(own.up + own.down).toBe(lines.up + lines.down);
+        if (s.low >= 0) expect(own.down).toBe(0);
+        expect(step * own.up).toBeGreaterThanOrEqual(s.high);
+        expect(step * own.down).toBeGreaterThanOrEqual(-s.low);
         expect((s.high - s.low) / (step * (lines.up + lines.down))).toBeGreaterThan(0.45);
       }
     }
@@ -276,12 +287,14 @@ describe("the shell and its pages", () => {
     expect(phonePairHeight(770, 5000)).toBeGreaterThanOrEqual(MIN_PAIR_CHART);
     const css = readFileSync("src/app/components/next/next.css", "utf8");
     const phone = css.slice(css.lastIndexOf("@media (max-width: 699px)"));
-    expect(phone).toContain(`--card: max(${MIN_PAIR_CARD}px, calc((100svh - ${PHONE_AROUND_PAIR}px) / 2))`);
-    expect(phone).toContain(`.next-topic.with-row .next-pair { --card: max(${MIN_PAIR_CARD}px, calc((100svh - ${PHONE_AROUND_PAIR + PHONE_SETTINGS_ROW}px) / 2)); }`);
+    expect(phone).toContain(`--card-h: max(${MIN_PAIR_CARD}px, calc((100svh - ${PHONE_AROUND_PAIR}px) / 2))`);
+    expect(phone).toContain(`.next-topic.with-row .next-pair { --card-h: max(${MIN_PAIR_CARD}px, calc((100svh - ${PHONE_AROUND_PAIR + PHONE_SETTINGS_ROW}px) / 2)); }`);
     // Its settings, shut, are one row.
-    expect(phone).toContain(".next-more > .lab-section { flex: 1 1 0;");
-    // Around them: the menu (42), two rows (34 each) and a line, the foot bar (42).
-    expect(PHONE_AROUND_PAIR).toBeGreaterThanOrEqual(42 + 2 * 34 + 1 + 42);
+    expect(css).toContain(".next-more > .lab-section { flex: 1 1 0;");
+    // Around them: the menu (38), two rows (28 each) and a line, the foot bar (42).
+    expect(PHONE_AROUND_PAIR).toBeGreaterThanOrEqual(38 + 2 * 28 + 1 + 42);
+    expect(phone).toContain(".topbar .next-places .tab { min-height: 38px;");
+    expect(phone).toContain(".next-row .tab { min-height: 28px;");
     // Nothing under the cards takes no room, or the page would slide a few pixels under a finger.
     expect(css).toContain(".next-side:empty, .next-side:has(> .next-more:only-child:empty), .next-under:empty { display: none; }");
     expect(phone).toMatch(/\.topbar \.next-name \{ position: absolute; width: 1px;/);
@@ -304,6 +317,41 @@ describe("the shell and its pages", () => {
     expect(phone).toMatch(/\.next-home \.next-graph \{ [^}]*border: 0;/);
     // A wider screen keeps its boxes.
     expect(css).toContain(".next-chart { border: 2px solid var(--accent); border-radius: 18px; }");
+  });
+
+  it("lets two charts side by side grow to the foot bar (covers UI-NEXT-023)", () => {
+    // The chart, what its card holds and the bars fill the screen and no more.
+    expect(deskPairHeight(900, 93, 110, 660, 370)).toBe(900 - 93 - 110 - 64);
+    expect(deskPairHeight(900, 93, 110, 660, 370, true)).toBe(900 - 93 - 110 - 64 - 62);
+    // Over a long table it keeps the height its width gives, and is never taller than wide.
+    expect(deskPairHeight(900, 93, 700, 660, 370)).toBe(370);
+    expect(deskPairHeight(2000, 93, 110, 660, 370)).toBe(660);
+  });
+
+  it("gives the model's name in full and no run time on the foot bar (covers UI-NEXT-024)", () => {
+    const css = readFileSync("src/app/components/next/next.css", "utf8");
+    expect(css).toContain(".statusbar:has(.next-switch) .model-name { white-space: normal; overflow: visible;");
+    expect(readFileSync("src/app/App.tsx", "utf8")).toContain('statusLine(busy, result?.ms).split(" · ")[0]');
+  });
+
+  it("slides a wide table under its first column on a phone (covers UI-NEXT-025)", () => {
+    const css = readFileSync("src/app/components/next/next.css", "utf8");
+    const phone = css.slice(css.lastIndexOf("@media (max-width: 699px)"));
+    expect(phone).toMatch(/\.numbers :is\(th, td\):first-child \{ position: sticky; left: 0;[^}]*background: var\(--card\)/);
+    // The cards' height has a name of its own, so it never takes the place of their colour.
+    expect(css).not.toMatch(/--card:/);
+    expect(readFileSync("src/app/components/WaccCalculator.tsx", "utf8")).toContain('<label className="file-button">');
+  });
+
+  it("names every step of a bridge on a phone, a long title and key whole (covers UI-NEXT-019)", () => {
+    const bridge = { toolbox: { show: false }, xAxis: { data: ["Last plan", "Traffic", "Capex and assets", "Minimal capex"], axisLabel: { interval: 3, width: 110, overflow: "break" } } };
+    expect(stepNames(bridge, 396).xAxis.axisLabel).toMatchObject({ interval: 0, hideOverlap: false, width: 81 });
+    expect(stepNames({ ...bridge, toolbox: { show: true } }, 396).xAxis.axisLabel.interval).toBe(3);
+    const title = (text: string) => lowOption({ title: { text, subtext: "$ per passenger, nominal" }, grid: {} }, 390) as unknown as { title: { textStyle: { overflow: string } }; grid: { top: number } };
+    // One line where a smaller size or fewer scenarios allow it (UI-SITE-004), else a second line, never cut.
+    const long = title("Average price per passenger by charge and by market in FY29: Last plan to Minimal capex");
+    expect(long.title.textStyle.overflow).toBe("break");
+    expect(long.grid.top).toBeGreaterThan(title("Average price per passenger, FY29").grid.top);
   });
 
   it("leaves out of a subtitle what the page says already (covers UI-NEXT-016)", () => {
@@ -370,6 +418,10 @@ describe("the shell and its pages", () => {
     const named = { ...base, series: [{ ...base.series[0]!, markLine: { data: [{ name: "PSE5" }, { name: "PSE6" }] } }] };
     expect(names(withDefaultBands(named, data.categories, starts))).toEqual(["", ""]);
     expect(withDefaultBands(base, ["Land", "Airfield"], starts)).toBe(base);
+    // The last period's shading stops with its last priced year.
+    const spans = periodSpans(results.prices, pick.version);
+    expect(spans.map(({ period, at }) => ({ period, at }))).toEqual(starts);
+    expect(periodBands(spans, ["FY2034", "FY2038", "FY2039", "FY2040"])).toEqual([{ period: "PSE6", from: 0, to: 1 }]);
     // Shaded unless told not to.
     const choice = (value: PeriodShading | undefined) => renderToStaticMarkup(createElement(PeriodsPick, { value, periods: ["PSE5"], onChange: () => {} })).match(/value="([^"]+)" selected/)?.[1];
     expect([choice(undefined), choice({ mode: "none" })]).toEqual(["each", "none"]);

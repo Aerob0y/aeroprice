@@ -85,6 +85,12 @@ export function periodFirstYears(prices: Table | undefined, version: string): { 
   return [...first].map(([period, at]) => ({ period, at })).sort((a, b) => naturalSort(a.at, b.at));
 }
 
+/** The same periods with the last year priced in each, so a period's shading stops where its prices do. */
+export function periodSpans(prices: Table | undefined, version: string): { period: string; at: string; to: string }[] {
+  const own = (prices?.rows ?? []).filter((r) => text(r.Version) === version);
+  return periodFirstYears(prices, version).map((p) => ({ ...p, to: own.filter((r) => text(r.Period) === p.period).reduce((last, r) => (naturalSort(text(r.FY), last) > 0 ? text(r.FY) : last), p.at) }));
+}
+
 export interface CategoryFirstYears {
   /** The chosen version's pricing periods and their first years: the table's columns. */
   periods: { period: string; at: string }[];
