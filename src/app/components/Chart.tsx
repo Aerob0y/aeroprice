@@ -371,7 +371,10 @@ export function retotal(option: ReturnType<typeof chartOption>, data: ChartData,
   const bars = { ...data, series: data.series.filter((s) => drawn.has(s.name)) };
   const styles = seriesStyles(bars, type);
   const scale = chartScale(data, type, splitUnit(unit ?? data.unit).unit);
-  return { ...option, series: [...all.filter((s) => !isTotal(s)), ...totalLabels(bars, styles, scale)] as typeof option.series };
+  // Bars drawn across have their total past the end, not over the row above.
+  const across = (option.yAxis as { type?: string } | undefined)?.type === "category";
+  const labels = totalLabels(bars, styles, scale).map((s) => (across ? { ...s, label: { ...s.label, position: "right" } } : s));
+  return { ...option, series: [...all.filter((s) => !isTotal(s)), ...labels] as typeof option.series };
 }
 
 /**
@@ -438,6 +441,17 @@ export function plainSubtitle<T>(option: T, scenarios?: ReadonlySet<string>): T 
 /** Words without the marks that would start a style in ECharts' rich text. */
 const plainText = (t: string) => t.replace(/[{}|]/g, " ");
 
+/** A title on one line of a phone (UI-SITE-004): smaller where it is long, then without the scenarios after its last commas. */
+export function lineTitle(title: string, width: number): { text: string; size: number } {
+  const size = (text: string) => [15, 14, 13].find((s) => wordsWidth(text, s, 600, FONTS.title) <= width);
+  const parts = title.split(", ");
+  for (let n = parts.length; n > 0; n--) {
+    const text = parts.slice(0, n).join(", "), fits = size(text);
+    if (fits) return { text, size: fits };
+  }
+  return { text: title, size: 13 };
+}
+
 /**
  * A phone chart that shares the screen with another (UI-NEXT-019): the unit beside the title where both fit on one
  * line, and no spare room over the plot or its key.
@@ -445,10 +459,11 @@ const plainText = (t: string) => t.replace(/[{}|]/g, " ");
 export function lowOption<T>(option: T, width: number): T {
   const o = option as { title?: { text?: string; subtext?: string; textStyle?: object }; grid?: object; legend?: { show?: boolean; data?: unknown[]; textStyle?: object; formatter?: (n: string) => string }; series?: { name?: string }[] };
   const text = o.title?.text ?? "", unit = o.title?.subtext ?? "";
+  const line = lineTitle(text, width - 8);
   const one = !unit || text.length * 7.3 + unit.length * 6.5 + 16 <= width;
   const title = o.title && one && unit
     ? { ...o.title, top: 0, subtext: "", text: `{name|${plainText(text)}}  {unit|${plainText(unit)}}`, textStyle: { ...(o.title.textStyle ?? {}), rich: { name: { fontFamily: FONTS.title, fontSize: 15, fontWeight: 600, color: INK.offBlack }, unit: { fontFamily: FONTS.body, fontSize: 12, fontWeight: 400, color: INK.muted } } } }
-    : o.title && { ...o.title, top: 0, itemGap: 3 };
+    : o.title && { ...o.title, top: 0, itemGap: 3, text: line.text, textStyle: { ...(o.title.textStyle ?? {}), fontSize: line.size, width, overflow: "truncate" } };
   const legend = o.legend;
   const shown = legend && legend.show !== false;
   const names = shown ? (legend.data ?? (o.series ?? []).map((s) => s.name ?? "")).map((d) => { const n = typeof d === "string" ? d : (d as { name?: string }).name ?? ""; return legend.formatter ? legend.formatter(n) : n; }) : [];
@@ -516,6 +531,14 @@ function drawnLines(c: echarts.ECharts, option: unknown): { low: number; high: n
 /** An option fitted to the width it is drawn at: its title and key given their lines, and its plot lined up. */
 const fitWidth = <T,>(option: T, width: number, low: boolean): T => evenPlot(low ? lowOption(option, width) : fitTitle(fitLegend(option, width), width));
 
+/** A phone chart with the screen's height to itself: its title still on one line. */
+function phoneTitle<T>(option: T, width: number): T {
+  const o = option as { title?: { text?: string; textStyle?: object } };
+  if (!o.title || !width) return option;
+  const line = lineTitle(o.title.text ?? "", width - 16);
+  return { ...option, title: { ...o.title, text: line.text, textStyle: { ...(o.title.textStyle ?? {}), fontSize: line.size, width: width - 8, overflow: "truncate" } } };
+}
+
 /**
  * A chart in the style of Home's graph (UI-NEXT-012): a larger title, plain lines without a ring on every year, and no
  * words under the title for what the scenario bar already says.
@@ -568,9 +591,9 @@ export function Chart(props: {
   fold?: boolean;
   /**
    * Last step before drawing: a view adds its own marks (period lines, overlay lines, hatching) to the option. The
-   * chart's height in px is passed for marks that need to know how much room a bar has.
+   * chart's height and width in px are passed for marks that need to know how much room a bar has.
    */
-  decorate?: ((option: echarts.EChartsOption, data: ChartData, height: number) => echarts.EChartsOption) | undefined;
+  decorate?: ((option: echarts.EChartsOption, data: ChartData, height: number, width: number) => echarts.EChartsOption) | undefined;
 }) {
   const el = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
@@ -604,7 +627,7 @@ export function Chart(props: {
     if (!f) return;
     const measure = () => setSpace((s) => {
       const width = Math.round(f.clientWidth), win = window.innerHeight;
-      // One of the new look's two cards: on a phone both fit the screen, whatever else this one holds (UI-NEXT-019). The
+      // One of a page's two cards: on a phone both fit the screen, whatever else this one holds (UI-NEXT-019). The
       // page's own height stays put while a phone's address bar slides away, so the charts do not jump on a scroll.
       const card = f.closest<HTMLElement>(".next-pair > .next-card");
       const pair = card && card.querySelectorAll(".chart-frame").length === 1 ? phonePairHeight(document.documentElement.clientHeight, card.offsetHeight - f.offsetHeight, !!f.closest(".next-topic.with-row")) : null;
@@ -622,7 +645,7 @@ export function Chart(props: {
     return () => { ro.disconnect(); window.removeEventListener("resize", measure); };
   }, []);
   const fits = chartSize(space.width, space.window, { screen: style.screen, rows: props.rows, phone, share });
-  // In the new look a chart by several others keeps room for its words, so its plot is not squashed (UI-NEXT-009).
+  // A chart by several others keeps room for its words, so its plot is not squashed (UI-NEXT-009).
   const paired = phone && props.rows === undefined ? space.pair : null;
   const size = paired !== null ? { ...fits, height: paired } : periods && !phone && props.rows === undefined ? { ...fits, height: Math.max(fits.height, 330) } : fits;
   const ownSource = useRef<ChartImageSource | null>(null);
@@ -715,7 +738,7 @@ export function Chart(props: {
     const base = chartOption(data, props.type, props.title, props.unit, !!pick.current || !!drill.current, props.context);
     // A view adds its own marks (period lines, overlay lines, hatching) as the last step.
     // The decorated option keeps the house-rule option's shape (decorators only add marks), so the image export can read it.
-    const desk = props.decorate ? retotal(props.decorate(base as unknown as echarts.EChartsOption, data, size.height) as unknown as typeof base, data, props.type, props.unit) : base;
+    const desk = props.decorate ? retotal(props.decorate(base as unknown as echarts.EChartsOption, data, size.height, size.width || space.width) as unknown as typeof base, data, props.type, props.unit) : base;
     // Every chart is drawn in the airport's colours when the input files set them (GRA-STYLE-003).
     const styled = inStyle(desk, style);
     // Years read FY28 on the page and in every picture and slide made from it (GRA-YEAR-002).
@@ -723,7 +746,7 @@ export function Chart(props: {
     const plain = new Set(data.seriesColumn && data.seriesColumn !== "Version" ? data.series.filter((s) => s.version === undefined).map((s) => s.name) : []);
     const short = withChartNames(styled, names, plain);
     const sized = phone ? phoneOption(short, data.categories.length) : short;
-    // The new look shades the pricing periods behind every chart by year, and lines up every plot (UI-NEXT-008, 009).
+    // The pricing periods are shaded behind every chart by year, and every plot lines up (UI-NEXT-008, 009).
     const option = shortYearsIn(periods ? homeStyle(evenLeft(withDefaultBands(sized, data.categories, periods)), phone) : sized);
     const scale = chartScale(data, props.type, splitUnit(props.unit ?? data.unit).unit);
     // Every chart offers Download image, data (Excel) and data (CSV) from its toolbar, off on a phone (GRA-STYLE-004, GRA-CSV-001).
@@ -734,7 +757,7 @@ export function Chart(props: {
     const wide = el.current?.clientWidth ?? 0;
     const aligned = pair && !phone && pair.side && props.rows === undefined ? pair.shared : null;
     beside.current = !!aligned;
-    fit.current = (o, w) => (aligned ? pairOption(o, w, size.height, aligned).option : fitWidth(o, w, paired !== null));
+    fit.current = (o, w) => (aligned ? pairOption(o, w, size.height, aligned).option : fitWidth(phone && paired === null ? phoneTitle(o, w) : o, w, paired !== null));
     const fitted = fit.current(shownOption, wide) as typeof shownOption;
     c.setOption(fitted, { notMerge: true });
     if (pair && props.rows === undefined) {
@@ -765,7 +788,7 @@ export function Chart(props: {
         return { start, end, from: shortYears(from), to: shortYears(to) };
       },
     };
-  }, [props.data, props.type, props.title, props.unit, (props.context ?? []).join("\u0000"), props.fold, props.decorate, phone, style, names, scenarios, locked, periods, paired, pair, props.rows, props.decorate || pair ? size.height : 0]);
+  }, [props.data, props.type, props.title, props.unit, (props.context ?? []).join("\u0000"), props.fold, props.decorate, phone, style, names, scenarios, locked, periods, paired, pair, props.rows, props.decorate || pair ? size.height : 0, props.decorate ? space.width : 0]);
 
   return (
     <>

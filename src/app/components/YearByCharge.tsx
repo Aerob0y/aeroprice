@@ -12,7 +12,7 @@ import { CHARGE_BLOCKS, yearByCharge, yearByChargeChart, yearWaterfall } from ".
 import type { VersionPick } from "../../graphing/views.js";
 
 type Results = Record<string, Table | undefined>;
-import { millions, Pick, signedMillions, ViewCard, waterfallDecorate } from "./Views.js";
+import { horizontal, millions, Pick, signedMillions, ViewCard, waterfallDecorate } from "./Views.js";
 import type { ViewOptions } from "./PricingBridge.js";
 
 const pct = (v: string) => `${(Number(v) * 100).toFixed(1)}%`;
@@ -42,7 +42,7 @@ export function YearByChargeView(props: { results: Results; pick: VersionPick; o
   return (
     <section className="panel view">
       <div className="controls">{controls}</div>
-      <ViewCard title={`Revenue by charge, ${pick.version}, ${fy}`} data={bars} type="stacked" unit={as === "shares" ? "share of the year's revenue" : "$000"} {...(bars ? {} : { note: "No charge recovers anything that year." })} />
+      <ViewCard title={`Revenue by charge, ${pick.version}, ${fy}`} data={bars} type="stacked" decorate={horizontal} rows={Math.max(300, 120 + 36 * (bars?.categories.length ?? 0))} unit={as === "shares" ? "share of the year's revenue" : "$000"} {...(bars ? {} : { note: "No charge recovers anything that year." })} />
       {y && (
         <div className="table-wrap">
           <table className="numbers">

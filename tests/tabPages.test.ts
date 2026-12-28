@@ -7,7 +7,8 @@ import { aggregate } from "../src/graphing/aggregate.js";
 import { chartForStep, compareSpec, hasPage, labStartSpec, mainSpec, pageCharts, type SpecChart } from "../src/app/chartPage.js";
 import { defaultSpec } from "../src/app/components/Explorer.js";
 import { renderPage, southlakeResults } from "./pages.js";
-import { groupOf, topic, TOPICS } from "../src/app/story.js";
+import { placeOf } from "../src/app/next.js";
+import { storyTab, topic, TOPICS } from "../src/app/story.js";
 
 const results = southlakeResults();
 const names = (id: Parameters<typeof pageCharts>[0]) => pageCharts(id, results).map((c) => `${c.group}: ${c.name}`);
@@ -174,7 +175,7 @@ describe("Allocation on the chart page", () => {
     expect(hasPage("allocation") && hasPage("capexAllocation")).toBe(true);
     expect(topic("allocation").name).toBe("Opex allocation");
     expect(topic("capexAllocation").name).toBe("Capex allocation");
-    expect(groupOf("capexAllocation").id).toBe("inputs");
+    expect(placeOf(storyTab("capexAllocation", 1))!.place.id).toBe("assets");
     const list = names("allocation");
     expect(list).toEqual(["Aeronautical share", "Pool split", "Share by pool", "Priced share", "Pool size", "By charge", "Change table", "Opex by end point"].map((n) => `Selected charts: ${n}`));
     const capex = names("capexAllocation");

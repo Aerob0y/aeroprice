@@ -254,14 +254,14 @@ export const EDITABLE_VIEWS: Partial<Record<ViewName, FixedStart>> = {
   pricePath: { node: "prices", measure: "Price", series: "Charge", type: "line", filters: { Basis: ["Passengers"] } },
   averagePrice: { node: "average_price", measure: "Average price", series: null, type: "line" },
   escalatorRates: { node: "escalator_rates", measure: "Rate", series: "Escalator", type: "line" },
-  revaluationByClass: { node: "asset_lives", measure: "Revaluation", series: "Class group", type: "stacked" },
+  revaluationByClass: { node: "asset_lives", measure: "Revaluation", series: "Class group", type: "stacked", drill: "Asset classes" },
   revaluationRate: { node: "asset_lives", measure: "Revaluation rate", series: "Class group", type: "line" },
-  depreciationByClass: { node: "asset_lives", measure: "Depreciation", series: "Class group", type: "stacked" },
-  livesEnding: { node: "asset_lives", measure: "Gross value ending", series: "Class group", type: "stacked" },
-  disposalsByClass: { node: "asset_lives", measure: "Disposals", series: "Class group", type: "stacked" },
-  usefulLifeByClass: { node: "asset_lives", measure: "Average useful life", series: "Class group", type: "line" },
+  depreciationByClass: { node: "asset_lives", measure: "Depreciation", series: "Class group", type: "stacked", drill: "Asset classes" },
+  livesEnding: { node: "asset_lives", measure: "Gross value ending", series: "Class group", type: "stacked", drill: "Asset classes" },
+  disposalsByClass: { node: "asset_lives", measure: "Disposals", series: "Class group", type: "stacked", drill: "Asset classes" },
+  usefulLifeByClass: { node: "asset_lives", measure: "Average useful life", series: "Class group", type: "line", drill: "Asset classes" },
   usefulLifeByPool: { node: "asset_lives", measure: "Average useful life", series: "Pool", type: "line" },
-  remainingLifeByClass: { node: "asset_lives", measure: "Average remaining life", series: "Class group", type: "line" },
+  remainingLifeByClass: { node: "asset_lives", measure: "Average remaining life", series: "Class group", type: "line", drill: "Asset classes" },
   remainingLifeByPool: { node: "asset_lives", measure: "Average remaining life", series: "Pool", type: "line" },
 };
 
@@ -324,6 +324,41 @@ export function pageCharts(id: TopicId, results: Readonly<Record<string, Table>>
     }
   }
   return out;
+}
+
+/**
+ * Charts a page could list that another page already does (UI-SITE-003), and where each is listed instead. A kept view or
+ * an old link still opens them where they were.
+ */
+export const LISTED_ELSEWHERE: Partial<Record<TopicId, Readonly<Record<string, { topic: TopicId; id: string } | { page: string }>>>> = {
+  capexAllocation: { "view:poolSplit": { topic: "allocation", id: "view:poolSplit" }, "view:poolShareYear": { topic: "allocation", id: "view:poolShareYear" } },
+  assets: { "roll:Depreciation": { topic: "depreciation", id: "view:depreciationByClass" }, "roll:Revaluation": { topic: "revaluation", id: "view:revaluationByClass" } },
+  depreciation: { "lives:dep:remaining": { topic: "remainingLives", id: "view:remainingLifeByClass" } },
+  remainingLives: { "lives:remaining:ending": { topic: "depreciation", id: "view:livesEnding" } },
+  prices: { "Revenue|Charge": { topic: "revenue", id: "view:revenueBilled" } },
+  revenue: { "view:explainer": { page: "explainer" } },
+};
+
+/** What a chart draws, so two with the same key are the same picture whatever they are called (UI-SITE-003). */
+export function drawingOf(c: PageChart, results: Readonly<Record<string, Table>>): string {
+  if (c.kind === "step") return stepKey(c.chart);
+  if (c.kind === "table") return `table:${c.node}:${c.view ?? ""}`;
+  const s = c.start;
+  if (s.kind === "preset") return `preset:${s.preset}`;
+  if (s.kind === "custom") return c.id;
+  const own = s.kind === "generated" ? { measure: s.fact, split: s.levels[0] ?? s.spec.series, x: s.spec.x, filters: s.spec.filters }
+    : { measure: s.measure, split: s.drill ? results[c.node]?.hierarchies?.find((h) => h.name === s.drill)?.levels[0] ?? s.drill : s.series, x: s.x ?? "FY", filters: s.filters ?? {} };
+  return JSON.stringify([c.node, own.measure, own.split, own.x, Object.entries(own.filters).sort(([a], [b]) => (a < b ? -1 : 1))]);
+}
+
+/** The charts a page lists (UI-SITE-003): its own, less those another page lists and any that repeats one before it. */
+export function listedCharts(id: TopicId, charts: readonly PageChart[], results: Readonly<Record<string, Table>>): PageChart[] {
+  const seen = new Set<string>();
+  return charts.filter((c) => {
+    if (LISTED_ELSEWHERE[id]?.[c.id]) return false;
+    const key = drawingOf(c, results);
+    return seen.has(key) ? false : !!seen.add(key);
+  });
 }
 
 function presetNode(p: PresetName): string {
@@ -632,7 +667,7 @@ export function storyMove(charts: readonly KeyChart[], story: readonly StoryEntr
 }
 
 /**
- * Another tab sent to the Compare panel from the header (UI-NAV-003): which tab, which of its charts (null for the
+ * Another tab sent to the Compare panel from the header (UI-NEXT-015): which tab, which of its charts (null for the
  * one it opens on), and a version held when locked (null to follow the version bar).
  */
 export interface OtherTab {
@@ -642,7 +677,7 @@ export interface OtherTab {
 }
 
 /**
- * Two charts over the same years (UI-NAV-003): when both run along financial years, each takes every year either has,
+ * Two charts over the same years (UI-NEXT-015): when both run along financial years, each takes every year either has,
  * in order, with no value where it has none, so the same year sits in the same place on both. Otherwise unchanged.
  */
 export function alignYears(a: ChartData, b: ChartData): [ChartData, ChartData] {

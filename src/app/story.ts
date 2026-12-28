@@ -1,7 +1,7 @@
 /**
- * The guided stories (UI-001, UI-STORY-001 to 005): the tab bar follows the model's logic chain, and each tab opens on a
- * short run of steps, one question and one chart each, that a reader walks through with Back and Next. Today's free
- * chart builder for each dataset sits under the tab's Explore switch. Pure, so the order and the walk can be tested.
+ * The model's topics (UI-001) in the order the money flows, each with its charts as steps: a question and a chart. The
+ * places on the top bar (`next.ts`) open them, and the free chart builder shows each topic's datasets. Pure, so the order
+ * can be tested.
  */
 import type { ChartSpec, SavedView } from "../contracts/chart.js";
 import type { Table } from "../contracts/table.js";
@@ -127,94 +127,8 @@ const view = (name: ViewName): StepChart => ({ kind: "view", name });
 const preset = (name: PresetName): StepChart => ({ kind: "preset", preset: name });
 
 
-/** A page of the app that is not a story tab, as the top bar names it (UI-NAV-001). */
+/** A page of the app that is not a story tab. */
 export type ScreenPage = "home" | "overview" | "data" | "versions" | "periods" | "settings" | "flow" | "airports" | "window" | "carried" | "reference" | "explainer" | "whatif" | "keycharts";
-
-/** One entry of a top-bar screen's list: a story tab, another page, or the Pack downloads (UI-NAV-001, UI-NAV-004). */
-export type ScreenItem =
-  | { kind: "topic"; id: TopicId; diagnostics?: true }
-  | { kind: "page"; page: ScreenPage; label: string; diagnostics?: true }
-  /** The Excel export and the share files (`packDownloads`). */
-  | { kind: "downloads" };
-
-/**
- * The seven screens on the top bar (UI-NAV-001), in the order the work is done: Home, Overview, Inputs, Options, Results,
- * What-if, Pack. Home, Overview and What-if are one page each; the other four are drop-downs. The tabs that check a
- * calculation rather than answer a question sit last in Inputs or Results, under "Diagnostics" (UI-NAV-004).
- */
-export const SCREENS: readonly { id: "home" | "overview" | "inputs" | "options" | "results" | "whatif" | "pack"; name: string; items: readonly ScreenItem[] }[] = [
-  { id: "home", name: "Home", items: [{ kind: "page", page: "home", label: "Home" }] },
-  { id: "overview", name: "Overview", items: [{ kind: "page", page: "overview", label: "Overview" }] },
-  {
-    id: "inputs",
-    name: "Inputs",
-    items: [
-      ...(["traffic", "opex", "capex", "projects", "assets", "allocation", "capexAllocation"] as const).map((id): ScreenItem => ({ kind: "topic", id })),
-      { kind: "page", page: "data", label: "Input data" },
-      // How the asset base is revalued and used up, and the growth indices (UI-INDEX-001, UI-INDEX-005, UI-INDEX-006).
-      ...(["escalators", "revaluation", "depreciation", "disposals", "usefulLives", "remainingLives"] as const).map((id): ScreenItem => ({ kind: "topic", id, diagnostics: true })),
-    ],
-  },
-  {
-    id: "options",
-    name: "Options",
-    items: [
-      // The options priced side by side and the switches each one sets (UI-PRICING-003): the return and the periods.
-      { kind: "page", page: "versions", label: "Pricings and versions" },
-      // Named sets of pricing periods each pricing chooses from (UI-OPT-002).
-      { kind: "page", page: "periods", label: "Edit pricing periods" },
-      { kind: "page", page: "settings", label: "Settings" },
-      { kind: "topic", id: "wacc" },
-      { kind: "topic", id: "pricingPeriods" },
-    ],
-  },
-  {
-    id: "results",
-    name: "Results",
-    items: [
-      { kind: "topic", id: "revenue" },
-      { kind: "topic", id: "prices" },
-      // Why the price moved between two pricings, and the bridge from one to the other (UI-PBRIDGE-001).
-      { kind: "topic", id: "changes" },
-      // Any window of years: assets commissioned and prices (UI-WIN-001).
-      { kind: "page", page: "window", label: "Any years" },
-      { kind: "page", page: "carried", label: "Money carried" },
-      { kind: "page", page: "airports", label: "Other airports" },
-      { kind: "page", page: "flow", label: "How it works" },
-      // A simple worked example, one idea at a time (UI-EXPLAIN-003).
-      { kind: "page", page: "explainer", label: "Worked example" },
-      { kind: "topic", id: "washups", diagnostics: true },
-      // Another model's figures beside this one's (UI-REFCHK-001).
-      { kind: "page", page: "reference", label: "Against another model", diagnostics: true },
-    ],
-  },
-  { id: "whatif", name: "What-if", items: [{ kind: "page", page: "whatif", label: "What-if" }] },
-  {
-    id: "pack",
-    name: "Pack",
-    items: [
-      { kind: "page", page: "keycharts", label: "Key charts" },
-      { kind: "downloads" },
-    ],
-  },
-];
-
-export type ScreenId = (typeof SCREENS)[number]["id"];
-
-/** The screen a story tab sits under on the top bar (UI-NAV-001). */
-export function groupOf(id: TopicId): (typeof SCREENS)[number] {
-  return SCREENS.find((g) => g.items.some((i) => i.kind === "topic" && i.id === id))!;
-}
-
-/** The story tabs a screen lists, in order; `diagnostics` picks the Diagnostics part (UI-NAV-004) or the rest. */
-export function screenTopics(id: ScreenId, diagnostics?: boolean): TopicId[] {
-  return SCREENS.find((g) => g.id === id)!.items.flatMap((i) => (i.kind === "topic" && (diagnostics === undefined || !!i.diagnostics === diagnostics) ? [i.id] : []));
-}
-
-/** The screen a page sits under, or null for a page off the bar (the landing page, About, Audit). */
-export function screenOfPage(page: string): (typeof SCREENS)[number] | null {
-  return SCREENS.find((g) => g.items.some((i) => i.kind === "page" && i.page === page)) ?? null;
-}
 
 /** The nine story tabs in the order the money flows: what the airport plans and spends, to what airlines pay. */
 export const TOPICS: readonly Topic[] = [
@@ -481,22 +395,6 @@ export function parseStoryTab(tab: string): { topic: TopicId; step: number } | n
   const t = m && TOPICS.find((x) => x.id === m[1]);
   if (!t) return null;
   return { topic: t.id, step: Math.min(Math.max(Number(m![2]), 1), t.steps.length) };
-}
-
-/** The step after this one: the next in the tab, else the next tab's first step; null after the last. */
-export function nextStep(id: TopicId, step: number): { topic: TopicId; step: number } | null {
-  const i = TOPICS.findIndex((t) => t.id === id);
-  if (step < TOPICS[i]!.steps.length) return { topic: id, step: step + 1 };
-  const t = TOPICS[i + 1];
-  return t ? { topic: t.id, step: 1 } : null;
-}
-
-/** The step before this one: the previous in the tab, else the previous tab's last step; null before the first. */
-export function previousStep(id: TopicId, step: number): { topic: TopicId; step: number } | null {
-  const i = TOPICS.findIndex((t) => t.id === id);
-  if (step > 1) return { topic: id, step: step - 1 };
-  const t = TOPICS[i - 1];
-  return t ? { topic: t.id, step: t.steps.length } : null;
 }
 
 /** Page addresses from before the stories: "views" (Key charts) is now Overview, "charts" (Saved charts) Key charts. */

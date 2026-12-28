@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { WindowReportPage } from "../src/app/components/WindowReport.js";
-import { screenOfPage } from "../src/app/story.js";
+import { placeOf } from "../src/app/next.js";
 import { reportYears, windowReport, windowSheet, WINDOW_PROJECTS } from "../src/app/windowReport.js";
 import { southlakeResults } from "./pages.js";
 
@@ -43,6 +43,6 @@ describe("Any years report", () => {
     const html = renderToStaticMarkup(createElement(WindowReportPage, { results, pick: { version: "Base", baseline: "High pax" }, bar: null, yearEndMonth: 6 }));
     expect(html).toContain("Download Excel");
     expect(html).toContain("Assets commissioned");
-    expect(screenOfPage("window")?.id).toBe("results");
+    expect(placeOf("window")?.place.id).toBe("results");
   });
 });

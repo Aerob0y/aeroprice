@@ -23,7 +23,6 @@ import { useContext, useEffect, useMemo, useState, type ReactNode } from "react"
 import type { ChartData, ChartSpec } from "../../contracts/chart.js";
 import type { Table } from "../../contracts/table.js";
 import { aggregate, drillState, naturalSort, toCsv } from "../../graphing/aggregate.js";
-import { useNewLook } from "../periodShade.js";
 import { PricesNow, PriceTable } from "./next/PriceGraph.js";
 import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, yearEndMonthOf, type CapexTiming, capexMovedData, FALL, MOVED_THRESHOLD, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, pricedSharePoolYearSpec, assetClassSpec, assetClassTable, assetRollData, averagePriceSpec, buildingBlocksData, CASH_NET, cashFiguresCsv, cashFiguresData, revenueBilledSpec, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, capexProjectsData, capexTotalData, labelFits, largestProjectsData, MAJOR_PROJECT, distinctValues, movementsData, PAX_PER_MOVEMENT, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX_REAL, periodCallouts, periodMarks, periodStarts, versionFilter, pricedEndPoints, pricePathSpec, REQUIREMENT, type VersionPick, AERO_MEASURES, aeroShareData, chargeCostsSpec, PRICED_PART, assetWaterfallData, pricingPeriodYears } from "../../graphing/views.js";
 import { Chart, OTHER_COLOUR, SERIES_COLOURS } from "./Chart.js";
@@ -58,7 +57,7 @@ import { inputVersionList, pricingList, type VersionList } from "../versionList.
 type Results = Readonly<Record<string, Table>>;
 type Option = echarts.EChartsOption;
 /** A view's own marks; `height` is the chart's height in px as drawn (GRA-SIZE-001). */
-export type Decorate = (option: Option, data: ChartData, height?: number) => Option;
+export type Decorate = (option: Option, data: ChartData, height?: number, width?: number) => Option;
 
 const fmt = (v: string | null) => (v === null ? "" : Number(v).toLocaleString("en-NZ", { maximumFractionDigits: 2 }));
 const seriesList = (o: Option) => (Array.isArray(o.series) ? o.series : o.series ? [o.series] : []) as Record<string, unknown>[];
@@ -191,7 +190,7 @@ export function ViewCard(props: {
 }) {
   const [numbers, setNumbers] = useState(false);
   const { data } = props;
-  // The new look's Chart and Table buttons over the first chart show the numbers in its place (UI-NEXT-021).
+  // The Chart and Table buttons over the first chart show the numbers in its place (UI-NEXT-021).
   const as = useContext(ShowAsContext), offer = as?.offer, has = !!data;
   useEffect(() => { if (!offer || !has) return; offer(true); return () => offer(false); }, [offer, has]);
   return (
@@ -378,11 +377,9 @@ function CategoryPrices({ results, pick, options, onOptions }: { results: Result
   const [own, setOwn] = useState<ViewOptions>({});
   const opts = options ?? own;
   const setOpts = (o: ViewOptions) => (onOptions ? onOptions({ ...opts, ...o }) : setOwn({ ...opts, ...o }));
-  // The new look opens on one graph of every category (UI-NEXT-012); a graph each is one of its choices.
-  const tidy = useNewLook();
-  const shape = opts.categoryShow === "bars" || opts.categoryShow === "stack" ? opts.categoryShow : tidy && opts.categoryShow !== "lines" ? "one" : "lines";
+  // The page opens on one graph of every category (UI-NEXT-012); a graph each is one of its choices.
+  const shape = opts.categoryShow === "bars" || opts.categoryShow === "stack" ? opts.categoryShow : opts.categoryShow !== "lines" ? "one" : "lines";
   const period = typeof opts.categoryPeriod === "string" ? opts.categoryPeriod : "";
-  const setShape = (v: "lines" | "bars" | "stack") => setOpts({ categoryShow: v });
   const setPeriod = (v: string) => setOpts({ categoryPeriod: v });
   const shownPeriod = starts.some((s) => s.period === period) ? period : (starts[0]?.period ?? "");
   // GRA-CAT-006: with a compared pricing, it can be a dashed line over the chosen pricing's bars (the default).
@@ -402,9 +399,8 @@ function CategoryPrices({ results, pick, options, onOptions }: { results: Result
   const SHAPES = [["one", "All prices"], ["lines", "A graph each"], ["bars", "Bars"], ["stack", "What each adds"]] as const;
   const controls = (
     <>
-      {tidy && <div className="segmented" role="group" aria-label="Show">{SHAPES.map(([v, name]) => <button key={v} className={v === shape ? "on" : undefined} aria-pressed={v === shape} onClick={() => setOpts({ categoryShow: v })}>{name}</button>)}</div>}
-      {(!tidy || shape === "lines" || shape === "bars") && <Pick label="Runs" value={runs === "all" ? "Every version" : "Chosen and compared-with"} options={["Chosen and compared-with", "Every version"]} onChange={(v) => setRuns(v === "Every version" ? "all" : "compared")} />}
-      {!tidy && <Pick label="Show" value={shape === "bars" ? "Bars" : shape === "stack" ? "Stack of charges" : "Lines by year"} options={["Lines by year", "Bars", "Stack of charges"]} onChange={(v) => setShape(v === "Bars" ? "bars" : v === "Stack of charges" ? "stack" : "lines")} />}
+      <div className="segmented" role="group" aria-label="Show">{SHAPES.map(([v, name]) => <button key={v} className={v === shape ? "on" : undefined} aria-pressed={v === shape} onClick={() => setOpts({ categoryShow: v })}>{name}</button>)}</div>
+      {(shape === "lines" || shape === "bars") && <Pick label="Runs" value={runs === "all" ? "Every version" : "Chosen and compared-with"} options={["Chosen and compared-with", "Every version"]} onChange={(v) => setRuns(v === "Every version" ? "all" : "compared")} />}
       {(shape === "bars" || shape === "stack") && starts.length > 0 && <Pick label="Pricing period" value={shownPeriod} options={starts.map((s) => s.period)} onChange={setPeriod} />}
       {shape === "bars" && baseline && <Pick label={baseline} value={asLine ? "A line over the bars" : "Bars beside"} options={["A line over the bars", "Bars beside"]} onChange={(v) => setOpts({ categoryCompared: v === "Bars beside" ? "bars" : "line" })} />}
     </>
@@ -433,7 +429,7 @@ function CategoryPrices({ results, pick, options, onOptions }: { results: Result
           ? "Each published charge on a passenger basis: the charges it adds (for example airfield and terminal) summed, by year. Solid: the chosen version, labelled at the start of each pricing period; dashed: the other versions."
           : "Each passenger charge by year (no published charges add charges together). Solid: the chosen version, labelled at the start of each pricing period; dashed: the other versions."} />
       </About>}
-      {tidy && runs === "compared" && shape !== "stack" && table && table.periods.length > 0 ? <PriceTable table={table} pick={pick} /> : shape !== "stack" && table && table.periods.length > 0 && (
+      {runs === "compared" && shape !== "stack" && table && table.periods.length > 0 ? <PriceTable table={table} pick={pick} /> : shape !== "stack" && table && table.periods.length > 0 && (
         <div className="table-wrap">
           <table className="numbers">
             <caption>Price per passenger in the first year of each pricing period of {pick.version}</caption>
@@ -1053,12 +1049,17 @@ export function textOn(hex: string): string {
 
 const HATCH = { symbol: "rect", dashArrayX: [1, 0], dashArrayY: [2, 4], rotation: -0.785, color: "rgba(255,255,255,0.55)" };
 
+/** The narrowest bar (px) a project's name is written in. */
+const NAMED_BAR = 80;
+
 /**
  * C12 drawing: wide bars, smaller projects hatched (ECharts decal), a major project's name inside its segment when it
  * fits (GRA-CAPEX-003), and a legend of groups only.
  */
 function capexDecorate(minor: string[]): Decorate {
-  return (option, data, height = 460) => {
+  return (option, data, height = 460, width = 900) => {
+    // A name needs a bar wide enough to read it in; the bars take four fifths of the plot (UI-SITE-004).
+    const barWidth = Math.min(140, ((width - 60) / Math.max(1, data.categories.length)) * 0.8);
     // The plot is the chart less its title and legend margins.
     const plotHeight = height - 56 - 80;
     const isMinor = new Set(minor);
@@ -1080,7 +1081,7 @@ function capexDecorate(minor: string[]): Decorate {
         itemStyle: style,
         data: isMinor.has(own.name)
           ? values
-          : values.map((v) => (v !== null && labelFits(v, tallest, plotHeight) ? { value: v, label: { show: true, position: "inside", color: textOn(colour), overflow: "truncate", width: 120, formatter: () => own.name } } : v)),
+          : values.map((v) => (v !== null && barWidth >= NAMED_BAR && labelFits(v, tallest, plotHeight) ? { value: v, label: { show: true, position: "inside", color: textOn(colour), overflow: "truncate", width: Math.min(120, barWidth - 8), formatter: () => own.name } } : v)),
       };
     });
     const legend = { ...(option.legend as object), data: [...firstOfGroup.values(), ...data.series.filter((s) => !s.group).map((s) => s.name)], formatter: (n: string) => groupByName.get(n) ?? n };
@@ -1146,7 +1147,7 @@ function CapexByProject({ results, pick }: { results: Results; pick: VersionPick
 }
 
 /** Horizontal bars: categories down the side, largest at the top, long names on two lines. */
-const horizontal: Decorate = (option) => {
+export const horizontal: Decorate = (option) => {
   const cat = option.xAxis as Record<string, unknown>;
   const val = option.yAxis as Record<string, unknown>;
   return {
@@ -1154,7 +1155,8 @@ const horizontal: Decorate = (option) => {
     xAxis: { ...val },
     yAxis: { ...cat, inverse: true, axisLabel: { width: 220, overflow: "break" } },
     dataZoom: [],
-    grid: { ...(option.grid as object), bottom: 48 },
+    // Room at the right for half of the last number along the foot (UI-SITE-004).
+    grid: { ...(option.grid as object), bottom: 48, left: 12, right: 28 },
   } as Option;
 };
 
@@ -1185,9 +1187,9 @@ const MOVED_COLOURS: Record<string, string> = { [FALL]: SERIES.ochre, [RISE]: SE
 
 /**
  * C14 drawing: falls, rises and the total share one stack (one bar per category), each in its own colour, a signed
- * label on every bar, and the project names at the bottom of the plot so bars below zero do not hide them.
+ * label past the end of every bar, and the project names down the side, where they have room.
  */
-export const movedDecorate: Decorate = (option) => {
+export const movedDecorate: Decorate = (option, data, height, width) => {
   const series = seriesList(option).map((s) => {
     const colour = MOVED_COLOURS[String(s.name)];
     if (!colour) return s;
@@ -1196,17 +1198,18 @@ export const movedDecorate: Decorate = (option) => {
       stack: "moved",
       barMaxWidth: 48,
       itemStyle: { ...(s.itemStyle as object), color: colour, borderRadius: 0 },
-      label: { show: true, position: "top", color: DARK, fontSize: 11, formatter: (p: { value?: unknown }) => (p.value === null || p.value === undefined ? "" : signedMillions(Number(p.value))) },
+      label: { show: true, position: "outside", color: DARK, fontSize: 11, formatter: (p: { value?: unknown }) => (p.value === null || p.value === undefined ? "" : signedMillions(Number(p.value))) },
     };
   });
   const x = option.xAxis as Record<string, unknown>;
-  return {
+  const across = horizontal({
     ...option,
     series,
-    xAxis: { ...x, axisLine: { ...(x.axisLine as object), onZero: false }, axisLabel: { interval: 0, rotate: 30, width: 200, overflow: "break" } },
+    xAxis: { ...x, axisLine: { ...(x.axisLine as object), onZero: false } },
     yAxis: { ...(option.yAxis as object), splitLine: { show: true, lineStyle: { color: INK.softRule } } },
-    dataZoom: [],
-  } as Option;
+  } as Option, data, height, width);
+  // The signed amounts stand past the bars' ends.
+  return { ...across, grid: { ...(across.grid as object), right: 56 } } as Option;
 };
 
 const PLAIN = "Capex amount";

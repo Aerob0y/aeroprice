@@ -1,9 +1,9 @@
 /**
  * Reasons on judgement settings (UI-REASON-001 to 003): a reason note that shows the airport's reason on hover and can
- * be edited in place, the reasons beside a story step's question, and the list of a version's judgement settings.
+ * be edited in place, and the list of a version's judgement settings.
  */
 import { useContext, useState } from "react";
-import { judgementItems, ReasonsContext, stepReasons, type ReasonKind } from "../reasons.js";
+import { judgementItems, ReasonsContext } from "../reasons.js";
 
 /** One reason: a "Reason" chip showing the text on hover, or "Add reason"; a click edits it. */
 /** `inline` shows the text itself, with Edit, for tables of reasons. */
@@ -29,19 +29,6 @@ export function ReasonNote({ k, label, inline }: { k: string; label?: string; in
     <button className={text ? "reason-chip" : "reason-chip empty"} data-reason={text || undefined} disabled={!editable && !text} onClick={() => { if (editable) { setDraft(text); setEditing(true); } }}>
       {text ? <>Reason<span className="reason-text">{text}</span></> : "+ Add reason"}
     </button>
-  );
-}
-
-/** The reasons beside a story step's question (UI-REASON-002): one chip per judgement setting it shows that has one. */
-export function StepReasons({ kinds, version }: { kinds: ReasonKind[]; version: string }) {
-  const { reasons, allocators } = useContext(ReasonsContext);
-  if (!kinds.length) return null;
-  const given = stepReasons(kinds, judgementItems(version, allocators), reasons);
-  if (!given.length) return null;
-  return (
-    <span className="step-reasons">
-      {given.map((g) => <span key={g.key} className="reason-chip" tabIndex={0} data-reason={g.reason}>{kinds.length === 1 && given.length === 1 ? "Reason" : g.label}<span className="reason-text"><b>{g.label}.</b> {g.reason}</span></span>)}
-    </span>
   );
 }
 

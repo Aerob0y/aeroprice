@@ -24,7 +24,7 @@ h2 { font-size: 16px; margin: 0 0 8px; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .spacer { flex: 1; }
 
-/* One bar on top (UI-HEAD-001): name, Data menu, the section tabs (scrolling sideways when they don't fit), Undo. */
+/* One bar on top (UI-HEAD-001): name, the places (scrolling sideways when they don't fit), the settings and files menu. */
 .topbar { display: flex; align-items: center; gap: 8px; padding: 0 16px; min-height: 48px; background: var(--card); border-bottom: 1px solid var(--line); }
 .brand { font-size: 16px; flex: none; }
 .topbar .menu, .topbar .undo { flex: none; }
@@ -32,14 +32,8 @@ h2 { font-size: 16px; margin: 0 0 8px; }
 .topbar .menu-button.active { border-color: var(--accent); background: var(--accent-tint); }
 .tabs { flex: 1; min-width: 0; display: flex; align-items: stretch; align-self: stretch; overflow-x: auto; scrollbar-width: thin; }
 .tabs .tab { padding: 0 7px; min-height: 48px; }
-/* Inputs and Outputs: a drop-down each among the tabs (UI-NAV-001), looking like a tab and marked while one of its pages shows. */
-.tabs .tab-group { flex: none; display: flex; align-items: stretch; }
-.tabs .tab-group > .menu-button { color: var(--ink-2); padding: 0 9px; min-height: 48px; border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; white-space: nowrap; }
-.tabs .tab-group > .menu-button.active { color: var(--ink); border-bottom-color: var(--accent); background: var(--tab-on); }
-/* The open top-level section is filled light green (UI-NAV-001), not only underlined. */
+/* The open top-level section is filled light green (UI-NEXT-002), not only underlined. */
 .tabs .tab.active { background: var(--tab-on); }
-/* How it works, at the right of the top bar (UI-HEAD-001). */
-.tabs .tab-group > .menu-button b { font-weight: 600; }
 /* The model's name and status, always in view at the foot of the screen (UI-HEAD-001). */
 .statusbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 8; display: flex; align-items: center; gap: 12px; padding: 3px 16px; background: var(--card); border-top: 1px solid var(--line); font-size: 12px; }
 .app { padding-bottom: 28px; }
@@ -69,7 +63,6 @@ details.panel > summary { font-weight: 600; cursor: pointer; margin-bottom: 6px;
 .warn-flag-button { position: relative; width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 1px solid var(--warn); background: #F3DFC7; color: var(--warn); font-weight: 700; font-size: 16px; }
 .warn-flag-button.quiet { border-color: var(--line); background: var(--card); color: var(--quiet); }
 .warn-count { position: absolute; top: -5px; right: -7px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--warn); color: #fff; font-size: 10px; line-height: 16px; }
-.menu-list .menu-heading { padding: 4px 10px 2px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--quiet); }
 .menu-list.warn-list { left: auto; right: 0; width: min(420px, calc(100vw - 24px)); padding: 8px; }
 .warn-head { font-weight: 600; margin: 0 2px 6px; }
 .warn-item { display: flex; align-items: flex-start; gap: 8px; }
@@ -193,7 +186,6 @@ table caption { text-align: left; color: var(--quiet); padding: 4px 8px; caption
   .warn-flag-button { width: 36px; height: 36px; }
   .tabs { order: 3; flex: 0 0 calc(100% + 24px); margin: 0 -12px; padding: 0 6px; border-top: 1px solid var(--soft); scrollbar-width: none; }
   .tabs .tab { min-height: 44px; }
-  .tabs .tab-group > .menu-button { min-height: 44px; }
   .statusbar { padding: 3px 12px; }
   .tab-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .tab-row.sub { flex-wrap: nowrap; }
@@ -263,12 +255,6 @@ table caption { text-align: left; color: var(--quiet); padding: 4px 8px; caption
 .menu-list button { display: block; width: 100%; text-align: left; border: none; background: none; }
 .menu-list button:hover:not(:disabled) { background: var(--bg); }
 .menu-list button.on { background: var(--accent-tint); font-weight: 600; }
-/* A choice with a second action on its right third (UI-NAV-003), e.g. send a tab to the Compare panel. */
-.menu-split { display: grid; grid-template-columns: 2fr 1fr; gap: 2px; }
-.menu-split hr { grid-column: 1 / -1; }
-.menu-list button.menu-side { text-align: center; background: #F6E7CC; color: var(--warn); font-weight: 600; border-radius: 4px; }
-.menu-list button.menu-side:hover { filter: brightness(0.95); }
-@media (max-width: 699px) { .menu-split { grid-template-columns: 1fr; } .menu-list button.menu-side { display: none; } }
 .menu-list hr { border: none; border-top: 1px solid var(--line); margin: 4px 0; }
 /* Landing page (UI-LAND-001): a visual portal. One-line hero, three big cards, three tiles. */
 .landing { position: relative; z-index: 0; max-width: 1040px; margin: 0 auto; padding: 40px 4px 48px; }
@@ -336,10 +322,8 @@ button.portal-example:hover:not(:disabled) { border-color: var(--edge); box-shad
   .about-actions button { min-height: 44px; }
 }
 
-/* Story tabs (UI-STORY-001 to 004): version bar and Guided / Explore switch, chart picker, the step's question, Back and Next. */
+/* Explore: its bar, the chart picker and a step's question. */
 button.brand { border: none; background: none; padding: 0; font-size: 16px; }
-.story-nav { margin-bottom: 12px; }
-.story-nav .row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .version-bar { margin: 0; }
 .switch { display: inline-flex; border: 1px solid var(--edge); border-radius: 6px; overflow: hidden; }
 .switch button { border: none; border-radius: 0; padding: 5px 14px; }
@@ -348,7 +332,6 @@ button.brand { border: none; background: none; padding: 0; font-size: 16px; }
 .chart-picker .menu-button { min-width: 200px; text-align: left; font-weight: 600; display: flex; align-items: center; gap: 8px; }
 .chart-picker .caret { margin-left: auto; color: var(--quiet); }
 .story-question { font-size: 17px; margin: 8px 0 10px; }
-.story-answer { margin: -4px 0 10px; font-size: 15px; color: var(--ink); }
 .story-actions { display: flex; gap: 12px; margin-bottom: 6px; }
 .story-next { display: flex; align-items: center; margin: 16px 0 8px; }
 @media (max-width: 700px) {
@@ -434,7 +417,6 @@ button.reason-chip { cursor: pointer; }
 .checks-table .reason-chip { margin: 4px 0 0; }
 .reason-text { display: none; position: absolute; z-index: 20; left: 0; top: calc(100% + 6px); width: max-content; max-width: 360px; padding: 8px 10px; border-radius: 6px; background: var(--ink); color: #FFFFFF; font-size: 13px; font-weight: 400; line-height: 1.4; white-space: normal; text-align: left; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
 .reason-chip:hover .reason-text, .reason-chip:focus .reason-text, .reason-chip:focus-within .reason-text { display: block; }
-.step-reasons { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 .reason-edit { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
 .reason-edit textarea { font: inherit; font-size: 13px; width: 100%; min-width: 240px; border: 1px solid var(--edge); border-radius: 6px; padding: 6px 8px; }
 .judgement-reasons { margin-top: 16px; }
@@ -513,7 +495,6 @@ button.reason-chip { cursor: pointer; }
 .versions-page .pricings-grid { border-collapse: separate; border-spacing: 0; table-layout: fixed; width: 100%; font-size: 13px; }
 .versions-page .pricings-grid th, .versions-page .pricings-grid td { text-align: left; vertical-align: top; padding: 6px 7px; border-bottom: 1px solid var(--soft); line-height: 1.3; overflow-wrap: anywhere; }
 .versions-page .pricings-grid tbody th, .versions-page .pricings-grid thead td:first-child { width: 8.5rem; position: sticky; left: 0; z-index: 1; background: var(--tan); font-weight: 600; }
-.versions-page .pricings-grid .row-hint { display: block; font-weight: 400; font-size: 11.5px; color: var(--quiet); }
 .versions-page .pricings-grid .row-link { display: block; font-size: 11.5px; font-weight: 400; }
 .versions-page .grid-groups td { border: none; padding: 0 2px; font-size: 11px; text-align: center; color: #fff; border-radius: 4px 4px 0 0; }
 .versions-page .grid-groups td:first-child { background: transparent; }
@@ -530,8 +511,6 @@ button.reason-chip { cursor: pointer; }
 .versions-page button.show-as { cursor: pointer; }
 .versions-page .show-as.show-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
 .versions-page .show-as.show-secondary { background: var(--card); color: var(--quiet); }
-.versions-page .grid-section td { font-weight: 700; padding-top: 14px; color: var(--accent); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; border-bottom: 2px solid var(--accent); position: static; background: var(--card); }
-.versions-page .grid-section .row-hint { display: inline; text-transform: none; letter-spacing: 0; font-weight: 400; }
 .versions-page .pricings-grid td.is-base { background: #EEF7F3; }
 .versions-page .pricings-grid td.same, .versions-page .pricings-grid td.same .cell-pick { color: #9AA2A1; }
 .versions-page .pricings-grid td.differs { background: #FDF0C8; font-weight: 600; }

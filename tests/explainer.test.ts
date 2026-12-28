@@ -10,7 +10,8 @@ import type { Table } from "../src/contracts/table.js";
 import { Engine } from "../src/engine/engine.js";
 import { EXPLAINER_STEPS, explainerPanels, explainerYears, runExplainer } from "../src/app/explainer.js";
 import { ExplainerView } from "../src/app/components/Explainer.js";
-import { SCREENS, topic } from "../src/app/story.js";
+import { PLACES } from "../src/app/next.js";
+import { topic } from "../src/app/story.js";
 import { airportState } from "./airports.js";
 
 const runs = EXPLAINER_STEPS.map((_, i) => runExplainer(i + 1));
@@ -75,9 +76,9 @@ describe("the worked example", () => {
   });
 
   it("is a Results page and a Revenue step that keeps its step (covers UI-EXPLAIN-003)", () => {
-    const items = SCREENS.find((s) => s.id === "results")!.items;
+    const items = PLACES.find((p) => p.id === "results")!.items;
     const flow = items.findIndex((i) => i.kind === "page" && i.page === "flow");
-    expect(items[flow + 1]).toEqual({ kind: "page", page: "explainer", label: "Worked example" });
+    expect(items[flow + 1]).toEqual({ kind: "page", page: "explainer", name: "Worked example" });
     expect(topic("revenue").steps.some((s) => s.chart.kind === "view" && s.chart.name === "explainer")).toBe(true);
     let kept: Record<string, unknown> = {};
     const html = renderToStaticMarkup(createElement(ExplainerView, { results: {}, pick: { version: "x", baseline: null }, options: { step: 11, source: "example" }, onOptions: (o) => { kept = o; }, onKeep: () => {} }));

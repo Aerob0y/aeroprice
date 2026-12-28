@@ -1,5 +1,5 @@
 /**
- * The small charts of the new look (UI-NEXT-003, 005, 007), drawn as plain SVG: Home's graph, the price
+ * The small charts (UI-NEXT-003, 005, 007), drawn as plain SVG: Home's graph, the price
  * effect card and the tilt page. Lines or stacked bars by year, pricing periods banded.
  */
 import { BAND_FILL } from "../../../graphing/periodBands.js";

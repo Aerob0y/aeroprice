@@ -6,7 +6,6 @@
  */
 import type * as echarts from "echarts";
 import { useContext, useMemo, useState, type ReactNode } from "react";
-import { PeriodsContext } from "../periodShade.js";
 import type { ChartData, ChartView, KeyPoint } from "../../contracts/chart.js";
 import { MAX_PICK, optionsSummary, pickedSeries, seriesGroups, toggleSeries, type Shown } from "../../graphing/options.js";
 import { Chart, chartScale, scaled, type ChartImageSource } from "./Chart.js";
@@ -47,7 +46,11 @@ export function viewDecorate(view: ChartView, labels: { unit?: string | undefine
     // The shown version bold, the others thinner (GRA-BOLD-001).
     if (view.boldSeries) out.series = withBoldSeries(out.series, view.boldSeries) as NonNullable<echarts.EChartsOption["series"]>;
     // Actual years shaded and named, the forecast after them (UI-ACT-001).
-    if (actuals) out.series = withActuals(out.series, data.categories, actuals) as NonNullable<echarts.EChartsOption["series"]>;
+    if (actuals) {
+      out.series = withActuals(out.series, data.categories, actuals) as NonNullable<echarts.EChartsOption["series"]>;
+      // Room for the two words over the tallest bar and its number (UI-SITE-004).
+      if (!Array.isArray(out.yAxis)) out.yAxis = { ...out.yAxis, boundaryGap: [0, "12%"] } as NonNullable<echarts.EChartsOption["yAxis"]>;
+    }
     // The numbers of the chart's marked points (GRA-POINT-002), over everything else.
     if (marked) out.series = withMarkers(out, data, labels.points).series as NonNullable<echarts.EChartsOption["series"]>;
     if (view.labels) {
@@ -125,15 +128,14 @@ export function LabelsPick(props: { value: LabelMode | undefined; onChange: (v: 
  * shaded. Offered only where the chart runs by year and the chosen pricing has periods.
  */
 export function PeriodsPick(props: { value: PeriodShading | undefined; periods: readonly string[]; onChange: (v: PeriodShading | undefined) => void; className?: string }) {
-  // Where charts shade the periods by themselves (UI-NEXT-008), leaving the choice out means shaded.
-  const own = useContext(PeriodsContext) !== null;
-  const value = !props.value ? (own ? "each" : "none") : props.value.mode !== "outside" ? props.value.mode : `outside:${props.value.period}`;
+  // Charts shade the periods by themselves (UI-NEXT-008), so leaving the choice out means shaded.
+  const value = !props.value ? "each" : props.value.mode !== "outside" ? props.value.mode : `outside:${props.value.period}`;
   return (
     <label className={props.className}>
       Pricing periods{" "}
       <select value={value} onChange={(e) => {
         const v = e.target.value;
-        props.onChange(v === "none" ? (own ? { mode: "none" } : undefined) : v === "each" ? (own ? undefined : { mode: "each" }) : { mode: "outside", period: v.slice("outside:".length) });
+        props.onChange(v === "none" ? { mode: "none" } : v === "each" ? undefined : { mode: "outside", period: v.slice("outside:".length) });
       }}>
         <option value="none">Not shaded</option>
         <option value="each">Shade each period</option>

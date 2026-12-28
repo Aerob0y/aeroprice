@@ -1,36 +1,16 @@
 /**
- * The new look (UI-NEXT-001 to 008): a second shell beside the current one, over the same engine, results and pages. This
- * file holds what can be tested without a browser: which look a browser is on, where every page of the current look
- * sits in the new one, and the figures behind Home, the price effect card and the tilt and wash-ups page.
+ * Where every page sits (UI-NEXT-002, UI-SITE-001 to 003), and the figures behind Home, the price effect card and the tilt
+ * and wash-ups page: what can be tested without a browser.
  */
 import type { RunMix } from "../contracts/run.js";
 import type { ModelState } from "../contracts/state.js";
 import type { Table } from "../contracts/table.js";
-import { HOME_BANDS, HOME_BOXES, homeTab, type HomeArea, type HomeBandId, type HomeBox, type HomeTone } from "./home.js";
+import type { HomeChartId } from "./home.js";
 import { overviewCharts } from "./overview.js";
 import { parseStoryTab, storyTab, topicOf, type ScreenPage, type TopicId } from "./story.js";
 import { swapLines, swapMix } from "./versionSwap.js";
 
-export type Look = "current" | "new";
-export const LOOK_KEY = "aeroprice.look";
-
-type KeyValue = Pick<Storage, "getItem" | "setItem">;
-
-/** The browser's storage, or nothing where a page may not use it (reading it can itself throw). */
-export function lookStore(): KeyValue | undefined {
-  try { return typeof window === "undefined" ? undefined : window.localStorage; } catch { return undefined; }
-}
-
-/** The look this browser was last on (UI-NEXT-001); the current one when it has none, or keeps nothing. */
-export function readLook(store: KeyValue | undefined): Look {
-  try { return store?.getItem(LOOK_KEY) === "new" ? "new" : "current"; } catch { return "current"; }
-}
-
-export function writeLook(store: KeyValue | undefined, look: Look): void {
-  try { store?.setItem(LOOK_KEY, look); } catch { /* a browser that keeps nothing starts on the current look */ }
-}
-
-export type NextPage = ScreenPage | "home" | "tilt" | "tiltdep" | "audit";
+export type NextPage = ScreenPage | "home" | "sitemap" | "tilt" | "tiltdep" | "audit";
 export type PlaceId = "home" | "traffic" | "costs" | "assets" | "results" | "compare" | "pack";
 
 /** One page inside a place: a story tab or another page, under the name its button carries. */
@@ -63,16 +43,16 @@ const p = (page: NextPage, name: string): PlaceItem => ({ kind: "page", page, na
 
 /** The top bar (UI-NEXT-002): the model in the order the money flows, then comparing and the pack. */
 export const PLACES: readonly Place[] = [
-  { id: "home", name: "Home", items: [p("home", "Home")] },
+  { id: "home", name: "Home", items: [p("home", "Home"), p("sitemap", "Site map")] },
   { id: "traffic", name: "Traffic", dataset: "traffic", items: [t("traffic", "Passengers", TRAFFIC.passengers), t("traffic", "Movements", TRAFFIC.movements), t("traffic", "Pricing units", TRAFFIC.units)] },
-  { id: "costs", name: "Costs", dataset: "opex", items: [t("opex", "Operating costs"), t("allocation", "Airline share"), t("escalators", "Escalators")] },
-  { id: "assets", name: "Assets", dataset: "capex", items: [t("capex", "Capital plan"), t("projects", "Projects"), t("assets", "Asset base"), t("depreciation", "Depreciation"), p("tiltdep", "Tilted depreciation"), t("revaluation", "Revaluation"), t("disposals", "Disposals"), t("usefulLives", "Useful lives"), t("remainingLives", "Remaining lives"), t("capexAllocation", "Airline share")] },
+  { id: "costs", name: "Costs", dataset: "opex", items: [t("opex", "Operating costs"), t("allocation", "Airline share of costs"), t("escalators", "Escalators")] },
+  { id: "assets", name: "Assets", dataset: "capex", items: [t("capex", "Capital plan"), t("projects", "Projects"), t("assets", "Asset base"), t("depreciation", "Depreciation"), p("tiltdep", "Tilted depreciation"), t("revaluation", "Revaluation"), t("disposals", "Disposals"), t("usefulLives", "Useful lives"), t("remainingLives", "Remaining lives"), t("capexAllocation", "Airline share of assets")] },
   { id: "results", name: "Results", items: [t("revenue", "Revenue"), t("prices", "Prices"), p("tilt", "Tilt and wash-ups"), t("washups", "Wash-up detail"), t("wacc", "Return allowed"), p("carried", "Money carried"), t("pricingPeriods", "Pricing periods"), p("periods", "Edit pricing periods"), p("window", "Any years"), p("flow", "How it works"), p("explainer", "Worked example")] },
-  { id: "compare", name: "Compare", items: [t("changes", "What changed"), p("whatif", "What if"), p("overview", "All scenarios"), p("airports", "Other airports"), p("reference", "Against another model")] },
+  { id: "compare", name: "Compare", items: [t("changes", "What changed"), p("whatif", "What if"), p("overview", "Scenarios side by side"), p("airports", "Other airports"), p("reference", "Against another model")] },
   { id: "pack", name: "Pack", items: [p("keycharts", "Pack")] },
 ];
 
-/** The pages behind the settings button (UI-NEXT-002), before the current look's Data menu. */
+/** The pages behind the settings button (UI-NEXT-002), before the files (`dataMenuItems`). */
 export const GEAR_PAGES: readonly PlaceItem[] = [p("versions", "Scenarios"), p("data", "Input data"), p("settings", "Settings")];
 
 /** The tab a page opens; What changed opens on its bridge, the price first (UI-NEXT-006). */
@@ -86,87 +66,9 @@ export function placeOf(tab: string): { place: Place; item: PlaceItem } | null {
   return all.find(({ item }) => item.kind === "topic" && !!story && item.part?.steps.includes(story.step)) ?? all[0] ?? null;
 }
 
-/** The charts Home's one graph can show, and the page each opens. */
-export type HomeChartId = "passengers" | "costs" | "assets" | "capital" | "revenue" | "prices";
+/** The page each of Home's charts opens. */
 const HOME_CHART_TOPIC: Readonly<Record<HomeChartId, TopicId>> = { passengers: "traffic", costs: "opex", assets: "assets", capital: "capex", revenue: "revenue", prices: "prices" };
 export const homeChartTab = (id: HomeChartId): string => storyTab(HOME_CHART_TOPIC[id], 1);
-export interface NextHomeBox extends Omit<HomeBox, "opens" | "tone"> {
-  tone: HomeTone | "plain";
-  /** The tab it opens. */
-  tab: string;
-  /** What the graph shows while the pointer is on the box; the boxes that compare and share have none. */
-  chart: HomeChartId | null;
-}
-
-/** The place of Home's graph on the grid of HOME_GRID, right of the boxes. */
-export const NEXT_HOME_GRAPH: HomeArea = { x: 880, y: 4, w: 496, h: 456 };
-export const NEXT_HOME_BANDS: readonly { id: HomeBandId; label: string; area?: HomeArea }[] = HOME_BANDS.filter((b) => b.id !== "choices").map((b) => (b.id === "compare" ? { ...b, area: { x: 880, y: 480, w: 496, h: 136 } } : b));
-
-const HOME_CHART: Readonly<Record<string, HomeChartId>> = {
-  opex: "costs", escalators: "costs", allocators: "costs",
-  existing: "assets", remainingLives: "assets", assetAllocation: "assets", assets: "assets", revaluation: "assets", depreciation: "assets", disposals: "assets",
-  capex: "capital", projects: "capital", usefulLives: "capital",
-  passengers: "passengers", revenue: "revenue", wacc: "revenue",
-  prices: "prices", pricings: "prices", periods: "prices",
-};
-/** The pages that compare and share: four pills alike, two by two under the graph. */
-const COMPARE = { band: "compare", kind: "card", tone: "plain", w: 244, h: 62 } as const;
-const MOVED: Readonly<Record<string, Partial<Omit<NextHomeBox, "tab" | "chart">>>> = {
-  // Six big boxes, two rows of three, that lead into prices (Michael 2026-12-24), all in one colour. Pricing options
-  // holds the pricing periods, the tilt and the return allowed; the revenue needed is a small pill with prices.
-  existing: { x: 8, y: 120, w: 190 },
-  opex: { x: 232, y: 120, w: 190 },
-  passengers: { label: "Traffic", x: 456, y: 120, w: 190 },
-  capex: { x: 8, y: 306, w: 190 },
-  assets: { tone: "blue", x: 232, y: 306, w: 190 },
-  pricings: { band: "inputs", tone: "blue", x: 456, y: 306, w: 190 },
-  periods: { band: "inputs", kind: "pill", tone: "blue", x: 456, y: 384, w: 190, h: 28 },
-  wacc: { band: "inputs", tone: "blue", x: 456, y: 452, w: 190 },
-  prices: { x: 696, y: 174, w: 150, h: 150 },
-  revenue: { kind: "pill", x: 686, y: 375, w: 170, h: 28 },
-  changes: { ...COMPARE, x: 880, y: 480 },
-  whatif: { ...COMPARE, x: 1132, y: 480 },
-  airports: { ...COMPARE, x: 880, y: 554 },
-  pack: { ...COMPARE, x: 1132, y: 554 },
-};
-
-/** A small pill keeps its place under its main box: the nearest card above it in the current Home. */
-const underCard = (b: HomeBox): Partial<HomeBox> => {
-  const card = HOME_BOXES.filter((c) => c.kind === "card" && c.x === b.x && c.y < b.y).sort((l, r) => r.y - l.y)[0]!;
-  const at = MOVED[card.id]!;
-  return { x: at.x!, y: at.y! + b.y - card.y, w: at.w!, ...(at.tone && at.tone !== "plain" ? { tone: at.tone } : {}) };
-};
-
-const nextBox = (box: HomeBox): NextHomeBox => {
-  const { opens, ...b } = box;
-  // The page of all scenarios, the current Pricing options, opens from the scenario bar.
-  return { ...b, tab: homeTab(b.id === "pricings" ? { page: "periods" } : opens), ...(MOVED[b.id] ?? underCard(box)), chart: HOME_CHART[b.id] ?? null };
-};
-
-/** Traffic's other two pages, right after its box so they stay beside it where the boxes stack on a phone. */
-const TRAFFIC_PILLS: readonly NextHomeBox[] = ([["movements", "Movements", 4, '<path d="M4 28l40-14-12 26-8-10zM24 30v12"/>'], ["units", "Pricing units", 6, '<path d="M8 14h32v20H8zM16 14v8M24 14v11M32 14v8"/>']] as const).map(([id, label, step, icon], i): NextHomeBox => (
-    { id, band: "inputs", kind: "pill", tone: "blue", label, x: 456, y: 198 + 34 * i, w: 190, h: 28, tab: storyTab("traffic", step), icon, chart: "passengers" }));
-
-/** UI-NEXT-003: the current Home's boxes with room for one graph, and tilt and wash-ups with pricing periods in the pricing options. */
-export const NEXT_HOME_BOXES: readonly NextHomeBox[] = [
-  ...HOME_BOXES.filter((b) => b.id !== "wacc").flatMap((b) => (b.id === "passengers" ? [nextBox(b), ...TRAFFIC_PILLS] : [nextBox(b)])),
-  { id: "tilt", band: "inputs", kind: "pill", tone: "blue", label: "Tilt and wash-ups", x: 456, y: 418, w: 190, h: 28, tab: "tilt", icon: '<path d="M6 40h36M6 34L40 10M31 9l10 0-2 10"/>', chart: "prices" },
-  // Last, so it follows the other two under Pricing options where the boxes stack on a phone.
-  nextBox(HOME_BOXES.find((b) => b.id === "wacc")!),
-];
-
-/** Each row of three runs into prices; a line between two boxes of a row has no arrowhead. */
-export const NEXT_HOME_ARROWS: readonly { path: string; plain?: boolean }[] = [
-  { path: "M202 156H228M426 156H452M202 342H228M426 342H452", plain: true },
-  { path: "M650 342H658Q666 342 666 334V249", plain: true },
-  { path: "M650 156H658Q666 156 666 164V249H676" },
-];
-
-/** The tab to show when the look changes: a page only the new look has opens its nearest page in the current one. */
-export function tabForLook(tab: string, look: Look): string {
-  if (look === "new") return tab;
-  return tab === "tilt" ? storyTab("prices", 1) : tab === "tiltdep" ? storyTab("depreciation", 1) : tab;
-}
 
 const text = (v: unknown) => (v === null || v === undefined ? "" : String(v));
 /** For drawing only; exact figures stay the engine's. */

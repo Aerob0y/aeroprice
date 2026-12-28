@@ -1,10 +1,7 @@
 /**
- * The shown scenario's pricing periods, for every chart by year to shade behind its data (UI-NEXT-008). The new look
- * gives them; null, as in the current look or where a chart's own choice is not to shade, leaves charts plain.
+ * The shown scenario's pricing periods, for every chart by year to shade behind its data (UI-NEXT-008). Null,
+ * where a chart's own choice is not to shade, leaves it plain.
  */
-import { createContext, useContext } from "react";
+import { createContext } from "react";
 
 export const PeriodsContext = createContext<readonly { period: string; at: string }[] | null>(null);
-
-/** True on a page of the new look. */
-export const useNewLook = (): boolean => useContext(PeriodsContext) !== null;

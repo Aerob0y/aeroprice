@@ -1,24 +1,19 @@
 /**
- * Story pages (UI-STORY-001 to 004): a story tab's numbered steps over one chart, with Back and Next, and the Overview
- * page that draws one step from each stage of the chain.
+ * A story step's ready-made chart, drawn on the chart pages, and a kept one drawn in the pack (UI-KEY-001).
  */
 import type { TimelineStep } from "../../graphing/timeline.js";
-import { Glossed } from "./Glossary.js";
 import { useMemo, useState, type ReactNode } from "react";
 import type { ChartSpec, SavedView } from "../../contracts/chart.js";
 import type { Table } from "../../contracts/table.js";
 import type { VersionLines } from "../inputVersions.js";
 import { distinctValues, type VersionPick } from "../../graphing/views.js";
-import { findSavedStep, isReadyMade, nextStep, PRESET_NODE, presetSpec, previousStep, savedViewOf, storyTab, topic, TOPICS, type StepChart, type TopicId } from "../story.js";
+import { findSavedStep, PRESET_NODE, presetSpec, storyTab, type StepChart } from "../story.js";
 import type { RunMixes } from "../useEngine.js";
 import { defaultSpec, Explorer } from "./Explorer.js";
 import { StoryView, type SaveWhatIf } from "./Views.js";
-import { StepReasons } from "./Reasons.js";
-import { stepReasonKinds } from "../reasons.js";
 import { Drillable } from "./Drill.js";
 import { DRILL_NODE } from "../drill.js";
 import type { UseWacc } from "./WaccCalculator.js";
-import { stepAnswer } from "../answers.js";
 
 type Results = Readonly<Record<string, Table>>;
 
@@ -99,41 +94,6 @@ function StepChartInner({ chart, ctx, title }: { chart: StepChart; ctx: StoryCon
   return <StoryView key={chart.name} name={chart.name} results={ctx.results} pick={ctx.pick} runMixes={ctx.runMixes} versioned={ctx.versioned} onSaveWhatIf={ctx.onSaveWhatIf} onUseWacc={ctx.onUseWacc} yearEndMonth={ctx.yearEndMonth} go={ctx.go} waccScenarios={ctx.waccScenarios} nzRegulation={ctx.nzRegulation} options={ctx.viewOptions} onOptions={ctx.onViewOptions} timeline={ctx.timeline} onTimeline={ctx.onTimeline} />;
 }
 
-/** The one-line answer under a step's question (UI-STORY-012), when the results give one. */
-function Answer({ chart, ctx }: { chart: StepChart; ctx: StoryContext }) {
-  const text = useMemo(() => stepAnswer(chart, ctx.results, ctx.pick), [chart, ctx.results, ctx.pick]);
-  return text ? <p className="story-answer">{text}</p> : null;
-}
-
-/** One story tab: the chart picker, the step's question and chart, Back and Next (which cross into the next tab). */
-export function StoryPage(props: { topic: TopicId; step: number; ctx: StoryContext; go: (tab: string) => void; nav: ReactNode }) {
-  const t = topic(props.topic);
-  const s = t.steps[props.step - 1]!;
-  const next = nextStep(props.topic, props.step);
-  const back = previousStep(props.topic, props.step);
-  const label = (to: { topic: TopicId; step: number }) => (to.topic === props.topic ? topic(to.topic).steps[to.step - 1]!.short : topic(to.topic).name);
-  return (
-    <div className="story">
-      {props.nav}
-      <h2 className="story-question"><Glossed text={s.question} /><StepReasons kinds={stepReasonKinds(props.topic, s.chart)} version={props.ctx.pick.version} /></h2>
-      <Answer chart={s.chart} ctx={props.ctx} />
-      {isReadyMade(s) && props.ctx.onSaveView && (
-        <div className="row story-actions">
-          <span className="spacer" />
-          <button className="link" onClick={() => props.ctx.onSaveView?.(savedViewOf(props.topic, props.step, props.ctx.pick))}>☆ Add to Key charts</button>
-        </div>
-      )}
-      <StepChartView chart={s.chart} ctx={props.ctx} title={s.short} />
-      <div className="row story-next">
-        {back ? <button className="link" onClick={() => props.go(storyTab(back.topic, back.step))}>← {label(back)}</button> : <span />}
-        <span className="spacer" />
-        {next && <button className="primary" onClick={() => props.go(storyTab(next.topic, next.step))}>Next: {label(next)} →</button>}
-      </div>
-    </div>
-  );
-}
-
-/** Overview (UI-STORY-004): one step from each stage, answer first, each linking to its tab's story. */
 /**
  * A ready-made story view on Key charts (UI-KEY-001): the step's question and chart drawn with the versions it was saved
  * with, whatever the version bar shows, and a link back to its step. A step or version that has gone is named, not drawn.

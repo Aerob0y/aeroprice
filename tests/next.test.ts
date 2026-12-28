@@ -5,19 +5,20 @@ import { describe, expect, it } from "vitest";
 import { modelNodes } from "../src/calc/registry.js";
 import type { Table } from "../src/contracts/table.js";
 import { Engine } from "../src/engine/engine.js";
+import { packDownloads, pageAllowed } from "../src/app/fileMenu.js";
 import { runMix } from "../src/engine/mix.js";
 import { mixState } from "../src/calc/versions.js";
 import type { RunMix } from "../src/contracts/run.js";
-import { LookButton, PagesBar, PlacesNav, ScenarioSwitch, TableButton } from "../src/app/components/next/Shell.js";
+import { PagesBar, PlacesNav, ScenarioSwitch, TableButton } from "../src/app/components/next/Shell.js";
 import { HomeGraph, HomeKey, NextHome } from "../src/app/components/next/NextHome.js";
 import { pairTitle, sharedLines, sharedNeeds, sharedStep } from "../src/app/components/next/pair.js";
 import { pageCharts, partCharts, partMains } from "../src/app/chartPage.js";
 import { MiniChart } from "../src/app/components/next/MiniChart.js";
-import { HOME_BOXES, HOME_GRID, homeTab } from "../src/app/home.js";
-import { byYear, effectMix, GEAR_PAGES, hasOwnTilt, homeCharts, itemTab, LOOK_KEY, onYears, NEXT_HOME_BANDS, NEXT_HOME_BOXES, NEXT_HOME_GRAPH, placeOf, PLACES, priceEffect, readLook, tabForLook, tiltMixes, washupEffect, writeLook } from "../src/app/next.js";
+import { HOME_BANDS, HOME_BOXES, HOME_GRAPH, HOME_GRID } from "../src/app/home.js";
+import { byYear, effectMix, GEAR_PAGES, hasOwnTilt, homeCharts, itemTab, onYears, placeOf, PLACES, priceEffect, tiltMixes, washupEffect } from "../src/app/next.js";
 import { pricingsOf } from "../src/app/pricings.js";
 import { bundledAppState } from "../src/app/southlake.js";
-import { SCREENS, storyTab } from "../src/app/story.js";
+import { storyTab, TOPICS } from "../src/app/story.js";
 import { toModelState } from "../src/state/app.js";
 import { chartOption, evenLeft, evenPlot, homeStyle, lowOption, pairOption, plainSubtitle } from "../src/app/components/Chart.js";
 import { PeriodsPick } from "../src/app/components/ChartOptions.js";
@@ -39,31 +40,19 @@ const mixRun = (mix: RunMix) => runMix(new Engine(modelNodes(app.model.datasets)
 const pick = { version: "Minimal capex", baseline: "Last plan" };
 const prices = (t: Table | undefined, v: string) => byYear(t, v, "Average price");
 
-describe("the new look", () => {
-  it("keeps the look in the browser and starts on the current one (covers UI-NEXT-001)", () => {
-    const kept = new Map<string, string>();
-    const store = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) };
-    expect(readLook(store)).toBe("current");
-    writeLook(store, "new");
-    expect(kept.get(LOOK_KEY)).toBe("new");
-    expect(readLook(store)).toBe("new");
-    expect(readLook(undefined)).toBe("current");
-    expect(readLook({ getItem: () => { throw new Error("blocked"); }, setItem: () => {} })).toBe("current");
-    expect(tabForLook("tilt", "current")).toBe(storyTab("prices", 1));
-    expect(tabForLook("tiltdep", "current")).toBe(storyTab("depreciation", 1));
-    expect(tabForLook("whatif", "current")).toBe("whatif");
-    expect(tabForLook(storyTab("opex", 2), "new")).toBe(storyTab("opex", 2));
-    expect(renderToStaticMarkup(createElement(LookButton, { look: "new", set: () => {} }))).toContain("Current look");
-    expect(renderToStaticMarkup(createElement(LookButton, { look: "current", set: () => {} }))).toContain("New look");
-  });
-
-  it("reaches every page of the current look from seven places and the settings menu (covers UI-NEXT-002)", () => {
+describe("the shell and its pages", () => {
+  it("reaches every page from seven places and the settings menu (covers UI-NEXT-002)", () => {
     expect(PLACES.map((p) => p.name)).toEqual(["Home", "Traffic", "Costs", "Assets", "Results", "Compare", "Pack"]);
     const firstTwo = (id: string) => PLACES.find((p) => p.id === id)!.items.slice(0, 2).map(itemTab);
     expect(firstTwo("assets")).toEqual([storyTab("capex", 1), storyTab("projects", 1)]);
     expect(firstTwo("results")).toEqual([storyTab("revenue", 1), storyTab("prices", 1)]);
     const reached = new Set([...PLACES.flatMap((p) => p.items), ...GEAR_PAGES].map((i) => (i.kind === "topic" ? `topic:${i.id}` : i.page)));
-    for (const s of SCREENS) for (const i of s.items) if (i.kind !== "downloads") expect(reached).toContain(i.kind === "topic" ? `topic:${i.id}` : i.page);
+    for (const t of TOPICS) expect(reached, t.id).toContain(`topic:${t.id}`);
+    for (const page of ["home", "sitemap", "overview", "data", "versions", "settings", "periods", "flow", "explainer", "airports", "whatif", "keycharts", "window", "carried", "reference", "tilt", "tiltdep"]) expect(reached, page).toContain(page);
+    expect(packDownloads().map((d) => d.label)).toEqual(["Export results to Excel…", "Share with an airline…", "Published prices file…", "Reviewer file (read-only)…"]);
+    // A reviewer file shows no Input data or Settings pages (UI-SHARE-004).
+    expect(pageAllowed("data", true) || pageAllowed("settings", true)).toBe(false);
+    expect(pageAllowed("versions", true)).toBe(true);
     for (const p of PLACES) for (const i of p.items) expect(placeOf(itemTab(i))).toEqual({ place: p, item: i });
     expect(placeOf("ds:opex_forecast")?.place.id).toBe("costs");
     expect(placeOf("settings")).toBeNull();
@@ -94,14 +83,14 @@ describe("the new look", () => {
     expect(phone).toMatch(/\.next-graph-tabs \{ flex-wrap: nowrap; overflow-x: auto;/);
     // A main box spans as many rows as it has small ones; the most any has is three.
     let run = 0;
-    for (const b of NEXT_HOME_BOXES) { run = b.kind === "pill" ? run + 1 : 0; expect(run, b.id).toBeLessThanOrEqual(3); }
+    for (const b of HOME_BOXES) { run = b.kind === "pill" ? run + 1 : 0; expect(run, b.id).toBeLessThanOrEqual(3); }
     expect(phone).toContain("grid-row: span 3");
     // Each main box's own small ones come right after it.
-    const at = NEXT_HOME_BOXES.findIndex((b) => b.id === "passengers");
-    expect(NEXT_HOME_BOXES.slice(at + 1, at + 3).map((b) => b.label)).toEqual(["Movements", "Pricing units"]);
+    const at = HOME_BOXES.findIndex((b) => b.id === "passengers");
+    expect(HOME_BOXES.slice(at + 1, at + 3).map((b) => b.label)).toEqual(["Movements", "Pricing units"]);
   });
 
-  it("keeps the current Home's boxes with one graph beside them, prices at first (covers UI-NEXT-003)", () => {
+  it("shows the model as boxes with one graph beside them, prices at first (covers UI-NEXT-003)", () => {
     const c = homeCharts(results, pick)!;
     const i = c.years.indexOf("FY2030");
     expect(c.passengers.map((s) => s.name)).toEqual(["Minimal capex", "Last plan"]);
@@ -111,28 +100,26 @@ describe("the new look", () => {
     expect(c.prices.length).toBeGreaterThan(1);
     expect(c.comparedPrices.map((s) => s.name)).toEqual(c.prices.map((s) => s.name));
     const html = renderToStaticMarkup(createElement(NextHome, { name: "Ridgeway", results, pick, go: () => {}, shown: (t: string) => t !== "airports" }));
-    // Every box of the current Home, with the same name, icon and page.
-    for (const b of HOME_BOXES) expect(NEXT_HOME_BOXES).toContainEqual(expect.objectContaining({ id: b.id, label: b.id === "passengers" ? "Traffic" : b.label, icon: b.icon, tab: b.id === "pricings" ? "periods" : homeTab(b.opens) }));
     // Six big boxes, two rows of three, lead into prices; Pricing options holds its choices as pills.
-    const rows = NEXT_HOME_BOXES.filter((b) => b.kind === "card" && b.band !== "compare").sort((l, r) => l.y - r.y || l.x - r.x);
+    const rows = HOME_BOXES.filter((b) => b.kind === "card" && b.band !== "compare").sort((l, r) => l.y - r.y || l.x - r.x);
     expect(rows.map((b) => b.label)).toEqual(["Existing assets", "Operating costs", "Traffic", "Capital plan", "Asset base", "Pricing options"]);
     expect(new Set(rows.map((b) => b.y)).size).toBe(2);
-    expect(NEXT_HOME_BOXES.filter((b) => b.kind === "pill" && b.x === rows[5]!.x && b.y > rows[5]!.y).sort((l, r) => l.y - r.y).map((b) => b.label)).toEqual(["Pricing periods", "Tilt and wash-ups", "Return allowed"]);
-    for (const b of NEXT_HOME_BOXES) {
+    expect(HOME_BOXES.filter((b) => b.kind === "pill" && b.x === rows[5]!.x && b.y > rows[5]!.y).sort((l, r) => l.y - r.y).map((b) => b.label)).toEqual(["Pricing periods", "Tilt and wash-ups", "Return allowed"]);
+    for (const b of HOME_BOXES) {
       if (b.id !== "airports") expect(html).toContain(`<span>${b.label}</span>`);
       expect(placeOf(b.tab) ?? b.tab, b.id).not.toBeNull();
       // Only the boxes that compare and share leave the graph as it is; none overlap each other or the graph.
       expect(b.chart === null, b.id).toBe(b.band === "compare");
-      const a = NEXT_HOME_BANDS.find((x) => x.id === b.band)!.area ?? { x: 0, y: 0, ...HOME_GRID };
+      const a = HOME_BANDS.find((x) => x.id === b.band)!.area ?? { x: 0, y: 0, ...HOME_GRID };
       expect(b.x >= a.x && b.y >= a.y && b.x + b.w <= a.x + a.w && b.y + b.h <= a.y + a.h, b.id).toBe(true);
-      for (const o of [...NEXT_HOME_BOXES.filter((x) => x !== b), NEXT_HOME_GRAPH]) expect(o.x >= b.x + b.w || b.x >= o.x + o.w || o.y >= b.y + b.h || b.y >= o.y + o.h, b.id).toBe(true);
+      for (const o of [...HOME_BOXES.filter((x) => x !== b), HOME_GRAPH]) expect(o.x >= b.x + b.w || b.x >= o.x + o.w || o.y >= b.y + b.h || b.y >= o.y + o.h, b.id).toBe(true);
     }
-    expect(NEXT_HOME_BOXES.filter((b) => b.band === "compare").map((b) => `${b.label} ${b.kind} ${b.tone}`).sort()).toEqual(["Other airports", "Pack", "What changed", "What if"].map((n) => `${n} card plain`));
+    expect(HOME_BOXES.filter((b) => b.band === "compare").map((b) => `${b.label} ${b.kind} ${b.tone}`).sort()).toEqual(["Other airports", "Pack", "What changed", "What if"].map((n) => `${n} card plain`));
     expect(html).not.toMatch(/tone-amber|tone-lilac|home-area|<h1>/);
     // One graph: prices until a box is pointed at.
     expect(html.match(/class="mini-chart"/g)).toHaveLength(1);
     expect(html).toContain('aria-label="Prices, $ per passenger"');
-    for (const id of new Set(NEXT_HOME_BOXES.flatMap((b) => b.chart ?? []))) {
+    for (const id of new Set(HOME_BOXES.flatMap((b) => b.chart ?? []))) {
       const chart = renderToStaticMarkup(createElement(HomeGraph, { id, charts: c, version: pick.version, w: 460, h: 360 }));
       expect(chart, id).toMatch(/<rect[^>]*><title>|<path/);
       expect(chart, id).not.toMatch(/NaN|No figures/);
@@ -143,7 +130,7 @@ describe("the new look", () => {
     expect(homeCharts({}, pick)).toBeNull();
   });
 
-  it("gives a topic its chart with its others as buttons, and leaves the current page as it was (covers UI-NEXT-004)", () => {
+  it("gives a topic its chart with its others as buttons, (covers UI-NEXT-004)", () => {
     const south = southlakeResults();
     const next = { input: true, second: "price", setSecond: () => {}, effect: () => createElement("p", null, "the effect") };
     const html = renderPage("traffic", 1, south, undefined, [], { next });
@@ -161,9 +148,6 @@ describe("the new look", () => {
     // No small pictures of the page's charts: the one drawn is the second chart's.
     expect(html.slice(0, html.indexOf('aria-label="Second chart"'))).not.toContain("mini-chart");
     expect(html).not.toContain("lab-strip");
-    const current = renderPage("traffic", 1, south);
-    expect(current).not.toContain("next-");
-    expect(current).toContain("Change this chart");
     // The chart leaves room for the row under it.
     expect(chartSize(1000, 800, { share: 0.56 }).height).toBeLessThan(chartSize(1000, 800).height);
   });
@@ -184,7 +168,6 @@ describe("the new look", () => {
     const own = beside(page("prices", "price", false));
     expect(own).toMatch(/<label class="next-icon next-compare on" title="Another chart: [^"]+">/);
     expect(own).toMatch(/<option value="revenue\|view:requiredRevenue" selected="">/);
-    expect(renderPage("traffic", 1, south)).not.toContain("Second chart");
     // The prices on the years of the chart beside them, and both plots with the same margins.
     const c = homeCharts(results, pick)!;
     const years = ["FY2020", ...c.years.slice(0, 5)];
@@ -206,7 +189,7 @@ describe("the new look", () => {
     expect(pages).toMatch(/class="tab active" aria-current="page">Operating costs</);
     expect(pages).not.toContain("<h1");
     // A place of one page has no list of pages.
-    expect(renderToStaticMarkup(createElement(PagesBar, { tab: "home", open: () => {} }))).toBe("");
+    expect(renderToStaticMarkup(createElement(PagesBar, { tab: "keycharts", open: () => {} }))).toBe("");
     // Menu, pages, charts, then the page; the scenarios along the foot.
     const app = readFileSync("src/app/App.tsx", "utf8");
     const at = ["<PlacesNav", 'className="next-sub"', "<PagesBar", "ref={setChartsBar}", 'className="statusbar"', "<ScenarioSwitch"].map((x) => app.indexOf(x));

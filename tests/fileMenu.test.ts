@@ -1,7 +1,7 @@
 /** The landing page and the File menu: what they offer and when the app opens on the landing page. */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { dataMenuItems, showsDataMenu, LANDING_DEMOS, LANDING_EXAMPLES, ABOUT_STEPS, ABOUT_PRINCIPLES, landingOffer, openingTab, opensOnLanding, statusLine } from "../src/app/fileMenu.js";
+import { dataMenuItems, LANDING_DEMOS, LANDING_EXAMPLES, ABOUT_STEPS, ABOUT_PRINCIPLES, landingOffer, openingTab, opensOnLanding, statusLine } from "../src/app/fileMenu.js";
 import { BUNDLED_AIRPORTS } from "../src/app/southlake.js";
 
 describe("landing page (covers UI-003)", () => {
@@ -16,9 +16,8 @@ describe("landing page (covers UI-003)", () => {
 });
 
 describe("Data menu (covers UI-004)", () => {
-  it("is hidden while the landing page shows", () => {
-    expect(showsDataMenu(true)).toBe(false);
-    expect(showsDataMenu(false)).toBe(true);
+  it("shows once a model is loaded, since the landing page offers the same choices", () => {
+    expect(readFileSync("src/app/App.tsx", "utf8")).toContain('{loaded && show.dataMenu && <Menu className="next-gear"');
   });
   it("holds new, open, save, opening a share file, the demonstration models, templates, then Audit, in that order", () => {
     const items = dataMenuItems(true);
