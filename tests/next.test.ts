@@ -27,7 +27,7 @@ import { PricesNow, PriceTable } from "../src/app/components/next/PriceGraph.js"
 import { shortNames } from "../src/app/shortNames.js";
 import { categoryFirstYears, periodFirstYears } from "../src/graphing/categoryPrices.js";
 import { BAND_SERIES, withDefaultBands, type PeriodShading } from "../src/graphing/periodBands.js";
-import { chartSize, MIN_PAIR_CARD, MIN_PAIR_CHART, PHONE_AROUND_PAIR, phoneCardHeight, phonePairHeight } from "../src/graphing/chartSize.js";
+import { chartSize, MIN_PAIR_CARD, MIN_PAIR_CHART, PHONE_AROUND_PAIR, PHONE_SETTINGS_ROW, phoneCardHeight, phonePairHeight } from "../src/graphing/chartSize.js";
 import { renderPage, southlakeResults } from "./pages.js";
 
 const app = toModelState(bundledAppState("ridgeway"));
@@ -285,6 +285,8 @@ describe("the new look", () => {
   it("fits two whole charts on a phone's screen (covers UI-NEXT-019)", () => {
     // Two cards and all that is around them are no taller than the screen.
     for (const screen of [640, 664, 770, 850]) expect(2 * phoneCardHeight(screen) + PHONE_AROUND_PAIR).toBeLessThanOrEqual(screen);
+    for (const screen of [664, 770, 850]) expect(2 * phoneCardHeight(screen, true) + PHONE_AROUND_PAIR + PHONE_SETTINGS_ROW).toBeLessThanOrEqual(screen);
+    expect(phonePairHeight(770, 54, true)).toBe(phoneCardHeight(770, true) - 54);
     expect(phoneCardHeight(400)).toBe(MIN_PAIR_CARD);
     // The chart takes what its buttons leave, and beside a long table keeps a chart's height.
     expect(phonePairHeight(770, 54)).toBe(phoneCardHeight(770) - 54);
@@ -292,6 +294,9 @@ describe("the new look", () => {
     const css = readFileSync("src/app/components/next/next.css", "utf8");
     const phone = css.slice(css.lastIndexOf("@media (max-width: 699px)"));
     expect(phone).toContain(`--card: max(${MIN_PAIR_CARD}px, calc((100svh - ${PHONE_AROUND_PAIR}px) / 2))`);
+    expect(phone).toContain(`.next-topic.with-row .next-pair { --card: max(${MIN_PAIR_CARD}px, calc((100svh - ${PHONE_AROUND_PAIR + PHONE_SETTINGS_ROW}px) / 2)); }`);
+    // Its settings, shut, are one row.
+    expect(phone).toContain(".next-more > .lab-section { flex: 1 1 0;");
     // Around them: the menu (42), two rows (34 each) and a line, the page's edges (8 each), the gap between, the foot bar (42).
     expect(PHONE_AROUND_PAIR).toBeGreaterThanOrEqual(42 + 2 * 34 + 1 + 2 * 8 + 8 + 42);
     // Nothing under the cards takes no room, or the page would slide a few pixels under a finger.

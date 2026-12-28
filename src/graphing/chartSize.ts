@@ -39,19 +39,21 @@ export const PHONE_HEIGHT = 340;
  * screen, so it slides under a finger. next.css has the same number.
  */
 export const PHONE_AROUND_PAIR = 180;
+/** The row of settings under the two cards, on a page that has any, and the gap over it. next.css has the same number. */
+export const PHONE_SETTINGS_ROW = 45;
 /** A card on a phone is never lower than this, nor its chart than the second, however short the screen. */
-export const MIN_PAIR_CARD = 230;
+export const MIN_PAIR_CARD = 215;
 export const MIN_PAIR_CHART = 150;
 
-/** The height of each of two cards that share a phone's screen (UI-NEXT-019). */
-export const phoneCardHeight = (windowHeight: number): number => Math.max(MIN_PAIR_CARD, Math.floor((windowHeight - PHONE_AROUND_PAIR) / 2));
+/** The height of each of two cards that share a phone's screen, and with them a row of settings where there is one (UI-NEXT-019). */
+export const phoneCardHeight = (windowHeight: number, settings = false): number => Math.max(MIN_PAIR_CARD, Math.floor((windowHeight - PHONE_AROUND_PAIR - (settings ? PHONE_SETTINGS_ROW : 0)) / 2));
 
 /**
  * The height of the chart in such a card, whose buttons and margins take `others` px of it. A card that also holds a
  * long table cannot fit whatever its chart does, so the chart keeps the height it has over a row of buttons alone.
  */
-export function phonePairHeight(windowHeight: number, others: number): number {
-  const card = phoneCardHeight(windowHeight), left = card - Math.round(others);
+export function phonePairHeight(windowHeight: number, others: number, settings = false): number {
+  const card = phoneCardHeight(windowHeight, settings), left = card - Math.round(others);
   return left >= MIN_PAIR_CHART ? left : Math.max(MIN_PAIR_CHART, card - 56);
 }
 

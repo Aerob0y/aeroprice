@@ -244,7 +244,14 @@ main.next-page { max-width: 1680px; }
   .next-tools button, .next-tools select { min-height: 34px; }
   .next-icon { width: 42px; height: 34px; }
   /* Two charts on one screen (UI-NEXT-019): PHONE_AROUND_PAIR in chartSize.ts is the same 180px. */
-  .next-pair { --card: max(230px, calc((100svh - 180px) / 2)); gap: 8px; }
+  .next-pair { --card: max(215px, calc((100svh - 180px) / 2)); gap: 8px; }
+  /* The settings under the charts, shut, share one row that fits the screen too: PHONE_SETTINGS_ROW is the same 45px. One
+     that is opened takes the whole width. */
+  .next-topic.with-row .next-pair { --card: max(215px, calc((100svh - 225px) / 2)); }
+  .next-more { display: flex; flex-wrap: wrap; gap: 8px; }
+  .next-more > .lab-section { flex: 1 1 0; min-width: 0; margin: 0; }
+  .next-more > .lab-section > summary { white-space: nowrap; }
+  .next-more > .lab-section[open] { flex-basis: 100%; }
   .next-main, .next-topic { gap: 8px; }
   .next-pair > .next-card { padding: 6px 8px; border-radius: 12px; }
   .next-pair .next-tools { flex-wrap: nowrap; gap: 6px; margin-bottom: 4px; }

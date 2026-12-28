@@ -787,7 +787,7 @@ export function ChartPage(props: {
     const inBar = (bar: ReactNode) => (next.bar ? createPortal(bar, next.bar) : bar);
     const beside = panel === "change" && spec || viewForm;
     return (
-      <div className={beside ? "next-topic with-side" : "next-topic"}>
+      <div className={["next-topic", beside && "with-side", (swapSection || isolateSection || story.length > 0) && "with-row"].filter(Boolean).join(" ")}>
         <div className="next-main">
           {inBar(<div className="next-row next-charts" role="group" aria-label="Charts">
             {mains.map((c) => <button key={c.id} ref={c.id === item?.id ? intoRow : undefined} className={c.id === item?.id ? "tab active" : "tab"} aria-current={c.id === item?.id ? "true" : undefined} disabled={c.kind === "spec" && !ctx.results[c.node] && !isOnDemand(c.node)} onClick={() => { setChartId(c.id); setMissing(null); setActive(null); }}>{c.name}</button>)}
