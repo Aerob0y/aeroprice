@@ -1,7 +1,7 @@
 /**
- * The landing page and the Data menu (UI-003, UI-004, UI-LAND-001). The app opens on a landing page with three parts:
- * your own model, the example airports, and templates to start your own. The Data menu on the top bar holds the same
- * choices once a model is open. Pure, so the menu and the first page can be tested without a browser.
+ * The landing page and the settings and files menu (UI-003, UI-004, UI-LAND-001). The app opens on a landing page with three parts:
+ * your own model, the example airports, and templates to start your own. The menu at the right of the top bar
+ * holds the same choices once a model is open. Pure, so the menu and the first page can be tested without a browser.
  */
 import { canReload, recentLabel, type RecentFiles } from "./recentFile.js";
 import { BUNDLED_AIRPORTS, type BundledAirport } from "./southlake.js";
@@ -27,10 +27,9 @@ export interface FileMenuItem {
 }
 
 /**
- * The Data menu on the top bar (UI-004), in the order shown: the file choices, opening a share file (UI-SHARE-003), the
+ * The files part of the menu at the right of the top bar (UI-004), after its pages (`GEAR_PAGES`), in the order shown: the file choices, opening a share file (UI-SHARE-003), the
  * demonstration models, templates, then the Audit page. Save and Audit need a model; opening a share file does not.
- * Input data sits under Inputs, Pricings and versions and Settings under Options, and the Excel export and making
- * share files under Pack (UI-NAV-001).
+ * The Excel export and making share files sit on Pack.
  */
 export function dataMenuItems(modelLoaded: boolean, readOnly = false): FileMenuItem[] {
   // A reviewer file is read-only (UI-SHARE-004): it can't be saved or shown as an audit log.
@@ -47,7 +46,7 @@ export function dataMenuItems(modelLoaded: boolean, readOnly = false): FileMenuI
 }
 
 /**
- * The Pack screen's downloads (UI-NAV-001, UI-XLSX-001, UI-SHARE-001), after Key charts: the Excel export of every
+ * Pack's downloads (UI-XLSX-001, UI-SHARE-001), after Key charts: the Excel export of every
  * result, then the three share files. A reviewer file (UI-SHARE-004) may export but not share on.
  */
 export function packDownloads(readOnly = false): FileMenuItem[] {
@@ -60,16 +59,11 @@ export function packDownloads(readOnly = false): FileMenuItem[] {
 }
 
 /**
- * Pages a page address names that sit inside the editor (UI-NAV-001): Input data and Settings are not shown for a
+ * Pages a page address names that sit inside the editor: Input data and Settings are not shown for a
  * reviewer file (UI-SHARE-004).
  */
 export function pageAllowed(page: string, readOnly: boolean): boolean {
   return !(readOnly && (page === "data" || page === "settings"));
-}
-
-/** Whether the top bar shows the Data menu (UI-004): not while the landing page or About shows, as they offer the same choices. */
-export function showsDataMenu(onLanding: boolean): boolean {
-  return !onLanding;
 }
 
 /**

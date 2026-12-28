@@ -93,15 +93,15 @@ export function phoneOption<T extends object>(option: T, categories: number): T 
     toolbox: { show: false },
     grid: { ...grid, top: 64, bottom: legendShown ? 44 : 12 },
     xAxis: Array.isArray(o.xAxis) ? o.xAxis : phoneAxis(xAxis, categories),
-    yAxis: Array.isArray(o.yAxis) ? o.yAxis : phoneAxis(yAxis, categories),
+    yAxis: Array.isArray(o.yAxis) ? o.yAxis : phoneAxis(yAxis, categories, true),
     series,
   } as unknown as T;
 }
 
-/** One axis on a phone: larger labels; a category axis shows at most five labels, a value axis four gridlines. */
-function phoneAxis(axis: Loose, categories: number): Loose {
+/** One axis on a phone: larger labels; a category axis along the foot shows at most five labels, the last inside the chart, one down the side every name with room; a value axis four gridlines. */
+function phoneAxis(axis: Loose, categories: number, down = false): Loose {
   const label = { ...((axis.axisLabel as Loose | undefined) ?? {}), fontSize: PHONE_FONT.label };
   return axis.type === "category"
-    ? { ...axis, axisLabel: { ...label, interval: tickInterval(categories), hideOverlap: true } }
+    ? { ...axis, axisLabel: { ...label, interval: down ? 0 : tickInterval(categories), hideOverlap: true, ...(down ? {} : { alignMaxLabel: "right" }) } }
     : { ...axis, splitNumber: 4, axisLabel: label };
 }

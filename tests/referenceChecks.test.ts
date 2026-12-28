@@ -5,7 +5,7 @@ import type { Table } from "../src/contracts/table.js";
 import { Engine } from "../src/engine/engine.js";
 import { referenceChecks, referenceDifferenceData, REFERENCE_RESULTS } from "../src/graphing/referenceChecks.js";
 import { reviewerModel } from "../src/app/share.js";
-import { SCREENS } from "../src/app/story.js";
+import { PLACES } from "../src/app/next.js";
 import { emptyState } from "../src/state/app.js";
 import { airportState } from "./airports.js";
 
@@ -63,8 +63,8 @@ describe("checks against another model", () => {
     expect(Object.keys(reviewerModel(state, undefined, [V], []).sources)).toEqual([]);
   });
 
-  it("sits under Results' Diagnostics (covers UI-REFCHK-001)", () => {
-    const items = SCREENS.find((s) => s.id === "results")!.items;
-    expect(items.find((i) => i.kind === "page" && i.page === "reference")).toEqual({ kind: "page", page: "reference", label: "Against another model", diagnostics: true });
+  it("sits under Compare (covers UI-REFCHK-001)", () => {
+    const items = PLACES.find((p) => p.id === "compare")!.items;
+    expect(items.find((i) => i.kind === "page" && i.page === "reference")).toEqual({ kind: "page", page: "reference", name: "Against another model" });
   });
 });

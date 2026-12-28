@@ -1,7 +1,7 @@
 /** The landing page and the File menu: what they offer and when the app opens on the landing page. */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { dataMenuItems, showsDataMenu, LANDING_DEMOS, LANDING_EXAMPLES, ABOUT_STEPS, ABOUT_PRINCIPLES, landingOffer, openingTab, opensOnLanding, statusLine } from "../src/app/fileMenu.js";
+import { dataMenuItems, LANDING_DEMOS, LANDING_EXAMPLES, ABOUT_STEPS, ABOUT_PRINCIPLES, landingOffer, openingTab, opensOnLanding, statusLine } from "../src/app/fileMenu.js";
 import { BUNDLED_AIRPORTS } from "../src/app/southlake.js";
 
 describe("landing page (covers UI-003)", () => {
@@ -16,9 +16,8 @@ describe("landing page (covers UI-003)", () => {
 });
 
 describe("Data menu (covers UI-004)", () => {
-  it("is hidden while the landing page shows", () => {
-    expect(showsDataMenu(true)).toBe(false);
-    expect(showsDataMenu(false)).toBe(true);
+  it("shows once a model is loaded, since the landing page offers the same choices", () => {
+    expect(readFileSync("src/app/App.tsx", "utf8")).toContain('{loaded && show.dataMenu && <Menu className="next-gear"');
   });
   it("holds new, open, save, opening a share file, the demonstration models, templates, then Audit, in that order", () => {
     const items = dataMenuItems(true);
@@ -81,10 +80,11 @@ describe("one top bar and a status bar at the foot (covers UI-HEAD-001)", () => 
     expect(statusLine(false, 412.4)).toBe("Up to date · 412 ms");
     expect(statusLine(false, 80741)).toBe("Up to date · 80.7 s");
   });
-  it("has the seven screens, How it works under Results, and no Present or Undo button on the bar", () => {
+  it("has the places and one menu, and no Present or Undo button on the bar", () => {
     const app = readFileSync("src/app/App.tsx", "utf8");
     const bar = app.slice(app.indexOf('<header className="topbar">'), app.indexOf("</header>"));
-    expect(bar).toContain("SCREENS.map((g) =>");
+    expect(bar).toContain("<PlacesNav");
+    expect(app).toContain('className="statusbar"');
     expect(bar).not.toContain(">How it works</button>");
     expect(bar).not.toContain(">Present</button>");
     expect(bar).not.toContain(">Undo</button>");

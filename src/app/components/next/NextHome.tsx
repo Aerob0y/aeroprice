@@ -1,12 +1,12 @@
 /**
- * The new look's Home (UI-NEXT-003): the current Home's boxes, and one graph beside them. The graph shows prices until the
+ * Home (UI-NEXT-003): the model as boxes, and one graph beside them. The graph shows prices until the
  * pointer or the keyboard is on a box, then what that box holds, and goes back to prices when the pointer leaves. Where
  * there is no pointer to hover with, small buttons over the graph pick it.
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Table } from "../../../contracts/table.js";
-import { HOME_GRID, type HomeArea } from "../../home.js";
-import { homeCharts, homeChartTab, NEXT_HOME_ARROWS, NEXT_HOME_BANDS, NEXT_HOME_BOXES, NEXT_HOME_GRAPH, type HomeChartId, type HomeCharts, type NextHomeBox, type NextSeries } from "../../next.js";
+import { HOME_ARROWS, HOME_BANDS, HOME_BOXES, HOME_GRAPH, HOME_GRID, type HomeArea, type HomeBox, type HomeChartId } from "../../home.js";
+import { homeCharts, homeChartTab, type HomeCharts, type NextSeries } from "../../next.js";
 import { axisDollars, axisMillions, MiniChart, MiniKey, MINI_COLOURS, type KeyItem } from "./MiniChart.js";
 import "../home.css";
 import { COMPARED, SHOWN } from "./Shell.js";
@@ -71,8 +71,8 @@ export function NextHome(props: { name: string; results: Readonly<Record<string,
   const show = (next: HomeChartId) => { stay(); setId(next); };
   const leave = () => { stay(); timer.current = setTimeout(() => setId("prices"), 350); };
   useEffect(() => stay, []);
-  const boxes = NEXT_HOME_BOXES.filter((b) => props.shown?.(b.tab) ?? true);
-  const draw = (b: NextHomeBox) => (
+  const boxes = HOME_BOXES.filter((b) => props.shown?.(b.tab) ?? true);
+  const draw = (b: HomeBox) => (
     <button key={b.id} className={`home-box home-${b.kind} tone-${b.tone}${b.chart === id && b.kind !== "pill" && b.id !== "pricings" ? " next-lit" : ""}`} style={at(b)} onClick={() => props.go(b.tab)}
       {...(b.chart ? { onMouseEnter: () => show(b.chart!), onMouseLeave: leave, onFocus: () => show(b.chart!), onBlur: leave } : {})}>
       <span className="home-icon"><svg viewBox="0 0 48 48" aria-hidden="true" dangerouslySetInnerHTML={{ __html: b.icon }} /></span>
@@ -84,7 +84,7 @@ export function NextHome(props: { name: string; results: Readonly<Record<string,
       {/* The model's name is at the foot of the screen; here it is for screen readers only. */}
       <h1 className="next-unseen">{props.name}</h1>
       <div className="home-flow">
-        <section className="next-graph" style={at(NEXT_HOME_GRAPH)} aria-label="Graph" onMouseEnter={stay} onMouseLeave={leave}>
+        <section className="next-graph" style={at(HOME_GRAPH)} aria-label="Graph" onMouseEnter={stay} onMouseLeave={leave}>
           {!c ? <p className="hint">No scenario has prices yet.</p> : <>
             <div className="next-graph-tabs" role="group" aria-label="Graph shown">{(Object.keys(NAMES) as HomeChartId[]).map((k) => <button key={k} aria-pressed={k === id} className={k === id ? "on" : undefined} onClick={() => show(k)}>{NAMES[k]}</button>)}</div>
             <button className="next-graph-open" onClick={() => props.go(homeChartTab(id))}>
@@ -94,14 +94,14 @@ export function NextHome(props: { name: string; results: Readonly<Record<string,
             </button>
           </>}
         </section>
-        {NEXT_HOME_BANDS.map((band) => (
+        {HOME_BANDS.map((band) => (
           <section key={band.id} className={`home-band home-${band.id}`} aria-label={band.label}>
             {boxes.filter((b) => b.band === band.id).map(draw)}
           </section>
         ))}
         <svg className="home-arrows" viewBox={`0 0 ${HOME_GRID.w} ${HOME_GRID.h}`} aria-hidden="true">
           <defs><marker id="home-arrow" className="line" orient="auto" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="14" refX="7" refY="7"><path d="M1 2L7 7L1 12" /></marker></defs>
-          {NEXT_HOME_ARROWS.map((a) => <path key={a.path} className="line" d={a.path} {...(a.plain ? {} : { markerEnd: "url(#home-arrow)" })} />)}
+          {HOME_ARROWS.map((a) => <path key={a.path} className="line" d={a.path} {...(a.plain ? {} : { markerEnd: "url(#home-arrow)" })} />)}
         </svg>
       </div>
     </div>

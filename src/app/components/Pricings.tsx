@@ -11,7 +11,6 @@ import type { ModelState } from "../../contracts/state.js";
 import { madeOf, owners, PATH_CHOICES, type MadeOfLine } from "../pricings.js";
 import { inputName } from "../inputVersions.js";
 import type { ReproduceResult } from "../reproduce.js";
-import { useNewLook } from "../periodShade.js";
 import type { ChartNameLine } from "../chartNames.js";
 import { shortNames } from "../shortNames.js";
 import { flagsFrom, type PeriodFlags } from "../periodFlags.js";
@@ -221,13 +220,12 @@ export function VersionsPage(props: {
 }) {
   const { raw, pricings } = props;
   const [startError, setStartError] = useState<string | null>(null);
-  // The new look (UI-NEXT-011): short names, a value like the base case's as "Same", and rows alike everywhere put away.
-  const tidy = useNewLook();
+  // UI-NEXT-011: short names, a value like the base case's as "Same", and rows alike everywhere put away.
   const [everyRow, setEveryRow] = useState(false);
-  const short = tidy ? shortNames(pricings?.map((p) => p.name) ?? []) : (n: string) => n;
+  const short = shortNames(pricings?.map((p) => p.name) ?? []);
   let putAway = 0;
   /** A row, unless every scenario has the same there and the rows alike are put away. */
-  const row = (alike: boolean, node: ReactNode) => { if (!tidy || !alike) return node; putAway++; return everyRow ? node : null; };
+  const row = (alike: boolean, node: ReactNode) => { if (!alike) return node; putAway++; return everyRow ? node : null; };
   const versions = raw.datasets.versions;
   const inputs = Object.keys(raw.datasets).filter((d) => d !== "versions" && d !== "pricings" && raw.datasets[d]!.columns.some((c) => c.name === "Version")).sort();
   const columns = pricings && raw.datasets.pricings ? raw.datasets.pricings.columns.map((c) => c.name).filter((c) => !(PRICING_META as readonly string[]).includes(c)) : [];
@@ -245,10 +243,10 @@ export function VersionsPage(props: {
   // A cell's class: the base case's own, the same as the base case's (grey) or different (marked).
   const tone = (p: Pricing, same: boolean) => (p === base ? "is-base" : same ? "same" : "differs");
   const madeOfLines = new Map(sorted.map((p) => [p.name, madeOf(raw, p.name)]));
-  const like = (p: Pricing, same: boolean) => (tidy && same && p !== base ? "Same" : undefined);
+  const like = (p: Pricing, same: boolean) => (same && p !== base ? "Same" : undefined);
   const inputRow = (column: string, label: string, valueOf: (p: Pricing) => string, hint?: string) => row(!!base && sorted.every((p) => valueOf(p) === valueOf(base)),
     <tr key={column}>
-      <th scope="row">{label}{hint && !tidy && <span className="row-hint">{hint}</span>}</th>
+      <th scope="row">{label}</th>
       {sorted.map((p) => {
         const v = valueOf(p);
         const line = madeOfLines.get(p.name)?.find((l) => l.column === column);
@@ -267,7 +265,6 @@ export function VersionsPage(props: {
     {edit && props.onReset && p.status !== "Set" && <ResetTool pricing={p} used={inputName(raw, "traffic", inputVersionOf(p, "traffic") ?? "")} years={props.years ?? []} traffic={props.trafficVersions ?? []} onReset={(ask) => props.onReset!(p.name, ask)} />}
   </>;
   const span = sorted.length + 1;
-  const section = (title: string, hint?: string) => <tr className="grid-section"><td colSpan={span}>{title}{hint && !tidy && <span className="row-hint"> {hint}</span>}</td></tr>;
   const inputVersions = () => <>
     {edit && props.onMergeRepeats && <p><button onClick={props.onMergeRepeats} title="Point every pricing at the version it really uses and drop the copies. No price changes.">Merge repeated versions</button></p>}
     <table className="input-versions">
@@ -277,14 +274,14 @@ export function VersionsPage(props: {
           if (!chips.length) return null;
           return (
             <tr key={d}>
-              <th scope="row">{(tidy ? undefined : INPUT_TITLES[d]) ?? nice(d)}</th>
+              <th scope="row">{nice(d)}</th>
               <td>
                 {chips.map((c) => (
                   <span key={c.version} className={`version-chip${pricings && !c.used ? (c.under ? " under" : " unused") : ""}`}>
                     {edit && pricings && props.onRenameInput && NAMED_HERE.includes(d)
                       ? <ChipName key={c.version} name={c.version} onRename={(n) => props.onRenameInput!(d, c.version, n)} />
                       : c.version}
-                    {pricings && <b>{c.used ? tidy ? c.used : `${c.used} ${c.used === 1 ? "pricing" : "pricings"}` : c.under ? "shared base" : "not used"}</b>}
+                    {pricings && <b>{c.used ? c.used : c.under ? "shared base" : "not used"}</b>}
                   </span>
                 ))}
               </td>
@@ -297,11 +294,11 @@ export function VersionsPage(props: {
   const hasPast = !!props.setCheck && sorted.some((p) => p.status === "Set");
   return (
     <section className="panel versions-page">
-      <h2>{tidy ? "Scenarios" : "Pricings and versions"}</h2>
+      <h2>Scenarios</h2>
       {props.error && <p className="error">The pricings file has an error, so the versions are priced as they are: {props.error}</p>}
       {pricings ? (
         <>
-          {edit && props.onNewOption && <p><button onClick={props.onNewOption}>+ New {tidy ? "scenario" : "option"}</button></p>}
+          {edit && props.onNewOption && <p><button onClick={props.onNewOption}>+ New scenario</button></p>}
           <div className="table-scroll">
             <table className="pricings-grid" style={{ minWidth: `${8.5 + sorted.length * 7.5}rem` }}>
               <thead>
@@ -310,21 +307,18 @@ export function VersionsPage(props: {
                   <td />
                   {sorted.map((p) => (
                     <th key={p.name} scope="col" className={`head-${kind(p)}`}>
-                      {!tidy && <span className="status">{p.status === "Set" ? `Set${p.setOn ? ` ${p.setOn}` : ""}` : p.status}</span>}
                       <button className="link pricing-name" title={p.description ?? `Show ${p.name} on the charts`} onClick={() => props.onShow(p.name)}>{short(p.name)}</button>
                       {edit && props.onShowAs
-                        ? <button className={`show-as show-${p.show.toLowerCase()}`} aria-label={`${p.name} is ${p.show}; switch`} title={p.show === "Primary" ? "Shown on the Overview and charts at first. Click to make it Secondary." : "Hidden at first. Click to make it Primary."} onClick={() => props.onShowAs!(p.name, p.show === "Primary" ? "Secondary" : "Primary")}>{p.show === "Primary" ? "★" : "☆"}{!tidy && ` ${p.show}`}</button>
-                        : <span className={`show-as show-${p.show.toLowerCase()}`}>{p.show === "Primary" ? "★" : "☆"}{!tidy && ` ${p.show}`}</span>}
-                      {tidy ? edit && <details className="head-edit"><summary>Edit</summary>{toolsOf(p)}</details> : toolsOf(p)}
+                        ? <button className={`show-as show-${p.show.toLowerCase()}`} aria-label={`${p.name} is ${p.show}; switch`} title={p.show === "Primary" ? "Shown on the Overview and charts at first. Click to make it Secondary." : "Hidden at first. Click to make it Primary."} onClick={() => props.onShowAs!(p.name, p.show === "Primary" ? "Secondary" : "Primary")}>{p.show === "Primary" ? "★" : "☆"}</button>
+                        : <span className={`show-as show-${p.show.toLowerCase()}`}>{p.show === "Primary" ? "★" : "☆"}</span>}
+                      {edit && <details className="head-edit"><summary>Edit</summary>{toolsOf(p)}</details>}
                     </th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {!tidy && section("What it is made of", "one version of each input")}
                 {columns.map((c) => inputRow(c, c, (p) => madeOfLines.get(p.name)?.find((l) => l.column === c)?.version ?? ""))}
                 {hasOther && inputRow("Other inputs", "Other inputs", (p) => p.other ?? "", "every input without its own row")}
-                {!tidy && (props.periodsOf || props.onPath || props.waccOf) && section("How it is priced")}
                 {props.periodsOf && row(!!base && sorted.every((p) => props.periodsOf!(p.name).text === props.periodsOf!(base.name).text && (p.periods ?? "") === (base.periods ?? "")), (
                   <tr>
                     <th scope="row"><Glossed text="Pricing periods" />{edit && props.openPlans && <button className="link row-link" onClick={props.openPlans} title="Name and edit the sets of pricing periods to choose from">Edit plans…</button>}</th>
@@ -358,7 +352,7 @@ export function VersionsPage(props: {
                 ))}
                 {(props.onChargedTo || sorted.some((p) => p.chargedTo)) && row(sorted.every((p) => (p.chargedTo ?? "") === (sorted[0]!.chargedTo ?? "")), (
                   <tr>
-                    <th scope="row">Charged to{!tidy && <span className="row-hint">years kept at the compared pricing&apos;s prices</span>}</th>
+                    <th scope="row">Charged to</th>
                     {sorted.map((p) => (
                       <td key={p.name} className={tone(p, !!base && (p.chargedTo ?? "") === (base.chargedTo ?? ""))}>
                         {edit && props.onChargedTo && p.compareWith
@@ -378,9 +372,8 @@ export function VersionsPage(props: {
                     ))}
                   </tr>
                 ))}
-                {!tidy && section("Comparison")}
                 <tr>
-                  <th scope="row">Compared with{!tidy && <span className="row-hint">on the charts and for wash-ups</span>}</th>
+                  <th scope="row">Compared with</th>
                   {sorted.map((p) => (
                     <td key={p.name} className="plain">
                       {edit && props.onCompare
@@ -389,7 +382,6 @@ export function VersionsPage(props: {
                     </td>
                   ))}
                 </tr>
-                {hasPast && !tidy && section("Check")}
                 {hasPast && (
                   <tr>
                     <th scope="row">Set prices</th>
@@ -412,7 +404,7 @@ export function VersionsPage(props: {
       {edit && props.onChartName && !!props.chartNames?.length && <details className="more-versions"><summary>Chart names</summary><ChartNamesTable lines={props.chartNames} onSet={props.onChartName} /></details>}
       {versions && (
         <>
-          {tidy ? <details className="more-versions"><summary>Input versions</summary>{inputVersions()}</details> : <><h3>Versions of each input</h3>{inputVersions()}</>}
+          <details className="more-versions"><summary>Input versions</summary>{inputVersions()}</details>
         </>
       )}
     </section>
@@ -457,14 +449,14 @@ const money = (n: number) => `$${n.toFixed(2)}`;
  * prices when none are, and "Copy and change" (UI-PAST-002), which adds a copy as an option compared with it.
  */
 function PastCheck(props: { pricing: Pricing; editable: boolean; check: (pricing: string) => ReproduceResult | null; onRecord: ((pricing: string) => void) | undefined; onCopy: ((pricing: string) => void) | undefined }) {
-  const p = props.pricing, tidy = useNewLook();
+  const p = props.pricing;
   const r = props.check(p.name);
   const named = (d: string) => `${nice(d)}${inputVersionOf(p, d) ? ` (${inputVersionOf(p, d)})` : ""}`;
   const edited = r ? [...r.edited.map(named), ...(r.settingsChanged ? ["its settings"] : [])] : [];
   const top = r?.moved[0];
   return (
     <div className={r ? (r.reproduces ? "repro ok" : "repro moved") : "repro none"}>
-      {!r && <span>{tidy ? "Not recorded" : "No set prices recorded yet, so it can't be checked."}</span>}
+      {!r && <span>Not recorded</span>}
       {r && r.reproduces && <span>✓ Reproduces its set prices (recorded {r.on}).</span>}
       {r && !r.reproduces && (
         <span>
@@ -473,7 +465,7 @@ function PastCheck(props: { pricing: Pricing; editable: boolean; check: (pricing
           {edited.length ? <>Edited since it was set: {edited.join(", ")}.</> : <>No input it uses has been edited, so a change in how the model works moved it.</>}
         </span>
       )}
-      {props.editable && props.onRecord && (!r || !r.reproduces) && <button onClick={() => props.onRecord!(p.name)}>{r ? "Record today's prices as set" : tidy ? "Record" : "Record set prices now"}</button>}
+      {props.editable && props.onRecord && (!r || !r.reproduces) && <button onClick={() => props.onRecord!(p.name)}>{r ? "Record today's prices as set" : "Record"}</button>}
       {props.editable && props.onCopy && <button onClick={() => props.onCopy!(p.name)}>Copy and change</button>}
     </div>
   );

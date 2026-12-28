@@ -99,10 +99,8 @@ describe("glossary", () => {
     expect(html).toContain(`aria-label="WACC: ${GLOSSARY.find((t) => t.term === "WACC")!.definition}"`);
     // Where it is used.
     const uses: [string, string][] = [
-      ["src/app/components/Story.tsx", "<Glossed text={s.question} />"],
       ["src/app/components/Overview.tsx", "<Glossed text={o.question} />"],
       ["src/app/components/Views.tsx", "<Glossed text={props.note} />"],
-      ["src/app/components/ChartPage.tsx", "<Glossed text={otherItem?.question ?? \"\"} />"],
       ["src/app/components/ChartPage.tsx", "<Glossed text={g} />"],
       ["src/app/components/HowItWorks.tsx", "<Glossed text={row.detail} />"],
       ["src/app/components/HowItWorks.tsx", "<Glossed text={strip(row.label)} />"],

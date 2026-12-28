@@ -69,7 +69,8 @@ describe("phone charts show few year labels and a short legend below (covers GRA
     // A horizontal bar chart keeps its value axis as a value axis.
     const flipped = phoneOption({ xAxis: { type: "value" }, yAxis: { type: "category" }, series: [] }, 12) as unknown as Record<string, any>;
     expect(flipped.xAxis.splitNumber).toBe(4);
-    expect(flipped.yAxis.axisLabel.interval).toBe(2);
+    // Its names each have a row, so every one shows (UI-SITE-004).
+    expect(flipped.yAxis.axisLabel).toMatchObject({ interval: 0, hideOverlap: true });
   });
 });
 
