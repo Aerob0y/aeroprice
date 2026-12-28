@@ -99,3 +99,45 @@ export function projectPriceData(reg: ProjectRegister | null, top = 15): ChartDa
     unit: "$ per passenger",
   };
 }
+
+/** A project's name in its code ("1.1.02", "FA001420") and the rest; code "" where the name starts with none. */
+export function projectCode(name: string): { code: string; name: string } {
+  const m = /^(\d+(?:\.\d+)+[a-z]?|(?!FY\d)[A-Z]{1,4}-?\d{3,})\s+(?:[-\u2013:]\s*)?(\S.*)$/.exec(name.trim());
+  return m ? { code: m[1]!, name: m[2]! } : { code: "", name: name.trim() };
+}
+
+/** Spend held in $000 as a short figure: "$12.5m", or "$450k" under a million. */
+export function shortSpend(thousands: string): string {
+  const v = new Decimal(thousands || "0");
+  return v.abs().gte(1000) ? `$${v.dividedBy(1000).toFixed(1)}m` : `$${v.toFixed(0)}k`;
+}
+
+export interface PlanGroup {
+  /** The plan's name, "No plan" for projects without one. */
+  plan: string;
+  /** The projects' spend added up, $000. */
+  spend: string;
+  /** Period name to the projects' price per passenger added up; null where none has one. */
+  perPassenger: Record<string, string | null>;
+  lines: ProjectLine[];
+}
+
+/** UI-PROJ-005: the register's projects under their plans, the largest spend first (ties by name), each plan with its totals. */
+export function registerByPlan(reg: ProjectRegister): PlanGroup[] {
+  const plans = new Map<string, ProjectLine[]>();
+  for (const l of reg.lines) plans.set(l.plan || "No plan", [...(plans.get(l.plan || "No plan") ?? []), l]);
+  const groups = [...plans].map(([plan, lines]) => ({ plan, lines, spend: lines.reduce((s, l) => s.plus(l.spend), new Decimal(0)).toString(), perPassenger: periodTotals(reg.periods, lines) }));
+  return groups.sort((a, b) => new Decimal(b.spend).comparedTo(a.spend) || naturalSort(a.plan, b.plan));
+}
+
+function periodTotals(periods: readonly string[], lines: readonly ProjectLine[]): Record<string, string | null> {
+  return Object.fromEntries(periods.map((p) => {
+    const vs = lines.map((l) => l.perPassenger[p] ?? null).filter((v): v is string => v !== null);
+    return [p, vs.length ? vs.reduce((s, v) => s.plus(v), new Decimal(0)).toString() : null];
+  }));
+}
+
+/** UI-PROJ-005: the pricing periods with a column of their own on a phone: those in which some project adds to the price. */
+export function pricedPeriods(reg: ProjectRegister): string[] {
+  return reg.periods.filter((p) => reg.lines.some((l) => !new Decimal(l.perPassenger[p] ?? "0").isZero()));
+}
