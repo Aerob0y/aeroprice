@@ -37,7 +37,6 @@ h2 { font-size: 16px; margin: 0 0 8px; }
 /* The model's name and status, always in view at the foot of the screen (UI-HEAD-001). */
 .statusbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 8; display: flex; align-items: center; gap: 12px; padding: 3px 16px; background: var(--card); border-top: 1px solid var(--line); font-size: 12px; }
 .app { padding-bottom: 28px; }
-.model-name { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .status { color: var(--quiet); white-space: nowrap; flex: none; }
 .status.busy { color: var(--warn); }
 .tab-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 0 16px; }

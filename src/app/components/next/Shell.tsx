@@ -4,10 +4,10 @@
  */
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { itemTab, placeOf, PLACES, type Place } from "../../next.js";
-import { INK, SERIES } from "../../theme.js";
+import { SERIES } from "../../theme.js";
 import type { ChartNames } from "../../chartNames.js";
 import type { SwapLine } from "../../versionSwap.js";
-import { VersionListView } from "../ChartPage.js";
+import type { CompareGroup, CompareItem } from "../../versus.js";
 import type { VersionListModel } from "../Views.js";
 import "./next.css";
 
@@ -32,34 +32,61 @@ export const SHOWN = SERIES.navy, COMPARED = "#6D3FD0";
 
 const Stroke = ({ dash }: { dash?: boolean }) => <svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" strokeWidth="2.5" strokeDasharray={dash ? "5 4" : undefined} /></svg>;
 
-/**
- * One switch for the whole app: the scenario shown (solid) and the one it is held against (dashed). It sits
- * along the foot of the screen, after a button to the page of all scenarios; on a phone it is an icon there (`icon`).
- */
-export function ScenarioSwitch(props: { icon?: boolean; names?: ChartNames; list: VersionListModel; shown: string; compared: string | null; madeOf: readonly SwapLine[]; openScenarios: () => void }) {
+/** One end of the foot bar: a button that names the choice and opens its list upwards. */
+function FootPick(props: { side: "base" | "compare"; name: string; value: string; title: string; colour: string; children: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false);
-  // The chart name on the bar, as in the graphs' keys; the whole name on hover and in the list.
-  const short = props.names?.of ?? ((n: string) => n);
-  const words = `Showing ${props.shown || "no scenario"}, compared with ${props.compared ?? "nothing"}`;
-  return (<>
-    {!props.icon && <button className="next-scenarios" onClick={props.openScenarios}>Scenarios:</button>}
-    <div className={props.icon ? "next-switch next-switch-small" : "next-switch next-switch-wide"} onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
-      <button className="next-switch-button" aria-haspopup="dialog" aria-expanded={open} title={words} aria-label={words} onClick={() => setOpen(!open)}>
-        {props.icon ? <svg className="next-switch-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18" stroke={SHOWN} /><path d="M3 16h18" stroke={props.compared ? COMPARED : INK.muted} strokeDasharray="4.5 4.25" /></svg> : <>
-          <span className="next-shown" style={{ "--c": SHOWN } as CSSProperties}><Stroke /><small>Showing</small><b>{short(props.shown) || "No scenario"}</b></span>
-          <span className="next-compared" style={{ "--c": COMPARED } as CSSProperties}><Stroke dash /><small>Compared with</small><b>{props.compared ? short(props.compared) : "nothing"}</b></span>
-        </>}
-        <span className="caret" aria-hidden="true">▾</span>
+  const words = `${props.name}: ${props.title}`;
+  return (
+    <div className={`next-switch next-foot-${props.side}`} onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
+      <button className={props.side === "base" ? "next-switch-button next-shown" : "next-switch-button next-compared"} style={{ "--c": props.colour } as CSSProperties} aria-haspopup="dialog" aria-expanded={open} title={words} aria-label={words} onClick={() => setOpen(!open)}>
+        <Stroke dash={props.side === "compare"} /><small>{props.name}</small><b>{props.value}</b><span className="caret" aria-hidden="true">▾</span>
       </button>
       {open && <div className="menu-back" onClick={() => setOpen(false)} />}
-      {open && (
-        <div className="next-switch-list" role="dialog" aria-label="Scenarios">
-          <VersionListView list={props.list} />
-          {props.madeOf.length > 0 && <dl className="next-made">{props.madeOf.map((l) => <div key={l.dataset}><dt>{l.column}</dt><dd>{l.own}</dd></div>)}</dl>}
-          <button className="link" onClick={() => { setOpen(false); props.openScenarios(); }}>All scenarios and versions →</button>
-        </div>
-      )}
+      {open && <div className="next-switch-list" role="dialog" aria-label={props.name}>{props.children(() => setOpen(false))}</div>}
     </div>
+  );
+}
+
+const FootChoice = (props: { label: string; note?: string | null; on: boolean; pick: () => void }) => (
+  <button className={props.on ? "next-choice-row on" : "next-choice-row"} aria-pressed={props.on} onClick={props.pick}><span>{props.label}</span>{props.note && <small>{props.note}</small>}</button>
+);
+
+/**
+ * The foot of the screen, one for the whole app (UI-NEXT-002, UI-NEXT-026): the base scenario at the left, solid, and
+ * what it is compared with at the right, dashed; the open page's own versions come first there.
+ */
+export function ScenarioSwitch(props: {
+  names?: ChartNames; list: Pick<VersionListModel, "items" | "choose">; base: string; compared: string | null;
+  groups: readonly CompareGroup[]; compare: (item: CompareItem | null) => void;
+  madeOf: readonly SwapLine[]; openScenarios: () => void; children?: ReactNode;
+}) {
+  // The chart name on the bar, as in the graphs' keys; the whole name on hover and in the lists.
+  const short = props.names?.of ?? ((n: string) => n);
+  return (<>
+    <FootPick side="base" name="Base" colour={SHOWN} value={short(props.base) || "No scenario"} title={props.base || "no scenario"}>
+      {(close) => <>
+        {props.list.items.map((i) => <FootChoice key={i.label} label={i.label} note={i.note} on={i.label === props.base} pick={() => { props.list.choose(i.label); close(); }} />)}
+        {props.madeOf.length > 0 && <dl className="next-made">{props.madeOf.map((l) => <div key={l.dataset}><dt>{l.column}</dt><dd>{l.own}</dd></div>)}</dl>}
+        <button className="link" onClick={() => { close(); props.openScenarios(); }}>All scenarios and versions →</button>
+      </>}
+    </FootPick>
+    <span className="next-foot-mid">{props.children}</span>
+    <FootPick side="compare" name="Compare" colour={COMPARED} value={props.compared ? short(props.compared) : "Nothing"} title={props.compared ?? "nothing"}>
+      {(close) => <CompareList groups={props.groups} none={!props.compared} pick={(i) => { props.compare(i); close(); }} />}
+    </FootPick>
+  </>);
+}
+
+/** Everything the base can be compared with, under headings. */
+export function CompareList(props: { groups: readonly CompareGroup[]; none: boolean; pick: (item: CompareItem | null) => void }) {
+  return (<>
+    {props.groups.map((g) => (
+      <section key={g.heading} aria-label={g.heading}>
+        <h3>{g.heading}</h3>
+        {g.items.map((i) => <FootChoice key={i.label} label={i.label} note={i.note} on={i.on} pick={() => props.pick(i)} />)}
+      </section>
+    ))}
+    <FootChoice label="Nothing" on={props.none} pick={() => props.pick(null)} />
   </>);
 }
 

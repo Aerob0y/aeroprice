@@ -136,12 +136,5 @@ export function landingOffer(lastModel: RecentFiles | undefined): LandingOffer {
   return label ? { kind: "last", label, reload: canReload(lastModel) } : { kind: "open" };
 }
 
-/**
- * The status bar's words (UI-HEAD-001): calculating, or up to date with the last run's time, in ms under a second
- * and in seconds (one decimal) above; empty before the first run.
- */
-export function statusLine(busy: boolean, ms: number | undefined): string {
-  if (busy) return "Calculating…";
-  if (ms === undefined) return "";
-  return `Up to date · ${ms < 1000 ? `${ms.toFixed(0)} ms` : `${(ms / 1000).toFixed(1)} s`}`;
-}
+/** The foot bar's words (UI-HEAD-001): only that the model is calculating; nothing once it is done. */
+export const statusLine = (busy: boolean): string => (busy ? "Calculating…" : "");

@@ -74,11 +74,9 @@ describe("the tab a model opens on (covers UI-OPEN-001)", () => {
 });
 
 describe("one top bar and a status bar at the foot (covers UI-HEAD-001)", () => {
-  it("says calculating, or up to date with the run's time in ms or seconds", () => {
-    expect(statusLine(true, 120)).toBe("Calculating…");
-    expect(statusLine(false, undefined)).toBe("");
-    expect(statusLine(false, 412.4)).toBe("Up to date · 412 ms");
-    expect(statusLine(false, 80741)).toBe("Up to date · 80.7 s");
+  it("says only that it is calculating, never a time", () => {
+    expect(statusLine(true)).toBe("Calculating…");
+    expect(statusLine(false)).toBe("");
   });
   it("has the places and one menu, and no Present or Undo button on the bar", () => {
     const app = readFileSync("src/app/App.tsx", "utf8");

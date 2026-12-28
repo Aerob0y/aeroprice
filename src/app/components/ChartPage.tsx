@@ -133,6 +133,8 @@ export function ChartPage(props: {
   versionLabel?: (version: string) => string;
   /** Set the version and compared-with version, as when a kept view opens. */
   setPick: (p: { version: string; baseline: string | null }) => void;
+  /** The compared-with name when it is a run that is never saved (UI-NEXT-026): a kept view leaves it out. */
+  unsaved?: string | null;
   /** Key charts, how to change them, and whether this reader may (UI-LAB-005). */
   keyCharts: { list: readonly KeyChart[]; apply: (e: Edit) => void; editable: boolean };
   go?: (tab: string) => void;
@@ -396,13 +398,14 @@ export function ChartPage(props: {
   };
   // Create view (UI-LAB-005): the page as it stands, kept with the view name, slide title, chart name and subtitle typed.
   const newEntry = (): KeyChart | null => {
+    const pick = props.unsaved ? { ...ctx.pick, baseline: null } : ctx.pick;
     if (step) {
-      const v = savedViewOf(props.topic, step.step, step.ownCompare ? ctx.pick : { version: ctx.pick.version, baseline: rightOpen && !tabView ? ctx.pick.baseline : null });
+      const v = savedViewOf(props.topic, step.step, step.ownCompare ? pick : { version: pick.version, baseline: rightOpen && !tabView ? pick.baseline : null });
       return Object.keys(viewOpts).length ? { ...v, options: viewOpts } : v;
     }
     if (spec && chart) {
-      const kept = dashOn && canLine && spec.type !== "line" ? updateView(spec, "main", { comparedLine: true }) : spec;
-      return labKeyChart(everyOn && everyTicked ? { ...spec, filters: { ...spec.filters, Version: everyTicked } } : kept, chart, ctx.pick, everyOn ? "every" : rightOpen && !tabView ? mode : dashOn && canLine && spec.type === "line" ? "forecast" : "none", hasVersions, String(Date.now()));
+      const kept = pick.baseline && dashOn && canLine && spec.type !== "line" ? updateView(spec, "main", { comparedLine: true }) : spec;
+      return labKeyChart(everyOn && everyTicked ? { ...spec, filters: { ...spec.filters, Version: everyTicked } } : kept, chart, pick, everyOn ? "every" : !pick.baseline ? "none" : rightOpen && !tabView ? mode : dashOn && canLine && spec.type === "line" ? "forecast" : "none", hasVersions, String(Date.now()));
     }
     return null;
   };
@@ -539,6 +542,7 @@ export function ChartPage(props: {
               <label className="lab-field"><span>Subtitle</span><input value={viewForm.subtitle} placeholder={main ? chartContext(main, built.data, valuesOf).join(" · ") : ""} onChange={(e) => setViewForm({ ...viewForm, subtitle: e.target.value })} /></label>
             )}
             <div className="lab-buttons-row">
+              {props.unsaved && !viewForm.id && <span className="hint">Kept without {props.unsaved}: only scenarios are kept to compare with.</span>}
               <button type="submit" className="primary">{viewForm.id ? "Save view" : "Create view"}</button>
               <button type="button" className="link" onClick={() => setViewForm(null)}>Cancel</button>
             </div>
