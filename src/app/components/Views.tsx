@@ -25,7 +25,7 @@ import type { Table } from "../../contracts/table.js";
 import { aggregate, drillState, naturalSort, toCsv } from "../../graphing/aggregate.js";
 import { PricesNow, PriceTable } from "./next/PriceGraph.js";
 import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, yearEndMonthOf, type CapexTiming, capexMovedData, FALL, MOVED_THRESHOLD, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, pricedSharePoolYearSpec, assetClassSpec, assetClassTable, assetRollData, averagePriceSpec, buildingBlocksData, CASH_NET, cashFiguresCsv, cashFiguresData, revenueBilledSpec, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, capexProjectsData, capexTotalData, labelFits, largestProjectsData, MAJOR_PROJECT, distinctValues, movementsSpec, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX_REAL, periodCallouts, periodMarks, periodStarts, versionFilter, pricedEndPoints, pricePathSpec, REQUIREMENT, type VersionPick, AERO_MEASURES, aeroShareData, chargeCostsSpec, PRICED_PART, assetWaterfallData, pricingPeriodYears } from "../../graphing/views.js";
-import { Chart, OTHER_COLOUR, SERIES_COLOURS } from "./Chart.js";
+import { Chart, OTHER_COLOUR, SERIES_COLOURS, usePhone } from "./Chart.js";
 import { JudgementReasons, ReasonNote } from "./Reasons.js";
 import { reasonKey } from "../reasons.js";
 import { BACKGROUND_GREYS, INK, SERIES } from "../theme.js";
@@ -36,6 +36,7 @@ import { defaultVersionPick, type ViewName } from "../story.js";
 import { ParametersView } from "./ParametersView.js";
 import { Assumptions } from "./Assumptions.js";
 import { projectPriceData, projectRegister } from "../../graphing/projectRegister.js";
+import { ProjectCards } from "./ProjectCards.js";
 import { ProjectTest } from "./ProjectTest.js";
 import { PricingBridgeView, type ViewOptions } from "./PricingBridge.js";
 import { YearByChargeView } from "./YearByCharge.js";
@@ -1918,10 +1919,12 @@ function ComcomChecks({ results, pick, go }: { results: Results; pick: VersionPi
 
 /**
  * The Projects tab's register (UI-PROJ-002): each capex project of the version with its assumptions as priced and the
- * level price per passenger it adds in each pricing period, largest spend first, with Export CSV.
+ * level price per passenger it adds in each pricing period, largest spend first, with Export CSV; on a phone, compact
+ * rows by plan (UI-PROJ-005).
  */
 function ProjectRegisterView({ results, pick }: { results: Results; pick: VersionPick }) {
   const reg = useMemo(() => projectRegister(results.project_impacts, results["input:capex"], results["input:asset_classes"], pick.version), [results.project_impacts, results["input:capex"], results["input:asset_classes"], pick.version]);
+  const phone = usePhone();
   if (!reg) return <p className="hint">No capex projects for {pick.version}: project impacts are worked out for priced versions with a capital plan and passenger traffic.</p>;
   const money = (v: string) => Number(v).toLocaleString("en-NZ", { maximumFractionDigits: 0 });
   const dollars = (v: string | null) => (v === null ? "" : `$${Number(v).toLocaleString("en-NZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
@@ -1934,7 +1937,9 @@ function ProjectRegisterView({ results, pick }: { results: Results; pick: Versio
   return (
     <section className="panel">
       <About>Each project on its own: its return, depreciation, tax and any opex it adds, less revaluation, for the part the charges carry, as a level price per passenger over each pricing period (before smoothing). A projects input file sets a project's status, class, life, pool, commissioning date, revaluation and the opex it adds; without one each project is priced as the capex file has it.</About>
-      <div style={{ overflowX: "auto" }}>
+      {phone && <ProjectCards reg={reg} />}
+      {/* Kept but not shown on a phone: the pack reads the register from it (GRA-PACK-004). */}
+      <div style={{ overflowX: "auto" }} hidden={phone}>
         <table className="numbers">
           <thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
           <tbody>
