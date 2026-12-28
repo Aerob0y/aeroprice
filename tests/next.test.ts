@@ -236,7 +236,8 @@ describe("the shell and its pages", () => {
     });
     const page = renderPage("traffic", 4, southlakeResults(), undefined, [], { next: { input: true, second: "price", setSecond: () => {}, effect: () => null, part: parts[1]! } });
     const bar = page.slice(page.indexOf('aria-label="Charts"'), page.indexOf("All charts"));
-    expect(bar).toContain(">Movements<");
+    expect(bar).toContain(">Movements by Market<");
+    expect(bar).not.toContain(">Movements<");
     expect(bar).not.toContain(">Passengers by");
   });
 
