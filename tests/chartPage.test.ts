@@ -53,7 +53,6 @@ const pick = { version: "High pax", baseline: "Base" };
 describe("trial Traffic page", () => {
   it("lists the tab's own charts, then the generated ones, each starting with no version (covers UI-LAB-001)", () => {
     expect(list.map((c) => `${c.group}: ${c.name}`)).toEqual([
-      "Selected charts: Movements",
       "Selected charts: Charge volumes",
       "Selected charts: Change table",
       "Passengers: Passengers by Airline",
@@ -82,7 +81,8 @@ describe("trial Traffic page", () => {
     // Story steps open their chart, found by fact and dimension name; a step whose column has gone opens the first.
     expect(chartForStep("traffic", 1, list)).toBe("Passengers|Market");
     expect(chartForStep("traffic", 2, list)).toBe("Passengers|Version");
-    expect(chartForStep("traffic", 4, list)).toBe("view:movements");
+    expect(chartForStep("traffic", 4, list)).toBe("Movements|Market");
+    expect(list.some((c) => c.id === "view:movements")).toBe(false);
     // Aircraft sits under Market (Charge unit), so "Aircraft types" opens Movements by Market, which drills into it.
     expect(chartForStep("traffic", 5, list)).toBe("Movements|Market");
     const noMarket = pageCharts("traffic", { ...results, "input:traffic": { ...traffic, columns: traffic.columns.filter((c) => c.name !== "Market"), rows: traffic.rows.map(({ Market: _m, ...r }) => r), hierarchies: [] } });
@@ -313,11 +313,12 @@ describe("charts generated from column roles", () => {
   });
 
   it("draws hand-picked story views with the chosen version, the compared-with one on the right, and keeps them on Key charts (covers UI-LAB-002, UI-LAB-005)", () => {
-    const movements = list.find((c) => c.id === "view:movements")!;
-    expect(movements.kind).toBe("step");
-    const saved = savedViewOf("traffic", (movements as { step: number }).step, pick);
+    const saved = savedViewOf("traffic", 4, pick);
     expect(labStory([saved], "traffic", list).map((c) => c.id)).toEqual([saved.id]);
     expect(labStory([saved], "opex", list)).toEqual([]);
+    // A view kept from, or a pin on, the old Movements chart opens Movements by Market (GRA-TRAF-001).
+    expect(entryChart(saved, "traffic", list)?.id).toBe("Movements|Market");
+    expect(mainCharts("traffic", list, ["view:movements", "Movements|Market", "Passengers|Market"]).map((c) => c.id)).toEqual(["Movements|Market", "Passengers|Market"]);
     const page = readFileSync("src/app/components/ChartPage.tsx", "utf8");
     expect(page).toContain("ctx={pickTo(ctx.pick.baseline)}");
     expect(page).toContain('"This chart compares the versions itself."');
@@ -335,7 +336,7 @@ describe("the Traffic page drawn", () => {
     expect(src).toContain('{panel === "all" && <section className="next-card next-all">{allCharts}</section>}');
     for (const gone of ["click a bar to drill down", "Set up a chart", "Pin charts under", "Explore the data"]) expect(html).not.toContain(gone);
     const movements = renderPage("traffic", 4, results);
-    expect(movements).toContain('aria-current="true">Movements</button>');
+    expect(movements).toContain('aria-current="true">Movements by Market</button>');
     // The bar holds the page's first hand-picked charts, or the reader's own pins (UI-LAB-007), Custom charts among them.
     const bar = (h: string) => h.slice(h.indexOf('aria-label="Charts"'), h.indexOf(">All charts ("));
     expect(bar(html)).toContain(">Passengers by Market<");
