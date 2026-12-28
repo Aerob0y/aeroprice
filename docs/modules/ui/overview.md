@@ -10,21 +10,27 @@ flowchart LR
   S --> H[Undo history]
 ```
 
-The app opens on a visual landing page (your saved model, the two example airports as picture cards, templates); a Data menu on the top bar
-holds new, open, save, the demonstration models and templates, and the Input data, Settings and Audit pages. A model opens on **Home** (`src/app/home.ts`, `components/Home.tsx`): the model as a flow of icon boxes, each opening its page. A **new look** sits beside this one (UI-NEXT-001 to 007), changed by a button in the foot bar: `src/app/next.ts` says where each page sits in it and works out its figures, `components/next/` draws its bar, Home, price effect card and tilt page, and the pages themselves are shared. Once a model is loaded the tab bar follows the model's
-logic chain: story tabs (no numbers) grouped as **Inputs** (Traffic, Opex, Capex, Asset base, Opex allocation, Capex
-allocation), **Index** (WACC, Pricing periods, Escalators) and **Outputs** (Revenue, Prices), then **Key charts** (the airport's own saved
-charts: free charts and ready-made story views, each view kept with its versions as a `SavedView`, in the user's order with notes and section headings whose charts sit on slide panels; `src/app/keyCharts.ts`) and **What-if**, with **How it works** (the pricing model as rows beside an airport) at the right; the aeroprice name goes to the landing page. Each story tab opens on a guided
-run of steps, one question and one chart each, picked from a drop-down chart picker, with Back and Next running across tabs; a Guided / Explore switch shows
-the tab's datasets with the free chart builder instead. One version bar applies to every step. The steps are listed in
-`src/app/story.ts`. Each question has a one-line answer drawn from the results (`src/app/answers.ts`, UI-STORY-010); the plan behind them is the "Chart story plan" document.
+The app opens on a visual landing page (your saved model, the two example airports as picture cards, templates). A model
+opens on **Home** (`src/app/home.ts`, `components/next/NextHome.tsx`): the model as boxes, each opening its page, beside
+one graph. The top bar (`components/next/Shell.tsx`) holds seven places in the order the money flows (Home, Traffic,
+Costs, Assets, Results, Compare, Pack) and a menu of settings and files; a light row under it holds the open place's
+pages, then the page's charts, and a bar along the foot holds the scenario shown and the one compared with, for every
+page. `src/app/next.ts` is the one list of where each page sits (`PLACES`, `GEAR_PAGES`), and **Site map**, under Home
+(`src/app/siteMap.ts`), draws every page and chart from it.
+
+Behind the places are **topics** (`src/app/story.ts`), each a run of steps with one question and one chart. A topic opens
+on its chart page (`components/ChartPage.tsx`, its rules in `src/app/chartPage.ts`): its chart beside a second one, the
+prices at first. A chart is listed on one page only: `listedCharts` leaves out one that another page lists
+(`LISTED_ELSEWHERE`) or that repeats one before it, and `tests/siteMap.test.ts` fails when a new page or chart overlaps
+another. **Pack** holds the airport's own saved charts, each view kept with its versions as a `SavedView`, in the user's
+order with notes and section headings (`src/app/keyCharts.ts`).
 
 **Years** read FY28 on every page while the model holds FY2028. The app is built with its own JSX runtime
 (`src/app/display/`, set as `jsxImportSource`), which shortens years in text on its way to React; charts do it as their
 last step (`src/graphing/years.ts`). So write and match years in full in code. Mark an element `data-exact` to show its
 text untouched.
 
-**How it works**, at the right of the top bar, shows a drawing of an airport beside the pricing model laid out as
+**How it works**, under Results, shows a drawing of an airport beside the pricing model laid out as
 spreadsheet rows (`src/app/modelSheet.ts`, `components/HowItWorks.tsx`, `components/AirportMap.tsx`): what the airport
 plans, allocation, the asset base, the building blocks, the revenue required and the price, with the chosen pricing's
 own numbers for one pricing period, for every charge (the average per passenger) or one charge. Picking a row, a

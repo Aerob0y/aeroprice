@@ -7,6 +7,9 @@ import type { Table } from "../src/contracts/table.js";
 import { Engine } from "../src/engine/engine.js";
 import { drawingOf, LISTED_ELSEWHERE, listedCharts, pageCharts, partCharts, type PageChart } from "../src/app/chartPage.js";
 import { SiteMap } from "../src/app/components/next/SiteMap.js";
+import { lineTitle, retotal, chartOption } from "../src/app/components/Chart.js";
+import { viewDecorate } from "../src/app/components/ChartOptions.js";
+import { capexDecorate, horizontal } from "../src/app/components/Views.js";
 import { HOME_BOXES } from "../src/app/home.js";
 import { GEAR_PAGES, itemTab, PLACES } from "../src/app/next.js";
 import { siteMap } from "../src/app/siteMap.js";
@@ -81,6 +84,28 @@ describe("no overlaps", () => {
     // A link to a chart now listed elsewhere still draws it.
     const step = TOPICS.find((t) => t.id === "capexAllocation")!.steps.findIndex((s) => s.chart.kind === "view" && s.chart.name === "poolSplit") + 1;
     expect(step).toBeGreaterThan(0);
-    expect(renderPage("capexAllocation", step, results, { version: "Minimal capex", baseline: null })).not.toContain('aria-current="true"');
+    expect(renderPage("capexAllocation", step, results, { version: "Minimal capex", baseline: null })).toContain('aria-current="true">Pool split<');
+  });
+
+  it("keeps the words on a chart off each other and inside its edges (covers UI-SITE-004)", () => {
+    // A title on a phone fits its one line: smaller, then without the scenarios at its end.
+    expect(lineTitle("Prices", 340)).toEqual({ text: "Prices", size: 15 });
+    const long = lineTitle("Revenue requirement: opex, existing assets and new capex, Minimal capex and Last plan", 340);
+    expect(long.text).not.toContain("Minimal capex");
+    expect(long.text).toMatch(/^Revenue requirement/);
+    // Bars drawn across: room at the right for the last number, totals past the ends.
+    const data = { categories: ["Airfield", "Terminal"], series: [{ name: "Opex", values: ["1", "2"] }, { name: "Tax", values: ["1", "1"] }], seriesColumn: null };
+    const across = retotal(horizontal(chartOption(data, "stacked", "Chart", undefined, false) as never, data) as never, data, "stacked", undefined) as unknown as { grid: { right: number }; series: { name: string; label?: { position?: string } }[] };
+    expect(across.grid.right).toBeGreaterThanOrEqual(28);
+    expect(across.series.find((x) => x.name === "Total")!.label!.position).toBe("right");
+    // "Actuals" and "Forecast" have room over the tallest bar and its number.
+    const years = { categories: ["FY2025", "FY2026"], series: [{ name: "A", values: ["1", "2"] }], seriesColumn: null };
+    const marked = viewDecorate({}, { actuals: ["FY2025"] })!(chartOption(years, "bar", "Chart", undefined, false) as never, years) as unknown as { yAxis: { boundaryGap: string[] } };
+    expect(marked.yAxis.boundaryGap).toEqual([0, "12%"]);
+    // A project's name goes in its bar only where the bar is wide enough to read it.
+    const built = { categories: Array.from({ length: 15 }, (_, i) => `FY${2025 + i}`), series: [{ name: "Runway", group: "Airfield", values: Array.from({ length: 15 }, () => "9000") }], seriesColumn: "Project" };
+    const named = (width: number, d = built) => JSON.stringify(capexDecorate([])(chartOption(d, "stacked", "Chart", undefined, false) as never, d, 400, width).series).includes('"show":true,"position":"inside"');
+    expect(named(460)).toBe(false);
+    expect(named(460, { ...built, categories: built.categories.slice(0, 3), series: [{ ...built.series[0]!, values: ["9000", "9000", "9000"] }] })).toBe(true);
   });
 });

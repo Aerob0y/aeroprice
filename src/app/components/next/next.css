@@ -242,17 +242,24 @@ main.next-page { max-width: 1680px; }
   .next-graph-tabs button { min-height: 44px; }
   .next-tools button, .next-tools select { min-height: 34px; }
   .next-icon { width: 42px; height: 34px; }
-  /* Two charts on one screen (UI-NEXT-019): PHONE_AROUND_PAIR in chartSize.ts is the same 180px. */
-  .next-pair { --card: max(215px, calc((100svh - 180px) / 2)); gap: 8px; }
-  /* The settings under the charts, shut, share one row that fits the screen too: PHONE_SETTINGS_ROW is the same 45px. One
+  /* Two charts on one screen (UI-NEXT-019): PHONE_AROUND_PAIR in chartSize.ts is the same 155px. */
+  .next-pair { --card: max(215px, calc((100svh - 155px) / 2)); gap: 0; }
+  /* The settings under the charts, shut, share one row that fits the screen too: PHONE_SETTINGS_ROW is the same 48px. One
      that is opened takes the whole width. */
-  .next-topic.with-row .next-pair { --card: max(215px, calc((100svh - 225px) / 2)); }
+  .next-topic.with-row .next-pair { --card: max(215px, calc((100svh - 203px) / 2)); }
   .next-more { display: flex; flex-wrap: wrap; gap: 8px; }
   .next-more > .lab-section { flex: 1 1 0; min-width: 0; margin: 0; }
   .next-more > .lab-section > summary { white-space: nowrap; }
   .next-more > .lab-section[open] { flex-basis: 100%; }
-  .next-main, .next-topic { gap: 8px; }
-  .next-pair > .next-card { padding: 6px 8px; border-radius: 12px; }
+  /* No boxes round the charts: each is a band of its own colour from edge to edge, which leaves them more room (UI-NEXT-022). */
+  main.next-page:has(> .next-topic) { padding: 0 8px; }
+  .next-main, .next-topic { gap: 0; }
+  .next-pair { margin: 0 -8px; }
+  .next-pair > .next-card { padding: 6px 8px; border: 0; border-radius: 0; background: var(--card); }
+  .next-pair > .next-card + .next-card { background: #EAF3F1; }
+  .next-home .next-graph { margin: -8px -8px 0; border: 0; border-radius: 0; }
+  .next-topic > .next-side { padding: 6px 0; }
+  .next-topic .next-all { margin: 8px 0; }
   .next-pair .next-tools { flex-wrap: nowrap; gap: 6px; margin-bottom: 4px; }
   .next-pair .next-tools .segmented button { padding: 4px 8px; }
   .next-pair .next-tools .segmented .next-icon { padding: 0; }
@@ -260,7 +267,7 @@ main.next-page { max-width: 1680px; }
   .next-pair .next-graph-name b { font-size: 15px; }
   .next-pair > .next-card:has(> .next-fill, > .next-price) { height: var(--card); }
   .next-pair .next-price .next-fit { flex: 1 1 0; height: auto; min-height: 90px; }
-  .next-pair .panel .next-price { flex: none; height: calc(var(--card) - 58px); }
+  .next-pair .panel .next-price { flex: none; height: calc(var(--card) - 54px); }
   .next-pair .panel .controls { margin-bottom: 4px; }
   .next-pair .panel .controls .segmented button, .next-slot .segmented button { min-height: 32px; padding: 4px 6px; font-size: 13px; }
   .next-tilt .next-pair { --card: max(215px, calc((100svh - 220px) / 2)); }

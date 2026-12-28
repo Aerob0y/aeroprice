@@ -92,7 +92,6 @@ describe("trial Traffic page", () => {
     const app = readFileSync("src/app/App.tsx", "utf8");
     expect(app).not.toContain("Traffic (trial)");
     expect(app).toContain("story && hasPage(story.topic) && <ChartPage");
-    expect(app).toContain("pick: () => openTopic(id)");
   });
 
   it("draws the chosen version in the middle and the compared-with forecast or the difference on the right (covers UI-LAB-002)", () => {
@@ -142,36 +141,22 @@ describe("trial Traffic page", () => {
     expect(sharedAxis(a, null, "stacked")).toBeNull();
   });
 
-  it("lays out settings, chart and comparison across the full width (covers UI-LAB-004)", () => {
+  it("puts a chart's settings behind its buttons, each section folding on its own (covers UI-LAB-004)", () => {
     const css = readFileSync("src/app/components/chartPage.css", "utf8");
-    expect(css).toContain("main.lab-main { max-width: none;");
-    expect(css).toContain(".lab.left-open.right-closed { grid-template-columns: 280px minmax(0, 1fr) 40px; }");
-    expect(css).toContain(".lab.left-open.right-open { grid-template-columns: 280px minmax(0, 1fr) minmax(0, 1fr); }");
-    expect(css).toContain(".lab.left-closed.right-open { grid-template-columns: 40px minmax(0, 1fr) minmax(0, 1fr); }");
-    expect(css).toMatch(/@media \(max-width: 899px\)[\s\S]*grid-template-columns: minmax\(0, 1fr\)/);
     const page = readFileSync("src/app/components/ChartPage.tsx", "utf8");
-    expect(page).toContain("useState(true)"); // left open at first
-    expect(page).toMatch(/\[rightOpen, setRightOpen\] = useState\(!next && !!props\.otherTab\)/); // folded unless a tab was sent (UI-NEXT-015); the new look keeps its own second chart (UI-NEXT-015)
-    const order = ["<summary>Views</summary>", "<summary>{props.versionList?.heading ?? \"Versions\"}</summary>", "<summary>Charts</summary>", "<summary>Change this chart</summary>"].map((h) => page.indexOf(h));
-    expect(order.every((i, k) => i > 0 && (k === 0 || i > order[k - 1]!))).toBe(true);
-    // Every section folds on its own (no accordion name); Views, the list and Charts start open.
+    const sections = [...page.matchAll(/<details className="lab-section (lab-[a-z-]+)"( open)?>/g)].map((m) => [m[1], !!m[2]]);
+    expect(sections).toEqual([["lab-key", true], ["lab-swap-section", false], ["lab-isolate", false], ["lab-change", false]]);
     expect(page).not.toContain('name="lab-sections"');
-    const sections = [...page.matchAll(/<details className="lab-section (lab-[a-z]+)"( open)?>/g)].map((m) => [m[1], !!m[2]]);
-    expect(sections).toEqual([["lab-key", true], ["lab-list", true], ["lab-isolate", false], ["lab-main", true], ["lab-change", false]]);
-    // No heading over a chart: only an open view's slide title (UI-LAB-004).
+    // No heading over a chart: only an open view's slide title.
     expect(page).toContain('{activeEntry?.note && <h2 className="story-question">{activeEntry.note}</h2>}');
-    for (const c of ["lab-key", "lab-list", "lab-main", "lab-change"]) expect(css).toMatch(new RegExp(`\\.lab-section\\.${c} \\{ --lab-bg:`));
-    // The numbers are an Options choice; the even-ruled switches; no Explore the data section.
-    // Options sit at the foot of Edit; no Download section (each chart's toolbar downloads it).
-    expect(page.indexOf("Fit the axis to the data")).toBeGreaterThan(page.indexOf("<FilterBar"));
-    expect(page.indexOf("Show the numbers under the charts")).toBeGreaterThan(page.indexOf("<summary>Change this chart</summary>"));
+    // Options sit at the foot of Change this chart; no Download section (each chart's toolbar downloads it).
+    const change = page.slice(page.indexOf("<summary>Change this chart</summary>"));
+    expect(change.indexOf("Fit the axis to the data")).toBeGreaterThan(change.indexOf("<FilterBar"));
+    expect(change.indexOf("Show the numbers under the charts")).toBeGreaterThan(0);
     expect(page).not.toContain("<summary>Options</summary>");
     expect(page).not.toContain("<summary>Download</summary>");
     expect(css).toContain(".lab-field .segmented { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 1px; background: var(--edge);");
-    // The comparison is chosen with None, Side by side or Difference; no separate show or hide link.
-    expect(page).toMatch(/>None<\/button>[\s\S]*>Side by side<\/button>[\s\S]*>Difference<\/button>/);
-    expect(page).not.toContain("Hide the comparison");
-    // Filter lists open in place inside the left panel, never over the chart.
+    // Filter lists open in place, never over the chart.
     expect(css).toContain(".lab-left .pop, .lab-left .pop.wide { position: static; width: auto;");
   });
 
@@ -264,9 +249,6 @@ describe("trial Traffic page", () => {
     expect(change.indexOf("+ Add to charts")).toBeGreaterThan(change.indexOf(">Revert</button>"));
     // Create view asks for a view name, slide title, chart name and subtitle (UI-LAB-005).
     expect(page).toMatch(/<span>View name<\/span>[\s\S]*<span>Slide title<\/span>[\s\S]*<span>Chart name<\/span>[\s\S]*<span>Subtitle<\/span>/);
-    const css = readFileSync("src/app/components/chartPage.css", "utf8");
-    expect(css).toContain(".lab-left { position: sticky; top: 0; height: calc(100vh - 49px - 28px);");
-    expect(css).toContain("main.lab-main { max-width: none; margin: 0; padding: 0; }");
   });
 });
 
@@ -345,35 +327,26 @@ describe("charts generated from column roles", () => {
 describe("the Traffic page drawn", () => {
   it("opens on the step's chart with the list grouped by fact (covers UI-LAB-001, UI-LAB-004, UI-LAB-005, UI-LAB-007)", () => {
     const html = renderPage("traffic", 1, results);
-    expect(html).toContain("<strong>Traffic</strong>");
     expect(html).toContain('aria-current="true">Passengers by Market</button>');
-    // Every chart, grouped, sits under View all (UI-LAB-007), its group names glossed.
-    expect(html).toMatch(/aria-expanded="false">View all \(\d+\)<\/button><div class="lab-all-list" hidden="">/);
-    expect(html).toContain('<h4 class="lab-group-name">Selected charts</h4>');
-    expect(readFileSync("src/app/components/ChartPage.tsx", "utf8")).toContain('<h4 className="lab-group-name"><Glossed text={g} /></h4>');
-    for (const gone of ["click a bar to drill down", "Set up a chart", "Pin charts under"]) expect(html).not.toContain(gone);
-    expect(html).not.toContain("Explore the data");
+    expect(html).toMatch(/aria-expanded="false">All charts \(\d+\)<\/button>/);
+    // All charts opens every one, grouped, its group names glossed.
+    const src = readFileSync("src/app/components/ChartPage.tsx", "utf8");
+    expect(src).toContain('<h4 className="lab-group-name"><Glossed text={g} /></h4>');
+    expect(src).toContain('{panel === "all" && <section className="next-card next-all">{allCharts}</section>}');
+    for (const gone of ["click a bar to drill down", "Set up a chart", "Pin charts under", "Explore the data"]) expect(html).not.toContain(gone);
     const movements = renderPage("traffic", 4, results);
     expect(movements).toContain('aria-current="true">Movements</button>');
-    // Charts starts on the page's first hand-picked charts, each with a pin (UI-LAB-007).
-    // The pinned part: up to View all, under which every chart sits (hidden until opened).
-    const part = (h: string) => h.slice(h.indexOf("<summary>Charts</summary>"), h.indexOf(">View all ("));
-    expect(part(html)).toContain('aria-pressed="true" aria-label="Unpin Passengers by Market"');
-    const pinnedOwn = renderPage("traffic", 1, results, undefined, [], { mainCharts: ["Movements|Market"] });
-    expect(part(pinnedOwn)).toContain('aria-label="Unpin Movements by Market"');
-    expect(part(pinnedOwn)).not.toContain("Passengers by Market");
-    // Custom charts are listed with the others, under Custom (UI-LAB-006).
+    // The bar holds the page's first hand-picked charts, or the reader's own pins (UI-LAB-007), Custom charts among them.
+    const bar = (h: string) => h.slice(h.indexOf('aria-label="Charts"'), h.indexOf(">All charts ("));
+    expect(bar(html)).toContain(">Passengers by Market<");
+    expect(bar(renderPage("traffic", 1, results, undefined, [], { mainCharts: ["Movements|Market"] }))).toContain(">Movements by Market<");
     const custom = { ...startOf("pax"), id: "custom:1", title: "My passengers" };
-    const withCustom = renderPage("traffic", 1, results, undefined, [], { mainCharts: ["custom:1"], customCharts: [custom] });
-    expect(part(withCustom)).toContain('aria-label="Unpin My passengers"');
+    expect(bar(renderPage("traffic", 1, results, undefined, [], { mainCharts: ["custom:1"], customCharts: [custom] }))).toContain(">My passengers<");
     // Views carry the pricing they speak for, and are listed by their view name (UI-LAB-005).
     const kept = renderPage("traffic", 1, results, undefined, [{ ...savedViewOf("traffic", 4, { version: "Base", baseline: "High pax" }), view: "Movements story" }]);
     expect(kept).toMatch(/class="lab-story-open"[^>]*>Movements story<\/button><span class="lab-tag"[^>]*>Base vs High pax<\/span>/);
     expect(kept).toContain('aria-label="Edit Movements story"');
-    expect(kept).toContain("+ Create view");
-    // A ready-made chart keeps the same sections, each saying where its own controls are (UI-LAB-004).
-    for (const h of ["Change this chart"]) expect(movements).toContain(`<summary>${h}</summary>`);
-    expect(movements).toContain("This chart is drawn its own way");
+    expect(src).toContain("+ Create view");
   });
 });
 

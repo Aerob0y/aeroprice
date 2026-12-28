@@ -1056,7 +1056,7 @@ const NAMED_BAR = 80;
  * C12 drawing: wide bars, smaller projects hatched (ECharts decal), a major project's name inside its segment when it
  * fits (GRA-CAPEX-003), and a legend of groups only.
  */
-function capexDecorate(minor: string[]): Decorate {
+export function capexDecorate(minor: string[]): Decorate {
   return (option, data, height = 460, width = 900) => {
     // A name needs a bar wide enough to read it in; the bars take four fifths of the plot (UI-SITE-004).
     const barWidth = Math.min(140, ((width - 60) / Math.max(1, data.categories.length)) * 0.8);

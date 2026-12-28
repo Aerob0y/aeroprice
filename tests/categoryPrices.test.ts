@@ -72,8 +72,8 @@ describe("Price per passenger by category", () => {
     expect(item).toMatchObject({ kind: "step", ownCompare: true });
     const versions = versionsOf(results.prices!);
     const html = renderPage("prices", steps.length, results, { version: versions[0]!, baseline: versions[1]! });
-    expect(html).toContain("Price per passenger in the first year of each pricing period");
-    for (const p of categoryPriceData(results.prices, results.published_charges, versions)!.panels) expect(html).toContain(p.category);
+    expect(html).toContain('aria-label="Prices, $ per passenger"');
+    for (const p of categoryPriceData(results.prices, results.published_charges, versions)!.panels) expect(html).toContain(p.category.replace(/ (passenger )?charge$/, ""));
     const src = readFileSync("src/app/components/Views.tsx", "utf8");
     expect(src).toContain('options={["Chosen and compared-with", "Every version"]}');
     expect(src).toContain("withPeriodLabels(starts, dollars)");
@@ -93,7 +93,7 @@ describe("Price per passenger by category", () => {
     expect(categoryBars(prices, published, vs, "No such period")).toBeNull();
     // The view offers Bars and labels every bar.
     const src = readFileSync("src/app/components/Views.tsx", "utf8");
-    expect(src).toContain('options={["Lines by year", "Bars", "Stack of charges"]}');
+    expect(src).toContain('[["one", "All prices"], ["lines", "A graph each"], ["bars", "Bars"], ["stack", "What each adds"]]');
     expect(src).toContain('withValueLabels(o, d, "all", dollars)');
   });
 
@@ -148,7 +148,7 @@ describe("Price per passenger by category", () => {
     expect(categoryStack(prices, published, undefined, version, "FY1900")).toBeNull();
     // The view draws the stack with its total on top and the summary table under it.
     const src = readFileSync("src/app/components/Views.tsx", "utf8");
-    expect(src).toContain('options={["Lines by year", "Bars", "Stack of charges"]}');
+    expect(src).toContain('[["one", "All prices"], ["lines", "A graph each"], ["bars", "Bars"], ["stack", "What each adds"]]');
     expect(src).toContain("withStackTotals(withValueLabels(o, d, \"all\", dollars), d)");
     expect(src).toContain("<caption>Summary of charges per passenger, {version}, {year}</caption>");
   });

@@ -80,10 +80,11 @@ describe("one top bar and a status bar at the foot (covers UI-HEAD-001)", () => 
     expect(statusLine(false, 412.4)).toBe("Up to date · 412 ms");
     expect(statusLine(false, 80741)).toBe("Up to date · 80.7 s");
   });
-  it("has the seven screens, How it works under Results, and no Present or Undo button on the bar", () => {
+  it("has the places and one menu, and no Present or Undo button on the bar", () => {
     const app = readFileSync("src/app/App.tsx", "utf8");
     const bar = app.slice(app.indexOf('<header className="topbar">'), app.indexOf("</header>"));
-    expect(bar).toContain("SCREENS.map((g) =>");
+    expect(bar).toContain("<PlacesNav");
+    expect(app).toContain('className="statusbar"');
     expect(bar).not.toContain(">How it works</button>");
     expect(bar).not.toContain(">Present</button>");
     expect(bar).not.toContain(">Undo</button>");
