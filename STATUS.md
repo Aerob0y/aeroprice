@@ -21,6 +21,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 
 ## Done recently
 - 2026-12-28: Capital plan and Projects no longer overlap (Michael's ask, UI-PROJ-001, UI-CAPPLAN-001): the year by year table is on Capital plan, the spend by plan chart is listed there only, and Projects is now called Project price effects.
+- 2026-12-28: opex allocation charts (Michael's report, GRA-FOLD-001, CALC-OPX-003): "Other" no longer adds up shares, so it cannot pass 100% (it is the share of the rest together, or every line is drawn), and Opex Allocations runs through the forecast years instead of stopping at the last year of opex inputs.
 - 2026-12-28: one movements chart (Michael's ask, GRA-TRAF-001): Traffic's Movements chart with the passengers per movement line is gone, Movements by Market stays. Kept views, pins and the Initial proposal starter pack that used the old chart open or draw Movements by Market.
 - 2026-12-28: on a phone the project register is compact rows under each plan (Michael's ask, UI-PROJ-005): code and name, spend and price per passenger by pricing period sliding sideways while the name stays, the rest on a tap; the table stays on a computer.
 - 2026-12-28: the foot bar is Base at the left and Compare at the right (Michael's ask, UI-NEXT-026): Compare lists the open section's versions first (Opex on Costs), then the scenarios, then the other inputs' versions, and an input's version is compared with everything else the same; no file name, "Up to date" or run time any more.

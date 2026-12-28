@@ -5,6 +5,7 @@
  */
 import { NOTES_SERIES, SPANS_SERIES } from "./notes.js";
 import type { ChartData } from "../contracts/chart.js";
+import { isRate } from "./units.js";
 
 /** Screens narrower than this take the phone rules (the same break as the phone layout, GRA-FLT-005). */
 export const PHONE_WIDTH = 700;
@@ -17,17 +18,51 @@ export const PHONE_FONT = { title: 17, label: 13 } as const;
 
 export const isPhone = (width: number) => width < PHONE_WIDTH;
 
+const stacks = (type?: string) => type === "stacked" || type === "area";
+/** Whether every series is a ratio that carries its two parts, so several can be worked as one. */
+const pools = (data: ChartData) => data.aggregation?.kind === "ratio" && data.series.every((s) => s.ratioParts);
+
+/**
+ * Whether series may be folded into one "Other" (GRA-FOLD-001). Shares, rates and prices of different things do not add
+ * up (ten pools at 90% are not 900%): they fold only when the chart stacks them, or when they carry the parts of their
+ * ratio, so that Other is the ratio of them together.
+ */
+export function canFold(data: ChartData, type?: string): boolean {
+  if (stacks(type) || pools(data)) return true;
+  return !isRate(data.unit) && data.aggregation?.kind !== "none" && data.aggregation?.kind !== "ratio" && data.aggregation?.acrossSeries !== false;
+}
+
+/** The series left over as "Other (n)", one per version so versions are never added together: their sum, or the ratio of them together. */
+export function otherSeries(data: ChartData, rest: ChartData["series"], count: number, type?: string): ChartData["series"] {
+  const name = `Other (${count})`;
+  const add = (vals: (string | null | undefined)[]) => {
+    const filled = vals.filter((v): v is string => v !== null && v !== undefined);
+    return filled.length ? String(filled.reduce((t, v) => t + Number(v), 0)) : null;
+  };
+  const asRatio = !stacks(type) && pools(data);
+  return [...new Set(rest.map((s) => s.version))].map((version) => {
+    const part = rest.filter((s) => s.version === version);
+    const own = version === undefined ? { name } : { name: data.seriesColumn ? `${name} (${version})` : version, group: name, version };
+    if (!asRatio) return { ...own, values: data.categories.map((_, i) => add(part.map((s) => s.values[i]))) };
+    const scale = part[0]!.ratioParts!.scale;
+    const numerator = data.categories.map((_, i) => add(part.map((s) => s.ratioParts!.numerator[i])));
+    const denominator = data.categories.map((_, i) => add(part.map((s) => s.ratioParts!.denominator[i])));
+    const values = numerator.map((n, i) => (n === null || Number(denominator[i] ?? 0) === 0 ? null : String((Number(n) * scale) / Number(denominator[i]))));
+    return { ...own, values, ratioParts: { numerator, denominator, scale } };
+  });
+}
+
 const groupOf = (s: ChartData["series"][number]) => s.group ?? s.name;
 const num = (v: string | null | undefined) => (v === null || v === undefined ? 0 : Number(v));
 
 /**
  * The few largest series and Other (GRA-PHONE-001): series groups ranked by their total size (absolute, in the chosen
  * version, every version when none is chosen), the largest `max - 1` kept and the rest added into "Other (n)", one per
- * version, so versions are never added together. With `max` groups or fewer the data is unchanged.
+ * version, so versions are never added together. With `max` groups or fewer, or series that cannot fold (`canFold`), the data is unchanged.
  */
-export function phoneFold(data: ChartData, max = PHONE_SERIES): ChartData {
+export function phoneFold(data: ChartData, max = PHONE_SERIES, type?: string): ChartData {
   const groups = [...new Set(data.series.map(groupOf))];
-  if (groups.length <= max) return data;
+  if (groups.length <= max || !canFold(data, type)) return data;
   const primary = data.versions?.primary;
   const size = new Map<string, number>();
   for (const s of data.series) {
@@ -37,17 +72,7 @@ export function phoneFold(data: ChartData, max = PHONE_SERIES): ChartData {
   const keep = new Set([...groups].sort((a, b) => (size.get(b) ?? 0) - (size.get(a) ?? 0) || groups.indexOf(a) - groups.indexOf(b)).slice(0, max - 1));
   const kept = data.series.filter((s) => keep.has(groupOf(s)));
   const rest = data.series.filter((s) => !keep.has(groupOf(s)));
-  const name = `Other (${groups.length - keep.size})`;
-  const versions = [...new Set(rest.map((s) => s.version))];
-  const others = versions.map((version) => {
-    const part = rest.filter((s) => s.version === version);
-    const values = data.categories.map((_, i) => {
-      const vals = part.map((s) => s.values[i]).filter((v): v is string => v !== null && v !== undefined);
-      return vals.length ? String(vals.reduce((t, v) => t + Number(v), 0)) : null;
-    });
-    return version === undefined ? { name, values } : { name: data.seriesColumn ? `${name} (${version})` : version, values, group: name, version };
-  });
-  return { ...data, series: [...kept, ...others] };
+  return { ...data, series: [...kept, ...otherSeries(data, rest, groups.length - keep.size, type)] };
 }
 
 /** The step between year labels so that at most `PHONE_TICKS` show (ECharts' interval: labels skipped between). */

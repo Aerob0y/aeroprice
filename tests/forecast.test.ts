@@ -54,6 +54,20 @@ describe("opex forecast on Southlake", () => {
     expect(e.has(PRICES)).toBe(true);
   });
 
+  it("carries the priced share of opex through the forecast years (covers CALC-OPX-003)", () => {
+    const { e } = run(forecastState(all("cpi")));
+    const inputs = new Set(e.result(inputNodeId("opex")).rows.filter((r) => r.Version === "Base").map((r) => r.FY));
+    expect(inputs.has("FY2032")).toBe(false);
+    const rows = e.result("opex_share").rows.filter((r) => r.Version === "Base" && r.FY === "FY2032");
+    expect(rows.length).toBeGreaterThan(1);
+    for (const r of rows) {
+      const total = e.result(OPEX_FORECAST).rows.filter((o) => o.Version === "Base" && o.FY === "FY2032" && o.Division === r.Division).reduce((t, o) => t.plus(String(o.Amount)), new Decimal(0));
+      expect(d(r["Total opex"]).equals(total)).toBe(true);
+      expect(Number(r["Priced share"])).toBeGreaterThanOrEqual(0);
+      expect(Number(r["Priced share"])).toBeLessThanOrEqual(1);
+    }
+  });
+
   it("starts after the input years by default, never changes input rows, skips lines not yet started, and rejects bad methods (covers CALC-OPX-002)", () => {
     // Default (From blank): Base opex runs to FY2032 and lastFY is FY2032, so nothing is added and results are unchanged.
     const base = run(southlakeState()).e;
