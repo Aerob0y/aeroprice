@@ -766,3 +766,27 @@ label.file-button input { position: absolute; inset: 0; width: 100%; opacity: 0;
   .pack-downloads { display: flex; flex: 0 0 100%; gap: 8px; overflow-x: auto; scrollbar-width: none; }
   .pack-downloads button { flex: none; }
 }
+
+/* The project register on a phone (UI-PROJ-005): a row a project under its plan; its name stays while its figures slide sideways. */
+.project-cards { container-type: inline-size; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; font-size: 13px; }
+.project-cards::-webkit-scrollbar { display: none; }
+.project-cards > section { width: max(100%, calc(174px + 62px + 72px * var(--periods))); }
+.project-line { display: grid; grid-template-columns: minmax(174px, 1fr) 62px repeat(var(--periods), 72px); align-items: stretch; font-variant-numeric: tabular-nums; }
+.project-line > * { display: flex; flex-direction: column; justify-content: center; background: var(--line-bg); }
+.project-line > :not(.project-name) { align-items: flex-end; padding-right: 8px; white-space: nowrap; }
+.project-line small { color: var(--quiet); font-size: 11px; font-weight: 400; line-height: 1.2; }
+.project-name { position: sticky; left: 0; z-index: 1; min-width: 0; padding: 4px 6px 4px 8px; }
+.project-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--ink); line-height: 1.35; }
+.project-cards h3 { --line-bg: var(--tan); margin: 0; min-height: 40px; font-size: 13px; line-height: 1.3; }
+.project-cards section + section h3 { margin-top: 10px; }
+.project-card { --line-bg: var(--card); border-bottom: 1px solid var(--soft); }
+.project-card > summary { min-height: 44px; cursor: pointer; list-style: none; }
+.project-card > summary::-webkit-details-marker { display: none; }
+.project-card[open] { --line-bg: var(--bg); background: var(--bg); }
+.project-card[open] .project-name b { white-space: normal; }
+/* What a tap opens is as wide as the screen and stays put too. */
+.project-more { position: sticky; left: 0; width: 100cqi; padding: 2px 8px 10px; }
+.project-more p { margin: 0 0 6px; color: var(--quiet); }
+.project-more dl { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; margin: 0; }
+.project-more dt { color: var(--quiet); font-size: 11px; line-height: 1.3; }
+.project-more dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }

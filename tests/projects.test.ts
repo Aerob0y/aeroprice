@@ -2,7 +2,11 @@
  * Capex projects with their assumptions (docs/modules/calculation/spec.md CALC-PROJ-001 to 006) and the Projects tab's
  * register and largest price effects (docs/modules/ui/spec.md UI-PROJ-002, 003).
  */
+import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { ProjectCards } from "../src/app/components/ProjectCards.js";
 import { bundledAppState } from "../src/app/southlake.js";
 import { Decimal } from "../src/calc/decimal.js";
 import { escalatorLookup } from "../src/calc/escalators.js";
@@ -17,7 +21,7 @@ import { REVALUATIONS } from "../src/calc/revaluations.js";
 import type { ModelState } from "../src/contracts/state.js";
 import type { Column, Table } from "../src/contracts/table.js";
 import { Engine } from "../src/engine/engine.js";
-import { projectPriceData, projectRegister } from "../src/graphing/projectRegister.js";
+import { pricedPeriods, projectCode, projectPriceData, projectRegister, registerByPlan, shortSpend } from "../src/graphing/projectRegister.js";
 import { toModelState } from "../src/state/app.js";
 
 type Row = Record<string, string | number | null>;
@@ -222,6 +226,33 @@ describe("project impacts (covers CALC-PROJ-004, CALC-PROJ-005, CALC-PROJ-006)",
     const stage1 = impacts.rows.find((x) => x.Version === V && x.Project === "4.2.01 Check-in hall upgrade" && x.Period === "PSE5")!;
     expect(reg.lines.find((l) => l.project === "4.2.01 Check-in hall upgrade")!.perPassenger.PSE5).toBe(new Decimal(String(stage1["Period average per passenger"])).toString());
     expect(projectRegister(impacts, undefined, undefined, "No such version")).toBeNull();
+  });
+  it("groups the register by plan as compact rows for a phone (covers UI-PROJ-005)", () => {
+    const reg = projectRegister(impacts, e.result(inputNodeId("capex")), e.result(inputNodeId("asset_classes")), V)!;
+    const groups = registerByPlan(reg);
+    expect(groups.map((g) => g.plan).sort()).toEqual([...new Set(reg.lines.map((l) => l.plan))].sort());
+    expect(groups.flatMap((g) => g.lines).length).toBe(reg.lines.length);
+    const spends = groups.map((g) => Number(g.spend));
+    expect(spends).toEqual([...spends].sort((a, b) => b - a));
+    for (const g of groups) {
+      expect(d(g.spend).eq(g.lines.reduce((s, l) => s.plus(l.spend), new Decimal(0)))).toBe(true);
+      for (const p of reg.periods) expect(d(g.perPassenger[p] ?? "0").toFixed(12)).toBe(g.lines.reduce((s, l) => s.plus(l.perPassenger[p] ?? "0"), new Decimal(0)).toFixed(12));
+    }
+    const columns = pricedPeriods(reg);
+    expect(columns).toEqual(reg.periods.filter((p) => reg.lines.some((l) => Number(l.perPassenger[p] ?? 0) !== 0)));
+    const html = renderToStaticMarkup(createElement(ProjectCards, { reg }));
+    expect(html).toContain("<small>4.2.02</small><b>Terminal extension</b>");
+    for (const p of reg.periods) expect(html.includes(`<small>${p} $/pax</small>`), p).toBe(columns.includes(p));
+    // The name stays while the figures slide.
+    expect(readFileSync("src/app/styles.css", "utf8")).toMatch(/\.project-name \{ position: sticky; left: 0;/);
+    expect(html.match(/<details/g)!.length).toBe(reg.lines.length);
+    expect(html).toContain("<dt>Pool</dt><dd>Airfield</dd>");
+  });
+  it("splits a project's code from its name and shortens spend (covers UI-PROJ-005)", () => {
+    expect(projectCode("1.1.07a Check-in Upgrade")).toEqual({ code: "1.1.07a", name: "Check-in Upgrade" });
+    expect(projectCode("FA001420 Land - Lot 6")).toEqual({ code: "FA001420", name: "Land - Lot 6" });
+    for (const n of ["Apron", "2030 runway works", "FY2030 renewals", "1.1.02"]) expect(projectCode(n)).toEqual({ code: "", name: n });
+    expect([shortSpend("125040"), shortSpend("450"), shortSpend("0")]).toEqual(["$125.0m", "$450k", "$0k"]);
   });
   it("draws the 15 projects adding most, a bar per period (covers UI-PROJ-003)", () => {
     const reg = projectRegister(impacts, e.result(inputNodeId("capex")), e.result(inputNodeId("asset_classes")), V)!;
