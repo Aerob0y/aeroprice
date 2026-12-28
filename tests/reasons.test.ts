@@ -5,8 +5,7 @@ import { Engine } from "../src/engine/engine.js";
 import { applyEdit, emptyState, openAppState } from "../src/state/app.js";
 import { saveAero } from "../src/storage/aero.js";
 import { bundledAppState } from "../src/app/southlake.js";
-import { allocationPools, judgementItems, reasonKey, stepReasonKinds, stepReasons } from "../src/app/reasons.js";
-import { TOPICS } from "../src/app/story.js";
+import { allocationPools, judgementItems, reasonKey } from "../src/app/reasons.js";
 import { checksFor } from "../src/app/checks.js";
 import { COMCOM_CHECKS } from "../src/calc/nodes/comcomChecks.js";
 import { CONFIRMATION } from "../src/calc/nodes/confirmation.js";
@@ -26,23 +25,6 @@ describe("judgement settings that take a reason (covers UI-REASON-001)", () => {
     expect(items.slice(-3).map((i) => i.key)).toEqual(["tilt:Minimal capex", "wacc:Minimal capex", "opex:Minimal capex"]);
     expect(judgementItems("Base", undefined).map((i) => i.kind)).toEqual(["tilt", "wacc", "opex"]);
     expect(reasonKey.check("Base", "PSE4", "CC-01")).toBe("check:Base:PSE4:CC-01");
-  });
-});
-
-describe("reasons beside the charts they affect (covers UI-REASON-002)", () => {
-  it("puts allocation reasons on the Allocation steps, opex on Opex, WACC on the WACC pages", () => {
-    const kinds = (topic: string, short: string) => stepReasonKinds(topic, TOPICS.find((t) => t.id === topic)!.steps.find((s) => s.short === short)!.chart);
-    for (const s of TOPICS.find((t) => t.id === "allocation")!.steps) expect(stepReasonKinds("allocation", s.chart)).toEqual(["allocation"]);
-    expect(kinds("opex", "Total Opex")).toEqual(["opex"]);
-    expect(kinds("wacc", "WACC scenarios")).toEqual(["wacc"]);
-    expect(kinds("wacc", "WACC by year")).toEqual(["wacc"]);
-    expect(kinds("capex", "Investment")).toEqual([]);
-  });
-  it("shows only the settings that have a reason", () => {
-    const items = judgementItems("Base", undefined);
-    expect(stepReasons(["wacc", "tilt"], items, { "wacc:Base": " Midpoint of the IM range ", "tilt:Base": "  ", "wacc:Other": "x" })).toEqual([
-      { key: "wacc:Base", kind: "wacc", label: "WACC", reason: "Midpoint of the IM range" },
-    ]);
   });
 });
 

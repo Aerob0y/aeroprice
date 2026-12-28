@@ -38,14 +38,14 @@ import { IsolatePanel } from "./components/Isolate.js";
 import { assetNamesOf, emptyIsolate, fullName, isolateNote, isolateMix, isolateSections, mergeIsolated, type IsolateDraft } from "./isolate.js";
 import { hasPage, type OtherTab } from "./chartPage.js";
 import { settingFieldId } from "./checks.js";
-import { SavedViewPanel, StepChartView, StoryPage, type StoryContext } from "./components/Story.js";
+import { SavedViewPanel, StepChartView, type StoryContext } from "./components/Story.js";
 import { OverviewPage } from "./components/Overview.js";
-import { Menu, type MenuChoice } from "./components/Menu.js";
+import { Menu } from "./components/Menu.js";
 import { versionedDatasets } from "../graphing/bridge.js";
 import { BUNDLED_AIRPORTS, bundledAppState, bundledResults, southlakeAppState, southlakeCsvUrls, templateXlsxUrl } from "./southlake.js";
-import { exploreDatasets, parseStoryTab, savedViewOf, SCREENS, WHATIF_CAPEX_TOOLS, storyTab, topic, topicOf, TOPICS, upgradeTab, type StoryStep, type TopicId } from "./story.js";
+import { exploreDatasets, parseStoryTab, savedViewOf, WHATIF_CAPEX_TOOLS, storyTab, topic, topicOf, TOPICS, upgradeTab, type TopicId } from "./story.js";
 import { nzRegulationOn, NZ_REGULATION, readFolds, writeFolds, type SettingsFold } from "./settingsGroups.js";
-import { dataMenuItems, packDownloads, pageAllowed, showsDataMenu, LANDING_EXAMPLES, ABOUT_STEPS, ABOUT_PRINCIPLES, landingOffer, openingTab, opensOnLanding, statusLine, type FileAction } from "./fileMenu.js";
+import { dataMenuItems, packDownloads, pageAllowed, LANDING_EXAMPLES, ABOUT_STEPS, ABOUT_PRINCIPLES, landingOffer, openingTab, opensOnLanding, statusLine, type FileAction } from "./fileMenu.js";
 import type { BundledAirport } from "./southlake.js";
 import { useEngine } from "./useEngine.js";
 import { ReasonsContext } from "./reasons.js";
@@ -72,10 +72,10 @@ import type { Table } from "../contracts/table.js";
 import { nodeTitle } from "./names.js";
 import { actualYears, unpricedInputRows } from "./actuals.js";
 import { warningList } from "./warnings.js";
-import { HomePage } from "./components/Home.js";
-import { GEAR_PAGES, itemTab, lookStore, placeOf, readLook, tabForLook, writeLook, type Look, type SecondChart, type TopicPart } from "./next.js";
-import { LookButton, PagesBar, PlacesNav, ScenarioSwitch } from "./components/next/Shell.js";
+import { GEAR_PAGES, itemTab, placeOf, type SecondChart, type TopicPart } from "./next.js";
+import { PagesBar, PlacesNav, ScenarioSwitch } from "./components/next/Shell.js";
 import { NextHome } from "./components/next/NextHome.js";
+import { SiteMap } from "./components/next/SiteMap.js";
 import { PeriodsContext } from "./periodShade.js";
 import { periodFirstYears } from "../graphing/categoryPrices.js";
 import { EffectCard } from "./components/next/EffectCard.js";
@@ -85,7 +85,7 @@ import { browserStore, canReload, pickWithHandles, recentLabel, recentRecord, re
 
 export const ENGINE_VERSION = "0.3.0";
 
-type Tab = "home" | "tilt" | "tiltdep" | "start" | "about" | "data" | "versions" | "periods" | "overview" | "flow" | `st:${string}` | `ds:${string}` | "keycharts" | "whatif" | "airports" | "window" | "carried" | "reference" | "explainer" | "settings" | "audit";
+type Tab = "home" | "sitemap" | "tilt" | "tiltdep" | "start" | "about" | "data" | "versions" | "periods" | "overview" | "flow" | `st:${string}` | `ds:${string}` | "keycharts" | "whatif" | "airports" | "window" | "carried" | "reference" | "explainer" | "settings" | "audit";
 
 export function App() {
   // The page address holds the tab and the chart shown on it (GRA-OPT-003), so a link or a reload opens it as it was.
@@ -95,30 +95,18 @@ export function App() {
   const [history, setHistory] = useState<AppState[]>(() => [loaded ? southlakeAppState() : emptyState("No model loaded")]);
   const state = history[history.length - 1]!;
   // Addresses from before the stories ("views", "charts") open their new tabs (UI-STORY-005).
-  // The current look or the new one beside it (UI-NEXT-001), remembered in this browser and never in the model.
-  const [store] = useState(lookStore);
-  const [look, setLookState] = useState<Look>(() => readLook(store));
-  const isNew = look === "new";
   const [tab, setTab] = useState<Tab>(() => {
     // The trial Traffic page became the Traffic tab (UI-LAB-001).
     const t = address.tab ? upgradeTab(address.tab === "lab:traffic" ? storyTab("traffic", 1) : address.tab) : null;
     if (t && parseStoryTab(t)) { const p = parseStoryTab(t)!; return storyTab(p.topic, p.step); }
-    if (t === "tilt" || t === "tiltdep") return tabForLook(t, readLook(store)) as Tab;
-    return t && /^(home|start|about|data|overview|flow|keycharts|whatif|airports|settings|audit|ds:.+)$/.test(t) ? (t as Tab) : "start";
+    return t && /^(home|sitemap|tilt|tiltdep|versions|periods|window|carried|reference|explainer|start|about|data|overview|flow|keycharts|whatif|airports|settings|audit|ds:.+)$/.test(t) ? (t as Tab) : "start";
   });
-  const setLook = (l: Look) => { setLookState(l); writeLook(store, l); setTab((t) => tabForLook(t, l) as Tab); };
   const [selected, setSelected] = useState<string | null>(null);
   const [specs, setSpecs] = useState<Record<string, ChartSpec>>(() => (address.spec && address.tab === `ds:${address.spec.node}` ? { [address.spec.node]: address.spec } : {}));
   const shownSpec = tab.startsWith("ds:") ? (specs[tab.slice(3)] ?? null) : null;
   useEffect(() => {
     if (typeof window !== "undefined" && typeof window.history?.replaceState === "function") window.history.replaceState(null, "", toAddress(tab, shownSpec));
   }, [tab, shownSpec]);
-  // When the section tabs don't fit the top bar they scroll sideways; keep the open one in view (UI-HEAD-001).
-  const tabsRef = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const active = tabsRef.current?.querySelector<HTMLElement>(".tab.active");
-    active?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-  }, [tab, loaded]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // Warnings closed on the flag (UI-WARN-001), for this browser session only.
@@ -140,7 +128,7 @@ export function App() {
   const nameLines = useMemo(() => chartNameLines(raw), [raw]);
   const chartNames = useMemo(() => chartNamesOf(nameLines), [nameLines]);
   const scenarioNames = useMemo(() => new Set(nameLines.flatMap((l) => [l.name, l.typed || l.auto])), [nameLines]);
-  const chartExport = useMemo(() => ({ style: chartStyleOf(state.sources), sourceNote, names: chartNames, scenarios: scenarioNames, ...(isNew ? { share: 0.58 } : {}) }), [state.sources, sourceNote, isNew, chartNames, scenarioNames]);
+  const chartExport = useMemo(() => ({ style: chartStyleOf(state.sources), sourceNote, names: chartNames, scenarios: scenarioNames, share: 0.58 }), [state.sources, sourceNote, chartNames, scenarioNames]);
   const { result, busy, settled, runMixes, seed, demand } = useEngine(model);
   const versioned = useMemo(() => versionedDatasets(model.datasets), [model]);
 
@@ -208,7 +196,7 @@ export function App() {
     if (results) seed(results);
     load(bundledAppState(id), openingTab("demo"));
   };
-  // The Data menu (UI-004) and Pack's downloads (UI-NAV-001): every way to start, open or save a model, export or share it.
+  // The Data menu (UI-004) and Pack's downloads (UI-NEXT-002): every way to start, open or save a model, export or share it.
   const fileAction = (a: FileAction) => {
     if (a.kind === "go") setTab(a.tab);
     else if (a.kind === "new") load(emptyState(), openingTab("new"));
@@ -231,15 +219,17 @@ export function App() {
     if (wanted.length) demand(wanted);
   }, [demand, demandedHere.join("\n")]);
   const story = parseStoryTab(tab);
-  const onPage = !!story && hasPage(story.topic);
-  // Another tab shown in the chart page's Compare panel (UI-NAV-003); it stays while other tabs are opened.
+  // Another tab shown in the chart page's Compare panel (UI-NEXT-015); it stays while other tabs are opened.
   const [otherTab, setOtherTab] = useState<OtherTab | null>(null);
-  // What stands beside each page's chart in the new look (UI-NEXT-015); it too stays from page to page.
+  // What stands beside each page's chart (UI-NEXT-015); it too stays from page to page.
   const [second, setSecond] = useState<SecondChart>("price");
   const [chartsBar, setChartsBar] = useState<HTMLElement | null>(null);
   const currentTopic: TopicId | null = story ? story.topic : tab.startsWith("ds:") ? topicOf(tab.slice(3)) : null;
   const [lastTab, setLastTab] = useState<Partial<Record<TopicId, Tab>>>({});
-  const open = (t: Tab) => {
+  // A chart picked on the site map, for the page it opens (UI-SITE-001).
+  const [openOn, setOpenOn] = useState<string | undefined>(undefined);
+  const open = (t: Tab, chart?: string) => {
+    setOpenOn(chart);
     const p = parseStoryTab(t);
     const id = p ? p.topic : t.startsWith("ds:") ? topicOf(t.slice(3)) : null;
     if (id) setLastTab((l) => ({ ...l, [id]: t }));
@@ -247,14 +237,11 @@ export function App() {
     if (typeof window !== "undefined" && typeof window.scrollTo === "function" && p) window.scrollTo(0, 0);
   };
   const openTopic = (id: TopicId) => open(lastTab[id] ?? storyTab(id, 1));
-  // Traffic, Opex and Capex offer only their own input's versions; later pages every pricing (UI-PRICING-005).
+  // The input a page is about, if any: its pages show that input's own versions (UI-VER-002).
   const pageInput = currentTopic ? PAGE_INPUT[currentTopic] ?? null : null;
-  const inputScope = useMemo(() => (pageInput ? { raw, ...pageInput } : null), [raw, pageInput?.dataset]);
-  const { pick, bar, setPick, label: versionLabel, scoped, list: versionList } = useVersionBar(results, model.datasets.versions, state.name, isNew ? null : inputScope);
-  // The shown scenario's pricing periods, shaded behind every chart by year in the new look (UI-NEXT-008).
-  const shadedPeriods = useMemo(() => (isNew ? periodFirstYears(results.prices, pick.version) : null), [isNew, results.prices, pick.version]);
-  // The pricings Home can show (UI-HOME-003).
-  const pricedVersions = useMemo(() => (results.prices ? distinctValues(results.prices, "Version") : []), [results.prices]);
+  const { pick, bar, setPick, label: versionLabel, list: versionList } = useVersionBar(results, model.datasets.versions, state.name, null);
+  // The shown scenario's pricing periods, shaded behind every chart by year (UI-NEXT-008).
+  const shadedPeriods = useMemo(() => periodFirstYears(results.prices, pick.version), [results.prices, pick.version]);
   // What the chosen pricing is made of, under the picker on the chart pages (UI-PRICING-002).
   const shownPricing = pricingList?.find((p) => p.name === pick.version) ?? null;
   // A change on the Pricings and versions page (UI-OPT-001): applied as one undo step to that pricing in place; only a
@@ -306,7 +293,7 @@ export function App() {
   // Looking at the shown pricing with other input versions (UI-LAB-013): picks kept only while that pricing is shown,
   // never saved, run beside the model; the chart draws the run with the pricing laid over it.
   const [swapState, setSwapState] = useState<{ pricing: string; picks: Record<string, string> }>({ pricing: "", picks: {} });
-  const swapHere = !!story && !!shownPricing && !scoped && !(isNew && pageInput) && hasPage(story.topic);
+  const swapHere = !!story && !!shownPricing && !pageInput && hasPage(story.topic);
   const swapLinesNow = useMemo(() => (swapHere && shownPricing ? swapLines(raw, shownPricing.name) : []), [swapHere, raw, shownPricing]);
   const swapPicks = swapHere && swapState.pricing === shownPricing?.name ? swapState.picks : {};
   let swapProblem: string | null = null;
@@ -369,9 +356,9 @@ export function App() {
       return lines;
     };
   }, [raw, model.datasets.versions, unpriced, pageInput?.dataset]);
-  // What the shown scenario is made of, in the new look's switch (UI-NEXT-002).
-  const madeOfShown = useMemo(() => (isNew && shownPricing ? swapLines(raw, shownPricing.name) : []), [isNew, raw, shownPricing]);
-  const place = isNew ? placeOf(tab)?.place ?? null : null;
+  // What the shown scenario is made of, in the scenario switch (UI-NEXT-002).
+  const madeOfShown = useMemo(() => (shownPricing ? swapLines(raw, shownPricing.name) : []), [raw, shownPricing]);
+  const here = placeOf(tab);
   const ctx: StoryContext = {
     results, pick, runMixes, versioned, yearEndMonth, sourceNote, cpi: result?.results[CPI_NODE],
     extraRows: unpriced, versionLines: versionLinesOf, actualYears: actualByNode,
@@ -416,98 +403,53 @@ export function App() {
     timeline: state.timeline ?? [],
     ...(readOnly ? {} : { onTimeline: (steps: TimelineStep[]) => { apply({ kind: "setTimeline", steps }); setNotice(steps.length ? "Saved the consultation timeline." : "Cleared the consultation timeline."); } }),
   };
-  const stepRow = (id: TopicId, mode: "guided" | "explore") => {
-    const t = TOPICS.find((x) => x.id === id)!;
-    const guidedTab = lastTab[id] && parseStoryTab(lastTab[id]!) ? lastTab[id]! : storyTab(id, 1);
-    const firstData = datasets[id][0];
-    const currentStep = story && story.topic === id ? t.steps[story.step - 1] : undefined;
-    return (
-      <div className="story-nav">
-        <div className="row">
-          {bar}
-          <span className="spacer" />
-          {show.explore && <div className="switch" role="group" aria-label="Guided or Explore">
-            <button className={mode === "guided" ? "on" : ""} onClick={() => open(guidedTab)}>Guided</button>
-            <button className={mode === "explore" ? "on" : ""} disabled={!firstData} onClick={() => firstData && open(`ds:${firstData}`)}>Explore</button>
-          </div>}
-        </div>
-        <div className="steps" aria-label={`${t.name} charts`}>
-          {mode === "guided"
-            ? <Menu className="chart-picker" title={`${t.name} charts`} label={currentStep ? stepLabel(currentStep) : "Choose a chart"} choices={t.steps.map((s, i) => ({ key: s.short, label: stepLabel(s), on: tab === storyTab(id, i + 1), pick: () => open(storyTab(id, i + 1)) }))} />
-            : <Menu className="chart-picker" title={`${t.name} datasets`} label={tab.startsWith("ds:") ? nodeTitle(tab.slice(3)) : "Choose a dataset"} choices={datasets[id].map((n) => ({ key: n, label: nodeTitle(n), on: tab === `ds:${n}`, pick: () => open(`ds:${n}`) }))} />}
-        </div>
-      </div>
-    );
-  };
+  // Under a dataset's own page (Explore): back to its topic's charts, and the topic's other datasets.
+  const exploreBar = (id: TopicId) => (
+    <div className="row explore-bar">
+      <button className="link" onClick={() => openTopic(id)}>← {topic(id).name} charts</button>
+      <Menu className="chart-picker" title={`${topic(id).name} datasets`} label={nodeTitle(tab.slice(3))} choices={datasets[id].map((n) => ({ key: n, label: nodeTitle(n), on: tab === `ds:${n}`, pick: () => open(`ds:${n}`) }))} />
+    </div>
+  );
 
   return (
     <div className={presenting ? "app presenting" : "app"} style={presenting ? brandVars(state.branding) : undefined}>
-      {/* One bar on top (UI-HEAD-001): name, Data menu, the seven screens. The model's name and status sit at the bottom. */}
+      {/* One bar on top (UI-HEAD-001): name, the seven places, the settings and files menu. The model's name and status sit at the bottom. */}
       <header className="topbar">
         {presenting
           ? <button className="brand brand-airport" title="Home" onClick={() => open(openingTab("open"))}>{state.branding?.logo && <img src={state.branding.logo} alt="" />}{presentedName(state.branding, state.name)}</button>
-          : <button className={isNew && loaded ? "brand next-name" : "brand"} title="Start page" onClick={() => setTab("start")}>aeroprice</button>}
-        {show.dataMenu && !(isNew && loaded) && showsDataMenu(tab === "start" || tab === "about" || !loaded) && <DataMenu loaded={loaded} readOnly={!!readOnly} active={tab === "audit"} onAction={fileAction} />}
-        {loaded && isNew && <PlacesNav tab={tab} open={(t, place) => { const id = parseStoryTab(t)?.topic; if (id && place.id !== "compare") openTopic(id); else open(t as Tab); }} />}
-        {loaded && isNew && show.dataMenu && <Menu className="next-gear" title="Model and settings" label={<GearIcon />} active={tab === "audit" || GEAR_PAGES.some((g) => itemTab(g) === tab)} choices={[
+          : <button className={loaded ? "brand next-name" : "brand"} title="Start page" onClick={() => setTab("start")}>aeroprice</button>}
+        {loaded && <PlacesNav tab={tab} open={(t, place) => { const id = parseStoryTab(t)?.topic; if (id && place.id !== "compare") openTopic(id); else open(t as Tab); }} />}
+        {loaded && show.dataMenu && <Menu className="next-gear" title="Model and settings" label={<GearIcon />} active={tab === "audit" || GEAR_PAGES.some((g) => itemTab(g) === tab)} choices={[
           ...GEAR_PAGES.filter((g) => pageAllowed(itemTab(g) as Parameters<typeof pageAllowed>[0], !!readOnly)).map((g) => ({ key: g.name, label: g.name, group: "pages", on: tab === itemTab(g), pick: () => open(itemTab(g) as Tab) })),
           ...dataMenuItems(true, !!readOnly).map((d) => ({ key: d.label, label: d.label, group: d.group, disabled: d.disabled ?? false, pick: () => fileAction(d.action) })),
         ]} />}
-        {loaded && !isNew && <nav className="tabs" aria-label="Sections" ref={tabsRef}>
-          {/* Seven screens (UI-NAV-001): Home, Overview and What-if are one page each, the other four drop-downs. */}
-          {SCREENS.map((g) => {
-            if (g.id === "home" || g.id === "overview" || g.id === "whatif") return <TabButton key={g.id} tab={g.id} cur={tab} set={open}>{g.name}</TabButton>;
-            const choices: MenuChoice[] = g.items.flatMap((item): MenuChoice[] => {
-              if (item.kind === "topic") {
-                const id = item.id;
-                return [{
-                  key: id, label: topic(id).name, on: currentTopic === id, pick: () => openTopic(id),
-                  ...(item.diagnostics ? { group: "diagnostics", heading: "Diagnostics" } : {}),
-                  // On a chart page, the right third sends the tab to its Compare panel (UI-NAV-003).
-                  side: onPage && hasPage(id) ? { label: "⇥", title: `Show ${topic(id).name} in the Compare panel`, pick: () => setOtherTab({ topic: id, chartId: null, version: null }) } : undefined,
-                }];
-              }
-              if (item.kind === "page") {
-                // Presentation mode (UI-PRES-001) hides Input data and Settings with the Data menu, and Other airports.
-                if (!pageAllowed(item.page, !!readOnly) || (!show.dataMenu && (item.page === "data" || item.page === "settings")) || (presenting && item.page === "airports")) return [];
-                const label = item.page === "keycharts" ? `${item.label} (${state.charts.filter((c) => !isSection(c)).length})` : item.label;
-                return [{ key: item.page, label, on: tab === item.page, pick: () => open(item.page as Tab), ...(item.diagnostics ? { group: "diagnostics", heading: "Diagnostics" } : {}) }];
-              }
-              if (!show.dataMenu) return [];
-              return packDownloads(!!readOnly).map((d) => ({ key: d.label, label: d.label, group: "downloads", disabled: d.disabled ?? false, pick: () => fileAction(d.action) }));
-            });
-            const here = choices.find((c) => c.on);
-            return <Menu key={g.id} className="tab-group" fixed active={!!here} title={g.name} label={here ? <>{g.name}: <b>{here.label}</b></> : g.name} choices={choices} />;
-          })}
-        </nav>}
         {!loaded && <span className="spacer" />}
-        {/* How it works is under Results (UI-NAV-001); Present is reached from Settings, and there is no Undo button. */}
+        {/* How it works is under Results (UI-NEXT-002); Present is reached from Settings, and there is no Undo button. */}
         {presenting && <button className="undo" title="Exit presentation (Esc)" onClick={() => present(false)}>Exit</button>}
         {/* Engine warnings sit in a "!" flag at the far right, each closable (UI-WARN-001), not in banners. */}
         {loaded && show.warnings && result && <WarningsFlag list={warningList(result.report.warnings, nodeTitle)} closed={closedWarnings} setClosed={setClosedWarnings} />}
       </header>
       {/* One light row under the menu: the place's pages, then the page's charts, which a chart page puts here (UI-NEXT-017). */}
-      {isNew && loaded && <div className="next-sub"><PagesBar tab={tab} open={(t) => { const id = parseStoryTab(t)?.topic; if (id && id !== "changes" && (!lastTab[id] || placeOf(lastTab[id])?.item === placeOf(t)?.item)) openTopic(id); else open(t as Tab); }} shown={(t) => !(presenting && t === "airports")}
+      {loaded && <div className="next-sub"><PagesBar tab={tab} open={(t) => { const id = parseStoryTab(t)?.topic; if (id && id !== "changes" && (!lastTab[id] || placeOf(lastTab[id])?.item === placeOf(t)?.item)) openTopic(id); else open(t as Tab); }} shown={(t) => !(presenting && t === "airports")}
         extra={tab === "keycharts" && show.dataMenu ? <>{packDownloads(!!readOnly).map((d) => <button key={d.label} className="tab" disabled={d.disabled ?? false} onClick={() => fileAction(d.action)}>{d.label}</button>)}</> : undefined} />
       <div ref={setChartsBar} /></div>}
       {error && <div className="issue error banner" onClick={() => setError(null)}><span>{error}</span><button className="banner-close" title="Close" aria-label="Close">×</button></div>}
       {notice && <div className="issue warning banner" onClick={() => setNotice(null)}><span>{notice}</span><button className="banner-close" title="Close" aria-label="Close">×</button></div>}
       {loaded && result?.error && <div className="issue error banner">Engine: {result.error}</div>}
       {loaded && result && Object.entries(result.report.errors).map(([n, m]) => <div key={n} className="issue error banner">{nodeTitle(n)}: {m}</div>)}
-      <main className={[isNew && loaded ? "next-look" : "", isNew && loaded && place ? (tab === "flow" ? "next-page how-main" : "next-page") : story && hasPage(story.topic) ? "lab-main" : tab === "flow" ? "how-main" : tab === "versions" ? "wide-main" : tab === "home" && loaded ? "home-main" : ""].filter(Boolean).join(" ") || undefined}><ChartExportContext.Provider value={chartExport}><PeriodsContext.Provider value={shadedPeriods}><DemandContext.Provider value={demand}><ReasonsContext.Provider value={reasonsCtx}>
+      <main className={[loaded ? "next-look" : "", loaded && here ? "next-page" : "", tab === "flow" ? "how-main" : tab === "versions" ? "wide-main" : ""].filter(Boolean).join(" ") || undefined}><ChartExportContext.Provider value={chartExport}><PeriodsContext.Provider value={shadedPeriods}><DemandContext.Provider value={demand}><ReasonsContext.Provider value={reasonsCtx}>
         {(tab === "start" || (!loaded && tab !== "about")) && <Landing onAction={fileAction} onOpen={(f) => { setOpenFile(f); setDialog("open"); }} onAbout={() => setTab("about")} />}
         {tab === "about" && <About onAction={fileAction} onHome={() => setTab("start")} />}
         {tab === "data" && !readOnly && <DataTab state={state} status={status} apply={apply} applyAll={applyAll} selected={selected} onSelect={setSelected} results={results} />}
         {tab === "flow" && <HowItWorks results={results} version={pick.version} setVersion={(v) => setPick({ version: v, baseline: pick.baseline })} go={(t) => open(t as Tab)} title={nodeTitle} />}
-        {isNew && tab === "home" && loaded && <NextHome name={presenting ? presentedName(state.branding, state.name) : state.name} results={results} pick={pick} shown={(t) => !(presenting && t === "airports")} go={(t) => open(t as Tab)} />}
-        {isNew && loaded && (tab === "tilt" || tab === "tiltdep") && <TiltPage key={tab} view={tab === "tilt" ? "price" : "depreciation"} results={results} version={pick.version} parameters={results["input:parameters"]} runMixes={runMixes} />}
-        {!isNew && tab === "home" && loaded && <HomePage name={presenting ? presentedName(state.branding, state.name) : state.name} versions={pricedVersions} version={pick.version} setVersion={(v) => setPick({ version: v, baseline: pick.baseline === v ? null : pick.baseline })} shown={(l) => !(presenting && "page" in l && l.page === "airports")} go={(l, t) => ("topic" in l && !l.step ? openTopic(l.topic) : open(t as Tab))} />}
+        {tab === "home" && loaded && <NextHome name={presenting ? presentedName(state.branding, state.name) : state.name} results={results} pick={pick} shown={(t) => !(presenting && t === "airports")} go={(t) => open(t as Tab)} />}
+        {tab === "sitemap" && loaded && <SiteMap results={results} custom={state.customCharts} shown={(t) => !(presenting && t === "airports")} gear={show.dataMenu ? GEAR_PAGES.filter((g) => pageAllowed(itemTab(g) as Parameters<typeof pageAllowed>[0], !!readOnly)) : []} go={(t, chart) => open(t as Tab, chart)} />}
+        {loaded && (tab === "tilt" || tab === "tiltdep") && <TiltPage key={tab} view={tab === "tilt" ? "price" : "depreciation"} results={results} version={pick.version} parameters={results["input:parameters"]} runMixes={runMixes} />}
         {tab === "overview" && <OverviewPage results={results} version={pick.version} go={(t) => open(t as Tab)} model={model} />}
-        {/* Tabs with a chart page open on it, at the step's chart (UI-LAB-001); the others keep the guided story. */}
-        {story && hasPage(story.topic) && <ChartPage key={story.topic} topic={story.topic} step={story.step} ctx={swResults && swMix ? { ...ctx, results: swResults, pick: { version: swMix.label!, baseline: pick.version } } : isoResults ? { ...ctx, results: isoResults, pick: isolate.full ? { version: pick.version, baseline: fullName(pick.version) } : pick } : ctx} bar={bar} versionList={versionList} swapBox={swapBox} overlay={!!swResults} mainCharts={state.mainCharts?.[story.topic]} keptCharts={state.keptCharts} customCharts={state.customCharts?.[story.topic]} isolate={isolatePanel} note={swResults && swMix ? `${swMix.label}, with ${pick.version} as priced laid over it, dashed.` : isoResults ? `${pick.version} isolated: ${isolateNote(isolateParts, isolate)}${isolate.full ? `. Compare shows ${fullName(pick.version)}.` : "."}` : null} versionLabel={swResults ? versionLabel : isoResults ? (v) => (v === pick.version ? `${versionLabel(v)} isolated` : versionLabel(v)) : versionLabel} setPick={setPick} keyCharts={{ list: state.charts, apply, editable: !readOnly && !presenting }} datasets={show.explore ? datasets[story.topic] : []} go={(t) => open(t as Tab)} otherTab={otherTab} setOtherTab={setOtherTab}
-          {...(place ? { next: { input: !!place.dataset, second, setSecond, bar: chartsBar, part: placeOf(tab)?.item.kind === "topic" ? (placeOf(tab)!.item as { part?: TopicPart }).part : undefined, effect: (years: readonly string[] | null) => <EffectCard place={place} raw={raw} hasPricings={!!pricingList?.length} pick={pick} results={results} runMixes={runMixes} years={years} /> } } : {})} />}
-        {story && !hasPage(story.topic) && <StoryPage key={tab} topic={story.topic} step={story.step} ctx={ctx} go={(t) => open(t as Tab)} nav={stepRow(story.topic, "guided")} />}
-        {tab.startsWith("ds:") && stepRow(topicOf(tab.slice(3)), "explore")}
+        {/* Tabs with a chart page open on it, at the step's chart (UI-LAB-001). */}
+        {story && hasPage(story.topic) && <ChartPage key={story.topic} topic={story.topic} step={story.step} openOn={openOn} ctx={swResults && swMix ? { ...ctx, results: swResults, pick: { version: swMix.label!, baseline: pick.version } } : isoResults ? { ...ctx, results: isoResults, pick: isolate.full ? { version: pick.version, baseline: fullName(pick.version) } : pick } : ctx} swapBox={swapBox} overlay={!!swResults} mainCharts={state.mainCharts?.[story.topic]} keptCharts={state.keptCharts} customCharts={state.customCharts?.[story.topic]} isolate={isolatePanel} note={swResults && swMix ? `${swMix.label}, with ${pick.version} as priced laid over it, dashed.` : isoResults ? `${pick.version} isolated: ${isolateNote(isolateParts, isolate)}${isolate.full ? `. Compare shows ${fullName(pick.version)}.` : "."}` : null} versionLabel={swResults ? versionLabel : isoResults ? (v) => (v === pick.version ? `${versionLabel(v)} isolated` : versionLabel(v)) : versionLabel} setPick={setPick} keyCharts={{ list: state.charts, apply, editable: !readOnly && !presenting }} otherTab={otherTab} setOtherTab={setOtherTab}
+          next={{ input: !!here?.place.dataset, second, setSecond, bar: chartsBar, part: here?.item.kind === "topic" ? (here.item as { part?: TopicPart }).part : undefined, effect: (years: readonly string[] | null) => here && <EffectCard place={here.place} raw={raw} hasPricings={!!pricingList?.length} pick={pick} results={results} runMixes={runMixes} years={years} /> }} />}
+        {tab.startsWith("ds:") && show.explore && exploreBar(topicOf(tab.slice(3)))}
         {tab.startsWith("ds:") && (() => {
           const node = tab.slice(3);
           const table = results[node];
@@ -718,15 +660,13 @@ export function App() {
         {tab === "settings" && !readOnly && <SettingsTab state={state} apply={apply} />}
         {tab === "audit" && !readOnly && <AuditTab state={state} result={result} />}
       </ReasonsContext.Provider></DemandContext.Provider></PeriodsContext.Provider></ChartExportContext.Provider></main>
-      {loaded && (isNew || show.statusBar) && <footer className="statusbar">
-        {/* The scenarios sit along the foot of the new look, an icon on a phone (UI-NEXT-002). */}
-        {isNew && [false, true].map((icon) => <ScenarioSwitch key={String(icon)} icon={icon} names={chartNames} list={versionList} shown={pick.version} compared={pick.baseline} madeOf={madeOfShown} openScenarios={() => open("versions")} />)}
+      {loaded && <footer className="statusbar">
+        {/* The scenarios sit along the foot, an icon on a phone (UI-NEXT-002). */}
+        {[false, true].map((icon) => <ScenarioSwitch key={String(icon)} icon={icon} names={chartNames} list={versionList} shown={pick.version} compared={pick.baseline} madeOf={madeOfShown} openScenarios={() => open("versions")} />)}
         {show.statusBar && <>
         <span className="model-name" title={state.name}>{state.name}</span>
         {readOnly && <span className="status read-only" title={`Signed with key id ${readOnly.keyId}`}>Read-only reviewer file from {readOnly.from}</span>}
         <span className={busy ? "status busy" : "status"} aria-live="polite">{statusLine(busy, result?.ms)}</span>
-        <span className="spacer" />
-        <LookButton look={look} set={setLook} />
         </>}
       </footer>}
       {dialog === "save" && <SaveDialog state={state} onClose={() => setDialog(null)} />}
@@ -755,22 +695,7 @@ export function App() {
   );
 }
 
-function TabButton(props: { tab: Tab; cur: Tab; set: (t: Tab) => void; children: React.ReactNode }) {
-  return <button className={props.tab === props.cur ? "tab active" : "tab"} onClick={() => props.set(props.tab)}>{props.children}</button>;
-}
-
 const GearIcon = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" role="img" aria-label="Model and settings"><circle cx="12" cy="12" r="3.2" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" /></svg>;
-
-/** A story step in the chart picker: its name. */
-function stepLabel(s: StoryStep) {
-  return <>{s.short}</>;
-}
-
-/** The Data menu on the top bar (UI-004): the file choices, then the Audit page. */
-function DataMenu(props: { loaded: boolean; readOnly: boolean; active: boolean; onAction: (a: FileAction) => void }) {
-  const items = dataMenuItems(props.loaded, props.readOnly);
-  return <Menu label="Data" active={props.active} choices={items.map((item) => ({ key: item.label, label: item.label, group: item.group, disabled: item.disabled ?? false, pick: () => props.onAction(item.action) }))} />;
-}
 
 /**
  * The landing page (UI-003, UI-LAND-001), a visual portal: a one-line introduction, then

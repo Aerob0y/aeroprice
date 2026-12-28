@@ -1,5 +1,5 @@
 /**
- * The tab bar and the guided stories (docs/modules/ui/spec.md UI-001, UI-STORY-001 to 005), on Southlake Regional.
+ * The topics and their steps (docs/modules/ui/spec.md UI-001, UI-STORY-001 to 005), on Southlake Regional.
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -8,8 +8,7 @@ import { Engine } from "../src/engine/engine.js";
 import { aggregate } from "../src/graphing/aggregate.js";
 import { distinctValues } from "../src/graphing/views.js";
 import { defaultSpec } from "../src/app/components/Explorer.js";
-import { defaultVersionPick, exploreDatasets, findSavedStep, groupOf, nextStep, OVERVIEW, PRESET_NODE, presetSpec, previousStep, parseStoryTab, SCREENS, screenOfPage, screenTopics, storyTab, topic, topicOf, TOPICS, upgradeTab, WHATIF_CAPEX_TOOLS, type PresetName, type ScreenId, type TopicId } from "../src/app/story.js";
-import { packDownloads, pageAllowed } from "../src/app/fileMenu.js";
+import { defaultVersionPick, exploreDatasets, findSavedStep, OVERVIEW, PRESET_NODE, presetSpec, parseStoryTab, storyTab, topic, topicOf, TOPICS, upgradeTab, WHATIF_CAPEX_TOOLS, type PresetName, type TopicId } from "../src/app/story.js";
 import { hasPage, PAGES } from "../src/app/chartPage.js";
 import type { SavedView } from "../src/contracts/chart.js";
 import { southlakeState } from "./southlake.js";
@@ -17,7 +16,7 @@ import { southlakeState } from "./southlake.js";
 const state = southlakeState();
 const nodes = modelNodes(state.datasets).map((n) => n.id);
 
-describe("tab bar", () => {
+describe("topics", () => {
   it("follows the logic chain, with every result under one tab's Explore (covers UI-001)", () => {
     expect(TOPICS.map((t) => t.name)).toEqual(["Traffic", "Opex", "Capex", "Projects", "Asset base", "Opex allocation", "Capex allocation", "WACC", "Pricing periods", "Escalators", "Revaluation", "Depreciation", "Disposals", "Useful lives", "Remaining lives", "Wash-ups", "Revenue", "Prices", "What changed"]);
     const ds = exploreDatasets(nodes);
@@ -31,50 +30,6 @@ describe("tab bar", () => {
     expect(topicOf("something_new")).toBe("prices");
     expect(exploreDatasets([...nodes, "zzz_new"]).prices.at(-1)).toBe("zzz_new");
     for (const n of all) expect(ds[topicOf(n)]).toContain(n);
-  });
-});
-
-describe("seven screens on the top bar", () => {
-  it("shows Home, Overview, Inputs, Options, Results, What-if and Pack, every tab in one of them (covers UI-NAV-001)", () => {
-    expect(SCREENS.map((g) => g.name)).toEqual(["Home", "Overview", "Inputs", "Options", "Results", "What-if", "Pack"]);
-    const shown = (id: ScreenId) => SCREENS.find((g) => g.id === id)!.items.map((i) => (i.kind === "topic" ? topic(i.id).name : i.kind === "page" ? i.label : "downloads"));
-    expect(shown("inputs")).toEqual(["Traffic", "Opex", "Capex", "Projects", "Asset base", "Opex allocation", "Capex allocation", "Input data", "Escalators", "Revaluation", "Depreciation", "Disposals", "Useful lives", "Remaining lives"]);
-    expect(shown("options")).toEqual(["Pricings and versions", "Edit pricing periods", "Settings", "WACC", "Pricing periods"]);
-    expect(shown("results")).toEqual(["Revenue", "Prices", "What changed", "Any years", "Money carried", "Other airports", "How it works", "Worked example", "Wash-ups", "Against another model"]);
-    expect(shown("pack")).toEqual(["Key charts", "downloads"]);
-    expect(packDownloads().map((d) => d.label)).toEqual(["Export results to Excel…", "Share with an airline…", "Published prices file…", "Reviewer file (read-only)…"]);
-    // Every story tab sits in exactly one screen, and every page the bar reached before still is.
-    const topics = SCREENS.flatMap((g) => g.items.flatMap((i) => (i.kind === "topic" ? [i.id] : [])));
-    expect([...topics].sort()).toEqual(TOPICS.map((t) => t.id).sort());
-    expect(new Set(topics).size).toBe(topics.length);
-    for (const page of ["home", "overview", "data", "versions", "settings", "flow", "airports", "whatif", "keycharts", "window", "carried"]) expect(screenOfPage(page), page).not.toBeNull();
-    expect(groupOf("allocation").id).toBe("inputs");
-    expect(groupOf("prices").id).toBe("results");
-    expect(groupOf("wacc").id).toBe("options");
-    expect(screenOfPage("settings")!.id).toBe("options");
-    // Old addresses open the same page: tab names are unchanged, and the bar draws every screen from the list.
-    expect(parseStoryTab("st:washups:1")).toEqual({ topic: "washups", step: 1 });
-    const app = readFileSync("src/app/App.tsx", "utf8");
-    expect(app).toContain("SCREENS.map((g) =>");
-    expect(app).toContain('tab === "overview" && <OverviewPage');
-    expect(app).not.toContain("How it works</button>");
-    expect(readFileSync("src/app/styles.css", "utf8")).toContain(".tabs .tab.active { background: var(--tab-on); }");
-    // A reviewer file shows no Input data or Settings pages (UI-SHARE-004).
-    expect(pageAllowed("data", true) || pageAllowed("settings", true)).toBe(false);
-    expect(pageAllowed("versions", true)).toBe(true);
-  });
-
-  it("puts the checking tabs last under a Diagnostics heading (covers UI-NAV-004)", () => {
-    expect(screenTopics("inputs", true)).toEqual(["escalators", "revaluation", "depreciation", "disposals", "usefulLives", "remainingLives"]);
-    expect(screenTopics("results", true)).toEqual(["washups"]);
-    expect(screenTopics("options", true)).toEqual([]);
-    for (const id of ["inputs", "results"] as const) {
-      const items = SCREENS.find((g) => g.id === id)!.items;
-      const first = items.findIndex((i) => i.kind === "topic" && i.diagnostics);
-      expect(items.slice(first).every((i) => (i.kind === "topic" || i.kind === "page") && i.diagnostics)).toBe(true);
-    }
-    expect(readFileSync("src/app/App.tsx", "utf8")).toContain('heading: "Diagnostics"');
-    expect(readFileSync("src/app/components/Menu.tsx", "utf8")).toContain('className="menu-heading"');
   });
 });
 
@@ -106,7 +61,6 @@ describe("Index tabs", () => {
 describe("Projects tab", () => {
   it("sits after Capex with the register, the largest price effects and project_impacts charts (covers UI-PROJ-001)", () => {
     expect([topic("projects").name, topic("projects").steps.map((s) => s.short), topic("projects").datasets]).toEqual(["Projects", ["Project register", "Largest price effects", "Capital plan"], ["input:projects", "project_impacts"]]);
-    expect(groupOf("projects").name).toBe("Inputs");
     expect(hasPage("projects")).toBe(true);
     const extra = PAGES.projects!.extra!;
     expect(extra.every((c) => c.node === "project_impacts")).toBe(true);
@@ -131,20 +85,6 @@ describe("story steps", () => {
     // Tabs carry no numbers, and the Opex charts are named for the chart picker.
     for (const t of TOPICS) expect(t.name).not.toMatch(/\d/);
     expect(topic("opex").steps.map((s) => s.short)).toEqual(["Total Opex", "Opex Allocations", "Opex Per Unit", "Opex Versions", "Change table"]);
-  });
-
-  it("walks Back and Next across tabs, from Traffic step 1 to the last Prices step (covers UI-STORY-002)", () => {
-    expect(previousStep("traffic", 1)).toBeNull();
-    expect(nextStep("traffic", 1)).toEqual({ topic: "traffic", step: 2 });
-    expect(nextStep("traffic", topic("traffic").steps.length)).toEqual({ topic: "opex", step: 1 });
-    expect(previousStep("opex", 1)).toEqual({ topic: "traffic", step: topic("traffic").steps.length });
-    expect(nextStep("prices", topic("prices").steps.length)).toEqual({ topic: "changes", step: 1 });
-    expect(nextStep("changes", topic("changes").steps.length)).toBeNull();
-    // Next from the start visits every step once, in order.
-    let at: { topic: (typeof TOPICS)[number]["id"]; step: number } | null = { topic: "traffic", step: 1 };
-    let n = 0;
-    while (at) { n++; at = nextStep(at.topic, at.step); }
-    expect(n).toBe(TOPICS.reduce((t, x) => t + x.steps.length, 0));
   });
 
   it("sets each free-chart step for its question, the chosen version and the compared-with version (covers UI-STORY-003)", () => {
@@ -173,7 +113,7 @@ describe("story steps", () => {
     expect([pax.measure, pax.series, pax.type, pax.baseline]).toEqual(["Passengers", "Market", "stacked", undefined]);
   });
 
-  it("links Overview to six steps, price first, each a real step (covers UI-STORY-004)", () => {
+  it("links Scenarios side by side to six steps, price first, each a real step (covers UI-STORY-004)", () => {
     expect(OVERVIEW.length).toBe(6);
     expect(OVERVIEW[0]!.topic).toBe("prices");
     for (const o of OVERVIEW) expect(topic(o.topic).steps[o.step - 1]).toBeDefined();

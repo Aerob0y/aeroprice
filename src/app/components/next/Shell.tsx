@@ -1,20 +1,15 @@
 /**
- * The new look's shell (UI-NEXT-001, 002): the top bar in the order the money flows, one scenario switch for every page,
- * the settings menu, the row of the open place's pages, and the small button that changes look.
+ * The shell (UI-NEXT-002): the top bar in the order the money flows, one scenario switch for every page, and the row of
+ * the open place's pages.
  */
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { itemTab, placeOf, PLACES, type Look, type Place } from "../../next.js";
+import { itemTab, placeOf, PLACES, type Place } from "../../next.js";
 import { INK, SERIES } from "../../theme.js";
 import type { ChartNames } from "../../chartNames.js";
 import type { SwapLine } from "../../versionSwap.js";
 import { VersionListView } from "../ChartPage.js";
 import type { VersionListModel } from "../Views.js";
 import "./next.css";
-
-export function LookButton(props: { look: Look; set: (l: Look) => void }) {
-  const other: Look = props.look === "new" ? "current" : "new";
-  return <button className="look-button" onClick={() => props.set(other)}>{other === "new" ? "New look" : "Current look"}</button>;
-}
 
 const APART = new Set(["home", "results"]);
 
@@ -102,7 +97,7 @@ export const PackIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path 
 /** The open place's pages as a bar under the menu; `extra` sits in it too (Pack's downloads). */
 export function PagesBar(props: { tab: string; open: (tab: string) => void; shown?: (tab: string) => boolean; extra?: ReactNode }) {
   const here = placeOf(props.tab);
-  if (!here || here.place.id === "home") return null;
+  if (!here) return null;
   const items = here.place.items.filter((i) => props.shown?.(itemTab(i)) ?? true);
   if (items.length < 2 && !props.extra) return null;
   return (

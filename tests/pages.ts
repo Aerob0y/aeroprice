@@ -7,7 +7,7 @@ import { modelNodes } from "../src/calc/registry.js";
 import { Engine } from "../src/engine/engine.js";
 import { ChartPage } from "../src/app/components/ChartPage.js";
 import type { StoryContext } from "../src/app/components/Story.js";
-import { TOPICS, type TopicId } from "../src/app/story.js";
+import type { TopicId } from "../src/app/story.js";
 import { southlakeState } from "./southlake.js";
 
 const state = southlakeState();
@@ -25,5 +25,5 @@ export function southlakeResults(): Record<string, Table> {
 
 export function renderPage(id: TopicId, step: number, results: Record<string, Table>, pick: { version: string; baseline: string | null } = { version: "Base", baseline: "High pax" }, list: KeyChart[] = [], extra: Record<string, unknown> = {}): string {
   const ctx: StoryContext = { results, pick, versioned: [], sourceNote: "", yearEndMonth: 6, onExplore: () => {}, onSave: () => {} };
-  return renderToStaticMarkup(createElement(ChartPage, { topic: id, step, ctx, bar: null, setPick: () => {}, keyCharts: { list, apply: () => {}, editable: true }, datasets: TOPICS.find((t) => t.id === id)!.datasets, go: () => {}, ...extra }));
+  return renderToStaticMarkup(createElement(ChartPage, { topic: id, step, ctx, setPick: () => {}, keyCharts: { list, apply: () => {}, editable: true }, next: { input: true, second: "price", setSecond: () => {}, effect: () => null, bar: null }, go: () => {}, ...extra }));
 }

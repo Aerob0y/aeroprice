@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { MoneyCarriedPage, valueWords } from "../src/app/components/MoneyCarried.js";
-import { screenOfPage } from "../src/app/story.js";
+import { placeOf } from "../src/app/next.js";
 import { southlakeResults } from "./pages.js";
 
 describe("Money carried page (covers UI-CARRY-001)", () => {
@@ -13,7 +13,7 @@ describe("Money carried page (covers UI-CARRY-001)", () => {
     expect(html).toContain("Money carried between years");
     expect(html).toContain("High pax");
     expect(html).toContain("Nothing held back");
-    expect(screenOfPage("carried")?.id).toBe("results");
+    expect(placeOf("carried")?.place.id).toBe("results");
     const row = (held: string, owed: string, left: string) => ({ "Held back": held, "Owed at the end": owed, "Value left": left });
     expect(valueWords(row("0", "0", "0"))).toBe("Nothing held back");
     expect(valueWords(row("500", "0", "0.1"))).toBe("Neutral: all of it is recovered");

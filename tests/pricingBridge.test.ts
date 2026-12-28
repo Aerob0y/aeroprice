@@ -13,7 +13,8 @@ import { runMix } from "../src/engine/mix.js";
 import type { ModelState } from "../src/contracts/state.js";
 import type { Table } from "../src/contracts/table.js";
 import { BRIDGE_ORDER, bridgeChart, bridgeMixes, bridgeRows, bridgeSteps, bridgeValue, moveStep, orderFrom, orderText, periodYears, pricingBridge, type BridgeMeasure } from "../src/graphing/pricingBridge.js";
-import { SCREENS, topic } from "../src/app/story.js";
+import { PLACES } from "../src/app/next.js";
+import { topic } from "../src/app/story.js";
 import { PAGES } from "../src/app/chartPage.js";
 import { airportState } from "./airports.js";
 
@@ -92,8 +93,8 @@ describe("bridge between two pricings", () => {
     ]);
   });
 
-  it("is a step of its own Results page, What changed (covers UI-PBRIDGE-001)", () => {
-    expect(SCREENS.find((s) => s.id === "results")!.items).toContainEqual({ kind: "topic", id: "changes" });
+  it("is a step of its own Compare page, What changed (covers UI-PBRIDGE-001)", () => {
+    expect(PLACES.find((p) => p.id === "compare")!.items).toContainEqual({ kind: "topic", id: "changes", name: "What changed" });
     expect(topic("changes").steps.map((s) => s.chart)).toEqual([{ kind: "view", name: "whyMoved" }, { kind: "view", name: "pricingBridge" }]);
     expect(PAGES.changes).toBeDefined();
   });

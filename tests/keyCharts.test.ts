@@ -10,13 +10,14 @@ import { isSavedView } from "../src/contracts/chart.js";
 import type { Table } from "../src/contracts/table.js";
 import { modelNodes } from "../src/calc/registry.js";
 import { Engine } from "../src/engine/engine.js";
-import { SavedViewPanel, savedViewHeading, StoryPage, type StoryContext } from "../src/app/components/Story.js";
+import { SavedViewPanel, savedViewHeading, type StoryContext } from "../src/app/components/Story.js";
 import { KeyChartsPage } from "../src/app/components/KeyCharts.js";
 import { keyGroups, LAYOUTS, SLIDE, slideBoxes, slideFileName } from "../src/app/keyCharts.js";
 import { SLIDE_PPI } from "../src/app/components/imageExport.js";
 import { findSavedStep, isReadyMade, savedViewOf, TOPICS } from "../src/app/story.js";
 import { AppState, applyEdit, emptyState, openAppState, type Source } from "../src/state/app.js";
 import { saveAero, FORMAT_VERSION } from "../src/storage/aero.js";
+import { renderPage, southlakeResults } from "./pages.js";
 import { southlakeState } from "./southlake.js";
 
 const T = "2026-12-13T00:00:00Z";
@@ -66,14 +67,10 @@ describe("ready-made views on Key charts", () => {
     expect(applyEdit(withOpex, { kind: "removeSource", dataset: "opex" }, T).charts.map((c) => c.id)).toEqual(s.charts.slice(1).map((c) => c.id));
   });
 
-  it("offers Add to Key charts on ready-made steps, (covers UI-KEY-001)", () => {
-    const saved: SavedView[] = [];
-    const html = renderToStaticMarkup(createElement(StoryPage, { topic: "wacc", step: 2, ctx: ctx(saved), go: () => {}, nav: null }));
-    expect(html).toContain("Add to Key charts");
-    expect(saved).toEqual([]);
-    // A preset step keeps its own free-chart button only.
-    const preset = renderToStaticMarkup(createElement(StoryPage, { topic: "traffic", step: 1, ctx: ctx(saved), go: () => {}, nav: null }));
-    expect(preset.match(/Add to Key charts/g) ?? []).toHaveLength(1);
+  it("offers Add to pack on ready-made steps and on the page's own charts, for readers who may edit (covers UI-KEY-001)", () => {
+    const results = southlakeResults();
+    for (const step of [["wacc", 2], ["traffic", 1]] as const) expect(renderPage(step[0], step[1], results)).toContain('title="Add to pack"');
+    expect(renderPage("wacc", 2, results, undefined, [], { keyCharts: { list: [], apply: () => {}, editable: false } })).not.toContain('title="Add to pack"');
   });
 
   it("draws a saved view with its own versions, links back, and names a gone step or version (covers UI-KEY-001)", () => {

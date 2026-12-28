@@ -5,7 +5,6 @@
  */
 import { createContext } from "react";
 import type { Table } from "../contracts/table.js";
-import type { StepChart } from "./story.js";
 
 export type ReasonKind = "allocation" | "tilt" | "wacc" | "opex" | "check";
 
@@ -44,19 +43,6 @@ export function judgementItems(version: string, allocators: Table | undefined): 
     { key: reasonKey.wacc(version), kind: "wacc", label: "WACC" },
     { key: reasonKey.opex(version), kind: "opex", label: "Opex forecast" },
   ];
-}
-
-/** Which judgement settings a story step's chart shows the effect of (UI-REASON-002), so their reasons sit beside it. */
-export function stepReasonKinds(topic: string, chart: StepChart): ReasonKind[] {
-  if (topic === "allocation" || topic === "capexAllocation") return ["allocation"];
-  if (topic === "opex") return ["opex"];
-  if (chart.kind === "view" && (chart.name === "parameters" || chart.name === "waccCalculator" || chart.name === "waccByYear")) return ["wacc"];
-  return [];
-}
-
-/** The reasons given for a step: each item of its kinds that has a reason, with the reason. */
-export function stepReasons(kinds: ReasonKind[], items: JudgementItem[], reasons: Readonly<Record<string, string>>): (JudgementItem & { reason: string })[] {
-  return items.filter((i) => kinds.includes(i.kind) && reasons[i.key]?.trim()).map((i) => ({ ...i, reason: reasons[i.key]!.trim() }));
 }
 
 /** The reasons kept, and a way to set one (an empty text takes it away). Provided by the app shell. */

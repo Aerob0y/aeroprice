@@ -66,10 +66,9 @@ describe("Escalator rates and indices (covers UI-INDEX-004)", () => {
 });
 
 describe("Revaluation, Depreciation, Useful lives and Remaining lives (covers UI-INDEX-005)", () => {
-  it("adds four Index tabs on the chart page, each with two steps and charts by asset class, pool and source", async () => {
-    const { screenTopics, topic } = await import("../src/app/story.js");
+  it("has four chart pages, each with two steps and charts by asset class, pool and source", async () => {
+    const { topic } = await import("../src/app/story.js");
     const { PAGES } = await import("../src/app/chartPage.js");
-    expect(screenTopics("inputs", true).slice(1)).toEqual(["revaluation", "depreciation", "disposals", "usefulLives", "remainingLives"]);
     expect(topic("revaluation").datasets).toEqual(["asset_lives"]);
     for (const id of ["revaluation", "depreciation", "usefulLives", "remainingLives"] as const) {
       expect(topic(id).steps.length).toBe(2);
@@ -108,11 +107,9 @@ describe("Revaluation, Depreciation, Useful lives and Remaining lives (covers UI
 });
 
 describe("Disposals (covers UI-INDEX-006)", () => {
-  it("adds a Disposals tab after Depreciation with two steps and charts by asset class, pool and source", async () => {
-    const { screenTopics, topic } = await import("../src/app/story.js");
+  it("has a Disposals page with two steps and charts by asset class, pool and source", async () => {
+    const { topic } = await import("../src/app/story.js");
     const { PAGES } = await import("../src/app/chartPage.js");
-    const index = screenTopics("inputs", true);
-    expect(index.indexOf("disposals")).toBe(index.indexOf("depreciation") + 1);
     expect(topic("disposals").steps.map((s) => s.short)).toEqual(["Disposals by class", "Gain or loss on sale"]);
     const extra = PAGES.disposals!.extra!;
     expect(extra.every((e) => e.node === "asset_lives")).toBe(true);

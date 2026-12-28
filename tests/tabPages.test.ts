@@ -7,7 +7,8 @@ import { aggregate } from "../src/graphing/aggregate.js";
 import { chartForStep, compareSpec, hasPage, labStartSpec, mainSpec, pageCharts, type SpecChart } from "../src/app/chartPage.js";
 import { defaultSpec } from "../src/app/components/Explorer.js";
 import { renderPage, southlakeResults } from "./pages.js";
-import { groupOf, topic, TOPICS } from "../src/app/story.js";
+import { placeOf } from "../src/app/next.js";
+import { storyTab, topic, TOPICS } from "../src/app/story.js";
 
 const results = southlakeResults();
 const names = (id: Parameters<typeof pageCharts>[0]) => pageCharts(id, results).map((c) => `${c.group}: ${c.name}`);
@@ -40,7 +41,6 @@ describe("Opex on the chart page", () => {
     // Story steps and Key charts open their step's chart.
     expect(chartForStep("opex", 2, pageCharts("opex", results))).toBe("view:opexShare");
     const html = renderPage("opex", 1, results);
-    expect(html).toContain("<strong>Opex</strong>");
     expect(html).toContain('aria-current="true">Total Opex</button>');
     expect(readFileSync("src/app/chartPage.ts", "utf8")).toMatch(/opex: \{ generate: \[\{ node: "input:opex" \}, \{ node: "opex_forecast" \}\] \}/);
   });
@@ -116,7 +116,7 @@ describe("Prices on the chart page", () => {
     const html = renderPage("prices", 1, results, { version: "Board", baseline: "Base" });
     // Prices opens on By category, the price each category of passenger pays (UI-LAB-007).
     expect(html).toContain('aria-current="true">By category</button>');
-    expect(html).toContain('<h4 class="lab-group-name">Tables and checks</h4>');
+    expect(page.filter((c) => c.kind === "table").every((c) => c.group === "Tables and checks")).toBe(true);
     expect(chartForStep("prices", 3, page)).toBe("preset:priceBuildUp");
     const src = readFileSync("src/app/components/ChartPage.tsx", "utf8");
     expect(src).toContain("<ResultTable table={ctx.results[tableItem.node]} version={ctx.pick.baseline} />");
@@ -140,8 +140,7 @@ describe("Airlines on the Prices page", () => {
     expect(new Set(byCharge.main.series.map((s) => s.name))).toEqual(new Set(results.airline_charges!.rows.filter((r) => r.Version === "Board").map((r) => String(r.Charge))));
     const t = page.find((c) => c.id === "table:airlinePeriods");
     expect(t).toMatchObject({ kind: "table", node: "airline_charges", view: "airlinePeriods" });
-    const html = renderPage("prices", 1, results, pick);
-    expect(html).toContain("Airlines by pricing period");
+    expect(renderPage("prices", 1, results, pick, [], { openOn: "table:airlinePeriods" })).toContain("Airlines by pricing period");
     const src = readFileSync("src/app/components/ChartPage.tsx", "utf8");
     expect(src).toContain('version={mode === "difference" ? ctx.pick.version : ctx.pick.baseline} baseline={mode === "difference" ? ctx.pick.baseline : null}');
   });
@@ -174,7 +173,7 @@ describe("Allocation on the chart page", () => {
     expect(hasPage("allocation") && hasPage("capexAllocation")).toBe(true);
     expect(topic("allocation").name).toBe("Opex allocation");
     expect(topic("capexAllocation").name).toBe("Capex allocation");
-    expect(groupOf("capexAllocation").id).toBe("inputs");
+    expect(placeOf(storyTab("capexAllocation", 1))!.place.id).toBe("assets");
     const list = names("allocation");
     expect(list).toEqual(["Aeronautical share", "Pool split", "Share by pool", "Priced share", "Pool size", "By charge", "Change table", "Opex by end point"].map((n) => `Selected charts: ${n}`));
     const capex = names("capexAllocation");

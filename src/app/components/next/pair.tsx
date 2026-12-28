@@ -144,7 +144,7 @@ export function pairTitle(title: string, sub: string, room: number, width: numbe
 }
 
 /**
- * A graph of the new look's own (the prices, their effect) as one of the two: its title, plot and key at the heights of the
+ * A graph drawn here (the prices, their effect) as one of the two: its title, plot and key at the heights of the
  * chart beside it. Null while there is none beside it, when the caller lays it out by itself.
  */
 export function PairFrame(props: { title: string; unit: ReactNode; unitText: string; years: readonly string[]; low: number; high: number; draw: (w: number, h: number, lines: { up: number; down: number }) => ReactNode; children: ReactNode }) {

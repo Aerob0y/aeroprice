@@ -22,7 +22,7 @@ export const ChartView = z.object({
   labels: z.enum(["all", "ends", "periods"]).optional(),
   /** Show the chart as a table (GRA-TABLE-001): cells shaded by size, and money in $000 or $m; a chart when left out. */
   table: z.object({ shade: z.boolean().optional(), scale: z.enum(["thousands", "millions"]).optional() }).optional(),
-  /** Pricing periods shaded on a chart by year (GRA-BAND-001): each in turn, the years outside one period, or none. Left out, the new look shades each and the current look none (UI-NEXT-008). */
+  /** Pricing periods shaded on a chart by year (GRA-BAND-001): each in turn, the years outside one period, or none. Left out, each is shaded (UI-NEXT-008). */
   periods: z.union([z.object({ mode: z.literal("each") }), z.object({ mode: z.literal("none") }), z.object({ mode: z.literal("outside"), period: z.string().min(1) })]).optional(),
   /** Series drawn as lines over the bars (GRA-MIX-001), by series name; none when left out. */
   lines: z.array(z.string()).optional(),

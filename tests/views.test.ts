@@ -600,9 +600,9 @@ describe("capex moved between versions (C14)", () => {
     expect(bars(d)).toEqual([["B", "-300"], ["D", "200"], [TOTAL, "-96"]]);
     expect(d.small).toBe(2);
 
-    // Drawn as one stack with fall, rise and total colours, names at the bottom of the plot.
-    const option = movedDecorate({ xAxis: { type: "category", axisLine: {} }, yAxis: {}, series: d.series.map((s) => ({ name: s.name, type: "bar", data: [] })) }, d) as { xAxis: { axisLine: { onZero: boolean } }; series: { stack: string; itemStyle: { color: string } }[] };
-    expect(option.xAxis.axisLine.onZero).toBe(false);
+    // Drawn as one stack with fall, rise and total colours, names down the side where they have room.
+    const option = movedDecorate({ xAxis: { type: "category", axisLine: {} }, yAxis: {}, series: d.series.map((s) => ({ name: s.name, type: "bar", data: [] })) }, d) as { yAxis: { axisLine: { onZero: boolean } }; series: { stack: string; itemStyle: { color: string } }[] };
+    expect(option.yAxis).toMatchObject({ type: "category", inverse: true, axisLine: { onZero: false } });
     expect(new Set(option.series.map((s) => s.stack))).toEqual(new Set(["moved"]));
     expect(new Set(option.series.map((s) => s.itemStyle.color)).size).toBe(3);
   });

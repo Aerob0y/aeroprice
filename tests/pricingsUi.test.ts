@@ -93,8 +93,6 @@ describe("pricings in the app", () => {
     const heads = [...html.matchAll(/<button class="link pricing-name"[^>]*>([^<]+)<\/button>/g)].map((m) => m[1]);
     expect(heads).toEqual(["Minimal capex", "Major redevelopment", "Major high growth", "Major negative growth", "Last plan"]);
     expect(html).toMatch(/<td colSpan="3" class="group-option">Options<\/td>/i);
-    expect(html).toContain('<span class="status">Set 2025-05-01</span>');
-    for (const t of ["What it is made of", "Comparison"]) expect(html).toContain(t);
     // The Traffic row: the base case's own, Last plan differs; Last plan's opex is the base case's (grey).
     const row = (label: string) => html.slice(html.indexOf(`<th scope="row">${label}`), html.indexOf("</tr>", html.indexOf(`<th scope="row">${label}`)));
     const cells = (label: string) => [...row(label).matchAll(/<td class="([^"]+)">/g)].map((m) => m[1]);
@@ -103,12 +101,12 @@ describe("pricings in the app", () => {
     expect(cells("Opex")[4]).toBe("same");
     expect(row("Traffic")).toContain('aria-label="Last plan Traffic"');
     // Versions of each input: counts, the actuals as a shared base, and versions no pricing uses.
-    expect(html).toContain("Versions of each input");
+    expect(html).toContain("<summary>Input versions</summary>");
     // The page takes the whole screen width.
     expect(readFileSync("src/app/App.tsx", "utf8")).toContain('tab === "versions" ? "wide-main"');
     expect(readFileSync("src/app/styles.css", "utf8")).toContain("main.wide-main { max-width: none; }");
-    expect(html).toContain("Passenger forecasts (Traffic)");
-    expect(html).toMatch(/<span class="version-chip">Last plan<b>1 pricing<\/b><\/span>/);
+    expect(html).toContain(">Traffic</th>");
+    expect(html).toMatch(/<span class="version-chip">Last plan<b>1<\/b><\/span>/);
     // Major high growth repeats Minimal high growth's passengers, so it is no version of its own (UI-VER-001).
     expect(html).not.toMatch(/<span class="version-chip[^"]*">Major high growth/);
     expect(html).toMatch(/<span class="version-chip under">Actuals<b>shared base<\/b><\/span>/);
@@ -121,11 +119,11 @@ describe("pricings in the app", () => {
 
   it("marks each pricing Primary or Secondary and switches it in place (covers UI-PRICING-006)", () => {
     const html = renderToStaticMarkup(createElement(VersionsPage, { raw, pricings: pricingsOf(raw), error: null, editable: true, onShow: () => {}, onStart: () => null, onShowAs: () => {} }));
-    expect(html.match(/★ Primary<\/button>/g)).toHaveLength(3);
-    expect(html.match(/☆ Secondary<\/button>/g)).toHaveLength(2);
+    expect(html.match(/ is Primary; switch"/g)).toHaveLength(3);
+    expect(html.match(/ is Secondary; switch"/g)).toHaveLength(2);
     const read = renderToStaticMarkup(createElement(VersionsPage, { raw, pricings: pricingsOf(raw), error: null, editable: false, onShow: () => {}, onStart: () => null, onShowAs: () => {} }));
-    expect(read).not.toContain("★ Primary</button>");
-    expect(read).toContain("★ Primary</span>");
+    expect(read).not.toContain("is Primary; switch");
+    expect(read).toContain(">★</span>");
     // An option made Primary is written; switched back, its default is written as blank. Nothing is copied.
     let s = run(ridgeway, showEdits(ridgeway, "Major high growth", "Primary").edits);
     expect(pricingRow(s, "Major high growth")!.Show).toBe("Primary");
@@ -251,9 +249,9 @@ describe("options table (covers UI-OPT-001)", () => {
       raw, pricings: pricingsOf(raw), error: null, editable: true, onShow: () => {}, onStart: () => null,
       onSwap: () => {}, onPlan: () => {}, onNewOption: () => {}, plans: [{ name: "Short first" }], openPlans: () => {},
       periodsOf: (p: string) => ({ text: String(model.scenarios?.[p]?.pricing.pricingPeriods ?? model.settings.pricingPeriods ?? ""), own: false }),
-      waccOf: () => "7.4%",
+      waccOf: (p: string) => (p === "Minimal capex" ? "7.4%" : "7.9%"),
     }));
-    expect(html).toContain("+ New option");
+    expect(html).toContain("+ New scenario");
     expect(html).toContain('aria-label="Minimal capex Traffic"');
     expect(html).toContain('aria-label="Minimal capex pricing periods"');
     expect(html).toContain("Not from a plan");

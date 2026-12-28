@@ -5,7 +5,6 @@
  */
 import { About } from "./About.js";
 import { useState } from "react";
-import { useNewLook } from "../periodShade.js";
 import type { Table } from "../../contracts/table.js";
 import type { SetRecord, Source } from "../../state/app.js";
 import { currentPeriodEnd, fillFromRecord, pastYears, readCharged } from "../chargedPrices.js";
@@ -27,7 +26,6 @@ export function ChargedPrices(props: {
   onChange: (changes: Change[]) => string | null;
   onUnversion: () => string | null;
 }) {
-  const tidy = useNewLook();
   const grid = readCharged(props.source, props.yearEndMonth);
   const [error, setError] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -101,7 +99,7 @@ export function ChargedPrices(props: {
   </>;
   return (
     <section className="panel charged-prices">
-      {tidy ? <details className="more-versions"><summary>Prices actually charged</summary>{body}</details> : <><h2>Prices actually charged</h2>{body}</>}
+      <details className="more-versions"><summary>Prices actually charged</summary>{body}</details>
     </section>
   );
 }

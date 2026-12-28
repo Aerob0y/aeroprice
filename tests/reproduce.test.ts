@@ -62,8 +62,8 @@ describe("reproduce check for a set pricing (covers CALC-SET-001, UI-PAST-001)",
     expect(moved).toContain("Edited since it was set: Traffic (Last plan)");
     expect(moved).toContain("Record today&#x27;s prices as set");
     const none = page(null);
-    expect(none).toContain("No set prices recorded yet");
-    expect(none).toContain("Record set prices now");
+    expect(none).toContain("Not recorded");
+    expect(none).toContain(">Record</button>");
     expect(none).toContain("Copy and change");
   }, 240_000);
 });

@@ -1,5 +1,4 @@
-/* The new look (UI-NEXT-001 to 007). Everything here is under a next- class, so the current look is not touched. */
-.look-button { flex: none; padding: 1px 10px; font-size: 12px; border-radius: 999px; color: var(--accent); border-color: var(--accent); }
+/* The shell, Home and the pages of two charts (UI-NEXT-002 to 021, UI-SITE-001). */
 
 /* Top bar */
 .next-places { align-items: center; }
@@ -122,7 +121,7 @@ main.next-page { max-width: 1680px; }
 .mini-chart { display: block; width: 100%; height: auto; font-variant-numeric: tabular-nums; }
 /* A ready-made chart brings its own frame; inside the card it needs none. */
 .next-chart .panel, .next-chart .view-card { border: 0; padding: 0; margin: 0; background: none; }
-/* The settings sections of the current look's left panel, here in the side column. */
+/* The settings sections, in the side column. */
 .next-side .lab-left { position: static; margin: 0; height: auto; overflow: visible; background: none; border: 0; padding: 0; }
 .next-side .lab-section { border-radius: 12px; }
 .next-periods { width: 100%; }
@@ -167,7 +166,7 @@ main.next-page { max-width: 1680px; }
 .next-tilt-table { width: 100%; }
 .next-tilt-table th.num { text-align: right; }
 
-/* Home: the boxes are the current Home's (home.css); the graph sits on the same grid. */
+/* Home: the boxes are in home.css; the graph sits on the same grid. */
 .next-graph { display: flex; flex-direction: column; min-width: 0; border: 2px solid var(--accent); border-radius: 18px; background: var(--card); }
 .next-graph .hint { margin: auto; }
 .next-graph-open { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 0; border-radius: 16px; background: none; text-align: left; font-weight: 400; }
@@ -186,7 +185,7 @@ main.next-page { max-width: 1680px; }
 .next-home .tone-plain { --ink-c: #4B5563; --soft: #E7E5DF; }
 @media (max-width: 899px) { .next-home .home-choices, .next-home .home-compare { padding: 0; background: none; border-radius: 0; } }
 @media (min-width: 900px) {
-  /* The scenario bar stands in for the name the current look has over its boxes. */
+  /* No name over the boxes: the scenario bar has it. */
   .next-home .home-flow { --u: min(100cqw / 1376, max(.7px, (100vh - 142px) / 616), 1.35px); }
   .next-graph { position: absolute; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); width: calc(var(--w) * var(--u)); height: calc(var(--h) * var(--u)); }
   .next-home .home-round.tone-solid { font-size: calc(25 * var(--u)); gap: calc(4 * var(--u)); }
@@ -278,8 +277,24 @@ main.next-page { max-width: 1680px; }
   .next-tilt .next-tools .segmented button { padding: 4px 7px; }
   /* A ready-made chart's downloads and notes are for a larger screen. */
   .next-pair .view > .actions, .next-pair .panel > .about-note { display: none; }
-  .next-pair .lab-other-head { display: flex; flex-wrap: nowrap; gap: 6px; margin-bottom: 4px; }
-  .next-pair .lab-other-head select { flex: 1 1 0; min-width: 0; padding: 3px 6px; }
-  .next-pair .lab-other-head .lab-check, .next-second .view > .controls { display: none; }
+  .next-second .view > .controls { display: none; }
   .next-switch-list { position: fixed; left: 12px; right: 12px; bottom: 50px; width: auto; }
+}
+
+/* The site map (UI-SITE-001): a column for each place, flowing onto as many rows as the screen needs. */
+.site-map { padding: 12px 0; }
+.site-map-charts { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; margin-bottom: 12px; cursor: pointer; }
+.site-map-places { columns: 220px; column-gap: 24px; }
+.site-map section { break-inside: avoid; margin-bottom: 20px; }
+.site-map-places.with-charts section { break-inside: auto; }
+.site-map h2 { margin: 0 0 4px; padding-bottom: 4px; font-size: 15px; border-bottom: 2px solid var(--accent); break-after: avoid; }
+.site-map ul { list-style: none; margin: 0; padding: 0; }
+.site-map ul ul { margin: 0 0 6px; padding-left: 12px; }
+.site-map button { display: block; width: 100%; padding: 5px 0; border: 0; background: none; text-align: left; white-space: normal; }
+.site-map button:hover { color: var(--accent); text-decoration: underline; }
+.site-map-page { font-weight: 600; }
+.site-map .site-map-chart { padding: 3px 0; font-size: 13px; color: var(--ink-2); }
+@media (max-width: 700px) {
+  .site-map-places { columns: 150px; column-gap: 16px; }
+  .site-map button, .site-map-charts { min-height: 36px; }
 }

@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 import type { Table } from "../src/contracts/table.js";
 import { OverviewPage } from "../src/app/components/Overview.js";
 import { commissionedFY, HISTORY_YEARS, overviewCharts, periodTotal, shownPricings } from "../src/app/overview.js";
-import { SCREENS, storyTab, topic } from "../src/app/story.js";
+import { placeOf } from "../src/app/next.js";
+import { storyTab, topic } from "../src/app/story.js";
 import { SERIES, WARM_GREY } from "../src/app/theme.js";
 import { southlakeResults } from "./pages.js";
 
@@ -19,11 +20,8 @@ const versionsTable = (rows: Record<string, string | null>[]): Table => ({
 const render = (props: Record<string, unknown>) => renderToStaticMarkup(createElement(OverviewPage, { results, go: () => {}, ...props } as Parameters<typeof OverviewPage>[0]));
 
 describe("Overview tab", () => {
-  it("is the tab after Home and reads pricing in three charts, each opening the page behind it, with no text boxes (covers UI-OVER-001)", () => {
-    const app = readFileSync("src/app/App.tsx", "utf8");
-    const nav = app.slice(app.indexOf('<nav className="tabs"'));
-    expect(nav).toContain("SCREENS.map");
-    expect(SCREENS[1]!.id).toBe("overview");
+  it("is Scenarios side by side under Compare and reads pricing in three charts, each opening the page behind it, with no text boxes (covers UI-OVER-001)", () => {
+    expect(placeOf("overview")).toMatchObject({ place: { id: "compare" }, item: { name: "Scenarios side by side" } });
     const html = render({});
     expect(html).toContain("Passengers");
     expect(html).toContain("Infrastructure commissioned");
