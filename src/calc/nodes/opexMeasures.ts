@@ -3,7 +3,7 @@
  * least one charge (a `Recovers` value in the `charges` dataset).
  *
  * Node "opex_share", by version, year and Division:
- *   Total opex   = sum of input:opex Amount
+ *   Total opex   = sum of the allocated opex before allocation: opex_forecast Amount, or input:opex when not forecast
  *   Priced opex  = sum of allocated:opex Amount over priced end points
  *   Priced share = Priced opex / Total opex (blank when Total opex is zero)
  *
@@ -31,11 +31,12 @@ export function pricedEndPointSet(charges: Table): Set<string> {
   return new Set(charges.rows.map((r) => str(r.Recovers)).filter((v): v is string => v !== null));
 }
 
-export const opexShareNode: CalcNode = {
+/** `source` is the opex that is allocated: `opex_forecast` when opex is forecast, else the opex input. */
+export const opexShareNode = (source: string = inputNodeId("opex")): CalcNode => ({
   id: OPEX_SHARE,
-  version: 1,
+  version: 2,
   late: true,
-  reads: { datasets: ["charges"], settings: [], nodes: [inputNodeId("opex"), allocatedId("opex")] },
+  reads: { datasets: ["charges"], settings: [], nodes: [source, allocatedId("opex")] },
   run({ datasets, nodes }) {
     const priced = pricedEndPointSet(datasets.charges!);
     const sums = new Map<string, { total: Decimal; priced: Decimal }>();
@@ -54,7 +55,7 @@ export const opexShareNode: CalcNode = {
     const add = (s: { total: Decimal; priced: Decimal }, part: "total" | "priced", amount: unknown) => {
       if (amount !== "0") s[part] = s[part].plus(String(amount));
     };
-    for (const r of nodes[inputNodeId("opex")]!.rows) if (r.Amount !== null && r.Amount !== undefined) add(at(r), "total", r.Amount);
+    for (const r of nodes[source]!.rows) if (r.Amount !== null && r.Amount !== undefined) add(at(r), "total", r.Amount);
     for (const r of nodes[allocatedId("opex")]!.rows) {
       if (r.Amount === null || r.Amount === undefined || !priced.has(String(r["End point"]))) continue;
       add(at(r), "priced", r.Amount);
@@ -79,12 +80,12 @@ export const opexShareNode: CalcNode = {
         { name: "Division", role: "dimension", type: "string" },
         { name: "Total opex", role: "fact", type: "decimal", unit: "$000" },
         { name: "Priced opex", role: "fact", type: "decimal", unit: "$000" },
-        { name: "Priced share", role: "fact", type: "decimal", unit: "share" },
+        { name: "Priced share", role: "fact", type: "decimal", unit: "share", aggregation: { kind: "ratio", numerator: "Priced opex", denominator: "Total opex", scale: 1 } },
       ],
       rows,
     };
   },
-};
+});
 
 export const opexPerPassengerNode: CalcNode = {
   id: OPEX_PER_PASSENGER,

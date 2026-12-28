@@ -14,7 +14,7 @@ import type { ChartData } from "../../contracts/chart.js";
 import { totals } from "../../graphing/totals.js";
 import { axisScale, isRate, moneyBasis, splitUnit, type AxisScale } from "../../graphing/units.js";
 import { FONTS, INK, SERIES, WARM_GREY } from "../theme.js";
-import { isPhone, phoneFold, phoneOption, PHONE_WIDTH } from "../../graphing/phone.js";
+import { isPhone, phoneFold, phoneOption, PHONE_SERIES, PHONE_WIDTH, canFold, otherSeries } from "../../graphing/phone.js";
 import { DrillContext } from "../drill.js";
 import { ChartExportContext, inStyle } from "../chartStyle.js";
 import { chartWords, FULL_NAMES, withChartNames } from "../chartNames.js";
@@ -77,24 +77,14 @@ export function groupColours(shown: string[], domain: string[] = shown): Map<str
 /** The colour group of a series: its own name, or the series value shared by every version of it. */
 const groupOf = (s: ChartData["series"][number]) => s.group ?? s.name;
 
-/** Keeps the first 7 groups and folds the rest into "Other", separately for each version (versions are never added). */
-export function foldOther(data: ChartData): ChartData {
+/** Keeps the first 7 groups and folds the rest into "Other", separately for each version (versions are never added); series that cannot be added are all kept (GRA-FOLD-001). */
+export function foldOther(data: ChartData, type?: ChartType): ChartData {
   const groups = [...new Set(data.series.map(groupOf))];
-  if (groups.length <= MAX_SERIES) return data;
+  if (groups.length <= MAX_SERIES || !canFold(data, type)) return data;
   const keepGroups = new Set(groups.slice(0, MAX_SERIES - 1));
   const keep = data.series.filter((s) => keepGroups.has(groupOf(s)));
   const rest = data.series.filter((s) => !keepGroups.has(groupOf(s)));
-  const name = `Other (${groups.length - keepGroups.size})`;
-  const versions = [...new Set(rest.map((s) => s.version))];
-  const others = versions.map((version) => {
-    const part = rest.filter((s) => s.version === version);
-    const values = data.categories.map((_, i) => {
-      const vals = part.map((s) => s.values[i]).filter((v): v is string => v !== null && v !== undefined);
-      return vals.length ? String(vals.reduce((t, v) => t + Number(v), 0)) : null;
-    });
-    return version === undefined ? { name, values } : { name: data.seriesColumn ? `${name} (${version})` : version, values, group: name, version };
-  });
-  return { ...data, series: [...keep, ...others] };
+  return { ...data, series: [...keep, ...otherSeries(data, rest, groups.length - keepGroups.size, type)] };
 }
 
 /** Dash patterns for versions other than the chosen one, in order (GRA-005: chosen solid, others dashed). */
@@ -812,8 +802,8 @@ export function Chart(props: {
     const byYear = props.data.categories.length > 0 && props.data.categories.every((x) => /^FY\d{4}$/.test(x));
     const years = pair && props.rows === undefined && byYear ? pair.shared.years : null;
     const own = lock.current ? onCategories(props.data, lock.current.categories) : years ? onCategories(props.data, years) : props.data;
-    const folded = props.fold === false ? own : foldOther(own);
-    const data = largestFirst(phone && props.fold !== false ? phoneFold(folded) : folded, props.type);
+    const folded = props.fold === false ? own : foldOther(own, props.type);
+    const data = largestFirst(phone && props.fold !== false ? phoneFold(folded, PHONE_SERIES, props.type) : folded, props.type);
     shown.current = data;
     const base = chartOption(data, props.type, props.title, props.unit, !!pick.current || !!drill.current, props.context);
     // A view adds its own marks (period lines, overlay lines, hatching) as the last step.

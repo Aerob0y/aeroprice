@@ -144,7 +144,7 @@ export function modelNodes(datasets: Readonly<Record<string, Table>>): CalcNode[
       // ComCom disclosure schedules S18 to S20 (#4); S18(xi) names capex projects when capex is allocated.
       nodes.push(makeComcomS18Node(nodes.some((n) => n.id === allocatedId("capex"))), comcomS19Node, comcomS20Node);
       // Chart measures (#42, #48): average price per passenger, the CPI index and opex measures.
-      nodes.push(averagePriceNode, periodStepsNode, cpiIndexNode, opexShareNode, opexPerPassengerNode);
+      nodes.push(averagePriceNode, periodStepsNode, cpiIndexNode, opexShareNode(opexSource), opexPerPassengerNode);
       // What each airline pays (#38), when traffic names the airline.
       if (has(datasets.traffic, AIRLINE)) nodes.push(airlineChargesNode);
       // Prices agreed with airlines below the published price, and the revenue given up (CALC-AGREE-001, 002).
