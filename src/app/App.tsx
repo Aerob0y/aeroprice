@@ -445,7 +445,7 @@ export function App() {
 
   return (
     <div className={presenting ? "app presenting" : "app"} style={presenting ? brandVars(state.branding) : undefined}>
-      {/* One bar on top (UI-HEAD-001): name, the seven places, the settings and files menu. The scenarios sit at the bottom. */}
+      {/* One bar on top (UI-HEAD-001): name, the eight places, the settings and files menu. The scenarios sit at the bottom. */}
       <header className="topbar">
         {presenting
           ? <button className="brand brand-airport" title="Home" onClick={() => open(openingTab("open"))}>{state.branding?.logo && <img src={state.branding.logo} alt="" />}{presentedName(state.branding, state.name)}</button>

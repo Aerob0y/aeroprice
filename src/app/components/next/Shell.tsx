@@ -11,7 +11,7 @@ import type { CompareGroup, CompareItem } from "../../versus.js";
 import type { VersionListModel } from "../Views.js";
 import "./next.css";
 
-const APART = new Set(["home", "results"]);
+const APART = new Set(["home", "pricing", "results"]);
 
 export function PlacesNav(props: { tab: string; open: (tab: string, place: Place) => void }) {
   const here = placeOf(props.tab)?.place.id;
@@ -19,7 +19,7 @@ export function PlacesNav(props: { tab: string; open: (tab: string, place: Place
     <nav className="tabs next-places" aria-label="Sections">
       {PLACES.map((p) => (
         <span key={p.id} className="next-place">
-          <button ref={p.id === here ? intoRow : undefined} className={p.id === here ? "tab active" : "tab"} aria-current={p.id === here ? "page" : undefined} onClick={() => props.open(itemTab(p.items[0]!), p)}>{p.name}</button>
+          <button ref={p.id === here ? intoRow : undefined} className={`tab${p.side ? ` side-${p.side}` : ""}${p.id === here ? " active" : ""}`} aria-current={p.id === here ? "page" : undefined} onClick={() => props.open(itemTab(p.items[0]!), p)}>{p.name}</button>
           {APART.has(p.id) && <span className="next-rule" aria-hidden="true" />}
         </span>
       ))}
