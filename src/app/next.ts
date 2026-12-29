@@ -11,7 +11,7 @@ import { parseStoryTab, storyTab, topicOf, type ScreenPage, type TopicId } from 
 import { swapLines, swapMix } from "./versionSwap.js";
 
 export type NextPage = ScreenPage | "home" | "sitemap" | "tilt" | "tiltdep" | "audit";
-export type PlaceId = "home" | "traffic" | "costs" | "assets" | "results" | "compare" | "pack";
+export type PlaceId = "home" | "traffic" | "costs" | "assets" | "pricing" | "results" | "compare" | "pack";
 
 /** One page inside a place: a story tab or another page, under the name its button carries. */
 export type PlaceItem = { name: string } & ({ kind: "topic"; id: TopicId; part?: TopicPart } | { kind: "page"; page: NextPage });
@@ -34,6 +34,8 @@ export interface Place {
   name: string;
   /** The place's pages; the first is the one its name on the top bar opens. */
   items: readonly PlaceItem[];
+  /** What goes in, the choices made on it included, or what comes out: its colour on the top bar. */
+  side?: "in" | "out";
   /** The input the place is about, for the price effect card. */
   dataset?: "traffic" | "opex" | "capex";
 }
@@ -41,13 +43,14 @@ export interface Place {
 const t = (id: TopicId, name: string, part?: TopicPart): PlaceItem => ({ kind: "topic", id, name, ...(part ? { part } : {}) });
 const p = (page: NextPage, name: string): PlaceItem => ({ kind: "page", page, name });
 
-/** The top bar (UI-NEXT-002): the model in the order the money flows, then comparing and the pack. */
+/** The top bar (UI-NEXT-002): the inputs, the pricing decisions, what they come to, then comparing and the pack. */
 export const PLACES: readonly Place[] = [
   { id: "home", name: "Home", items: [p("home", "Home"), p("sitemap", "Site map")] },
-  { id: "traffic", name: "Traffic", dataset: "traffic", items: [t("traffic", "Passengers", TRAFFIC.passengers), t("traffic", "Movements", TRAFFIC.movements), t("traffic", "Pricing units", TRAFFIC.units)] },
-  { id: "costs", name: "Costs", dataset: "opex", items: [t("opex", "Operating costs"), t("allocation", "Airline share of costs"), t("escalators", "Escalators")] },
-  { id: "assets", name: "Assets", dataset: "capex", items: [t("capex", "Capital plan"), t("projects", "Project price effects"), t("assets", "Asset base"), t("depreciation", "Depreciation"), p("tiltdep", "Tilted depreciation"), t("revaluation", "Revaluation"), t("disposals", "Disposals"), t("usefulLives", "Useful lives"), t("remainingLives", "Remaining lives"), t("capexAllocation", "Airline share of assets")] },
-  { id: "results", name: "Results", items: [t("revenue", "Revenue"), t("prices", "Prices"), p("tilt", "Tilt and wash-ups"), t("washups", "Wash-up detail"), t("wacc", "Return allowed"), p("carried", "Money carried"), t("pricingPeriods", "Pricing periods"), p("periods", "Edit pricing periods"), p("window", "Any years"), p("flow", "How it works"), p("explainer", "Worked example")] },
+  { id: "traffic", name: "Traffic", side: "in", dataset: "traffic", items: [t("traffic", "Passengers", TRAFFIC.passengers), t("traffic", "Movements", TRAFFIC.movements), t("traffic", "Pricing units", TRAFFIC.units)] },
+  { id: "costs", name: "Costs", side: "in", dataset: "opex", items: [t("opex", "Operating costs"), t("allocation", "Airline share of costs"), t("escalators", "Escalators")] },
+  { id: "assets", name: "Assets", side: "in", dataset: "capex", items: [t("capex", "Capital plan"), t("projects", "Project price effects"), t("assets", "Asset base"), t("depreciation", "Depreciation"), p("tiltdep", "Tilted depreciation"), t("revaluation", "Revaluation"), t("disposals", "Disposals"), t("usefulLives", "Useful lives"), t("remainingLives", "Remaining lives"), t("capexAllocation", "Airline share of assets")] },
+  { id: "pricing", name: "Pricing", side: "in", items: [t("pricingPeriods", "Pricing periods"), p("periods", "Edit pricing periods"), t("wacc", "Return allowed"), p("tilt", "Tilt and wash-ups"), t("washups", "Wash-up detail")] },
+  { id: "results", name: "Results", side: "out", items: [t("revenue", "Revenue"), t("prices", "Prices"), p("carried", "Money carried"), p("window", "Any years"), p("flow", "How it works"), p("explainer", "Worked example")] },
   { id: "compare", name: "Compare", items: [t("changes", "What changed"), p("whatif", "What if"), p("overview", "Scenarios side by side"), p("airports", "Other airports"), p("reference", "Against another model")] },
   { id: "pack", name: "Pack", items: [p("keycharts", "Pack")] },
 ];
