@@ -41,11 +41,12 @@ const pick = { version: "Minimal capex", baseline: "Last plan" };
 const prices = (t: Table | undefined, v: string) => byYear(t, v, "Average price");
 
 describe("the shell and its pages", () => {
-  it("reaches every page from seven places and the settings menu (covers UI-NEXT-002)", () => {
-    expect(PLACES.map((p) => p.name)).toEqual(["Home", "Traffic", "Costs", "Assets", "Results", "Compare", "Pack"]);
+  it("reaches every page from eight places and the settings menu (covers UI-NEXT-002)", () => {
+    expect(PLACES.map((p) => p.name)).toEqual(["Home", "Traffic", "Costs", "Assets", "Pricing", "Results", "Compare", "Pack"]);
     const firstTwo = (id: string) => PLACES.find((p) => p.id === id)!.items.slice(0, 2).map(itemTab);
     expect(firstTwo("assets")).toEqual([storyTab("capex", 1), storyTab("projects", 1)]);
     expect(firstTwo("results")).toEqual([storyTab("revenue", 1), storyTab("prices", 1)]);
+    expect(PLACES.find((p) => p.id === "pricing")!.items.map((i) => i.name)).toEqual(["Pricing periods", "Edit pricing periods", "Return allowed", "Tilt and wash-ups", "Wash-up detail"]);
     const reached = new Set([...PLACES.flatMap((p) => p.items), ...GEAR_PAGES].map((i) => (i.kind === "topic" ? `topic:${i.id}` : i.page)));
     for (const t of TOPICS) expect(reached, t.id).toContain(`topic:${t.id}`);
     for (const page of ["home", "sitemap", "overview", "data", "versions", "settings", "periods", "flow", "explainer", "airports", "whatif", "keycharts", "window", "carried", "reference", "tilt", "tiltdep"]) expect(reached, page).toContain(page);
@@ -57,7 +58,7 @@ describe("the shell and its pages", () => {
     expect(placeOf("ds:opex_forecast")?.place.id).toBe("costs");
     expect(placeOf("settings")).toBeNull();
     const nav = renderToStaticMarkup(createElement(PlacesNav, { tab: storyTab("wacc", 1), open: () => {} }));
-    expect(nav).toMatch(/aria-current="page"[^>]*>Results</);
+    expect(nav).toMatch(/aria-current="page"[^>]*>Pricing</);
     expect(nav).not.toContain("aria-haspopup");
     expect(nav).not.toMatch(/›|&gt;/);
     // The base and what it is compared with, each in its own colour, along the foot.
@@ -209,8 +210,12 @@ describe("the shell and its pages", () => {
     const found = (r: RegExp) => r.exec(css)![1]!;
     const navy = found(/--bar: (#[0-9A-F]{6})/), row = found(/\.next-sub \{[^}]*background: (#[0-9A-F]{6})/);
     const menu = found(/\.next-places \.tab \{ color: (#[0-9A-F]{6})/), charts = found(/\.next-charts \.tab \{[^}]*color: (#[0-9A-F]{6})/), teal = "#0E6B6B";
+    // What goes in and what comes out, each in its own colour.
+    const goesIn = found(/\.next-places \.side-in \{ color: (#[0-9A-F]{6})/), comesOut = found(/\.next-places \.side-out \{ color: (#[0-9A-F]{6})/);
+    expect(new Set([menu, goesIn, comesOut]).size).toBe(3);
+    expect(PLACES.filter((p) => p.side).map((p) => `${p.name} ${p.side}`)).toEqual(["Traffic in", "Costs in", "Assets in", "Pricing in", "Results out"]);
     expect(readFileSync("src/app/styles.css", "utf8")).toContain(`--accent: ${teal}`);
-    for (const [words, bar] of [["#FFFFFF", navy], [menu, navy], [teal, row], [charts, row]] as const) expect(contrast(words, bar), `${words} on ${bar}`).toBeGreaterThanOrEqual(4.5);
+    for (const [words, bar] of [["#FFFFFF", navy], [menu, navy], [goesIn, navy], [comesOut, navy], [teal, row], [charts, row]] as const) expect(contrast(words, bar), `${words} on ${bar}`).toBeGreaterThanOrEqual(4.5);
     // A line under it on each level, and no block of colour.
     expect(css).toMatch(/\.next-places \.tab\.active \{[^}]*box-shadow: inset 0 -3px/);
     expect(css).toMatch(/\.next-row \.tab\.active \{ color: var\(--accent\); box-shadow: inset 0 -2px var\(--accent\); \}/);

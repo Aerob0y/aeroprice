@@ -21,6 +21,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 
 ## Done recently
 - 2026-12-29: every chart page starts on Overview (Michael's ask, UI-NEXT-027): all the graphs of its bar together, two wide on a computer and one on a narrow screen or phone; a press opens one beside the prices.
+- 2026-12-29: a new Pricing section on the top bar (Michael's ask, UI-NEXT-002) holds the pricing decisions: Pricing periods, Edit pricing periods, Return allowed, Tilt and wash-ups, Wash-up detail. Results keeps Revenue, Prices, Money carried, Any years, How it works and Worked example. On the bar Traffic to Pricing are blue and Results is teal (UI-NEXT-018).
 - 2026-12-28: Capital plan and Projects no longer overlap (Michael's ask, UI-PROJ-001, UI-CAPPLAN-001): the year by year table is on Capital plan, the spend by plan chart is listed there only, and Projects is now called Project price effects.
 - 2026-12-28: opex allocation charts (Michael's report, GRA-FOLD-001, CALC-OPX-003): "Other" no longer adds up shares, so it cannot pass 100% (it is the share of the rest together, or every line is drawn), and Opex Allocations runs through the forecast years instead of stopping at the last year of opex inputs.
 - 2026-12-28: one movements chart (Michael's ask, GRA-TRAF-001): Traffic's Movements chart with the passengers per movement line is gone, Movements by Market stays. Kept views, pins and the Initial proposal starter pack that used the old chart open or draw Movements by Market.

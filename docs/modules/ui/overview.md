@@ -12,8 +12,8 @@ flowchart LR
 
 The app opens on a visual landing page (your saved model, the two example airports as picture cards, templates). A model
 opens on **Home** (`src/app/home.ts`, `components/next/NextHome.tsx`): the model as boxes, each opening its page, beside
-one graph. The top bar (`components/next/Shell.tsx`) holds seven places in the order the money flows (Home, Traffic,
-Costs, Assets, Results, Compare, Pack) and a menu of settings and files; a light row under it holds the open place's
+one graph. The top bar (`components/next/Shell.tsx`) holds eight places in the order the money flows (Home, Traffic,
+Costs, Assets, Pricing, Results, Compare, Pack) and a menu of settings and files; a light row under it holds the open place's
 pages, then the page's charts, and a bar along the foot holds the scenario shown and the one compared with, for every
 page. `src/app/next.ts` is the one list of where each page sits (`PLACES`, `GEAR_PAGES`), and **Site map**, under Home
 (`src/app/siteMap.ts`), draws every page and chart from it.
