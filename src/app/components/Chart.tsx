@@ -822,10 +822,10 @@ export function Chart(props: {
     const scale = chartScale(data, props.type, splitUnit(props.unit ?? data.unit).unit);
     // Every chart offers Download image, data (Excel) and data (CSV) from its toolbar, off on a phone (GRA-STYLE-004, GRA-CSV-001).
     // On the page the scenario bar and the legend say it already; a picture or slide keeps the words (UI-NEXT-016).
-    const said = periods ? plainSubtitle(option, scenarios) : option;
+    const worded = periods ? plainSubtitle(option, scenarios) : option;
     // On a page's Overview a chart is a picture to press: no zoom to catch the wheel, no buttons (UI-NEXT-027).
-    const plainOne = glance ? { ...said, dataZoom: [], toolbox: { ...said.toolbox, show: false } } as typeof said : said;
-    const kept = lock.current ? withAxes(plainOne, lock.current) : plainOne;
+    const said = glance ? { ...worded, dataZoom: [], toolbox: { ...worded.toolbox, show: false } } as typeof worded : worded;
+    const kept = lock.current ? withAxes(said, lock.current) : said;
     const withTools = () => withDownload(withLock(kept, !!lock.current, () => toggleLock.current()), () => openDownload.current(), () => saveExcel.current(), () => saveCsv.current(), () => copyPicture.current());
     // They are one button in the row over the chart, or, on one of several small charts, show under the pointer.
     const shownOption = phone ? kept : row ? { ...kept, toolbox: { ...kept.toolbox, show: false } } as typeof kept : periods && !lock.current ? { ...withTools(), toolbox: { ...withTools().toolbox, iconStyle: { opacity: over.current ? 1 : 0 } } } as typeof kept : withTools();

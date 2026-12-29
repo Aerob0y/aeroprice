@@ -43,6 +43,6 @@ describe("a page's Overview (covers UI-NEXT-027)", () => {
     const css = readFileSync("src/app/components/next/next.css", "utf8");
     expect(css).toContain(".next-glance { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));");
     expect(css).toContain("@media (max-width: 899px) { .next-glance { grid-template-columns: minmax(0, 1fr); } }");
-    expect(readFileSync("src/app/components/Chart.tsx", "utf8")).toContain("glance ? { ...said, dataZoom: [], toolbox: { ...said.toolbox, show: false } }");
+    expect(readFileSync("src/app/components/Chart.tsx", "utf8")).toContain("glance ? { ...worded, dataZoom: [], toolbox: { ...worded.toolbox, show: false } }");
   });
 });
