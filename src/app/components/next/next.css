@@ -185,6 +185,25 @@ main.next-page { max-width: 1680px; }
 .next-look .charged-grid input { width: 7.5em; }
 .next-look .version-chip b { min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--accent-tint); text-align: center; }
 
+/* A page's Overview (UI-NEXT-027): its graphs two to a row, one on a narrow screen, each a press away from its own page. */
+.next-glance { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.next-glance > .next-card { position: relative; max-height: 500px; overflow: hidden; cursor: pointer; }
+.next-glance > .next-card:hover, .next-glance > .next-card:focus-within { border-color: var(--accent); }
+.next-glance .chart canvas { cursor: pointer; }
+/* What is longer than a graph shows its top. */
+.next-glance > .tall::after { content: ""; position: absolute; inset: auto 0 0; height: 64px; background: linear-gradient(transparent, var(--ground, var(--card))); }
+/* A graph's own settings and notes wait on its page. */
+.next-glance :is(.controls, .story-next, .actions, .view-actions, .about-note) { display: none; }
+.next-glance :is(.panel, .view-card) { border: 0; padding: 0; margin: 0; background: none; }
+.next-glance .next-price .next-fit { height: 300px; }
+@media (max-width: 899px) { .next-glance { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 699px) {
+  .next-glance { gap: 0; margin: 0 -8px; }
+  .next-glance .next-price .next-fit { height: 240px; }
+  .next-glance > .next-card { max-height: 400px; padding: 10px 8px; border: 0; border-radius: 0; }
+  .next-glance > .next-card:nth-child(even) { --ground: #EAF3F1; background: var(--ground); }
+}
+
 /* Tilt and wash-ups */
 .next-choice { display: inline-flex; align-items: center; gap: 8px; color: var(--quiet); }
 .next-tick { display: inline-flex; align-items: center; gap: 6px; }

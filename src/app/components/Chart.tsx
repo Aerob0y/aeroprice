@@ -5,7 +5,7 @@
  * the legend below the plot so it never overlaps the data.
  */
 import { withDrawnSeries } from "../../graphing/mixed.js";
-import { linesOf, PAIR, PairContext, pairTitle, rowsOf, sharedStep, usePairNeeds, wordsWidth, yearStep, type PairShared } from "./next/pair.js";
+import { GlanceContext, linesOf, PAIR, PairContext, pairTitle, rowsOf, sharedStep, usePairNeeds, wordsWidth, yearStep, type PairShared } from "./next/pair.js";
 import * as echarts from "echarts";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -669,7 +669,8 @@ export function Chart(props: {
   const phone = usePhone();
   // On a card that offers drill-through (UI-DRILL-001), a click also opens the rows behind the value.
   const periods = useContext(PeriodsContext);
-  const drillTo = useContext(DrillContext);
+  const glance = useContext(GlanceContext), drills = useContext(DrillContext);
+  const drillTo = glance ? null : drills;
   const drill = useRef(drillTo);
   drill.current = drillTo;
   // The airport's chart colours and ratios from the input files (GRA-STYLE-003), and the source line for images.
@@ -729,7 +730,7 @@ export function Chart(props: {
   // A small chart's own buttons show while the pointer is over it; where nothing can hover they always show.
   const over = useRef(typeof window !== "undefined" && !!window.matchMedia?.("(hover: none)").matches);
   const hover = (on: boolean) => {
-    if (phone || row || !periods || lock.current || window.matchMedia("(hover: none)").matches) return;
+    if (glance || phone || row || !periods || lock.current || window.matchMedia("(hover: none)").matches) return;
     over.current = on;
     chart.current?.setOption({ toolbox: { iconStyle: { opacity: on ? 1 : 0 } } });
   };
@@ -821,7 +822,9 @@ export function Chart(props: {
     const scale = chartScale(data, props.type, splitUnit(props.unit ?? data.unit).unit);
     // Every chart offers Download image, data (Excel) and data (CSV) from its toolbar, off on a phone (GRA-STYLE-004, GRA-CSV-001).
     // On the page the scenario bar and the legend say it already; a picture or slide keeps the words (UI-NEXT-016).
-    const said = periods ? plainSubtitle(option, scenarios) : option;
+    const worded = periods ? plainSubtitle(option, scenarios) : option;
+    // On a page's Overview a chart is a picture to press: no zoom to catch the wheel, no buttons (UI-NEXT-027).
+    const said = glance ? { ...worded, dataZoom: [], toolbox: { ...worded.toolbox, show: false } } as typeof worded : worded;
     const kept = lock.current ? withAxes(said, lock.current) : said;
     const withTools = () => withDownload(withLock(kept, !!lock.current, () => toggleLock.current()), () => openDownload.current(), () => saveExcel.current(), () => saveCsv.current(), () => copyPicture.current());
     // They are one button in the row over the chart, or, on one of several small charts, show under the pointer.
@@ -864,7 +867,7 @@ export function Chart(props: {
         return { start, end, from: shortYears(from), to: shortYears(to) };
       },
     };
-  }, [props.data, props.type, props.title, props.unit, (props.context ?? []).join("\u0000"), props.fold, props.decorate, phone, style, names, scenarios, locked, periods, paired, pair, row, props.rows, props.decorate || pair ? size.height : 0, props.decorate ? space.width : 0]);
+  }, [glance, props.data, props.type, props.title, props.unit, (props.context ?? []).join("\u0000"), props.fold, props.decorate, phone, style, names, scenarios, locked, periods, paired, pair, row, props.rows, props.decorate || pair ? size.height : 0, props.decorate ? space.width : 0]);
 
   return (
     <>
