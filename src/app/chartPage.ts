@@ -746,6 +746,9 @@ export function openingStep(id: TopicId): number {
   return MAIN_STEPS[id]?.[0] ?? 1;
 }
 
+/** The first choice on a page's bar, in place of a chart's id: its graphs all together (UI-NEXT-027). */
+export const OVERVIEW = "overview";
+
 /** How many charts a page pins as its Main charts before the reader pins their own (UI-LAB-007). */
 export const MAIN_DEFAULT = 4;
 /** Pages that pin more: Capital plan has its year by year table beside its four charts. */

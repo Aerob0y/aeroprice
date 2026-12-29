@@ -58,6 +58,9 @@ export const GEAR_PAGES: readonly PlaceItem[] = [p("versions", "Scenarios"), p("
 /** The tab a page opens; What changed opens on its bridge, the price first (UI-NEXT-006). */
 export const itemTab = (i: PlaceItem): string => (i.kind === "topic" ? storyTab(i.id, i.id === "changes" ? 2 : i.part?.steps[0] ?? 1) : i.page);
 
+/** Whether a tab is the one a page of charts opens on from the menu, so it starts on the page's Overview (UI-NEXT-027). */
+export const opensPage = (tab: string): boolean => { const at = placeOf(tab)?.item; return at?.kind === "topic" && itemTab(at) === tab; };
+
 /** The place and page a tab belongs to; null for a page behind the settings button, the landing page and About. */
 export function placeOf(tab: string): { place: Place; item: PlaceItem } | null {
   const story = parseStoryTab(tab), topic = story?.topic ?? (tab.startsWith("ds:") ? topicOf(tab.slice(3)) : null);

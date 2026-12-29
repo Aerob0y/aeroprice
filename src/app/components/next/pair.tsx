@@ -82,6 +82,8 @@ interface PairValue {
   side: boolean;
   need: (id: string, needs: PairNeeds | null) => void;
 }
+/** Set round the graphs of a page's Overview (UI-NEXT-027): pictures to press, with no zoom, buttons or rows behind a value. */
+export const GlanceContext = createContext(false);
 export const PairContext = createContext<PairValue | null>(null);
 
 /** The first card's Chart and Table buttons, for a ready-made chart, which says here that it has numbers to show. */

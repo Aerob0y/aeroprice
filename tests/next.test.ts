@@ -141,7 +141,7 @@ describe("the shell and its pages", () => {
     expect(html).toMatch(/<label class="next-icon next-compare( on)?" title="Compare"><svg.*?<\/svg><select aria-label="Compare">/);
     expect(html).not.toMatch(/>(Chart|Table|Compare|Change|Add to pack)</);
     expect(html).not.toContain("Edit data");
-    expect(html).toMatch(/aria-label="Charts"><button class="tab active" aria-current="true">/);
+    expect(html).toMatch(/aria-label="Charts"><button class="tab">Overview<\/button><button class="tab active" aria-current="true">/);
     // No small pictures of the page's charts: the one drawn is the second chart's.
     expect(html.slice(0, html.indexOf('aria-label="Second chart"'))).not.toContain("mini-chart");
     expect(html).not.toContain("lab-strip");

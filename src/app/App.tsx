@@ -36,7 +36,7 @@ import { HowItWorks } from "./components/HowItWorks.js";
 import { ChartPage, VersionSwapBox } from "./components/ChartPage.js";
 import { IsolatePanel } from "./components/Isolate.js";
 import { assetNamesOf, emptyIsolate, fullName, isolateNote, isolateMix, isolateSections, mergeIsolated, type IsolateDraft } from "./isolate.js";
-import { hasPage, type OtherTab } from "./chartPage.js";
+import { hasPage, OVERVIEW, type OtherTab } from "./chartPage.js";
 import { settingFieldId } from "./checks.js";
 import { SavedViewPanel, StepChartView, type StoryContext } from "./components/Story.js";
 import { OverviewPage } from "./components/Overview.js";
@@ -73,7 +73,7 @@ import type { Table } from "../contracts/table.js";
 import { nodeTitle } from "./names.js";
 import { actualYears, unpricedInputRows } from "./actuals.js";
 import { warningList } from "./warnings.js";
-import { GEAR_PAGES, itemTab, placeOf, type SecondChart, type TopicPart } from "./next.js";
+import { GEAR_PAGES, itemTab, opensPage, placeOf, type SecondChart, type TopicPart } from "./next.js";
 import { PagesBar, PlacesNav, ScenarioSwitch } from "./components/next/Shell.js";
 import { NextHome } from "./components/next/NextHome.js";
 import { SiteMap } from "./components/next/SiteMap.js";
@@ -228,7 +228,7 @@ export function App() {
   const currentTopic: TopicId | null = story ? story.topic : tab.startsWith("ds:") ? topicOf(tab.slice(3)) : null;
   const [lastTab, setLastTab] = useState<Partial<Record<TopicId, Tab>>>({});
   // A chart picked on the site map, for the page it opens (UI-SITE-001).
-  const [openOn, setOpenOn] = useState<string | undefined>(undefined);
+  const [openOn, setOpenOn] = useState<string | undefined>(() => (opensPage(tab) ? OVERVIEW : undefined));
   const open = (t: Tab, chart?: string) => {
     setOpenOn(chart);
     const p = parseStoryTab(t);
@@ -237,7 +237,9 @@ export function App() {
     setTab(t);
     if (typeof window !== "undefined" && typeof window.scrollTo === "function" && p) window.scrollTo(0, 0);
   };
-  const openTopic = (id: TopicId) => open(lastTab[id] ?? storyTab(id, 1));
+  // From the menu, Home and the site map a page opens on its Overview (UI-NEXT-027); a link to one chart opens that chart.
+  const openPage = (t: Tab, chart?: string) => open(t, chart ?? (opensPage(t) ? OVERVIEW : undefined));
+  const openTopic = (id: TopicId) => { const last = lastTab[id] && placeOf(lastTab[id])?.item; openPage((last ? itemTab(last) : storyTab(id, 1)) as Tab); };
   // The input a page is about, if any: its pages show that input's own versions (UI-VER-002).
   const pageInput = currentTopic ? PAGE_INPUT[currentTopic] ?? null : null;
   const { pick, bar, setPick: setScenarios, label: versionLabel, list: versionList } = useVersionBar(results, model.datasets.versions, state.name, null);
@@ -450,7 +452,7 @@ export function App() {
         {presenting
           ? <button className="brand brand-airport" title="Home" onClick={() => open(openingTab("open"))}>{state.branding?.logo && <img src={state.branding.logo} alt="" />}{presentedName(state.branding, state.name)}</button>
           : <button className={loaded ? "brand next-name" : "brand"} title="Start page" onClick={() => setTab("start")}>aeroprice</button>}
-        {loaded && <PlacesNav tab={tab} open={(t, place) => { const id = parseStoryTab(t)?.topic; if (id && place.id !== "compare") openTopic(id); else open(t as Tab); }} />}
+        {loaded && <PlacesNav tab={tab} open={(t, place) => { const id = parseStoryTab(t)?.topic; if (id && place.id !== "compare") openTopic(id); else openPage(t as Tab); }} />}
         {loaded && show.dataMenu && <Menu className="next-gear" title="Model and settings" label={<GearIcon />} active={tab === "audit" || GEAR_PAGES.some((g) => itemTab(g) === tab)} choices={[
           ...GEAR_PAGES.filter((g) => pageAllowed(itemTab(g) as Parameters<typeof pageAllowed>[0], !!readOnly)).map((g) => ({ key: g.name, label: g.name, group: "pages", on: tab === itemTab(g), pick: () => open(itemTab(g) as Tab) })),
           ...dataMenuItems(true, !!readOnly).map((d) => ({ key: d.label, label: d.label, group: d.group, disabled: d.disabled ?? false, pick: () => fileAction(d.action) })),
@@ -462,7 +464,7 @@ export function App() {
         {loaded && show.warnings && result && <WarningsFlag list={warningList(result.report.warnings, nodeTitle)} closed={closedWarnings} setClosed={setClosedWarnings} />}
       </header>
       {/* One light row under the menu: the place's pages, then the page's charts, which a chart page puts here (UI-NEXT-017). */}
-      {loaded && <div className="next-sub"><PagesBar tab={tab} open={(t) => { const id = parseStoryTab(t)?.topic; if (id && id !== "changes" && (!lastTab[id] || placeOf(lastTab[id])?.item === placeOf(t)?.item)) openTopic(id); else open(t as Tab); }} shown={(t) => !(presenting && t === "airports")}
+      {loaded && <div className="next-sub"><PagesBar tab={tab} open={(t) => openPage(t as Tab)} shown={(t) => !(presenting && t === "airports")}
         extra={tab === "keycharts" && show.dataMenu ? <>{packDownloads(!!readOnly).map((d) => <button key={d.label} className="next-action" disabled={d.disabled ?? false} onClick={() => fileAction(d.action)}>{d.label}</button>)}</> : undefined} />
       <div ref={setChartsBar} /></div>}
       {error && <div className="issue error banner" onClick={() => setError(null)}><span>{error}</span><button className="banner-close" title="Close" aria-label="Close">×</button></div>}
@@ -475,8 +477,8 @@ export function App() {
         {tab === "about" && <About onAction={fileAction} onHome={() => setTab("start")} />}
         {tab === "data" && !readOnly && <DataTab state={state} status={status} apply={apply} applyAll={applyAll} selected={selected} onSelect={setSelected} results={results} />}
         {tab === "flow" && <HowItWorks results={results} version={pick.version} setVersion={(v) => setPick({ version: v, baseline: pick.baseline })} go={(t) => open(t as Tab)} title={nodeTitle} />}
-        {tab === "home" && loaded && <NextHome name={presenting ? presentedName(state.branding, state.name) : state.name} results={seen} pick={seenPick} shown={(t) => !(presenting && t === "airports")} go={(t) => open(t as Tab)} />}
-        {tab === "sitemap" && loaded && <SiteMap results={results} custom={state.customCharts} shown={(t) => !(presenting && t === "airports")} gear={show.dataMenu ? GEAR_PAGES.filter((g) => pageAllowed(itemTab(g) as Parameters<typeof pageAllowed>[0], !!readOnly)) : []} go={(t, chart) => open(t as Tab, chart)} />}
+        {tab === "home" && loaded && <NextHome name={presenting ? presentedName(state.branding, state.name) : state.name} results={seen} pick={seenPick} shown={(t) => !(presenting && t === "airports")} go={(t) => openPage(t as Tab)} />}
+        {tab === "sitemap" && loaded && <SiteMap results={results} custom={state.customCharts} shown={(t) => !(presenting && t === "airports")} gear={show.dataMenu ? GEAR_PAGES.filter((g) => pageAllowed(itemTab(g) as Parameters<typeof pageAllowed>[0], !!readOnly)) : []} go={(t, chart) => openPage(t as Tab, chart)} />}
         {loaded && (tab === "tilt" || tab === "tiltdep") && <TiltPage key={tab} view={tab === "tilt" ? "price" : "depreciation"} results={results} version={pick.version} parameters={results["input:parameters"]} runMixes={runMixes} />}
         {tab === "overview" && <OverviewPage results={results} version={pick.version} go={(t) => open(t as Tab)} model={model} />}
         {/* Tabs with a chart page open on it, at the step's chart (UI-LAB-001). */}

@@ -6,18 +6,17 @@
  */
 import { About } from "./About.js";
 import { dollarsPerUnit } from "../../graphing/mixed.js";
-import type * as echarts from "echarts";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import type { ChartData, ChartSpec, ChartView, KeyChart } from "../../contracts/chart.js";
 import type { Edit } from "../../state/app.js";
 import type { Table } from "../../contracts/table.js";
-import { aggregate, columnValues, drillState } from "../../graphing/aggregate.js";
+import { columnValues, drillState } from "../../graphing/aggregate.js";
 import { chartContext, subtitleWords } from "../../graphing/context.js";
 import { filterDefs } from "../../graphing/filters.js";
 import { applyView, updateView, viewOf, type Shown } from "../../graphing/options.js";
 import { isPassengers, tableUnitWords } from "../../graphing/chartTable.js";
-import { CUSTOM, customChart, customCharts, keptKey, keyChartTag, mainCharts, openingStep, partCharts, partMains, searchCharts, togglePin, viewName } from "../chartPage.js";
+import { CUSTOM, OVERVIEW, customChart, customCharts, keptKey, keyChartTag, mainCharts, openingStep, partCharts, partMains, searchCharts, togglePin, viewName } from "../chartPage.js";
 import { activeSwaps, type SwapLine } from "../versionSwap.js";
 import { specOnLines } from "../inputVersions.js";
 import { chartForStep, compareGap, compareSpec, everyVersionSpec, entryChart, labKeyChart, labStartSpec, labStory, listedCharts, mainSpec, keyTitle, isOwnTitle, pageChart, pageCharts, panelTitles, openLabKeyChart, storyMove, sameColours, sharedAxis, type CompareMode, type PageChart, type SpecChart, type StepItem, type StoryEntry, type TableItem, alignYears, hasPage, type OtherTab } from "../chartPage.js";
@@ -32,6 +31,7 @@ import { PriceGraph } from "./next/PriceGraph.js";
 import { UnderPair } from "./next/PriceGraph.js";
 import { ChangeIcon, CompareIcon, EffectIcon, HoldIcon, intoRow, OtherIcon, PackIcon, PriceIcon, TableButton } from "./next/Shell.js";
 import { PairProvider, ShowAsContext } from "./next/pair.js";
+import { build, decorateWith, drawAlone, Glance } from "./next/Glance.js";
 import { ChartNotes, LabelsPick, PeriodsPick, SeriesTicks, viewDecorate } from "./ChartOptions.js";
 import { ChartTableView, TableChoices } from "./ChartTable.js";
 import { periodFirstYears } from "../../graphing/categoryPrices.js";
@@ -48,7 +48,6 @@ import { Glossed } from "./Glossary.js";
 
 /** Taller than a story chart: the page gives the chart the screen. */
 
-type Decorate = (option: echarts.EChartsOption, data: ChartData) => echarts.EChartsOption;
 /** The most versions Every version draws before the rest fold into "Other" (UI-LAB-012). */
 const MAX_EVERY = 7;
 
@@ -87,27 +86,6 @@ export function useAlignedCharts(): [RefObject<HTMLDivElement | null>, RefObject
 
 /** The Change button shows the section itself, so it starts unfolded (UI-NEXT-004). */
 const openSections = (el: HTMLDivElement | null) => el?.querySelectorAll("details").forEach((d) => { if (d.classList.contains("lab-change")) d.open = true; });
-
-/** Aggregate a spec, catching the errors a chart can meet (a missing column, the same version twice). */
-function build(table: Table | undefined, spec: ChartSpec | null, yearEndMonth: number | undefined): { data: ChartData | null; error: string | null } {
-  if (!table || !spec) return { data: null, error: null };
-  try {
-    return { data: aggregate(table, spec, { yearEndMonth }), error: null };
-  } catch (e) {
-    return { data: null, error: e instanceof Error ? e.message : String(e) };
-  }
-}
-
-/** The view's legend and axis settings, then the shared value axis when there is one. */
-function decorateWith(view: ChartView, axis: { min: number; max: number } | null, labels: Parameters<typeof viewDecorate>[1] = {}): Decorate | undefined {
-  const own = viewDecorate(view, labels);
-  if (!axis) return own;
-  return (option, data) => {
-    const o = own ? own(option, data) : option;
-    const fix = (a: object) => ({ ...a, min: axis.min, max: axis.max, scale: false });
-    return { ...o, yAxis: (Array.isArray(o.yAxis) ? o.yAxis.map(fix) : fix(o.yAxis ?? {})) as NonNullable<echarts.EChartsOption["yAxis"]> };
-  };
-}
 
 export function ChartPage(props: {
   topic: TopicId;
@@ -159,9 +137,14 @@ export function ChartPage(props: {
   // One of the pages a topic is split into lists its own charts, and none lists a chart another page has; a kept view can still open any (UI-NEXT-020, UI-SITE-003).
   const part = next?.part;
   const list = useMemo(() => { const own = listedCharts(props.topic, whole, ctx.results); return part ? partCharts(own, part) : own; }, [props.topic, whole, ctx.results, part]);
-  const [chosen, setChosen] = useState<{ step: number; id: string } | null>(props.openOn ? { step: props.step, id: props.openOn } : null);
+  const [chosen, setChosen] = useState<{ step: number; id: string } | null>(null);
   // A new step (from Overview or a story link) shows that step's chart; a pick from the list wins until then.
-  const chartId = chosen && chosen.step === props.step ? chosen.id : chartForStep(props.topic, props.step === 1 ? openingStep(props.topic) : props.step, part ? list : whole);
+  const wanted = chosen && chosen.step === props.step ? chosen.id : props.openOn ?? chartForStep(props.topic, props.step === 1 ? openingStep(props.topic) : props.step, part ? list : whole);
+  // Main charts (UI-LAB-007): the page's pinned charts, kept in the model; a pin adds or takes one off.
+  const mains = part ? partMains(props.topic, list, part, props.mainCharts) : mainCharts(props.topic, list, props.mainCharts);
+  // The page's graphs together come first on its bar, where it has more than one (UI-NEXT-027).
+  const hasOverview = mains.length > 1, overview = hasOverview && wanted === OVERVIEW;
+  const chartId = wanted === OVERVIEW ? mains[0]?.id ?? "" : wanted;
   const setChartId = (id: string) => setChosen({ step: props.step, id });
   const [edits, setEdits] = useState<Record<string, ChartSpec>>({});
   // The second space holds the compared scenario's chart or the difference while this is on.
@@ -169,7 +152,7 @@ export function ChartPage(props: {
   const [leftSlot, rightSlot] = useAlignedCharts();
   const [mode, setMode] = useState<CompareMode>("forecast");
   // The prices page is the price already: beside it stands what makes it.
-  const second: SecondChart | null = rightOpen ? null : next.second === "price" && props.topic === "prices" ? "other" : next.second;
+  const second: SecondChart | null = overview || rightOpen ? null : next.second === "price" && props.topic === "prices" ? "other" : next.second;
   const otherTab: OtherTab = props.otherTab ?? { topic: props.topic === "revenue" ? "opex" : "revenue", chartId: null, version: null };
   const tabView = second === "other";
   const [sameScale, setSameScale] = useState(true);
@@ -190,7 +173,7 @@ export function ChartPage(props: {
   const [viewForm, setViewForm] = useState<{ id: string | null; view: string; slide: string; title: string; subtitle: string } | null>(null);
   const [customName, setCustomName] = useState<string | null>(null);
 
-  const item = pageChart(whole.some((c) => c.id === chartId) ? whole : list, chartId);
+  const item = overview ? null : pageChart(whole.some((c) => c.id === chartId) ? whole : list, chartId);
   const chart: SpecChart | null = item?.kind === "spec" ? item : null;
   const step: StepItem | null = item?.kind === "step" ? item : null;
   const tableItem: TableItem | null = item?.kind === "table" ? item : null;
@@ -291,30 +274,16 @@ export function ChartPage(props: {
   const otherItem = pageChart(otherList, otherTab.chartId ?? chartForStep(otherTab.topic, openingStep(otherTab.topic), otherList));
   const otherVersion = otherTab.version ?? ctx.pick.version;
   useDemand(otherItem?.kind === "spec" && tabView ? otherItem.node : null);
+  // Both charts compare: the compared scenario is dashed on this one too, its total over bars (UI-NEXT-021).
   const otherBuilt = useMemo(() => {
-    if (!tabView || !otherItem || otherItem.kind !== "spec") return null;
-    const t2 = ctx.results[otherItem.node];
-    if (!t2) return null;
-    const measures = t2.columns.filter((c) => c.role === "fact").map((c) => c.name);
-    const versioned = t2.columns.some((c) => c.name === "Version");
-    const s1 = mainSpec(labStartSpec(otherItem, defaultSpec(t2, otherItem.node, otherItem.name), measures), otherItem, otherVersion, versioned);
-    // Both charts compare: the compared scenario is dashed on this one too.
-    const s2 = dashed && versioned && !otherItem.allVersions && s1.type === "line" && ctx.pick.baseline && ctx.pick.baseline !== otherVersion ? { ...s1, baseline: ctx.pick.baseline } : s1;
-    const b = build(t2, s2, ym);
-    return { spec: s2, ...b };
+    const t2 = tabView && otherItem?.kind === "spec" ? ctx.results[otherItem.node] : undefined;
+    return t2 && otherItem?.kind === "spec" ? drawAlone(otherItem, t2, { version: otherVersion, baseline: dashed ? ctx.pick.baseline : null }, ym) : null;
   }, [tabView, otherItem, otherVersion, ctx.results, ym, dashed, ctx.pick.baseline]);
+  const otherLine = useMemo(() => (otherBuilt?.compared ? decorateWith({ comparedLine: true }, null, { compared: otherBuilt.compared }) : undefined), [otherBuilt]);
   // Every page's charts, for the list of them: read once the page has been drawn, as it goes through every result.
   const [listed, setListed] = useState(false);
   useEffect(() => { if (listed) return; const id = setTimeout(() => setListed(true), 300); return () => clearTimeout(id); }, [listed]); // eslint-disable-line react-hooks/exhaustive-deps
   const everyChart = useMemo(() => (TOPICS.filter((x) => hasPage(x.id) && (listed || x.id === otherTab.topic)).map((x) => ({ topic: x.id, name: x.name, charts: listedCharts(x.id, pageCharts(x.id, ctx.results), ctx.results) }))), [listed, otherTab.topic, ctx.results]); // eslint-disable-line react-hooks/exhaustive-deps
-  // The compared scenario's total over a second chart of bars, dashed as on the first (UI-NEXT-021).
-  const otherLine = useMemo(() => {
-    const s = otherBuilt?.spec, t2 = otherItem?.kind === "spec" ? ctx.results[otherItem.node] : undefined;
-    if (!dashed || !s || !t2 || otherItem?.kind !== "spec" || otherItem.allVersions || s.type === "line" || !ctx.pick.baseline || ctx.pick.baseline === otherVersion) return undefined;
-    const spec2 = compareSpec(s, otherItem, { version: otherVersion, baseline: ctx.pick.baseline }, "forecast", t2.columns.some((c) => c.name === "Version"));
-    const data = spec2 && build(t2, spec2, ym).data;
-    return data ? decorateWith({ comparedLine: true }, null, { compared: { data, name: ctx.pick.baseline } }) : undefined;
-  }, [otherBuilt, otherItem, otherVersion, ctx.results, ym, dashed, ctx.pick.baseline]);
   // The price beside the chart, on the same years as it (UI-NEXT-015): the chart's own where some were chosen.
   const priced = useMemo(() => (second === "price" || second === "effect" ? homeCharts(ctx.results, ctx.pick) : null), [second, ctx.results, ctx.pick.version, ctx.pick.baseline]); // eslint-disable-line react-hooks/exhaustive-deps
   const byFy = !!shown && spec?.x === "FY" && !view.table;
@@ -455,8 +424,6 @@ export function ChartPage(props: {
     const to = storyMove(props.keyCharts.list, story, id, by);
     if (to !== null) props.keyCharts.apply({ kind: "moveChart", id, to });
   };
-  // Main charts (UI-LAB-007): the page's pinned charts, kept in the model; a pin adds or takes one off.
-  const mains = part ? partMains(props.topic, list, part, props.mainCharts) : mainCharts(props.topic, list, props.mainCharts);
   const pinned = (c: PageChart) => mains.some((m) => m.id === c.id);
   const pin = (c: PageChart) => props.keyCharts.apply({ kind: "setMainCharts", topic: props.topic, ids: part ? [...mainCharts(props.topic, whole, props.mainCharts).map((m) => m.id).filter((id) => !list.some((m) => m.id === id)), ...togglePin(props.topic, list, mains.map((m) => m.id), c.id)] : togglePin(props.topic, list, props.mainCharts, c.id) });
   const [query, setQuery] = useState("");
@@ -625,6 +592,7 @@ export function ChartPage(props: {
           )}
         </details>
   );
+  const drawTable = (i: TableItem) => (i.view === "priceSolve" ? <PriceSolveTable table={ctx.results[i.node]} version={ctx.pick.version} /> : i.view === "airlinePeriods" ? <AirlinePeriodsTable table={ctx.results[i.node]} version={ctx.pick.version} /> : i.view === "airlineAgreements" ? <AgreementsTable table={ctx.results[i.node]} airlines={ctx.results.airline_charges} version={ctx.pick.version} /> : <ResultTable table={ctx.results[i.node]} version={ctx.pick.version} />);
   const middle = <>
         {/* No heading over a chart; an open view shows its slide title (UI-LAB-005, UI-LAB-006). */}
         {activeEntry?.note && <h2 className="story-question">{activeEntry.note}</h2>}
@@ -632,7 +600,7 @@ export function ChartPage(props: {
         {missing && <div className="issue warning">{missing}</div>}
         {!item && <p className="hint">No charts for this tab yet.</p>}
         {step && <div ref={leftSlot}><StepChartView key={`${step.id}|${step.ownCompare || !rightOpen ? "" : ctx.pick.baseline}`} chart={step.chart} ctx={{ ...(step.ownCompare || dashOn ? ctx : pickTo(ctx.pick.version)), viewOptions: viewOpts, onViewOptions: setViewOpts }} title={step.name} /></div>}
-        {tableItem && (tableItem.view === "priceSolve" ? <PriceSolveTable table={ctx.results[tableItem.node]} version={ctx.pick.version} /> : tableItem.view === "airlinePeriods" ? <AirlinePeriodsTable table={ctx.results[tableItem.node]} version={ctx.pick.version} /> : tableItem.view === "airlineAgreements" ? <AgreementsTable table={ctx.results[tableItem.node]} airlines={ctx.results.airline_charges} version={ctx.pick.version} /> : <ResultTable table={ctx.results[tableItem.node]} version={ctx.pick.version} />)}
+        {tableItem && drawTable(tableItem)}
         {chart && !table && <p className="hint">{isOnDemand(chart.node) ? "Building this table…" : "No results for this chart yet."}</p>}
         {built.error && <div className="issue error">{built.error}</div>}
         {/* At the top level "All Market" is left out, which opens nothing. */}
@@ -709,12 +677,16 @@ export function ChartPage(props: {
     <div className={["next-topic", beside && "with-side", (swapSection || isolateSection || story.length > 0) && "with-row"].filter(Boolean).join(" ")}>
       <div className="next-main">
         {inBar(<div className="next-row next-charts" role="group" aria-label="Charts">
+          {hasOverview && <button ref={overview ? intoRow : undefined} className={overview ? "tab active" : "tab"} aria-current={overview ? "true" : undefined} onClick={() => { setChartId(OVERVIEW); setPanel(null); setViewForm(null); setMissing(null); setActive(null); }}>Overview</button>}
           {/* The open chart is named even when it is not one of these (picked from All charts, the site map or a link). */}
           {(item && !mains.some((c) => c.id === item.id) ? [...mains, item] : mains).map((c) => <button key={c.id} ref={c.id === item?.id ? intoRow : undefined} className={c.id === item?.id ? "tab active" : "tab"} aria-current={c.id === item?.id ? "true" : undefined} disabled={c.kind === "spec" && !ctx.results[c.node] && !isOnDemand(c.node)} onClick={() => { setChartId(c.id); setMissing(null); setActive(null); }}>{c.name}</button>)}
           <button className={panel === "all" ? "tab active" : "tab"} aria-expanded={panel === "all"} onClick={() => setPanel(panel === "all" ? null : "all")}>All charts ({list.length})</button>
         </div>)}
         {panel === "all" && <section className="next-card next-all">{allCharts}</section>}
-        <UnderPair.Provider value={under}>
+        {overview ? <>
+          {props.note && <p className="lab-note">{props.note}</p>}
+          <Glance charts={mains} ctx={ctx} kept={(c) => props.keptCharts?.[keptKey(props.topic, c.id)]} options={viewOpts} table={drawTable} open={(id) => { setChartId(id); window.scrollTo(0, 0); }} />
+        </> : <UnderPair.Provider value={under}>
         <PeriodsContext.Provider value={view.periods?.mode === "none" ? null : periodsHere}><PairProvider fixed={byFy && view.years ? alignedMain?.categories ?? null : null}><div className="next-pair">
         <section className="next-card next-chart">
           <div className="next-tools">
@@ -758,7 +730,7 @@ export function ChartPage(props: {
         </section>
         </div></PairProvider></PeriodsContext.Provider>
         <div ref={setUnder} className="next-under" />
-        </UnderPair.Provider>
+        </UnderPair.Provider>}
       </div>
       <aside className="next-side">
         {/* Opened by Add to pack: the views and their form come to the top. */}
