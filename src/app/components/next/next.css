@@ -58,8 +58,8 @@
 .next-sub > div:has(.next-row)::before { content: ""; position: absolute; left: -25px; top: 8px; bottom: 8px; width: 1px; background: var(--edge); }
 .next-sub > div > .next-row { min-width: 0; }
 /* What the pack page does, as buttons, not pages (UI-NEXT-024). */
-.next-sub .next-pages:has(> .next-action) { align-items: center; gap: 8px; padding-top: 5px; padding-bottom: 5px; }
-.next-action { flex: none; padding: 3px 12px; font-size: 13px; background: var(--card); }
+.next-sub .next-does { display: flex; align-items: center; gap: 8px; padding: 5px 0; }
+.next-share .menu-button { padding: 3px 12px; min-height: 0; font-size: 13px; background: var(--card); }
 .next-sub:has(.next-row) { border-bottom: 1px solid var(--line); }
 .next-sub > * { min-width: 0; max-width: 100%; }
 .next-row { display: flex; align-items: stretch; overflow-x: auto; scrollbar-width: none; }
@@ -205,6 +205,32 @@ main.next-page { max-width: 1680px; }
   .next-glance > .next-card:nth-child(even) { --ground: #EAF3F1; background: var(--ground); }
 }
 
+/* Round 2 of small fixes (UI-NEXT-028, 029). */
+/* The worked example's four panels fit the width they have, never wider than the screen (UI-EXPLAIN-004). */
+.explainer-panels { display: block; width: 100%; max-width: 760px; height: auto; }
+/* A card on an Overview that shows only its top says so with a mark at its foot. */
+.next-glance > .tall::before { content: "⌄"; position: absolute; left: 50%; bottom: 8px; z-index: 1; width: 34px; height: 22px; margin-left: -17px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--accent); font-size: 18px; line-height: 14px; text-align: center; }
+/* One chart to a card there: a second one waits on the chart's own page, and a bridge with nothing changed is left out. */
+.next-glance .chart-frame ~ .chart-frame, .next-glance .view ~ .view, .next-glance > .next-card:has(.no-change) { display: none; }
+/* Every card of a pair has the same edge. */
+.next-chart { border: 1px solid var(--line); border-radius: 14px; }
+.carried-none { margin: 4px 0 12px; color: var(--quiet); }
+.ov-key { margin-top: 2px; }
+@media (max-width: 699px) {
+  /* No boxes on a phone on the other pages either (UI-NEXT-022): each section runs from edge to edge. */
+  main.next-page .panel, main.next-page .view-card, main.next-page .ov-card { margin-left: -8px; margin-right: -8px; padding: 10px 8px; border-left: 0; border-right: 0; border-radius: 0; }
+  main.next-page .panel .panel, .next-pair .panel, .next-glance .panel { margin-left: 0; margin-right: 0; padding: 0; border: 0; }
+  .next-page .why-panel { padding: 0; border: 0; border-radius: 0; }
+  .next-page .why-panel > .row { min-height: 0; margin-bottom: -6px; }
+  /* How it works: the picture first, then the choices on one row that slides. */
+  .how .how-grid { display: flex; flex-direction: column; align-items: stretch; }
+  .how .how-grid > .how-map { order: -3; }
+  .how .how-grid > .how-step { order: -2; }
+  .how .how-grid > .how-pick { order: -1; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 8px 0; }
+  .how .how-grid > .how-pick > label { flex: none; font-size: 0; }
+  .how .how-grid > .how-pick select { font-size: 13px; max-width: 70vw; }
+}
+
 /* Tilt and wash-ups */
 .next-choice { display: inline-flex; align-items: center; gap: 8px; color: var(--quiet); }
 .next-tick { display: inline-flex; align-items: center; gap: 6px; }
@@ -295,7 +321,8 @@ main.next-page { max-width: 1680px; }
   .next-row .tab:first-child { margin-left: -8px; }
   .next-pages .tab { font-size: 12.5px; }
   .next-charts .tab { font-size: 12px; }
-  .next-action { min-height: 30px; }
+  .next-share .menu-button { min-height: 30px; }
+  .next-sub .next-does { padding: 5px 8px; }
   .next-graph-tabs button { min-height: 44px; }
   .next-tools button, .next-tools select { min-height: 34px; }
   .next-icon { width: 42px; height: 34px; }
@@ -375,3 +402,4 @@ main.next-page { max-width: 1680px; }
   .site-map-places { columns: 150px; column-gap: 16px; }
   .site-map button, .site-map-charts { min-height: 36px; }
 }
+

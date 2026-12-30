@@ -12,6 +12,7 @@ import { keyGroups, LAYOUTS, SLIDE, slideBoxes, slideFileName, type KeyEntry, ty
 import { FONTS, INK } from "../theme.js";
 import { pngDataUrlWithDensity, SLIDE_PPI } from "./imageExport.js";
 import { saveFile } from "./DownloadImage.js";
+import { Menu } from "./Menu.js";
 import { savedViewHeading } from "./Story.js";
 import { packFileName, packSlides, packTable, type PackTable } from "../../graphing/pack.js";
 import { chartExcelFileName, chartSheet, chartWorkbookPlan, tableSheet, writeChartWorkbook } from "../../graphing/chartExcel.js";
@@ -322,12 +323,13 @@ export function KeyChartsPage(props: KeyChartsProps) {
         )}
         {editable && props.onTemplate && (props.template
           ? <span className="pack-template" title="PowerPoint packs use this template's slide master, layouts, fonts and colours">Template: {props.template.name} <button className="link" aria-label="Stop using the template" onClick={() => { props.onTemplate?.(null); setPackNote("PowerPoint packs are back in the house style."); }}>×</button></span>
-          : <label className="link pack-template" title="Load a .pptx or .potx: the pack then uses its slide master, layouts, fonts and colours">Use a PowerPoint template…<input type="file" accept=".pptx,.potx" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void loadTemplate(f); }} /></label>)}
-        <div className="pack-downloads">
-        <button disabled={!charts.length} onClick={() => void downloadPack("pptx")}>Download PowerPoint</button>
-        <button disabled={!charts.length} onClick={() => void downloadPack("pdf")}>Download PDF</button>
-        <button disabled={!charts.length} onClick={() => void downloadPackData()}>Download data (Excel)</button>
-        </div>
+          : <label className="link pack-template" title="Load a .pptx or .potx: the pack then uses its slide master, layouts, fonts and colours">PowerPoint template…<input type="file" accept=".pptx,.potx" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void loadTemplate(f); }} /></label>)}
+        {/* One button for the three downloads (UI-NEXT-029). */}
+        <Menu className="pack-downloads" label="Download" disabled={!charts.length} choices={[
+          { key: "pptx", label: "PowerPoint", pick: () => void downloadPack("pptx") },
+          { key: "pdf", label: "PDF", pick: () => void downloadPack("pdf") },
+          { key: "data", label: "Data (Excel)", pick: () => void downloadPackData() },
+        ]} />
       </div>
       {packNote && <p className="hint">{packNote}</p>}
       {groups.map((g, gi) => (

@@ -299,6 +299,15 @@ describe("project impacts (covers CALC-PROJ-004, CALC-PROJ-005, CALC-PROJ-006)",
     const sums = data.categories.map((_, i) => data.series.reduce((s, x) => s + Number(x.values[i] ?? 0), 0));
     expect(sums).toEqual([...sums].sort((a, b) => b - a));
     expect(projectPriceData(null)).toBeNull();
+    // A phone's chart: the five largest, then every other project as one bar that adds to the rest.
+    const small = projectPriceData(reg, 5, true)!;
+    expect(small.categories.slice(0, 5)).toEqual(data.categories.slice(0, 5));
+    expect(small.categories[5]).toBe(`Other (${reg.lines.length - 5})`);
+    const all = projectPriceData(reg, reg.lines.length)!;
+    for (const s of small.series) {
+      const whole = all.series.find((x) => x.name === s.name)!.values.reduce((t, v) => t + Number(v ?? 0), 0);
+      expect(s.values.reduce((t, v) => t + Number(v ?? 0), 0)).toBeCloseTo(whole, 6);
+    }
   });
 });
 

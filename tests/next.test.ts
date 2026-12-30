@@ -187,7 +187,7 @@ describe("the shell and its pages", () => {
     expect(pages).toMatch(/class="tab active" aria-current="page">Operating costs</);
     expect(pages).not.toContain("<h1");
     // What a page does is a button, not a page; a line parts the pages from the charts; a row that runs on fades.
-    expect(readFileSync("src/app/App.tsx", "utf8")).toContain('className="next-action"');
+    expect(readFileSync("src/app/App.tsx", "utf8")).toContain('<Menu className="next-share" label="Share"');
     expect(readFileSync("src/app/components/next/next.css", "utf8")).toMatch(/\.next-sub > div:has\(\.next-row\)::before \{[^}]*width: 1px;[^@]*/);
     expect(readFileSync("src/app/components/next/next.css", "utf8")).toContain("mask-image: linear-gradient(to right");
     // A place of one page has no list of pages.
@@ -363,7 +363,8 @@ describe("the shell and its pages", () => {
     expect(said("million passengers · Plan A · by Market")).toBe("million passengers");
     expect(said("$m, nominal · Plan A, Plan B · FY26 to FY28 · Pool: Airfield · cumulative")).toBe("$m, nominal · FY26 to FY28 · Pool: Airfield · cumulative");
     expect(said("$ per passenger, nominal · in this order: Traffic → Opex")).toBe("$ per passenger, nominal");
-    expect(said("$m · hatched: not priced")).toBe("$m · hatched: not priced");
+    // What a mark means is left to the key and the chart (UI-NEXT-028).
+    expect(said("$m · hatched: not priced")).toBe("$m");
     expect(plainSubtitle({ title: { subtext: "$m · Other" } }).title.subtext).toBe("$m · Other");
   });
 

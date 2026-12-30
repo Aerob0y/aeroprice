@@ -62,6 +62,8 @@ const num = (v: string | null | undefined) => (v === null || v === undefined ? 0
  */
 export function phoneFold(data: ChartData, max = PHONE_SERIES, type?: string): ChartData {
   const groups = [...new Set(data.series.map(groupOf))];
+  // Versions are never added together (GRA-PHONE-005): a chart with one series per version keeps the first few as they are.
+  if (data.seriesColumn === "Version" && data.series.length > max) return { ...data, series: data.series.slice(0, max) };
   if (groups.length <= max || !canFold(data, type)) return data;
   const primary = data.versions?.primary;
   const size = new Map<string, number>();
@@ -81,6 +83,40 @@ export function tickInterval(categories: number, ticks = PHONE_TICKS): number {
 }
 
 type Loose = Record<string, unknown>;
+
+/** No data labels on bars or points, nor totals over stacks: a small chart among several (UI-NEXT-028). A bridge keeps its few. */
+export function noLabels<T extends object>(option: T): T {
+  const o = option as unknown as Loose;
+  if (!Array.isArray(o.series)) return option;
+  const series = (o.series as Loose[]).filter((s) => !isTotal(s)).map((s) => ({
+    ...s,
+    label: { ...((s.label as Loose | undefined) ?? {}), show: (s.label as Loose | undefined)?.onPhone === true },
+    ...(Array.isArray(s.data) ? { data: (s.data as unknown[]).map((d) => (d && typeof d === "object" && !Array.isArray(d) && "label" in d ? { ...(d as Loose), label: { show: false } } : d)) } : {}),
+  }));
+  return { ...o, series } as unknown as T;
+}
+
+const KEY_BOX = "path://M0,0H12V12H0Z", KEY_LINE = "path://M0,0H18V3H0Z", KEY_DASH = "path://M0,0H7V3H0ZM11,0H18V3H11Z";
+
+/**
+ * The key's marks by how each series is drawn (GRA-LEGEND-002): a box for bars and areas, a line for a line, a broken
+ * line for a dashed one. Unchanged where the key is hidden or already has marks of its own.
+ */
+export function lineKeys<T>(option: T): T {
+  const o = option as unknown as { legend?: Loose; series?: Loose[] };
+  const legend = o.legend, series = Array.isArray(o.series) ? o.series : [];
+  if (!legend || Array.isArray(legend) || legend.show === false || !Array.isArray(legend.data)) return option;
+  const lines = series.filter((s) => s.type === "line" && !s.areaStyle);
+  if (!lines.length) return option;
+  const data = (legend.data as unknown[]).map((d) => {
+    if (typeof d !== "string") return d;
+    const s = series.find((x) => x.name === d);
+    if (!s) return d;
+    const line = s.type === "line" && !s.areaStyle, kind = (s.lineStyle as Loose | undefined)?.type;
+    return { name: d, icon: !line ? KEY_BOX : kind && kind !== "solid" ? KEY_DASH : KEY_LINE };
+  });
+  return { ...option, legend: { ...legend, itemWidth: 18, data } } as T;
+}
 const isTotal = (s: Loose) => s.silent === true && /^Total( \(.*\))?$/.test(String(s.name));
 
 /**
@@ -102,6 +138,8 @@ export function phoneOption<T extends object>(option: T, categories: number): T 
     // Labels set on single points (a price at each period start, a callout) go too.
     ...(Array.isArray(s.data) ? { data: (s.data as unknown[]).map((d) => (d && typeof d === "object" && !Array.isArray(d) && "label" in d ? { ...(d as Loose), label: { show: false } } : d)) } : {}),
     ...(s.markPoint ? { markPoint: { ...(s.markPoint as Loose), label: { show: false } } } : {}),
+    // The shading of the actual years stays; its words would sit on the axis (GRA-PHONE-005).
+    ...(s.markArea && Array.isArray((s.markArea as Loose).data) ? { markArea: { ...(s.markArea as Loose), data: ((s.markArea as Loose).data as Loose[][]).map((pair) => pair.map((end) => (end.label ? { ...end, label: { ...(end.label as Loose), show: false } } : end))) } } : {}),
   }));
   const legendShown = legend.show !== false;
   return {
