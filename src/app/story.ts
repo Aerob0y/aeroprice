@@ -236,7 +236,7 @@ export const TOPICS: readonly Topic[] = [
     name: "Pricing periods",
     datasets: ["periods"],
     steps: [
-      { short: "Pricing periods", question: "What are the pricing periods?", chart: view("pricingPeriods") },
+      { short: "Pricing periods", question: "What is the price in each pricing period, and what does it pay for?", chart: view("pricingPeriods") },
       { short: "Revenue by period", question: "How much revenue does each pricing period recover?", chart: view("periodRevenue") },
       { short: "Consultation timeline", question: "When are the steps of the consultation?", chart: view("timeline") },
     ],

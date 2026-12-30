@@ -169,6 +169,7 @@ main.next-page { max-width: 1680px; }
 .next-price-table th, .next-price-table td { position: static; padding: 8px 10px; border: 0; border-top: 1px solid var(--soft); background: none; text-align: right; font-weight: 600; }
 .next-price-table thead th { border-top: 0; vertical-align: top; }
 .next-price-table tr > :first-child { text-align: left; }
+.period-table tbody th { white-space: nowrap; }
 .next-price-table small { display: block; font-size: 12px; font-weight: 400; color: var(--quiet); }
 
 /* Scenarios (UI-NEXT-011) */
