@@ -87,7 +87,7 @@ describe("story steps", () => {
     expect(parseStoryTab("ds:prices")).toBeNull();
     // Tabs carry no numbers, and the Opex charts are named for the chart picker.
     for (const t of TOPICS) expect(t.name).not.toMatch(/\d/);
-    expect(topic("opex").steps.map((s) => s.short)).toEqual(["Total Opex", "Opex Allocations", "Opex Per Unit", "Opex Versions", "Change table"]);
+    expect(topic("opex").steps.map((s) => s.short)).toEqual(["Total Opex", "Opex Allocations", "Opex Per Unit", "Opex Versions", "Change table", "Opex Breakdown"]);
   });
 
   it("sets each free-chart step for its question, the chosen version and the compared-with version (covers UI-STORY-003)", () => {
