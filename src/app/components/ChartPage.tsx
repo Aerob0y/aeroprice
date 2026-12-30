@@ -645,7 +645,7 @@ export function ChartPage(props: {
           {tableItem && !gap && ctx.pick.baseline && tableItem.view === "airlineAgreements" && <AgreementsTable table={ctx.results[tableItem.node]} airlines={ctx.results.airline_charges} version={ctx.pick.baseline} />}
           {tableItem && !gap && ctx.pick.baseline && tableItem.view === "priceSolve" && <PriceSolveTable table={ctx.results[tableItem.node]} version={ctx.pick.baseline} />}
           {tableItem && !gap && ctx.pick.baseline && tableItem.view !== "airlinePeriods" && tableItem.view !== "airlineAgreements" && tableItem.view !== "priceSolve" && <ResultTable table={ctx.results[tableItem.node]} version={ctx.pick.baseline} />}
-          {step && !gap && ctx.pick.baseline && <StepChartView key={`${step.id}|other|${ctx.pick.baseline}`} chart={step.chart} ctx={pickTo(ctx.pick.baseline)} title={`${step.name}: ${named(ctx.pick.baseline)}`} />}
+          {step && !gap && ctx.pick.baseline && <StepChartView key={`${step.id}|other|${ctx.pick.baseline}`} chart={step.chart} ctx={{ ...pickTo(ctx.pick.baseline), viewOptions: viewOpts, onViewOptions: setViewOpts }} title={`${step.name}: ${named(ctx.pick.baseline)}`} />}
           {builtOther.error && <div className="issue error">{builtOther.error}</div>}
           {shownOther && other && (
             <>

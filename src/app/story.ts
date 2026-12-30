@@ -35,6 +35,7 @@ export type ViewName =
   | "opexShare"
   | "opexPerPassenger"
   | "opexBridge"
+  | "opexBreakdown"
   | "capexByGroup"
   | "capitalPlan"
   | "projectCashflow"
@@ -158,6 +159,7 @@ export const TOPICS: readonly Topic[] = [
       { short: "Opex Per Unit", question: "Is it getting more efficient?", chart: view("opexPerPassenger") },
       { short: "Opex Versions", question: "What changed from the compared-with version?", chart: view("opexBridge") },
       { short: "Change table", question: "Which opex lines changed from the compared pricing, and by how much?", chart: view("changeOpex") },
+      { short: "Opex Breakdown", question: "What makes up opex in a pricing period?", chart: view("opexBreakdown") },
     ],
   },
   {

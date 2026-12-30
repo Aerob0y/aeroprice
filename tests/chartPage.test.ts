@@ -320,7 +320,7 @@ describe("charts generated from column roles", () => {
     expect(entryChart(saved, "traffic", list)?.id).toBe("Movements|Market");
     expect(mainCharts("traffic", list, ["view:movements", "Movements|Market", "Passengers|Market"]).map((c) => c.id)).toEqual(["Movements|Market", "Passengers|Market"]);
     const page = readFileSync("src/app/components/ChartPage.tsx", "utf8");
-    expect(page).toContain("ctx={pickTo(ctx.pick.baseline)}");
+    expect(page).toContain("...pickTo(ctx.pick.baseline), viewOptions: viewOpts");
     expect(page).toContain('"This chart compares the versions itself."');
   });
 });
