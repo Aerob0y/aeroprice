@@ -44,6 +44,7 @@ import { FilterBar } from "./FilterBar.js";
 import { ProjectCards } from "./ProjectCards.js";
 import { ProjectTest } from "./ProjectTest.js";
 import { PricingBridgeView, type ViewOptions } from "./PricingBridge.js";
+import { OpexSunburst } from "./OpexSunburst.js";
 import { YearByChargeView } from "./YearByCharge.js";
 import { CapitalPlanView } from "./CapitalPlan.js";
 import { TimelineView } from "./Timeline.js";
@@ -223,7 +224,7 @@ export function ViewCard(props: {
   );
 }
 
-function Numbers({ data }: { data: ChartData }) {
+export function Numbers({ data }: { data: ChartData }) {
   const passengers = isPassengers(data.unit);
   return (
     <div className="table-wrap">
@@ -2168,6 +2169,7 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     case "opexShare": return <OpexShare {...p} />;
     case "opexPerPassenger": return <OpexPerPassenger {...p} />;
     case "opexBridge": return <VersionBridge {...p} kind="opex" />;
+    case "opexBreakdown": return <OpexSunburst {...p} options={options} onOptions={onOptions} />;
     case "capexByGroup": return <CapexByGroup {...p} />;
     case "capexByProject": return <><CapexByProject {...p} /><LargestProjects {...p} /></>;
     case "capexPax": return <CapexPax {...p} runMixes={runMixes} versioned={versioned} />;

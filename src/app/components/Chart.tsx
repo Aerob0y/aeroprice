@@ -28,7 +28,7 @@ import { toCsv } from "../../graphing/aggregate.js";
 import { shortYears, shortYearsIn } from "../../graphing/years.js";
 import { chartSize, deskPairHeight, phonePairHeight } from "../../graphing/chartSize.js";
 
-const DownloadIcon = () => <span className="next-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" /></svg></span>;
+export const DownloadIcon = () => <span className="next-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" /></svg></span>;
 
 /** The toolbar's download arrow (a custom ECharts toolbox icon). */
 const DOWNLOAD_ICON = "path://M12 3v12M6 10l6 6 6-6M4 20h16";
@@ -497,7 +497,7 @@ export function keyMarks(option: unknown, colour: (series: string, index: number
 
 /** Where two cards side by side start and what they hold besides their charts, to size the charts to the screen (UI-NEXT-023). */
 interface Desk { window: number; top: number; others: number; settings: boolean }
-function deskOf(card: HTMLElement): Desk {
+export function deskOf(card: HTMLElement): Desk {
   const others = [...(card.parentElement?.children ?? [])].map((c) => {
     const el = c.querySelector(".chart-frame, .next-aligned");
     if (!el) return 0;
