@@ -1,25 +1,31 @@
 /**
  * The project register on a phone (UI-PROJ-005): compact rows under each plan in place of the wide table, a project's
  * spend and price per passenger in each pricing period sliding sideways beside its name, which stays, and the rest of its
- * assumptions opening under it on a tap.
+ * assumptions opening under it on a tap. A plan's heading folds its projects away and brings them back (UI-PROJ-007).
  */
 import type { CSSProperties } from "react";
 import { pricedPeriods, projectCode, registerByPlan, shortSpend, type ProjectLine, type ProjectRegister } from "../../graphing/projectRegister.js";
 
 const price = (v: string | null | undefined) => (v === null || v === undefined ? "\u2013" : `$${Number(v).toLocaleString("en-NZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 
-export function ProjectCards({ reg }: { reg: ProjectRegister }) {
-  const columns = pricedPeriods(reg);
+export function ProjectCards({ reg, columns = pricedPeriods(reg), folded, onFold }: {
+  reg: ProjectRegister;
+  /** The periods shown, where they are not the shown projects' own (a filtered register keeps its columns). */
+  columns?: readonly string[];
+  /** The plans whose projects are folded away. */
+  folded?: ReadonlySet<string>;
+  onFold?: (plan: string) => void;
+}) {
   return (
     <div className="project-cards" style={{ "--periods": columns.length } as CSSProperties} role="group" aria-label="Project register" tabIndex={0}>
       {registerByPlan(reg).map((g) => (
         <section key={g.plan} aria-label={g.plan}>
-          <h3 className="project-line">
-            <span className="project-name">{g.plan}</span>
+          <h3><button className="project-line" aria-expanded={!folded?.has(g.plan)} onClick={() => onFold?.(g.plan)}>
+            <span className="project-name"><span><i aria-hidden="true">{folded?.has(g.plan) ? "\u25B8" : "\u25BE"}</i> {g.plan}</span><small>{g.lines.length} project{g.lines.length === 1 ? "" : "s"}</small></span>
             <span><small>Spend</small>{shortSpend(g.spend)}</span>
             {columns.map((p) => <span key={p}><small>{p} $/pax</small>{price(g.perPassenger[p])}</span>)}
-          </h3>
-          {g.lines.map((l) => <ProjectCard key={l.project} line={l} columns={columns} />)}
+          </button></h3>
+          {!folded?.has(g.plan) && g.lines.map((l) => <ProjectCard key={l.project} line={l} columns={columns} />)}
         </section>
       ))}
     </div>

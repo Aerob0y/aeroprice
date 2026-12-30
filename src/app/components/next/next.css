@@ -194,7 +194,7 @@ main.next-page { max-width: 1680px; }
 /* What is longer than a graph shows its top. */
 .next-glance > .tall::after { content: ""; position: absolute; inset: auto 0 0; height: 64px; background: linear-gradient(transparent, var(--ground, var(--card))); }
 /* A graph's own settings and notes wait on its page. */
-.next-glance :is(.controls, .story-next, .actions, .view-actions, .about-note) { display: none; }
+.next-glance :is(.controls, .story-next, .actions, .view-actions, .about-note, .register-tools) { display: none; }
 .next-glance :is(.panel, .view-card) { border: 0; padding: 0; margin: 0; background: none; }
 .next-glance .next-price .next-fit { height: 300px; }
 @media (max-width: 899px) { .next-glance { grid-template-columns: minmax(0, 1fr); } }
