@@ -34,7 +34,7 @@ export interface Place {
   name: string;
   /** The place's pages; the first is the one its name on the top bar opens. */
   items: readonly PlaceItem[];
-  /** What goes in, the choices made on it included, or what comes out: its colour on the top bar. */
+  /** What goes in, the choices made on it included, or what comes out: its background on the top bar. */
   side?: "in" | "out";
   /** The input the place is about, for the price effect card. */
   dataset?: "traffic" | "opex" | "capex";

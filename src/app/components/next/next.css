@@ -40,13 +40,14 @@
 .app:not(.presenting) > .topbar:has(.next-places) { --bar: #12243D; background: var(--bar); border-bottom: 0; }
 .app:not(.presenting) > .topbar .next-name { color: #FFFFFF; }
 .app:not(.presenting) .next-places .tab { color: #C9D2DF; }
-/* What goes in is blue and what comes out is teal, as on Home. */
-.app:not(.presenting) .next-places .side-in { color: #9CC6FF; }
-.app:not(.presenting) .next-places .side-out { color: #7ADACF; }
+/* The block's own edges part it from its neighbours, so the lines there only keep the gap. */
+.app:not(.presenting) .next-place:not(:has(.side-out)) > .next-rule { background: none; }
 .app:not(.presenting) .next-places .tab:hover, .app:not(.presenting) .next-places .tab.active { color: #FFFFFF; background: none; }
+/* What goes in stands on one block of blue, the full height of the bar; what comes out is on the navy. The words are one colour. */
+.app:not(.presenting) .next-places .side-in, .app:not(.presenting) .next-places .side-in:hover, .app:not(.presenting) .next-places .side-in.active { background: #2C4F85; }
 .next-places .tab.active { font-weight: 600; box-shadow: inset 0 -3px #5CC2B8; }
 .app:not(.presenting) .next-places .side-in.active { box-shadow: inset 0 -3px #6FAEFF; }
-.app:not(.presenting) .next-rule { background: #3A4C69; }
+.app:not(.presenting) .next-place:has(.side-out) > .next-rule { background: #3A4C69; }
 .app:not(.presenting) > .topbar .next-gear .menu-button { border: 0; background: none; color: #C9D2DF; }
 .app:not(.presenting) > .topbar .next-gear .menu-button:hover, .app:not(.presenting) > .topbar .next-gear .menu-button[aria-expanded="true"] { color: #FFFFFF; }
 .next-gear .caret { display: none; }
