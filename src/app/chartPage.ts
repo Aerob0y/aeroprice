@@ -737,9 +737,9 @@ export function keyChartTag(entry: StoryEntry, list: readonly PageChart[]): stri
 /**
  * Pages whose Main charts start on story steps out of step order (UI-LAB-007, by step number): Prices leads with the price each
  * category of passenger pays (airfield and terminal added), then each charge, then the average; Capital plan has its
- * year by year table third.
+ * tables by project (UI-CAPPLAN-002) and year by year third to fifth.
  */
-const MAIN_STEPS: Partial<Record<TopicId, number[]>> = { prices: [7, 1, 2, 3, 4, 5, 6], capex: [1, 2, 6, 3, 4, 5] };
+const MAIN_STEPS: Partial<Record<TopicId, number[]>> = { prices: [7, 1, 2, 3, 4, 5, 6], capex: [1, 2, 7, 8, 6, 3, 4, 5] };
 
 /** The step a page opens on when sent to its first step (UI-LAB-007): Prices opens on By category. */
 export function openingStep(id: TopicId): number {
@@ -751,8 +751,8 @@ export const OVERVIEW = "overview";
 
 /** How many charts a page pins as its Main charts before the reader pins their own (UI-LAB-007). */
 export const MAIN_DEFAULT = 4;
-/** Pages that pin more: Capital plan has its year by year table beside its four charts. */
-const MAIN_COUNT: Partial<Record<TopicId, number>> = { capex: 5 };
+/** Pages that pin more: Capital plan has its three tables beside its four charts. */
+const MAIN_COUNT: Partial<Record<TopicId, number>> = { capex: 7 };
 
 /**
  * A page's Main charts (UI-LAB-007): the reader's pins kept in the model for this page, in pin order, dropping charts

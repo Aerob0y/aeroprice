@@ -19,7 +19,7 @@ import { withComparedLine } from "../../graphing/mixed.js";
 import { washupPaymentData, washupPeriodData, washupPriceData, washupYearData } from "../../graphing/washupViews.js";
 import type * as echarts from "echarts";
 import DecimalBase from "decimal.js";
-import { useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ChartData, ChartSpec } from "../../contracts/chart.js";
 import type { Table } from "../../contracts/table.js";
 import { aggregate, drillState, naturalSort, toCsv } from "../../graphing/aggregate.js";
@@ -36,7 +36,8 @@ import type { RunMixes } from "../useEngine.js";
 import { defaultVersionPick, type ViewName } from "../story.js";
 import { ParametersView } from "./ParametersView.js";
 import { Assumptions } from "./Assumptions.js";
-import { filterRegister, liveFilters, pricedPeriods, registerByPlan, registerFilterDefs, projectPriceData, projectRegister } from "../../graphing/projectRegister.js";
+import { filterRegister, liveFilters, pricedPeriods, registerByPlan, registerFilterDefs, projectPriceData, projectRegister, shortSpend, type ProjectLine, type ProjectRegister } from "../../graphing/projectRegister.js";
+import { amountOf, projectSpend, spendColumns } from "../../graphing/projectSpend.js";
 import { FilterBar } from "./FilterBar.js";
 import { ProjectCards } from "./ProjectCards.js";
 import { ProjectTest } from "./ProjectTest.js";
@@ -1969,12 +1970,10 @@ function ComcomChecks({ results, pick, go }: { results: Results; pick: VersionPi
 }
 
 /**
- * The Projects tab's register (UI-PROJ-002): each capex project of the version with its assumptions as priced and the
- * level price per passenger it adds in each pricing period, largest spend first, with Export CSV; on a phone, compact
- * rows by plan (UI-PROJ-005) that fold (UI-PROJ-007). A search and filters narrow both, and the CSV (UI-PROJ-006).
+ * The search, filters and Collapse all above a register of projects (UI-PROJ-006, UI-PROJ-007), with the projects they
+ * keep and the plans folded away. `extra` stands before the filters.
  */
-function ProjectRegisterView({ results, pick }: { results: Results; pick: VersionPick }) {
-  const all = useMemo(() => projectRegister(results.project_impacts, results["input:capex"], results["input:asset_classes"], pick.version, results.allocation), [results.project_impacts, results["input:capex"], results["input:asset_classes"], pick.version, results.allocation]);
+function useRegisterTools(all: ProjectRegister | null, table: Table | undefined, extra?: ReactNode) {
   const phone = usePhone();
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<Record<string, string[]>>({});
@@ -1982,9 +1981,39 @@ function ProjectRegisterView({ results, pick }: { results: Results; pick: Versio
   const defs = useMemo(() => (all ? registerFilterDefs(all) : []), [all]);
   const live = useMemo(() => liveFilters(defs, filters), [defs, filters]);
   const reg = useMemo(() => all && filterRegister(all, search, live), [all, search, live]);
-  if (!all || !reg) return <p className="hint">No capex projects for {pick.version}: project impacts are worked out for priced versions with a capital plan and passenger traffic.</p>;
-  const plans = registerByPlan(reg).map((g) => g.plan);
+  const plans = reg ? registerByPlan(reg).map((g) => g.plan) : [];
   const allFolded = plans.every((p) => folded.has(p));
+  const tools = (
+    <div className="register-tools">
+      {/* A search opens every plan, so nothing it finds is folded away. */}
+      <input type="search" aria-label="Search projects" placeholder="Search" value={search} onChange={(e) => { setSearch(e.target.value); setFolded(new Set()); }} />
+      {extra}
+      {phone && plans.length > 1 && <button onClick={() => setFolded(new Set(allFolded ? [] : plans))}>{allFolded ? "Expand all" : "Collapse all"}</button>}
+      {table && all && all.lines.length > 1 && (
+        <FilterBar
+          table={table}
+          defs={defs}
+          filters={live}
+          onFilter={(column, on) => setFilters(on ? { ...live, [column]: on } : Object.fromEntries(Object.entries(live).filter(([c]) => c !== column)))}
+          onReset={() => setFilters({})}
+        />
+      )}
+    </div>
+  );
+  const count = all && reg && reg.lines.length < all.lines.length && <p className="hint register-count">{reg.lines.length ? `${reg.lines.length} of ${all.lines.length} projects` : "No projects match."}</p>;
+  const onFold = (plan: string) => setFolded(new Set(folded.has(plan) ? [...folded].filter((p) => p !== plan) : [...folded, plan]));
+  return { reg, phone, tools, count, folded, onFold };
+}
+
+/**
+ * The Projects tab's register (UI-PROJ-002): each capex project of the version with its assumptions as priced and the
+ * level price per passenger it adds in each pricing period, largest spend first, with Export CSV; on a phone, compact
+ * rows by plan (UI-PROJ-005) that fold (UI-PROJ-007). A search and filters narrow both, and the CSV (UI-PROJ-006).
+ */
+function ProjectRegisterView({ results, pick }: { results: Results; pick: VersionPick }) {
+  const all = useMemo(() => projectRegister(results.project_impacts, results["input:capex"], results["input:asset_classes"], pick.version, results.allocation), [results.project_impacts, results["input:capex"], results["input:asset_classes"], pick.version, results.allocation]);
+  const { reg, phone, tools, count, folded, onFold } = useRegisterTools(all, results.project_impacts);
+  if (!all || !reg) return <p className="hint">No capex projects for {pick.version}: project impacts are worked out for priced versions with a capital plan and passenger traffic.</p>;
   const money = (v: string) => Number(v).toLocaleString("en-NZ", { maximumFractionDigits: 0 });
   const dollars = (v: string | null) => (v === null ? "" : `$${Number(v).toLocaleString("en-NZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
   const head = ["Project", "Plan", "Status", "Spend ($000)", "Spent", "Commissioned", "Asset class", "Life (years)", "Pool", "Revaluation", "Opex a year ($000)", ...reg.periods.map((p) => `${p} per passenger ($)`)];
@@ -1996,22 +2025,9 @@ function ProjectRegisterView({ results, pick }: { results: Results; pick: Versio
   return (
     <section className="panel">
       <About>Each project on its own: its return, depreciation, tax and any opex it adds, less revaluation, for the part the charges carry, as a level price per passenger over each pricing period (before smoothing). A projects input file sets a project's status, class, life, pool, commissioning date, revaluation and the opex it adds; without one each project is priced as the capex file has it.</About>
-      <div className="register-tools">
-        {/* A search opens every plan, so nothing it finds is folded away. */}
-        <input type="search" aria-label="Search projects" placeholder="Search" value={search} onChange={(e) => { setSearch(e.target.value); setFolded(new Set()); }} />
-        {phone && plans.length > 1 && <button onClick={() => setFolded(new Set(allFolded ? [] : plans))}>{allFolded ? "Expand all" : "Collapse all"}</button>}
-        {all.lines.length > 1 && (
-          <FilterBar
-            table={results.project_impacts!}
-            defs={defs}
-            filters={live}
-            onFilter={(column, on) => setFilters(on ? { ...live, [column]: on } : Object.fromEntries(Object.entries(live).filter(([c]) => c !== column)))}
-            onReset={() => setFilters({})}
-          />
-        )}
-      </div>
-      {reg.lines.length < all.lines.length && <p className="hint register-count">{reg.lines.length ? `${reg.lines.length} of ${all.lines.length} projects` : "No projects match."}</p>}
-      {phone && <ProjectCards reg={reg} columns={pricedPeriods(all)} folded={folded} onFold={(plan) => setFolded(new Set(folded.has(plan) ? [...folded].filter((p) => p !== plan) : [...folded, plan]))} />}
+      {tools}
+      {count}
+      {phone && <ProjectCards reg={reg} columns={pricedPeriods(all)} folded={folded} onFold={onFold} />}
       {/* Kept but not shown on a phone: the pack reads the register from it (GRA-PACK-004). */}
       <div style={{ overflowX: "auto" }} hidden={phone}>
         <table className="numbers">
@@ -2033,6 +2049,57 @@ function ProjectRegisterView({ results, pick }: { results: Results; pick: Versio
                 {reg.periods.map((p) => <td key={p}>{dollars(l.perPassenger[p] ?? null)}</td>)}
               </tr>
             ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="row"><span className="spacer" /><button onClick={csv}>Export CSV</button></div>
+    </section>
+  );
+}
+
+/**
+ * Cashflow by project and Commissioned by project (UI-CAPPLAN-002): the capital plan laid out as the project register,
+ * each project's amount in every year or pricing period under its plan.
+ */
+function ProjectSpendView({ results, pick, timing, options, onOptions }: { results: Results; pick: VersionPick; timing: CapexTiming; options?: ViewOptions | undefined; onOptions?: ((o: ViewOptions) => void) | undefined }) {
+  const capex = results["input:capex"], yem = yearEndMonthOf(results.timegrid) ?? 6;
+  const spend = useMemo(() => projectSpend(capex, results.project_impacts, results["input:asset_classes"], pick.version, timing, yem, results.allocation), [capex, results.project_impacts, results["input:asset_classes"], pick.version, timing, yem, results.allocation]);
+  const [own, setOwn] = useState<ViewOptions>({});
+  const opts = options ?? own;
+  const by = opts.columns === "periods" ? "periods" : "years";
+  const setBy = (columns: string) => (onOptions ? onOptions({ ...opts, columns }) : setOwn({ ...own, columns }));
+  const columns = useMemo(() => (spend ? spendColumns(spend, by, pricingPeriodYears(results.average_price, pick.version)) : []), [spend, by, results.average_price, pick.version]);
+  const swap = <select aria-label="Columns" value={by} onChange={(e) => setBy(e.target.value)}><option value="years">By year</option><option value="periods">By pricing period</option></select>;
+  const { reg, phone, tools, count, folded, onFold } = useRegisterTools(spend?.register ?? null, capex, swap);
+  if (!spend || !reg) return <p className="hint">{pick.version} has no capex projects.</p>;
+  const figures = (lines: readonly ProjectLine[]) => [amountOf(spend, lines), ...columns.map((c) => amountOf(spend, lines, c))];
+  const short = (v: string) => (Number(v) === 0 ? "\u2013" : shortSpend(v));
+  const money = (v: string) => (Number(v) === 0 ? "\u2013" : Number(v).toLocaleString("en-NZ", { maximumFractionDigits: 0 }));
+  const cells = (lines: readonly ProjectLine[]) => figures(lines).map((v, i) => <td key={i} className="num">{money(v)}</td>);
+  const what = timing === "spend" ? "Cashflow" : "Commissioned";
+  const csv = () => {
+    const q = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+    const head = ["Project", "Plan", "Total ($000)", ...columns.map((c) => `${c.label} ($000)`)];
+    download(`${what} by project ${pick.version}.csv`, [head, ...reg.lines.map((l) => [l.project, l.plan, ...figures([l])])].map((r) => r.map(q).join(",")).join("\n"));
+  };
+  return (
+    <section className="panel">
+      {tools}
+      {count}
+      {phone && <ProjectCards reg={reg} amounts={{ labels: columns.map((c) => c.label), of: (lines) => figures(lines).map(short) }} folded={folded} onFold={onFold} />}
+      {/* Kept but not shown on a phone: the pack reads the table (GRA-PACK-004). */}
+      <div className="table-wrap project-spend" hidden={phone}>
+        <table className="numbers capital-plan">
+          <caption>{what} by project, {pick.version}, $000</caption>
+          <thead><tr><th>Project</th><th>Total</th>{columns.map((c) => <th key={c.label}>{c.label}</th>)}</tr></thead>
+          <tbody>
+            {registerByPlan(reg).map((g) => (
+              <Fragment key={g.plan}>
+                <tr className="total"><th scope="row"><b>{g.plan}</b></th>{cells(g.lines)}</tr>
+                {g.lines.map((l) => <tr key={l.project}><th scope="row">{l.project}</th>{cells([l])}</tr>)}
+              </Fragment>
+            ))}
+            <tr className="total"><th scope="row"><b>Total</b></th>{cells(reg.lines)}</tr>
           </tbody>
         </table>
       </div>
@@ -2192,6 +2259,8 @@ export function StoryView({ name, results, pick, runMixes, versioned = [], onSav
     case "explainer": return <ExplainerView {...p} options={options} onOptions={onOptions} />;
     case "timeline": return <TimelineView steps={timeline ?? []} onSteps={onTimeline} />;
     case "capitalPlan": return <CapitalPlanView {...p} options={options} onOptions={onOptions} />;
+    case "projectCashflow": return <ProjectSpendView {...p} timing="spend" options={options} onOptions={onOptions} />;
+    case "projectCommissioned": return <ProjectSpendView {...p} timing="commissioning" options={options} onOptions={onOptions} />;
     case "projectPrice": return <ProjectPrice {...p} />;
     case "projectTest": return <ProjectTest {...p} runMixes={runMixes} />;
     case "changeCapex": return <ChangeTableView {...p} kind="capex" options={options} onOptions={onOptions} />;

@@ -37,6 +37,8 @@ export type ViewName =
   | "opexBridge"
   | "capexByGroup"
   | "capitalPlan"
+  | "projectCashflow"
+  | "projectCommissioned"
   | "timeline"
   | "airportDrawing"
   | "modelRows"
@@ -169,6 +171,8 @@ export const TOPICS: readonly Topic[] = [
       { short: "Since last plan", question: "What moved since the compared-with version?", chart: view("capexMoved") },
       { short: "Change table", question: "Which projects were added, removed, moved or changed, year by year?", chart: view("changeCapex") },
       { short: "Year by year", question: "What is in the capital plan, year by year, inside and outside a pricing period?", chart: view("capitalPlan") },
+      { short: "Cashflow by project", question: "What is spent on each project, and when?", chart: view("projectCashflow") },
+      { short: "Commissioned by project", question: "What is each project worth when it is commissioned, and when is that?", chart: view("projectCommissioned") },
     ],
   },
   {
