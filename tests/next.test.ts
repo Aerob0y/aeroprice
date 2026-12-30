@@ -210,13 +210,14 @@ describe("the shell and its pages", () => {
     const found = (r: RegExp) => r.exec(css)![1]!;
     const navy = found(/--bar: (#[0-9A-F]{6})/), row = found(/\.next-sub \{[^}]*background: (#[0-9A-F]{6})/);
     const menu = found(/\.next-places \.tab \{ color: (#[0-9A-F]{6})/), charts = found(/\.next-charts \.tab \{[^}]*color: (#[0-9A-F]{6})/), teal = "#0E6B6B";
-    // What goes in and what comes out, each in its own colour.
-    const goesIn = found(/\.next-places \.side-in \{ color: (#[0-9A-F]{6})/), comesOut = found(/\.next-places \.side-out \{ color: (#[0-9A-F]{6})/);
-    expect(new Set([menu, goesIn, comesOut]).size).toBe(3);
+    // What goes in stands on a background of its own, shut, pointed at or open; the words are one colour on both.
+    const goesIn = found(/\.next-places \.side-in, [^{]*\.side-in:hover, [^{]*\.side-in\.active \{ background: (#[0-9A-F]{6}); \}/);
+    expect(goesIn).not.toBe(navy);
+    expect(css).not.toMatch(/\.side-(in|out)[^{]*\{[^}]*(?<!-)color:/);
     expect(PLACES.filter((p) => p.side).map((p) => `${p.name} ${p.side}`)).toEqual(["Traffic in", "Costs in", "Assets in", "Pricing in", "Results out"]);
     expect(readFileSync("src/app/styles.css", "utf8")).toContain(`--accent: ${teal}`);
-    for (const [words, bar] of [["#FFFFFF", navy], [menu, navy], [goesIn, navy], [comesOut, navy], [teal, row], [charts, row]] as const) expect(contrast(words, bar), `${words} on ${bar}`).toBeGreaterThanOrEqual(4.5);
-    // A line under it on each level, and no block of colour.
+    for (const [words, bar] of [["#FFFFFF", navy], [menu, navy], ["#FFFFFF", goesIn], [menu, goesIn], [teal, row], [charts, row]] as const) expect(contrast(words, bar), `${words} on ${bar}`).toBeGreaterThanOrEqual(4.5);
+    // A line under it on each level, and no block of colour for what is open.
     expect(css).toMatch(/\.next-places \.tab\.active \{[^}]*box-shadow: inset 0 -3px/);
     expect(css).toMatch(/\.next-row \.tab\.active \{ color: var\(--accent\); box-shadow: inset 0 -2px var\(--accent\); \}/);
     expect(css).not.toMatch(/\.tab\.active \{[^}]*background: (?!none)/);

@@ -21,7 +21,7 @@ import { REVALUATIONS } from "../src/calc/revaluations.js";
 import type { ModelState } from "../src/contracts/state.js";
 import type { Column, Table } from "../src/contracts/table.js";
 import { Engine } from "../src/engine/engine.js";
-import { pricedPeriods, projectCode, projectPriceData, projectRegister, registerByPlan, shortSpend } from "../src/graphing/projectRegister.js";
+import { filterRegister, liveFilters, pricedPeriods, projectCode, projectPriceData, projectRegister, registerByPlan, registerFilterDefs, shortSpend } from "../src/graphing/projectRegister.js";
 import { toModelState } from "../src/state/app.js";
 
 type Row = Record<string, string | number | null>;
@@ -253,6 +253,43 @@ describe("project impacts (covers CALC-PROJ-004, CALC-PROJ-005, CALC-PROJ-006)",
     expect(projectCode("FA001420 Land - Lot 6")).toEqual({ code: "FA001420", name: "Land - Lot 6" });
     for (const n of ["Apron", "2030 runway works", "FY2030 renewals", "1.1.02"]) expect(projectCode(n)).toEqual({ code: "", name: n });
     expect([shortSpend("125040"), shortSpend("450"), shortSpend("0")]).toEqual(["$125.0m", "$450k", "$0k"]);
+  });
+  it("keeps the projects that match a search and every filter (covers UI-PROJ-006)", () => {
+    const reg = projectRegister(impacts, e.result(inputNodeId("capex")), e.result(inputNodeId("asset_classes")), V, e.result("allocation"))!;
+    const names = (search: string, filters: Record<string, string[]> = {}) => filterRegister(reg, search, filters).lines.map((l) => l.project);
+    expect(filterRegister(reg, " ", {})).toBe(reg);
+    expect(names("EXTENSION terminal")).toContain("4.2.02 Terminal extension");
+    expect(names("4.2.02")).toEqual(["4.2.02 Terminal extension"]);
+    expect(names("no such project")).toEqual([]);
+    const defs = registerFilterDefs(reg);
+    expect(defs.map((d) => d.column)).toEqual(["Plan", "Allocator (pool)", "End point", "Group", "Stream", "Class group", "Asset class", "Status", "Commissioned"]);
+    // A project of two asset classes is found by either.
+    for (const c of ["Lighting (50 years)", "Taxiways & Aprons (50 years)"]) expect(names("", { "Asset class": [c] })).toContain("4.1.01 Apron and taxiway link");
+    // By allocator, and by the end points it shares costs to.
+    expect(filterRegister(reg, "", { "Allocator (pool)": ["Airfield"] }).lines).toEqual(reg.lines.filter((l) => l.pool.split(", ").includes("Airfield")));
+    expect(names("", { "End point": ["Airfield turboprop"] })).toContain("4.1.01 Apron and taxiway link");
+    expect(names("", { "End point": ["Airfield turboprop"] }).length).toBeLessThan(reg.lines.length);
+    const both = filterRegister(reg, "", { Status: ["Committed"], Plan: ["Terminal Programme"] });
+    expect(both.lines.length).toBeGreaterThan(0);
+    expect(both.lines).toEqual(reg.lines.filter((l) => l.status === "Committed" && l.plan === "Terminal Programme"));
+    expect(both.periods).toEqual(reg.periods);
+    expect(registerByPlan(both)[0]!.spend).toBe(both.lines.reduce((s, l) => s.plus(l.spend), new Decimal(0)).toString());
+    expect(names("", { Status: [] })).toEqual([]);
+    expect(liveFilters(defs, { Status: ["Gone"], Plan: ["Terminal Programme", "Gone"], "End point": [] })).toEqual({ Plan: ["Terminal Programme", "Gone"], "End point": [] });
+    // A heading every project shares has no filter.
+    expect(registerFilterDefs(both).map((d) => d.column)).not.toContain("Status");
+    expect(readFileSync("src/app/components/next/next.css", "utf8")).toMatch(/\.next-glance :is\([^)]*\.register-tools\) \{ display: none; \}/);
+  });
+  it("folds a plan's projects under its heading, the totals staying (covers UI-PROJ-007)", () => {
+    const reg = projectRegister(impacts, e.result(inputNodeId("capex")), e.result(inputNodeId("asset_classes")), V)!;
+    const groups = registerByPlan(reg), shut = groups[0]!;
+    const draw = (folded: Set<string>) => renderToStaticMarkup(createElement(ProjectCards, { reg, folded }));
+    const open = draw(new Set()), html = draw(new Set([shut.plan]));
+    expect(open).not.toContain('aria-expanded="false"');
+    expect(html.match(/aria-expanded="false"/g)!.length).toBe(1);
+    expect(html.match(/<details/g)!.length).toBe(reg.lines.length - shut.lines.length);
+    expect(html).toContain(`${shut.lines.length} project`);
+    expect(html).toContain(`<small>Spend</small>${shortSpend(shut.spend)}`);
   });
   it("draws the 15 projects adding most, a bar per period (covers UI-PROJ-003)", () => {
     const reg = projectRegister(impacts, e.result(inputNodeId("capex")), e.result(inputNodeId("asset_classes")), V)!;
