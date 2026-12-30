@@ -9,7 +9,7 @@ import type { Table } from "../src/contracts/table.js";
 import { Engine } from "../src/engine/engine.js";
 import { runMix } from "../src/engine/mix.js";
 import { averagePriceMeasure, BRIDGE_FALL, BRIDGE_RISE, BRIDGE_TOTAL, CAPEX_EFFECT, capexPaxData, capexPaxRuns, PASSENGER_EFFECT, versionedDatasets } from "../src/graphing/bridge.js";
-import { waterfallDecorate } from "../src/app/components/Views.js";
+import { millions, signedMillions, waterfallDecorate } from "../src/app/components/Views.js";
 import { southlakeState } from "./southlake.js";
 
 const state = southlakeState();
@@ -38,6 +38,51 @@ describe("waterfall drawing", () => {
     expect(drawn[BRIDGE_RISE]).toEqual([null, 2, null, null]);
     expect(drawn[BRIDGE_FALL]).toEqual([null, null, 3, null]);
     expect(option.legend.show).toBe(false);
+  });
+});
+
+describe("a waterfall with no room for its amounts side by side (covers GRA-WATERFALL-002)", () => {
+  // As on Michael's phone: two large totals and seven small steps.
+  const steps = ["1600", "200", "-200", "66", "48", "77", "100"];
+  const n = steps.length;
+  const names = ["Last plan", "Utilities", "Security", "Staff", "Insurance", "Cleaning", "Administration & Other", "Rates", "New plan"];
+  const pad = (f: (s: string) => boolean) => [null, ...steps.map((s) => (f(s) ? s : null)), null];
+  const data: ChartData = { categories: names, seriesColumn: "Step", versions: null, series: [
+    { name: BRIDGE_TOTAL, values: ["103900", ...steps.map(() => null), "105791"] },
+    { name: BRIDGE_RISE, values: pad((s) => !s.startsWith("-")) },
+    { name: BRIDGE_FALL, values: pad((s) => s.startsWith("-")) },
+  ] };
+  type Drawn = { xAxis: { type: string; axisLabel: { show?: boolean } }; yAxis: { type: string; data: string[]; inverse?: boolean; axisLabel: { interval: number } }; grid: { right: number }; series: { name: string; data: (number | null)[]; label?: { position: string; formatter: (p: { dataIndex: number }) => string } }[] };
+  const draw = (height: number, width: number) => waterfallDecorate(millions, signedMillions)(
+    { xAxis: { type: "category", data: names }, yAxis: { type: "value" }, grid: {}, series: data.series.map((s) => ({ name: s.name, type: "bar", data: [] })) }, data, height, width) as unknown as Drawn;
+
+  it("is drawn across on a phone, every step named with its amount past its bar, and upright where there is room", () => {
+    const o = draw(320, 380);
+    expect(o.yAxis).toMatchObject({ type: "category", data: names, inverse: true, axisLabel: { interval: 0 } });
+    expect(o.xAxis.type).toBe("value");
+    const rise = o.series.find((s) => s.name === BRIDGE_RISE)!;
+    expect(rise.label!.position).toBe("right");
+    expect(rise.label!.formatter({ dataIndex: 1 })).toBe("+$1.6m");
+    expect(rise.label!.formatter({ dataIndex: 3 })).toBe("");
+    expect(o.grid.right).toBeGreaterThan(50);
+    // Few steps whose amounts fit, but not a name's longest word, are drawn across too, so no word is broken.
+    const few: ChartData = { ...data, categories: ["Opening FY26", "Additions", "Revaluation", "Depreciation", "Disposals", "Closing FY28"], series: [{ name: BRIDGE_TOTAL, values: ["1", null, null, null, null, "5"] }, { name: BRIDGE_RISE, values: [null, "1", "1", "1", "1", null] }] };
+    const drawnFew = waterfallDecorate(String, String)({ xAxis: { type: "category" }, yAxis: { type: "value" }, series: [] }, few, 320, 380) as unknown as Drawn;
+    expect(drawnFew.yAxis.type).toBe("category");
+    const wide = draw(400, 1100);
+    expect(wide.xAxis.type).toBe("category");
+    expect(wide.series.find((s) => s.name === BRIDGE_RISE)!.label!.position).toBe("top");
+  });
+
+  it("adds the smallest steps together where the rows do not fit, still ending on the last total", () => {
+    const o = draw(200, 380);
+    expect(o.yAxis.data.length).toBeLessThan(n + 2);
+    expect(o.yAxis.data[0]).toBe("Last plan");
+    expect(o.yAxis.data.at(-1)).toBe("New plan");
+    expect(o.yAxis.data.at(-2)).toMatch(/^Other \(\d+\)$/);
+    expect(o.yAxis.data).toContain("Utilities");
+    const of = (name: string) => o.series.find((s) => s.name === name)!.data.reduce<number>((t, v) => t + (v ?? 0), 0);
+    expect(103900 + of(BRIDGE_RISE) - of(BRIDGE_FALL)).toBeCloseTo(105791, 6);
   });
 });
 

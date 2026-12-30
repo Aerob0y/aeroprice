@@ -766,6 +766,8 @@ export function Chart(props: {
     c.getZr().on("dblclick", () => c.dispatchAction({ type: "dataZoom", start: 0, end: 100 }));
     c.on("click", (p) => {
       const s = p.seriesIndex === undefined ? undefined : shown.current?.series[p.seriesIndex];
+      // Small steps added together have no one row behind them (GRA-WATERFALL-002).
+      if (isOther(String(p.name))) return;
       if (s) pick.current?.(groupOf(s));
       const cats = shown.current?.categories ?? [];
       const category = cats.find((x) => shortYears(x) === p.name) ?? (p.dataIndex !== undefined ? cats[p.dataIndex] : undefined);

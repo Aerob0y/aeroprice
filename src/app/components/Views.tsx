@@ -3,7 +3,7 @@
  * controls, drawn as story steps (`../story.ts`). One version bar applies to every view. Each view keeps Export CSV and
  * Show numbers, so its sums can be checked.
  */
-import { CardControls, ShowAsContext } from "./next/pair.js";
+import { CardControls, rowsOf, ShowAsContext, wordsWidth } from "./next/pair.js";
 import { inThousands, isPassengers, tableUnitWords } from "../../graphing/chartTable.js";
 import { About } from "./About.js";
 import type { ModelState } from "../../contracts/state.js";
@@ -25,6 +25,7 @@ import type { Table } from "../../contracts/table.js";
 import { aggregate, drillState, naturalSort, toCsv } from "../../graphing/aggregate.js";
 import { PricesNow, PriceTable } from "./next/PriceGraph.js";
 import { capexGroupChangeSpec, capexGroupSpec, capexTimingTable, categoryBridgeData, yearEndMonthOf, type CapexTiming, capexMovedData, FALL, MOVED_THRESHOLD, RISE, TOTAL, washupMovedData, changeSpec, POOL_ASSETS, POOL_OPEX, poolCarriesData, poolRoutes, poolSplitSpec, pricedSharePoolSpec, pricedSharePoolYearSpec, assetClassSpec, assetClassTable, assetRollData, averagePriceSpec, buildingBlocksData, CASH_NET, cashFiguresCsv, cashFiguresData, revenueBilledSpec, CLOSING, needsOwnAxis, NEW_CAPEX, OPENING, capexProjectsData, capexTotalData, labelFits, largestProjectsData, MAJOR_PROJECT, distinctValues, movementsSpec, OPEX_REAL, opexPerPassengerData, opexShareSpec, opexSpec, PER_PAX_REAL, periodCallouts, periodMarks, periodStarts, versionFilter, pricedEndPoints, pricePathSpec, REQUIREMENT, type VersionPick, AERO_MEASURES, aeroShareData, chargeCostsSpec, PRICED_PART, assetWaterfallData, pricingPeriodYears } from "../../graphing/views.js";
+import { isPhone } from "../../graphing/phone.js";
 import { Chart, OTHER_COLOUR, SERIES_COLOURS, usePhone } from "./Chart.js";
 import { JudgementReasons, ReasonNote } from "./Reasons.js";
 import { reasonKey } from "../reasons.js";
@@ -475,31 +476,70 @@ export function useMixRuns(runMixes: RunMixes | undefined, channel: string, mixe
 
 export const signedDollars = (v: number) => `${v > 0 ? "+" : v < 0 ? "-" : ""}$${Math.abs(v).toFixed(Math.abs(v) < 0.01 && v !== 0 ? 4 : 2)}`;
 
+/** One bar of a waterfall: a total from zero, or a step from the level before it. */
+interface FallBar { name: string; total: number | null; step: number | null }
+
+/** Text sizes of a waterfall drawn across (px): the names down the side (as a phone draws them), the amounts past the bars. */
+const ACROSS = { name: 13, line: 15, amount: 12 };
+
+/**
+ * How a waterfall is drawn across (GRA-WATERFALL-002): how wide its names may be, and its bars, the smallest steps
+ * added into "Other (n)" just before the last total where there are more bars than rows `height` px has room for.
+ */
+export function fallAcross(bars: readonly FallBar[], width: number, height: number): { bars: FallBar[]; names: number } {
+  const wide = (t: string) => wordsWidth(t, ACROSS.name);
+  const names = Math.ceil(Math.min(Math.max(...bars.map((b) => wide(b.name))) + 4, width * 0.4));
+  const lines = bars.map((b) => rowsOf(b.name.split(" ").map(wide), names, wide(" ")));
+  // A row is as tall as two names one above the other need, so a long name among short ones costs half a line.
+  const beside = Math.max(1, ...lines.slice(1).map((n, i) => (n + lines[i]!) / 2));
+  const room = Math.max(4, Math.floor(height / (beside * ACROSS.line + 2)));
+  const steps = bars.filter((b) => b.step !== null);
+  const few = room - (bars.length - steps.length) - 1;
+  if (bars.length <= room || few < 1) return { bars: [...bars], names };
+  const small = new Set([...steps].sort((a, b) => Math.abs(b.step!) - Math.abs(a.step!)).slice(few));
+  const kept = bars.filter((b) => !small.has(b));
+  const last = kept.length - (kept[kept.length - 1]?.total != null ? 1 : 0);
+  const other: FallBar = { name: `Other (${small.size})`, total: null, step: [...small].reduce((t, b) => t + b.step!, 0) };
+  return { bars: [...kept.slice(0, last), other, ...kept.slice(last)], names };
+}
+
 /**
  * A waterfall drawing with its own label formats (GRA-WATERFALL-001). The first and last bars (series "Price") are
  * totals from zero in a dark colour; each step floats on an invisible base from the level before it to the level
- * after it, rises and falls in their own colours, with signed labels and no legend.
+ * after it, rises and falls in their own colours, with signed labels and no legend. Where the amounts side by side
+ * would run into each other it is drawn across, one row per step (GRA-WATERFALL-002).
  */
-export const waterfallDecorate = (total: (v: number) => string, step: (v: number) => string): Decorate => (option, data) => {
+export const waterfallDecorate = (total: (v: number) => string, step: (v: number) => string): Decorate => (option, data, height = 0, width = 0) => {
   const valueOf = (name: string, i: number) => {
     const v = data.series.find((s) => s.name === name)?.values[i];
     return v === null || v === undefined ? null : Number(v);
   };
+  const all: FallBar[] = data.categories.map((name, i) => {
+    const t = valueOf(BRIDGE_TOTAL, i);
+    return { name, total: t, step: t !== null ? null : valueOf(BRIDGE_RISE, i) ?? valueOf(BRIDGE_FALL, i) };
+  });
+  const amount = (b: FallBar | undefined) => (!b ? "" : b.total !== null ? total(b.total) : b.step !== null ? step(b.step) : "");
+  const amounts = all.map((b) => wordsWidth(amount(b), ACROSS.amount));
+  const each = (width - 56) / Math.max(1, all.length);
+  const clash = amounts.some((w, i) => i > 0 && (w + amounts[i - 1]!) / 2 + 4 > each);
+  // On a phone the names under the bars need room too (GRA-PHONE-004).
+  const word = Math.max(0, ...all.flatMap((b) => b.name.split(" ").map((w) => wordsWidth(w, ACROSS.name))));
+  const across = width > 0 && (clash || (isPhone(width) && each - 4 < Math.max(44, word)));
+  const fitted = across ? fallAcross(all, width, height - 92) : null;
+  const bars = fitted?.bars ?? all;
   let level = 0;
   const base: (number | null)[] = [];
   const heights = new Map<string, (number | null)[]>([[BRIDGE_TOTAL, []], [BRIDGE_RISE, []], [BRIDGE_FALL, []]]);
-  data.categories.forEach((_, i) => {
-    const total = valueOf(BRIDGE_TOTAL, i);
-    const step = valueOf(BRIDGE_RISE, i) ?? valueOf(BRIDGE_FALL, i);
+  bars.forEach((b, i) => {
     for (const h of heights.values()) h.push(null);
-    if (total !== null) {
-      level = total;
+    if (b.total !== null) {
+      level = b.total;
       base.push(0);
-      heights.get(BRIDGE_TOTAL)![i] = total;
-    } else if (step !== null) {
-      base.push(Math.min(level, level + step));
-      heights.get(step < 0 ? BRIDGE_FALL : BRIDGE_RISE)![i] = Math.abs(step);
-      level += step;
+      heights.get(BRIDGE_TOTAL)![i] = b.total;
+    } else if (b.step !== null) {
+      base.push(Math.min(level, level + b.step));
+      heights.get(b.step < 0 ? BRIDGE_FALL : BRIDGE_RISE)![i] = Math.abs(b.step);
+      level += b.step;
     } else base.push(null);
   });
   const colours: Record<string, string> = { [BRIDGE_TOTAL]: DARK, [BRIDGE_RISE]: SERIES.teal, [BRIDGE_FALL]: SERIES.ochre };
@@ -520,30 +560,40 @@ export const waterfallDecorate = (total: (v: number) => string, step: (v: number
             show: true,
             // A bridge's few values stay on a phone (GRA-PHONE-003).
             onPhone: true,
-            position: "top",
+            position: across ? "right" : "top",
             color: DARK,
-            formatter: (p: { dataIndex: number }) => {
-              const v = valueOf(name, p.dataIndex);
-              return v === null ? "" : name === BRIDGE_TOTAL ? total(v) : step(v);
-            },
+            formatter: (p: { dataIndex: number }) => (heights.get(name)![p.dataIndex] == null ? "" : amount(bars[p.dataIndex])),
           },
         };
       }),
   ];
-  return {
+  const drawn = {
     ...option,
     series,
     legend: { show: false },
     tooltip: {
       trigger: "item",
       formatter: (p: { seriesName?: string; dataIndex: number; name?: string }) => {
-        const v = valueOf(String(p.seriesName), p.dataIndex);
-        return v === null ? "" : `${escapeHtml(p.name ?? "")}: ${p.seriesName === BRIDGE_TOTAL ? total(v) : step(v)}`;
+        const text = heights.get(String(p.seriesName))?.[p.dataIndex] == null ? "" : amount(bars[p.dataIndex]);
+        return text && `${escapeHtml(p.name ?? "")}: ${text}`;
       },
     },
+    dataZoom: [],
+  };
+  if (!fitted) return {
+    ...drawn,
     xAxis: { ...(option.xAxis as object), axisLabel: { interval: 0, width: 110, overflow: "break" } },
     yAxis: { ...(option.yAxis as object), scale: true },
-    dataZoom: [],
+  } as Option;
+  const cat = option.xAxis as Record<string, unknown>;
+  const val = option.yAxis as Record<string, unknown>;
+  return {
+    ...drawn,
+    // Every bar has its amount, so the numbers along the foot, and their lines, give their room to the rows.
+    xAxis: { ...val, scale: true, splitLine: { show: false }, axisLabel: { ...(val.axisLabel as object), show: false } },
+    yAxis: { ...cat, data: bars.map((b) => b.name), inverse: true, axisLabel: { ...(cat.axisLabel as object), interval: 0, width: fitted.names, overflow: "break", lineHeight: ACROSS.line } },
+    // Room for the longest amount past the longest bar.
+    grid: { ...(option.grid as object), left: 8, right: Math.ceil(Math.max(...bars.map((b) => wordsWidth(amount(b), ACROSS.amount)))) + 12 },
   } as Option;
 };
 
