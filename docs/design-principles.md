@@ -4,18 +4,26 @@ _Draft for Michael to review, 31 December 2026. Drawn from his decisions since 1
 replaced an earlier one, only the later one is here. Exact colours, fonts and sizes are in [style.md](style.md); the
 tested rules are in the [UI spec](modules/ui/spec.md)._
 
-**In one line:** clean and intuitive, works on a phone, and always leads back to the price.
+**In one line:** a complex, detailed model made simple by showing cause and effect: change this, and that happens.
 
 ## Principles
 
-### 1. Everything leads back to price
+### 1. Show cause and effect
 
-- People are always comparing, and what they want to know is the effect on price.
-- An open chart has room for a second one beside it, showing prices unless you choose something else.
-- One scenario choice, Base and Compare, sits along the foot of every page.
-- Compare lists the open section's own input versions, then the scenarios. Input versions are the building blocks;
-  a scenario is the whole package.
-- Looking never changes the model. Scenarios are edited in one place only.
+The model is complex and full of detail, so it is hard to see how much each input and each decision matters. The app's
+job is to make that plain.
+
+- **What if this changes?** The passenger forecast goes from x to y, and price moves by z. The effect is often on price,
+  but not always: a change in depreciation shows in the asset base.
+- **What does this one thing add?** With everything else off, project X adds y to price. The same goes for a piece of
+  opex, or for opex growing at x% a year.
+- **What if I try my own numbers?** People can change a forecast themselves (passenger growth of 5% in year 1, 4% in
+  year 2) and see what it does.
+- Put cause and effect side by side: the input on the left, what it changes on the right.
+- Give the size of the effect, so people can tell what matters from what doesn't.
+- Trying something never changes the saved model unless you choose to keep it.
+- Base and Compare sit along the foot of every page. Compare lists the open section's own input versions, then the
+  scenarios. An input version is one building block; a scenario is the whole package.
 
 ### 2. You always know where you are
 
@@ -25,7 +33,7 @@ tested rules are in the [UI spec](modules/ui/spec.md)._
 - Three levels, always in the same places: section in the top bar, page in the row below, chart down the left side (a
   row of its own on narrower screens).
 - Each page and each chart lives in one place, and a page's name appears once.
-- A section page opens on all its main charts. Pick one to open it beside the price.
+- A page opens on all its main charts. Pick one to open it beside what it affects.
 - Home is a map of the model: boxes that lead into Prices, with one graph beside them.
 
 ### 3. Show it, don't explain it
@@ -39,6 +47,7 @@ tested rules are in the [UI spec](modules/ui/spec.md)._
 
 ### 4. Charts are easy to compare
 
+- Graphs start at zero in the vast majority of cases.
 - Two charts side by side line up: title, plot, zero line, years and key.
 - No names or values written beside lines. They go in the key underneath.
 - Pricing periods are a subtle background shade.
@@ -61,46 +70,63 @@ tested rules are in the [UI spec](modules/ui/spec.md)._
 
 ## Comments
 
+**What the app does today for cause and effect**
+
+| You want to know | Today | Gap |
+| --- | --- | --- |
+| Forecast x or y, what happens to price? | Pick a version in Compare; the second chart can show the effect on price | The second chart starts on price, even where the asset base is the more direct effect |
+| What does this project add? | Project price effects | None for projects |
+| What does this piece of opex add? | Isolate, under the charts on Revenue and Prices | Hard to find, and not on Costs |
+| What if opex grows at x%? | What if can move all opex up or down by a % | No growth rate by year |
+| What if passengers grow 5%, then 4%? | What if, inside a fold | Hard to find, and not on Traffic |
+| What happens to the asset base or depreciation? | Compare two versions, then choose that chart | What if shows only price, revenue, passengers and assets commissioned |
+
+1. **Most of the working parts exist, but they sit in four places** (Compare, What if, Isolate, Project price effects).
+   The biggest gain is bringing them to the page where the question comes up.
+2. **"What does it add" and "what if it changes" are different sums.** One takes everything else away; the other holds
+   everything else the same. The answers can differ slightly, so each needs a clear label.
+3. **Effects don't always add up.** More passengers and a bigger capital plan together can move price by a different
+   amount from the two added separately.
+
 **Where principles pull against each other**
 
-1. **Price always in view, but not on a page's first view.** The all-charts view has no price graph, so most pages now
-   open without it. That was your choice on 29 December, but it is the main exception to principle 1.
-2. **Few words, but clear.** The buttons over a chart are icons, named only when you hover. A phone has no hover, so
+4. **Few words, but clear.** The buttons over a chart are icons, named only when you hover. A phone has no hover, so
    a new user there has to guess.
-3. **Calm, but complete.** Assets has ten pages, against three to six in the other input and results sections. The
+5. **Calm, but complete.** Assets has ten pages, against three to six in the other input and results sections. The
    phone menu is full, so a ninth section will not fit.
-4. **Start at zero, but show the difference.** Price graphs start at zero, which is honest and lines up, but it
-   flattens small gaps between scenarios.
 
 **Where the app or its documents don't match yet**
 
-5. **"Key charts" is still used** in the share form and in the message after adding a chart, though the page is called
+6. **"Key charts" is still used** in the share form and in the message after adding a chart, though the page is called
    Pack.
-6. **Colours do more than one job.** Slate blue and teal now mean inputs and results, but both are also ordinary chart
+7. **Colours do more than one job.** Slate blue and teal now mean inputs and results, but both are also ordinary chart
    colours, and teal marks links. The compared scenario is purple, which you removed elsewhere.
-7. **style.md is behind.** It still has a teal line under the active tab, prices that don't start at zero, and
+8. **style.md is behind.** It still has a teal line under the active tab, prices that don't start at zero, and
    subtitles that explain dashed lines.
-8. **A few long pages still scroll on a phone:** Project price effects, Return allowed and What changed.
+9. **A few long pages still scroll on a phone:** Project price effects, Return allowed and What changed.
 
 **My choices, not yet confirmed by you**
 
-9. Names: "Pricing" for the decisions section, "Overview" for the all-charts view, "Airline share of costs" and
-   "Airline share of assets".
-10. Price graphs start at zero, the compared scenario is purple, and the second chart on Prices is Revenue needed.
-11. Home's six main boxes: Existing assets, Operating costs, Traffic, Capital plan, Asset base and Pricing options.
+10. Names: "Pricing" for the decisions section, "Overview" for the all-charts view, "Airline share of costs" and
+    "Airline share of assets".
+11. The compared scenario is purple, and the second chart on Prices is Revenue needed.
+12. Home's six main boxes: Existing assets, Operating costs, Traffic, Capital plan, Asset base and Pricing options.
 
 ## Questions
 
-1. **Who comes first when needs clash?** You and other pricing specialists, or a board member or airline seeing it for
-   the first time? This settles most of the others. _My suggestion: specialists in the app, newcomers in Pack and
-   presentation mode._
-2. **Should the all-charts view show price too?** _Suggestion: yes, as the last chart, so principle 1 has no exception._
-3. **Should price graphs always start at zero?** _Suggestion: yes, and use the Difference view for small gaps._
-4. **Which jargon is allowed?** Opex, capex and WACC are normal to specialists. _Suggestion: plain words in menus and
+1. **Where should people try their own numbers?** _My suggestion: on the input's own page. A "Try it" button on Traffic
+   opens growth by year, and the effect shows beside it. What if stays for combining several changes._
+2. **Should the second chart start on the most direct effect?** _Suggestion: yes. Depreciation, Revaluation and
+   Disposals would start on the asset base; Traffic, Costs and Capital plan on price._
+3. **Which forecasts should be editable first?** _Suggestion: passenger growth, then opex growth, then project cost and
+   timing._
+4. **Who comes first when needs clash?** You and other pricing specialists, or a board member or airline seeing it for
+   the first time? _Suggestion: specialists in the app, newcomers in Pack and presentation mode._
+5. **Which jargon is allowed?** Opex, capex and WACC are normal to specialists. _Suggestion: plain words in menus and
    titles, the technical term in the "i"._
-5. **Is ten pages under Assets too many?** _Suggestion: group the detail (useful lives, remaining lives, revaluation,
+6. **Is ten pages under Assets too many?** _Suggestion: group the detail (useful lives, remaining lives, revaluation,
    disposals) under Asset base._
-6. **Should slides and downloads follow these rules?** Today they keep fuller subtitles, because they are read away
+7. **Which graphs may start above zero?** _Suggestion: only indexes and rates, where starting at zero would hide the
+   change._
+8. **Should slides and downloads follow these rules?** Today they keep fuller subtitles, because they are read away
    from the app. _Suggestion: keep that difference and write it down._
-7. **Is anything missing or overstated?** Some of these came from a single comment about one page, and I have treated
-   them as general.
