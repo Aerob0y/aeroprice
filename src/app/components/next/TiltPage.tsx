@@ -69,8 +69,8 @@ export function TiltPage(props: { view: "price" | "depreciation"; results: Resul
   const depLines = drawn ? [line("Tilted", drawn.sloped, { color: SERIES.teal }, 1000), line("Straight line", drawn.straight, { color: WARM_GREY, dash: true }, 1000)] : [];
   const keyItems = (list: readonly MiniSeries[]) => list.map((l) => ({ name: l.name, color: l.color!, values: l.values, dash: !!l.dash }));
   const millions = (v: number) => `$${+v.toFixed(1)}m`;
-  const priceGraph = { name: "Average price", unit: "$ per passenger", label: showWash ? "Average price per passenger with no tilt, with tilt and with wash-ups" : "Average price per passenger with no tilt and with tilt", fmt: (v: number) => `$${v.toFixed(2)}`, tick: axisDollars, lines: priceLines, fromZero: false };
-  const revenueGraph = { name: "Revenue", unit: "$m a year from these prices", label: "Revenue a year at each price", fmt: millions, tick: axisMillions, lines: revenueLines, fromZero: false };
+  const priceGraph = { name: "Average price", unit: "$ per passenger", label: showWash ? "Average price per passenger with no tilt, with tilt and with wash-ups" : "Average price per passenger with no tilt and with tilt", fmt: (v: number) => `$${v.toFixed(2)}`, tick: axisDollars, lines: priceLines, fromZero: true };
+  const revenueGraph = { name: "Revenue", unit: "$m a year from these prices", label: "Revenue a year at each price", fmt: millions, tick: axisMillions, lines: revenueLines, fromZero: true };
   const depreciationGraph = { name: "Depreciation", unit: "$m a year", label: "Depreciation a year, tilted and straight line", fmt: millions, tick: axisMillions, lines: depLines, fromZero: true };
   return (
     <div className="next-tilt">

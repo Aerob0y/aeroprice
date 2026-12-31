@@ -99,7 +99,8 @@ export function MiniChart(props: {
     return [v.filter((x) => x > 0).reduce((a, b) => a + b, 0), v.filter((x) => x < 0).reduce((a, b) => a + b, 0)];
   });
   const all = [...lines.flatMap((l) => l.values.filter((v): v is number => v !== null)), ...(bars.length ? sums : [])];
-  const zero = props.fromZero || bars.length > 0;
+  // A graph with an axis starts it at zero unless told otherwise, so every price graph reads alike (UI-NEXT-028).
+  const zero = (props.fromZero ?? !!props.axis) || bars.length > 0;
   const lo0 = Math.min(...(zero ? [0] : []), ...(all.length ? all : [0])), hi0 = Math.max(...(zero ? [0] : []), ...(all.length ? all : [1]));
   const shared = beside && linesOf(lo0, beside);
   const step = shared ? sharedStep(lo0, hi0, shared) : niceStep(hi0 - lo0 || Math.abs(hi0) || 1, 4);

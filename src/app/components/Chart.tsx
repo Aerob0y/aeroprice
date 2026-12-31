@@ -14,7 +14,7 @@ import type { ChartData } from "../../contracts/chart.js";
 import { totals } from "../../graphing/totals.js";
 import { axisScale, isRate, moneyBasis, splitUnit, type AxisScale } from "../../graphing/units.js";
 import { FONTS, INK, SERIES, WARM_GREY } from "../theme.js";
-import { isPhone, phoneFold, phoneOption, PHONE_SERIES, PHONE_WIDTH, canFold, otherSeries } from "../../graphing/phone.js";
+import { isPhone, lineKeys, noLabels, phoneFold, phoneOption, PHONE_SERIES, PHONE_WIDTH, canFold, otherSeries } from "../../graphing/phone.js";
 import { DrillContext } from "../drill.js";
 import { ChartExportContext, inStyle } from "../chartStyle.js";
 import { chartWords, FULL_NAMES, withChartNames } from "../chartNames.js";
@@ -188,7 +188,9 @@ export function legendRows(names: readonly string[], width: number, fontSize = 1
   let rows = 1;
   let used = 0;
   for (const n of names) {
-    const w = LEGEND.icon + LEGEND.gap + n.length * LEGEND.char * (fontSize / 12) + LEGEND.between;
+    // Measured where the page can, so long names are not given rows they do not take (GRA-LEGEND-002); a line's mark is wider than a box.
+    const words = typeof document === "undefined" ? n.length * LEGEND.char * (fontSize / 12) : wordsWidth(n, fontSize) + 8;
+    const w = LEGEND.icon + LEGEND.gap + words + LEGEND.between;
     if (used > 0 && used + w > room) { rows++; used = 0; }
     used += w;
   }
@@ -426,13 +428,16 @@ export function evenPlot<T>(option: T): T {
 
 /**
  * A chart's subtitle without what the page says around it (UI-NEXT-016): no scenario names, no "by Market", no list of a
- * bridge's steps, no dashed line the key names. Units, years, filters and what a mark means stay.
+ * bridge's steps, no dashed line the key names, and nothing on what a colour or line means (UI-NEXT-028). Units, years and filters stay.
  */
+/** Words that say what a colour or a kind of line means (UI-NEXT-028): the key and the chart say it on the page. */
+const MARK_WORDS = /^(grey|dashed|solid|hatched|colours|right axis|priced|line): /i;
+
 export function plainSubtitle<T>(option: T, scenarios?: ReadonlySet<string>): T {
   const o = option as { title?: { subtext?: string } };
   if (!o.title?.subtext) return option;
   const known = (p: string) => !!scenarios?.size && (scenarios.has(p) || p.split(", ").every((n) => scenarios.has(n)));
-  return { ...option, title: { ...o.title, subtext: o.title.subtext.split(" · ").filter((p) => !known(p) && !/^dashed: baseline/.test(p) && !(p.startsWith("dashed: ") && known(p.slice(8))) && !/^(by [^:]+|in this order: .*)$/.test(p)).join(" · ") } };
+  return { ...option, title: { ...o.title, subtext: o.title.subtext.split(" · ").filter((p) => !known(p) && !MARK_WORDS.test(p) && !/^dashed: baseline/.test(p) && !(p.startsWith("dashed: ") && known(p.slice(8))) && !/^(by [^:]+|in this order: .*)$/.test(p)).join(" · ") } };
 }
 
 /** Words without the marks that would start a style in ECharts' rich text. */
@@ -826,7 +831,8 @@ export function Chart(props: {
     // On the page the scenario bar and the legend say it already; a picture or slide keeps the words (UI-NEXT-016).
     const worded = periods ? plainSubtitle(option, scenarios) : option;
     // On a page's Overview a chart is a picture to press: no zoom to catch the wheel, no buttons (UI-NEXT-027).
-    const said = glance ? { ...worded, dataZoom: [], toolbox: { ...worded.toolbox, show: false } } as typeof worded : worded;
+    // Nor a value on every bar: those wait on the chart's own page (UI-NEXT-028).
+    const said = glance ? { ...noLabels(worded), dataZoom: [], toolbox: { ...worded.toolbox, show: false } } as typeof worded : worded;
     const kept = lock.current ? withAxes(said, lock.current) : said;
     const withTools = () => withDownload(withLock(kept, !!lock.current, () => toggleLock.current()), () => openDownload.current(), () => saveExcel.current(), () => saveCsv.current(), () => copyPicture.current());
     // They are one button in the row over the chart, or, on one of several small charts, show under the pointer.
@@ -834,7 +840,8 @@ export function Chart(props: {
     const wide = el.current?.clientWidth ?? 0;
     const aligned = pair && !phone && pair.side && props.rows === undefined ? pair.shared : null;
     beside.current = !!aligned;
-    fit.current = (o, w) => (aligned ? pairOption(o, w, size.height, aligned).option : fitWidth(phone && paired === null ? phoneTitle(o, w) : o, w, phone, paired !== null));
+    // Last of all the key draws a line for a line and dashes for a dashed one (GRA-LEGEND-002).
+    fit.current = (o, w) => lineKeys(aligned ? pairOption(o, w, size.height, aligned).option : fitWidth(phone && paired === null ? phoneTitle(o, w) : o, w, phone, paired !== null));
     const fitted = fit.current(shownOption, wide) as typeof shownOption;
     c.setOption(fitted, { notMerge: true });
     // On a phone the key is a line of the page's own under the plot, which slides (GRA-PHONE-004); drawn afresh, all show.

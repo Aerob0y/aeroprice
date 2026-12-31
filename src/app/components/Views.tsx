@@ -192,6 +192,8 @@ export function ViewCard(props: {
   rows?: number;
   /** Shown under the chart (e.g. a small table). */
   extra?: ReactNode;
+  /** In place of the chart and its note where there is nothing to draw. */
+  empty?: ReactNode;
 }) {
   const [numbers, setNumbers] = useState(false);
   const { data } = props;
@@ -202,13 +204,13 @@ export function ViewCard(props: {
     <section className="panel view">
       {props.controls && <CardControls>{props.controls}</CardControls>}
       {props.error && <div className="issue error">{props.error}</div>}
-      {!data && !props.error && <p className="hint">No results for this view yet.</p>}
+      {!data && !props.error && (props.empty ?? <p className="hint">No results for this view yet.</p>)}
       {data && as?.table && <Numbers data={data} />}
       {data && !as?.table && (
         <Chart data={data} type={props.type} title={props.title} unit={props.unit} decorate={props.decorate} fold={props.fold ?? true} onPick={props.onPick} rows={props.rows} />
       )}
       {data && props.extra}
-      {props.note && (data ? <About><Glossed text={props.note} /></About> : <p className="hint"><Glossed text={props.note} /></p>)}
+      {props.note && !props.empty && (data ? <About><Glossed text={props.note} /></About> : <p className="hint"><Glossed text={props.note} /></p>)}
       {data && (
         <div className="actions view-actions">
           <button onClick={() => download(`${props.title}.csv`, toCsv(data, props.x ?? "FY"))}>Export CSV</button>
@@ -545,7 +547,7 @@ export const waterfallDecorate = (total: (v: number) => string, step: (v: number
       level += b.step;
     } else base.push(null);
   });
-  const colours: Record<string, string> = { [BRIDGE_TOTAL]: DARK, [BRIDGE_RISE]: SERIES.teal, [BRIDGE_FALL]: SERIES.ochre };
+  const colours: Record<string, string> = { [BRIDGE_TOTAL]: SERIES.navy, [BRIDGE_RISE]: SERIES.teal, [BRIDGE_FALL]: SERIES.ochre };
   const series = [
     { name: "base", type: "bar", stack: "bridge", data: base, silent: true, itemStyle: { color: "transparent" }, tooltip: { show: false } },
     ...seriesList(option)
@@ -557,6 +559,8 @@ export const waterfallDecorate = (total: (v: number) => string, step: (v: number
           type: "bar",
           stack: "bridge",
           barMaxWidth: 64,
+          // A small step is still a bar to see, never a hairline (GRA-WATERFALL-003).
+          ...(name === BRIDGE_TOTAL ? {} : { barMinHeight: 3 }),
           data: heights.get(name),
           itemStyle: { ...(s.itemStyle as object), color: colours[name], borderRadius: 0 },
           label: {
@@ -657,7 +661,7 @@ function CapexPax({ results, pick, runMixes }: MixViewProps) {
       data={built.data?.lines ?? null}
       error={built.error ?? asked.error}
       type="line"
-      unit={b ? `$ per passenger · capex and traffic each from ${pick.version} or ${b}, everything else from ${pick.version} · grey: ${b} capex · dashed: ${b} traffic` : undefined}
+      unit={b ? `$ per passenger · grey: ${b} capex · dashed: ${b} traffic` : undefined}
       decorate={decorate}
       fold={false}
       extra={extra}
@@ -1794,6 +1798,9 @@ function PeriodTotals({ totals, caption }: { totals: CapexPeriodTotals; caption:
   );
 }
 
+/** A bridge whose two totals have no step between them (GRA-WATERFALL-003). */
+export const sameTotals = (data: ChartData): boolean => data.categories.length <= 2;
+
 /**
  * C28: a waterfall from the baseline's total to the chosen version's, one step per category, for opex or capex, over
  * a range of years (GRA-BRIDGE-001).
@@ -1822,6 +1829,8 @@ function VersionBridge({ results, pick, kind }: { results: Results; pick: Versio
   );
   const decorate = useMemo(() => waterfallDecorate(millions, signedMillions), []);
   const what = kind === "opex" ? "Opex" : `Capex, ${timing === "spend" ? "cashflow" : "commissioning"}`;
+  // With no step between the two totals there is nothing to draw; a page's Overview leaves the card out (GRA-WATERFALL-003).
+  const same = !!pick.baseline && !!built.data && sameTotals(built.data);
   return (
     <ViewCard
       title={`${what}: ${pick.baseline ?? "baseline"} to ${pick.version}`}
@@ -1834,7 +1843,8 @@ function VersionBridge({ results, pick, kind }: { results: Results; pick: Versio
           <Pick label="To" value={t} options={years} onChange={setTo} />
         </>
       }
-      data={pick.baseline ? built.data : null}
+      data={pick.baseline && !same ? built.data : null}
+      empty={same ? <p className="hint no-change">No change.</p> : undefined}
       error={built.error}
       type="stacked"
       x="Step"
@@ -2111,8 +2121,10 @@ function ProjectSpendView({ results, pick, timing, options, onOptions }: { resul
 
 /** UI-PROJ-003: the projects that add most to the price per passenger, a bar per pricing period. */
 function ProjectPrice({ results, pick }: { results: Results; pick: VersionPick }) {
-  const { data, error } = useBuilt(() => projectPriceData(projectRegister(results.project_impacts, results["input:capex"], results["input:asset_classes"], pick.version)), [results.project_impacts, results["input:capex"], results["input:asset_classes"], pick.version]);
-  return <ViewCard title={`Projects adding most to the price per passenger, ${pick.version}`} data={data} error={error} type="bar" unit="$ per passenger, level over each pricing period" decorate={horizontal} fold={false} x="Project" rows={460} note="Each project on its own, before smoothing: the part of its revenue requirement the charges carry over the period, per passenger." />;
+  // A phone has room for the five largest and the rest as one bar.
+  const phone = usePhone();
+  const { data, error } = useBuilt(() => projectPriceData(projectRegister(results.project_impacts, results["input:capex"], results["input:asset_classes"], pick.version), phone ? 5 : 15, phone), [results.project_impacts, results["input:capex"], results["input:asset_classes"], pick.version, phone]);
+  return <ViewCard title={`Projects adding most to the price per passenger, ${pick.version}`} data={data} error={error} type="bar" unit="$ per passenger, level over each pricing period" decorate={horizontal} fold={false} x="Project" rows={phone ? 250 : 460} note="Each project on its own, before smoothing: the part of its revenue requirement the charges carry over the period, per passenger." />;
 }
 
 /** The Disclosure step (UI-SCHED-001): ComCom disclosure schedules S18 to S20 for the chosen version, laid out as in the template. */

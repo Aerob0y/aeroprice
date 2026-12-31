@@ -73,7 +73,7 @@ export function PeriodPlansPage(props: PeriodPlansProps) {
         <p className="plan-top">
           <button onClick={() => setError(props.onAdd(null))}>+ New plan</button>
           {props.onStart && props.hasPricings && !props.plans.length && <button onClick={() => setError(props.onStart!())}>Start plans from the pricings' periods</button>}
-          <button className="link" onClick={props.openPricings}>Pricings and versions</button>
+          <button className="link" onClick={props.openPricings}>Scenarios</button>
         </p>
       )}
       {error && <p className="error">{error}</p>}

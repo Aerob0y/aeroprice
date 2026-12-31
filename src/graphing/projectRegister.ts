@@ -118,14 +118,17 @@ export function projectRegister(impacts: Table | undefined, capex: Table | undef
  * UI-PROJ-003: the projects that add most to the price per passenger: one bar per project per pricing period (the
  * period average per passenger, CALC-PROJ-006), the `top` largest by their sum over the periods (ties by name), in $.
  */
-export function projectPriceData(reg: ProjectRegister | null, top = 15): ChartData | null {
+export function projectPriceData(reg: ProjectRegister | null, top = 15, other = false): ChartData | null {
   if (!reg || !reg.periods.length) return null;
   const total = (l: ProjectLine) => reg.periods.reduce((s, p) => s.plus(l.perPassenger[p] ?? "0"), new Decimal(0));
-  const lines = [...reg.lines].sort((a, b) => total(b).comparedTo(total(a)) || naturalSort(a.project, b.project)).slice(0, top);
+  const ranked = [...reg.lines].sort((a, b) => total(b).comparedTo(total(a)) || naturalSort(a.project, b.project));
+  const lines = ranked.slice(0, top), rest = other ? ranked.slice(top) : [];
   if (!lines.length) return null;
+  // On a small screen the rest are one bar, each period's own sum (UI-PROJ-003).
+  const sum = (p: string) => rest.reduce((s, l) => s.plus(l.perPassenger[p] ?? "0"), new Decimal(0)).toString();
   return {
-    categories: lines.map((l) => l.project),
-    series: reg.periods.map((p) => ({ name: p, values: lines.map((l) => l.perPassenger[p] ?? null) })),
+    categories: [...lines.map((l) => l.project), ...(rest.length ? [`Other (${rest.length})`] : [])],
+    series: reg.periods.map((p) => ({ name: p, values: [...lines.map((l) => l.perPassenger[p] ?? null), ...(rest.length ? [sum(p)] : [])] })),
     seriesColumn: "Period",
     unit: "$ per passenger",
   };

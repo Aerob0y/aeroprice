@@ -32,9 +32,10 @@ export function WhyMoved({ results, pick, go }: { results: Results; pick: Versio
     <section className="panel view why-moved">
       <div className="why-grid">
         {panels.map((p) => (
-          <div key={p.id} className="why-panel">
+          <div key={p.id} className="why-panel" role="group" aria-label={p.title}>
             <div className="row">
-              <strong>{p.title}</strong>
+              {/* The chart names itself; without one the panel still says what it is. */}
+              {!p.data && <strong>{p.title}</strong>}
               <span className="spacer" />
               {go && <button className="link" onClick={() => open(p.id)}>Open</button>}
             </div>

@@ -82,7 +82,7 @@ describe("the worked example", () => {
     expect(topic("revenue").steps.some((s) => s.chart.kind === "view" && s.chart.name === "explainer")).toBe(true);
     let kept: Record<string, unknown> = {};
     const html = renderToStaticMarkup(createElement(ExplainerView, { results: {}, pick: { version: "x", baseline: null }, options: { step: 11, source: "example" }, onOptions: (o) => { kept = o; }, onKeep: () => {} }));
-    expect(html).toContain("Add to Key charts");
+    expect(html).toContain("Add to pack");
     expect(html).toContain("Carried balance");
     expect(kept).toEqual({});
   });

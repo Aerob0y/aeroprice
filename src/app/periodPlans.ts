@@ -141,7 +141,7 @@ export function deletePlanEdits(state: AppState, plan: string, usedBy: readonly 
  */
 export function startPlansEdits(state: AppState, pricings: readonly Pricing[], periodsOf: (pricing: string) => string): Edit[] {
   const src = state.sources[PRICINGS];
-  if (!src || !pricings.length) throw new Error("Start a pricings file first, on Pricings and versions");
+  if (!src || !pricings.length) throw new Error("Start a pricings file first, on Scenarios");
   const plans = new Map<string, string>();
   const named: string[] = [];
   for (const p of pricings) {

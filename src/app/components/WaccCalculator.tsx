@@ -12,7 +12,7 @@ import { parseCsv } from "../../inputs/csv.js";
 import { readRbnzB2, type Rbnz } from "../../inputs/rbnz.js";
 import { readXlsx } from "../../inputs/xlsx.js";
 import type { VersionPick } from "../../graphing/views.js";
-import { fyStart, RECORD, type WaccBasis } from "../wacc.js";
+import { fyStart, RECORD, waccBuildUpLines, type WaccBasis } from "../wacc.js";
 import { INPUT_ROWS, monthlyWacc, readScenarios, RESULT_ROWS, scenarioColumns, scenarioTable, showInput, showResult, STATED, type InputKey, type Scenario } from "../waccScenarios.js";
 import type { ChartData } from "../../contracts/chart.js";
 import { Chart } from "./Chart.js";
@@ -162,6 +162,11 @@ export function WaccCalculator({ results, pick, onUseWacc, yearEndMonth, scenari
     }
   }, [values]);
 
+  // The risk-free rate the version's WACC stands on, shown in the box while none is typed or loaded (UI-WACC-007).
+  const inUse = useMemo(() => {
+    const line = waccBuildUpLines(results["input:parameters"], pick.version)?.lines.find((l) => l.name === "Risk-free rate");
+    try { return line ? new Decimal(line.value).times(100).toDecimalPlaces(2).toString() : undefined; } catch { return undefined; }
+  }, [results, pick.version]);
   const current = useMemo(() => {
     if (!period) return null;
     const rows = (results["input:parameters"]?.rows ?? []).filter((r) => String(r.Version) === pick.version && r.Parameter === "WACC");
@@ -255,7 +260,7 @@ export function WaccCalculator({ results, pick, onUseWacc, yearEndMonth, scenari
             {[3, 4, 5, 7, 10].map((t) => <option key={t} value={t}>{t} years{t === 5 ? " (ComCom)" : ""}</option>)}
           </select>
         </label>
-        {nz && <label className="file-button">Choose B2 rates file<input type="file" accept=".xlsx,.csv" onChange={(e) => void load(e.target.files?.[0])} /></label>}
+        {nz && <label className="file-button">Load interest rates<input type="file" accept=".xlsx,.csv" onChange={(e) => void load(e.target.files?.[0])} /></label>}
       </div>
       {rates && <p className="hint">{rates.name}: {rates.data.bonds.length} government bonds, {rates.data.first} to {rates.data.last}.</p>}
       {rf.error && <div className="issue error">{rf.error}</div>}
@@ -284,8 +289,8 @@ export function WaccCalculator({ results, pick, onUseWacc, yearEndMonth, scenari
               <th>Input</th>
               {columns.map((c) => (
                 <th key={c.scenario.name}>
-                  {c.scenario.name}
-                  <label className="chart-pick" title="Draw this scenario on the chart"><input type="radio" name="wacc-chart" checked={c === chartCol} onChange={() => setCharted(c.scenario.name)} /> chart</label>
+                  {/* The heading itself picks the scenario the chart draws (UI-WACC-007). */}
+                  <button className={c === chartCol ? "chart-pick on" : "chart-pick"} aria-pressed={c === chartCol} title="Draw this scenario on the chart" onClick={() => setCharted(c.scenario.name)}>{c.scenario.name}</button>
                 </th>
               ))}
             </tr>
@@ -301,7 +306,7 @@ export function WaccCalculator({ results, pick, onUseWacc, yearEndMonth, scenari
                         ? <select value={values.percentile} onChange={(e) => set("percentile", e.target.value)}>
                             {Object.keys(PERCENTILE_Z).map((p) => <option key={p} value={p}>{p === "50" ? "50th (mid-point)" : `${p}th`}</option>)}
                           </select>
-                        : <input className="num" inputMode="decimal" value={values[r.key]} onChange={(e) => set(r.key, e.target.value)} />
+                        : <input className="num" inputMode="decimal" value={values[r.key]} placeholder={r.key === "riskFree" ? inUse : undefined} onChange={(e) => set(r.key, e.target.value)} />
                       : showInput(r.key, c.inputs[r.key])}
                   </td>
                 ))}

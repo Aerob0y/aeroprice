@@ -465,7 +465,7 @@ export function App() {
       </header>
       {/* One light row under the menu: the place's pages, then the page's charts, which a chart page puts here (UI-NEXT-017). */}
       {loaded && <div className="next-sub"><PagesBar tab={tab} open={(t) => openPage(t as Tab)} shown={(t) => !(presenting && t === "airports")}
-        extra={tab === "keycharts" && show.dataMenu ? <>{packDownloads(!!readOnly).map((d) => <button key={d.label} className="next-action" disabled={d.disabled ?? false} onClick={() => fileAction(d.action)}>{d.label}</button>)}</> : undefined} />
+        extra={tab === "keycharts" && show.dataMenu ? <Menu className="next-share" label="Share" choices={packDownloads(!!readOnly).map((d) => ({ key: d.label, label: d.label, disabled: d.disabled ?? false, pick: () => fileAction(d.action) }))} /> : undefined} />
       <div ref={setChartsBar} /></div>}
       {error && <div className="issue error banner" onClick={() => setError(null)}><span>{error}</span><button className="banner-close" title="Close" aria-label="Close">×</button></div>}
       {notice && <div className="issue warning banner" onClick={() => setNotice(null)}><span>{notice}</span><button className="banner-close" title="Close" aria-label="Close">×</button></div>}

@@ -49,7 +49,7 @@ describe("NZ regulation (covers UI-SET-003)", () => {
     expect(scenarioColumns(model, [], false).map((c) => c.scenario.source)).toEqual(["model"]);
     const views = readFileSync("src/app/components/Views.tsx", "utf8");
     expect(views).toContain('case "disclosure": return nzRegulation ? <Disclosure');
-    expect(readFileSync("src/app/components/WaccCalculator.tsx", "utf8")).toContain("{nz && <label className=\"file-button\">Choose B2 rates file");
+    expect(readFileSync("src/app/components/WaccCalculator.tsx", "utf8")).toContain("{nz && <label className=\"file-button\">Load interest rates");
     expect(app).toContain("nzRegulation: nzRegulationOn(state.settings)");
   });
 });
