@@ -22,7 +22,9 @@ Behind the places are **topics** (`src/app/story.ts`), each a run of steps with 
 on its chart page (`components/ChartPage.tsx`, its rules in `src/app/chartPage.ts`): its chart beside a second one, the
 prices at first. A chart is listed on one page only: `listedCharts` leaves out one that another page lists
 (`LISTED_ELSEWHERE`) or that repeats one before it, and `tests/siteMap.test.ts` fails when a new page or chart overlaps
-another. **Pack** holds the airport's own saved charts, each view kept with its versions as a `SavedView`, in the user's
+another. **Try it** on Passengers (`src/app/tryIt.ts`, `components/next/TryIt.tsx`) takes growth by year and shows what it does to the
+price, run beside the model as a What if question is, and kept as a scenario only when asked.
+**Pack** holds the airport's own saved charts, each view kept with its versions as a `SavedView`, in the user's
 order with notes and section headings (`src/app/keyCharts.ts`).
 
 **Years** read FY28 on every page while the model holds FY2028. The app is built with its own JSX runtime

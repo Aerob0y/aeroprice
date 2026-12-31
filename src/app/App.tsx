@@ -77,6 +77,8 @@ import { GEAR_PAGES, itemTab, opensPage, placeOf, type SecondChart, type TopicPa
 import { PagesBar, PlacesNav, ScenarioSwitch } from "./components/next/Shell.js";
 import { NextHome } from "./components/next/NextHome.js";
 import { SiteMap } from "./components/next/SiteMap.js";
+import { TryActions, TryIt } from "./components/next/TryIt.js";
+import { canTryIt, TRIAL, trialMix, trialName, type Growth } from "./tryIt.js";
 import { PeriodsContext } from "./periodShade.js";
 import { periodSpans } from "../graphing/categoryPrices.js";
 import { EffectCard } from "./components/next/EffectCard.js";
@@ -228,9 +230,11 @@ export function App() {
   const currentTopic: TopicId | null = story ? story.topic : tab.startsWith("ds:") ? topicOf(tab.slice(3)) : null;
   const [lastTab, setLastTab] = useState<Partial<Record<TopicId, Tab>>>({});
   // A chart picked on the site map, for the page it opens (UI-SITE-001).
+  const [trying, setTrying] = useState(false);
   const [openOn, setOpenOn] = useState<string | undefined>(() => (opensPage(tab) ? OVERVIEW : undefined));
   const open = (t: Tab, chart?: string) => {
     setOpenOn(chart);
+    setTrying(false);
     const p = parseStoryTab(t);
     const id = p ? p.topic : t.startsWith("ds:") ? topicOf(t.slice(3)) : null;
     if (id) setLastTab((l) => ({ ...l, [id]: t }));
@@ -271,6 +275,13 @@ export function App() {
   // What Home and the chart pages draw: while the run is on its way, the base alone.
   const seen = useMemo(() => (vsDone && vsRun.results ? mergeSwapped(results, vsRun.results) : results), [vsDone, vsRun, results]);
   const seenPick = useMemo(() => (vsLabel ? { version: pick.version, baseline: vsDone && vsRun.results ? vsLabel : null } : pick), [vsLabel, vsDone, vsRun, pick]);
+  // Try it on Passengers (UI-TRY-001): what is typed stays while the model and the scenario do, in the page's memory only.
+  const [trial, setTrial] = useState<{ model: string; version: string; growth: Growth }>({ model: "", version: "", growth: {} });
+  const canTry = !!story && canTryIt(tab);
+  const takenNames = () => [...(raw.datasets.versions?.rows ?? []), ...(model.datasets.versions?.rows ?? []), ...(pricingList ?? []).map((x) => ({ Version: x.name }))].map((x) => String(x.Version)).concat((state.kept ?? []).map((k) => k.name), TRIAL);
+  const tryOn = canTry && trying;
+  const growth = useMemo<Growth>(() => (trial.model === state.name && trial.version === pick.version ? trial.growth : {}), [trial, state.name, pick.version]);
+  const setTrialGrowth = (g: Growth) => setTrial({ model: state.name, version: pick.version, growth: g });
   const footGroups = useMemo(() => compareGroups({ lines: versusHere ? versusOf : [], scenarios: versionList.items, base: pick.version, section: compareSection(tab), compared: pick.baseline, versus: vsLabel ? versusAt : null }), [versusHere, versusOf, versionList.items, pick, tab, vsLabel, versusAt]);
   // The shown scenario's pricing periods, shaded behind every chart by year (UI-NEXT-008).
   const shadedPeriods = useMemo(() => periodSpans(results.prices, pick.version), [results.prices, pick.version]);
@@ -465,7 +476,21 @@ export function App() {
       </header>
       {/* One light row under the menu: the place's pages (UI-NEXT-017). */}
       {loaded && <div className="next-sub"><PagesBar tab={tab} open={(t) => openPage(t as Tab)} shown={(t) => !(presenting && t === "airports")}
-        extra={tab === "keycharts" && show.dataMenu ? <Menu className="next-share" label="Share" choices={packDownloads(!!readOnly).map((d) => ({ key: d.label, label: d.label, disabled: d.disabled ?? false, pick: () => fileAction(d.action) }))} /> : undefined} /></div>}
+        extra={tab === "keycharts" && show.dataMenu ? <Menu className="next-share" label="Share" choices={packDownloads(!!readOnly).map((d) => ({ key: d.label, label: d.label, disabled: d.disabled ?? false, pick: () => fileAction(d.action) }))} /> : undefined} />
+        {canTry && <TryActions on={tryOn} changed={Object.keys(growth).length > 0} toggle={() => setTrying(!tryOn)} reset={() => setTrialGrowth({})}
+          suggest={() => trialName(pick.version, takenNames())}
+          keep={readOnly || presenting ? null : (name) => {
+            const mix = trialMix(pick.version, growth, name);
+            if (!mix) return null;
+            if (takenNames().includes(name)) return `There is already a scenario called "${name}".`;
+            const err = applyAll([{ kind: "keepOption", option: KeptOptionSchema.parse({ name, base: pick.version, mix }) }]);
+            if (err) return err;
+            setTrying(false);
+            setTrialGrowth({});
+            setPick({ version: pick.version, baseline: name });
+            setNotice(`Kept "${name}" as a scenario.`);
+            return null;
+          }} />}</div>}
       {error && <div className="issue error banner" onClick={() => setError(null)}><span>{error}</span><button className="banner-close" title="Close" aria-label="Close">×</button></div>}
       {notice && <div className="issue warning banner" onClick={() => setNotice(null)}><span>{notice}</span><button className="banner-close" title="Close" aria-label="Close">×</button></div>}
       {(asked.error ?? (vsDone ? vsRun.error : null)) && <div className="issue error banner">{asked.error ?? vsRun.error}</div>}
@@ -483,7 +508,8 @@ export function App() {
         {loaded && (tab === "tilt" || tab === "tiltdep") && <TiltPage key={tab} view={tab === "tilt" ? "price" : "depreciation"} results={results} version={pick.version} parameters={results["input:parameters"]} runMixes={runMixes} />}
         {tab === "overview" && <OverviewPage results={results} version={pick.version} go={(t) => open(t as Tab)} model={model} />}
         {/* Tabs with a chart page open on it, at the step's chart (UI-LAB-001). */}
-        {story && hasPage(story.topic) && <ChartPage key={story.topic} topic={story.topic} step={story.step} openOn={openOn} ctx={swResults && swMix ? { ...ctx, results: swResults, pick: { version: swMix.label!, baseline: pick.version } } : isoResults ? { ...ctx, results: isoResults, pick: isolate.full ? { version: pick.version, baseline: fullName(pick.version) } : seenPick } : ctx} unsaved={vsLabel && seenPick.baseline === vsLabel ? vsLabel : null} swapBox={swapBox} overlay={!!swResults} mainCharts={state.mainCharts?.[story.topic]} keptCharts={state.keptCharts} customCharts={state.customCharts?.[story.topic]} isolate={isolatePanel} note={swResults && swMix ? `${swMix.label}, with ${pick.version} as priced laid over it, dashed.` : isoResults ? `${pick.version} isolated: ${isolateNote(isolateParts, isolate)}${isolate.full ? `. Compare shows ${fullName(pick.version)}.` : "."}` : null} versionLabel={swResults ? versionLabel : isoResults ? (v) => (v === pick.version ? `${versionLabel(v)} isolated` : versionLabel(v)) : versionLabel} setPick={setPick} keyCharts={{ list: state.charts, apply, editable: !readOnly && !presenting }} otherTab={otherTab} setOtherTab={setOtherTab}
+        {tryOn && <TryIt model={model} version={pick.version} average={results.average_price} actuals={actualByNode["input:traffic"]} growth={growth} setGrowth={setTrialGrowth} runMixes={runMixes} />}
+        {!tryOn && story && hasPage(story.topic) && <ChartPage key={story.topic} topic={story.topic} step={story.step} openOn={openOn} ctx={swResults && swMix ? { ...ctx, results: swResults, pick: { version: swMix.label!, baseline: pick.version } } : isoResults ? { ...ctx, results: isoResults, pick: isolate.full ? { version: pick.version, baseline: fullName(pick.version) } : seenPick } : ctx} unsaved={vsLabel && seenPick.baseline === vsLabel ? vsLabel : null} swapBox={swapBox} overlay={!!swResults} mainCharts={state.mainCharts?.[story.topic]} keptCharts={state.keptCharts} customCharts={state.customCharts?.[story.topic]} isolate={isolatePanel} note={swResults && swMix ? `${swMix.label}, with ${pick.version} as priced laid over it, dashed.` : isoResults ? `${pick.version} isolated: ${isolateNote(isolateParts, isolate)}${isolate.full ? `. Compare shows ${fullName(pick.version)}.` : "."}` : null} versionLabel={swResults ? versionLabel : isoResults ? (v) => (v === pick.version ? `${versionLabel(v)} isolated` : versionLabel(v)) : versionLabel} setPick={setPick} keyCharts={{ list: state.charts, apply, editable: !readOnly && !presenting }} otherTab={otherTab} setOtherTab={setOtherTab}
           next={{ input: !!here?.place.dataset, second, setSecond, bar: chartsBar, part: here?.item.kind === "topic" ? (here.item as { part?: TopicPart }).part : undefined, effect: (years: readonly string[] | null) => here && <EffectCard place={here.place} raw={raw} hasPricings={!!pricingList?.length} pick={seenPick} swapped={vsLabel ? versusAt?.dataset ?? null : null} results={seen} runMixes={runMixes} years={years} /> }} />}
         {tab.startsWith("ds:") && show.explore && exploreBar(topicOf(tab.slice(3)))}
         {tab.startsWith("ds:") && (() => {
@@ -698,8 +724,8 @@ export function App() {
       </ReasonsContext.Provider></DemandContext.Provider></PeriodsContext.Provider></ChartExportContext.Provider></main></div>
       {loaded && <footer className="statusbar">
         {/* The base at the left and what it is compared with at the right (UI-NEXT-002, UI-NEXT-026). */}
-        <ScenarioSwitch names={chartNames} list={versionList} base={pick.version} compared={vsLabel ?? pick.baseline} groups={footGroups} madeOf={madeOfShown} openScenarios={() => open("versions")}
-          compare={(i) => { setVersus(i?.versus ? { model: state.name, over: pick.baseline, at: i.versus } : null); if (!i?.versus) versionList.compare(i?.label ?? null); }}>
+        <ScenarioSwitch names={chartNames} list={versionList} base={pick.version} compared={tryOn ? TRIAL : vsLabel ?? pick.baseline} groups={tryOn ? footGroups.map((g) => ({ ...g, items: g.items.map((i) => ({ ...i, on: false })) })) : footGroups} madeOf={madeOfShown} openScenarios={() => open("versions")}
+          compare={(i) => { setTrying(false); setVersus(i?.versus ? { model: state.name, over: pick.baseline, at: i.versus } : null); if (!i?.versus) versionList.compare(i?.label ?? null); }}>
           {show.statusBar && <>
           {readOnly && <span className="status read-only" title={`Signed with key id ${readOnly.keyId}`}>Read-only reviewer file from {readOnly.from}</span>}
           {statusLine(busy || (!!vsLabel && !vsDone)) && <span className="status busy" aria-live="polite">{statusLine(true)}</span>}
