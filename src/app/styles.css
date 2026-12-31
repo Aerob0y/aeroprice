@@ -777,6 +777,7 @@ label.file-button input { position: absolute; inset: 0; width: 100%; opacity: 0;
 .register-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
 .register-tools > input { width: 200px; }
 .register-tools .filter-bar { margin: 0; padding: 0; border: 0; }
+.project-spend tbody th { min-width: 210px; }
 .register-count { margin: 0 0 6px; }
 @media (max-width: 699px) {
   .register-tools { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -3px 5px; padding: 3px; }
@@ -785,6 +786,7 @@ label.file-button input { position: absolute; inset: 0; width: 100%; opacity: 0;
   .register-tools .filter-bar { flex-wrap: nowrap; }
   .register-tools .filter-bar-label { display: none; }
   .register-tools > input { width: 142px; min-height: 40px; font-size: 16px; }
+  .register-tools > select { min-height: 40px; }
   .register-tools > button, .register-tools .pill { min-height: 40px; font-size: 13px; white-space: nowrap; }
 }
 .project-cards section + section h3 { margin-top: 10px; }

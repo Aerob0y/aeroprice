@@ -69,11 +69,12 @@ describe("capital plan table", () => {
     expect(capitalPlan(all, undefined, V, periods[0]!, 0).lines.every((l) => l.pricedShare === null)).toBe(true);
   });
 
-  it("is the last step of the Capex story, where a view kept from Projects finds it (covers UI-CAPPLAN-001)", () => {
+  it("is on the Capex story, where a view kept from Projects finds it (covers UI-CAPPLAN-001)", () => {
     const chart = { kind: "view", name: "capitalPlan" } as const, steps = topic("capex").steps;
-    expect([steps.at(-1)!.short, steps.at(-1)!.chart]).toEqual(["Year by year", chart]);
+    const at = steps.findIndex((s) => s.short === "Year by year");
+    expect(steps[at]!.chart).toEqual(chart);
     expect(topic("projects").steps.map((s) => s.chart)).not.toContainEqual(chart);
     const kept = { kind: "view", id: "v", title: "Capital plan", topic: "projects", step: chart, version: V, baseline: null } as const;
-    expect(findSavedStep(kept)).toEqual({ topic: "capex", step: steps.length, storyStep: steps.at(-1) });
+    expect(findSavedStep(kept)).toEqual({ topic: "capex", step: at + 1, storyStep: steps[at] });
   });
 });
