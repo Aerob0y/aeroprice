@@ -1,12 +1,13 @@
 /**
- * What the foot bar's Compare offers (UI-NEXT-026): the versions of the input the open page is about, then the scenarios,
- * then every other input's versions. An input's version is compared as the base scenario with only that input swapped,
+ * What the foot bar's Compare offers (UI-NEXT-026): the versions of the input the open page is about, then the scenarios
+ * those are packaged into, and no other input's versions. An input's version is compared as the base scenario with only that input swapped,
  * run beside the model and never saved. Pure: the bar draws it and the app runs it.
  */
 import type { RunMix } from "../contracts/run.js";
 import type { ModelState } from "../contracts/state.js";
 import { historyVersions } from "./actuals.js";
 import { inputName } from "./inputVersions.js";
+import { placeOf } from "./next.js";
 import { owners } from "./pricings.js";
 import type { VersionItem } from "./versionList.js";
 import { swapLines, swapMix, type SwapLine } from "./versionSwap.js";
@@ -56,16 +57,26 @@ export function versusMix(raw: ModelState, base: string, lines: readonly SwapLin
   return mix && { ...mix, label: versusLabel(lines, versus, short) };
 }
 
-/** The list, in order. The base itself and the versions it already uses are left out, and so is a group with nothing in it. */
+/** The input whose versions a page's Compare lists: its place's, the parameters on Pricing (the return, the tilt), else none. */
+export function compareSection(tab: string): string | null {
+  const place = placeOf(tab)?.place;
+  return place?.dataset ?? (place?.id === "pricing" ? "parameters" : null);
+}
+
+/**
+ * The list, in order. The base itself and the versions it already uses are left out, and so is a group with nothing in it.
+ * Another input's version shows only while it is what is compared with, so the list always marks what the charts draw.
+ */
 export function compareGroups(at: { lines: readonly SwapLine[]; scenarios: readonly VersionItem[]; base: string; section: string | null; compared: string | null; versus: Versus | null }): CompareGroup[] {
   const input = (l: SwapLine): CompareGroup => ({
     heading: `${l.column} versions`,
     items: l.choices.filter((v) => v !== l.own).map((v) => ({ label: v, note: null, versus: { dataset: l.dataset, version: v }, on: at.versus?.dataset === l.dataset && at.versus.version === v })),
   });
-  const mine = at.lines.filter((l) => l.dataset === at.section), others = at.lines.filter((l) => l.dataset !== at.section);
+  const mine = at.lines.filter((l) => l.dataset === at.section).map(input);
+  const chosen = at.lines.filter((l) => l.dataset !== at.section).map(input).map((g) => ({ ...g, items: g.items.filter((i) => i.on) }));
   const whole: CompareGroup = {
     heading: "Scenarios",
     items: at.scenarios.filter((i) => i.show !== null && i.label !== at.base).map((i) => ({ label: i.label, note: i.note, versus: null, on: !at.versus && i.label === at.compared })),
   };
-  return [...mine.map(input), whole, ...others.map(input)].filter((g) => g.items.length > 0);
+  return [...mine, whole, ...chosen].filter((g) => g.items.length > 0);
 }
