@@ -64,7 +64,7 @@ import { recordSet, reproduceCheck } from "./reproduce.js";
 import { chargedToEdits, compareEdits, copyEdits, inputChoices, makeBaseEdits, newOptionEdits, PAGE_INPUT, pathEdits, planEdits, pricingsOf, renameEdits, showEdits, startPricingsSource, swapEdits, waccText } from "./pricings.js";
 import { specOnLines, mergeRepeatsEdits, NODE_INPUT, renameInputVersionEdits, versionLines, type VersionLines } from "./inputVersions.js";
 import { mergeSwapped, swapLines, swapMix } from "./versionSwap.js";
-import { compareGroups, versusLines, versusMix, type Versus } from "./versus.js";
+import { compareGroups, compareSection, versusLines, versusMix, type Versus } from "./versus.js";
 import { VersionsPage } from "./components/Pricings.js";
 import { ChargedPrices } from "./components/ChargedPrices.js";
 import { chargedEdits, PAST_PRICES_SOURCE, unversionEdits } from "./chargedPrices.js";
@@ -271,7 +271,7 @@ export function App() {
   // What Home and the chart pages draw: while the run is on its way, the base alone.
   const seen = useMemo(() => (vsDone && vsRun.results ? mergeSwapped(results, vsRun.results) : results), [vsDone, vsRun, results]);
   const seenPick = useMemo(() => (vsLabel ? { version: pick.version, baseline: vsDone && vsRun.results ? vsLabel : null } : pick), [vsLabel, vsDone, vsRun, pick]);
-  const footGroups = useMemo(() => compareGroups({ lines: versusHere ? versusOf : [], scenarios: versionList.items, base: pick.version, section: placeOf(tab)?.place.dataset ?? null, compared: pick.baseline, versus: vsLabel ? versusAt : null }), [versusHere, versusOf, versionList.items, pick, tab, vsLabel, versusAt]);
+  const footGroups = useMemo(() => compareGroups({ lines: versusHere ? versusOf : [], scenarios: versionList.items, base: pick.version, section: compareSection(tab), compared: pick.baseline, versus: vsLabel ? versusAt : null }), [versusHere, versusOf, versionList.items, pick, tab, vsLabel, versusAt]);
   // The shown scenario's pricing periods, shaded behind every chart by year (UI-NEXT-008).
   const shadedPeriods = useMemo(() => periodSpans(results.prices, pick.version), [results.prices, pick.version]);
   // What the chosen pricing is made of, under the picker on the chart pages (UI-PRICING-002).
