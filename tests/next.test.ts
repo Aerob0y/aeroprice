@@ -181,14 +181,13 @@ describe("the shell and its pages", () => {
     expect(css).toMatch(/@media \(max-width: 899px\) \{[^@]*\.next-pair \{ grid-template-columns: minmax\(0, 1fr\); \}/);
   });
 
-  it("names an open page once, its pages and charts in one row under the menu (covers UI-NEXT-017)", () => {
+  it("names an open page once, its pages in one row under the menu (covers UI-NEXT-017)", () => {
     const pages = renderToStaticMarkup(createElement(PagesBar, { tab: storyTab("opex", 1), open: () => {} }));
     expect(pages).toMatch(/^<nav class="next-row next-pages" aria-label="Costs pages">/);
     expect(pages).toMatch(/class="tab active" aria-current="page">Operating costs</);
     expect(pages).not.toContain("<h1");
-    // What a page does is a button, not a page; a line parts the pages from the charts; a row that runs on fades.
+    // What a page does is a button, not a page; a row that runs on fades.
     expect(readFileSync("src/app/App.tsx", "utf8")).toContain('<Menu className="next-share" label="Share"');
-    expect(readFileSync("src/app/components/next/next.css", "utf8")).toMatch(/\.next-sub > div:has\(\.next-row\)::before \{[^}]*width: 1px;[^@]*/);
     expect(readFileSync("src/app/components/next/next.css", "utf8")).toContain("mask-image: linear-gradient(to right");
     // A place of one page has no list of pages.
     expect(renderToStaticMarkup(createElement(PagesBar, { tab: "keycharts", open: () => {} }))).toBe("");
@@ -201,6 +200,22 @@ describe("the shell and its pages", () => {
     expect(css).toMatch(/\.next-sub \{ display: flex; flex-wrap: wrap;/);
     expect(css).toMatch(/\.next-row \{ display: flex; align-items: stretch; overflow-x: auto;/);
     expect(css).toMatch(/\.next-switch-list \{ position: absolute; left: 0; bottom: calc\(100% \+ 8px\)/);
+  });
+
+  it("lists a page's charts down the side, or in a row of their own (covers UI-NEXT-030)", () => {
+    const app = readFileSync("src/app/App.tsx", "utf8"), css = readFileSync("src/app/components/next/next.css", "utf8");
+    // The list is outside the pages' row, just before the page.
+    expect(app).toMatch(/<div className="next-rail" ref=\{setChartsBar\} \/>\}\s*<main /);
+    const wide = css.slice(css.indexOf("@media (min-width: 1200px) {\n  .next-pages"), css.indexOf("/* Pages */"));
+    // Only a page with charts of its own gives up the width.
+    expect(wide).toMatch(/\.next-body:has\(> \.next-rail > \.next-row\) \{[^}]*grid-template-columns: 204px minmax\(0, 1fr\)/);
+    expect(wide).toMatch(/\.next-rail > \.next-charts \{ position: sticky; top: 0; flex-direction: column;/);
+    // With the settings open too there is no width for two charts.
+    expect(css).toMatch(/\(max-width: 1499px\) \{ \.with-side \.next-pair \{ grid-template-columns: minmax\(0, 1fr\); \} \}/);
+    const page = renderPage("traffic", 1, southlakeResults(), undefined, [], { next: { input: true, second: "price", setSecond: () => {}, effect: () => null } });
+    const list = page.slice(page.indexOf('aria-label="Charts"'), page.indexOf("All charts"));
+    expect(list).toContain(">Overview<");
+    expect(list).toContain(">Passengers by Market<");
   });
 
   it("marks what is open the same way on every level, easy to read (covers UI-NEXT-018)", () => {

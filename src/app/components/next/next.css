@@ -32,7 +32,7 @@
 .next-gear .menu-list { left: auto; right: 0; }
 .next-gear .menu-button { display: flex; align-items: center; gap: 4px; }
 
-/* One navy bar, then one light row: the place's pages, a line, the page's charts. Each level is smaller and lighter than the
+/* One navy bar, then one light row: the place's pages. The page's charts have a list of their own (UI-NEXT-030). Each level is smaller and lighter than the
    one above, and what is open is underlined on all of them (UI-NEXT-018). A presentation keeps the airport's colours. */
 .topbar .next-name { box-sizing: border-box; margin: 0; font-size: 19px; line-height: 1.2; white-space: nowrap; }
 .topbar:has(.next-places) { min-height: 42px; }
@@ -51,12 +51,7 @@
 .app:not(.presenting) > .topbar .next-gear .menu-button { border: 0; background: none; color: #C9D2DF; }
 .app:not(.presenting) > .topbar .next-gear .menu-button:hover, .app:not(.presenting) > .topbar .next-gear .menu-button[aria-expanded="true"] { color: #FFFFFF; }
 .next-gear .caret { display: none; }
-.next-sub { display: flex; flex-wrap: wrap; align-items: stretch; column-gap: 40px; padding: 0 16px; background: #F1F6F5; overflow-x: clip; }
-/* A line between the pages and the charts where they share the row (UI-NEXT-017): on a row of their own, or with no pages
-   before them, the charts start at the edge and the line falls outside the bar. */
-.next-sub > div { position: relative; display: flex; }
-.next-sub > div:has(.next-row)::before { content: ""; position: absolute; left: -25px; top: 8px; bottom: 8px; width: 1px; background: var(--edge); }
-.next-sub > div > .next-row { min-width: 0; }
+.next-sub { display: flex; flex-wrap: wrap; align-items: stretch; padding: 0 20px; background: #F1F6F5; overflow-x: clip; }
 /* What the pack page does, as buttons, not pages (UI-NEXT-024). */
 .next-sub .next-does { display: flex; align-items: center; gap: 8px; padding: 5px 0; }
 .next-share .menu-button { padding: 3px 12px; min-height: 0; font-size: 13px; background: var(--card); }
@@ -72,6 +67,31 @@
 .next-row .tab.active { color: var(--accent); box-shadow: inset 0 -2px var(--accent); }
 .next-charts .tab.active { font-weight: 600; }
 .next-row .tab:focus-visible, .next-places .tab:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+
+/* The page's charts (UI-NEXT-030): a row of their own under the pages, and from 1200px a list down the left side that stays in
+   view while the page scrolls. */
+.next-rail:has(> .next-row) { padding: 0 20px; background: #F1F6F5; border-bottom: 1px solid var(--line); }
+@media (max-width: 1199px) { .app:has(> .next-body > .next-rail > .next-row) > .next-sub { border-bottom: 0; } }
+@media (min-width: 700px) {
+  .app > .topbar:has(.next-places) { padding: 0 20px; }
+  .next-row { gap: 24px; }
+  .next-row .tab, .next-row .tab:first-child { margin: 0; padding: 0; }
+}
+@media (min-width: 1000px) {
+  .topbar .next-name { padding: 0; margin-right: 12px; }
+  .topbar .next-places .tab { padding: 0 16px; }
+}
+@media (min-width: 1200px) {
+  .next-pages .tab { min-height: 38px; }
+  .app:has(> .next-body > .next-rail > .next-row) { display: flex; flex-direction: column; min-height: 100vh; box-sizing: border-box; }
+  .app:has(> .next-body > .next-rail > .next-row) > * { flex: none; }
+  .app > .next-body:has(> .next-rail > .next-row) { flex: 1 0 auto; display: grid; grid-template-columns: 204px minmax(0, 1fr); }
+  .next-body:has(> .next-rail > .next-row) > main { width: 100%; box-sizing: border-box; }
+  .next-rail:has(> .next-row) { padding: 0; background: var(--card); border-right: 1px solid var(--line); border-bottom: 0; }
+  .next-rail > .next-charts { position: sticky; top: 0; flex-direction: column; gap: 2px; max-height: calc(100vh - 42px); box-sizing: border-box; padding: 14px 10px; overflow: hidden auto; }
+  .next-rail > .next-charts .tab, .next-rail > .next-charts .tab:first-child { min-height: 34px; padding: 6px 10px; border-radius: 6px; line-height: 1.3; text-align: left; white-space: normal; }
+  .next-rail > .next-charts .tab[aria-current="true"], .next-rail > .next-charts .tab[aria-expanded="true"] { background: var(--accent-tint); box-shadow: none; }
+}
 
 /* Pages */
 main.next-page { max-width: 1680px; }
@@ -92,6 +112,8 @@ main.next-page { max-width: 1680px; }
   .next-topic.with-side { grid-template-columns: minmax(0, 1fr) 320px; }
   .with-side .next-side { grid-template-columns: minmax(0, 1fr); }
 }
+/* Beside the list of charts and the open settings there is not the width for two charts: the second goes under the first. */
+@media (min-width: 1200px) and (max-width: 1499px) { .with-side .next-pair { grid-template-columns: minmax(0, 1fr); } }
 .next-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
 .next-icon { display: inline-grid; place-items: center; flex: none; width: 36px; height: 34px; padding: 0; color: var(--accent); }
 .next-icon svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -308,12 +330,11 @@ main.next-page { max-width: 1680px; }
   .app:not(.presenting) > .topbar .warn-flag { margin-left: 0; }
   .topbar .next-gear .menu-button { min-height: 34px; padding: 3px; }
  /* All eight places fit at 412px. Where a row runs on, its edges fade; the room at its ends keeps the first and last clear. */
-  .topbar .next-places, .next-sub .next-row { --fade: 12px; padding-left: 8px; padding-right: var(--fade); mask-image: linear-gradient(to right, transparent, #000 8px, #000 calc(100% - var(--fade)), transparent); }
+  .topbar .next-places, .next-sub .next-row, .next-rail .next-row { --fade: 12px; padding-left: 8px; padding-right: var(--fade); mask-image: linear-gradient(to right, transparent, #000 8px, #000 calc(100% - var(--fade)), transparent); }
   .topbar .next-places { --fade: 4px; padding-left: 3px; mask-image: linear-gradient(to right, #000 calc(100% - var(--fade)), transparent); }
   .topbar .next-places .tab { padding: 0 2.6px; }
   .next-rule { display: none; }
-  .next-sub { padding: 0; }
-  .next-sub > div:has(.next-row)::before { display: none; }
+  .next-sub, .next-rail:has(> .next-row) { padding: 0; }
   .next-sub > * { flex: 0 0 100%; }
   /* Each level a step smaller than the one above (UI-NEXT-018). */
   .topbar:has(.next-places) { min-height: 38px; }

@@ -1,5 +1,5 @@
 # aeroprice status
-_Last updated: 2026-12-30 by Claude_
+_Last updated: 2026-12-31 by Claude_
 
 Issue and PR numbers before 2026-12-11 refer to the archived `Aerob0y/aeroprice-sha256`; this repo's numbers restarted (see `docs/handover.md`).
 
@@ -20,6 +20,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - [ ] 10. First full run of the four protocols; independent check against the existing engines
 
 ## Done recently
+- 2026-12-31: a page's charts are a list down the left side on a computer, and the pages have the row under the menu to themselves (Michael's ask, UI-NEXT-030); on narrower screens each has its own row, as on a phone. The menu is evenly spaced and lines up with the page.
 - 2026-12-30: the Pricing periods chart shows each period's average price and what it pays for, as a block as wide as the period is long, with the compared scenario dashed and a table of each period's main figures (Michael's ask, UI-INDEX-007, UI-INDEX-008).
 - 2026-12-30: Capital plan has Cashflow by project and Commissioned by project (Michael's ask, UI-CAPPLAN-002), laid out as the project register, by year or pricing period, with its search, filters and folding.
 - 2026-12-30: round 2 of small UI fixes (Michael's "All" to the 19 suggested, UI-NEXT-028, 029, UI-EXPLAIN-004, UI-OVER-006, UI-CARRY-002, UI-WACC-007, GRA-LEGEND-002, GRA-WATERFALL-003, GRA-PHONE-005). Worked example and Scenarios side by side are drawn in the common style; an Overview's charts carry no values, one chart to a card, a mark where a card is cut short; keys draw lines as lines; subtitles drop what a mark means; price graphs start at zero; bridges have navy totals and say "No change."; a phone keeps versions apart and shows five projects and Other; Return allowed picks its chart by heading and shows the rate in use; Money carried says "Nothing carried."; Pack has one Share and one Download button; no boxes on a phone on the other pages. Not done: one title style across Home-style graphs and charts (edges only), and a chart on Money carried.
