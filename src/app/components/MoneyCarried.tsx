@@ -12,6 +12,10 @@ const money = (v: number) => `$${(v / 1000).toLocaleString("en-NZ", { minimumFra
 /** Under half a thousand dollars is nothing. */
 const nothing = (v: number) => Math.abs(v) < 0.5;
 
+/** A charge with nothing paid back, held back, owed or left over (UI-CARRY-002). */
+export const carriesNothing = (row: Table["rows"][number]): boolean =>
+  ["Wash-ups and opening paid back", "Held back", "Owed at the end", "Value left"].every((c) => nothing(num(row[c])));
+
 /** The value check in words for one charge (UI-CARRY-001). */
 export function valueWords(row: Table["rows"][number]): string {
   const owed = num(row["Owed at the end"]);
@@ -28,11 +32,10 @@ export function MoneyCarriedPage({ results, pick, bar }: { results: Readonly<Rec
     <div className="carried-page">
       <section className="panel">{bar}</section>
       <section className="panel">
-        <h2>Money carried between years</h2>
-        <About>
+        <div className="title-note"><h2>Money carried between years</h2><About>
           Wash-ups, last period's balance, the price cap and deferrals all move revenue from one year to another. Each is carried with interest after tax, so
           moving it changes nothing in value. This page adds them up and checks that.
-        </About>
+        </About></div>
         {versions.map((v) => {
           const own = rows.filter((r) => r.Version === v);
           return (
@@ -40,6 +43,8 @@ export function MoneyCarriedPage({ results, pick, bar }: { results: Readonly<Rec
               <h3>{v}</h3>
               {!own.length ? (
                 <p className="hint">{v} has no prices yet.</p>
+              ) : own.every(carriesNothing) ? (
+                <p className="carried-none">Nothing carried.</p>
               ) : (
                 <div className="table-scroll">
                   <table className="numbers">

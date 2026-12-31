@@ -15,12 +15,12 @@ export interface MenuChoice {
   pick: () => void;
 }
 
-export function Menu(props: { label: ReactNode; choices: MenuChoice[]; title?: string; className?: string; active?: boolean }) {
+export function Menu(props: { label: ReactNode; choices: MenuChoice[]; title?: string; className?: string; active?: boolean; disabled?: boolean }) {
   const [shown, setShown] = useState(false);
   const { choices } = props;
   return (
     <div className={`menu${props.className ? ` ${props.className}` : ""}`} onKeyDown={(e) => e.key === "Escape" && setShown(false)}>
-      <button className={props.active ? "menu-button active" : "menu-button"} aria-haspopup="menu" aria-expanded={shown} title={props.title} onClick={() => setShown(!shown)}>
+      <button className={props.active ? "menu-button active" : "menu-button"} aria-haspopup="menu" aria-expanded={shown} title={props.title} disabled={props.disabled} onClick={() => setShown(!shown)}>
         {props.label} <span className="caret" aria-hidden>▾</span>
       </button>
       {shown && <div className="menu-back" onClick={() => setShown(false)} />}

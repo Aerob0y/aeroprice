@@ -65,7 +65,7 @@ export function MadeOf(props: {
         </div>
       )}
       {error && <p className="error">{error}</p>}
-      <button className="link" onClick={props.openVersions}>{props.editable ? "All pricings and versions" : "Change these on Options > Pricings and versions"}</button>
+      <button className="link" onClick={props.openVersions}>{props.editable ? "All scenarios" : "Change these on Scenarios"}</button>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 /**
  * The Key charts pack (docs/modules/graphing/spec.md GRA-PACK-001 to 003, docs/modules/ui/spec.md UI-KEY-004).
  */
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -181,10 +182,11 @@ describe("Key charts pack", () => {
 
   it("offers PowerPoint and PDF downloads on Key charts (covers UI-KEY-004)", () => {
     const html = renderToStaticMarkup(createElement(KeyChartsPage, { charts, apply: () => {}, drawFree: () => null, drawView: () => null }));
-    expect(html).toContain("Download PowerPoint");
-    expect(html).toContain("Download PDF");
+    // One Download button holds the three (UI-NEXT-029).
+    expect(html).toMatch(/<button class="menu-button" aria-haspopup="menu" aria-expanded="false">Download /);
+    expect(readFileSync("src/app/components/KeyCharts.tsx", "utf8")).toMatch(/label: "PowerPoint",[^}]*downloadPack\("pptx"\)[^]*label: "PDF",[^}]*downloadPack\("pdf"\)/);
     const empty = renderToStaticMarkup(createElement(KeyChartsPage, { charts: [], apply: () => {}, drawFree: () => null, drawView: () => null }));
-    expect(empty).toMatch(/<button disabled="">Download PowerPoint<\/button>/);
+    expect(empty).toMatch(/<button class="menu-button" aria-haspopup="menu" aria-expanded="false" disabled="">Download /);
     expect(zip([]).length).toBe(22);
   });
 });

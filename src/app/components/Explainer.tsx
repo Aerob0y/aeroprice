@@ -9,9 +9,12 @@ import type { Table } from "../../contracts/table.js";
 import type { VersionPick } from "../../graphing/views.js";
 import { EXPLAINER_STEPS, explainerPanels, explainerYears, runExplainer, type ExplainerPanel, type ExplainerYear } from "../explainer.js";
 import type { ViewOptions } from "./PricingBridge.js";
+import { INK, SERIES } from "../theme.js";
+import { usePhone } from "./Chart.js";
 
 type Results = Record<string, Table | undefined>;
-const COLOURS = ["#1f5f8b", "#e39b2d", "#6aa84f", "#8e6bb3", "#c0504d"];
+/** The app's own series colours (UI-EXPLAIN-004). */
+const COLOURS = [SERIES.navy, SERIES.teal, SERIES.ochre, SERIES.slate, SERIES.mauve];
 const W = 300;
 const H = 190;
 
@@ -36,9 +39,9 @@ function Panel({ panel, x, y, years }: { panel: ExplainerPanel; x: number; y: nu
   const last = panel.series[0]?.values[n - 1] ?? 0;
   return (
     <g transform={`translate(${x},${y})`}>
-      <text x={4} y={16} fontSize={13} fontWeight={700} fill="#30343B">{panel.title}</text>
-      <text x={W - 6} y={16} fontSize={10} fill="#6b7280" textAnchor="end">{panel.unit}</text>
-      <line x1={left} x2={left + w} y1={line ? top + h : yOf(0)} y2={line ? top + h : yOf(0)} stroke="#9ca3af" strokeWidth={1} />
+      <text x={4} y={16} fontSize={14} fontWeight={600} fill={INK.offBlack}>{panel.title}</text>
+      <text x={W - 6} y={16} fontSize={11} fill={INK.muted} textAnchor="end">{panel.unit}</text>
+      <line x1={left} x2={left + w} y1={line ? top + h : yOf(0)} y2={line ? top + h : yOf(0)} stroke={INK.axis} strokeWidth={1} />
       {panel.kind === "line" && panel.series.map((s, k) => (
         <polyline key={s.name} fill="none" stroke={COLOURS[k]} strokeWidth={2.5} strokeDasharray={k ? "5 3" : undefined} points={s.values.map((v, i) => `${xOf(i)},${yOf(v)}`).join(" ")} />
       ))}
@@ -54,14 +57,14 @@ function Panel({ panel, x, y, years }: { panel: ExplainerPanel; x: number; y: nu
           return <rect key={`${i}-${s.name}`} x={xOf(i) - band * 0.35} width={band * 0.7} y={Math.min(yOf(from), yOf(from + v))} height={Math.abs(yOf(from + v) - yOf(from))} fill={COLOURS[k % COLOURS.length]} />;
         });
       })}
-      <text x={xOf(0)} y={yOf(panel.kind === "stacked" ? pos(0) : first) - 5} fontSize={10} textAnchor="middle" fill="#30343B">{fmt(panel.kind === "stacked" ? pos(0) + neg(0) : first)}</text>
-      <text x={xOf(n - 1)} y={yOf(panel.kind === "stacked" ? pos(n - 1) : last) - 5} fontSize={10} textAnchor="middle" fill="#30343B">{fmt(panel.kind === "stacked" ? pos(n - 1) + neg(n - 1) : last)}</text>
-      <text x={xOf(0)} y={top + h + 14} fontSize={9} textAnchor="middle" fill="#6b7280">{years[0]}</text>
-      <text x={xOf(n - 1)} y={top + h + 14} fontSize={9} textAnchor="middle" fill="#6b7280">{years[n - 1]}</text>
+      <text x={xOf(0)} y={yOf(panel.kind === "stacked" ? pos(0) : first) - 5} fontSize={11} textAnchor="middle" fill={INK.body}>{fmt(panel.kind === "stacked" ? pos(0) + neg(0) : first)}</text>
+      <text x={xOf(n - 1)} y={yOf(panel.kind === "stacked" ? pos(n - 1) : last) - 5} fontSize={11} textAnchor="middle" fill={INK.body}>{fmt(panel.kind === "stacked" ? pos(n - 1) + neg(n - 1) : last)}</text>
+      <text x={xOf(0)} y={top + h + 14} fontSize={11} textAnchor="middle" fill={INK.muted}>{years[0]}</text>
+      <text x={xOf(n - 1)} y={top + h + 14} fontSize={11} textAnchor="middle" fill={INK.muted}>{years[n - 1]}</text>
       {panel.series.length > 1 && panel.series.map((s, k) => (
-        <g key={s.name} transform={`translate(${left + panel.series.slice(0, k).reduce((t, x) => t + 18 + x.name.length * 5.2, 0)},${H - 2})`}>
+        <g key={s.name} transform={`translate(${left + panel.series.slice(0, k).reduce((t, x) => t + 20 + x.name.length * 6.2, 0)},${H + 12})`}>
           <rect width={8} height={8} y={-8} fill={COLOURS[k % COLOURS.length]} />
-          <text x={11} fontSize={9} fill="#30343B">{s.name}</text>
+          <text x={11} fontSize={11} fill={INK.body}>{s.name}</text>
         </g>
       ))}
     </g>
@@ -72,10 +75,12 @@ function Panel({ panel, x, y, years }: { panel: ExplainerPanel; x: number; y: nu
 export function ExplainerPanels({ years }: { years: readonly ExplainerYear[] }) {
   const panels = explainerPanels(years);
   const fys = years.map((y) => y.fy);
+  // One under the other on a phone, so the words stay a size to read (UI-EXPLAIN-004).
+  const cols = usePhone() ? 1 : 2, rows = Math.ceil(panels.length / cols);
   return (
-    <svg className="explainer-panels" viewBox={`0 0 ${W * 2 + 20} ${H * 2 + 30}`} width={W * 2 + 20} height={H * 2 + 30} data-pack-picture="explainer" role="img" aria-label="Asset values, revenue needed, price per passenger and passengers by year">
-      <rect width={W * 2 + 20} height={H * 2 + 30} fill="#ffffff" />
-      {panels.map((p, i) => <Panel key={p.title} panel={p} x={(i % 2) * (W + 20)} y={Math.floor(i / 2) * (H + 30)} years={fys} />)}
+    <svg className="explainer-panels" viewBox={`0 0 ${W * cols + 20 * (cols - 1)} ${(H + 30) * rows - 10}`} data-pack-picture="explainer" role="img" aria-label="Asset values, revenue needed, price per passenger and passengers by year">
+      <rect width={W * cols + 20 * (cols - 1)} height={(H + 30) * rows - 10} fill="#ffffff" />
+      {panels.map((p, i) => <Panel key={p.title} panel={p} x={(i % cols) * (W + 20)} y={Math.floor(i / cols) * (H + 30)} years={fys} />)}
     </svg>
   );
 }
@@ -106,7 +111,7 @@ export function ExplainerView(props: { results: Results; pick: VersionPick; opti
           </select>
           <button disabled={n >= EXPLAINER_STEPS.length} onClick={() => setOpts({ step: n + 1 })}>Next ›</button>
         </>}
-        {props.onKeep && <button className="link" onClick={() => props.onKeep!(opts, title)}>☆ Add to Key charts</button>}
+        {props.onKeep && <button className="link" onClick={() => props.onKeep!(opts, title)}>☆ Add to pack</button>}
       </div>
       <h3>{title}</h3>
       <p>{airport ? "The same four panels and table for the loaded airport: its asset base, the revenue it needs, the price per passenger and passengers, from its own results." : step.says}</p>

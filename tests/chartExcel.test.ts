@@ -89,7 +89,7 @@ describe("a chart's data as Excel", () => {
     expect(chart).toContain("const shownOption = phone ? kept :");
     expect(readFileSync("src/app/components/ChartPage.tsx", "utf8")).not.toContain("<summary>Download</summary>");
     expect(readFileSync("src/app/components/Explorer.tsx", "utf8")).toContain(">Data (Excel)</button>");
-    expect(readFileSync("src/app/components/KeyCharts.tsx", "utf8")).toContain(">Download data (Excel)</button>");
+    expect(readFileSync("src/app/components/KeyCharts.tsx", "utf8")).toContain('label: "Data (Excel)", pick: () => void downloadPackData()');
   });
 
   it("offers Download data (CSV) beside Download image and data (Excel) on every chart (covers GRA-CSV-001)", () => {

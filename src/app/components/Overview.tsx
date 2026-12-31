@@ -15,10 +15,12 @@ import { Glossed } from "./Glossary.js";
 import "./overview.css";
 import { ChartExportContext } from "../chartStyle.js";
 import { drawingHeight } from "../../graphing/chartSize.js";
+import { BAND_FILL } from "../../graphing/periodBands.js";
 
 const KIND_LABEL: Record<ShownPricing["kind"], string> = { base: "Base case", option: "Option", set: "Set" };
 const LOCKED_FILL = "#EDEBE6";
-const BAND_FILLS = ["#FFFFFF", "#F7F6F2"];
+// The periods are shaded as on every other chart (UI-OVER-006).
+const BAND_FILLS = [BAND_FILL, "#FFFFFF"];
 
 /** A round step for about four gridlines. */
 function niceStep(span: number): number {
@@ -34,7 +36,7 @@ interface Frame {
 }
 
 function frame(n: number, values: number[], W: number, H: number, fromZero: boolean): Frame {
-  const L = 52, R = W - 52, T = 26, B = H - 26;
+  const L = 52, R = W - 16, T = 26, B = H - 26;
   const lo0 = values.length ? Math.min(...values) : 0, hi0 = values.length ? Math.max(...values) : 1;
   const step = niceStep((hi0 - (fromZero ? Math.min(0, lo0) : lo0)) || Math.abs(hi0) || 1);
   const lo = fromZero ? Math.min(0, Math.floor(lo0 / step) * step) : Math.floor(lo0 / step) * step;
@@ -61,7 +63,7 @@ function Backdrop(props: { f: Frame; charts: OverviewCharts; fmt: (v: number) =>
     })}
     {locked.length > 0 && <rect className="ov-locked" x={span(Math.min(...locked), Math.max(...locked)).x} y={f.T - 10} width={span(Math.min(...locked), Math.max(...locked)).w} height={f.B - f.T + 10} fill={LOCKED_FILL} />}
     {f.ticks.map((t) => <g key={t}><line x1={f.L} x2={f.R} y1={f.y(t)} y2={f.y(t)} stroke={INK.softRule} /><text x={f.L - 6} y={f.y(t) + 4} fontSize={11} fill={INK.muted} textAnchor="end">{props.fmt(t)}</text></g>)}
-    {charts.years.map((fy, i) => (i % every === (charts.years.length - 1) % every ? <text key={fy} x={f.x(i)} y={f.B + 16} fontSize={11} fill={INK.muted} textAnchor="middle">{`'${fy.slice(-2)}`}</text> : null))}
+    {charts.years.map((fy, i) => (i % every === (charts.years.length - 1) % every ? <text key={fy} x={f.x(i)} y={f.B + 16} fontSize={11} fill={INK.muted} textAnchor="middle">{`FY${fy.slice(-2)}`}</text> : null))}
   </>;
 }
 
@@ -86,16 +88,16 @@ function LineChart(props: { charts: OverviewCharts; lines: { s: OverviewSeries; 
   // An end label per primary line, left out when it would repeat the one before it.
   const ends = props.lines.filter((l) => l.p.primary && l.p.kind !== "set").map((l) => ({ l, at: lastOf(l.s.values) })).filter((e) => e.at)
     .filter((e, k, all) => k === 0 || props.end(e.at!.v) !== props.end(all[k - 1]!.at!.v));
-  const lastCharged = props.charged ? lastOf(props.charged) : null;
-  return (
+  const year = ends.length ? props.charts.years[Math.max(...ends.map((e) => e.at!.i))] : null;
+  return (<>
     <svg viewBox={`0 0 ${f.W} ${f.H}`} className="ov-svg" role="img" aria-label={props.label}>
       <Backdrop f={f} charts={props.charts} fmt={props.fmt} />
       {[...props.lines].reverse().map((l) => <path key={l.s.name} d={pathOf(l.s.values, f)} fill="none" stroke={l.p.color} strokeWidth={l.p.width} strokeDasharray={l.p.dash || undefined} strokeLinejoin="round"><title>{l.s.name}</title></path>)}
       {props.charged && <path className="ov-charged" d={pathOf(props.charged, f)} fill="none" stroke={INK.offBlack} strokeWidth={2.5} strokeLinejoin="round"><title>Charged</title></path>}
-      {ends.map(({ l, at }, k) => <text key={l.s.name} x={f.x(at!.i) + 6} y={f.y(at!.v) + 4 + (k > 0 && Math.abs(f.y(at!.v) - f.y(ends[0]!.at!.v)) < 12 ? 12 : 0)} fontSize={11} fontWeight={600} fill={l.p.color}>{props.end(at!.v)}</text>)}
-      {lastCharged && <text x={f.x(lastCharged.i)} y={f.y(lastCharged.v) - 10} fontSize={11} fontWeight={600} fill={INK.offBlack} textAnchor="middle">{props.end(lastCharged.v)}</text>}
     </svg>
-  );
+    {/* The last year's values go in a key under the chart, never beside the lines (UI-OVER-006). */}
+    {year && <div className="next-key ov-key"><span>{`FY${year.slice(-2)}`}</span>{ends.map(({ l, at }) => <span key={l.s.name}><i style={{ color: l.p.color }} /><b>{props.end(at!.v)}</b></span>)}</div>}
+  </>);
 }
 
 function BarChart(props: { charts: OverviewCharts; bars: { s: OverviewSeries; p: ShownPricing }[]; W: number; H: number }) {
@@ -175,12 +177,12 @@ export function OverviewPage(props: { results: Record<string, Table | undefined>
           <Card title="Passengers" sub="Millions a year" opens={storyTab("traffic", 1)} go={props.go}>
             {charts.passengers.length ? <LineChart charts={charts} lines={of(charts.passengers).map((l) => ({ ...l, s: { ...l.s, values: l.s.values.map((v) => (v === null ? null : v / 1e6)) } }))} W={wide} H={tall(wide, 260)} fmt={(v) => `${+v.toFixed(2)}`} end={(v) => `${v.toFixed(1)}m`} label="Passengers a year by pricing" /> : <p className="hint">The traffic has no Passengers.</p>}
           </Card>
-          <Card title="Infrastructure commissioned" sub="$m added to the asset base each year; each period's total at the top" opens={storyTab("capex", 1)} go={props.go}>
+          <Card title="Infrastructure commissioned" sub="$m a year" opens={storyTab("capex", 1)} go={props.go}>
             <BarChart charts={charts} bars={of(charts.commissioned)} W={wide} H={tall(wide, 260)} />
           </Card>
         </div>
         <Card wide title="Price path per passenger" sub="$ per passenger, by year" opens={storyTab("prices", STEP_BY_CATEGORY)} go={props.go}
-          aside={charts.locked.length > 0 ? <span className="ov-lock"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={INK.muted} strokeWidth="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>Grey years are locked at the prices charged</span> : null}>
+          aside={charts.locked.length > 0 ? <span className="ov-lock" title="Grey years are locked at the prices charged"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={INK.muted} strokeWidth="2" role="img" aria-label="Grey years are locked at the prices charged"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg></span> : null}>
           {charts.prices.length ? (
             <div className="ov-panels">
               {charts.prices.map((panel) => (

@@ -127,6 +127,8 @@ export function PagesBar(props: { tab: string; open: (tab: string) => void; show
   if (!here) return null;
   const items = here.place.items.filter((i) => props.shown?.(itemTab(i)) ?? true);
   if (items.length < 2 && !props.extra) return null;
+  // A place of one page has only what the page does: a menu there opens over the page, so its row does not slide (UI-NEXT-029).
+  if (items.length < 2) return <div key={here.place.id} className="next-pages next-does">{props.extra}</div>;
   return (
     <nav key={here.place.id} className="next-row next-pages" aria-label={`${here.place.name} pages`}>
       {items.length > 1 && items.map((i) => <button key={i.name} ref={i === here.item ? intoRow : undefined} className={i === here.item ? "tab active" : "tab"} aria-current={i === here.item ? "page" : undefined} onClick={() => props.open(itemTab(i))}>{i.name}</button>)}

@@ -417,7 +417,9 @@ button.brand { border: none; background: none; padding: 0; font-size: 16px; }
 .wacc-table-wrap { max-height: none; overflow-x: auto; overflow-y: visible; }
 .wacc-scenarios input.num { width: 6.5em; text-align: right; }
 .wacc-scenarios th { vertical-align: bottom; }
-.wacc-scenarios .chart-pick { display: block; font-weight: normal; font-size: 12px; color: var(--ink-2); }
+.wacc-scenarios .chart-pick { display: block; width: 100%; padding: 2px 6px; border: 1px solid transparent; border-radius: 6px; background: none; font: inherit; font-weight: 600; text-align: right; min-width: 6.5em; color: var(--ink); }
+.wacc-scenarios .chart-pick:hover:not(:disabled) { background: var(--card); }
+.wacc-scenarios .chart-pick.on { border-color: var(--accent); color: var(--accent); background: var(--card); }
 .wacc-scenarios td.borrowed { color: var(--ink-2); opacity: 0.6; }
 .wacc-scenarios tr.wacc-results-head th { padding-top: 12px; border-top: 2px solid var(--edge); }
 .wacc-scenarios tr.wacc-headline td { font-weight: 600; }
@@ -754,11 +756,7 @@ main.how-main { max-width: none; }
 .controls label.file-button:hover, label.file-button:hover { background: var(--bg); }
 label.file-button:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
 label.file-button input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
-.pack-downloads { display: contents; }
-@media (max-width: 699px) {
-  .pack-downloads { display: flex; flex: 0 0 100%; gap: 8px; overflow-x: auto; scrollbar-width: none; }
-  .pack-downloads button { flex: none; }
-}
+.pack-downloads .menu-list { left: auto; right: 0; }
 
 /* The project register on a phone (UI-PROJ-005): a row a project under its plan; its name stays while its figures slide sideways. */
 .project-cards { container-type: inline-size; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; font-size: 13px; }
