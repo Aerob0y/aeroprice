@@ -20,7 +20,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - [ ] 10. First full run of the four protocols; independent check against the existing engines
 
 ## Done recently
-- 2026-12-31: Try it on Traffic's Passengers page (Michael's ask, UI-TRY-001 to 004): type growth by year in a blue panel and see the price or revenue move in a teal one beside it, by year and pricing period; Keep saves it as a scenario. Next: the same on opex, the capital plan, the return allowed and asset lives.
+- 2026-12-31: Try it on Traffic's Passengers page (Michael's ask, UI-TRY-001 to 004): type growth by year in a blue panel and see the price or revenue move in a teal one beside it, by year and pricing period; Keep saves it as a scenario. On a phone the plus sits over each year and the minus under it, so about six years fit across. Next: the same on opex, the capital plan, the return allowed and asset lives.
 - 2026-12-31: the menu shows what goes in and what comes out (Michael's ask, UI-NEXT-031): the inputs on slate blue ending in a point into Results on teal, and the rows and chart list below in a pale shade of the open place's colour.
 - 2026-12-31: a page's charts are a list down the left side on a computer, and the pages have the row under the menu to themselves (Michael's ask, UI-NEXT-030); on narrower screens each has its own row, as on a phone. The menu is evenly spaced and lines up with the page.
 - 2026-12-31: Compare on the foot bar lists only the open section's own versions (Traffic, Opex on Costs, Capex on Assets, Parameters on Pricing) and the scenarios; Home and Results list the scenarios (Michael's ask, UI-NEXT-026). A version picked on its own section stays compared with on the other pages, listed there alone.

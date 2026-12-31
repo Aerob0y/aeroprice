@@ -40,11 +40,13 @@
 .try-year input { width: 100%; max-width: 54px; height: 32px; min-height: 0; box-sizing: border-box; padding: 0; text-align: center; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; border: 1.5px solid #4C6C9C; border-radius: 6px; background: #fff; }
 .try-year input.changed { background: #2F5488; border-color: #2F5488; color: #fff; }
 .try-year small { font-size: 12px; }
-.try-step, .try-word { display: none; }
+.tight .try-year, .tight .try-year small, .tight .try-year input { font-size: 11px; }
+.tight .try-year input { border-width: 1px; }
+.try-step { display: none; }
 .try-all { position: absolute; left: 12px; bottom: 7px; display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .try-all button { min-height: 28px; padding: 0 11px; font-size: 13px; background: #fff; }
-.try-periods { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); overflow-x: auto; }
-.try-periods > div { min-width: 118px; padding: 12px 16px; border-left: 1px solid rgba(14, 107, 107, .2); font-variant-numeric: tabular-nums; }
+.try-periods { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); overflow-x: auto; }
+.try-periods > div { padding: 12px 16px; border-left: 1px solid rgba(14, 107, 107, .2); font-variant-numeric: tabular-nums; }
 .try-periods > div:first-child { border: 0; }
 .try-periods span, .try-periods small { display: block; font-size: 13px; color: #3B3D41; white-space: nowrap; }
 .try-periods b { display: block; margin: 3px 0; font: 600 clamp(20px, 2vw, 30px)/36px var(--title-font); color: #0E6B6B; white-space: nowrap; }
@@ -60,23 +62,26 @@
   .try-acts > button { min-height: 34px; padding: 0 11px; }
   .app:has(.try-it) main.next-page { padding: 0; }
   .try-it { display: flex; flex-direction: column; }
-  .try-card { flex: 1 1 0; min-height: 300px; border: 0; border-radius: 0; }
+  /* What is left of the screen goes to the two graphs alike. */
+  .app:has(.try-it) { min-height: 100svh; }
+  .try-card { flex: 1 0 auto; min-height: 0; border: 0; border-radius: 0; }
   .try-card > header { height: 36px; padding: 0 12px; }
   .try-card h2 { font-size: 17px; }
   .try-seg button { min-height: 28px; padding: 0 11px; }
-  .try-plot { min-height: 110px; }
+  .try-plot { min-height: 100px; }
   .try-plot > .issue { left: 44px; }
   .try-arrow { align-self: stretch; z-index: 1; width: auto; height: 14px; margin-bottom: -14px; background: #2F5488; clip-path: polygon(calc(50% - 24px) 0, calc(50% + 24px) 0, 50% 100%); }
   .try-key { padding-bottom: 5px; font-size: 12px; }
-  .try-cause .try-foot { height: 92px; overflow-x: auto; }
+  /* The years stand close together: up over the figure, down under it, and the growth as saved once it is changed. */
+  .try-cause .try-foot { height: auto; overflow-x: auto; }
   .try-lab, .try-all { display: none; }
-  .try-years { display: flex; gap: 6px; width: max-content; padding: 4px 8px; }
-  .try-year { position: static; width: 128px; display: grid; grid-template-columns: 36px 1fr 36px; gap: 1px; text-align: center; }
-  .try-fy, .try-year small { grid-column: 1 / 4; }
-  .try-step { display: block; min-height: 44px; padding: 0; border: 1px solid #4C6C9C; border-radius: 7px; background: #fff; color: #2F5488; font-size: 20px; }
-  .try-year input, .try-year input.changed { max-width: none; height: 44px; border: 0; background: none; font-size: 16px; color: var(--ink); }
+  .try-years { display: flex; gap: 4px; width: max-content; padding: 4px 8px; }
+  .try-year { position: static; width: 50px; gap: 0; align-items: stretch; text-align: center; line-height: 16px; }
+  .try-step { display: block; height: 32px; min-height: 0; padding: 0; border: 1px solid #4C6C9C; border-radius: 7px; background: #fff; color: #2F5488; font-size: 20px; line-height: 1; }
+  .try-year input, .try-year input.changed { max-width: none; height: 28px; border: 0; background: none; font-size: 16px; letter-spacing: -.4px; color: var(--ink); }
   .try-year input.changed { color: #2F5488; }
-  .try-word { display: inline; }
+  .try-year small { visibility: hidden; line-height: 14px; }
+  .try-year small.moved { visibility: visible; }
   .try-effect .try-foot { height: 72px; }
   .try-periods > div { padding: 6px 12px; }
   .try-periods span, .try-periods small { font-size: 12px; }
