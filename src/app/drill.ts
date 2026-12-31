@@ -32,6 +32,8 @@ export const DRILL_NODE: Readonly<Record<string, string>> = {
   priceSmoothing: "price_path",
   capexByGroup: "input:capex",
   capexByProject: "input:capex",
+  projectCashflow: "input:capex",
+  projectCommissioned: "input:capex",
   assetRoll: "asset_roll",
   assetClasses: "asset_roll",
   requiredRevenue: "building_blocks",
