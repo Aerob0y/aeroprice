@@ -30,7 +30,7 @@ flowchart LR
 The three shared contracts are in `src/contracts/`: `Table` (every dataset and result), `ModelState` (the single
 source of truth) and `CalcNode` (a pure calculation step).
 
-Further reading: [detail](detail.md), [specification](spec.md), [protocols](protocols/README.md).
+Further reading: [detail](detail.md), [design principles](design-principles.md), [specification](spec.md), [protocols](protocols/README.md).
 [Pricing mechanics from the earlier engines](reference/pricing-mechanics.md) (timing by days, other revenue,
 tilts, wash-ups, development charges): reference for calculation work, not requirements.
 [NZ and Australian airport pricing](reference/airport-pricing/README.md) (Commerce Commission and ACCC rules, how each
