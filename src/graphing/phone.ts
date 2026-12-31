@@ -121,7 +121,7 @@ const isTotal = (s: Loose) => s.silent === true && /^Total( \(.*\))?$/.test(Stri
 
 /**
  * The house-rule chart option adjusted for a phone (GRA-PHONE-003, GRA-PHONE-004): larger title and labels, the
- * subtitle cut to its unit, no data labels on bars or points (totals over stacks dropped) but a bridge's, at most five
+ * subtitle cut to its unit, no data labels on bars or points (totals over stacks dropped) but a bridge's and a pricing period's price, at most five
  * year labels, four value gridlines, the legend below in larger text (on the page a line that slides, GRA-PHONE-004), and no zoom toolbar.
  */
 export function phoneOption<T extends object>(option: T, categories: number): T {
@@ -136,7 +136,7 @@ export function phoneOption<T extends object>(option: T, categories: number): T 
     ...s,
     label: { ...((s.label as Loose | undefined) ?? {}), show: (s.label as Loose | undefined)?.onPhone === true },
     // Labels set on single points (a price at each period start, a callout) go too.
-    ...(Array.isArray(s.data) ? { data: (s.data as unknown[]).map((d) => (d && typeof d === "object" && !Array.isArray(d) && "label" in d ? { ...(d as Loose), label: { show: false } } : d)) } : {}),
+    ...(Array.isArray(s.data) ? { data: (s.data as unknown[]).map((d) => (d && typeof d === "object" && !Array.isArray(d) && "label" in d && ((d as Loose).label as Loose | undefined)?.onPhone !== true ? { ...(d as Loose), label: { show: false } } : d)) } : {}),
     ...(s.markPoint ? { markPoint: { ...(s.markPoint as Loose), label: { show: false } } } : {}),
     // The shading of the actual years stays; its words would sit on the axis (GRA-PHONE-005).
     ...(s.markArea && Array.isArray((s.markArea as Loose).data) ? { markArea: { ...(s.markArea as Loose), data: ((s.markArea as Loose).data as Loose[][]).map((pair) => pair.map((end) => (end.label ? { ...end, label: { ...(end.label as Loose), show: false } } : end))) } } : {}),

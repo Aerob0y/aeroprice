@@ -480,10 +480,6 @@ button.reason-chip { cursor: pointer; }
 
 /* Pricing periods as bands along the years (UI-NAV-002). */
 .period-bands { margin-top: 12px; }
-.period-strip { display: grid; gap: 4px; margin: 6px 0 10px; }
-.period-band { padding: 8px 10px; border-radius: 6px; font-size: 13px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; overflow: hidden; }
-.period-band span { color: var(--ink-2); }
-.period-band.band-0 { background: #dcefe6; } .period-band.band-1 { background: #dfe7f5; } .period-band.band-2 { background: #f4ead8; } .period-band.band-3 { background: #ece0f0; }
 
 /* Pricings (UI-PRICING-002, UI-PRICING-003) */
 .made-of { border-left: 3px solid var(--accent-tint); padding: 4px 0 6px 8px; margin: 2px 0 10px; font-size: 13px; }
@@ -751,9 +747,6 @@ main.how-main { max-width: none; }
 .about-note > summary::after { content: ""; position: absolute; inset: -11px; }
 .about-note > summary:hover, .about-note[open] > summary { color: var(--accent); border-color: var(--accent); }
 .about-note > .hint { margin-top: 6px; max-width: 75ch; }
-/* The Pricing periods chart's bands share a class name with the small strip on Pricings and versions, which squashed them. */
-.period-bands:has(> .period-strip) { display: block; height: auto; margin: 12px 0 0; overflow: visible; font-size: inherit; color: inherit; }
-.period-bands > .period-strip > .band-0 { background: #dcefe6; } .period-bands > .period-strip > .band-1 { background: #dfe7f5; } .period-bands > .period-strip > .band-2 { background: #f4ead8; } .period-bands > .period-strip > .band-3 { background: #ece0f0; }
 /* A title with its small "i" beside it. */
 .title-note { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin-bottom: 8px; }
 .title-note h2 { margin: 0; }

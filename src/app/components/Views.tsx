@@ -10,6 +10,9 @@ import type { ModelState } from "../../contracts/state.js";
 import { useDemand } from "../demand.js";
 import { WaccCalculator, type UseWacc } from "./WaccCalculator.js";
 import { escalatorIndexData, assetLivesData, disposalSaleData, escalatorRateData, periodRevenueData, waccByYearData } from "../../graphing/indexViews.js";
+import { periodPriceData, periodRows, type PeriodFigures, type PeriodRow } from "../../graphing/periodView.js";
+import { ChartExportContext } from "../chartStyle.js";
+import { COMPARED, SHOWN } from "./next/Shell.js";
 import { Glossed } from "./Glossary.js";
 import { revenueSplitData } from "../../graphing/revenueSplit.js";
 import { ALL_CAPEX, capexPeriodTotals, PRICED_CAPEX, scopedCapex, type CapexPeriodTotals, type CapexScope } from "../../graphing/capexScope.js";
@@ -192,6 +195,8 @@ export function ViewCard(props: {
   rows?: number;
   /** Shown under the chart (e.g. a small table). */
   extra?: ReactNode;
+  /** What the table button shows in place of the chart's own numbers. */
+  table?: ReactNode;
   /** In place of the chart and its note where there is nothing to draw. */
   empty?: ReactNode;
 }) {
@@ -205,7 +210,7 @@ export function ViewCard(props: {
       {props.controls && <CardControls>{props.controls}</CardControls>}
       {props.error && <div className="issue error">{props.error}</div>}
       {!data && !props.error && (props.empty ?? <p className="hint">No results for this view yet.</p>)}
-      {data && as?.table && <Numbers data={data} />}
+      {data && as?.table && (props.table ?? <Numbers data={data} />)}
       {data && !as?.table && (
         <Chart data={data} type={props.type} title={props.title} unit={props.unit} decorate={props.decorate} fold={props.fold ?? true} onPick={props.onPick} rows={props.rows} />
       )}
@@ -217,7 +222,7 @@ export function ViewCard(props: {
           <button onClick={() => setNumbers(!numbers)}>{numbers ? "Hide numbers" : "Show numbers"}</button>
         </div>
       )}
-      {numbers && data && <Numbers data={data} />}
+      {numbers && data && (props.table ?? <Numbers data={data} />)}
     </section>
   );
 }
@@ -2166,36 +2171,67 @@ function Disclosure({ results, pick }: { results: Results; pick: VersionPick }) 
 }
 
 /**
- * The pricing periods of the chosen version as bands along the years (UI-INDEX-001), and the compared-with version's
- * only when they differ; the same periods say so in a line rather than drawing them twice.
+ * Each pricing period as one block over its own years (UI-INDEX-007): the years' bars drawn with no gap between them,
+ * every other period a little paler, each period's total at the foot of its block, and the compared scenario's
+ * total as a dashed step.
  */
-function PricingPeriods({ results, pick }: { results: Results; pick: VersionPick }) {
-  const table = results.average_price;
-  const fys = table ? distinctValues(table, "FY") : [];
-  const mine = pricingPeriodYears(table, pick.version);
-  const other = pick.baseline && pick.baseline !== pick.version ? pricingPeriodYears(table, pick.baseline) : null;
-  const same = other !== null && JSON.stringify(other) === JSON.stringify(mine);
-  const strip = (v: string, periods: typeof mine) => (
-    <div key={v} className="period-bands">
-      <h3>{v}</h3>
-      {!periods.length ? <p className="hint">No pricing periods for {v}.</p> : (
-        <div className="period-strip" style={{ gridTemplateColumns: `repeat(${fys.length}, minmax(0, 1fr))` }}>
-          {periods.map((p, i) => (
-            <div key={p.period} className={`period-band band-${i % 4}`} style={{ gridColumn: `${fys.indexOf(p.fys[0]!) + 1} / span ${p.fys.length}` }} title={`${p.period}: ${p.fys[0]} to ${p.fys.at(-1)}`}>
-              <b>{p.period}</b> <span>{p.fys[0]}–{p.fys.at(-1)} · {p.fys.length} {p.fys.length === 1 ? "year" : "years"}</span>
-            </div>
+function periodBlocks(periods: readonly { fys: string[] }[], compared: ChartData | null, name: string | null): Decorate {
+  return (option, data, _height, width = 600) => {
+    const year = (width - 60) / Math.max(1, data.categories.length);
+    const of = data.categories.map((fy) => periods.findIndex((p) => p.fys.includes(fy)));
+    // The period's price stands at the foot of its block, clear of the compared line: on its middle year, half a year on where it has an even number.
+    const words = (i: number) => {
+      const p = periods[of[i]!], first = p ? data.categories.indexOf(p.fys[0]!) : -1;
+      if (!p || i !== first + Math.floor((p.fys.length - 1) / 2) || data.series.every((s) => s.values[i] === null)) return { show: false };
+      const total = data.series.reduce((t, s) => t + Number(s.values[i] ?? 0), 0), room = year * p.fys.length;
+      return { show: room >= 14, onPhone: true, formatter: room >= 44 ? dollars(total) : `${room >= 24 ? "$" : ""}${Math.round(total)}`, position: "insideBottom", distance: 6, offset: [p.fys.length % 2 ? 0 : year / 2, 0], ...LABEL_STYLE, color: "#fff", textBorderWidth: 0, fontWeight: "bold" };
+    };
+    const bars = seriesList(option).filter((s) => !(s.silent === true && String(s.name).startsWith("Total"))).map((s, k) => ({
+      ...s, barCategoryGap: "0%", barWidth: "100%", barMaxWidth: undefined,
+      data: (s.data as unknown[]).map((d, i) => ({ value: d !== null && typeof d === "object" ? (d as { value: unknown }).value : d, itemStyle: { opacity: of[i]! % 2 ? 0.88 : 1, borderWidth: 0 }, label: k === 0 ? words(i) : { show: false } })),
+    }));
+    const out = compared && name ? withComparedLine({ ...option, series: bars } as Option, data.categories, compared, name) : ({ ...option, series: bars } as Option);
+    return { ...out, series: seriesList(out).map((s, i) => (i >= bars.length ? { ...s, step: "middle", symbol: "none" } : s)) } as Option;
+  };
+}
+
+/** UI-INDEX-008: a row a period, the compared scenario's figure over the same years under each. */
+function PeriodTable({ rows, pick }: { rows: readonly PeriodRow[]; pick: VersionPick }) {
+  const called = useContext(ChartExportContext).names, names = called?.of ?? ((n: string) => n);
+  const compared = pick.baseline && pick.baseline !== pick.version ? pick.baseline : null;
+  const pct = (v: number, places = 1) => `${(v * 100).toFixed(places)}%`;
+  const COLUMNS: [string, (f: PeriodFigures) => string][] = [
+    ["Average price", (f) => (f.price === null ? "–" : `$${f.price.toFixed(2)}`)],
+    ["Change", (f) => (f.change === null ? "–" : `${f.change > 0 ? "+" : ""}${pct(f.change)}`)],
+    ["Passenger revenue, $m", (f) => (f.revenue === null ? "–" : f.revenue.toFixed(1))],
+    ["Passengers a year, m", (f) => (f.passengers === null ? "–" : f.passengers.toFixed(2))],
+    ["New assets, $m", (f) => (f.assets === null ? "–" : f.assets.toFixed(1))],
+    ["WACC", (f) => (f.wacc === null ? "–" : pct(f.wacc.low, 2) === pct(f.wacc.high, 2) ? pct(f.wacc.low, 2) : `${pct(f.wacc.low, 2)}–${pct(f.wacc.high, 2)}`)],
+  ];
+  return (
+    <div className="table-wrap">
+      <table className="next-price-table period-table">
+        <thead><tr><th><span title={pick.version} style={{ color: SHOWN }}>{names(pick.version)}</span>{compared && <small title={compared} style={{ color: COMPARED }}>{names(compared)}</small>}</th>{COLUMNS.map(([name]) => <th key={name}>{name}</th>)}</tr></thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.period}>
+              <th scope="row">{r.period}<small>{r.first === r.last ? r.first : `${r.first}–${r.last}`}</small></th>
+              {COLUMNS.map(([name, say]) => <td key={name}>{say(r.shown)}{r.compared && <small style={{ color: COMPARED }}>{say(r.compared)}</small>}</td>)}
+            </tr>
           ))}
-        </div>
-      )}
+        </tbody>
+      </table>
     </div>
   );
-  return (
-    <section className="card">
-      {strip(pick.version, mine)}
-      {other && !same && strip(pick.baseline!, other)}
-      {same && <p className="hint">{pick.baseline} has the same pricing periods.</p>}
-    </section>
-  );
+}
+
+/** The average price in each pricing period and what it pays for (UI-INDEX-007), its figures behind the table button (UI-INDEX-008). */
+function PricingPeriods({ results, pick }: { results: Results; pick: VersionPick }) {
+  const { average_price, building_blocks, prices } = results, baseline = pick.baseline && pick.baseline !== pick.version ? pick.baseline : null;
+  const data = useMemo(() => periodPriceData(results, pick.version), [average_price, building_blocks, prices, pick.version]);
+  const decorate = useMemo(() => periodBlocks(pricingPeriodYears(average_price, pick.version), baseline ? periodPriceData(results, baseline) : null, baseline), [average_price, building_blocks, prices, pick.version, baseline]);
+  const rows = useMemo(() => periodRows(results, pick.version, baseline), [average_price, results.asset_totals, results["input:parameters"], pick.version, baseline]);
+  return <ViewCard title={`Average price by pricing period, ${pick.version}`} type="stacked" unit="$ per passenger" fold={false} data={data} decorate={decorate} table={<PeriodTable rows={rows} pick={pick} />} note="The passenger charges' revenue over each period, divided by its passengers, and split as the revenue the charges' end points need over the same years. Charges on aircraft are not in it." />;
 }
 
 /** A story step's ready-made view, by name (UI-STORY-001). */
