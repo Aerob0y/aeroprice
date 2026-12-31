@@ -20,6 +20,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - [ ] 10. First full run of the four protocols; independent check against the existing engines
 
 ## Done recently
+- 2026-12-30: Capital plan has Cashflow by project and Commissioned by project (Michael's ask, UI-CAPPLAN-002), laid out as the project register, by year or pricing period, with its search, filters and folding.
 - 2026-12-30: Opex Breakdown on Operating costs (Michael's ask, GRA-SUN-001 to 005, UI-SUN-001, 002): a pricing period's opex as rings, the divisions at the centre and departments and cost centres outside; a press on a slice opens it.
 - 2026-12-30: the project register has a search and filters (plan, allocator, end point, every other capex column, status, year commissioned), and on a phone its plans fold, one at a time or all together (Michael's ask, UI-PROJ-006, UI-PROJ-007).
 - 2026-12-29: every chart page starts on Overview (Michael's ask, UI-NEXT-027): all the graphs of its bar together, two wide on a computer and one on a narrow screen or phone; a press opens one beside the prices.
