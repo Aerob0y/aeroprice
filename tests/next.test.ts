@@ -218,24 +218,27 @@ describe("the shell and its pages", () => {
     expect(list).toContain(">Passengers by Market<");
   });
 
-  it("marks what is open the same way on every level, easy to read (covers UI-NEXT-018)", () => {
+  it("colours what goes in and what comes out, and marks what is open, easy to read (covers UI-NEXT-018) (covers UI-NEXT-031)", () => {
     const css = readFileSync("src/app/components/next/next.css", "utf8");
     const light = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i]!, 0);
     const contrast = (a: string, b: string) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x! + 0.05) / (y! + 0.05); };
     const found = (r: RegExp) => r.exec(css)![1]!;
-    const navy = found(/--bar: (#[0-9A-F]{6})/), row = found(/\.next-sub \{[^}]*background: (#[0-9A-F]{6})/);
-    const menu = found(/\.next-places \.tab \{ color: (#[0-9A-F]{6})/), charts = found(/\.next-charts \.tab \{[^}]*color: (#[0-9A-F]{6})/), teal = "#0E6B6B";
-    // What goes in stands on a background of its own, shut, pointed at or open; the words are one colour on both.
-    const goesIn = found(/\.next-places \.side-in, [^{]*\.side-in:hover, [^{]*\.side-in\.active \{ background: (#[0-9A-F]{6}); \}/);
-    expect(goesIn).not.toBe(navy);
-    expect(css).not.toMatch(/\.side-(in|out)[^{]*\{[^}]*(?<!-)color:/);
-    expect(PLACES.filter((p) => p.side).map((p) => `${p.name} ${p.side}`)).toEqual(["Traffic in", "Costs in", "Assets in", "Pricing in", "Results out"]);
+    const navy = found(/--bar: (#[0-9A-F]{6})/), menu = found(/\.next-places \.tab \{ color: (#[0-9A-F]{6})/), charts = found(/\.next-charts \.tab \{[^}]*color: (#[0-9A-F]{6})/), teal = "#0E6B6B";
     expect(readFileSync("src/app/styles.css", "utf8")).toContain(`--accent: ${teal}`);
-    for (const [words, bar] of [["#FFFFFF", navy], [menu, navy], ["#FFFFFF", goesIn], [menu, goesIn], [teal, row], [charts, row]] as const) expect(contrast(words, bar), `${words} on ${bar}`).toBeGreaterThanOrEqual(4.5);
-    // A line under it on each level, and no block of colour for what is open.
-    expect(css).toMatch(/\.next-places \.tab\.active \{[^}]*box-shadow: inset 0 -3px/);
-    expect(css).toMatch(/\.next-row \.tab\.active \{ color: var\(--accent\); box-shadow: inset 0 -2px var\(--accent\); \}/);
-    expect(css).not.toMatch(/\.tab\.active \{[^}]*background: (?!none)/);
+    const plain = found(/\.app \{ --row: (#[0-9A-F]{6})/), open = found(/\.next-places \.tab\.active \{ background: (#[0-9A-F]{6}); box-shadow: none; \}/);
+    // The inputs, and Results: the ground shut and open, the rows below and the ink on them.
+    const side = (s: string) => ({ shut: found(new RegExp(`\\.side-${s}, [^{]*\\.side-${s}:hover \\{ background: (#[0-9A-F]{6}); \\}`)), open: found(new RegExp(`\\.next-places \\.side-${s}\\.active \\{ background: (#[0-9A-F]{6}); \\}`)), row: found(new RegExp(`:has\\(\\.side-${s}\\.active\\) \\{ --row: (#[0-9A-F]{6})`)), ink: found(new RegExp(`:has\\(\\.side-${s}\\.active\\) \\{ --row: #[0-9A-F]{6}; --row-ink: (#[0-9A-F]{6})`)) });
+    const goesIn = side("in"), comesOut = side("out");
+    expect(new Set([navy, open, goesIn.shut, goesIn.open, comesOut.shut, comesOut.open]).size).toBe(6);
+    expect(new Set([plain, goesIn.row, comesOut.row]).size).toBe(3);
+    expect(PLACES.filter((p) => p.side).map((p) => `${p.name} ${p.side}`)).toEqual(["Traffic in", "Costs in", "Assets in", "Pricing in", "Results out"]);
+    const pairs = [[menu, navy], ["#FFFFFF", navy], ["#FFFFFF", open], [teal, plain], [charts, plain], ...[goesIn, comesOut].flatMap((g) => [["#FFFFFF", g.shut], ["#FFFFFF", g.open], [g.ink, g.row], [g.ink, "#FFFFFF"], [charts, g.row]])] as [string, string][];
+    for (const [words, bar] of pairs) expect(contrast(words, bar), `${words} on ${bar}`).toBeGreaterThanOrEqual(4.5);
+    // The point into Results is the colour of the block it ends.
+    expect(css).toMatch(new RegExp(`:has\\(\\.side-out\\)::before \\{[^}]*background: ${goesIn.shut}; clip-path: polygon`));
+    expect(css).toMatch(new RegExp(`:has\\(\\.side-in\\.active\\) \\+ \\.next-place:has\\(\\.side-out\\)::before \\{ background: ${goesIn.open}; \\}`));
+    // A line under what is open on the rows.
+    expect(css).toMatch(/\.next-row \.tab\.active \{ color: var\(--row-ink\); box-shadow: inset 0 -2px var\(--row-ink\); \}/);
     expect([/\.next-places \.tab \{[^}]*font-size: (\d+)px/, /\.next-pages \.tab \{ font-size: (\d+)px/, /\.next-charts \.tab \{ font-size: (\d+)px/].map((r) => found(r))).toEqual(["15", "14", "13"]);
     expect(css).toContain(".app:not(.presenting) > .topbar:has(.next-places)");
   });

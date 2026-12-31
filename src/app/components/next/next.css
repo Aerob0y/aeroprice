@@ -40,18 +40,30 @@
 .app:not(.presenting) > .topbar:has(.next-places) { --bar: #12243D; background: var(--bar); border-bottom: 0; }
 .app:not(.presenting) > .topbar .next-name { color: #FFFFFF; }
 .app:not(.presenting) .next-places .tab { color: #C9D2DF; }
-/* The block's own edges part it from its neighbours, so the lines there only keep the gap. */
-.app:not(.presenting) .next-place:not(:has(.side-out)) > .next-rule { background: none; }
 .app:not(.presenting) .next-places .tab:hover, .app:not(.presenting) .next-places .tab.active { color: #FFFFFF; background: none; }
-/* What goes in stands on one block of blue, the full height of the bar; what comes out is on the navy. The words are one colour. */
-.app:not(.presenting) .next-places .side-in, .app:not(.presenting) .next-places .side-in:hover, .app:not(.presenting) .next-places .side-in.active { background: #2C4F85; }
 .next-places .tab.active { font-weight: 600; box-shadow: inset 0 -3px #5CC2B8; }
-.app:not(.presenting) .next-places .side-in.active { box-shadow: inset 0 -3px #6FAEFF; }
-.app:not(.presenting) .next-place:has(.side-out) > .next-rule { background: #3A4C69; }
+/* What goes in stands on slate blue, ending in a point into Results, which is teal; the open place is a lighter shade of its
+   block, with no line under it (UI-NEXT-031). The words are one colour. */
+.app:not(.presenting) .next-places .tab.active { background: #263C5C; box-shadow: none; }
+.app:not(.presenting) .next-places .side-in, .app:not(.presenting) .next-places .side-in:hover { background: #34507A; }
+.app:not(.presenting) .next-places .side-in.active { background: #4C6C9C; }
+.app:not(.presenting) .next-places .side-out, .app:not(.presenting) .next-places .side-out:hover { background: #0E6B6B; }
+.app:not(.presenting) .next-places .side-out.active { background: #13807E; }
+.app:not(.presenting) .next-places :is(.side-in, .side-out) { color: #FFFFFF; }
+.app:not(.presenting) .next-place > .next-rule { background: none; }
+.app:not(.presenting) .next-place:has(.side-in) > .next-rule { display: none; }
+.app:not(.presenting) .next-place:has(.side-out) { --point: 15px; position: relative; }
+.app:not(.presenting) .next-place:has(.side-out)::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--point); background: #34507A; clip-path: polygon(0 0, 100% 50%, 0 100%); pointer-events: none; }
+.app:not(.presenting) .next-place:has(.side-in.active) + .next-place:has(.side-out)::before { background: #4C6C9C; }
+.app:not(.presenting) .next-places .side-out { padding-left: calc(var(--point) + 12px); }
+/* The rows and the list of charts take the open place's colour. */
+.app { --row: #F1F6F5; --row-ink: var(--accent); }
+.app:not(.presenting):has(.side-in.active) { --row: #E8EEF6; --row-ink: #2B4A78; }
+.app:not(.presenting):has(.side-out.active) { --row: #E0F0ED; --row-ink: #0E6B6B; }
 .app:not(.presenting) > .topbar .next-gear .menu-button { border: 0; background: none; color: #C9D2DF; }
 .app:not(.presenting) > .topbar .next-gear .menu-button:hover, .app:not(.presenting) > .topbar .next-gear .menu-button[aria-expanded="true"] { color: #FFFFFF; }
 .next-gear .caret { display: none; }
-.next-sub { display: flex; flex-wrap: wrap; align-items: stretch; padding: 0 20px; background: #F1F6F5; overflow-x: clip; }
+.next-sub { display: flex; flex-wrap: wrap; align-items: stretch; padding: 0 20px; background: var(--row); overflow-x: clip; }
 /* What the pack page does, as buttons, not pages (UI-NEXT-024). */
 .next-sub .next-does { display: flex; align-items: center; gap: 8px; padding: 5px 0; }
 .next-share .menu-button { padding: 3px 12px; min-height: 0; font-size: 13px; background: var(--card); }
@@ -63,14 +75,14 @@
 .next-row .tab:first-child { margin-left: -10px; }
 .next-pages .tab { font-size: 14px; font-weight: 600; color: var(--ink-2); }
 .next-charts .tab { font-size: 13px; font-weight: 400; color: #4B5563; }
-.next-row .tab:hover:not(.active) { color: var(--accent); }
-.next-row .tab.active { color: var(--accent); box-shadow: inset 0 -2px var(--accent); }
+.next-row .tab:hover:not(.active) { color: var(--row-ink); }
+.next-row .tab.active { color: var(--row-ink); box-shadow: inset 0 -2px var(--row-ink); }
 .next-charts .tab.active { font-weight: 600; }
 .next-row .tab:focus-visible, .next-places .tab:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
 
 /* The page's charts (UI-NEXT-030): a row of their own under the pages, and from 1200px a list down the left side that stays in
    view while the page scrolls. */
-.next-rail:has(> .next-row) { padding: 0 20px; background: #F1F6F5; border-bottom: 1px solid var(--line); }
+.next-rail:has(> .next-row) { padding: 0 20px; background: var(--row); border-bottom: 1px solid var(--line); }
 @media (max-width: 1199px) { .app:has(> .next-body > .next-rail > .next-row) > .next-sub { border-bottom: 0; } }
 @media (min-width: 700px) {
   .app > .topbar:has(.next-places) { padding: 0 20px; }
@@ -87,10 +99,10 @@
   .app:has(> .next-body > .next-rail > .next-row) > * { flex: none; }
   .app > .next-body:has(> .next-rail > .next-row) { flex: 1 0 auto; display: grid; grid-template-columns: 204px minmax(0, 1fr); }
   .next-body:has(> .next-rail > .next-row) > main { width: 100%; box-sizing: border-box; }
-  .next-rail:has(> .next-row) { padding: 0; background: var(--card); border-right: 1px solid var(--line); border-bottom: 0; }
+  .next-rail:has(> .next-row) { padding: 0; border-right: 1px solid var(--line); border-bottom: 0; }
   .next-rail > .next-charts { position: sticky; top: 0; flex-direction: column; gap: 2px; max-height: calc(100vh - 42px); box-sizing: border-box; padding: 14px 10px; overflow: hidden auto; }
   .next-rail > .next-charts .tab, .next-rail > .next-charts .tab:first-child { min-height: 34px; padding: 6px 10px; border-radius: 6px; line-height: 1.3; text-align: left; white-space: normal; }
-  .next-rail > .next-charts .tab[aria-current="true"], .next-rail > .next-charts .tab[aria-expanded="true"] { background: var(--accent-tint); box-shadow: none; }
+  .next-rail > .next-charts .tab[aria-current="true"], .next-rail > .next-charts .tab[aria-expanded="true"] { background: var(--card); box-shadow: 0 1px 2px rgba(18, 36, 61, .12); }
 }
 
 /* Pages */
@@ -332,7 +344,9 @@ main.next-page { max-width: 1680px; }
  /* All eight places fit at 412px. Where a row runs on, its edges fade; the room at its ends keeps the first and last clear. */
   .topbar .next-places, .next-sub .next-row, .next-rail .next-row { --fade: 12px; padding-left: 8px; padding-right: var(--fade); mask-image: linear-gradient(to right, transparent, #000 8px, #000 calc(100% - var(--fade)), transparent); }
   .topbar .next-places { --fade: 4px; padding-left: 3px; mask-image: linear-gradient(to right, #000 calc(100% - var(--fade)), transparent); }
-  .topbar .next-places .tab { padding: 0 2.6px; }
+  .topbar .next-places .tab { padding: 0 2.2px; }
+  .app:not(.presenting) .next-place:has(.side-out) { --point: 7px; }
+  .app:not(.presenting) .next-places .side-out { padding: 0 3px 0 9px; }
   .next-rule { display: none; }
   .next-sub, .next-rail:has(> .next-row) { padding: 0; }
   .next-sub > * { flex: 0 0 100%; }
