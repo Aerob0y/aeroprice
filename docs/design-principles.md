@@ -17,9 +17,11 @@ job is to make that plain.
   but not always: a change in depreciation shows in the asset base.
 - **What does this one thing add?** With everything else off, project X adds y to price. The same goes for a piece of
   opex, or for opex growing at x% a year.
-- **What if I try my own numbers?** People can change a forecast themselves (passenger growth of 5% in year 1, 4% in
-  year 2) and see what it does.
-- Put cause and effect side by side: the input on the left, what it changes on the right.
+- **What if I try my own numbers?** "Try it" lets people change an input where they see it (passenger growth of 5% in
+  year 1, 4% in year 2) and watch what it does. It should work for a whole range of inputs, the same way each time.
+- Comparing decisions, inputs and versions is the most important thing to make easy.
+- It must be very obvious which is the cause and which is the effect. Side by side on a computer, cause on the left;
+  one above the other on a phone, cause on top.
 - Give the size of the effect, so people can tell what matters from what doesn't.
 - Trying something never changes the saved model unless you choose to keep it.
 - Base and Compare sit along the foot of every page. Compare lists the open section's own input versions, then the
@@ -55,17 +57,18 @@ job is to make that plain.
 - Words never overlap or run off the chart.
 - A small version of a chart must match the full one, or not be used.
 
-### 5. The phone is designed for, not squeezed into
+### 5. Phone and desktop are each designed at their best
 
-- Easy to see beats full detail.
-- Two charts fit on one screen, and the page doesn't wobble.
-- No boxes round charts. Bands of background colour give them more room.
-- Rows of buttons and the key slide sideways instead of wrapping.
+- Where the two pull apart, the best design for each screen beats keeping them the same.
+- **Phone:** easy to see beats full detail. Two charts fit on one screen, the page doesn't wobble, charts have no boxes
+  round them, and rows of buttons slide sideways instead of wrapping.
+- **Desktop:** use the space. Show cause, effect and the numbers together, with words on buttons where there is room,
+  rather than a stretched phone page.
 
-### 6. Quick and consistent
+### 6. Quick and familiar
 
 - A model opens in under 10 seconds.
-- The same thing looks and works the same on every page: same card sizes, same buttons, same order.
+- On one kind of screen, the same thing looks and works the same on every page.
 - Past layout decisions can be reopened if there is a better way.
 
 ## Comments
@@ -90,8 +93,8 @@ job is to make that plain.
 
 **Where principles pull against each other**
 
-4. **Few words, but clear.** The buttons over a chart are icons, named only when you hover. A phone has no hover, so
-   a new user there has to guess.
+4. **Few words, but clear.** The buttons over a chart are icons on both screens. A phone has no hover to name them, and
+   a computer has room for the words.
 5. **Calm, but complete.** Assets has ten pages, against three to six in the other input and results sections. The
    phone menu is full, so a ninth section will not fit.
 
@@ -114,12 +117,12 @@ job is to make that plain.
 
 ## Questions
 
-1. **Where should people try their own numbers?** _My suggestion: on the input's own page. A "Try it" button on Traffic
-   opens growth by year, and the effect shows beside it. What if stays for combining several changes._
+1. **Which inputs should get "Try it", and in what order?** _My suggestion: passengers, opex, capital plan, return
+   allowed, then depreciation (asset lives) and revaluation._
 2. **Should the second chart start on the most direct effect?** _Suggestion: yes. Depreciation, Revaluation and
    Disposals would start on the asset base; Traffic, Costs and Capital plan on price._
-3. **Which forecasts should be editable first?** _Suggestion: passenger growth, then opex growth, then project cost and
-   timing._
+3. **What should happen to a trial you like?** _Suggestion: "Keep" saves it as a scenario with a name. Otherwise it
+   goes when you leave the model._
 4. **Who comes first when needs clash?** You and other pricing specialists, or a board member or airline seeing it for
    the first time? _Suggestion: specialists in the app, newcomers in Pack and presentation mode._
 5. **Which jargon is allowed?** Opex, capex and WACC are normal to specialists. _Suggestion: plain words in menus and
