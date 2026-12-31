@@ -1,5 +1,5 @@
 # aeroprice status
-_Last updated: 2026-12-30 by Claude_
+_Last updated: 2026-12-31 by Claude_
 
 Issue and PR numbers before 2026-12-11 refer to the archived `Aerob0y/aeroprice-sha256`; this repo's numbers restarted (see `docs/handover.md`).
 
@@ -20,6 +20,8 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - [ ] 10. First full run of the four protocols; independent check against the existing engines
 
 ## Done recently
+- 2026-12-31: the menu shows what goes in and what comes out (Michael's ask, UI-NEXT-031): the inputs on slate blue ending in a point into Results on teal, and the rows and chart list below in a pale shade of the open place's colour.
+- 2026-12-31: a page's charts are a list down the left side on a computer, and the pages have the row under the menu to themselves (Michael's ask, UI-NEXT-030); on narrower screens each has its own row, as on a phone. The menu is evenly spaced and lines up with the page.
 - 2026-12-31: Compare on the foot bar lists only the open section's own versions (Traffic, Opex on Costs, Capex on Assets, Parameters on Pricing) and the scenarios; Home and Results list the scenarios (Michael's ask, UI-NEXT-026). A version picked on its own section stays compared with on the other pages, listed there alone.
 - 2026-12-30: the Pricing periods chart shows each period's average price and what it pays for, as a block as wide as the period is long, with the compared scenario dashed and a table of each period's main figures (Michael's ask, UI-INDEX-007, UI-INDEX-008).
 - 2026-12-30: Capital plan has Cashflow by project and Commissioned by project (Michael's ask, UI-CAPPLAN-002), laid out as the project register, by year or pricing period, with its search, filters and folding.

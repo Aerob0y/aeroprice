@@ -670,7 +670,7 @@ export function ChartPage(props: {
   };
   const seconds: [SecondChart, string][] = [...(props.topic === "prices" ? [] : [["price", "Prices"] as [SecondChart, string]]), ["effect", next.input ? "Effect on the price" : "Change in the price"]];
   const pickSecond = (v: SecondChart) => { if (rightOpen) { setRightOpen(false); setDashed(true); } next.setSecond(v); };
-  // The bar of charts sits with the page's other bars at the top of the screen (UI-NEXT-017).
+  // The list of charts sits beside the page, or under its bars on a narrower screen (UI-NEXT-030).
   const inBar = (bar: ReactNode) => (next.bar ? createPortal(bar, next.bar) : bar);
   const beside = panel === "change" && spec || viewForm;
   return (

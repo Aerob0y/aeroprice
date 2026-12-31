@@ -463,15 +463,16 @@ export function App() {
         {/* Engine warnings sit in a "!" flag at the far right, each closable (UI-WARN-001), not in banners. */}
         {loaded && show.warnings && result && <WarningsFlag list={warningList(result.report.warnings, nodeTitle)} closed={closedWarnings} setClosed={setClosedWarnings} />}
       </header>
-      {/* One light row under the menu: the place's pages, then the page's charts, which a chart page puts here (UI-NEXT-017). */}
+      {/* One light row under the menu: the place's pages (UI-NEXT-017). */}
       {loaded && <div className="next-sub"><PagesBar tab={tab} open={(t) => openPage(t as Tab)} shown={(t) => !(presenting && t === "airports")}
-        extra={tab === "keycharts" && show.dataMenu ? <Menu className="next-share" label="Share" choices={packDownloads(!!readOnly).map((d) => ({ key: d.label, label: d.label, disabled: d.disabled ?? false, pick: () => fileAction(d.action) }))} /> : undefined} />
-      <div ref={setChartsBar} /></div>}
+        extra={tab === "keycharts" && show.dataMenu ? <Menu className="next-share" label="Share" choices={packDownloads(!!readOnly).map((d) => ({ key: d.label, label: d.label, disabled: d.disabled ?? false, pick: () => fileAction(d.action) }))} /> : undefined} /></div>}
       {error && <div className="issue error banner" onClick={() => setError(null)}><span>{error}</span><button className="banner-close" title="Close" aria-label="Close">×</button></div>}
       {notice && <div className="issue warning banner" onClick={() => setNotice(null)}><span>{notice}</span><button className="banner-close" title="Close" aria-label="Close">×</button></div>}
       {(asked.error ?? (vsDone ? vsRun.error : null)) && <div className="issue error banner">{asked.error ?? vsRun.error}</div>}
       {loaded && result?.error && <div className="issue error banner">Engine: {result.error}</div>}
       {loaded && result && Object.entries(result.report.errors).map(([n, m]) => <div key={n} className="issue error banner">{nodeTitle(n)}: {m}</div>)}
+      {/* A chart page puts its charts here: a list down the side, or a row on a narrower screen (UI-NEXT-030). */}
+      <div className="next-body">{loaded && <div className="next-rail" ref={setChartsBar} />}
       <main className={[loaded ? "next-look" : "", loaded && here ? "next-page" : "", tab === "flow" ? "how-main" : tab === "versions" ? "wide-main" : ""].filter(Boolean).join(" ") || undefined}><ChartExportContext.Provider value={chartExport}><PeriodsContext.Provider value={shadedPeriods}><DemandContext.Provider value={demand}><ReasonsContext.Provider value={reasonsCtx}>
         {(tab === "start" || (!loaded && tab !== "about")) && <Landing onAction={fileAction} onOpen={(f) => { setOpenFile(f); setDialog("open"); }} onAbout={() => setTab("about")} />}
         {tab === "about" && <About onAction={fileAction} onHome={() => setTab("start")} />}
@@ -694,7 +695,7 @@ export function App() {
         {tab === "settings" && !readOnly && <BrandingPanel key={state.name} branding={state.branding} modelName={state.name} apply={apply} onPresent={() => present(true)} />}
         {tab === "settings" && !readOnly && <SettingsTab state={state} apply={apply} />}
         {tab === "audit" && !readOnly && <AuditTab state={state} result={result} />}
-      </ReasonsContext.Provider></DemandContext.Provider></PeriodsContext.Provider></ChartExportContext.Provider></main>
+      </ReasonsContext.Provider></DemandContext.Provider></PeriodsContext.Provider></ChartExportContext.Provider></main></div>
       {loaded && <footer className="statusbar">
         {/* The base at the left and what it is compared with at the right (UI-NEXT-002, UI-NEXT-026). */}
         <ScenarioSwitch names={chartNames} list={versionList} base={pick.version} compared={vsLabel ?? pick.baseline} groups={footGroups} madeOf={madeOfShown} openScenarios={() => open("versions")}
