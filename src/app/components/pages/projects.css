@@ -19,8 +19,6 @@
 .app .pg-projects-many :where(tr:not(.pg-open)) > :is(th, td):not(.pg-first, .pg-lead) { padding-inline: 6px; }
 .app .pg-projects-many .pg-barred { gap: 5px; }
 
-/* A whole plan taken out is many changes: their list gives way before the answer does. */
-.app .pg-main-col:has(> .pg-projects-page) + .pg-aside .pg-changes { flex-shrink: 1000; }
 
 /* A project opened in place */
 .app .pg-projects-open { display: grid; grid-template-columns: minmax(250px, 300px) minmax(0, 1fr) minmax(0, 1fr); gap: 20px; padding-top: 6px; }

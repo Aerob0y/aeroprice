@@ -104,7 +104,7 @@ describe("the frame", () => {
 
   it("gives every page one workspace (covers UI-PG-005)", () => {
     expect(app.match(/const ws: Workspace = /g)).toHaveLength(1);
-    for (const p of PAGES) expect(renderToStaticMarkup(createElement(PagesApp, { page: p, ws: workspace(), detail: { gear: [], shown: () => true } })), p.name).toContain("pg-stand");
+    for (const p of PAGES) expect(renderToStaticMarkup(createElement(PagesApp, { page: p, ws: workspace(), detail: { gear: [], shown: () => true } })), p.name).toMatch(/<div class="pg-main-col"><[a-z]+ class="pg-/);
   });
 
   it("groups the scenarios, a kept one with Remove (covers UI-PG-006)", () => {

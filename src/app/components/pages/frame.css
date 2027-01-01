@@ -125,7 +125,8 @@
 .pg-sheet .pg-ans-rows .pg-ans-row { padding: 8px 16px 9px; }
 .pg-ans-empty, .pg-problem { margin: 0; padding: 16px; }
 .pg-problem { background: #F6E3E1; color: var(--bad); font-size: 13px; overflow-wrap: anywhere; }
-.pg-changes { flex: 0 1 auto; min-height: 148px; display: flex; flex-direction: column; padding: 12px 16px 16px; background: var(--pg-cause-tint); border-top: 1px solid #C7D5E8; }
+/* Many changes: their list gives way (and scrolls) before the answer does. */
+.pg-changes { flex: 0 1000 auto; min-height: 148px; display: flex; flex-direction: column; padding: 12px 16px 16px; background: var(--pg-cause-tint); border-top: 1px solid #C7D5E8; }
 .pg-changes:has(.pg-keep-form) { min-height: 210px; }
 .pg-changes h3 { flex: none; margin: 0 0 7px; font: 600 14px var(--title-font); color: var(--pg-cause); }
 .pg-chips { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; }
@@ -185,32 +186,6 @@
 .pg-places ul ul button { padding: 4px 10px; font-size: 13px; color: var(--ink-2); }
 .pg-empty { margin: 0; padding: 16px; color: var(--quiet); }
 
-/* Stand-ins for the pages to come (UI-PG-015). */
-.pg-stand { --c: var(--pg-cause); overflow: hidden; background: var(--card); border: 1px solid var(--c); border-radius: 12px; }
-.pg-stand-effect { --c: var(--pg-effect); }
-.pg-stand > header { padding: 11px 16px 12px; background: var(--c); color: #fff; }
-.pg-stand h2 { margin: 0; font: 600 19px/1.25 var(--title-font); color: inherit; }
-.pg-stand > header p { margin: 3px 0 0; font-size: 13px; opacity: .9; }
-.pg-stand-price .pg-ans-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1px; }
-.pg-stand-price .pg-ans-row { padding: 16px; border: 0; background: var(--card); align-content: start; box-shadow: 0 0 0 1px var(--soft); }
-.pg-stand-price .pg-ans-when { flex-wrap: wrap; justify-content: flex-start; gap: 0 10px; }
-.pg-stand-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 16px; }
-.pg-stand-acts output { min-width: 64px; text-align: center; font: 600 24px var(--title-font); font-variant-numeric: tabular-nums; color: var(--ink); }
-.pg-stand-years { display: grid; grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); gap: 6px; margin: 0; padding: 0 16px 16px; font-variant-numeric: tabular-nums; }
-.pg-stand-years > div { padding: 5px 4px; border: 1px solid var(--pg-edge); border-radius: 8px; text-align: center; }
-.pg-stand-years dt { font-size: 12px; color: var(--quiet); }
-.pg-stand-years dd { margin: 0; font-weight: 600; color: var(--ink); }
-.pg-stand-years .on { background: var(--pg-cause-tint); border-color: var(--pg-cause); }
-.pg-stand-years .on dd { color: var(--pg-cause); }
-.pg-stand-table { overflow-x: auto; }
-.pg-stand table { width: 100%; font-variant-numeric: tabular-nums; }
-.pg-stand th, .pg-stand td { position: static; padding: 8px 16px; background: none; border-color: var(--soft); text-align: right; }
-.pg-stand tr > :first-child { text-align: left; font-weight: 400; }
-.pg-stand thead tr > :nth-child(n) { font-weight: 600; }
-.pg-stand th label { display: flex; align-items: center; gap: 10px; cursor: pointer; }
-.pg-stand th input { flex: none; width: 18px; height: 18px; accent-color: var(--pg-cause); }
-.pg-stand .off { color: var(--quiet); }
-.pg-stand .off label span { text-decoration: line-through; }
 
 /* Too narrow for one row: the pages go to a row of their own. */
 @media (max-width: 1239px) {
@@ -251,11 +226,6 @@
   .pg-search { margin-bottom: 14px; }
   .pg-places > section { margin-bottom: 12px; }
   .app .pg-places button { min-height: 44px; }
-  .pg-stand-price .pg-ans-rows { grid-template-columns: minmax(0, 1fr); }
-  .pg-stand-price .pg-ans-when { justify-content: space-between; }
-  .pg-stand-acts .pg-act { min-height: 44px; }
-  .pg-stand th, .pg-stand td { padding: 9px 8px; }
-  .pg-stand tr > :first-child { padding-left: 12px; }
 }
 
 /* The way back from the classic look (UI-PG-001). */
