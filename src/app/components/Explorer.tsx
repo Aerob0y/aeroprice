@@ -10,7 +10,7 @@ import type { Table } from "../../contracts/table.js";
 import { aggregate, BLANK, columnValues, drillState, naturalSort, toCsv } from "../../graphing/aggregate.js";
 import { totals } from "../../graphing/totals.js";
 import { isRate, measureIsRate, rowUnit } from "../../graphing/units.js";
-import { inThousands, isPassengers, tableUnitWords } from "../../graphing/chartTable.js";
+import { filledSeries, isPassengers, tableFigures } from "../../graphing/chartTable.js";
 import Decimal from "decimal.js";
 import { chartContext, exportFileName, subtitleWords } from "../../graphing/context.js";
 import { downloadChartData, type ChartImageSource } from "./Chart.js";
@@ -34,8 +34,12 @@ export function pct(v: string | null): string {
 /** A cell in its unit: rates and shares as %, the rest as numbers. */
 export const fmtIn = (unit: string | null | undefined) => (isRate(unit) && !String(unit).includes("%") ? pct : fmt);
 
-/** A table's cell in its unit: as `fmtIn`, with passengers in thousands (GRA-TABLE-005). */
-export const tableCellIn = (unit: string | null | undefined) => (isPassengers(unit) ? (v: string | null) => (v === null ? "–" : inThousands(v)) : fmtIn(unit));
+/** A table's cell in its unit: rates as `fmtIn`, the rest as narrow as `values`, all the table's figures, allow (GRA-TABLE-005, 006). */
+export const tableCellIn = (unit: string | null | undefined, values: readonly (string | null)[]) => {
+  if (isRate(unit)) return fmtIn(unit);
+  const { cell } = tableFigures(unit, values);
+  return (v: string | null) => (v === null ? "–" : cell(v));
+};
 
 export function defaultSpec(table: Table, node: string, title: string): ChartSpec {
   if (node === "price_build_up") return priceBuildUpSpec(table, title);
@@ -196,8 +200,7 @@ export function Explorer(props: {
   const context = subtitleWords(spec, chartContext(spec, data, (col) => columnValues(table, col, options)));
   // Rates and shares read as % and are never totalled (GRA-017).
   const rate = isRate(data?.unit);
-  const cell = tableCellIn(data?.unit);
-  const fileName = (ext: string) => exportFileName(spec.title, context, today(), ext);
+    const fileName = (ext: string) => exportFileName(spec.title, context, today(), ext);
   // Chart options (C25): the second chart of Compare, and each chart's own options applied to its sums.
   const twin = useMemo(() => besideSpec(spec), [spec]);
   const twinData = useMemo(() => {
@@ -271,6 +274,9 @@ export function Explorer(props: {
   );
   // The numbers table and CSV show what the main chart draws, after its options.
   const shownData = shown?.data ?? data;
+  const figures = shownData?.series.flatMap((s) => s.values) ?? [];
+  const cell = tableCellIn(shownData?.unit, figures);
+  const filled = new Set(shownData ? filledSeries(shownData.unit, shownData.series) : []);
   const tableTotals = useMemo(() => (shownData ? totals(shownData) : null), [shownData]);
   const totalAlong = !rate && shownData?.aggregation?.acrossCategories !== false;
   const totalAcross = !rate && shownData?.aggregation?.acrossSeries !== false;
@@ -453,7 +459,7 @@ export function Explorer(props: {
       {showTable && shownData && (
         <div className="table-wrap">
           <table className="numbers">
-            {shownData.unit && <caption>Values in {tableUnitWords(shownData.unit)}</caption>}
+            {shownData.unit && <caption>Values in {tableFigures(shownData.unit, figures).words}</caption>}
             <thead>
               <tr>
                 <th>{shownData.seriesColumn ?? ""}</th>
@@ -465,7 +471,7 @@ export function Explorer(props: {
             </thead>
             <tbody>
               {/* Several versions: one row per series and version, never added together. */}
-              {shownData.series.map((s, r) => (
+              {shownData.series.map((s, r) => (filled.has(s) || (shownData.allYears?.[r] ?? null) !== null) && (
                 <tr key={s.name}>
                   <td>{s.group ?? s.name}</td>
                   {shownData.versions && <td>{s.version}</td>}

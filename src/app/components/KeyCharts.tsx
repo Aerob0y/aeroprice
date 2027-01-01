@@ -461,8 +461,9 @@ function tableOf(root: HTMLElement, id: string): PackTable | undefined {
   const grid = readGrid(el);
   const header = grid.head[grid.head.length - 1];
   if (!header || !grid.body.length) return undefined;
-  // The caption stays off the slide, so passengers in thousands say so in the first header cell (GRA-TABLE-005).
-  const head = /values in thousand passengers$/i.test(grid.caption ?? "") ? [`${header[0] ?? ""} (000 passengers)`.trim(), ...header.slice(1)] : header;
+  // The caption stays off the slide, so a scale that is not the stored one goes in the first header cell (GRA-TABLE-005).
+  const scale = /values in (?:(thousand|million) (.+)|(\S* ?\$?m))$/i.exec(grid.caption ?? "");
+  const head = scale ? [`${header[0] ?? ""} (${scale[3] ?? `${scale[1]!.toLowerCase() === "million" ? "m" : "000"} ${scale[2]}`})`.trim(), ...header.slice(1)] : header;
   return packTable(head, grid.body);
 }
 

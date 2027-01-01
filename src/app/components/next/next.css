@@ -173,6 +173,35 @@ main.next-page { max-width: 1680px; }
 /* The second chart fills its card, so both end at the same height (UI-NEXT-015). */
 .next-pair > .next-chart { display: flex; flex-direction: column; }
 .next-fill, .next-tilt .next-chart > .next-price { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+/* A wide table slides sideways under its first column, which stays, its other cells on one line (UI-NEXT-025). */
+.next-page .numbers { font-size: 13px; }
+.next-page .numbers:not(.sandbox-grid) :is(th, td) { padding: 4px 6px; }
+.next-page .numbers td.num { white-space: nowrap; }
+.next-page .numbers th.num { text-align: right; }
+.next-page .numbers :is(th, td):first-child { position: sticky; left: 0; z-index: 1; max-width: 260px; background: var(--card); }
+.next-page .period-table tr > :first-child { position: sticky; left: 0; z-index: 1; background: var(--card); }
+.next-page .numbers thead th:first-child { z-index: 3; background: var(--tan); }
+.next-page .numbers thead th { z-index: 2; }
+.next-page .numbers :is(tbody, tfoot) th { top: auto; }
+.next-page .numbers tbody th:first-child { background: var(--tan); }
+/* Its edge fades while there are more columns to the right, and not once the last is in view; the scroll bar stays whole. */
+.table-wrap, .table-scroll { --bar: 14px; }
+@supports (animation-timeline: scroll(self inline)) {
+  .table-wrap, .table-scroll { animation: more-columns linear both; animation-timeline: scroll(self inline); }
+  @keyframes more-columns {
+    0%, 98% {
+      mask: linear-gradient(to right, #000 calc(100% - 48px), rgb(0 0 0 / 0.12)) top / 100% calc(100% - var(--bar)) no-repeat,
+        linear-gradient(#000, #000) bottom / 100% var(--bar) no-repeat;
+    }
+    99%, 100% { mask: none; }
+  }
+}
+/* A table in place of a page's chart takes the whole width, the second chart under it (UI-NEXT-032). */
+@media (min-width: 900px) {
+  .next-pair:has(> .next-chart:first-child .table-wrap):not(:has(> .next-chart:first-child :is(.chart-frame, .next-price, .next-aligned))) { grid-template-columns: minmax(0, 1fr); }
+  .next-pair:has(> .next-chart:first-child .table-wrap):not(:has(> .next-chart:first-child :is(.chart-frame, .next-price, .next-aligned))) .next-second .next-price .next-fit { min-height: 260px; }
+  .next-chart:first-child .chart-table table { width: 100%; }
+}
 /* Beside a long table it keeps a graph's height and stays in view. */
 @media (min-width: 900px) { .next-fill { position: sticky; top: 8px; max-height: max(480px, 66vh); } }
 .next-pair .next-price { flex: 1; margin: 0; }
@@ -410,13 +439,12 @@ main.next-page { max-width: 1680px; }
   /* A ready-made chart's settings share what the icons leave. */
   .next-slot .controls > label:has(> select) { flex: 0 1 auto; min-width: 0; }
   .next-slot .controls select { width: 100%; padding: 3px 4px 3px 8px; }
-  /* A wide table slides sideways under its first column, which stays (UI-NEXT-025). */
+  /* A phone's tables are smaller, with a narrower first column (UI-NEXT-025). */
   .next-page table { font-size: 13px; }
-  .next-page .numbers :is(th, td) { padding: 4px 6px; }
-  .next-page .numbers :is(th, td):not(:first-child) { white-space: nowrap; }
-  .next-page .numbers :is(th, td):first-child { position: sticky; left: 0; z-index: 1; min-width: 150px; max-width: 170px; background: var(--card); }
-  .next-page .numbers thead th:first-child { z-index: 2; background: var(--tan); }
-  .next-page .numbers tbody th:first-child { background: var(--tan); }
+  .next-page .numbers td:not(:first-child) { white-space: nowrap; }
+  .next-page .numbers :is(th, td):first-child { min-width: 110px; max-width: 150px; }
+  .next-page .numbers caption { position: sticky; left: 0; box-sizing: border-box; max-width: calc(100vw - 24px); }
+  .table-wrap, .table-scroll { --bar: 0px; }
   .topbar .next-gear .menu-button { padding: 3px 4px; }
   .next-switch .next-switch-list { position: fixed; left: 12px; right: 12px; bottom: 50px; width: auto; }
 }

@@ -161,11 +161,51 @@ export function tableScale(unit: string | null | undefined, choice: TableScale):
 /** True for a plain count of passengers, not passengers per something. */
 export const isPassengers = (unit: string | null | undefined): boolean => /^passengers$/i.test(splitUnit(unit).unit.trim());
 
-/** GRA-TABLE-005: a count in thousands to one decimal: "2345678" -> "2,345.7". */
+/** A count in thousands to one decimal: "2345678" -> "2,345.7". */
 export const inThousands = (v: string): string => fixed(new Decimal(v).div(1000), 1);
 
-/** The unit a table's caption names: passengers in thousands (GRA-TABLE-005), rates as %, the rest as stored. */
-export const tableUnitWords = (unit: string | null | undefined): string => (isPassengers(unit) ? "thousand passengers" : isRate(unit) ? "%" : unitWords(unit));
+const largest = (values: readonly (string | null | undefined)[]): Decimal => values.reduce((m, v) => { const d = dec(v)?.abs(); return d && d.gt(m) ? d : m; }, new Decimal(0));
+
+/**
+ * GRA-TABLE-005: passengers in millions to two decimals ("2.35"), or, where the largest count is under 100,000 and
+ * would lose its figures, in thousands to one. `short` is for a column heading.
+ */
+export function passengerScale(values: readonly (string | null | undefined)[]): { words: string; short: string; cell: (v: string) => string } {
+  const most = largest(values);
+  return most.isZero() || most.gte(100_000)
+    ? { words: "million passengers", short: "m", cell: (v) => fixed(new Decimal(v).div(1e6), 2) }
+    : { words: "thousand passengers", short: "000", cell: inThousands };
+}
+
+/**
+ * GRA-TABLE-006: how a table writes its figures, as narrow as they can be read: passengers by `passengerScale`, prices
+ * to the cent, money in $m to one decimal once the largest is $100m or more, other counts in thousands once the largest
+ * is a million or more, and anything else whole once the largest is 1,000 or more, else to two decimals at most. Rates
+ * are the caller's own. `short` is the scale for a column heading, null where the figures are as stored.
+ */
+export function tableFigures(unit: string | null | undefined, values: readonly (string | null | undefined)[]): { words: string; short: string | null; cell: (v: string) => string } {
+  if (isPassengers(unit)) return passengerScale(values);
+  const words = isRate(unit) ? "%" : unitWords(unit);
+  if (/\$\s*per\s/i.test(unit ?? "")) return { words, short: null, cell: (v) => fixed(new Decimal(v), 2) };
+  const most = largest(values), money = tableScale(unit, "millions");
+  if (money && most.times(money.factor).gte(100)) return { words: money.words, short: money.words, cell: (v) => fixed(new Decimal(v).times(money.factor), money.decimals) };
+  if (!money && !isRate(unit) && unit && !unit.includes(" / ") && most.gte(1e6)) return { words: `thousand ${words}`, short: "000", cell: (v) => fixed(new Decimal(v).div(1000), 0) };
+  const decimals = most.gte(1000) ? 0 : 2;
+  return { words, short: null, cell: (v) => fixed(new Decimal(v), Math.min(decimals, new Decimal(v).decimalPlaces())) };
+}
+
+/** GRA-TABLE-007: a row with nothing in it: every value zero or missing, or, for passengers, under 50, which reads 0.0 even in thousands. */
+export const emptyRow = (unit: string | null | undefined, values: readonly (string | null | undefined)[]): boolean => {
+  const most = largest(values);
+  return isPassengers(unit) ? most.lt(50) : most.isZero();
+};
+
+/** The series a table gives a row (GRA-TABLE-007): those with a figure in any version, or all of them where none has. */
+export function filledSeries<S extends { name: string; group?: string | undefined; values: readonly (string | null)[] }>(unit: string | null | undefined, series: readonly S[]): S[] {
+  const named = (s: S) => s.group ?? s.name;
+  const filled = new Set(series.filter((s) => !emptyRow(unit, s.values)).map(named));
+  return filled.size ? series.filter((s) => filled.has(named(s))) : [...series];
+}
 
 /** A fraction as a signed per cent to one decimal: "0.0512" -> "+5.1%"; null -> "". */
 export function signedPct(v: string | null): string {

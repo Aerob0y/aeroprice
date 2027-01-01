@@ -4,7 +4,7 @@
  * Show numbers, so its sums can be checked.
  */
 import { CardControls, rowsOf, ShowAsContext, wordsWidth } from "./next/pair.js";
-import { inThousands, isPassengers, tableUnitWords } from "../../graphing/chartTable.js";
+import { filledSeries, tableFigures } from "../../graphing/chartTable.js";
 import { About } from "./About.js";
 import type { ModelState } from "../../contracts/state.js";
 import { useDemand } from "../demand.js";
@@ -228,11 +228,11 @@ export function ViewCard(props: {
 }
 
 export function Numbers({ data }: { data: ChartData }) {
-  const passengers = isPassengers(data.unit);
+  const figures = tableFigures(data.unit, data.series.flatMap((s) => s.values));
   return (
     <div className="table-wrap">
       <table className="numbers">
-        {passengers && <caption>Values in {tableUnitWords(data.unit)}</caption>}
+        {figures.short && <caption>Values in {figures.words}</caption>}
         <thead>
           <tr>
             <th>{data.seriesColumn ?? ""}</th>
@@ -241,11 +241,11 @@ export function Numbers({ data }: { data: ChartData }) {
           </tr>
         </thead>
         <tbody>
-          {data.series.map((s) => (
+          {filledSeries(data.unit, data.series).map((s) => (
             <tr key={s.name}>
               <td>{s.group ?? s.name}</td>
               {data.versions && <td>{s.version}</td>}
-              {s.values.map((v, i) => <td key={i} className="num">{passengers && v !== null ? inThousands(v) : fmt(v)}</td>)}
+              {s.values.map((v, i) => <td key={i} className="num">{v === null ? "" : figures.cell(v)}</td>)}
             </tr>
           ))}
         </tbody>
@@ -2045,7 +2045,7 @@ function ProjectRegisterView({ results, pick }: { results: Results; pick: Versio
       {count}
       {phone && <ProjectCards reg={reg} columns={pricedPeriods(all)} folded={folded} onFold={onFold} />}
       {/* Kept but not shown on a phone: the pack reads the register from it (GRA-PACK-004). */}
-      <div style={{ overflowX: "auto" }} hidden={phone}>
+      <div className="table-wrap" hidden={phone}>
         <table className="numbers">
           <thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
           <tbody>

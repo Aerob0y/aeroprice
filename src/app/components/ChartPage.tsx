@@ -15,7 +15,7 @@ import { columnValues, drillState } from "../../graphing/aggregate.js";
 import { chartContext, subtitleWords } from "../../graphing/context.js";
 import { filterDefs } from "../../graphing/filters.js";
 import { applyView, updateView, viewOf, type Shown } from "../../graphing/options.js";
-import { isPassengers, tableUnitWords } from "../../graphing/chartTable.js";
+import { filledSeries, tableFigures } from "../../graphing/chartTable.js";
 import { CUSTOM, OVERVIEW, customChart, customCharts, keptKey, keyChartTag, mainCharts, openingStep, partCharts, partMains, searchCharts, togglePin, viewName } from "../chartPage.js";
 import { activeSwaps, type SwapLine } from "../versionSwap.js";
 import { specOnLines } from "../inputVersions.js";
@@ -768,15 +768,18 @@ export function ResultTable({ table, version }: { table: Table | undefined; vers
   const versioned = table.columns.some((c) => c.name === "Version");
   const rows = versioned ? table.rows.filter((r) => String(r.Version) === version) : table.rows;
   const cols = table.columns.filter((c) => !(versioned && c.name === "Version"));
+  const figures = new Map(cols.filter((c) => c.role === "fact").map((c) => [c.name, rows.slice(0, MAX_TABLE_ROWS).map((r) => (r[c.name] === null || r[c.name] === undefined ? null : String(r[c.name])))]));
+  const scaleOf = (c: Table["columns"][number]) => (c.role === "fact" ? tableFigures(c.unit, figures.get(c.name)!).short : null);
+  const cellOf = new Map([...figures].map(([name, values]) => [name, tableCellIn(cols.find((c) => c.name === name)!.unit, values)]));
   if (!rows.length) return <p className="hint">{versioned ? `Nothing to show for ${version}.` : "Nothing to show."}</p>;
   return (
     <div className="table-wrap">
       <table className="numbers">
         <caption>{versioned ? version : ""}</caption>
-        <thead><tr>{cols.map((c) => <th key={c.name}>{c.name}{c.role === "fact" && isPassengers(c.unit) ? " (000)" : ""}</th>)}</tr></thead>
+        <thead><tr>{cols.map((c) => <th key={c.name}>{c.name}{scaleOf(c) ? ` (${scaleOf(c)})` : ""}</th>)}</tr></thead>
         <tbody>
           {rows.slice(0, MAX_TABLE_ROWS).map((r, i) => (
-            <tr key={i}>{cols.map((c) => <td key={c.name} className={c.role === "fact" ? "num" : undefined}>{c.role === "fact" && r[c.name] !== null ? tableCellIn(c.unit)(String(r[c.name])) : String(r[c.name] ?? "")}</td>)}</tr>
+            <tr key={i}>{cols.map((c) => <td key={c.name} className={c.role === "fact" ? "num" : undefined}>{c.role === "fact" && r[c.name] !== null ? cellOf.get(c.name)!(String(r[c.name])) : String(r[c.name] ?? "")}</td>)}</tr>
           ))}
         </tbody>
       </table>
@@ -862,11 +865,11 @@ export function AgreementsTable({ table, airlines, version }: { table: Table | u
 
 /** The numbers a chart draws, one row per series, in the chart's unit. */
 function Numbers({ data }: { data: ChartData }) {
-  const cell = tableCellIn(data.unit);
+  const values = data.series.flatMap((s) => s.values), cell = tableCellIn(data.unit, values);
   return (
     <div className="table-wrap">
       <table className="numbers">
-        {data.unit && <caption>Values in {tableUnitWords(data.unit)}</caption>}
+        {data.unit && <caption>Values in {tableFigures(data.unit, values).words}</caption>}
         <thead>
           <tr>
             <th>{data.seriesColumn ?? ""}</th>
@@ -874,7 +877,7 @@ function Numbers({ data }: { data: ChartData }) {
           </tr>
         </thead>
         <tbody>
-          {data.series.map((s) => (
+          {filledSeries(data.unit, data.series).map((s) => (
             <tr key={s.name}>
               <td>{s.name}</td>
               {s.values.map((v, i) => <td key={i} className="num">{cell(v)}</td>)}

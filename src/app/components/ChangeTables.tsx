@@ -3,7 +3,7 @@
  * allocator shares and passengers by category, the compared pricing against the chosen one with what was added,
  * removed, moved or changed marked. Drawn as tables so they go into the pack as table slides.
  */
-import { inThousands, isPassengers, tableUnitWords } from "../../graphing/chartTable.js";
+import { isPassengers, passengerScale } from "../../graphing/chartTable.js";
 import { About } from "./About.js";
 import { useMemo, useState, type ReactNode } from "react";
 import type { Table } from "../../contracts/table.js";
@@ -69,11 +69,12 @@ export function ChangeTableView(props: { kind: ChangeKind; results: Results; pic
   const t = built.table;
   const [onlyChanged, setOnlyChanged] = useState(true);
   const rows = t ? (onlyChanged ? t.rows.filter((r) => r.status !== "Same") : t.rows) : [];
-  // Passengers read in thousands, as in every table (GRA-TABLE-005).
+  // Passengers in millions, or in thousands where the largest change is too small to read in them (GRA-TABLE-005).
   const passengers = kind === "traffic" && isPassengers(measure);
-  const count = (v: string | null) => (passengers && v !== null ? inThousands(v) : whole(v));
-  const signedCount = (v: string | null) => (!passengers || v === null ? signedWhole(v) : Number(v) === 0 ? "–" : `${Number(v) > 0 ? "+" : ""}${inThousands(v)}`);
-  const unit = passengers ? tableUnitWords(measure.toLowerCase()) : kind === "traffic" ? measure.toLowerCase() : kind === "allocation" ? "share" : "$000";
+  const scale = passengerScale(rows.flatMap((r) => r.change));
+  const count = (v: string | null) => (passengers && v !== null ? scale.cell(v) : whole(v));
+  const signedCount = (v: string | null) => (!passengers || v === null ? signedWhole(v) : Number(v) === 0 ? "–" : `${Number(v) > 0 ? "+" : ""}${scale.cell(v)}`);
+  const unit = passengers ? scale.words : kind === "traffic" ? measure.toLowerCase() : kind === "allocation" ? "share" : "$000";
   const range = from === to ? from : `${from} to ${to}`;
   const title = baseline ? `${TITLES[kind]}: ${baseline} to ${pick.version}` : TITLES[kind];
 

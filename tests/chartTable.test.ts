@@ -7,7 +7,7 @@ import { Decimal } from "../src/calc/decimal.js";
 import { ChartSpec, ChartView, type ChartData } from "../src/contracts/chart.js";
 import { ChartTableView } from "../src/app/components/ChartTable.js";
 import { aggregate, toCsv } from "../src/graphing/aggregate.js";
-import { changeFrom, chartTable, fixed, growthAlong, isPassengers, shadeOf, signedPct, tableScale, tableUnitWords } from "../src/graphing/chartTable.js";
+import { changeFrom, chartTable, fixed, growthAlong, isPassengers, emptyRow, filledSeries, passengerScale, shadeOf, signedPct, tableFigures, tableScale } from "../src/graphing/chartTable.js";
 import { southlakeState } from "./southlake.js";
 
 const opex = southlakeState().datasets.opex!;
@@ -145,17 +145,38 @@ describe("a chart as a table", () => {
     expect(renderToStaticMarkup(createElement(ChartTableView, { data: rate, title: "WACC", options: { scale: "millions" } }))).toContain('<td class="num">7.4%</td>');
   });
 
-  it("writes passengers in thousands and says so (covers GRA-TABLE-005)", () => {
-    const data: ChartData = { categories: ["FY2027", "FY2028"], seriesColumn: "Market", unit: "passengers", series: [{ name: "Domestic", values: ["2345678", "2400000"] }, { name: "International", values: ["950", null] }] };
+  it("writes passengers in millions, or thousands when few, and says so (covers GRA-TABLE-005)", () => {
+    const data: ChartData = { categories: ["FY2027", "FY2028"], seriesColumn: "Market", unit: "passengers", series: [{ name: "Domestic", values: ["2345678", "2400000"] }, { name: "International", values: ["25300", null] }] };
     const html = renderToStaticMarkup(createElement(ChartTableView, { data, title: "Passengers", options: {} }));
-    expect(html).toContain("<caption>Passengers · values in thousand passengers</caption>");
-    expect(html).toContain('<th scope="row">Domestic</th><td class="num">2,345.7</td><td class="num">2,400.0</td><td class="num total">4,745.7</td>');
-    expect(html).toContain('<th scope="row">International</th><td class="num">1.0</td><td class="num">–</td>');
+    expect(html).toContain("<caption>Passengers · values in million passengers</caption>");
+    expect(html).toContain('<th scope="row">Domestic</th><td class="num">2.35</td><td class="num">2.40</td><td class="num total">4.75</td>');
+    expect(html).toContain('<th scope="row">International</th><td class="num">0.03</td><td class="num">–</td>');
+    const few = passengerScale(["25300", "950", null]);
+    expect([few.words, few.short, few.cell("25300")]).toEqual(["thousand passengers", "000", "25.3"]);
     expect([isPassengers("passengers"), isPassengers("passengers per movement"), isPassengers("movements"), isPassengers("$ per passenger"), isPassengers(null)]).toEqual([true, false, false, false, false]);
-    expect(tableUnitWords("movements")).toBe("movements");
     expect(toCsv(data, "FY")).toContain("2345678");
-    const moves = renderToStaticMarkup(createElement(ChartTableView, { data: { ...data, unit: "movements" }, title: "Movements", options: {} }));
-    expect(moves).toContain('<td class="num">2,345,678</td>');
+    expect(readFileSync("src/app/components/PriceSolve.tsx", "utf8")).toContain("inThousands(v)");
+  });
+
+  it("writes other figures as short as they can be read (covers GRA-TABLE-006)", () => {
+    const as = (unit: string, values: string[]) => { const f = tableFigures(unit, values); return [f.words, f.short, ...values.map(f.cell)]; };
+    expect(as("$ per passenger", ["12.5", "1234.567"])).toEqual(["$ per passenger", null, "12.50", "1,234.57"]);
+    expect(as("$000", ["318330.36", "894"])).toEqual(["$m", "$m", "318.3", "0.9"]);
+    expect(as("$000", ["31330.36", "894.4"])).toEqual(["$ thousands", null, "31,330", "894"]);
+    expect(as("tonnes", ["3456789", "12000"])).toEqual(["thousand tonnes", "000", "3,457", "12"]);
+    expect(as("movements", ["45678"])).toEqual(["movements", null, "45,678"]);
+    expect(as("years", ["12.345", "8"])).toEqual(["years", null, "12.35", "8"]);
+  });
+
+  it("leaves out a series with nothing in it (covers GRA-TABLE-007)", () => {
+    const row = (name: string, values: (string | null)[], group?: string) => ({ name, values, ...(group ? { group } : {}) });
+    expect([emptyRow("passengers", ["12", "0", null]), emptyRow("passengers", ["4000"]), emptyRow("$000", ["0.4"]), emptyRow("$000", ["0", null])]).toEqual([true, false, false, true]);
+    // Kept for every version where any version has a figure, and all kept where none has.
+    expect(filledSeries("$000", [row("A v1", ["0"], "A"), row("A v2", ["5"], "A"), row("B", ["0"])]).map((s) => s.name)).toEqual(["A v1", "A v2"]);
+    expect(filledSeries("$000", [row("B", ["0"])])).toHaveLength(1);
+    const html = renderToStaticMarkup(createElement(ChartTableView, { data: { categories: ["FY2027"], seriesColumn: "Market", unit: "passengers", series: [row("Domestic", ["2000000"]), row("General aviation", ["0"])] }, title: "Passengers", options: {} }));
+    expect(html).toContain("Domestic");
+    expect(html).not.toContain("General aviation");
   });
 
   it("offers Show as a table on the chart pages and keeps it with the chart (covers UI-TABLE-001)", () => {
@@ -165,7 +186,7 @@ describe("a chart as a table", () => {
     expect(page).toContain("? <ChartTableView data={shownOther.data} title={titles.other} options={view.table} />");
     expect(page.indexOf("<LabelsPick")).toBeLessThan(page.indexOf("<TableChoices"));
     const choices = readFileSync("src/app/components/ChartTable.tsx", "utf8");
-    for (const words of ["Show as a table", "Shade cells by size", "Money in", "As stored"]) expect(choices).toContain(words);
+    for (const words of ["Show as a table", "Shade cells by size", "Money in", "Automatic"]) expect(choices).toContain(words);
     expect(readFileSync("src/app/components/ChartOptions.tsx", "utf8")).toContain("<TableChoices value={view.table}");
     const kept = ChartSpec.parse({ id: "c", title: "t", node: "n", measure: "m", x: "FY", series: null, options: { table: { scale: "thousands" } } });
     expect(kept.options?.table).toEqual({ scale: "thousands" });

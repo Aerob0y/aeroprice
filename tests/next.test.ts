@@ -356,13 +356,20 @@ describe("the shell and its pages", () => {
     expect(foot).toContain("statusLine(");
   });
 
-  it("slides a wide table under its first column on a phone (covers UI-NEXT-025)", () => {
+  it("slides a wide table under its first column, fading while there is more (covers UI-NEXT-025)", () => {
     const css = readFileSync("src/app/components/next/next.css", "utf8");
-    const phone = css.slice(css.lastIndexOf("@media (max-width: 699px)"));
-    expect(phone).toMatch(/\.numbers :is\(th, td\):first-child \{ position: sticky; left: 0;[^}]*background: var\(--card\)/);
+    const everyWidth = css.slice(0, css.indexOf("@media (max-width: 699px)"));
+    expect(everyWidth).toMatch(/\n\.next-page \.numbers :is\(th, td\):first-child \{ position: sticky; left: 0;[^}]*background: var\(--card\)/);
+    expect(everyWidth).toMatch(/animation-timeline: scroll\(self inline\)/);
+    expect(everyWidth).toMatch(/99%, 100% \{ mask: none; \}/);
     // The cards' height has a name of its own, so it never takes the place of their colour.
     expect(css).not.toMatch(/--card:/);
     expect(readFileSync("src/app/components/WaccCalculator.tsx", "utf8")).toContain('<label className="file-button">');
+  });
+
+  it("gives a table in place of a chart the whole width on a computer (covers UI-NEXT-032)", () => {
+    const css = readFileSync("src/app/components/next/next.css", "utf8");
+    expect(css).toMatch(/@media \(min-width: 900px\) \{\n  \.next-pair:has\(> \.next-chart:first-child \.table-wrap\):not\(:has\([^{]*\.chart-frame[^{]*\{ grid-template-columns: minmax\(0, 1fr\); \}/);
   });
 
   it("names every step of a bridge on a phone, a long title and key whole (covers UI-NEXT-019)", () => {

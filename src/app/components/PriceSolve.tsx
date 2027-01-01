@@ -17,7 +17,7 @@ export function PriceSolveTable({ table, version }: { table: Table | undefined; 
   const solve = useMemo(() => priceSolve(table, version, charge), [table, version, charge]);
   if (!solve) return <p className="hint">{version} has no prices.</p>;
   const all = charge === ALL_CHARGES;
-  // Passengers read in thousands, as in every table (GRA-TABLE-005).
+  // Passengers stay in thousands here, so the price can be checked by hand from the figures shown (GRA-TABLE-005).
   const passengers = isPassengers(solve.basis);
   const volume = (v: string | null) => (passengers && v !== null ? inThousands(v) : thousands(v));
   const per = passengers ? " (000)" : "";
