@@ -123,6 +123,15 @@
 :is(.pg-answer .pg-ans-many, .pg-sheet .pg-ans-rows) .pg-ans-vs { margin-top: 0; font-size: 12px; line-height: 17px; }
 :is(.pg-answer .pg-ans-many, .pg-sheet .pg-ans-rows) .pg-ans-when { line-height: 19px; }
 .pg-sheet .pg-ans-rows .pg-ans-row { padding: 8px 16px 9px; }
+/* Five periods or more: the name beside the change and the years beside the comparison, so every one of seven is in view (UI-PG-018). */
+:is(.pg-answer, .pg-sheet) .pg-ans-most .pg-ans-row { grid-template-columns: 74px auto minmax(0, 1fr); column-gap: 6px; padding-block: 4px 5px; }
+.pg-sheet .pg-answer .pg-ans-most .pg-ans-row { grid-template-columns: 84px auto minmax(0, 1fr); column-gap: 10px; }
+.pg-ans-most .pg-ans-when { display: contents; }
+.pg-ans-most .pg-ans-when b { grid-area: 1 / 1; }
+.pg-ans-most .pg-ans-when span { grid-area: 2 / 1; font-size: 11.5px; line-height: 17px; }
+:is(.pg-answer, .pg-sheet) .pg-ans-most .pg-ans-big { grid-area: 1 / 2; }
+:is(.pg-answer, .pg-sheet) .pg-ans-most .pg-ans-from { grid-area: 1 / 3; white-space: nowrap; }
+:is(.pg-answer, .pg-sheet) .pg-ans-most .pg-ans-vs { grid-area: 2 / 2 / auto / -1; }
 .pg-ans-empty, .pg-problem { margin: 0; padding: 16px; }
 .pg-problem { background: #F6E3E1; color: var(--bad); font-size: 13px; overflow-wrap: anywhere; }
 /* Many changes: their list gives way (and scrolls) before the answer does. */
@@ -163,7 +172,16 @@
 .pg-sheet-foot { flex: none; display: flex; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--pg-edge); }
 .pg-sheet-foot .pg-act { flex: 1; min-height: 44px; }
 .pg-sheet .pg-answer { border: 0; border-radius: 0; }
-.pg-sheet .pg-answer-body, .pg-sheet .pg-changes, .pg-sheet .pg-changes > .pg-chips { flex: none; min-height: 0; overflow: visible; }
+/* The answer in a sheet is laid out as beside the page: the periods stay in view, the changes scroll in their own box, Keep under them. */
+.pg-sheet-body:has(> .pg-answer) { display: flex; overflow: hidden; }
+.pg-sheet .pg-changes { min-height: 168px; padding-block: 9px 12px; }
+.pg-sheet .pg-changes:has(.pg-keep-form) { min-height: 240px; }
+/* Too low a screen for that: all of it scrolls. */
+@media (max-height: 560px) {
+  .pg-sheet-body:has(> .pg-answer) { display: block; overflow-y: auto; }
+  .pg-sheet .pg-answer { overflow: visible; }
+  .pg-sheet .pg-answer-body, .pg-sheet .pg-changes, .pg-sheet .pg-changes > .pg-chips { flex: none; min-height: 0; overflow: visible; }
+}
 .pg-sheet .pg-chips button, .pg-sheet .pg-remove { min-height: 44px; }
 .pg-sheet .pg-changes .pg-act, .pg-sheet .pg-choice { min-height: 44px; }
 .pg-both { padding: 0 8px 10px; }
@@ -201,14 +219,14 @@
   .pg-right { gap: 7px; }
   .pg-pages { flex-basis: calc(100% + 24px); margin: 0 -12px; padding: 0 3px; }
   /* All six fit at 412px; on a narrower phone they slide, the edge that runs on faded. */
-  .pg-pages button { padding: 0 6px; font-size: 13px; }
+  .pg-pages button { min-height: 44px; padding: 0 6px; font-size: 13px; }
   .pg-pages { --fade: 4px; justify-content: space-between; mask-image: linear-gradient(to right, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent); }
-  .pg-top .pg-pick-both { flex: 0 1 auto; min-height: 40px; padding: 2px 9px; line-height: 1.2; }
+  .pg-top .pg-pick-both { flex: 0 1 auto; min-height: 44px; padding: 2px 9px; line-height: 1.2; }
   .pg-pick-both > span { min-width: 0; }
   .pg-pick-both b, .pg-pick-both small { display: block; overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
   .pg-pick-both small { font-size: 12px; opacity: .85; }
   .pg-top .pg-more { margin-left: 0; }
-  .pg-top .pg-more > .menu-button { min-height: 40px; padding: 4px 10px; gap: 4px; }
+  .pg-top .pg-more > .menu-button { min-height: 44px; padding: 4px 10px; gap: 4px; }
   .pg-top .pg-more .menu-list { position: fixed; top: 52px; right: 8px; margin: 0; max-height: calc(100dvh - 64px); }
   .pg-top .pg-more .menu-list button { min-height: 44px; }
   .pg-top .warn-flag { margin-left: 0; }
@@ -218,11 +236,10 @@
   .pg-trying, .pg-read-only, .pg-classic-row { padding-left: 12px; padding-right: 12px; }
   .pg-trying { gap: 7px 8px; }
   .pg-trying-head { flex: 1 1 100%; margin: 0; }
-  .pg-trying .pg-act { min-height: 36px; }
-  .pg-trying .pg-chips button { min-height: 40px; }
+  .pg-trying .pg-act, .pg-trying .pg-chips button { min-height: 44px; }
   .pg-classic-row { gap: 10px; padding-right: 0; }
   .pg-classic-row > .next-pages { --fade: 12px; flex: 1; padding-left: 8px; padding-right: var(--fade); mask-image: linear-gradient(to right, transparent, #000 8px, #000 calc(100% - var(--fade)), transparent); }
-  .pg-classic-row .next-row .tab { min-height: 40px; }
+  .pg-classic-row .next-row .tab { min-height: 44px; }
   .pg-search { margin-bottom: 14px; }
   .pg-places > section { margin-bottom: 12px; }
   .app .pg-places button { min-height: 44px; }

@@ -2,9 +2,7 @@
 .app .pg-costs { display: flex; flex-direction: column; gap: 12px; height: calc(var(--pg-h, 100vh) - 40px); min-height: 680px; }
 @media (min-width: 1800px) { .app .pg-costs { height: calc(var(--pg-h, 100vh) - 48px); gap: 16px; } }
 .pg-costs > .pg-fact { flex: none; }
-/* On a card of middling width the subtitle gives way to what it is cut by, not the other way round. */
-@container (min-width: 560px) and (max-width: 719px) { .pg-costs .pg-card > header > .pg-card-head { flex-shrink: 1; } .pg-costs .pg-card-acts { flex-shrink: 0; } .pg-costs .pg-card-acts > .pg-seg-box { flex: none; width: 172px; } }
-.pg-costs .pg-stage-main .pg-card-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(318px, 34%); grid-template-rows: minmax(0, 1fr); gap: 20px; padding-right: 0; padding-bottom: 0; }
+.pg-costs .pg-stage-main .pg-card-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(350px, 34%); grid-template-rows: minmax(0, 1fr); gap: 20px; padding-right: 0; padding-bottom: 0; }
 .pg-costs .pg-stage-main .pg-card-body > :first-child { padding-bottom: 12px; }
 /* Table in place of the chart: its box keeps to its own side. */
 .pg-costs .pg-card-body > .pg-table { margin-inline: -12px 0; }
@@ -30,11 +28,8 @@
 .pg-costs-sum small { display: block; font-size: 13px; line-height: 17px; color: var(--quiet); }
 .pg-costs-out .pg-costs-name > span > span { color: var(--quiet); text-decoration: line-through; }
 .pg-costs-list .pg-stepper { justify-content: flex-end; }
-/* A narrower stepper, so the names keep to one line. */
-.app .pg-costs-list .pg-step button { width: 32px; }
-.app .pg-costs-list .pg-step input { width: 60px !important; min-width: 0; padding: 0; }
 /* What the last answer gave waits, dimmed, for the next. */
-.pg-costs[aria-busy="true"] :is(.pg-costs-now, [data-series="Your changes"], .pg-drawing circle) { opacity: .45; }
+.pg-costs[aria-busy="true"] .pg-costs-now { opacity: .4; }
 
 /* Too narrow for the two side by side. */
 @media (max-width: 1099px) {
@@ -52,8 +47,6 @@
   .pg-costs-head, .pg-costs-row { grid-template-columns: minmax(0, 1fr) auto 154px; column-gap: 8px; padding-inline: 12px; }
   .pg-costs-row { min-height: 76px; padding-block: 4px; }
   .app .pg-costs-take, .app .pg-costs-take:hover:not(:disabled) { min-height: 44px; padding-right: 12px; margin-bottom: -8px; font-size: 14px; }
-  .app .pg-costs-list .pg-step button { width: 44px; }
-  .app .pg-costs-list .pg-step input { width: 64px !important; font-size: 15px; }
   .pg-costs-sum { min-width: 54px; }
   .pg-costs-list .pg-act { min-height: 44px; }
 }

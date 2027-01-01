@@ -8,7 +8,7 @@ import { resolveVersion, VERSION_COLUMN } from "../../calc/versions.js";
 import type { CapexEdit, RunMix, TestProject } from "../../contracts/run.js";
 import type { ModelState } from "../../contracts/state.js";
 import type { Cell, Table } from "../../contracts/table.js";
-import { tiltMixes, type TiltSteady } from "../next.js";
+import { hasOwnTilt, TILT_STEADY, tiltMixes, type TiltSteady } from "../next.js";
 import { periodChanges, pricedYears, TRIAL, trialMix as growthMix, trialName as growthName, type Growth } from "../tryIt.js";
 
 /** A change to one project: out, moved by whole years (later is above zero), or its cost changed by so many %. */
@@ -43,6 +43,29 @@ export function setProject(trial: Trial, project: string, change: ProjectChange)
 /** A trial with one division's running costs changed (UI-PG-007); 0% takes its entry out. */
 export const setDivision = (trial: Trial, division: string, percent: number): Trial => ({ ...trial, divisions: percent ? { ...trial.divisions, [division]: percent } : without(trial.divisions, division) });
 
+const word = (v: unknown) => (v === null || v === undefined ? "" : String(v).trim());
+/** UI-PG-RULE-001: how the scenario's own price moves: one of the answers, or null for a mix none of them describes. */
+export function ownPath(parameters: Table | undefined, version: string): PricePath | null {
+  if (!hasOwnTilt(parameters, version)) return { kind: "none" };
+  const own = (parameters?.rows ?? []).filter((r) => word(r.Version) === version && Number(r.Value) && /^(Tilt($|:)|Overall tilt:|Asset tilt:|Asset profile:)/.test(word(r.Parameter)));
+  const m = own.length === 1 ? /^(Overall|Asset) tilt: (.+)$/.exec(word(own[0]!.Parameter)) : null, steady = TILT_STEADY.find((s) => s === m?.[2]);
+  return m && steady ? { kind: m[1] === "Overall" ? "overall" : "asset", steady } : null;
+}
+/** UI-PG-017: a trial with its price path taken out where that is the scenario's own way, which changes nothing; otherwise the same trial. */
+export function tidyTrial(trial: Trial, own: PricePath | null): Trial {
+  const { path } = trial;
+  return path && own && path.kind === own.kind && (path.kind === "none" || own.kind === "none" || path.steady === own.steady) ? { ...trial, path: null } : trial;
+}
+
+/** Each project of a scenario and the plan it is in ("" for none), for telling a whole plan left out from its projects (UI-PG-016). */
+export type ProjectPlans = ReadonlyMap<string, string>;
+/** UI-PG-016: a scenario's projects and their plans, from the priced projects (`project_impacts`) where they are in, else its capex rows. */
+export function projectPlans(results: Readonly<Record<string, Table | undefined>>, version: string): ProjectPlans {
+  const of = (table: Table | undefined) => new Map((table?.rows ?? []).flatMap((r) => (word(r.Version) === version && word(r.Project) ? [[word(r.Project), word(r.Plan)] as const] : [])));
+  const priced = of(results.project_impacts);
+  return priced.size ? priced : of(results["input:capex"]);
+}
+
 /** One change of the trial in words, and the trial without it (UI-PG-008). */
 export interface TrialChip { key: string; label: string; without: Trial }
 
@@ -59,14 +82,35 @@ function projectWords(name: string, c: ProjectChange): string | null {
   return parts.length ? `${name} ${parts.join(", ")}` : null;
 }
 
-/** UI-PG-008: one chip per change, in plain words, each with the trial as it is once the change is taken off. */
-export function trialChips(trial: Trial): TrialChip[] {
-  const grown = Object.keys(trial.growth).length;
+/** UI-PG-016: the plans whose every project is out, each with its projects; one of a single project goes by the project. */
+function plansOut(trial: Trial, plans: ProjectPlans | undefined): Map<string, string[]> {
+  const all = new Map<string, string[]>();
+  for (const [project, plan] of plans ?? []) if (plan) all.set(plan, [...(all.get(plan) ?? []), project]);
+  return new Map([...all].filter(([, list]) => list.length > 1 && list.every((p) => trial.projects[p]?.off)));
+}
+
+/**
+ * UI-PG-008, UI-PG-016: one chip per change, in plain words, each with the trial as it is once the change is taken off. Given
+ * the scenario's plans, one with every project out is a single change.
+ */
+export function trialChips(trial: Trial, plans?: ProjectPlans): TrialChip[] {
+  const grown = Object.keys(trial.growth).length, out = plansOut(trial, plans), said = new Set<string>();
+  const projects = Object.entries(trial.projects).flatMap(([p, c]): TrialChip[] => {
+    const plan = plans?.get(p) ?? "", whole = out.get(plan);
+    if (whole) {
+      if (said.has(plan)) return [];
+      said.add(plan);
+      const gone = new Set(whole);
+      return [{ key: `plan:${plan}`, label: `Without ${plan} (${whole.length} projects)`, without: { ...trial, projects: Object.fromEntries(Object.entries(trial.projects).filter(([k]) => !gone.has(k))) } }];
+    }
+    const label = projectWords(p, c);
+    return label ? [{ key: `project:${p}`, label, without: setProject(trial, p, {}) }] : [];
+  });
   return [
     ...(grown ? [{ key: "growth", label: `Passengers: your growth (${years(grown)})`, without: { ...trial, growth: {} } }] : []),
     ...(trial.costs ? [{ key: "costs", label: `Running costs ${signed(trial.costs)}%`, without: { ...trial, costs: 0 } }] : []),
     ...Object.entries(trial.divisions).flatMap(([d, v]) => (v ? [{ key: `division:${d}`, label: `${d} ${signed(v)}%`, without: setDivision(trial, d, 0) }] : [])),
-    ...Object.entries(trial.projects).flatMap(([p, c]) => { const label = projectWords(p, c); return label ? [{ key: `project:${p}`, label, without: setProject(trial, p, {}) }] : []; }),
+    ...projects,
     ...trial.tests.map((t, i) => ({ key: `test:${t.project}`, label: `Test: ${t.project}`, without: { ...trial, tests: trial.tests.filter((_, j) => j !== i) } })),
     ...(trial.path ? [{ key: "path", label: `Price path: ${pathWords(trial.path)}`, without: { ...trial, path: null } }] : []),
     ...(trial.wacc ? [{ key: "wacc", label: `Return ${signed(trial.wacc)} points`, without: { ...trial, wacc: 0 } }] : []),
@@ -157,11 +201,11 @@ export const priceGap = (from: number, to: number): number => (Number(to.toFixed
 export const priceStep = (from: number, to: number): number => (Math.abs(to - from) < 0.005 ? 0 : Math.round(priceGap(from, to) * 100) / 100);
 
 /** UI-PG-013: a name for the trial once kept that nothing else has: its one change, or "my changes". */
-export function trialName(version: string, trial: Trial, taken: readonly string[]): string {
-  const chips = trialChips(trial), used = new Set(taken.map((t) => t.toLowerCase()));
+export function trialName(version: string, trial: Trial, taken: readonly string[], plans?: ProjectPlans): string {
+  const chips = trialChips(trial, plans), used = new Set(taken.map((t) => t.toLowerCase()));
   if (chips.length === 1 && chips[0]!.key === "growth") return growthName(version, taken);
   const only = chips.length === 1 ? chips[0]! : null;
-  const words = only ? (/^(costs|path|wacc)$/.test(only.key) || only.label.startsWith("Without ") ? only.label.replace(/^./, (c) => c.toLowerCase()) : only.label) : "my changes";
+  const words = only ? (/^(costs|path|wacc)$/.test(only.key) || only.label.startsWith("Without ") ? only.label.replace(/^./, (c) => c.toLowerCase()).replace(/ \(\d+ projects\)$/, "") : only.label) : "my changes";
   const name = `${version}, ${words}`.slice(0, 110);
   for (let i = 1; ; i++) { const n = i === 1 ? name : `${name} ${i}`; if (!used.has(n.toLowerCase())) return n; }
 }

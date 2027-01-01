@@ -1,4 +1,4 @@
-/* The pages' figure, stage, table and small parts (UI-PG-020 to UI-PG-039). Blue is what is changed, teal what comes of it. */
+/* The pages' figure, stage, table and small parts (UI-PG-020 to UI-PG-049). Blue is what is changed, teal what comes of it. */
 :root { --pg-cause: #2F5488; --pg-cause-tint: #E6EDF6; --pg-effect: #0E6B6B; --pg-effect-tint: #E3EFEE; --pg-up: #C8781E; --pg-navy: #12243D; --pg-against: #8A8781; }
 .pg-unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -9,29 +9,30 @@
 /* What opens out of a card lies over the next one. */
 .pg-card:hover { z-index: 1; }
 .pg-card:has([aria-expanded="true"][aria-haspopup]) { z-index: 3; }
-.pg-card > header { flex: none; display: flex; align-items: center; gap: 8px 20px; min-height: 60px; padding: 9px 16px; border-radius: 11px 11px 0 0; }
+/* The title has the width it needs; what can be done stands beside it, or in a row under it where both do not fit (UI-PG-045). */
+.pg-card > header { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; min-height: 60px; padding: 9px 16px; border-radius: 11px 11px 0 0; }
 .pg-cause > header, .pg-effect > header { background: var(--c); color: #fff; }
-.pg-card-head { flex: 1 0 auto; max-width: 62%; min-width: 0; }
+.pg-card-head { flex: 1 1 auto; min-width: min(100%, 230px); }
 .pg-card h2 { margin: 0; font: 600 19px/24px var(--title-font); color: var(--pg-navy); }
-.pg-card-head p { margin: 0; font-size: 13px; line-height: 18px; color: var(--quiet); }
+/* The subtitle folds before it moves anything. */
+.pg-card-head p { width: 0; min-width: 100%; margin: 0; font-size: 13px; line-height: 18px; color: var(--quiet); }
 .pg-cause > header h2, .pg-effect > header h2 { color: #fff; }
 .pg-cause > header p { color: #DCE6F3; }
 .pg-effect > header p { color: #D5E9E7; }
-.pg-card-acts { flex: 0 1 auto; min-width: 0; margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.pg-card-acts { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; }
 .pg-card-fixed { flex: none; display: flex; align-items: center; gap: 10px; }
 .pg-card-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 12px 16px; }
 .pg-plain > header + .pg-card-body { padding-top: 2px; }
-/* Too narrow for both: the title, then what can be done, in one row under it. */
+/* On another card, without a frame or a bar of its own. */
+.pg-flat { border: 0; border-radius: 0; background: none; }
+.pg-flat > header { min-height: 48px; border-radius: 0; }
+.pg-flat > header h2 { font-size: 17px; line-height: 22px; }
+/* A phone, with something to cut by: Share beside the title, then the two switches in a row of their own. */
 @container (max-width: 559px) {
-  /* The title beside what can be done, and the subtitle under both at the full width. */
-  .pg-card > header { flex-wrap: wrap; gap: 4px 8px; }
-  .pg-card > header > .pg-card-head { display: contents; }
-  .pg-card-head h2 { flex: 1 1 105px; min-width: 0; }
-  .pg-card-head p { order: 1; flex: 1 1 100%; }
+  .pg-card > header { gap: 8px; }
+  .pg-card-head { min-width: min(100%, 150px); }
   .pg-card-acts, .pg-card-fixed { gap: 8px; }
-  /* With something to cut by: Share beside the title, then the two switches in a row of their own. */
-  .pg-card > header:has(> .pg-card-acts > .pg-seg-box) { gap: 8px; }
-  .pg-card > header:has(> .pg-card-acts > .pg-seg-box) > .pg-card-head { display: block; flex: 1 1 calc(100% - 90px); max-width: none; }
+  .pg-card > header:has(> .pg-card-acts > .pg-seg-box) > .pg-card-head { flex: 1 1 calc(100% - 90px); min-width: 0; }
   .pg-card-acts:has(> .pg-seg-box), .pg-card-acts:has(> .pg-seg-box) > .pg-card-fixed { display: contents; }
   .pg-card-acts > .pg-seg-box { order: 1; flex: 1 1 130px; }
   .pg-card-acts:has(> .pg-seg-box) > .pg-card-fixed > .pg-seg-box { order: 2; flex: none; }
@@ -74,9 +75,19 @@
 .pg-figure { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .pg-figure-head h3 { margin: 0; font: 600 17px/22px var(--title-font); color: var(--ink); }
 .pg-figure-head p { margin: 0 0 8px; font-size: 13px; line-height: 18px; color: var(--quiet); }
+/* Where the years need more width than there is, the plot and what is under it slide together; the value axis and the rows' names stay (UI-PG-039). */
+.pg-slide { position: relative; flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.pg-slid { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.pg-slides { overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.pg-slides .pg-plot { touch-action: pan-x pan-y; }
+.pg-axis, .pg-slides .pg-under-row > span { position: sticky; left: 0; z-index: 2; background: #fff; }
+.pg-axis { display: block; font-variant-numeric: tabular-nums; }
 .pg-plot { position: relative; flex: 1 1 0; min-height: 190px; border-radius: 4px; touch-action: pan-y; }
 .pg-drawing { position: absolute; left: 0; top: 0; display: block; overflow: visible; font-variant-numeric: tabular-nums; }
 .pg-drawing text { user-select: none; }
+/* Behind the changes made, until the next answer is in; a quick answer does not blink. */
+.pg-drawing path, .pg-drawing circle { transition: opacity .15s .15s; }
+.pg-drawing .pg-stale { opacity: .4; }
 .pg-picks [data-series] { cursor: pointer; }
 .pg-guide { pointer-events: none; }
 .pg-guide rect { fill: rgba(18, 36, 61, .07); }
@@ -91,10 +102,16 @@
 .pg-read-total { margin-top: 3px; padding-top: 3px; border-top: 1px solid var(--soft); font-weight: 600; }
 .pg-swatch { flex: none; display: inline-block; align-self: center; width: 20px; height: 0; margin-right: 6px; vertical-align: middle; border-top: 3px solid; }
 .pg-swatch-dash { border-top-style: dashed; border-top-width: 2.5px; }
+.pg-swatch-dot { position: relative; }
+.pg-swatch-dot::after { content: ""; position: absolute; left: 50%; top: -1.5px; width: 9px; height: 9px; border-radius: 50%; background: currentColor; transform: translate(-50%, -50%); }
 .pg-swatch-box { width: 12px; height: 12px; border: 0; border-radius: 2px; background: currentColor; }
 .pg-read .pg-swatch { width: 14px; margin: 0; }
 .pg-read .pg-swatch-box { width: 10px; height: 10px; margin: 0 2px; }
 .pg-under { position: relative; flex: none; }
+.pg-under-row { display: flex; font-variant-numeric: tabular-nums; }
+.pg-under-row > * { flex: none; min-width: 0; }
+.pg-under-row > span { width: var(--axis); padding-right: 8px; font-size: 12px; text-align: right; align-self: stretch; display: grid; align-items: center; justify-items: end; color: var(--ink-2); }
+.pg-under-cell { display: inline-block; min-width: 48px; text-align: center; }
 .pg-key { flex: none; display: flex; flex-wrap: wrap; gap: 2px 20px; margin: 6px 0 0; padding: 0; list-style: none; font-size: 13px; line-height: 22px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .pg-key b { font-weight: 600; color: var(--ink); }
 .pg-key small { margin-left: 4px; font-size: 12px; color: var(--quiet); }
@@ -104,6 +121,7 @@
 .pg-step-open, .pg-step-open:hover:not(:disabled) { position: absolute; padding: 0; border: 0; border-radius: 8px; background: none; }
 .pg-step-open:hover:not(:disabled) { background: rgba(14, 107, 107, .07); }
 .pg-small .pg-plot { min-height: 84px; }
+.pg-small .pg-key { gap: 0 12px; margin-top: 3px; font-size: 12px; line-height: 17px; }
 .pg-small .pg-figure-head h3 { font-size: 15px; line-height: 20px; }
 .pg-small .pg-figure-head p { margin-bottom: 4px; font-size: 12px; line-height: 16px; }
 
@@ -127,11 +145,14 @@
 @keyframes pg-swap { from { opacity: 0; transform: scale(.975); } }
 
 /* A change as a number between a minus and a plus. */
-.pg-stepper { display: flex; align-items: center; justify-content: space-between; gap: 8px 14px; font-size: 14px; color: var(--ink); }
+.pg-stepper { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px 14px; font-size: 14px; color: var(--ink); }
 .pg-step { flex: none; display: flex; align-items: stretch; border: 1px solid #7C93B5; border-radius: 9px; background: #fff; }
 .pg-step button, .pg-step button:hover:not(:disabled) { width: 38px; min-height: 36px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--pg-cause); font-size: 20px; line-height: 1; }
 .pg-step button:hover:not(:disabled) { background: var(--pg-cause-tint); }
 .pg-step input { min-width: 62px; padding: 0 4px; border: 0; border-inline: 1px solid #C9D4E4; border-radius: 0; background: none; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
+.pg-hold { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.pg-stepper-small .pg-step button, .pg-stepper-small .pg-step button:hover:not(:disabled) { width: 32px; }
+.pg-stepper-small .pg-step input { min-width: 60px; padding: 0; }
 .pg-changed { border-color: var(--pg-cause); }
 .pg-changed input { background: var(--pg-cause); border-color: var(--pg-cause); color: #fff; }
 .pg-changed input::selection { background: #fff; color: var(--pg-cause); }
@@ -140,9 +161,10 @@
 .pg-table { isolation: isolate; --pg-tall: max(320px, calc(100svh - 170px)); --row: 36px; --lead: 0px; position: relative; flex: 0 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .pg-card-body > .pg-table { margin-inline: -12px; }
 .pg-has-lead { --lead: 42px; }
-.pg-table-box { flex: 0 1 auto; min-height: 0; max-height: var(--pg-tall); overflow: auto; overscroll-behavior-x: contain; container-type: inline-size; }
+.pg-dense { --pad: 7px; --first: 130px; }
+.pg-table-box { position: relative; flex: 0 1 auto; min-height: 0; max-height: var(--pg-tall); overflow: auto; overscroll-behavior-x: contain; container-type: inline-size; }
 .pg-table table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; font-variant-numeric: tabular-nums; }
-.pg-table th, .pg-table td { position: static; height: var(--row); padding: 4px 12px; border-bottom: 1px solid var(--soft); background: #fff; color: var(--ink); font-weight: 400; text-align: left; line-height: 20px; }
+.pg-table th, .pg-table td { position: static; height: var(--row); padding: 4px var(--pad, 12px); border-bottom: 1px solid var(--soft); background: #fff; color: var(--ink); font-weight: 400; text-align: left; line-height: 20px; }
 .pg-table .pg-num { text-align: right; white-space: nowrap; }
 .pg-table thead { position: sticky; top: 0; z-index: 3; }
 .pg-table thead th, .pg-table thead td { height: auto; padding-block: 6px; border-bottom: 1px solid #B9B4A9; vertical-align: bottom; font-size: 13px; font-weight: 600; line-height: 18px; white-space: nowrap; }
@@ -155,7 +177,7 @@
 .pg-table thead button, .pg-table thead button:hover:not(:disabled) { position: relative; display: block; width: calc(100% + 12px); min-height: 0; margin: -3px -6px; padding: 3px 6px; border: 0; border-radius: 5px; background: none; color: inherit; font: inherit; text-align: inherit; }
 .pg-table thead button:hover:not(:disabled) { background: #F0EFEC; }
 .pg-table thead i { position: absolute; right: -7px; top: 5px; font-style: normal; font-size: 9px; line-height: 14px; color: var(--pg-cause); }
-.pg-table .pg-first { position: sticky; left: var(--lead); z-index: 1; min-width: 200px; }
+.pg-table .pg-first { position: sticky; left: var(--lead); z-index: 1; min-width: var(--first, 200px); padding-left: 12px; }
 .pg-table .pg-lead { position: sticky; left: 0; z-index: 1; width: var(--lead); min-width: var(--lead); padding: 0; }
 .pg-lead label { display: grid; place-items: center; min-height: var(--row); cursor: pointer; }
 .pg-lead input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var(--pg-cause); cursor: pointer; }
@@ -171,7 +193,7 @@
 .pg-table .pg-group > * { background: #EEF1F5; font-weight: 600; border-bottom-color: #DDE2EA; }
 .pg-fold { display: flex; align-items: center; gap: 8px; }
 .pg-group .pg-fold, .pg-group .pg-fold:hover:not(:disabled) { font-weight: 600; }
-.pg-fold small { margin-left: 4px; font-size: 13px; font-weight: 400; color: var(--quiet); white-space: nowrap; }
+.pg-fold small { margin-left: 0; font-size: 13px; font-weight: 400; color: var(--quiet); white-space: nowrap; }
 .pg-fold:hover span { text-decoration: underline; text-underline-offset: 3px; }
 .pg-chevron { flex: none; }
 [aria-expanded="true"] > .pg-chevron { transform: rotate(90deg); }
@@ -197,32 +219,44 @@
 .pg-table:has(.pg-open)::before { opacity: 0; }
 
 /* A price as a receipt. */
-.pg-receipt { --cols: minmax(150px, max-content) minmax(80px, 1fr) 86px; flex: 1 1 auto; max-height: var(--most); display: grid; grid-template-columns: var(--cols); grid-auto-rows: minmax(min-content, 1fr); margin-inline: -8px; font-variant-numeric: tabular-nums; }
-.pg-two { --cols: fit-content(330px) minmax(80px, 1fr) minmax(84px, max-content) minmax(84px, max-content); }
-.pg-go { --cols: fit-content(330px) minmax(80px, 1fr) 86px max-content; }
-.pg-two.pg-go { --cols: fit-content(330px) minmax(80px, 1fr) minmax(84px, max-content) minmax(84px, max-content) max-content; }
+/* Every figure's column is as wide as its figures, and none folds. */
+.pg-receipt { --names: 330px; --name: 15px; --figure: 18px; --thick: 16px; --figures: minmax(84px, max-content); --cols: fit-content(var(--names)) minmax(80px, 1fr) var(--figures); flex: 1 1 auto; max-height: var(--most); display: grid; grid-template-columns: var(--cols); grid-auto-rows: minmax(min-content, 1fr); margin-inline: -8px; font-variant-numeric: tabular-nums; }
+.pg-two { --cols: fit-content(var(--names)) minmax(80px, 1fr) var(--figures) var(--figures); }
+.pg-go { --cols: fit-content(var(--names)) minmax(80px, 1fr) var(--figures) max-content; }
+.pg-two.pg-go { --cols: fit-content(var(--names)) minmax(80px, 1fr) var(--figures) var(--figures) max-content; }
+/* The figures are what it is for, so they and the bars take more of a tall line. */
+.pg-receipt-mid { --name: 16px; --figure: 20px; --thick: 24px; }
+.pg-receipt-large { --names: 420px; --name: 18px; --figure: 24px; --thick: 32px; }
+.pg-receipt-large .pg-receipt-head { font-size: 15px; }
+.pg-receipt-large .pg-receipt-page { font-size: 16px; }
 .pg-receipt:has(> .pg-receipt-head) { grid-template-rows: auto; }
 .pg-receipt-head, .pg-receipt-row { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; column-gap: 20px; padding: 0 8px; }
 .pg-receipt-head { padding-block: 0 8px; font-size: 13px; color: var(--quiet); text-align: right; align-items: end; }
 .pg-receipt-head b { font-weight: 600; color: var(--ink); }
-.pg-receipt-row, .pg-receipt-row:hover:not(:disabled) { min-height: 56px; border: 0; border-top: 1px solid var(--soft); border-radius: 0; background: none; color: var(--ink); font-size: 15px; text-align: left; }
+.pg-receipt-row, .pg-receipt-row:hover:not(:disabled) { min-height: 56px; border: 0; border-top: 1px solid var(--soft); border-radius: 0; background: none; color: var(--ink); font-size: var(--name); text-align: left; }
 button.pg-receipt-row:hover:not(:disabled) { background: #F5F7FA; }
-.pg-receipt-name small { font-size: 14px; color: var(--quiet); }
-.pg-receipt-bar { position: relative; height: 26px; }
-.pg-receipt-bar i { position: absolute; top: 2px; height: 16px; min-width: 2px; }
-.pg-receipt-bar s { position: absolute; top: 21px; border-top: 2px dashed var(--pg-against); }
+.pg-receipt-name small { font-size: calc(var(--name) - 1px); color: var(--quiet); }
+.pg-receipt-bar { position: relative; height: calc(var(--thick) + 10px); }
+.pg-receipt-bar i { position: absolute; top: 2px; height: var(--thick); min-width: 2px; }
+.pg-receipt-bar s { position: absolute; top: calc(var(--thick) + 6px); border-top: 2px dashed var(--pg-against); }
 .pg-receipt-bar u { position: absolute; top: -15px; bottom: -15px; width: 1px; background: var(--edge); }
-.pg-receipt-value { font-size: 18px; font-weight: 600; text-align: right; }
-.pg-receipt-against { font-size: 15px; color: var(--quiet); text-align: right; }
+.pg-receipt-value { font-size: var(--figure); font-weight: 600; text-align: right; white-space: nowrap; }
+.pg-receipt-against { font-size: calc(var(--figure) - 3px); color: var(--quiet); text-align: right; white-space: nowrap; }
 .pg-receipt-page { display: inline-flex; align-items: center; justify-content: flex-end; gap: 7px; font-size: 14px; font-weight: 500; color: var(--pg-effect); }
 .pg-receipt-total, .pg-receipt-total:hover:not(:disabled) { border-top: 2px solid var(--pg-navy); font-weight: 600; }
-.pg-receipt-total .pg-receipt-value { font-size: 22px; }
+.pg-receipt-total .pg-receipt-value { font-size: calc(var(--figure) + 5px); }
+/* Small: a name and its bar on each line. */
+.pg-receipt-mini { --thick: 8px; flex: 1 1 auto; min-height: 0; margin: 0; padding: 0; list-style: none; display: grid; grid-auto-rows: minmax(0, 20px); align-content: space-evenly; grid-template-columns: fit-content(70%) minmax(0, 1fr); column-gap: 8px; }
+.pg-receipt-mini li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; min-height: 0; font-size: 11px; line-height: 13px; color: var(--ink-2); }
+.pg-receipt-mini li > span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pg-receipt-mini .pg-receipt-bar { height: 8px; }
+.pg-receipt-mini .pg-receipt-bar i { top: 0; min-width: 1px; }
 
 .pg-fact { margin: 0; max-width: 60em; font: 400 19px/28px var(--title-font); color: var(--ink-2); text-wrap: pretty; }
 .pg-fact b, .pg-fact strong { font-weight: 600; color: var(--ink); }
 
-/* A tile for each pricing period. */
-.pg-tiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(160px, 1fr); gap: 10px; margin: -3px; padding: 3px; overflow-x: auto; scrollbar-width: none; position: relative; flex: none; }
+/* A tile for each pricing period: an even share of the row, and never less than its figures on one line, or a sentence on three. */
+.pg-tiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(min-content, 1fr); gap: 10px; margin: -3px; padding: 3px; overflow-x: auto; scrollbar-width: none; position: relative; flex: none; }
 .pg-tiles::-webkit-scrollbar { display: none; }
 .pg-tile, .pg-tile:hover:not(:disabled) { display: block; min-width: 0; padding: 10px 14px 11px; background: #fff; border: 1px solid var(--line); border-radius: 12px; text-align: left; font-size: 13px; line-height: 18px; color: var(--quiet); font-variant-numeric: tabular-nums; }
 button.pg-tile { align-self: stretch; }
@@ -230,6 +264,10 @@ button.pg-tile:hover:not(:disabled) { border-color: var(--pg-effect); }
 .pg-tile b { font-weight: 600; color: var(--ink); }
 .pg-tile strong { display: block; font: 600 28px/36px var(--title-font); color: var(--pg-navy); white-space: nowrap; }
 .pg-tile-name, .pg-tile-line { display: block; }
+.pg-tile-name > span, .pg-tile-whole { white-space: nowrap; }
+.pg-tile-line:not(.pg-tile-whole) { min-width: 112px; }
+.pg-tiles-many { gap: 8px; }
+.pg-tiles-many > .pg-tile, .pg-tiles-many > .pg-tile:hover:not(:disabled) { padding-inline: 10px; }
 .pg-tile[aria-pressed="true"], .pg-tile[aria-pressed="true"]:hover:not(:disabled), .pg-tile-on { background: var(--pg-effect-tint); border-color: var(--pg-effect); box-shadow: 0 0 0 1px var(--pg-effect); }
 .pg-tile[aria-pressed="true"] strong, .pg-tile-on strong { color: var(--pg-effect); }
 
@@ -239,13 +277,16 @@ button.pg-tile:hover:not(:disabled) { border-color: var(--pg-effect); }
   .pg-card > header { min-height: 48px; padding: 7px 12px; border-radius: 0; }
   .pg-card h2 { font-size: 17px; line-height: 21px; }
   .pg-card-body { padding: 8px 12px 12px; }
-  .pg-button, .pg-button:hover:not(:disabled) { min-height: 38px; }
-  .pg-seg button, .pg-seg button:hover:not(:disabled), .pg-seg-ghost span { min-height: 32px; padding: 0 11px; line-height: 32px; }
-  .pg-seg-ghost span { min-height: 0; line-height: 0; }
-  .pg-seg-list select { min-height: 38px; font-size: 16px; }
+  /* Every control has a thumb's height; a switch's pressed answer is drawn a little inside it (UI-PG-049). */
+  .pg-button, .pg-button:hover:not(:disabled) { min-height: 44px; }
+  .pg-seg { padding: 0; }
+  .pg-seg button, .pg-seg button:hover:not(:disabled), .pg-seg-ghost span { min-height: 44px; padding: 0 8px; border: 3px solid transparent; border-radius: 9px; background-clip: padding-box; line-height: 38px; }
+  .pg-seg-ghost span { min-height: 0; border-block: 0; line-height: 0; }
+  .pg-seg-list select { min-height: 44px; font-size: 16px; }
   .pg-menu button { min-height: 44px; }
+  .pg-under-cell { min-width: 54px; }
   .pg-key { gap: 2px 16px; }
-  .pg-key button { min-height: 32px; }
+  .pg-key button { min-height: 44px; }
   .pg-read { font-size: 12px; line-height: 18px; max-width: 230px; }
   .pg-stage, .pg-stage-right, .pg-stage-under { display: flex; flex-direction: column; gap: 10px; }
   .pg-stage-main { min-height: clamp(330px, 56svh, 480px); }
@@ -255,6 +296,10 @@ button.pg-tile:hover:not(:disabled) { border-color: var(--pg-effect); }
   .pg-stage-picture { padding: 8px 10px 6px; }
   .pg-step button, .pg-step button:hover:not(:disabled) { width: 46px; min-height: 44px; font-size: 22px; }
   .pg-step input { font-size: 16px; }
+  .pg-stepper-small .pg-step button, .pg-stepper-small .pg-step button:hover:not(:disabled) { width: 44px; }
+  .pg-stepper-small .pg-step input { min-width: 64px; font-size: 15px; }
+  .pg-table thead button, .pg-table thead button:hover:not(:disabled) { display: inline-flex; flex-direction: column; justify-content: flex-end; min-height: 44px; }
+  .pg-table thead .pg-num button { align-items: flex-end; }
   .pg-table { --row: 44px; }
   .pg-card-body > .pg-table { margin-inline: -12px; }
   .pg-has-lead { --lead: 42px; }
@@ -267,25 +312,29 @@ button.pg-tile:hover:not(:disabled) { border-color: var(--pg-effect); }
   .pg-open-in { padding-inline: 12px; }
   .pg-bar { width: 30px; }
   /* The name over its bar, the figures at the right. */
-  .pg-receipt, .pg-go { --cols: minmax(0, 1fr) minmax(64px, max-content); }
-  .pg-two, .pg-two.pg-go { --cols: minmax(0, 1fr) minmax(58px, max-content) minmax(64px, max-content); }
+  .pg-receipt { --figure: 16px; --thick: 12px; --figures: minmax(58px, max-content); margin-inline: 0; }
+  .pg-receipt, .pg-go { --cols: minmax(0, 1fr) var(--figures); }
+  /* A long scenario name folds over its figures, so the parts keep their names. */
+  .pg-two, .pg-two.pg-go { --cols: minmax(0, 1fr) fit-content(92px) fit-content(84px); }
+  .pg-receipt-head > * { text-wrap: balance; overflow-wrap: anywhere; }
   .pg-receipt-head, .pg-receipt-row { column-gap: 12px; padding-inline: 0; }
   .pg-receipt-head > span:nth-child(2), .pg-go > .pg-receipt-head > span:last-child { display: none; }
   .pg-receipt-head .pg-swatch { display: none; }
   .pg-receipt-row, .pg-receipt-row:hover:not(:disabled) { align-content: center; row-gap: 2px; padding-block: 7px; min-height: 60px; }
-  .pg-receipt-bar { grid-row: 2; grid-column: 1 / -1; height: 20px; }
-  .pg-receipt-bar i { height: 12px; }
+  .pg-receipt-row > .pg-receipt-bar { grid-row: 2; grid-column: 1 / -1; height: 20px; }
   .pg-receipt-bar s { top: 16px; }
   .pg-receipt-bar u { top: 0; bottom: 0; }
-  .pg-go .pg-receipt-bar { grid-column: 1 / -2; }
+  .pg-go .pg-receipt-row > .pg-receipt-bar { grid-column: 1 / -2; }
   .pg-go .pg-receipt-page { grid-row: 2; grid-column: -2 / -1; }
   .pg-receipt-total .pg-receipt-bar, .pg-receipt-total .pg-receipt-page { display: none; }
-  .pg-receipt-value { font-size: 16px; }
+  .pg-receipt-against { font-size: 15px; }
   .pg-receipt-total .pg-receipt-value { font-size: 19px; }
+  .pg-receipt-mini { grid-template-columns: fit-content(76%) minmax(0, 1fr); column-gap: 6px; }
   .pg-receipt-page { font-size: 13px; }
   .pg-fact { padding-inline: 12px; font-size: 17px; line-height: 24px; }
-  .pg-tiles { grid-auto-columns: minmax(132px, 1fr); gap: 8px; margin: 0; padding: 3px 12px; scroll-padding: 12px; }
-  .pg-tile, .pg-tile:hover:not(:disabled) { padding: 8px 11px 9px; }
+  .pg-tiles { gap: 8px; margin: 0; padding: 3px 12px; scroll-padding: 12px; }
+  .pg-tile, .pg-tile:hover:not(:disabled) { padding: 8px 10px 9px; }
+  .pg-tile-line:not(.pg-tile-whole) { min-width: 128px; }
   .pg-tile-name b { display: block; }
   .pg-tile strong { font-size: 24px; line-height: 31px; }
 }

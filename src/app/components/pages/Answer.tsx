@@ -3,8 +3,8 @@
  * the page on a computer, a strip at the foot that opens as a sheet on a phone, and a row under the top bar on the pages
  * without it.
  */
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { priceGap, priceStep, trialChips, emptyTrial, type AnswerRow } from "../../pages/trial.js";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { priceGap, priceStep, projectPlans, trialChips, emptyTrial, type AnswerRow, type TrialChip } from "../../pages/trial.js";
 import type { Workspace } from "../../pages/workspace.js";
 import { useMedia } from "./Frame.js";
 import { Sheet } from "./Sheet.js";
@@ -14,6 +14,12 @@ const change = (d: number) => `${d > 0 ? "+" : "−"}$${Math.abs(d).toFixed(2)}`
 const way = (d: number) => (d > 0 ? "pg-up" : d < 0 ? "pg-down" : "");
 /** A chip's figures with a true minus sign, as the prices have. */
 const typeset = (label: string) => label.replace(/ -(?=\d)/g, " −");
+
+/** The trial's changes, a whole plan left out being one (UI-PG-008, UI-PG-016). */
+function useChanges({ results, shown, trial }: Pick<Workspace, "results" | "shown" | "trial">): TrialChip[] {
+  const plans = useMemo(() => projectPlans(results, shown), [results, shown]);
+  return useMemo(() => trialChips(trial, plans), [trial, plans]);
+}
 
 /** What is compared, as the quieter line under a title (UI-PG-011). */
 export const ComparedLine = ({ ws }: { ws: Pick<Workspace, "shown" | "against"> }) => <p className="pg-compared"><span>$ per passenger,</span> <span>{`${ws.shown}${ws.against ? ` against ${ws.against}` : ""}`}</span></p>;
@@ -38,11 +44,11 @@ export function PeriodAnswer(props: { row: AnswerRow; against: string | null; tr
 /** The blocks of every period (UI-PG-011), dimmed while a newer answer is on its way; `trial` off shows the prices alone. */
 export function PeriodAnswers(props: { ws: Workspace; trial?: boolean }) {
   const { ws } = props, trial = props.trial ?? true;
-  // Closer together where there are many, or little height for them beside the page.
-  const tight = useMedia("(max-height: 840px)") || ws.answer.length > 4;
+  // Closer together where there is little height for them beside the page, and closer still where there are many.
+  const many = ws.answer.length > 4, tight = useMedia("(max-height: 840px)") || many;
   if (!ws.answer.length) return <p className="pg-ans-empty">{`${ws.shown || "This model"} has no prices yet.`}</p>;
   return (
-    <div className={tight ? "pg-ans-rows pg-ans-many" : "pg-ans-rows"} aria-live="polite" aria-busy={trial && (ws.tried.busy || !!ws.keeping)}>
+    <div className={`pg-ans-rows${tight ? " pg-ans-many" : ""}${many ? " pg-ans-most" : ""}`} aria-live="polite" aria-busy={trial && (ws.tried.busy || !!ws.keeping)}>
       {ws.answer.map((r) => <PeriodAnswer key={r.period} row={r} against={ws.against} trial={trial} />)}
     </div>
   );
@@ -76,9 +82,9 @@ function TrialActs(props: { ws: Workspace }) {
 }
 
 /** Each change as a chip with its own Remove (UI-PG-008). */
-function Chips(props: { ws: Workspace }) {
+function Chips(props: { ws: Workspace; changes: readonly TrialChip[] }) {
   const { ws } = props;
-  return <ul className="pg-chips">{trialChips(ws.trial).map((c) => <li key={c.key}><span>{typeset(c.label)}</span><button disabled={!!ws.keeping} aria-label={`Remove ${c.label}`} onClick={() => ws.setTrial(c.without)}>Remove</button></li>)}</ul>;
+  return <ul className="pg-chips">{props.changes.map((c) => <li key={c.key}><span>{typeset(c.label)}</span><button disabled={!!ws.keeping} aria-label={`Remove ${c.label}`} onClick={() => ws.setTrial(c.without)}>Remove</button></li>)}</ul>;
 }
 
 /**
@@ -86,7 +92,7 @@ function Chips(props: { ws: Workspace }) {
  * that has one, so a page never draws it itself.
  */
 export function Answer(props: { ws: Workspace }) {
-  const { ws } = props, changes = trialChips(ws.trial).length;
+  const { ws } = props, changes = useChanges(ws);
   return (
     <section className="pg-answer" aria-label="What it does to the price">
       <header><h2>What it does to the price</h2><ComparedLine ws={ws} /></header>
@@ -94,7 +100,7 @@ export function Answer(props: { ws: Workspace }) {
         {ws.tried.error && <p className="pg-problem" role="alert">{ws.tried.error}</p>}
         <PeriodAnswers ws={ws} />
       </div>
-      {changes > 0 && <div className="pg-changes"><h3>Your changes</h3><Chips ws={ws} /><TrialActs ws={ws} /></div>}
+      {changes.length > 0 && <div className="pg-changes"><h3>Your changes</h3><Chips ws={ws} changes={changes} /><TrialActs ws={ws} /></div>}
     </section>
   );
 }
@@ -104,7 +110,7 @@ const countOf = (n: number) => `${n} change${n === 1 ? "" : "s"}`;
 /** The answer at the foot of a phone (UI-PG-012): a small tile for each period that moves, or each price; a press opens the whole panel. */
 export function AnswerStrip(props: { ws: Workspace }) {
   const { ws } = props, [open, setOpen] = useState(false);
-  const n = trialChips(ws.trial).length, steps = ws.answer.map((r) => ({ row: r, step: r.tried === null ? null : priceStep(r.shown, r.tried) }));
+  const n = useChanges(ws).length, steps = ws.answer.map((r) => ({ row: r, step: r.tried === null ? null : priceStep(r.shown, r.tried) }));
   const moving = steps.some((s) => s.step !== null), tiles = moving ? steps.filter((s) => s.step) : steps;
   return (<>
     <button className="pg-strip" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
@@ -121,7 +127,7 @@ export function AnswerStrip(props: { ws: Workspace }) {
 
 /** The trial on a page with no answer panel (UI-PG-012): how many changes, the period they move most, what they are, Keep and Clear. */
 export function TrialRow(props: { ws: Workspace }) {
-  const { ws } = props, [open, setOpen] = useState(false), n = trialChips(ws.trial).length;
+  const { ws } = props, [open, setOpen] = useState(false), changes = useChanges(ws), n = changes.length;
   useEffect(() => { if (!n) setOpen(false); }, [n]);
   if (!n) return null;
   const most = ws.answer.reduce<{ period: string; d: number } | null>((m, r) => { const d = r.tried === null ? 0 : priceStep(r.shown, r.tried); return d && (!m || Math.abs(d) > Math.abs(m.d)) ? { period: r.period, d } : m; }, null);
@@ -132,7 +138,7 @@ export function TrialRow(props: { ws: Workspace }) {
       <span className="pg-trying-head"><b>{`Trying ${countOf(n)}`}</b>{say}</span>
       <button className="pg-act pg-trying-list" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide changes" : "See changes"}</button>
       <TrialActs ws={ws} />
-      {open && <Chips ws={ws} />}
+      {open && <Chips ws={ws} changes={changes} />}
     </div>
   );
 }

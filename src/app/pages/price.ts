@@ -5,8 +5,8 @@
  * reading and drawing; the engine's exact ones stay in its tables.
  */
 import type { Cell, Table } from "../../contracts/table.js";
-import { INK, SERIES, WARM_GREY } from "../theme.js";
-import { dollars, PART_COLOURS, type FigSeries, type FigureTable, type Mark } from "./figure.js";
+import { SERIES, WARM_GREY } from "../theme.js";
+import { dollars, PART_COLOURS, type FigSeries } from "./figure.js";
 import { PAGES, pageTab } from "./pages.js";
 import { priceGap, type AnswerRow } from "./trial.js";
 import { BLOCK_NAMES, BLOCK_ORDER, SPLIT_NAMES, SPLIT_ORDER, type PlainName } from "./words.js";
@@ -139,31 +139,3 @@ export function gapWords(row: Pick<AnswerRow, "shown" | "against">, against: str
 
 /** The name on the top bar of the page a tab opens (UI-PG-PRICE-005). */
 export const pageName = (tab: string | undefined): string | undefined => PAGES.find((p) => pageTab(p.id) === tab)?.name;
-
-/** UI-PG-PRICE-007: the receipt's numbers, for a file. */
-export function receiptTable(title: string, sub: string, lines: readonly ReceiptLine[], row: Pick<AnswerRow, "shown" | "against">, shown: string, against: string | null): FigureTable {
-  const two = against !== null && row.against !== null;
-  const line = (name: string, a: number, b: number | null, total = false) => ({ name, values: two ? [a, b] : [a], ...(total ? { total } : {}) });
-  return { title, sub, unit: "$ per passenger", head: two ? [shown, against] : [shown], rows: [...lines.map((l) => line(l.term ? `${l.name} (${l.term})` : l.name, l.value, l.against)), line("The price", Number(row.shown.toFixed(2)), two ? Number(row.against!.toFixed(2)) : null, true)] };
-}
-
-/** UI-PG-PRICE-007: the receipt as marks, for a picture: a name, a bar from zero, the figure and the compared one on each line. */
-export function receiptMarks(t: FigureTable, lines: readonly ReceiptLine[], w: number, h: number): Mark[] {
-  const marks: Mark[] = [], two = t.head.length > 1, head = 26, each = (h - head) / t.rows.length, left = 290, right = w - (two ? 220 : 110);
-  const all = lines.flatMap((l) => [l.value, l.against ?? 0]), low = Math.min(0, ...all), high = Math.max(0, ...all), x = (v: number) => left + ((v - low) / (high - low || 1)) * (right - left);
-  const put = (s: string, at: number, y: number, o: { size?: number; weight?: number; fill?: string; anchor?: "start" | "end" } = {}) => marks.push({ k: "text", text: s, x: at, y, size: o.size ?? 15, fill: o.fill ?? INK.offBlack, anchor: o.anchor ?? "end", ...(o.weight ? { weight: o.weight } : {}) });
-  t.head.forEach((n, i) => put(n.length > 16 ? `${n.slice(0, 15).trimEnd()}…` : n, two && i === 0 ? w - 120 : w, 14, { size: 12, fill: INK.muted }));
-  t.rows.forEach((r, i) => {
-    const y = head + each * i, mid = y + each / 2, l = lines[i], weight = r.total ? 600 : 400;
-    marks.push({ k: "line", x1: 0, x2: w, y1: y, y2: y, stroke: r.total ? SERIES.navy : INK.softRule, width: r.total ? 2 : 1 });
-    put(r.name, 0, mid + 5, { anchor: "start", weight });
-    if (l) {
-      const tall = Math.min(18, each * 0.4);
-      marks.push({ k: "rect", x: x(Math.min(0, l.value)), y: mid - tall / 2, w: Math.max(1, Math.abs(x(l.value) - x(0))), h: tall, fill: l.color });
-      if (l.against) marks.push({ k: "line", x1: x(Math.min(0, l.against)), x2: x(Math.max(0, l.against)), y1: mid + tall / 2 + 4, y2: mid + tall / 2 + 4, stroke: WARM_GREY, width: 2, dash: "6 4" });
-    }
-    put(money(r.values[0]!), two ? w - 120 : w, mid + 6, { size: 17, weight: 600 });
-    if (two) put(r.values[1] === null ? "–" : money(r.values[1]!), w, mid + 6, { fill: INK.muted });
-  });
-  return marks;
-}

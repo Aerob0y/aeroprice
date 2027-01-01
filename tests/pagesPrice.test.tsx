@@ -4,7 +4,8 @@ import { renderToStaticMarkup as html } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { PeriodAnswer } from "../src/app/components/pages/Answer.js";
 import { PricePage } from "../src/app/components/pages/PricePage.js";
-import { CUTS, gapWords, MOST_LINES, openingPeriod, partPrice, partSeries, priceParts, receiptLines, receiptMarks, receiptTable, toCents, type Cut } from "../src/app/pages/price.js";
+import { CUTS, gapWords, MOST_LINES, openingPeriod, partPrice, partSeries, priceParts, receiptLines, toCents, type Cut } from "../src/app/pages/price.js";
+import { dollars, drawReceipt, receiptTable } from "../src/app/pages/figure.js";
 import { answerRows, emptyTrial, pricedPeriods } from "../src/app/pages/trial.js";
 import type { Workspace } from "../src/app/pages/workspace.js";
 import { bundledAppState } from "../src/app/southlake.js";
@@ -112,13 +113,12 @@ describe("Price", () => {
   });
 
   it("shares the receipt as it is on the page (covers UI-PG-PRICE-007)", () => {
-    const list = lines(1, "kind"), t = receiptTable("What $19.46 pays for", "", list, answer[1]!, SHOWN, OTHER);
+    const list = lines(1, "kind"), receipt = { rows: list, fmt: dollars(2), total: { name: "The price", value: Number(answer[1]!.shown.toFixed(2)), against: Number(answer[1]!.against!.toFixed(2)) }, shown: SHOWN, against: OTHER }, t = receiptTable({ ...receipt, title: "What $19.46 pays for" });
     expect(t.head).toEqual([SHOWN, OTHER]);
     expect(t.rows[0]).toEqual({ name: "Running costs (opex)", values: [list[0]!.value, list[0]!.against] });
     expect(t.rows.at(-1)).toEqual({ name: "The price", values: [19.46, 20.96], total: true });
-    const said = receiptMarks(t, list, 960, 440).flatMap((m) => (m.k === "text" ? [m.text] : []));
+    const said = drawReceipt(receipt, 960, 440).flatMap((m) => (m.k === "text" ? [m.text] : []));
     for (const l of list) expect(said).toContain(`${l.value < 0 ? "−" : ""}$${Math.abs(l.value).toFixed(2)}`);
-    expect(receiptTable("", "", list, answer[1]!, SHOWN, null).head).toEqual([SHOWN]);
     expect(html(<PricePage ws={workspace()} />)).toContain('aria-label="Share What $15.83 pays for"');
   });
 

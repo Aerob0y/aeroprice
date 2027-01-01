@@ -50,12 +50,14 @@ export function CostsPage(props: { ws: Workspace }) {
       share: lines(chargedShare(each, shown, years, own.costs), theirs && chargedShare(each, against!, years, theirs.costs), trying && chargedShare(triedEach, TRIAL, years, trying.costs)),
     };
   }, [forecast, each, traffic, shown, against, ws.nameOf, years, cut, triedForecast, triedEach]);
+  // The trial's line waits, dimmed, for the next answer.
+  const aged = (list: FigSeries[]) => (ws.tried.busy ? list.map((s) => (s.role === "trial" ? { ...s, stale: true } : s)) : list);
   const sub = compared(shown, against), cost = withTerm(BLOCK_NAMES.Opex!), per = cut === "per", span = years.length > 1 ? `${years[0]} to ${years[years.length - 1]}` : years[0] ?? "";
 
   const list = (
     <div className="pg-costs-list" role="group" aria-label="Change the running costs">
       <div className="pg-costs-head"><span>{`Average, ${span}`}</span><span>$m a year</span><span>Change</span></div>
-      <div className="pg-costs-row pg-costs-all"><span className="pg-costs-name"><span>All running costs</span></span><Cost {...d.all} /><Stepper bare label="All running costs" value={trial.costs} onChange={(costs) => ws.setTrial({ ...trial, costs })} unit="%" min={LEAST} max={MOST} /></div>
+      <div className="pg-costs-row pg-costs-all"><span className="pg-costs-name"><span>All running costs</span></span><Cost {...d.all} /><Stepper bare size="small" label="All running costs" value={trial.costs} onChange={(costs) => ws.setTrial({ ...trial, costs })} unit="%" min={LEAST} max={MOST} /></div>
       <div className="pg-costs-rows">
         {d.list.map((l) => {
           const at = trial.divisions[l.division] ?? 0, set = (v: number) => ws.setTrial(setDivision(trial, l.division, v)), out = at === LEAST;
@@ -66,7 +68,7 @@ export function CostsPage(props: { ws: Workspace }) {
                 {!l.fromProjects && <button className="pg-costs-take" aria-label={`${out ? "Put back" : "Take out"} ${l.name}`} onClick={() => set(out ? 0 : LEAST)}>{out ? "Put back" : "Take out"}</button>}
               </span>
               <Cost own={l.own} tried={l.tried} />
-              {l.fromProjects ? <button className="pg-act" onClick={() => ws.go("pg:projects")}>Projects</button> : <Stepper bare label={l.name} value={at} onChange={set} unit="%" min={LEAST} max={MOST} />}
+              {l.fromProjects ? <button className="pg-act" onClick={() => ws.go("pg:projects")}>Projects</button> : <Stepper bare size="small" label={l.name} value={at} onChange={set} unit="%" min={LEAST} max={MOST} />}
             </div>
           );
         })}
@@ -85,9 +87,9 @@ export function CostsPage(props: { ws: Workspace }) {
     <div className="pg-costs" aria-busy={!empty && ws.tried.busy}>
       {fact && <Fact>Running the airport costs <b>{`$${fact.from.value}m`}</b> in {fact.from.year}{fact.to && <>, {fact.to.how} <b>{`$${fact.to.value}m`}</b> by {fact.to.year}</>}{fact.each !== null && <>, <b>{money(fact.each)}</b> a passenger</>}.</Fact>}
       <Stage side="under" figures={[
-        { id: "costs", title: "Running costs", render: (small) => figure({ title: per ? "Running costs per passenger" : cost, unit: per ? "$ per passenger" : "$ million", series: d.costs, stacked: cut !== "total", fmt: per ? money : one, axis: per ? dollarTick : (v) => String(Number(v.toFixed(2))) }, per || !results.opex_forecast ? null : { node: "opex_forecast", measure: "Amount", series: cut === "total" ? null : cut === "pool" ? "Pool" : "Division" }, small, true) },
-        { id: "charged", title: "Charged to airlines per passenger", render: (small) => figure({ title: "Charged to airlines per passenger", unit: "$ per passenger", series: d.charged, fmt: money, axis: dollarTick }, { node: "opex_per_passenger", measure: "Opex per passenger", series: null }, small) },
-        { id: "share", title: "Share charged to airlines", render: (small) => figure({ title: "Share charged to airlines", unit: "% of running costs", series: d.share, fmt: share, axis: (v) => `${v}%` }, null, small) },
+        { id: "costs", title: "Running costs", render: (small) => figure({ title: per ? "Running costs per passenger" : cost, unit: per ? "$ per passenger" : "$ million", series: aged(d.costs), stacked: cut !== "total", fmt: per ? money : one, axis: per ? dollarTick : (v) => String(Number(v.toFixed(2))) }, per || !results.opex_forecast ? null : { node: "opex_forecast", measure: "Amount", series: cut === "total" ? null : cut === "pool" ? "Pool" : "Division" }, small, true) },
+        { id: "charged", title: "Charged to airlines per passenger", render: (small) => figure({ title: "Charged to airlines per passenger", unit: "$ per passenger", series: aged(d.charged), fmt: money, axis: dollarTick }, { node: "opex_per_passenger", measure: "Opex per passenger", series: null }, small) },
+        { id: "share", title: "Share charged to airlines", render: (small) => figure({ title: "Share charged to airlines", unit: "% of running costs", series: aged(d.share), fmt: share, axis: (v) => `${v}%` }, null, small) },
       ]} />
     </div>
   );

@@ -9,9 +9,11 @@ import { financialYearOf } from "../../calc/time.js";
 import { appliesTo, isVolume, washupRules, type WashupRule } from "../../calc/washups.js";
 import type { Table } from "../../contracts/table.js";
 import { washupLines } from "../../graphing/washupViews.js";
-import { hasOwnTilt, TILT_STEADY, washupEffect, type TiltSteady } from "../next.js";
+import { TILT_STEADY, washupEffect, type TiltSteady } from "../next.js";
 import { pricedYears } from "../tryIt.js";
-import { pricedPeriods, priceStep, type PricePath, type Trial } from "./trial.js";
+import { pricedPeriods, priceStep, tidyTrial, type PricePath, type Trial } from "./trial.js";
+
+export { ownPath } from "./trial.js";
 
 type Results = Readonly<Record<string, Table | undefined>>;
 type Periods = readonly { period: string; years: readonly string[] }[];
@@ -24,14 +26,6 @@ export const PATH_NAMES: Readonly<Record<PricePath["kind"], string>> = { none: "
 export const LEVEL_NAMES: Readonly<Record<TiltSteady, string>> = { "Real price": "Real price (after inflation)", Price: "Dollar price", Revenue: "Revenue" };
 export const LEVELS = TILT_STEADY;
 
-/** UI-PG-RULE-001: how the scenario's own price moves: one of the answers, or null for a mix none of them describes. */
-export function ownPath(parameters: Table | undefined, version: string): PricePath | null {
-  if (!hasOwnTilt(parameters, version)) return { kind: "none" };
-  const own = (parameters?.rows ?? []).filter((r) => text(r.Version) === version && Number(r.Value) && /^(Tilt($|:)|Overall tilt:|Asset tilt:|Asset profile:)/.test(text(r.Parameter)));
-  const m = own.length === 1 ? /^(Overall|Asset) tilt: (.+)$/.exec(text(own[0]!.Parameter)) : null, steady = LEVELS.find((s) => s === m?.[2]);
-  return m && steady ? { kind: m[1] === "Overall" ? "overall" : "asset", steady } : null;
-}
-
 /** UI-PG-RULE-001: the answers, the scenario's own way first; none is offered twice. */
 export function pathChoices(own: PricePath | null, scenario: string): { id: PathId; name: string; now: boolean }[] {
   const kinds = (Object.keys(PATH_NAMES) as PricePath["kind"][]).map((id) => ({ id, name: PATH_NAMES[id], now: own?.kind === id }));
@@ -41,13 +35,11 @@ export function pathChoices(own: PricePath | null, scenario: string): { id: Path
 /** The answer pressed, and what it keeps level where it is a smooth one. */
 export const pathNow = (trial: Trial, own: PricePath | null): { id: PathId; steady: TiltSteady | null } => { const p = trial.path ?? own; return { id: p?.kind ?? "own", steady: p && p.kind !== "none" ? p.steady : null }; };
 
-const same = (a: PricePath | null, b: PricePath) => a?.kind === b.kind && (a.kind === "none" || b.kind === "none" || a.steady === b.steady);
 /** UI-PG-RULE-002: the trial with an answer picked, or with something else kept level; the scenario's own way leaves no change. */
 export function withPath(trial: Trial, own: PricePath | null, id: PathId, steady?: TiltSteady): Trial {
   if (id === "own") return { ...trial, path: null };
   const level = steady ?? (own?.kind === id && own.kind !== "none" ? own.steady : pathNow(trial, own).steady) ?? "Real price";
-  const path: PricePath = id === "none" ? { kind: "none" } : { kind: id, steady: level };
-  return { ...trial, path: same(own, path) ? null : path };
+  return tidyTrial({ ...trial, path: id === "none" ? { kind: "none" } : { kind: id, steady: level } }, own);
 }
 
 /** A scenario's average price in each year; null where it has none. */

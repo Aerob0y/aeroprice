@@ -1,11 +1,11 @@
 /**
- * The small parts the pages are built from (UI-PG-026 to UI-PG-039): cards, the switch of words, the stepper, Share, a figure
- * on its card, the table, the receipt, the headline fact and the pricing periods' tiles. None knows which page it is on.
+ * The small parts the pages are built from (UI-PG-026 to UI-PG-049): cards, the switch of words, the stepper, Share, a figure
+ * on its card, the table, the tick, the receipt, the headline fact and the pricing periods' tiles. None knows which page it is on.
  */
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
-import { drawFigure, drawSteps, figureKey, figureTable, heldStep, readStep, receiptAmount, receiptScale, signed, sortRows, stepsTable, stepText, subtitle, tableCsv, tableLines, type FigureTable, type ReceiptRow, type TableLine } from "../../pages/figure.js";
+import { drawFigure, drawReceipt, drawSteps, figureKey, figureTable, heldStep, readStep, receiptAmount, receiptPair, receiptScale, receiptTable, signed, sortRows, stepsTable, stepText, subtitle, tableCsv, tableLines, taken, type FigureTable, type ReceiptData, type TableLine } from "../../pages/figure.js";
 import { SERIES } from "../../theme.js";
-import { Figure, StepsFigure, ToneContext, useSize, type FigureProps, type StepsFigureProps, type Tone } from "./Figure.js";
+import { Figure, StepsFigure, ToneContext, useSize, type FigureProps, type StepsFigureProps, type Tone, type UnderRow } from "./Figure.js";
 import { copyPicture, PICTURE, saveCsv, savePicture, type Picture } from "./picture.js";
 import "./parts.css";
 
@@ -16,8 +16,10 @@ export interface CardProps {
   title: string;
   /** Under the title, quieter: the unit and what is compared. */
   sub?: string | undefined;
-  /** At the right of the heading. */
+  /** At the right of the heading, or in a row under it where both do not fit. */
   actions?: ReactNode;
+  /** UI-PG-045: without a frame or a bar of its own, for a figure that stands on another card. */
+  flat?: boolean | undefined;
   children?: ReactNode;
 }
 /** UI-PG-029: a card with a title and a subtitle under it: a coloured bar for what is changed and what comes of it, white for the rest. */
@@ -25,7 +27,7 @@ export function Card(props: CardProps) {
   const tone = props.tone ?? "plain";
   return (
     <ToneContext.Provider value={tone}>
-      <section className={`pg-card pg-${tone}`} aria-label={props.title}>
+      <section className={`pg-card pg-${tone}${props.flat ? " pg-flat" : ""}`} aria-label={props.title}>
         <header><div className="pg-card-head"><h2>{props.title}</h2>{props.sub && <p>{props.sub}</p>}</div>{props.actions && <div className="pg-card-acts">{props.actions}</div>}</header>
         <div className="pg-card-body">{props.children}</div>
       </section>
@@ -62,6 +64,21 @@ export function Segmented<Id extends string>(props: SegmentedProps<Id>) {
   );
 }
 
+/** UI-PG-030: a button that goes on while it is held, faster than it could be pressed. */
+export function HoldButton(props: { label: string; act: () => void; disabled?: boolean | undefined; className?: string | undefined; children: ReactNode }) {
+  const { disabled } = props, act = useRef(props.act), timer = useRef<ReturnType<typeof setTimeout>>(undefined), went = useRef(false);
+  act.current = props.act;
+  const stop = () => clearTimeout(timer.current);
+  useEffect(() => stop, []);
+  // At its end the button can be held no longer, and says nothing when it is let go.
+  useEffect(() => { if (disabled) { stop(); went.current = false; } }, [disabled]);
+  const start = () => { stop(); went.current = false; const again = () => { went.current = true; act.current(); timer.current = setTimeout(again, 90); }; timer.current = setTimeout(again, 450); };
+  return (
+    <button className={props.className ? `pg-hold ${props.className}` : "pg-hold"} aria-label={props.label} disabled={disabled} onPointerDown={(e) => { if (e.button === 0) start(); }} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}
+      onContextMenu={(e) => e.preventDefault()} onClick={() => { if (went.current) went.current = false; else act.current(); }}>{props.children}</button>
+  );
+}
+
 export interface StepperProps {
   label: string;
   value: number;
@@ -74,24 +91,30 @@ export interface StepperProps {
   /** The label is read out but not written, where a row already names it. */
   bare?: boolean | undefined;
   disabled?: boolean | undefined;
+  /** UI-PG-046: narrower, for a row with more in it. */
+  size?: "small" | undefined;
+  /** UI-PG-046: no plus sign, for an amount and not a change: "80%" of its cost. */
+  unsigned?: boolean | undefined;
+  /** UI-PG-046: the value that changes nothing, 0 unless given; any other stands out. */
+  unchanged?: number | undefined;
 }
-/** UI-PG-030: a change as a number between a minus and a plus: pressed, typed, or moved with the arrow keys. */
+/** UI-PG-030, 046: a number between a minus and a plus: pressed, held, typed, or moved with the arrow keys. */
 export function Stepper(props: StepperProps) {
-  const { value, step = 1, min, max, unit } = props, id = useId(), [text, setText] = useState<string | null>(null), before = useRef(value);
+  const { value, step = 1, min, max, unit, unchanged = 0 } = props, write = (v: number, u = unit) => stepText(v, u, step, !props.unsigned), small = props.size === "small", id = useId(), [text, setText] = useState<string | null>(null), before = useRef(value);
   const set = (v: number) => { const next = heldStep(v, min, max); if (next !== value) props.onChange(next); };
   const move = (by: number) => { setText(null); set(value + by * step); };
   const done = () => { if (text !== null) { const v = readStep(text); if (v !== null) set(v); } setText(null); };
   return (
-    <div className="pg-stepper">
+    <div className={small ? "pg-stepper pg-stepper-small" : "pg-stepper"}>
       <label htmlFor={id} className={props.bare ? "pg-unseen" : undefined}>{props.label}</label>
-      <div className={value ? "pg-step pg-changed" : "pg-step"}>
-        <button aria-label={`${props.label}: down ${stepText(step, unit, step).slice(1)}`} disabled={props.disabled || (min !== undefined && value <= min)} onClick={() => move(-1)}>−</button>
-        <input id={id} inputMode="text" autoComplete="off" disabled={props.disabled} value={text ?? stepText(value, unit, step)} style={{ width: `${Math.max(unit === "%" || !unit ? 7 : unit.length + 6, stepText(value, unit, step).length + 2)}ch` }}
-          onFocus={(e) => { before.current = value; setText(stepText(value, "", step)); const el = e.target; requestAnimationFrame(() => el.select()); }}
+      <div className={value !== unchanged ? "pg-step pg-changed" : "pg-step"}>
+        <HoldButton label={`${props.label}: down ${stepText(step, unit, step, false)}`} disabled={props.disabled || (min !== undefined && value <= min)} act={() => move(-1)}>−</HoldButton>
+        <input id={id} inputMode="text" autoComplete="off" disabled={props.disabled} value={text ?? write(value)} style={{ width: `${small ? Math.max(unit === "%" || !unit ? 6 : unit.length + 5, write(value).length + 1) : Math.max(unit === "%" || !unit ? 7 : unit.length + 6, write(value).length + 2)}ch` }}
+          onFocus={(e) => { before.current = value; setText(write(value, "")); const el = e.target; requestAnimationFrame(() => el.select()); }}
           onChange={(e) => { setText(e.target.value); const v = readStep(e.target.value); if (v !== null && v === heldStep(v, min, max)) set(v); }}
           onBlur={done}
-          onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); else if (e.key === "Escape") { e.preventDefault(); setText(stepText(before.current, "", step)); set(before.current); } else if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); const by = e.key === "ArrowUp" ? step : -step; setText(stepText(heldStep(value + by, min, max), "", step)); set(value + by); } }} />
-        <button aria-label={`${props.label}: up ${stepText(step, unit, step).slice(1)}`} disabled={props.disabled || (max !== undefined && value >= max)} onClick={() => move(1)}>+</button>
+          onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); else if (e.key === "Escape") { e.preventDefault(); setText(write(before.current, "")); set(before.current); } else if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); const by = e.key === "ArrowUp" ? step : -step; setText(write(heldStep(value + by, min, max), "")); set(value + by); } }} />
+        <HoldButton label={`${props.label}: up ${stepText(step, unit, step, false)}`} disabled={props.disabled || (max !== undefined && value >= max)} act={() => move(1)}>+</HoldButton>
       </div>
     </div>
   );
@@ -140,6 +163,7 @@ export function ShareMenu(props: ShareMenuProps) {
 const SHOW = [{ id: "chart", name: "Chart" }, { id: "table", name: "Table" }] as const;
 interface CardExtras {
   tone?: Tone | undefined;
+  flat?: boolean | undefined;
   /** What the figure can be cut by, as a switch in the heading. */
   cut?: SegmentedProps | undefined;
   /** More of the page's own in the heading, before the rest. */
@@ -151,7 +175,7 @@ interface CardExtras {
 function ChartCard(props: CardExtras & { title: string; sub: string; chart: ReactNode; numbers: () => FigureTable; table: () => ReactNode; picture: () => Picture }) {
   const [show, setShow] = useState<"chart" | "table">("chart");
   return (
-    <Card tone={props.tone} title={props.title} sub={props.sub} actions={<>
+    <Card tone={props.tone} flat={props.flat} title={props.title} sub={props.sub} actions={<>
       {props.actions}
       {props.cut && <Segmented {...props.cut} />}
       <div className="pg-card-fixed"><Segmented label="Show as" options={SHOW} value={show} onChange={setShow} /><ShareMenu title={props.title} picture={props.picture} numbers={props.numbers} onPack={props.onPack} /></div>
@@ -162,32 +186,40 @@ function ChartCard(props: CardExtras & { title: string; sub: string; chart: Reac
   );
 }
 
-/** A figure's numbers as the page's table: a row for each series, the years under their pricing period. */
-export function FigureNumbers(props: { table: FigureTable; fmt: (v: number) => string; bands?: FigureProps["bands"] }) {
+/** A figure's numbers as the page's table: a row for each series, the years under their pricing period, and under them the rows that stand under its chart (UI-PG-044). */
+export function FigureNumbers(props: { table: FigureTable; fmt: (v: number) => string; bands?: FigureProps["bands"]; under?: readonly UnderRow[] | undefined }) {
   const { table, fmt, bands } = props, total = table.rows.find((r) => r.total);
-  type Row = FigureTable["rows"][number];
-  const columns: Column<Row>[] = [{ key: "name", head: "", unit: table.unit, cell: (r) => r.name }, ...table.head.map((x, i): Column<Row> => ({ key: x, head: x, over: bands?.find((b) => b.years.includes(x))?.period, align: "right", cell: (r) => { const v = r.values[i]; return typeof v === "number" ? fmt(v) : null; } }))];
-  return <DataTable rows={table.rows} rowKey={(r) => r.name} columns={columns} strong={(r) => !!r.total && r === total} />;
+  type Row = { name: string; values?: readonly (number | null)[]; cell?: UnderRow["cell"] };
+  const rows: Row[] = [...table.rows, ...(props.under ?? []).filter((r) => r.label).map((r) => ({ name: r.label, cell: r.cell }))];
+  const columns: Column<Row>[] = [{ key: "name", head: "", unit: table.unit, cell: (r) => r.name }, ...table.head.map((x, i): Column<Row> => ({ key: x, head: x, over: bands?.find((b) => b.years.includes(x))?.period, align: "right", cell: (r) => { const v = r.values?.[i]; return r.cell ? <div className="pg-under-cell">{r.cell(i, 48)}</div> : typeof v === "number" ? fmt(v) : null; } }))];
+  return <DataTable rows={rows} rowKey={(r) => (r.cell ? `under ${r.name}` : r.name)} columns={columns} strong={(r) => r === total} dense={table.head.length > 9} />;
 }
 
 export type FigureCardProps = Omit<FigureProps, "bare"> & CardExtras;
 /** UI-PG-032: a figure on its card with what it is cut by, Chart or Table, and Share; small, the figure alone. */
 export function FigureCard(props: FigureCardProps) {
-  const { tone, cut, actions, onPack, children, ...fig } = props;
+  const { tone, flat, cut, actions, onPack, children, ...fig } = props;
   if (fig.small) return <Figure {...fig} />;
   const numbers = () => figureTable(fig);
-  return <ChartCard {...{ tone, cut, actions, onPack, children }} title={fig.title} sub={subtitle(fig)} chart={<Figure {...fig} bare />} numbers={numbers} table={() => <FigureNumbers table={numbers()} fmt={fig.fmt} bands={fig.bands} />}
-    picture={() => ({ title: fig.title, sub: fig.sub, unit: fig.unit, w: PICTURE.w, h: PICTURE.h, marks: drawFigure(fig, PICTURE.w, PICTURE.h).marks, ...(fig.series.length > 1 ? { key: { ...figureKey(fig), fmt: fig.fmt } } : {}) })} />;
+  return <ChartCard {...{ tone, flat, cut, actions, onPack, children }} title={fig.title} sub={subtitle(fig)} chart={<Figure {...fig} bare />} numbers={numbers} table={() => <FigureNumbers table={numbers()} fmt={fig.fmt} bands={fig.bands} under={typeof fig.under === "object" ? fig.under : undefined} />}
+    picture={() => ({ title: fig.title, sub: fig.sub, unit: fig.unit, w: PICTURE.w, h: PICTURE.h, marks: drawFigure(fig, PICTURE.w, PICTURE.h).marks, ...(fig.series.length > 1 && fig.keyed !== "none" ? { key: { ...figureKey(fig), fmt: fig.fmt } } : {}) })} />;
 }
 export type StepsCardProps = Omit<StepsFigureProps, "bare"> & CardExtras;
 /** UI-PG-032: steps on the same card. */
 export function StepsCard(props: StepsCardProps) {
-  const { tone, cut, actions, onPack, children, ...fig } = props;
+  const { tone, flat, cut, actions, onPack, children, ...fig } = props;
   if (fig.small) return <StepsFigure {...fig} />;
   const ends = new Set([0, fig.steps.length + 1]);
-  return <ChartCard {...{ tone, cut, actions, onPack, children }} title={fig.title} sub={subtitle(fig)} chart={<StepsFigure {...fig} bare />} numbers={() => stepsTable(fig)}
+  return <ChartCard {...{ tone, flat, cut, actions, onPack, children }} title={fig.title} sub={subtitle(fig)} chart={<StepsFigure {...fig} bare />} numbers={() => stepsTable(fig)}
     table={() => { const rows = stepsTable(fig).rows.map((r, i) => ({ ...r, i })); return <DataTable rows={rows} rowKey={(r) => String(r.i)} strong={(r) => ends.has(r.i)} columns={[{ key: "name", head: "", cell: (r) => r.name }, { key: "value", head: "Value", unit: fig.unit, align: "right", cell: (r) => (ends.has(r.i) ? fig.fmt(r.values[0]!) : signed(r.values[0]!, fig.fmt)) }]} />; }}
     picture={() => ({ title: fig.title, sub: fig.sub, unit: fig.unit, w: PICTURE.w, h: PICTURE.h, marks: drawSteps(fig, PICTURE.w, PICTURE.h).marks })} />;
+}
+
+/** UI-PG-048: a tick for one thing or several: on, off, or part where some of them are. */
+export function Tick(props: { state: "on" | "off" | "part"; label: string; onChange: (on: boolean) => void; disabled?: boolean | undefined }) {
+  const { state } = props, box = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (box.current) box.current.indeterminate = state === "part"; }, [state]);
+  return <input ref={box} type="checkbox" aria-label={props.label} aria-checked={state === "part" ? "mixed" : undefined} checked={state === "on"} disabled={props.disabled} onChange={() => props.onChange(state !== "on")} />;
 }
 
 export interface Column<Row> {
@@ -204,6 +236,8 @@ export interface Column<Row> {
   sort?: ((row: Row) => number | string | null) | undefined;
   /** The least width, px. */
   width?: number | undefined;
+  /** UI-PG-047: this width and no other, px or a share of the table ("18%"); the columns without one share what is left, none under its `width`. */
+  size?: number | string | undefined;
 }
 export interface TableGroup<Row> {
   of: (row: Row) => string;
@@ -232,6 +266,8 @@ export interface DataTableProps<Row> {
   faded?: ((row: Row) => boolean) | undefined;
   strong?: ((row: Row) => boolean) | undefined;
   lead?: ((row: Row) => ReactNode) | undefined;
+  /** Closer columns, for a table of many years. */
+  dense?: boolean | undefined;
   /** The tallest the table's box may be, as CSS: the page's height less what is over and under it unless given. */
   tall?: string | undefined;
 }
@@ -283,11 +319,14 @@ export function DataTable<Row>(props: DataTableProps<Row>) {
         : <td key={c.key} className={side(c, i)}>{own && c.key in own ? cell(c, own[c.key]) : null}</td>))}
     </tr>;
   };
+  // Widths stand on the columns themselves, so a heading over several of them cannot upset them (UI-PG-047).
+  const sized = columns.some((c) => c.size !== undefined), least = (hasLead ? 42 : 0) + columns.reduce((a, c) => a + (typeof c.size === "number" ? c.size : c.width ?? 0), 0);
   const heading = (c: Column<Row>) => <>{c.head || <span className="pg-unseen">Name</span>}{c.unit && <small>{c.unit}</small>}</>;
   return (
-    <div className={`pg-table${more.left ? " pg-more-left" : ""}${more.right ? " pg-more-right" : ""}${more.down ? " pg-more-down" : ""}${hasLead ? " pg-has-lead" : ""}`} style={{ ...(props.tall ? { "--pg-tall": props.tall } : {}), "--pg-foot": `${foot}px`, "--pg-side": `${held}px` } as CSSProperties}>
+    <div className={`pg-table${more.left ? " pg-more-left" : ""}${more.right ? " pg-more-right" : ""}${more.down ? " pg-more-down" : ""}${hasLead ? " pg-has-lead" : ""}${props.dense ? " pg-dense" : ""}`} style={{ ...(props.tall ? { "--pg-tall": props.tall } : {}), "--pg-foot": `${foot}px`, "--pg-side": `${held}px` } as CSSProperties}>
       <div className="pg-table-box" ref={box} onScroll={look} tabIndex={more.right || more.down || more.left ? 0 : undefined} role="region" aria-label="Table">
-        <table>
+        <table style={sized ? { tableLayout: "fixed", minWidth: least } : undefined}>
+          {sized && <colgroup>{hasLead && <col style={{ width: 42 }} />}{columns.map((c) => <col key={c.key} style={c.size === undefined ? undefined : { width: c.size }} />)}</colgroup>}
           <thead>
             {grouped && <tr className="pg-overs">{hasLead && <td className="pg-lead" />}{overs.map((o, i) => (i === 0 && !o.name ? <td key={i} className="pg-first" colSpan={o.span} /> : <th key={i} scope={o.name ? "colgroup" : undefined} colSpan={o.span} className={[i === 0 ? "pg-first" : "", i > 0 && o.name !== overs[i - 1]!.name ? "pg-edge" : ""].filter(Boolean).join(" ") || undefined}>{o.name && <span className="pg-over">{o.name}</span>}</th>))}</tr>}
             <tr>{hasLead && <td className="pg-lead" />}{columns.map((c, i) => {
@@ -306,21 +345,20 @@ export function DataTable<Row>(props: DataTableProps<Row>) {
 }
 const Chevron = () => <svg className="pg-chevron" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 
-export interface ReceiptProps {
-  rows: readonly ReceiptRow[];
-  fmt: (v: number) => string;
-  total?: { name: string; value: number; against?: number | null | undefined } | undefined;
-  /** The two scenarios' names, over their columns. */
-  shown?: string | undefined;
-  against?: string | undefined;
-}
-const taken = (v: number, fmt: (v: number) => string) => (v < 0 ? `−${fmt(-v)}` : fmt(v));
+export type ReceiptProps = ReceiptData & {
+  /** Names and bars alone, as a small picture of the receipt. */
+  small?: boolean | undefined;
+};
 /** UI-PG-035: a price as a receipt: a bar for each part on one scale, its figure, the compared one, and the page where it can be changed. */
 export function Receipt(props: ReceiptProps) {
-  const { rows, fmt, total } = props, scale = receiptScale(rows), two = props.against !== undefined || rows.some((r) => r.against !== undefined), go = rows.some((r) => r.onOpen);
+  const { rows, fmt, total } = props, scale = receiptScale(rows), two = receiptPair(props), go = rows.some((r) => r.onOpen), lines = rows.length + (total ? 1 : 0);
+  const [box, size] = useSize<HTMLDivElement>(900, 500);
   const bar = (v: number): CSSProperties => ({ width: `${scale.of(v) * 100}%`, left: `${(v < 0 ? scale.zero - scale.of(v) : scale.zero) * 100}%` });
+  if (props.small) return <ul className="pg-receipt-mini">{rows.map((r) => { const v = receiptAmount(r, r.value); return <li key={r.name}><span>{r.name}</span><span className="pg-receipt-bar"><i style={{ ...bar(v), background: r.color ?? SERIES.navy }} /></span></li>; })}</ul>;
+  // Type and bars grow with the height each line has, so a tall card is filled and not only spread out (UI-PG-035).
+  const each = (size.h - 28) / Math.max(1, lines), look = size.w >= 1000 && each >= 92 ? " pg-receipt-large" : size.w >= 620 && each >= 57 ? " pg-receipt-mid" : "";
   return (
-    <div className={`pg-receipt${two ? " pg-two" : ""}${go ? " pg-go" : ""}`} style={{ "--most": `${(rows.length + (total ? 1 : 0)) * 84 + 28}px` } as CSSProperties}>
+    <div ref={box} className={`pg-receipt${two ? " pg-two" : ""}${go ? " pg-go" : ""}${look}`} style={{ "--most": `${lines * 160 + 28}px` } as CSSProperties}>
       {(props.shown || props.against) && <div className="pg-receipt-head"><span /><span /><b>{props.shown}</b>{two && <span><i className="pg-swatch pg-swatch-dash" aria-hidden="true" />{props.against}</span>}{go && <span />}</div>}
       {rows.map((r) => {
         const v = receiptAmount(r, r.value), a = typeof r.against === "number" ? receiptAmount(r, r.against) : null;
@@ -338,6 +376,29 @@ export function Receipt(props: ReceiptProps) {
   );
 }
 
+export type ReceiptCardProps = ReceiptProps & Omit<CardExtras, "children"> & {
+  title: string;
+  sub?: string | undefined;
+  unit?: string | undefined;
+  /** The subtitle of the small one, where there is less room for it. */
+  subSmall?: string | undefined;
+  /** The scenarios' whole names, for the heading of the downloaded numbers. */
+  fullNames?: { shown: string; against?: string | undefined } | undefined;
+};
+/** UI-PG-043: a receipt on its card with what it is cut by and Share, its picture and its numbers made from the same rows; small, its names and bars alone. */
+export function ReceiptCard(props: ReceiptCardProps) {
+  const { tone, flat, cut, actions, onPack, title, sub, unit, subSmall, fullNames, small, ...receipt } = props;
+  if (small) return <div className="pg-figure pg-small"><div className="pg-figure-head"><h3>{title}</h3><p>{subtitle({ unit, sub: subSmall ?? sub })}</p></div><Receipt {...receipt} small /></div>;
+  const share = receipt.rows.length > 0;
+  return (
+    <Card tone={tone} flat={flat} title={title} sub={subtitle({ unit, sub })} actions={<>
+      {actions}
+      {cut && <Segmented {...cut} />}
+      {share && <div className="pg-card-fixed"><ShareMenu title={title} onPack={onPack} numbers={() => receiptTable({ ...receipt, ...fullNames, title, sub, unit })} picture={() => ({ title, sub, unit, w: PICTURE.w, h: PICTURE.h, marks: drawReceipt(receipt, PICTURE.w, PICTURE.h) })} /></div>}
+    </>}><Receipt {...receipt} /></Card>
+  );
+}
+
 /** UI-PG-037: the page's one headline fact, its numbers in `<b>`. */
 export const Fact = (props: { children: ReactNode }) => <p className="pg-fact">{props.children}</p>;
 
@@ -349,7 +410,9 @@ export interface PeriodTilesProps {
   picked?: string | undefined;
   onPick?: ((period: string) => void) | undefined;
 }
-/** UI-PG-038: a tile for each pricing period, sharing the width, or sliding inside their own row with the picked one in view. */
+/** A line short enough to stay whole: "$20.96 to $19.46". */
+const whole = (v: ReactNode) => typeof v === "string" && v.length <= 20;
+/** UI-PG-038: a tile for each pricing period, sharing the width, or sliding inside their own row with the picked one in view; its figures never fold. */
 export function PeriodTiles(props: PeriodTilesProps) {
   const [row, size] = useSize<HTMLDivElement>(1200, 96), { picked, onPick } = props;
   // Only the row moves: bringing a tile into view must not move the page.
@@ -358,9 +421,9 @@ export function PeriodTiles(props: PeriodTilesProps) {
     if (r && at && r.scrollWidth > r.clientWidth) r.scrollLeft = at.offsetLeft - (r.clientWidth - at.offsetWidth) / 2;
   }, [picked, size.w, row]);
   return (
-    <div className="pg-tiles" ref={row} role="group" aria-label={props.label}>
+    <div className={props.tiles.length > 5 ? "pg-tiles pg-tiles-many" : "pg-tiles"} ref={row} role="group" aria-label={props.label}>
       {props.tiles.map((t) => {
-        const on = t.period === picked, inside = <><span className="pg-tile-name"><b>{t.period}</b> {t.years}</span><strong>{t.value}</strong>{!none(t.line) && <span className="pg-tile-line">{t.line}</span>}</>;
+        const on = t.period === picked, inside = <><span className="pg-tile-name"><b>{t.period}</b> {t.years && <span>{t.years}</span>}</span><strong>{t.value}</strong>{!none(t.line) && <span className={whole(t.line) ? "pg-tile-line pg-tile-whole" : "pg-tile-line"}>{t.line}</span>}</>;
         return onPick ? <button key={t.period} className="pg-tile" aria-pressed={on} data-picked={on || undefined} onClick={() => onPick(t.period)}>{inside}</button> : <div key={t.period} className={on ? "pg-tile pg-tile-on" : "pg-tile"} data-picked={on || undefined}>{inside}</div>;
       })}
     </div>

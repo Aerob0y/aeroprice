@@ -5,32 +5,21 @@
  */
 import { useMemo, useState } from "react";
 import { SERIES } from "../../theme.js";
-import { dollarTick, receiptScale } from "../../pages/figure.js";
-import { averageSeries, CUTS, gapWords, money, openingPeriod, pageName, partSeries, priceParts, receiptLines, receiptMarks, receiptTable, type Cut, type ReceiptLine } from "../../pages/price.js";
+import { dollarTick } from "../../pages/figure.js";
+import { averageSeries, CUTS, gapWords, money, openingPeriod, pageName, partSeries, priceParts, receiptLines, type Cut } from "../../pages/price.js";
 import { periodWords } from "../../pages/words.js";
 import type { AnswerRow } from "../../pages/trial.js";
 import type { Workspace } from "../../pages/workspace.js";
 import { savedViewOf } from "../../story.js";
-import { Card, FigureCard, PeriodTiles, Receipt, Segmented, ShareMenu } from "./parts.js";
-import { PICTURE } from "./picture.js";
+import { Card, FigureCard, PeriodTiles, ReceiptCard } from "./parts.js";
 import { Stage, type StageFigure } from "./Stage.js";
 import "./price.css";
 
+const cent = (v: number) => Number(v.toFixed(2));
 /** A price beside the compared one, under it on its tile (UI-PG-PRICE-001). */
 function Gap(props: { row: AnswerRow; against: string }) {
   const { lead, rest, gap } = gapWords(props.row, props.against);
   return <>{lead && <><b className={gap > 0 ? "pg-price-up" : "pg-price-down"}>{lead}</b> </>}{rest}</>;
-}
-
-/** The receipt small (UI-PG-PRICE-006): its names and bars, without the figures. */
-function SmallReceipt(props: { title: string; sub: string; lines: readonly ReceiptLine[] }) {
-  const scale = receiptScale(props.lines);
-  return (
-    <div className="pg-figure pg-small">
-      <div className="pg-figure-head"><h3>{props.title}</h3><p>{props.sub}</p></div>
-      <ul className="pg-price-mini">{props.lines.map((l) => <li key={l.id}><span>{l.name}</span><span><i style={{ background: l.color, width: `${scale.of(l.value) * 100}%`, marginLeft: `${(l.value < 0 ? scale.zero - scale.of(l.value) : scale.zero) * 100}%` }} /></span></li>)}</ul>
-    </div>
-  );
 }
 
 export function PricePage(props: { ws: Workspace }) {
@@ -57,15 +46,10 @@ export function PricePage(props: { ws: Workspace }) {
   const pair = against && row.against !== null ? against : null, sides = pair ? `${shown} against ${pair}` : shown;
   const title = now?.id === "charge" ? `The charges that make up ${price}` : `What ${price} pays for`;
   const spread = now?.id === "charge" ? "spread over every passenger, " : "", sub = `${spread}${periodWords(period)}, ${sides}`;
-  const table = () => receiptTable(title, sub, lines, row, shown, pair);
-  const receipt = (small: boolean) => small ? <SmallReceipt title={title} sub={`$ per passenger, ${period.period}`} lines={lines} /> : (
-    <Card tone="effect" title={title} sub={`$ per passenger, ${sub}`} actions={<>
-      {cuts.length > 1 && <Segmented label="Cut by" options={cuts} value={now!.id} onChange={setCut} />}
-      {now && <div className="pg-card-fixed"><ShareMenu title={title} numbers={table} picture={() => ({ title, sub, unit: "$ per passenger", w: PICTURE.w, h: PICTURE.h, marks: receiptMarks(table(), lines, PICTURE.w, PICTURE.h) })} /></div>}
-    </>}>
-      <Receipt fmt={money} shown={ws.nameOf(shown)} against={pair ? ws.nameOf(pair) : undefined} total={{ name: "The price", value: row.shown, against: pair ? row.against : undefined }}
-        rows={lines.map((l) => ({ name: l.name, term: l.term, value: l.value, against: pair ? l.against ?? 0 : undefined, color: l.color, page: pageName(l.page), onOpen: l.page ? () => ws.go(l.page!) : undefined }))} />
-    </Card>
+  const receipt = (small: boolean) => (
+    <ReceiptCard tone="effect" small={small} title={title} unit="$ per passenger" sub={sub} subSmall={period.period} fmt={money} shown={ws.nameOf(shown)} against={pair ? ws.nameOf(pair) : undefined} fullNames={{ shown, against: pair ?? undefined }}
+      cut={cuts.length > 1 ? { label: "Cut by", options: cuts, value: now!.id, onChange: (id) => setCut(id as Cut) } : undefined} total={{ name: "The price", value: cent(row.shown), against: pair ? cent(row.against!) : undefined }}
+      rows={lines.map((l) => ({ name: l.name, term: l.term, value: l.value, against: pair ? l.against ?? 0 : undefined, color: l.color, page: pageName(l.page), onOpen: l.page ? () => ws.go(l.page!) : undefined }))} />
   );
   const common = { x: years, bands: ws.periods }, both = against ? `${shown} against ${against}` : shown;
   const figures: StageFigure[] = [

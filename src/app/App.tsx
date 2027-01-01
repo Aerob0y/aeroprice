@@ -310,7 +310,7 @@ export function App() {
     return applyAll([{ kind: "keepOption", option }]);
   };
   const trialState = useTrial({
-    on: pages && loaded, model, shown: pick.version, against: pick.baseline, average: results.average_price, priced: versionList.items.map((i) => i.label), settled, runMixes, taken: takenNames,
+    on: pages && loaded, model, shown: pick.version, against: pick.baseline, results, priced: versionList.items.map((i) => i.label), settled, runMixes, taken: takenNames,
     save: readOnly || presenting ? null : keepMix,
     show: (version, baseline) => { setPick({ version, baseline }); setNotice(`Kept "${version}" as a scenario.`); },
     failed: setError,

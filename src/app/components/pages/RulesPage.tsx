@@ -21,16 +21,16 @@ function PathCard({ ws }: { ws: Workspace }) {
   const series = useMemo(() => [
     { name, kind: "line" as const, role: "shown" as const, color: EFFECT, values: pricesOver(average, shown, years) },
     ...(against && versus ? [{ name: versus, role: "against" as const, values: pricesOver(average, against, years) }] : []),
-    ...(tried ? [{ name: only ? PATH_NAMES[trial.path!.kind] : "Your changes", role: "trial" as const, values: pricesOver(tried, TRIAL, years) }] : []),
-  ], [average, shown, against, name, versus, years, tried, only, trial.path]);
+    ...(tried ? [{ name: only ? PATH_NAMES[trial.path!.kind] : "Your changes", role: "trial" as const, stale: ws.tried.busy, values: pricesOver(tried, TRIAL, years) }] : []),
+  ], [average, shown, against, name, versus, years, tried, only, trial.path, ws.tried.busy]);
   return (
     <Card tone="cause" title="How should the price move over time?" sub="Price path">
       <div className="pg-rules-answers" role="group" aria-label="Price path">
         {pathChoices(own, name).map((c) => <button key={c.id} aria-pressed={c.id === now.id} disabled={!!ws.keeping} onClick={() => ws.setTrial(withPath(trial, own, c.id))}>{c.name}{c.now && <small> (as now)</small>}</button>)}
       </div>
       {now.steady && <div className="pg-rules-level"><span aria-hidden="true">Keep level</span><Segmented label="Keep level" value={now.steady} onChange={(s) => ws.setTrial(withPath(trial, own, now.id, s))} options={LEVELS.map((id) => ({ id, name: LEVEL_NAMES[id] }))} /></div>}
-      <div className="pg-rules-figure" aria-busy={ws.tried.busy}>
-        {average && years.length ? <FigureCard title="The price each year" unit="$ per passenger" sub={versus ? `${name} against ${versus}` : name} x={years} bands={ws.periods} breaks fmt={money} axis={dollarTick} series={series} /> : <p className="pg-rules-line">{`${shown || "This model"} has no prices yet.`}</p>}
+      <div className="pg-rules-figure">
+        {average && years.length ? <FigureCard flat title="The price each year" unit="$ per passenger" sub={versus ? `${name} against ${versus}` : name} x={years} bands={ws.periods} breaks fmt={money} axis={dollarTick} series={series} /> : <p className="pg-rules-line">{`${shown || "This model"} has no prices yet.`}</p>}
       </div>
     </Card>
   );
@@ -79,13 +79,15 @@ function RuleCard({ rule, listed }: { rule: SettledRule; listed: boolean }) {
   const what = rule.kind === "projects" ? "Cost of projects open by then" : rule.kind === "agreements" ? "Revenue" : one === "passengers" ? "Passengers" : "Numbers charged for";
   const unitOf = (m: Measure) => UNITS[m.unit] ?? m.unit;
   const stack = (row: SettledPeriod, of: (m: Measure) => string | null) => (row.measures.length > 1 ? <>{row.measures.map((m) => <span key={m.unit} className="pg-rules-each">{of(m) ?? "–"}</span>)}</> : row.measures[0] ? of(row.measures[0]) : null);
+  // The same widths in every rule of one measure, so one reads under another.
+  const wide = (size: string) => (first.length > 1 ? {} : { size });
   const columns: Column<SettledPeriod>[] = [
-    { key: "period", head: "Period", cell: (r) => <><b>{r.period}</b> <span className="pg-rules-years">{r.years}</span></> },
+    { key: "period", head: "Period", ...wide("18%"), cell: (r) => <><b>{r.period}</b> <span className="pg-rules-years">{r.years}</span></> },
     ...(first.length > 1 ? [{ key: "what", head: "", cell: (r: SettledPeriod) => <>{r.measures.map((m) => <span key={m.unit} className="pg-rules-each">{m.unit === "passengers" ? "million passengers" : m.unit}</span>)}</> }] : []),
-    { key: "planned", head: "Planned", over: what, unit: one ? unitOf(first[0]!) : undefined, align: "right", cell: (r) => stack(r, (m) => say(m, m.planned)) },
-    { key: "now", head: "Now expected", over: what, unit: one ? unitOf(first[0]!) : undefined, align: "right", cell: (r) => stack(r, (m) => say(m, m.now)) },
-    { key: "gap", head: "Difference", over: what, unit: one ? unitOf(first[0]!) : undefined, align: "right", cell: (r) => stack(r, gapWords) },
-    { key: "settled", head: "Settled", cell: (r) => <Settled row={r} /> },
+    { key: "planned", head: "Planned", ...wide("10%"), over: what, unit: one ? unitOf(first[0]!) : undefined, align: "right", cell: (r) => stack(r, (m) => say(m, m.planned)) },
+    { key: "now", head: "Now expected", ...wide("13%"), over: what, unit: one ? unitOf(first[0]!) : undefined, align: "right", cell: (r) => stack(r, (m) => say(m, m.now)) },
+    { key: "gap", head: "Difference", ...wide("15%"), over: what, unit: one ? unitOf(first[0]!) : undefined, align: "right", cell: (r) => stack(r, gapWords) },
+    { key: "settled", head: "Settled", ...wide("21%"), cell: (r) => <Settled row={r} /> },
     { key: "due", head: "When", cell: (r) => r.due },
   ];
   return (

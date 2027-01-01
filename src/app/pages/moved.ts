@@ -12,7 +12,7 @@ import { whyMovedPanels, type WhyPanelId } from "../../graphing/whyMoved.js";
 import type { FigSeries } from "./figure.js";
 import { receiptLines, toCents, type PriceParts } from "./price.js";
 import { priceGap, type AnswerRow } from "./trial.js";
-import { BLOCK_NAMES, BRIDGE_NAMES, withTerm, type PlainName } from "./words.js";
+import { BLOCK_NAMES, bridgeName, BRIDGE_NAMES, withTerm, type PlainName } from "./words.js";
 
 /** What is compared (UI-PG-MOVED-001): the two scenarios, or one period and the next of the shown one. */
 export type Between = "scenarios" | "periods";
@@ -32,8 +32,6 @@ export function periodPrice(average: Table | undefined, version: string | null, 
   return passengers.isZero() ? null : sum("Revenue").times(1000).dividedBy(passengers).toString();
 }
 
-/** A step's plain name; the step that holds every other input is only "Other income" where that is all it swaps. */
-const bridgeName = (s: Pick<BridgeStep, "id" | "datasets">): PlainName => (s.id === "other" && s.datasets.some((d) => d !== "other_revenue") ? { name: "Other inputs" } : BRIDGE_NAMES[s.id] ?? { name: s.id });
 const moved = (list: readonly { id: string; name: PlainName; value: number }[]): MoveStep[] =>
   // A step that shows as nothing is left out (UI-PG-MOVED-004).
   list.flatMap((s) => (s.value ? [{ id: s.id, name: withTerm(s.name), value: s.value, page: s.name.page }] : []));

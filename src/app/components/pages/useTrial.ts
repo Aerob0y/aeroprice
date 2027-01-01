@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RunMix } from "../../../contracts/run.js";
 import type { ModelState } from "../../../contracts/state.js";
 import type { Table } from "../../../contracts/table.js";
-import { answerRows, emptyTrial, isEmpty, trialMix, trialName, type AnswerRow, type Trial } from "../../pages/trial.js";
+import { answerRows, emptyTrial, isEmpty, ownPath, projectPlans, tidyTrial, trialMix, trialName, type AnswerRow, type Trial } from "../../pages/trial.js";
 import type { Tried, Workspace } from "../../pages/workspace.js";
 import { TRIAL } from "../../tryIt.js";
 import type { RunMixes } from "../../useEngine.js";
@@ -22,7 +22,7 @@ export interface TrialArgs {
   model: ModelState;
   shown: string;
   against: string | null;
-  average: Table | undefined;
+  results: Readonly<Record<string, Table>>;
   /** Every scenario with prices, to know when a kept one is in, and whether the run that would bring it is over. */
   priced: readonly string[];
   settled: boolean;
@@ -47,9 +47,10 @@ interface Held { shown: string; model: ModelState | null; key: string; tables: s
 const NONE: Held = { shown: "", model: null, key: "", tables: "", results: null, error: null };
 
 export function useTrial(a: TrialArgs): TrialState {
-  const { on, model, shown, against, average, runMixes } = a;
+  const { on, model, shown, against, results, runMixes } = a, average = results.average_price, parameters = results["input:parameters"];
   const [trials, setTrials] = useState<Readonly<Record<string, Trial>>>({});
-  const trial = trials[shown] ?? emptyTrial;
+  // However a page sets it, the scenario's own price path is no change (UI-PG-017).
+  const set = trials[shown] ?? emptyTrial, trial = useMemo(() => tidyTrial(set, ownPath(parameters, shown)), [set, parameters, shown]);
   const setOf = useCallback((version: string, next: Trial) => setTrials(({ [version]: _, ...rest }) => (isEmpty(next) ? rest : { ...rest, [version]: next })), []);
   const setTrial = useCallback((next: Trial) => setOf(shown, next), [setOf, shown]);
 
@@ -81,9 +82,9 @@ export function useTrial(a: TrialArgs): TrialState {
   }, [key, model, shown, tables, fresh, keeping, runMixes]); // eslint-disable-line react-hooks/exhaustive-deps
   const active = !!asked.mix, mine = held.shown === shown;
   const error = asked.error ?? (active && fresh ? held.error : null);
-  const results = active && mine && !error ? held.results : null;
+  const answered = active && mine && !error ? held.results : null;
   const busy = active && !fresh;
-  const tried = useMemo<Tried>(() => ({ results, busy, error }), [results, busy, error]);
+  const tried = useMemo<Tried>(() => ({ results: answered, busy, error }), [answered, busy, error]);
   const answer = useMemo(() => answerRows(average, shown, tried.results?.average_price, against), [average, shown, tried.results, against]);
 
   // A kept trial stays on screen until its scenario is priced, then that is shown and the trial is gone (UI-PG-013).
@@ -116,7 +117,7 @@ export function useTrial(a: TrialArgs): TrialState {
   });
   return {
     trial, setTrial, tried, want, answer, keep, keeping: keeping?.name ?? null,
-    suggestName: () => trialName(shown, trial, a.taken()),
+    suggestName: () => trialName(shown, trial, a.taken(), projectPlans(results, shown)),
     reset: () => { setTrials({}); setKeeping(null); setHeld(NONE); },
   };
 }

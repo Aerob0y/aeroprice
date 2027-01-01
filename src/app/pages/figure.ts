@@ -24,6 +24,8 @@ export interface FigSeries {
   /** shown: the scenario on show; against: the compared one, dashed; trial: the changes being tried; part: one of several. */
   role?: "shown" | "against" | "trial" | "part" | undefined;
   color?: string | undefined;
+  /** UI-PG-041: behind the changes made, while a newer answer is on its way: drawn dimmed. */
+  stale?: boolean | undefined;
 }
 export interface FigBand { period: string; years: readonly string[] }
 
@@ -44,14 +46,20 @@ export interface FigureData {
   small?: boolean | undefined;
   /** Lines start afresh in each band: for a price, which steps at a new pricing period. */
   breaks?: boolean | undefined;
+  /** UI-PG-042: what its key holds: names with the last year's values (a large figure unless told otherwise), names alone, or no key (a small one). */
+  keyed?: "values" | "names" | "none" | undefined;
+  /** The least room at the left of the plot, px, for the words of rows under it. */
+  gutter?: number | undefined;
 }
 
 export type Mark =
   | { k: "rect"; x: number; y: number; w: number; h: number; fill: string; series?: string | undefined }
   | { k: "line"; x1: number; y1: number; x2: number; y2: number; stroke: string; width?: number; dash?: string }
-  | { k: "path"; d: string; stroke: string; width: number; dash?: string | undefined; series?: string | undefined }
-  | { k: "dot"; x: number; y: number; r: number; fill: string }
-  | { k: "text"; x: number; y: number; text: string; size: number; fill: string; anchor: "start" | "middle" | "end"; weight?: number };
+  | { k: "path"; d: string; stroke: string; width: number; dash?: string | undefined; series?: string | undefined; stale?: boolean | undefined }
+  | { k: "dot"; x: number; y: number; r: number; fill: string; stale?: boolean | undefined }
+  | { k: "text"; x: number; y: number; text: string; size: number; fill: string; anchor: "start" | "middle" | "end"; weight?: number; /** A value of the axis, which stays put where the years slide. */ axis?: boolean };
+/** How strongly a stale series is drawn (UI-PG-041). */
+export const STALE = 0.4;
 
 /** A drawing and where its years stand, for the guide and for rows lined up under them. */
 export interface Drawing {
@@ -165,7 +173,7 @@ export function drawFigure(p: FigureData, w: number, h: number, tint: string = B
   let size = small ? 11 : 12;
   const words = (t: string, s = size) => wordsWidth(shortYears(t), s);
   const years = n > 0 && p.x.every(isYear);
-  const left = small ? 1 : Math.ceil(Math.max(...ticks.map((v) => words(label(v))))) + 10;
+  const left = small ? 1 : Math.max(p.gutter ?? 0, Math.ceil(Math.max(...ticks.map((v) => words(label(v))))) + 10);
   let right = w - 1;
   let slot = (right - left) / Math.max(1, n);
   if (!small && years) { const over = words(p.x[n - 1]!) / 2 - slot / 2; if (over > 0) { right -= Math.ceil(over); slot = (right - left) / n; } }
@@ -175,7 +183,7 @@ export function drawFigure(p: FigureData, w: number, h: number, tint: string = B
   const top = p.bands?.length ? 21 : small ? 4 : 9, foot = h - (names ? 8 + 14 * Math.max(1, ...names.map((t) => t.length)) : small ? 17 : 23);
   const lo = ticks[0]!, hi = ticks[ticks.length - 1]!;
   const x = (i: number) => left + slot * (i + 0.5), y = (v: number) => foot - ((v - lo) / (hi - lo)) * (foot - top);
-  const text = (t: string, tx: number, ty: number, anchor: "start" | "middle" | "end" = "middle") => marks.push({ k: "text", x: n1(tx), y: n1(ty), text: t, size, fill: INK.muted, anchor });
+  const text = (t: string, tx: number, ty: number, anchor: "start" | "middle" | "end" = "middle", axis = false) => marks.push({ k: "text", x: n1(tx), y: n1(ty), text: t, size, fill: INK.muted, anchor, ...(axis ? { axis } : {}) });
 
   const bands = (p.bands ?? []).flatMap((b) => { const at = p.x.flatMap((t, i) => (b.years.includes(t) ? [i] : [])); return at.length ? [{ name: b.period, from: at[0]!, to: at[at.length - 1]! }] : []; });
   // Where one period is too narrow for its name ("PSE4"), every period after the first goes by its number ("5").
@@ -188,7 +196,7 @@ export function drawFigure(p: FigureData, w: number, h: number, tint: string = B
   });
   for (const v of ticks) {
     if (v !== 0) marks.push({ k: "line", x1: left, x2: n1(right), y1: n1(y(v)), y2: n1(y(v)), stroke: INK.softRule });
-    if (!small) text(label(v), left - 8, y(v) + 4, "end");
+    if (!small) text(label(v), left - 8, y(v) + 4, "end", true);
   }
   const wide = slot * 0.8;
   p.x.forEach((_, i) => {
@@ -214,12 +222,12 @@ export function drawFigure(p: FigureData, w: number, h: number, tint: string = B
   const runs = !years ? p.x.map((_, i) => ({ from: i, to: i })) : p.breaks && bands.length ? bands : [{ from: 0, to: n - 1 }], over = parts.length + singles.length > 0;
   const rank = (s: FigSeries) => (s.role === "trial" ? 2 : s.role === "against" ? 0 : 1);
   for (const s of [...lines].sort((a, b) => rank(a) - rank(b))) {
-    const d = lineOf(s.values, runs, x, y, slot), width = small ? 2 : s.role === "against" ? 2 : 2.75, color = colour.get(s.name)!;
+    const trial = s.role === "trial", d = lineOf(s.values, runs, x, y, slot), width = small ? (trial ? 2.5 : 2) : trial ? 3 : s.role === "against" ? 2 : 2.75, color = colour.get(s.name)!, stale = s.stale || undefined;
     if (!d) continue;
-    // Over bars a line has a white edge, so it reads on any colour.
-    if (over) marks.push({ k: "path", d, stroke: INK.white, width: width + 2.5 });
-    marks.push({ k: "path", d, stroke: color, width, dash: s.role === "against" ? "6 4" : undefined, series: s.name });
-    if (s.role === "trial" && !small && slot >= 16) s.values.forEach((v, i) => { if (typeof v === "number") marks.push({ k: "dot", x: n1(x(i)), y: n1(y(v)), r: 3.5, fill: color }); });
+    // Over bars a line has a white edge, so it reads on any colour, the trial's a wide one; among lines alone it is thin, or it would hide one that runs close (UI-PG-040).
+    if (over || trial) marks.push({ k: "path", d, stroke: INK.white, width: width + (trial && over ? (small ? 3.5 : 6) : 2.5) });
+    marks.push({ k: "path", d, stroke: color, width, dash: s.role === "against" ? "6 4" : undefined, series: s.name, stale });
+    if (trial && !small && slot >= 16) s.values.forEach((v, i) => { if (typeof v === "number") marks.push({ k: "dot", x: n1(x(i)), y: n1(y(v)), r: 6.5, fill: INK.white }, { k: "dot", x: n1(x(i)), y: n1(y(v)), r: 4.5, fill: color, stale }); });
   }
   if (!all.length) text("No figures", (left + right) / 2, (top + foot) / 2);
   if (names) names.forEach((t, i) => t.forEach((line, k) => text(line, x(i), foot + 17 + 14 * k)));
@@ -235,18 +243,18 @@ export function drawFigure(p: FigureData, w: number, h: number, tint: string = B
 
 export interface KeyItem {
   name: string;
-  /** How its swatch is drawn: a box for bars, a line, a dashed line for the compared scenario. */
-  mark: "box" | "line" | "dash" | "none";
+  /** How its swatch is drawn: a box for bars, a line, a dashed line for the compared scenario, a line with a dot for the trial. */
+  mark: "box" | "line" | "dash" | "dot" | "none";
   color: string;
   value: number | null;
   /** The last year with a value, where that is not the key's own. */
   at?: string | undefined;
 }
-/** UI-PG-023: the key under the plot: each series with its value in the last year that has one, largest part first, then the total. Over names, which have no last year, it only names them. */
+/** UI-PG-023: the key under the plot: each series with its value in the last year that has one, largest part first, then the total. Over names, which have no last year, or where asked for names alone, it only names them. */
 export function figureKey(p: FigureData): { at: string | null; items: KeyItem[] } {
   const colour = colours(p), last = (v: readonly (number | null)[]) => { let i = v.length - 1; while (i >= 0 && typeof v[i] !== "number") i--; return i; };
-  const at = p.x.every(isYear) ? Math.max(-1, ...p.series.map((s) => last(s.values))) : -1;
-  const item = (s: FigSeries): KeyItem => { const i = last(s.values); return { name: s.name, mark: s.role === "against" ? "dash" : isLine(s) ? "line" : "box", color: colour.get(s.name)!, value: i < 0 || at < 0 ? null : s.values[i]!, at: i >= 0 && at >= 0 && i !== at ? p.x[i] : undefined }; };
+  const at = p.keyed !== "names" && p.x.every(isYear) ? Math.max(-1, ...p.series.map((s) => last(s.values))) : -1;
+  const item = (s: FigSeries): KeyItem => { const i = last(s.values); return { name: s.name, mark: s.role === "against" ? "dash" : s.role === "trial" ? "dot" : isLine(s) ? "line" : "box", color: colour.get(s.name)!, value: i < 0 || at < 0 ? null : s.values[i]!, at: i >= 0 && at >= 0 && i !== at ? p.x[i] : undefined }; };
   const parts = stackOrder(p.series.filter((s) => isPart(p, s))), totals = stackTotals(p);
   return { at: at < 0 ? null : p.x[at]!, items: [...parts, ...p.series.filter((s) => !isPart(p, s) && !isLine(s))].map(item).concat(totals ? [{ name: "Total", mark: "none", color: INK.offBlack, value: at < 0 ? null : totals[at]! }] : [], p.series.filter(isLine).map(item)) };
 }
@@ -306,6 +314,8 @@ export function drawSteps(p: StepsData, w: number, h: number): StepsDrawing {
     ...p.steps.map((s) => { const a = run; run += s.value; return { name: s.name, a, b: run, total: false, label: signed(s.value, p.fmt), open: !!s.onOpen }; }),
     { name: p.to.name, a: 0, b: p.to.value, total: true, label: p.fmt(p.to.value), open: false }];
   const low = Math.min(0, ...cols.map((c) => c.b)), high = Math.max(0, ...cols.map((c) => c.b)), n = cols.length;
+  // With no steps between them the two ends have nothing to join (UI-PG-027).
+  const joined = p.steps.length > 0;
   const fill = (c: (typeof cols)[number]) => (c.total ? SERIES.navy : p.fmt(Math.abs(c.b - c.a)) === p.fmt(0) ? WARM_GREY : c.b >= c.a ? UP : DOWN), ends = (c: (typeof cols)[number]) => [Math.min(c.a, c.b), Math.max(c.a, c.b)] as const;
   const text = (t: string, x: number, y: number, anchor: "start" | "middle" | "end", o: { fill?: string; weight?: number; size?: number } = {}) => marks.push({ k: "text", x: n1(x), y: n1(y), text: t, size: o.size ?? size, fill: o.fill ?? INK.body, anchor, ...(o.weight ? { weight: o.weight } : {}) });
   const boxes: StepsDrawing["boxes"] = [];
@@ -317,7 +327,7 @@ export function drawSteps(p: StepsData, w: number, h: number): StepsDrawing {
       const mid = each * (i + 0.5), [lo, hi] = ends(c);
       names[i]!.forEach((t, k, all) => text(t, 0, mid + 4.5 + (k - (all.length - 1) / 2) * 15, "start", { size: 13, ...(c.open ? { fill: EFFECT } : {}), ...(c.total || c.open ? { weight: 600 } : {}) }));
       marks.push({ k: "rect", x: n1(x(lo)), y: n1(mid - tall / 2), w: n1(Math.max(1.5, x(hi) - x(lo))), h: n1(tall), fill: fill(c) });
-      if (i < n - 1) marks.push({ k: "line", x1: n1(x(c.b)), x2: n1(x(c.b)), y1: n1(mid + tall / 2), y2: n1(mid + each - tall / 2), stroke: WARM_GREY });
+      if (joined && i < n - 1) marks.push({ k: "line", x1: n1(x(c.b)), x2: n1(x(c.b)), y1: n1(mid + tall / 2), y2: n1(mid + each - tall / 2), stroke: WARM_GREY });
       text(c.label, w - 1, mid + 5, "end", { weight: 600, size: 14, fill: INK.offBlack });
       boxes.push({ x: 0, y: each * i, w, h: each });
     });
@@ -329,7 +339,7 @@ export function drawSteps(p: StepsData, w: number, h: number): StepsDrawing {
   cols.forEach((c, i) => {
     const [lo, hi] = ends(c);
     marks.push({ k: "rect", x: n1(x(i) - wide / 2), y: n1(y(hi)), w: n1(wide), h: n1(Math.max(1.5, y(lo) - y(hi))), fill: fill(c) });
-    if (i < n - 1) marks.push({ k: "line", x1: n1(x(i) + wide / 2), x2: n1(x(i + 1) - wide / 2), y1: n1(y(c.b)), y2: n1(y(c.b)), stroke: WARM_GREY });
+    if (joined && i < n - 1) marks.push({ k: "line", x1: n1(x(i) + wide / 2), x2: n1(x(i + 1) - wide / 2), y1: n1(y(c.b)), y2: n1(y(c.b)), stroke: WARM_GREY });
     if (!p.small || c.total) text(c.label, x(i), y(hi) - 7, "middle", { weight: 600, size: number, fill: INK.offBlack });
     if (!p.small) names[i]!.forEach((t, k) => text(t, x(i), h - 16 * Math.max(...names.map((m) => m.length)) + 8 + 16 * k, "middle", { size: 13, ...(c.open ? { fill: EFFECT } : {}), ...(c.total || c.open ? { weight: 600 } : {}) }));
     boxes.push({ x: each * i, y: 0, w: each, h });
@@ -346,10 +356,10 @@ export function readStep(text: string): number | null {
   const t = text.trim().replace(/[−–]/g, "-").replace(/\s*(%|[a-z]+)$/i, "").replace(/^([+-])\s+/, "$1");
   return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(t) ? Number(t) : null;
 }
-/** UI-PG-030: a step as it is written: signed unless zero, the unit after it, one year in the singular. */
-export function stepText(v: number, unit = "", step = 1): string {
+/** UI-PG-030: a step as it is written: signed unless zero or told otherwise, the unit after it, one year in the singular. */
+export function stepText(v: number, unit = "", step = 1, signs = true): string {
   const places = Math.max(...[step, v].map((n) => (String(Number(n.toFixed(4))).split(".")[1] ?? "").length)), size = Math.abs(v).toFixed(places);
-  const sign = Number(size) === 0 ? "" : v > 0 ? "+" : "−";
+  const sign = Number(size) === 0 ? "" : v > 0 ? (signs ? "+" : "") : "−";
   return `${sign}${size}${unit === "%" ? "%" : unit ? ` ${Number(size) === 1 ? unit.replace(/s$/, "") : unit}` : ""}`;
 }
 /** UI-PG-030: a value moved, held between its ends, without the crumbs of adding tenths. */
@@ -402,6 +412,52 @@ export function receiptScale(rows: readonly ReceiptRow[]): { zero: number; of: (
   const low = Math.min(0, ...all), high = Math.max(0, ...all), span = high - low || 1;
   return { zero: -low / span, of: (v) => Math.abs(v) / span };
 }
+
+/** A receipt's amounts: what its rows, its picture and its table are made from. */
+export interface ReceiptData {
+  rows: readonly ReceiptRow[];
+  fmt: (v: number) => string;
+  total?: { name: string; value: number; against?: number | null | undefined } | undefined;
+  /** The two scenarios' names, over their columns. */
+  shown?: string | undefined;
+  against?: string | undefined;
+}
+/** Whether a receipt has a column for the compared scenario. */
+export const receiptPair = (p: ReceiptData): boolean => p.against !== undefined || p.rows.some((r) => r.against !== undefined);
+const named = (r: ReceiptRow) => (r.term ? `${r.name} (${r.term})` : r.name);
+/** UI-PG-043: a receipt's numbers as a table: a row for each part, signed, then the total. */
+export function receiptTable(p: ReceiptData & { title: string; sub?: string | undefined; unit?: string | undefined }): FigureTable {
+  const two = receiptPair(p), line = (name: string, a: number, b: number | null | undefined, total?: true) => ({ name, values: two ? [a, b ?? null] : [a], ...(total ? { total } : {}) });
+  return {
+    title: p.title, sub: p.sub ?? "", unit: p.unit ?? "", head: two ? [p.shown ?? "", p.against ?? ""] : [p.shown ?? (p.unit || "Value")],
+    rows: [...p.rows.map((r) => line(named(r), receiptAmount(r, r.value), typeof r.against === "number" ? receiptAmount(r, r.against) : null)), ...(p.total ? [line(p.total.name, p.total.value, p.total.against, true)] : [])],
+  };
+}
+/** UI-PG-043: a receipt as marks, for a picture: on each line a name, a bar from zero, the figure and the compared one. */
+export function drawReceipt(p: ReceiptData, w: number, h: number): Mark[] {
+  const marks: Mark[] = [], two = receiptPair(p), lines = [...p.rows, ...(p.total ? [{ ...p.total, term: undefined }] : [])], top = p.shown || p.against ? 26 : 4, each = (h - top) / Math.max(1, lines.length);
+  const names = lines.map((r) => wrapName(named(r), 300, 15, 2, r === lines[p.rows.length] ? 600 : 400)), left = Math.ceil(Math.max(0, ...names.flat().map((t) => wordsWidth(shortYears(t), 15, 600)))) + 18, right = w - (two ? 230 : 115);
+  const scale = receiptScale(p.rows), zero = left + scale.zero * (right - left), long = (v: number) => scale.of(v) * (right - left);
+  const put = (t: string, x: number, y: number, o: { size?: number; weight?: number; fill?: string; anchor?: "start" | "end" } = {}) => marks.push({ k: "text", text: t, x: n1(x), y: n1(y), size: o.size ?? 15, fill: o.fill ?? INK.offBlack, anchor: o.anchor ?? "end", ...(o.weight ? { weight: o.weight } : {}) });
+  const first = two ? w - 120 : w;
+  if (p.shown) put(wrapName(p.shown, 108, 12, 1)[0] ?? "", first, 14, { size: 12, fill: INK.muted });
+  if (two && p.against) put(wrapName(p.against, 108, 12, 1)[0] ?? "", w, 14, { size: 12, fill: INK.muted });
+  lines.forEach((r, i) => {
+    const part = p.rows[i], y = top + each * i, mid = y + each / 2, v = part ? receiptAmount(part, part.value) : r.value, a = typeof r.against === "number" ? (part ? receiptAmount(part, r.against) : r.against) : null;
+    marks.push({ k: "line", x1: 0, x2: w, y1: n1(y), y2: n1(y), stroke: part ? INK.softRule : SERIES.navy, width: part ? 1 : 2 });
+    names[i]!.forEach((t, k, all) => put(t, 0, mid + 5 + (k - (all.length - 1) / 2) * 18, { anchor: "start", ...(part ? {} : { weight: 600 }) }));
+    if (part) {
+      const tall = Math.min(18, each * 0.4);
+      marks.push({ k: "rect", x: n1(v < 0 ? zero - long(v) : zero), y: n1(mid - tall / 2), w: n1(Math.max(1, long(v))), h: n1(tall), fill: part.color ?? SERIES.navy });
+      if (a) marks.push({ k: "line", x1: n1(a < 0 ? zero - long(a) : zero), x2: n1(a < 0 ? zero : zero + long(a)), y1: n1(mid + tall / 2 + 4), y2: n1(mid + tall / 2 + 4), stroke: WARM_GREY, width: 2, dash: "6 4" });
+    }
+    put(taken(v, p.fmt), first, mid + 6, { size: 17, weight: 600 });
+    if (two) put(a === null ? "–" : taken(a, p.fmt), w, mid + 6, { fill: INK.muted });
+  });
+  return marks;
+}
+/** A receipt's figure with its minus before the sign. */
+export const taken = (v: number, fmt: (v: number) => string): string => (v < 0 ? `−${fmt(-v)}` : fmt(v));
 
 /** UI-PG-036: the order of a stage once a figure is picked: it takes the large spot and the one there takes its place; the page's own main figure puts all back. */
 export function swapped(order: readonly string[], pick: string, home: readonly string[]): string[] {

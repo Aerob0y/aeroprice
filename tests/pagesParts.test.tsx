@@ -1,11 +1,11 @@
-/** The pages' small parts (UI-PG-028 to UI-PG-038). */
+/** The pages' small parts (UI-PG-028 to UI-PG-038, 043, 045 to 049). */
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup as html } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Card, DataTable, Fact, FigureCard, FigureNumbers, PeriodTiles, Receipt, Segmented, ShareMenu, Stepper, StepsCard, type Column } from "../src/app/components/pages/parts.js";
+import { Card, DataTable, Fact, FigureCard, FigureNumbers, HoldButton, PeriodTiles, Receipt, ReceiptCard, Segmented, ShareMenu, Stepper, StepsCard, Tick, type Column } from "../src/app/components/pages/parts.js";
 import { fileName } from "../src/app/components/pages/picture.js";
 import { Stage } from "../src/app/components/pages/Stage.js";
-import { dollars, figureTable, heldStep, readStep, receiptAmount, receiptScale, sortRows, stepText, swapped, tableLines } from "../src/app/pages/figure.js";
+import { dollars, drawReceipt, figureTable, heldStep, readStep, receiptAmount, receiptScale, receiptTable, sortRows, stepText, swapped, tableLines } from "../src/app/pages/figure.js";
 
 const money = dollars(2), none = () => undefined;
 const css = readFileSync("src/app/components/pages/parts.css", "utf8");
@@ -22,6 +22,20 @@ describe("cards and share", () => {
   it("puts the subtitle under the title, on the bar of its tone (covers UI-PG-029)", () => {
     expect(html(<Card tone="cause" title="Passengers" sub="million">x</Card>)).toBe('<section class="pg-card pg-cause" aria-label="Passengers"><header><div class="pg-card-head"><h2>Passengers</h2><p>million</p></div></header><div class="pg-card-body">x</div></section>');
     for (const t of ["--pg-cause: #2F5488", "--pg-cause-tint: #E6EDF6", "--pg-effect: #0E6B6B", "--pg-effect-tint: #E3EFEE", "--pg-up: #C8781E"]) expect(css).toContain(t);
+  });
+  it("keeps the title's width, its controls dropping under it, and lies flat on another card (covers UI-PG-045)", () => {
+    expect(css).toMatch(/\.pg-card > header \{[^}]*flex-wrap: wrap/);
+    expect(css).toMatch(/\.pg-card-head \{[^}]*min-width: min\(100%, 230px\)/);
+    expect(css).toMatch(/\.pg-card-head p \{ width: 0; min-width: 100%/);
+    expect(html(<Card flat title="A">x</Card>)).toContain('class="pg-card pg-plain pg-flat"');
+    expect(css).toMatch(/\.pg-flat \{ border: 0;[^}]*background: none/);
+    expect(html(<FigureCard flat title="A" x={["FY2026"]} fmt={String} series={[{ name: "A", values: [1] }]} />)).toContain("pg-flat");
+  });
+  it("gives every control a thumb's height on a phone (covers UI-PG-049)", () => {
+    const phone = css.slice(css.indexOf("@media (max-width: 699px)")), frame = readFileSync("src/app/components/pages/frame.css", "utf8"), small = frame.slice(frame.indexOf("@media (max-width: 699px)"));
+    for (const c of [".pg-button", ".pg-seg button", ".pg-seg-list select", ".pg-menu button", ".pg-key button", ".pg-step button", ".pg-table thead button"]) expect(phone, c).toMatch(new RegExp(`${c.replace(/\./g, "\\.")}[^{}]*\\{[^}]*min-height: 44px`));
+    for (const c of [".pg-pages button", ".pg-pick-both", ".menu-button", ".pg-trying .pg-act", ".next-row .tab"]) expect(small, c).toMatch(new RegExp(`${c.replace(/\./g, "\\.")}[^{}]*\\{[^}]*min-height: 44px`));
+    expect(phone).toMatch(/\.pg-table \{ --row: 44px/);
   });
   it("offers what it is cut by, Chart or Table, and Share; small, the figure alone (covers UI-PG-032)", () => {
     const f = { title: "Passengers", unit: "million", x: ["FY2026", "FY2027"], fmt: String, bands: [{ period: "PSE4", years: ["FY2026", "FY2027"] }], series: [{ name: "A", values: [1, 2] }, { name: "B", role: "against" as const, values: [1, null] }] };
@@ -48,6 +62,27 @@ describe("choices and steppers", () => {
     expect([heldStep(0.1 + 0.2), heldStep(12, -5, 10), heldStep(-9, -5)]).toEqual([0.3, 10, -5]);
     const out = html(<Stepper label="Later by" value={10} onChange={none} unit="years" max={10} />);
     expect(out).toMatch(/aria-label="Later by: down 1 year">−<.*value="\+10 years".*aria-label="Later by: up 1 year" disabled=""/);
+    // Held, either button goes on by itself (HoldButton).
+    expect(out.match(/class="pg-hold"/g)).toHaveLength(2);
+    expect(html(<HoldButton label="Up" act={none} className="x">+</HoldButton>)).toBe('<button class="pg-hold x" aria-label="Up">+</button>');
+  });
+  it("is narrower, unsigned or at rest on a value of its own where asked (covers UI-PG-046)", () => {
+    const cost = (value: number) => html(<Stepper label="Cost" value={value} onChange={none} unit="%" unsigned unchanged={100} size="small" />);
+    expect(cost(80)).toMatch(/pg-stepper-small.*pg-changed.*value="80%"/);
+    expect(cost(100)).toContain('value="100%"');
+    expect(cost(100)).not.toContain("pg-changed");
+    expect(html(<Stepper label="Cost" value={0} onChange={none} />)).not.toContain("pg-changed");
+    expect([stepText(80, "%", 1, false), stepText(-5, "%", 1, false)]).toEqual(["80%", "−5%"]);
+    // The label read out belongs to the stepper's own box, so it can never widen a page.
+    expect(css).toMatch(/\.pg-stepper \{ position: relative/);
+  });
+  it("is on, off or part, and part is said (covers UI-PG-048)", () => {
+    const tick = (state: "on" | "off" | "part") => html(<Tick state={state} label="All of Plan" onChange={none} />);
+    expect(tick("on")).toBe('<input type="checkbox" aria-label="All of Plan" checked=""/>');
+    expect(tick("off")).not.toMatch(/checked/);
+    expect(tick("part")).toMatch(/aria-checked="mixed"/);
+    // Pressed, `part` and `off` both ask for all of them.
+    expect(readFileSync("src/app/components/pages/parts.tsx", "utf8")).toContain('onChange={() => props.onChange(state !== "on")}');
   });
 });
 
@@ -69,6 +104,11 @@ describe("the table", () => {
     expect(out).toContain('<span class="pg-none">–</span>');
     expect(out).toMatch(/<tfoot><tr><th scope="row" class="pg-first">Total<\/th><td class="pg-num pg-edge">.*12\.3/);
     for (const rule of [/\.pg-table thead \{ position: sticky; top: 0/, /\.pg-first \{ position: sticky; left/, /\.pg-table tfoot \{ position: sticky; bottom: 0/, /tabular-nums/]) expect(css).toMatch(rule);
+  });
+  it("gives a column the width asked for and shares the rest (covers UI-PG-047)", () => {
+    const sized = html(<DataTable columns={[{ ...columns[0]!, width: 150 }, { ...columns[1]!, size: 80 }, { key: "x", head: "X", cell: () => null, size: "18%" }]} rows={rows} rowKey={(r) => r.name} lead={() => null} />);
+    expect(sized).toContain('<table style="table-layout:fixed;min-width:272px"><colgroup><col style="width:42px"/><col/><col style="width:80px"/><col style="width:18%"/></colgroup>');
+    expect(html(<DataTable columns={columns} rows={rows} rowKey={(r) => r.name} />)).not.toContain("colgroup>");
   });
   it("groups rows with a count and a fold, smaller ones in one line (covers UI-PG-034)", () => {
     const group = { of: (r: R) => r.plan, rest: (r: R) => (r.cost ?? 0) < 1 }, kinds = (...sets: ReadonlySet<string>[]) => tableLines(rows, group, ...sets).map((l) => (l.kind === "row" ? l.row.name : `${l.kind} ${l.group} ${l.rows.length}`));
@@ -97,6 +137,26 @@ describe("receipt, fact, tiles and stage", () => {
     expect(out).toContain('<b class="pg-receipt-value">−$2.00</b><span class="pg-receipt-against">−$1.00</span>');
     expect(out).toMatch(/pg-receipt-total.*The price.*\$7\.00.*\$9\.00/);
   });
+  it("never folds a figure, and fills the height there is (covers UI-PG-035)", () => {
+    expect(css).toMatch(/\.pg-receipt-value \{[^}]*white-space: nowrap/);
+    expect(css).toMatch(/\.pg-receipt-against \{[^}]*white-space: nowrap/);
+    // Three lines in the 900 by 500 it is taken to have until it is laid out: tall ones, so larger type.
+    expect(html(<Receipt rows={parts} fmt={money} total={{ name: "The price", value: 7 }} />)).toContain("pg-receipt-mid");
+    expect(html(<Receipt rows={Array.from({ length: 12 }, (_, i) => ({ name: `Part ${i}`, value: i }))} fmt={money} />)).not.toMatch(/pg-receipt-(mid|large)/);
+  });
+  it("stands on a card with Share, and small is names and bars alone (covers UI-PG-043)", () => {
+    const receipt = { rows: parts, fmt: money, shown: "A", against: "B", total: { name: "The price", value: 7, against: 9 } };
+    expect(html(<ReceiptCard title="What it pays for" unit="$" cut={{ label: "Cut by", value: "a", onChange: none, options: [{ id: "a", name: "Kind" }, { id: "b", name: "Charge" }] }} {...receipt} />)).toMatch(/aria-label="Cut by".*Kind.*Charge.*aria-label="Share What it pays for".*pg-receipt-row/);
+    const small = html(<ReceiptCard small title="What it pays for" sub="PSE4" {...receipt} />);
+    expect(small).toMatch(/<h3>What it pays for<\/h3><p>PSE4<\/p>.*<li><span>Running costs<\/span><span class="pg-receipt-bar">/);
+    expect(small).not.toMatch(/\$|<button|pg-card/);
+    const t = receiptTable({ ...receipt, title: "T" }), said = drawReceipt(receipt, 960, 440).flatMap((m) => (m.k === "text" ? [m.text] : []));
+    expect([t.head, t.rows]).toEqual([["A", "B"], [{ name: "Running costs (opex)", values: [9, 10] }, { name: "Less other income", values: [-2, -1] }, { name: "The price", values: [7, 9], total: true }]]);
+    for (const w of ["A", "B", "Less other income", "$9.00", "$10.00", "−$2.00", "−$1.00", "$7.00"]) expect(said).toContain(w);
+    // With nothing compared there is one column.
+    expect(receiptTable({ rows: [{ name: "x", value: 1 }], fmt: money, shown: "A", title: "T" })).toMatchObject({ head: ["A"], rows: [{ values: [1] }] });
+    expect(html(<ReceiptCard title="T" rows={[]} fmt={money} />)).not.toContain("Share");
+  });
   it("swaps a small figure into the large spot and back (covers UI-PG-036)", () => {
     const home = ["a", "b", "c", "d"], once = swapped(home, "b", home), twice = swapped(once, "d", home);
     expect([once, twice, swapped(twice, "a", home)]).toEqual([["b", "a", "c", "d"], ["d", "a", "c", "b"], home]);
@@ -110,8 +170,11 @@ describe("receipt, fact, tiles and stage", () => {
   });
   it("gives each period a tile and marks the picked one (covers UI-PG-038)", () => {
     const out = html(<PeriodTiles label="Price" picked="PSE5" onPick={none} tiles={[{ period: "PSE4", years: "FY2026 to FY2028", value: "$15.83" }, { period: "PSE5", years: "FY2029 to FY2033", value: "$19.46", line: "B $20.96" }]} />);
-    expect(out).toContain('<b>PSE4</b> FY26 to FY28</span><strong>$15.83</strong></button>');
+    expect(out).toContain('<b>PSE4</b> <span>FY26 to FY28</span></span><strong>$15.83</strong></button>');
     expect(out).toMatch(/aria-pressed="true" data-picked="true">.*PSE5.*B \$20\.96/);
-    expect(css).toMatch(/\.pg-tiles \{[^}]*overflow-x: auto/);
+    // An even share of the row, and never less than its figures on one line.
+    expect(css).toMatch(/\.pg-tiles \{[^}]*grid-auto-columns: minmax\(min-content, 1fr\)[^}]*overflow-x: auto/);
+    expect(css).toMatch(/\.pg-tile strong \{[^}]*white-space: nowrap/);
+    expect(html(<PeriodTiles label="Price" tiles={[{ period: "P1", years: "", value: "1", line: "$20.96 to $19.46" }, { period: "P2", years: "", value: "1", line: "$1.50 less than Last plan ($20.96)" }]} />).match(/pg-tile-whole/g)).toHaveLength(1);
   });
 });

@@ -8,17 +8,10 @@
 /* Between the two ends, where the steps will stand. */
 .app .pg-moved-page .pg-card-body:has(> .pg-moved-say) { position: relative; }
 .app .pg-moved-say { position: absolute; inset: 40% 0 auto; margin: 0; text-align: center; font: 600 17px/24px var(--title-font); color: var(--ink-2); pointer-events: none; }
-/* With no steps between them the ends have nothing to join. */
-.app .pg-moved-page .pg-card-body:has(> .pg-moved-say) .pg-drawing line:not(:last-of-type) { display: none; }
 @media (min-width: 1800px) { .app .pg-moved-page { height: calc(var(--pg-h, 100vh) - 48px); gap: 16px; } }
 @media (max-width: 699px) {
   .app .pg-moved-page { height: auto; min-height: 0; margin-inline: -12px; gap: 10px; }
   .app .pg-moved-choice { padding-inline: 12px; }
   .app .pg-moved-page > .pg-card { min-height: 330px; }
-  .app .pg-moved-page .pg-tiles { grid-auto-columns: minmax(150px, 1fr); }
-  /* Room for a thumb. */
-  .app .pg-moved-page .pg-seg button { min-height: 40px; line-height: 40px; }
-  .app .pg-moved-page .pg-button, .app .pg-moved-page .pg-seg-list select { min-height: 44px; }
-  .app .pg-moved-page .pg-card-body:has(> .pg-moved-say) .pg-drawing line { display: none; }
   .app .pg-moved-say { position: static; padding: 12px 0; }
 }

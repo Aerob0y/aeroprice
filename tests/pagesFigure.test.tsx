@@ -1,8 +1,10 @@
-/** The pages' figure (UI-PG-020 to UI-PG-027): what it is worked out from, and what it draws. */
+/** The pages' figure (UI-PG-020 to UI-PG-027, 039 to 042, 044): what it is worked out from, and what it draws. */
+import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Figure, StepsFigure, type FigureProps } from "../src/app/components/pages/Figure.js";
-import { axisTicks, CAUSE, DOWN, dollars, drawFigure, drawSteps, figureKey, figureTable, labelsAt, readAt, signed, stackOrder, stepsLieDown, tableCsv, UP, wrapName, type FigureData, type Mark, type StepsData } from "../src/app/pages/figure.js";
+import { axisTicks, CAUSE, DOWN, dollars, drawFigure, drawSteps, figureKey, figureTable, labelsAt, readAt, signed, STALE, stackOrder, stepsLieDown, tableCsv, UP, wrapName, type FigureData, type Mark, type StepsData } from "../src/app/pages/figure.js";
+import { FigureCard, FigureNumbers } from "../src/app/components/pages/parts.js";
 import { SERIES, WARM_GREY } from "../src/app/theme.js";
 
 const years = (n: number, from = 2026) => Array.from({ length: n }, (_, i) => `FY${from + i}`);
@@ -140,6 +142,10 @@ describe("steps (covers UI-PG-027)", () => {
     expect(texts(d.marks)).toEqual(expect.arrayContaining(["$20.00", "−$2.00", "+$1.00", "$0.00", "Running costs"]));
     expect(signed(-0.001, dollars(2))).toBe("$0.00");
   });
+  it("joins nothing where there are no steps", () => {
+    const joins = (steps: StepsData["steps"], w: number) => drawSteps({ ...p, steps }, w, 300).marks.filter((m) => m.k === "line" && m.stroke === WARM_GREY && m.x2 - m.x1 < w / 2).length;
+    expect([joins(p.steps, 900), joins([], 900), joins(p.steps, 340), joins([], 340)]).toEqual([4, 0, 4, 0]);
+  });
   it("lies on its side where it is narrow, names whole", () => {
     expect([stepsLieDown(p, 900), stepsLieDown(p, 340)]).toEqual([false, true]);
     const d = drawSteps(p, 340, 230);
@@ -150,5 +156,84 @@ describe("steps (covers UI-PG-027)", () => {
     const html = renderToStaticMarkup(<StepsFigure {...p} />);
     expect(html.match(/<button/g)).toHaveLength(1);
     expect(html).toContain('aria-label="Open Passengers, −$2.00"');
+  });
+});
+
+const withTrial: FigureData = { ...stack, series: [...stack.series, { name: "Trial", role: "trial", values: [5, 5, 6, 6, 7, 7] }] };
+const css = readFileSync("src/app/components/pages/parts.css", "utf8");
+
+describe("a figure wider than its box (covers UI-PG-039)", () => {
+  const svg = (p: Partial<FigureProps>) => renderToStaticMarkup(<Figure {...stack} {...p} />);
+  it("slides only where its years need more than there is, its axis staying put", () => {
+    // Six years at 54px fit in 720px; at 200px they do not.
+    expect(svg({ minSlot: 54 })).not.toMatch(/pg-slides|pg-axis/);
+    const out = svg({ minSlot: 200, under: [{ label: "Growth", cell: (i) => <i>{`cell ${i}`}</i> }] }), wide = Number(/class="pg-slid" style="width:(\d+)px"/.exec(out)![1]);
+    expect(wide).toBeGreaterThanOrEqual(1200);
+    expect(out).toMatch(/<svg class="pg-axis"[^>]*>(<text[^>]*>[^<]*<\/text>)+<\/svg>/);
+    // The axis is not drawn a second time on the part that slides, and what is under the years slides with them.
+    const axis = texts(drawFigure(stack, 720, 360).marks.filter((m) => m.k === "text" && m.axis));
+    expect(axis.length).toBeGreaterThan(3);
+    for (const v of axis) expect(out.split(`>${v}</text>`)).toHaveLength(2);
+    expect(out.indexOf("cell 5")).toBeLessThan(out.indexOf("pg-key"));
+    expect(css).toMatch(/\.pg-axis, \.pg-slides \.pg-under-row > span \{ position: sticky; left: 0/);
+    expect(svg({ minSlot: 200, small: true })).not.toContain("pg-slides");
+  });
+});
+
+describe("the trial's line (covers UI-PG-040)", () => {
+  const paths = (p: FigureData) => { const m = drawFigure(p, 600, 300).marks, i = m.findIndex((k) => k.k === "path" && k.series === "Trial"); return { edge: m[i - 1] as Extract<Mark, { k: "path" }>, line: m[i] as Extract<Mark, { k: "path" }>, dots: m.filter((k) => k.k === "dot") as Extract<Mark, { k: "dot" }>[], other: m.find((k) => k.k === "path" && k.series === "Plan B") as Extract<Mark, { k: "path" }> }; };
+  it("stands on a wide white edge over bars, with ringed dots", () => {
+    const { edge, line, dots, other } = paths(withTrial);
+    expect(line.width).toBeGreaterThan(other.width);
+    expect(edge).toMatchObject({ d: line.d, stroke: "#FFFFFF" });
+    expect(edge.width - line.width).toBe(6);
+    expect(dots.map((d) => d.fill).slice(0, 2)).toEqual(["#FFFFFF", CAUSE]);
+    expect(dots).toHaveLength(12);
+    expect(dots[0]!.r).toBeGreaterThan(dots[1]!.r);
+  });
+  it("has a thin edge among lines alone, and its dot in the key", () => {
+    const { edge, line } = paths({ ...withTrial, stacked: false, series: withTrial.series.slice(3) });
+    expect(edge.width - line.width).toBe(2.5);
+    expect(figureKey(withTrial).items.at(-1)).toMatchObject({ name: "Trial", mark: "dot" });
+  });
+});
+
+describe("a series behind the changes (covers UI-PG-041)", () => {
+  it("is dimmed, line and dots, on the page and in a picture", () => {
+    const old = { ...withTrial, series: withTrial.series.map((s) => (s.role === "trial" ? { ...s, stale: true } : s)) }, dim = (p: FigureData) => drawFigure(p, 600, 300).marks.filter((m) => "stale" in m && m.stale);
+    expect(dim(withTrial)).toEqual([]);
+    expect(dim(old).map((m) => m.k).sort()).toEqual(["dot", "dot", "dot", "dot", "dot", "dot", "path"]);
+    expect(renderToStaticMarkup(<Figure {...old} />).match(/class="pg-stale"/g)).toHaveLength(7);
+    expect(css).toContain(`.pg-stale { opacity: ${String(STALE).slice(1)}`);
+    expect(readFileSync("src/app/components/pages/picture.ts", "utf8")).toMatch(/globalAlpha[^;]*STALE/);
+  });
+});
+
+describe("what the key holds (covers UI-PG-042)", () => {
+  it("has values, names alone, or is left out", () => {
+    const key = (p: Partial<FigureProps>) => /<ul class="pg-key">.*?<\/ul>/.exec(renderToStaticMarkup(<Figure {...stack} {...p} />))?.[0] ?? null;
+    expect(key({})).toMatch(/Terminal.*<b>6\.0<\/b>/);
+    expect(key({ keyed: "names" })).toMatch(/Airfield.*Plan B/);
+    expect(key({ keyed: "names" })).not.toMatch(/<b>|FY20|FY31|Total/);
+    expect([key({ keyed: "none" }), key({ small: true })]).toEqual([null, null]);
+    expect(key({ small: true, keyed: "names" })).toContain("Plan B");
+  });
+});
+
+describe("rows under the years (covers UI-PG-044)", () => {
+  const under = [{ label: "Growth", cell: (i: number, slot: number) => <em>{`${i}:${slot > 20}`}</em> }, { label: "", cell: () => <em>held</em> }];
+  it("names each row and stands a cell under each year", () => {
+    const out = renderToStaticMarkup(<Figure {...stack} under={under} />), d = drawFigure({ ...stack, gutter: 52 }, 720, 360);
+    expect(out).toMatch(/<div class="pg-under-row"><span>Growth<\/span><div style="width:[\d.]+px"><em>0:true<\/em><\/div>/);
+    expect(out.match(/<em>held<\/em>/g)).toHaveLength(6);
+    // The names have room at the left of the plot, however short the axis' own values are.
+    expect(d.left).toBe(52);
+  });
+  it("carries the named ones into the table", () => {
+    const out = renderToStaticMarkup(<FigureNumbers table={figureTable(stack)} fmt={stack.fmt} bands={stack.bands} under={under} />);
+    expect(out).toMatch(/Plan B.*<th scope="row"[^>]*>Growth<\/th>.*0:true.*5:true/);
+    expect(out).not.toContain("held");
+    expect(readFileSync("src/app/components/pages/parts.tsx", "utf8")).toMatch(/table=\{\(\) => <FigureNumbers[^\n]*under=/);
+    expect(renderToStaticMarkup(<FigureCard {...stack} under={under} />)).toContain("pg-under-row");
   });
 });

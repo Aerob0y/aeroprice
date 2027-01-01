@@ -4,7 +4,7 @@
  * no connection, which the page's content rules forbid. Only the functions here touch the browser.
  */
 import { shortYears } from "../../../graphing/years.js";
-import { PICTURE_FONTS, subtitle, wrapName, type KeyItem, type Mark } from "../../pages/figure.js";
+import { PICTURE_FONTS, STALE, subtitle, wrapName, type KeyItem, type Mark } from "../../pages/figure.js";
 import { INK } from "../../theme.js";
 import { saveFile } from "../DownloadImage.js";
 import { copyImage } from "../TableCopy.js";
@@ -26,6 +26,7 @@ const font = (size: number, weight = 400, face: string = PICTURE_FONTS.body) => 
 
 function paintMarks(c: CanvasRenderingContext2D, marks: readonly Mark[]) {
   for (const m of marks) {
+    c.globalAlpha = "stale" in m && m.stale ? STALE : 1;
     c.setLineDash("dash" in m && m.dash ? m.dash.split(" ").map(Number) : []);
     if (m.k === "rect") { c.fillStyle = m.fill; c.fillRect(m.x, m.y, m.w, m.h); }
     else if (m.k === "dot") { c.fillStyle = m.fill; c.beginPath(); c.arc(m.x, m.y, m.r, 0, 7); c.fill(); }
@@ -35,7 +36,7 @@ function paintMarks(c: CanvasRenderingContext2D, marks: readonly Mark[]) {
       if (m.k === "path") c.stroke(new Path2D(m.d)); else { c.beginPath(); c.moveTo(m.x1, m.y1); c.lineTo(m.x2, m.y2); c.stroke(); }
     }
   }
-  c.setLineDash([]);
+  c.setLineDash([]); c.globalAlpha = 1;
 }
 
 /** UI-PG-028: the picture on a canvas, at twice its size on white. */
@@ -69,7 +70,7 @@ export function paint(p: Picture): HTMLCanvasElement {
   for (const { k, x: kx, row: r, value } of key) {
     const words = kx + (k.mark === "none" ? 0 : 26);
     if (k.mark === "box") { c.fillStyle = k.color; c.fillRect(kx + 6, y(r) - 11, 12, 12); }
-    else if (k.mark !== "none") { c.strokeStyle = k.color; c.lineWidth = 3; c.setLineDash(k.mark === "dash" ? [5, 3] : []); c.beginPath(); c.moveTo(kx, y(r) - 4.5); c.lineTo(kx + 20, y(r) - 4.5); c.stroke(); c.setLineDash([]); }
+    else if (k.mark !== "none") { c.strokeStyle = k.color; c.lineWidth = 3; c.setLineDash(k.mark === "dash" ? [5, 3] : []); c.beginPath(); c.moveTo(kx, y(r) - 4.5); c.lineTo(kx + 20, y(r) - 4.5); c.stroke(); c.setLineDash([]); if (k.mark === "dot") { c.fillStyle = k.color; c.beginPath(); c.arc(kx + 10, y(r) - 4.5, 4.5, 0, 7); c.fill(); } }
     c.fillStyle = INK.body; c.font = font(13); c.fillText(`${shortYears(k.name)} `, words, y(r));
     const wide = c.measureText(`${shortYears(k.name)} `).width;
     c.fillStyle = INK.offBlack; c.font = font(13, 600); c.fillText(value, words + wide, y(r));

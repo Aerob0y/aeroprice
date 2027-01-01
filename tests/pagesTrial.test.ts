@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { actualYears } from "../src/app/actuals.js";
 import { tiltMixes } from "../src/app/next.js";
-import { answerRows, emptyTrial, isEmpty, priceGap, priceStep, pricedPeriods, setDivision, setProject, trialChips, trialMix, trialName, type Trial } from "../src/app/pages/trial.js";
+import { answerRows, emptyTrial, isEmpty, ownPath, priceGap, priceStep, pricedPeriods, projectPlans, setDivision, setProject, tidyTrial, trialChips, trialMix, trialName, type Trial } from "../src/app/pages/trial.js";
 import { testMixes } from "../src/app/projectTest.js";
 import { bundledAppState } from "../src/app/southlake.js";
 import { pricedYears, shiftGrowth, TRIAL, trialBase, trialMix as growthMix } from "../src/app/tryIt.js";
@@ -45,6 +45,32 @@ describe("the trial", () => {
     expect(one({ projects: { X: { later: -2 } } })).toBe("X 2 years earlier");
     expect(one({ path: { kind: "none" } })).toBe("Price path: following costs each period");
     expect(one({ path: { kind: "asset", steady: "Revenue" } })).toBe("Price path: smooth asset by asset, revenue level");
+  });
+
+  it("counts a whole plan left out as one change, and puts all of it back (covers UI-PG-016)", () => {
+    const plans = projectPlans({ "input:capex": engine.result("input:capex")! }, SHOWN), PLAN = "Renewals & Sustaining", all = [...plans].filter(([, p]) => p === PLAN).map(([p]) => p);
+    expect(all).toHaveLength(104);
+    expect(projectPlans({ project_impacts: engine.result("project_impacts")! }, SHOWN)).toEqual(new Map([...plans].filter(([p]) => engine.result("project_impacts")!.rows.some((r) => r.Version === SHOWN && r.Project === p))));
+    const none = all.reduce((t, p) => setProject(t, p, { off: true }), of({ costs: 5 })), but = setProject(none, all[0]!, {}), chips = trialChips(none, plans);
+    expect(chips.map((c) => c.label)).toEqual(["Running costs +5%", `Without ${PLAN} (104 projects)`]);
+    expect(chips[1]!.without).toEqual(of({ costs: 5 }));
+    // One kept in, and it is a change a project again; so is the only project of a plan.
+    expect(trialChips(but, plans)).toHaveLength(104);
+    expect(trialChips(of({ projects: { X: { off: true } } }), new Map([["X", "Alone"]])).map((c) => c.label)).toEqual(["Without X"]);
+    // Its name once kept leaves the count out.
+    expect(trialName(SHOWN, chips[0]!.without, [], plans)).toBe(`${SHOWN}, without ${PLAN}`);
+    // It is priced as every one of its projects out, whatever it is called.
+    expect(trialMix(model, SHOWN, none)!.capex).toHaveLength(104);
+  });
+
+  it("takes the scenario's own price path as no change (covers UI-PG-017)", () => {
+    const smooth: Trial["path"] = { kind: "overall", steady: "Real price" }, tidy = (path: Trial["path"], own: Trial["path"]) => tidyTrial(of({ path, costs: 5 }), own).path;
+    expect(ownPath(engine.result("input:parameters"), SHOWN)).toEqual({ kind: "none" });
+    expect([tidy({ kind: "none" }, { kind: "none" }), tidy(smooth, smooth)]).toEqual([null, null]);
+    expect([tidy(smooth, { kind: "none" }), tidy(smooth, { kind: "asset", steady: "Real price" }), tidy(smooth, { kind: "overall", steady: "Price" })]).toEqual([smooth, smooth, smooth]);
+    // A mix none of the answers describes is never taken for one of them.
+    expect(tidy({ kind: "none" }, null)).toEqual({ kind: "none" });
+    expect(isEmpty(tidyTrial(of({ path: { kind: "none" } }), { kind: "none" }))).toBe(true);
   });
 
   it("moves the price with each change alone as the classic pages do (covers UI-PG-009)", () => {

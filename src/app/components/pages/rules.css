@@ -1,7 +1,6 @@
 /* Rules (UI-PG-RULE-001 to 009): three questions, one under another; the page scrolls. */
 .app .pg-rules-page { display: flex; flex-direction: column; gap: 20px; }
 .app .pg-rules-page > .pg-card { flex: none; }
-.app .pg-rules-page > .pg-card > header .pg-card-head { max-width: none; }
 .app .pg-rules-line { margin: 0; padding: 2px 0; font-size: 16px; line-height: 24px; color: var(--ink-2); }
 .app .pg-rules-line b { font-weight: 600; color: var(--ink); }
 
@@ -14,19 +13,13 @@
 .app .pg-rules-level { display: flex; align-items: center; gap: 12px; margin-top: 12px; font-size: 14px; color: var(--ink); }
 .app .pg-rules-level .pg-seg-list > span { display: none; }
 
-/* The figure stands on the question's card without a frame of its own. */
+/* The figure stands on the question's card. */
 .app .pg-rules-figure { display: flex; height: clamp(330px, calc(var(--pg-h, 100vh) * .5), 520px); margin: 10px -16px -12px; }
-.app .pg-rules-figure > .pg-card { border: 0; background: none; }
-.app .pg-rules-figure > .pg-card > header { min-height: 48px; }
-.app .pg-rules-figure .pg-card h2 { font-size: 17px; line-height: 22px; }
-.app .pg-rules-figure .pg-plot path[data-series] { transition: opacity .15s .15s; }
-.app .pg-rules-figure[aria-busy="true"] .pg-plot path[stroke="#2F5488"] { opacity: .4; }
 .app .pg-rules-figure > .pg-rules-line { padding: 8px 16px 16px; }
 
 /* The return */
 .app .pg-rules-return { display: grid; gap: 14px; }
 .app .pg-rules-return > .pg-stepper { justify-content: flex-start; }
-.app .pg-rules-page .pg-tiles { grid-auto-columns: minmax(122px, 1fr); }
 .app .pg-rules-moved .pg-tile strong { color: var(--pg-cause); }
 
 /* Wash-ups */
@@ -39,12 +32,6 @@
 .app .pg-rules-rule .pg-table .pg-first { min-width: 150px; white-space: nowrap; }
 .app .pg-rules-years { color: var(--quiet); }
 .app .pg-rules-rule .pg-table td { white-space: nowrap; }
-/* The same columns in every rule, so one reads under another. */
-.app .pg-rules-rule:not(.pg-rules-mixed) .pg-table thead tr:last-child > th:nth-child(1) { width: 18%; }
-.app .pg-rules-rule:not(.pg-rules-mixed) .pg-table thead tr:last-child > th:nth-child(2) { width: 10%; }
-.app .pg-rules-rule:not(.pg-rules-mixed) .pg-table thead tr:last-child > th:nth-child(3) { width: 13%; }
-.app .pg-rules-rule:not(.pg-rules-mixed) .pg-table thead tr:last-child > th:nth-child(4) { width: 15%; }
-.app .pg-rules-rule:not(.pg-rules-mixed) .pg-table thead tr:last-child > th:nth-child(5) { width: 21%; }
 .app .pg-rules-rule .pg-table td:last-child { white-space: normal; text-wrap: balance; }
 .app .pg-rules-each { display: block; }
 .app .pg-rules-settled b { display: block; }
@@ -83,12 +70,10 @@
   .app .pg-rules-answers { flex-direction: column; gap: 8px; }
   .app .pg-rules-answers button, .app .pg-rules-answers button:hover:not(:disabled) { flex: none; min-height: 46px; }
   .app .pg-rules-level { flex-direction: column; align-items: stretch; gap: 6px; }
-  .app .pg-rules-level .pg-seg-list select { flex: 1 1 100%; min-height: 44px; }
+  .app .pg-rules-level .pg-seg-list select { flex: 1 1 100%; }
   .app .pg-rules-figure { height: 380px; margin: 8px -12px -12px; }
   .app .pg-rules-return > .pg-stepper { justify-content: space-between; }
-  .app .pg-rules-page .pg-tiles { grid-auto-columns: minmax(98px, 1fr); margin-inline: -12px; }
-  .app .pg-rules-page .pg-tile { padding-inline: 9px 6px; }
-  .app .pg-rules-page .pg-tile strong { font-size: 22px; }
+  .app .pg-rules-page .pg-tiles { margin-inline: -12px; }
   .app .pg-rules-rule { padding: 11px 12px 4px; }
   .app .pg-rules-price { padding-bottom: 12px; }
 }

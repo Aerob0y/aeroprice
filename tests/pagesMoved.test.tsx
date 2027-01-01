@@ -5,6 +5,7 @@ import { MovedPage } from "../src/app/components/pages/MovedPage.js";
 import { mostMoved, periodPairs, periodPrice, periodSteps, scenarioSteps, wentIn } from "../src/app/pages/moved.js";
 import { priceParts, receiptLines } from "../src/app/pages/price.js";
 import { answerRows, emptyTrial, priceGap, pricedPeriods } from "../src/app/pages/trial.js";
+import { bridgeName } from "../src/app/pages/words.js";
 import type { Workspace } from "../src/app/pages/workspace.js";
 import { bundledAppState } from "../src/app/southlake.js";
 import { modelNodes } from "../src/calc/registry.js";
@@ -75,6 +76,12 @@ describe("What moved it", () => {
     expect(words(html(<MovedPage ws={workspace()} />))).toContain("Working out the steps…");
     expect(html(<MovedPage ws={workspace()} />)).toMatch(/aria-label="From Last plan to Major redevelopment: Last plan \$[\d.]+, , Major redevelopment \$/);
     expect(words(html(<MovedPage ws={workspace({ ctx: {} as never })} />))).toContain("The steps could not be worked out");
+  });
+
+  it("names the step of every other input by what it swaps (covers UI-PG-MOVED-003)", () => {
+    expect(bridgeName({ id: "other", datasets: ["other_revenue"] }).name).toBe("Other income");
+    expect(bridgeName({ id: "other", datasets: ["other_revenue", "parameters"] }).name).toBe("Other inputs");
+    expect(bridgeName({ id: "opex", datasets: ["opex"] })).toMatchObject({ name: "Running costs", term: "opex" });
   });
 
   it("steps between periods by the receipt's parts (covers UI-PG-MOVED-005)", () => {

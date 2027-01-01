@@ -68,10 +68,13 @@ describe("Passengers", () => {
     expect(out).toContain('value="5.3%"');
     expect(out).not.toContain("pg-pax-changed");
     expect(changed.match(/pg-pax-changed/g)).toHaveLength(1);
-    expect(changed).toMatch(/class="pg-pax-changed"[^>]*value="12\.0%".*?<small><span class="pg-unseen">was <\/span>4\.5%/);
+    expect(changed).toMatch(/class="pg-pax-changed"[^>]*value="12\.0%".*?class="pg-pax-was"><span class="pg-unseen">was <\/span>4\.5%/);
     for (const key of ["ArrowUp", "ArrowDown", "Escape", "up half a point", "down half a point"]) expect(source).toContain(key);
     // The plus and minus are a phone's.
     expect(css).toMatch(/\.pg-pax-step \{ display: none; \}[\s\S]*max-width: 699px[\s\S]*\.pg-pax-step[^{]*\{ display: block;[^}]*height: 44px/);
+    // The table in the chart's place keeps the boxes: they are the figure's own rows.
+    expect(source).toMatch(/under=\{boxes\}/);
+    expect(changed).toMatch(/class="pg-under-row"><span>Growth<\/span>.*class="pg-under-row"><span>Was<\/span>/);
   });
 
   it("moves every year by a point (covers UI-PG-PAX-005)", () => {
@@ -89,15 +92,16 @@ describe("Passengers", () => {
     expect(growthRates(traffic, SHOWN, ["FY1990"])).toEqual([null]);
     for (const t of ["Growth each year", "Flights"]) expect(page()).toContain(`aria-label="Show ${t} large"`);
     // One function draws each figure of the page, so the boxes come with whichever is large.
-    expect(source.match(/<GrowthBoxes/g)).toHaveLength(1);
+    expect(source.match(/under=\{boxes\}/g)).toHaveLength(1);
     expect(source.match(/render: \(small\) => figure\(/g)).toHaveLength(3);
   });
 
   it("is as tall as the page's area, and its years slide inside the card (covers UI-PG-PAX-007)", () => {
     expect(css).toMatch(/\.pg-pax \{[^}]*height: calc\(var\(--pg-h, 100vh\) - 40px\)/);
-    expect(css).toMatch(/\.pg-stage-main \.pg-figure \{[^}]*var\(--years\) \* var\(--each\)[^}]*overflow: auto hidden/);
-    expect(page()).toContain("--years:13");
-    expect(source).toContain("f.scrollLeft = left - 8");
+    // Thirteen years at 38px fit a computer's card; at a thumb's 54px they slide in the figure's own box.
+    expect(page()).not.toContain("pg-slides");
+    expect(page({ phone: true })).toContain('class="pg-slide pg-slides"');
+    expect(source).toMatch(/startAt=\{canType \? Math\.max\(0, years\.indexOf\(`FY\$\{base\.open\[0\]\}`\)\)/);
   });
 
   it("draws with nothing compared, no prices or no traffic, and packs the standard chart (covers UI-PG-PAX-008)", () => {

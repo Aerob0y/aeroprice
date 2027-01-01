@@ -84,7 +84,9 @@ describe("Costs", () => {
     const trial = { ...emptyTrial, costs: 5 }, busy = page({ trial, tried: { results: tryOut(trial), busy: true, error: null } });
     expect(busy).toMatch(/class="pg-costs" aria-busy="true"/);
     expect(busy).toContain(`data-series="${YOURS}"`);
-    expect(css).toMatch(/\[aria-busy="true"\][^{]*data-series="Your changes"[^{]*\{ opacity/);
+    expect(busy).toMatch(new RegExp(`<path class="pg-stale"[^>]*data-series="${YOURS}"`));
+    expect(page({ trial, tried: { results: tryOut(trial), busy: false, error: null } })).not.toContain("pg-stale");
+    expect(css).toMatch(/\[aria-busy="true"\] \.pg-costs-now \{ opacity/);
     // An answer to changes since taken off is not drawn.
     expect(page({ tried: { results: tryOut(trial), busy: false, error: null } })).not.toContain(YOURS);
   });

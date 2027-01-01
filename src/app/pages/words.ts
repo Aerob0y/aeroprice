@@ -41,9 +41,13 @@ export const BRIDGE_NAMES: Readonly<Record<string, PlainName>> = {
   capex: { name: "Projects", term: "capex", page: "pg:projects" },
   allocation: { name: "Who pays what", term: "allocation" },
   parameters: { name: "Return and rules", term: "WACC and parameters", page: "pg:rules" },
-  other: { name: "Other income" },
+  other: { name: "Other inputs" },
   settings: { name: "Settings" },
 };
+
+/** A bridge step's plain name; the step that swaps every other input is "Other income" where that is all it holds. */
+export const bridgeName = (s: { id: string; datasets: readonly string[] }): PlainName =>
+  s.id === "other" && s.datasets.every((d) => d === "other_revenue") ? { name: "Other income" } : BRIDGE_NAMES[s.id] ?? { name: s.id };
 
 /** A plain name with its term in brackets: "Running costs (opex)". */
 export const withTerm = (n: PlainName): string => (n.term ? `${n.name} (${n.term})` : n.name);

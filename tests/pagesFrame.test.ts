@@ -152,6 +152,19 @@ describe("the answer", () => {
     expect(css).toMatch(/\.pg-aside \{ position: sticky/);
   });
 
+  it("keeps every period in view with many periods and many changes (covers UI-PG-018)", () => {
+    const seven = Array.from({ length: 7 }, (_, i) => ({ ...ROWS[1]!, period: `P${i + 1}` })), panel = (w: Partial<Workspace>) => renderToStaticMarkup(createElement(Answer, { ws: trying(w) }));
+    expect(panel({ answer: seven })).toContain("pg-ans-most");
+    expect(panel({ answer: seven.slice(0, 4) })).not.toContain("pg-ans-most");
+    // The changes have a box of their own that scrolls; the periods and Keep do not move with it.
+    expect(css).toMatch(/\.pg-changes > \.pg-chips \{[^}]*overflow-y: auto/);
+    expect(css).toMatch(/\.pg-sheet-body:has\(> \.pg-answer\) \{ display: flex; overflow: hidden/);
+    expect(css).toMatch(/max-height: 560px\) \{\s+\.pg-sheet-body:has\(> \.pg-answer\) \{ display: block; overflow-y: auto/);
+    // A plan left out whole is one change here too (UI-PG-016).
+    const capex = { columns: [], rows: ["a", "b"].map((Project) => ({ Version: "Minimal capex", Project, Plan: "Renewals" })) }, trial = { ...emptyTrial, projects: { a: { off: true as const }, b: { off: true as const } } };
+    expect(text(renderToStaticMarkup(createElement(TrialRow, { ws: trying({ trial, results: { "input:capex": capex } as never }) })))).toMatch(/^Trying 1 change /);
+  });
+
   it("lists the changes with Keep and Clear, and no Keep where nothing may be kept (covers UI-PG-013, UI-PG-008)", () => {
     const panel = (w: Partial<Workspace> = {}) => text(renderToStaticMarkup(createElement(Answer, { ws: trying(w) })));
     expect(panel()).toMatch(/Your changes Running costs \+5% Remove Return −0\.5 points Remove Keep as a scenario Clear$/);
