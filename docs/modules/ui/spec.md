@@ -287,3 +287,32 @@ _The chart, the stage, the table and the small parts (docs/plans/pages-ui.md)._
 ### Pages UI: the pages
 
 _Price, Passengers, Costs, Projects, Rules, What moved it (docs/plans/pages-ui.md)._
+
+#### Price
+
+_What the price is and what it is made of._
+
+
+#### What moved it
+
+_Why the price differs between two scenarios or two periods._
+
+
+#### Passengers
+
+_The forecast and what a different one does to the price._
+
+
+#### Costs
+
+_Running costs and what they do to the price._
+
+
+#### Projects
+
+_What each project adds, and taking one out, moving it or resizing it._
+
+
+#### Rules
+
+_The price path, the return and differences from the plan._
