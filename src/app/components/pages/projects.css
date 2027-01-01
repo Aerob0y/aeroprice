@@ -1,0 +1,57 @@
+/* Projects (UI-PG-PROJ-001 to 007): the table fills what the headline and the search leave of the screen. */
+.app .pg-projects-page { display: flex; flex-direction: column; gap: 12px; height: calc(var(--pg-h, 100vh) - 40px); min-height: 480px; }
+.app .pg-projects-tools { flex: none; display: flex; align-items: center; gap: 12px; }
+.app .pg-projects-tools input { flex: 0 1 340px; min-width: 0; min-height: 36px; padding: 5px 12px; border-radius: 8px; font-size: 14px; background: #fff; }
+.app .pg-projects-table { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.app .pg-projects-table > .pg-card > .pg-card-body { padding-block: 4px 0; }
+/* The card's own corners stay round under the total. */
+.app .pg-projects-table .pg-table-box { border-radius: 0 0 11px 11px; }
+.app .pg-projects-table td.pg-num { transition: opacity .15s .15s; }
+.app .pg-projects-table[aria-busy="true"] td.pg-num { opacity: .5; }
+.app .pg-projects-code { font-size: 12px; color: var(--quiet); font-weight: 400; }
+.app .pg-projects-changed { font-size: 13px; font-weight: 600; color: var(--pg-cause); white-space: nowrap; }
+.app .pg-projects-same, .app .pg-projects-differs { white-space: nowrap; }
+.app .pg-projects-same { color: var(--quiet); }
+.app .pg-projects-table .pg-fold small { margin-left: 0; }
+.app .pg-projects-none { margin: 0; padding: 16px; color: var(--quiet); }
+/* More pricing periods: shorter bars, closer columns. */
+.app .pg-projects-many .pg-bar { width: 18px; }
+.app .pg-projects-many :where(tr:not(.pg-open)) > :is(th, td):not(.pg-first, .pg-lead) { padding-inline: 6px; }
+.app .pg-projects-many .pg-barred { gap: 5px; }
+
+/* A whole plan taken out is many changes: their list gives way before the answer does. */
+.app .pg-main-col:has(> .pg-projects-page) + .pg-aside .pg-changes { flex-shrink: 1000; }
+
+/* A project opened in place */
+.app .pg-projects-open { display: grid; grid-template-columns: minmax(250px, 300px) minmax(0, 1fr) minmax(0, 1fr); gap: 20px; padding-top: 6px; }
+.app .pg-projects-steps { display: grid; gap: 8px; margin-bottom: 12px; }
+.app .pg-projects-about dl { display: grid; gap: 5px; margin: 0; font-size: 13px; line-height: 18px; }
+.app .pg-projects-about dl > div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px; }
+.app .pg-projects-about dt { color: var(--quiet); }
+.app .pg-projects-about dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+.app .pg-projects-figure { display: flex; min-width: 0; height: 250px; padding: 10px 12px 8px; border-radius: 10px; background: #fff; }
+.app .pg-projects-figure .pg-plot { min-height: 120px; }
+/* The key only names the lines: the last year of a project's spend is nothing. */
+.app .pg-projects-figure :is(.pg-key b, .pg-key small, .pg-key-at) { display: none; }
+
+/* A tablet or small laptop: closer columns, so every period's figure is in view, and an opened project's figures go under its facts. */
+@media (min-width: 700px) and (max-width: 1399px) {
+  .app .pg-projects-table .pg-bar { width: 18px; }
+  .app .pg-projects-table .pg-barred { gap: 5px; }
+  .app .pg-projects-table :where(tr:not(.pg-open)) > :is(th, td):not(.pg-first, .pg-lead) { padding-inline: 7px; }
+  .app .pg-projects-table th[data-least] { min-width: 190px; }
+  .app .pg-projects-open { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+  .app .pg-projects-about { grid-column: 1 / -1; display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 24px; }
+  .app .pg-projects-steps { align-content: start; margin: 0; }
+  .app .pg-projects-figure { height: 230px; }
+}
+@media (max-width: 699px) {
+  .app .pg-projects-page { height: auto; min-height: 0; gap: 10px; margin-inline: -12px; }
+  .app .pg-projects-tools { flex-wrap: wrap; gap: 8px; padding-inline: 12px; }
+  .app .pg-projects-tools input { flex: 1 1 180px; min-height: 44px; font-size: 16px; }
+  .app .pg-projects-table .pg-table-box { border-radius: 0; }
+  .app .pg-projects-open { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .app .pg-projects-figure { height: 220px; }
+  .app .pg-projects-changed { white-space: normal; }
+}
+@media (min-width: 1800px) { .app .pg-projects-page { height: calc(var(--pg-h, 100vh) - 48px); } }

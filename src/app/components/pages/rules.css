@@ -1,0 +1,94 @@
+/* Rules (UI-PG-RULE-001 to 009): three questions, one under another; the page scrolls. */
+.app .pg-rules-page { display: flex; flex-direction: column; gap: 20px; }
+.app .pg-rules-page > .pg-card { flex: none; }
+.app .pg-rules-page > .pg-card > header .pg-card-head { max-width: none; }
+.app .pg-rules-line { margin: 0; padding: 2px 0; font-size: 16px; line-height: 24px; color: var(--ink-2); }
+.app .pg-rules-line b { font-weight: 600; color: var(--ink); }
+
+/* The answers */
+.app .pg-rules-answers { display: flex; gap: 10px; }
+.app .pg-rules-answers button, .app .pg-rules-answers button:hover:not(:disabled) { flex: 1 1 0; min-height: 46px; padding: 6px 14px; border: 1px solid var(--pg-cause); border-radius: 9px; background: #fff; color: var(--pg-cause); font-size: 15px; font-weight: 600; line-height: 20px; }
+.app .pg-rules-answers button:hover:not(:disabled) { background: var(--pg-cause-tint); }
+.app .pg-rules-answers button[aria-pressed="true"], .app .pg-rules-answers button[aria-pressed="true"]:hover { background: var(--pg-cause); color: #fff; }
+.app .pg-rules-answers small { font-size: 13px; font-weight: 400; white-space: nowrap; }
+.app .pg-rules-level { display: flex; align-items: center; gap: 12px; margin-top: 12px; font-size: 14px; color: var(--ink); }
+.app .pg-rules-level .pg-seg-list > span { display: none; }
+
+/* The figure stands on the question's card without a frame of its own. */
+.app .pg-rules-figure { display: flex; height: clamp(330px, calc(var(--pg-h, 100vh) * .5), 520px); margin: 10px -16px -12px; }
+.app .pg-rules-figure > .pg-card { border: 0; background: none; }
+.app .pg-rules-figure > .pg-card > header { min-height: 48px; }
+.app .pg-rules-figure .pg-card h2 { font-size: 17px; line-height: 22px; }
+.app .pg-rules-figure .pg-plot path[data-series] { transition: opacity .15s .15s; }
+.app .pg-rules-figure[aria-busy="true"] .pg-plot path[stroke="#2F5488"] { opacity: .4; }
+.app .pg-rules-figure > .pg-rules-line { padding: 8px 16px 16px; }
+
+/* The return */
+.app .pg-rules-return { display: grid; gap: 14px; }
+.app .pg-rules-return > .pg-stepper { justify-content: flex-start; }
+.app .pg-rules-page .pg-tiles { grid-auto-columns: minmax(122px, 1fr); }
+.app .pg-rules-moved .pg-tile strong { color: var(--pg-cause); }
+
+/* Wash-ups */
+.app .pg-rules-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 12px; }
+.app .pg-rules-rule { min-width: 0; padding: 12px 16px 6px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.app .pg-rules-rule h3 { margin: 0; font: 600 17px/22px var(--title-font); color: var(--pg-navy); }
+.app .pg-rules-rule > p { max-width: 90ch; margin: 2px 0 6px; font-size: 14px; line-height: 20px; color: var(--ink-2); text-wrap: pretty; }
+.app .pg-rules-rule > .pg-table { margin-inline: -12px; }
+.app .pg-rules-rule b { font-weight: 600; }
+.app .pg-rules-rule .pg-table .pg-first { min-width: 150px; white-space: nowrap; }
+.app .pg-rules-years { color: var(--quiet); }
+.app .pg-rules-rule .pg-table td { white-space: nowrap; }
+/* The same columns in every rule, so one reads under another. */
+.app .pg-rules-rule:not(.pg-rules-mixed) .pg-table thead tr:last-child > th:nth-child(1) { width: 18%; }
+.app .pg-rules-rule:not(.pg-rules-mixed) .pg-table thead tr:last-child > th:nth-child(2) { width: 10%; }
+.app .pg-rules-rule:not(.pg-rules-mixed) .pg-table thead tr:last-child > th:nth-child(3) { width: 13%; }
+.app .pg-rules-rule:not(.pg-rules-mixed) .pg-table thead tr:last-child > th:nth-child(4) { width: 15%; }
+.app .pg-rules-rule:not(.pg-rules-mixed) .pg-table thead tr:last-child > th:nth-child(5) { width: 21%; }
+.app .pg-rules-rule .pg-table td:last-child { white-space: normal; text-wrap: balance; }
+.app .pg-rules-each { display: block; }
+.app .pg-rules-settled b { display: block; }
+.app .pg-rules-settled small { display: block; font-size: 12px; line-height: 16px; color: var(--quiet); }
+.app .pg-rules-back { color: var(--pg-effect); }
+.app .pg-rules-owed { color: #9A5A12; }
+.app .pg-rules-settled .pg-rules-nothing, .app .pg-rules-nothing { font-weight: 400; color: var(--quiet); }
+.app .pg-rules-price { margin-top: 14px; padding-bottom: 16px; }
+.app .pg-rules-price .pg-rules-nothing { font-size: 20px; }
+
+/* Periods listed, where a table has no room. */
+.app .pg-rules-periods { margin: 0; padding: 0; list-style: none; }
+.app .pg-rules-periods li { padding: 9px 0 10px; border-top: 1px solid var(--soft); font-size: 14px; }
+.app .pg-rules-when { display: flex; justify-content: space-between; color: var(--quiet); font-size: 13px; }
+.app .pg-rules-when b { color: var(--ink); font-size: 14px; }
+.app .pg-rules-periods .pg-rules-settled b { font-size: 18px; line-height: 25px; }
+.app .pg-rules-due { display: block; color: var(--ink-2); }
+.app .pg-rules-planned { display: block; margin-top: 2px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+@media (min-width: 700px) {
+  .app .pg-rules-periods li { display: grid; grid-template-columns: 96px 182px minmax(0, 1fr); column-gap: 14px; }
+  .app .pg-rules-periods .pg-rules-when { display: block; grid-column: 1; grid-row: 1 / span 2; }
+  .app .pg-rules-periods .pg-rules-when span { display: block; }
+  .app .pg-rules-periods .pg-rules-settled { grid-column: 2; grid-row: 1 / span 2; }
+  .app .pg-rules-periods .pg-rules-settled b { font-size: 16px; line-height: 20px; }
+  .app .pg-rules-periods .pg-rules-due { grid-column: 3; }
+  .app .pg-rules-periods .pg-rules-planned { grid-column: 3; margin: 0; }
+}
+
+/* On a wide screen a rule's words stand beside its figures. */
+@media (min-width: 1800px) {
+  .app .pg-rules-list > .pg-rules-rule { display: grid; grid-template-columns: 360px minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 32px; }
+  .app .pg-rules-list > .pg-rules-rule > .pg-table { grid-column: 2; grid-row: 1 / 3; }
+}
+@media (max-width: 699px) {
+  .app .pg-rules-page { gap: 12px; margin-inline: -12px; }
+  .app .pg-rules-answers { flex-direction: column; gap: 8px; }
+  .app .pg-rules-answers button, .app .pg-rules-answers button:hover:not(:disabled) { flex: none; min-height: 46px; }
+  .app .pg-rules-level { flex-direction: column; align-items: stretch; gap: 6px; }
+  .app .pg-rules-level .pg-seg-list select { flex: 1 1 100%; min-height: 44px; }
+  .app .pg-rules-figure { height: 380px; margin: 8px -12px -12px; }
+  .app .pg-rules-return > .pg-stepper { justify-content: space-between; }
+  .app .pg-rules-page .pg-tiles { grid-auto-columns: minmax(98px, 1fr); margin-inline: -12px; }
+  .app .pg-rules-page .pg-tile { padding-inline: 9px 6px; }
+  .app .pg-rules-page .pg-tile strong { font-size: 22px; }
+  .app .pg-rules-rule { padding: 11px 12px 4px; }
+  .app .pg-rules-price { padding-bottom: 12px; }
+}
