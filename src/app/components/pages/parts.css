@@ -1,4 +1,4 @@
-/* The pages' figure, stage, table and small parts (UI-PG-020 to UI-PG-049). Blue is what is changed, teal what comes of it. */
+/* The pages' figure, stage, table and small parts (UI-PG-020 to UI-PG-049, 052 to 054). Blue is what is changed, teal what comes of it. */
 :root { --pg-cause: #2F5488; --pg-cause-tint: #E6EDF6; --pg-effect: #0E6B6B; --pg-effect-tint: #E3EFEE; --pg-up: #C8781E; --pg-navy: #12243D; --pg-against: #8A8781; }
 .pg-unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -185,6 +185,11 @@
 .pg-none { color: #9A9890; }
 .pg-barred { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .pg-bar { flex: none; display: flex; justify-content: flex-end; width: 54px; height: 10px; }
+/* All the room there is beside the number, or a thin line under it that leaves the number level with its row (UI-PG-054). */
+.pg-bars-fill .pg-barred { display: flex; }
+.pg-bars-fill .pg-bar { flex: 1 1 0; max-width: 150px; }
+.pg-bars-under .pg-barred { position: relative; display: block; }
+.pg-bars-under .pg-bar { position: absolute; right: 0; bottom: -5px; width: 100%; max-width: 110px; height: 4px; }
 .pg-bar i { min-width: 1.5px; background: var(--pg-effect); border-radius: 1px; }
 .pg-row-name, .pg-row-name:hover:not(:disabled), .pg-fold, .pg-fold:hover:not(:disabled) { padding: 2px 0; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; text-align: left; text-decoration: inherit; }
 .pg-press { cursor: pointer; }
@@ -193,7 +198,8 @@
 .pg-table .pg-group > * { background: #EEF1F5; font-weight: 600; border-bottom-color: #DDE2EA; }
 .pg-fold { display: flex; align-items: center; gap: 8px; }
 .pg-group .pg-fold, .pg-group .pg-fold:hover:not(:disabled) { font-weight: 600; }
-.pg-fold small { margin-left: 0; font-size: 13px; font-weight: 400; color: var(--quiet); white-space: nowrap; }
+/* A count moves under its name whole, and folds only where it is wider than the column. */
+.pg-fold small { display: inline-block; margin-left: 0; font-size: 13px; font-weight: 400; color: var(--quiet); }
 .pg-fold:hover span { text-decoration: underline; text-underline-offset: 3px; }
 .pg-chevron { flex: none; }
 [aria-expanded="true"] > .pg-chevron { transform: rotate(90deg); }
@@ -203,6 +209,9 @@
 .pg-faded .pg-barred > span:last-child { text-decoration: line-through; }
 .pg-faded .pg-none { display: inline-block; }
 .pg-faded .pg-bar i { background: #C9C5BC; }
+/* There, and not counted: quiet, and not struck through as what is left out (UI-PG-053). */
+.pg-table .pg-quiet > :not(.pg-lead) { color: var(--quiet); }
+.pg-quiet .pg-bar i { background: #C9C5BC; }
 .pg-table .pg-strong > * { font-weight: 600; border-top: 1px solid #B9B4A9; }
 .pg-table .pg-opened > * { background: var(--pg-cause-tint) !important; border-bottom-color: transparent; }
 .pg-opened .pg-row-name { font-weight: 600; }

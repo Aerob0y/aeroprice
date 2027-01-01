@@ -35,6 +35,8 @@ export interface Workspace {
   /** The shown scenario's trial; another scenario's is kept until it is shown again. */
   trial: Trial;
   setTrial: (next: Trial) => void;
+  /** UI-PG-051: names of the projects typed in the other scenarios' trials, which one typed here may not have. */
+  elsewhere?: readonly string[] | undefined;
   tried: Tried;
   /** Ask for tables from the trial's run beside `average_price`; gives back how to stop. Pages use `useTrialTables`. */
   want: (tables: readonly string[]) => () => void;

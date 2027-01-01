@@ -1,5 +1,5 @@
 /**
- * The small parts the pages are built from (UI-PG-026 to UI-PG-049): cards, the switch of words, the stepper, Share, a figure
+ * The small parts the pages are built from (UI-PG-026 to UI-PG-049, 052 to 054): cards, the switch of words, the stepper, Share, a figure
  * on its card, the table, the tick, the receipt, the headline fact and the pricing periods' tiles. None knows which page it is on.
  */
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
@@ -236,7 +236,7 @@ export interface Column<Row> {
   sort?: ((row: Row) => number | string | null) | undefined;
   /** The least width, px. */
   width?: number | undefined;
-  /** UI-PG-047: this width and no other, px or a share of the table ("18%"); the columns without one share what is left, none under its `width`. */
+  /** UI-PG-047: this width and no other, px, a share of the table ("18%") or another CSS length, whose least is then `width`; the columns without one share what is left, none under its `width`. */
   size?: number | string | undefined;
 }
 export interface TableGroup<Row> {
@@ -247,6 +247,8 @@ export interface TableGroup<Row> {
   lead?: ((group: string, rows: readonly Row[]) => ReactNode) | undefined;
   /** What its count counts: "projects". */
   noun?: string | undefined;
+  /** UI-PG-052: its count in the page's own words, or null for none; without it every row is counted. */
+  count?: ((group: string, rows: readonly Row[]) => string | null) | undefined;
   /** Folded when the table opens. */
   folded?: ((group: string) => boolean) | undefined;
   /** The rows small enough to share one line that opens on a click, and what that line says. */
@@ -264,10 +266,14 @@ export interface DataTableProps<Row> {
   renderOpen?: ((row: Row) => ReactNode) | undefined;
   onRow?: ((row: Row) => void) | undefined;
   faded?: ((row: Row) => boolean) | undefined;
+  /** UI-PG-053: how a row looks: "out" struck through and greyed, as `faded` has it; "quiet" greyed alone. */
+  look?: ((row: Row) => "out" | "quiet" | undefined) | undefined;
   strong?: ((row: Row) => boolean) | undefined;
   lead?: ((row: Row) => ReactNode) | undefined;
   /** Closer columns, for a table of many years. */
   dense?: boolean | undefined;
+  /** UI-PG-054: where a bar stands: "fill" for all the room its column leaves beside the number, "under" for a thin one under it, where a column has room for the number alone. Beside it at one length unless given. */
+  bars?: "fill" | "under" | undefined;
   /** The tallest the table's box may be, as CSS: the page's height less what is over and under it unless given. */
   tall?: string | undefined;
 }
@@ -302,9 +308,9 @@ export function DataTable<Row>(props: DataTableProps<Row>) {
   const lead = (v: ReactNode) => hasLead && <td className="pg-lead">{none(v) ? null : <label>{v}</label>}</td>;
   const line = (l: TableLine<Row>) => {
     if (l.kind === "row") {
-      const k = rowKey(l.row), isOpen = props.open === k, name = (v: ReactNode) => (props.onRow ? <button className="pg-row-name" aria-expanded={props.renderOpen ? isOpen : undefined} onClick={() => props.onRow!(l.row)}>{v}</button> : v);
+      const k = rowKey(l.row), look = props.look?.(l.row), isOpen = props.open === k, name = (v: ReactNode) => (props.onRow ? <button className="pg-row-name" aria-expanded={props.renderOpen ? isOpen : undefined} onClick={() => props.onRow!(l.row)}>{v}</button> : v);
       return <Fragment key={`r|${l.group ?? ""}|${k}`}>
-        <tr className={[props.onRow ? "pg-press" : "", props.faded?.(l.row) ? "pg-faded" : "", props.strong?.(l.row) ? "pg-strong" : "", isOpen ? "pg-opened" : "", l.group !== null ? "pg-in" : ""].filter(Boolean).join(" ") || undefined} onClick={props.onRow && press(l.row)}>
+        <tr className={[props.onRow ? "pg-press" : "", props.faded?.(l.row) || look === "out" ? "pg-faded" : look === "quiet" ? "pg-quiet" : "", props.strong?.(l.row) ? "pg-strong" : "", isOpen ? "pg-opened" : "", l.group !== null ? "pg-in" : ""].filter(Boolean).join(" ") || undefined} onClick={props.onRow && press(l.row)}>
           {lead(props.lead?.(l.row))}
           {columns.map((c, i) => { const v = cell(c, c.cell(l.row), c.bar?.(l.row)); return i === 0 ? <th key={c.key} scope="row" className={side(c, i)}>{name(v)}</th> : <td key={c.key} className={side(c, i)}>{v}</td>; })}
         </tr>
@@ -312,10 +318,11 @@ export function DataTable<Row>(props: DataTableProps<Row>) {
       </Fragment>;
     }
     const isGroup = l.kind === "group", r = group!.rest, own = isGroup ? group!.cells?.(l.group, l.rows) : r?.cells?.(l.rows);
+    const count = !isGroup ? null : group!.count ? group!.count(l.group, l.rows) : `${l.rows.length}${group!.noun ? ` ${l.rows.length === 1 ? group!.noun.replace(/s$/, "") : group!.noun}` : ""}`;
     return <tr key={`${l.kind}|${l.group}`} className={isGroup ? "pg-group" : "pg-rest"}>
       {lead(isGroup ? group!.lead?.(l.group, l.rows) : r?.lead?.(l.rows))}
       {columns.map((c, i) => (i === 0
-        ? <th key={c.key} scope="row" className={side(c, i)}><button className="pg-fold" aria-expanded={l.open} onClick={() => (isGroup ? setFlipped((f) => flip(f, l.group)) : setOpened((o) => flip(o, l.group)))}><Chevron />{isGroup ? <span>{group!.name?.(l.group, l.rows) ?? l.group} <small>{l.rows.length}{group!.noun ? ` ${l.rows.length === 1 ? group!.noun.replace(/s$/, "") : group!.noun}` : ""}</small></span> : <span>{r!.name(l.rows.length)}</span>}</button></th>
+        ? <th key={c.key} scope="row" className={side(c, i)}><button className="pg-fold" aria-expanded={l.open} onClick={() => (isGroup ? setFlipped((f) => flip(f, l.group)) : setOpened((o) => flip(o, l.group)))}><Chevron />{isGroup ? <span>{group!.name?.(l.group, l.rows) ?? l.group}{count && <> <small>{count}</small></>}</span> : <span>{r!.name(l.rows.length)}</span>}</button></th>
         : <td key={c.key} className={side(c, i)}>{own && c.key in own ? cell(c, own[c.key]) : null}</td>))}
     </tr>;
   };
@@ -323,7 +330,7 @@ export function DataTable<Row>(props: DataTableProps<Row>) {
   const sized = columns.some((c) => c.size !== undefined), least = (hasLead ? 42 : 0) + columns.reduce((a, c) => a + (typeof c.size === "number" ? c.size : c.width ?? 0), 0);
   const heading = (c: Column<Row>) => <>{c.head || <span className="pg-unseen">Name</span>}{c.unit && <small>{c.unit}</small>}</>;
   return (
-    <div className={`pg-table${more.left ? " pg-more-left" : ""}${more.right ? " pg-more-right" : ""}${more.down ? " pg-more-down" : ""}${hasLead ? " pg-has-lead" : ""}${props.dense ? " pg-dense" : ""}`} style={{ ...(props.tall ? { "--pg-tall": props.tall } : {}), "--pg-foot": `${foot}px`, "--pg-side": `${held}px` } as CSSProperties}>
+    <div className={`pg-table${more.left ? " pg-more-left" : ""}${more.right ? " pg-more-right" : ""}${more.down ? " pg-more-down" : ""}${hasLead ? " pg-has-lead" : ""}${props.dense ? " pg-dense" : ""}${props.bars ? ` pg-bars-${props.bars}` : ""}`} style={{ ...(props.tall ? { "--pg-tall": props.tall } : {}), "--pg-foot": `${foot}px`, "--pg-side": `${held}px` } as CSSProperties}>
       <div className="pg-table-box" ref={box} onScroll={look} tabIndex={more.right || more.down || more.left ? 0 : undefined} role="region" aria-label="Table">
         <table style={sized ? { tableLayout: "fixed", minWidth: least } : undefined}>
           {sized && <colgroup>{hasLead && <col style={{ width: 42 }} />}{columns.map((c) => <col key={c.key} style={c.size === undefined ? undefined : { width: c.size }} />)}</colgroup>}
