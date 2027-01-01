@@ -22,7 +22,7 @@ const specIds = new Set(
   ),
 );
 const covered = new Set(
-  walk("tests", (p) => p.endsWith(".test.ts")).flatMap((f) =>
+  walk("tests", (p) => /\.test\.tsx?$/.test(p)).flatMap((f) =>
     [...readFileSync(f, "utf8").matchAll(/covers ([A-Z0-9, -]+)\)/g)].flatMap((m) => m[1]!.match(ID) ?? []),
   ),
 );
