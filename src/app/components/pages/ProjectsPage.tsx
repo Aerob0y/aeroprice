@@ -22,7 +22,7 @@ export function ProjectsPage(props: { ws: Workspace }) {
   return (
     <section className="pg-stand pg-stand-cause">
       <header><h2>Ten largest projects</h2><p>$ per passenger each adds</p></header>
-      {!impacts ? <p className="pg-none">Working out each project…</p> : (
+      {!impacts ? <p className="pg-empty">Working out each project…</p> : (
         <div className="pg-stand-table"><table>
           <thead><tr><th scope="col">Project</th>{periods.map((p) => <th scope="col" key={p}>{p}</th>)}</tr></thead>
           <tbody>{rows.map(([name, of]) => {

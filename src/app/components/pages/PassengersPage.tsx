@@ -11,9 +11,9 @@ export function PassengersPage(props: { ws: Workspace }) {
     <section className="pg-stand pg-stand-cause">
       <header><h2>Passenger growth</h2><p>{`% a year, ${shown}`}</p></header>
       {base ? <>
-        <div className="pg-stand-acts"><span>Every year</span><button className="pg-button" onClick={() => by(-1)}>−1%</button><button className="pg-button" onClick={() => by(1)}>+1%</button></div>
+        <div className="pg-stand-acts"><span>Every year</span><button className="pg-act" onClick={() => by(-1)}>−1%</button><button className="pg-act" onClick={() => by(1)}>+1%</button></div>
         <dl className="pg-stand-years">{base.open.map((fy) => <div key={fy} className={trial.growth[fy] === undefined ? undefined : "on"}><dt>{`FY${fy}`}</dt><dd>{`${growthOf(base, trial.growth, fy).toFixed(1)}%`}</dd></div>)}</dl>
-      </> : <p className="pg-none">{`${shown} has no forecast years to change.`}</p>}
+      </> : <p className="pg-empty">{`${shown} has no forecast years to change.`}</p>}
     </section>
   );
 }

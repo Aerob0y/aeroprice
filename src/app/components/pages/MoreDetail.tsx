@@ -22,7 +22,7 @@ export function MoreDetail(props: MoreDetailProps) {
   return (
     <div className="pg-detail">
       <label className="pg-search"><span>Search pages and charts</span><input type="search" value={query} autoComplete="off" onChange={(e) => setQuery(e.target.value)} /></label>
-      {!found.length && <p className="pg-none">{`Nothing matches "${query.trim()}".`}</p>}
+      {!found.length && <p className="pg-empty">{`Nothing matches "${query.trim()}".`}</p>}
       <div className="pg-places">
         {found.map((p) => (
           <section key={p.name} aria-label={p.name}>

@@ -58,7 +58,7 @@ function KeepForm(props: { ws: Workspace; close: () => void }) {
       <label htmlFor={id}>Scenario name</label>
       <input id={id} autoFocus value={name} autoComplete="off" aria-invalid={!!problem} onFocus={(e) => e.target.select()} onChange={(e) => { setName(e.target.value); setProblem(null); }} />
       {problem && <p role="alert">{problem}</p>}
-      <div className="pg-keep-acts"><button className="pg-button pg-go" type="submit" disabled={!name.trim()}>Save</button><button className="pg-button" type="button" onClick={props.close}>Cancel</button></div>
+      <div className="pg-keep-acts"><button className="pg-act pg-primary" type="submit" disabled={!name.trim()}>Save</button><button className="pg-act" type="button" onClick={props.close}>Cancel</button></div>
     </form>
   );
 }
@@ -69,8 +69,8 @@ function TrialActs(props: { ws: Workspace }) {
   if (naming && ws.keep) return <KeepForm ws={ws} close={() => setNaming(false)} />;
   return (
     <div className="pg-acts">
-      {ws.keep && <button className="pg-button pg-go" disabled={!!ws.keeping || !!ws.tried.error} onClick={() => setNaming(true)}>{ws.keeping ? "Saving…" : "Keep as a scenario"}</button>}
-      <button className="pg-button" disabled={!!ws.keeping} onClick={() => ws.setTrial(emptyTrial)}>Clear</button>
+      {ws.keep && <button className="pg-act pg-primary" disabled={!!ws.keeping || !!ws.tried.error} onClick={() => setNaming(true)}>{ws.keeping ? "Saving…" : "Keep as a scenario"}</button>}
+      <button className="pg-act" disabled={!!ws.keeping} onClick={() => ws.setTrial(emptyTrial)}>Clear</button>
     </div>
   );
 }
@@ -109,9 +109,9 @@ export function AnswerStrip(props: { ws: Workspace }) {
   return (<>
     <button className="pg-strip" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
       <span className="pg-strip-head"><b>What it does to the price</b><span>{n ? `See ${countOf(n)}` : "See more"}</span></span>
-      <span className={tiles.length > 5 ? "pg-tiles pg-tiles-many" : "pg-tiles"} aria-busy={ws.tried.busy}>
+      <span className={tiles.length > 5 ? "pg-strip-tiles pg-strip-tiles-many" : "pg-strip-tiles"} aria-busy={ws.tried.busy}>
         {ws.tried.error ? <span className="pg-tile-none">Could not be worked out</span>
-          : tiles.length ? tiles.map(({ row, step }) => <span key={row.period} className="pg-tile"><small>{row.period || row.years}</small><b className={step ? way(step) : undefined}>{step ? change(step) : dollars(row.shown)}</b></span>)
+          : tiles.length ? tiles.map(({ row, step }) => <span key={row.period} className="pg-strip-tile"><small>{row.period || row.years}</small><b className={step ? way(step) : undefined}>{step ? change(step) : dollars(row.shown)}</b></span>)
           : <span className="pg-tile-none">{moving ? "No change" : "No prices yet"}</span>}
       </span>
     </button>
@@ -130,7 +130,7 @@ export function TrialRow(props: { ws: Workspace }) {
   return (
     <div className="pg-trying" role="region" aria-label="Your changes">
       <span className="pg-trying-head"><b>{`Trying ${countOf(n)}`}</b>{say}</span>
-      <button className="pg-button pg-trying-list" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide changes" : "See changes"}</button>
+      <button className="pg-act pg-trying-list" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide changes" : "See changes"}</button>
       <TrialActs ws={ws} />
       {open && <Chips ws={ws} />}
     </div>

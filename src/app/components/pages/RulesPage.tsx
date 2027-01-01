@@ -7,8 +7,8 @@ export function RulesPage(props: { ws: Workspace }) {
     <section className="pg-stand pg-stand-cause">
       <header><h2>How should the price move over time?</h2><p>Price path</p></header>
       <div className="pg-stand-acts">
-        <button className="pg-button" aria-pressed={!trial.path} onClick={() => ws.setTrial({ ...trial, path: null })}>{`As ${ws.shown}`}</button>
-        <button className="pg-button" aria-pressed={smooth} onClick={() => ws.setTrial({ ...trial, path: { kind: "overall", steady: "Real price" } })}>Smooth over all periods</button>
+        <button className="pg-act" aria-pressed={!trial.path} onClick={() => ws.setTrial({ ...trial, path: null })}>{`As ${ws.shown}`}</button>
+        <button className="pg-act" aria-pressed={smooth} onClick={() => ws.setTrial({ ...trial, path: { kind: "overall", steady: "Real price" } })}>Smooth over all periods</button>
       </div>
     </section>
   );

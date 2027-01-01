@@ -6,7 +6,7 @@ export function CostsPage(props: { ws: Workspace }) {
   return (
     <section className="pg-stand pg-stand-cause">
       <header><h2>All running costs</h2><p>{`% more or less than ${ws.shown}`}</p></header>
-      <div className="pg-stand-acts"><button className="pg-button" onClick={() => by(-1)}>−1%</button><output>{`${trial.costs > 0 ? "+" : trial.costs < 0 ? "−" : ""}${Math.abs(trial.costs)}%`}</output><button className="pg-button" onClick={() => by(1)}>+1%</button></div>
+      <div className="pg-stand-acts"><button className="pg-act" onClick={() => by(-1)}>−1%</button><output>{`${trial.costs > 0 ? "+" : trial.costs < 0 ? "−" : ""}${Math.abs(trial.costs)}%`}</output><button className="pg-act" onClick={() => by(1)}>+1%</button></div>
     </section>
   );
 }

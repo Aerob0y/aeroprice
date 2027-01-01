@@ -68,7 +68,7 @@ export function ScenarioList(props: { picks: ScenarioPicks; side: "shown" | "aga
         <h3>{g.heading}</h3>
         {g.items.map((i) => (
           <div key={i.name} className="pg-choice-line">
-            {asking === i.name ? <div className="pg-choice-ask"><span>{`Remove ${i.name}?`}</span><button className="pg-button" onClick={() => { setAsking(null); picks.remove?.(i.name); }}>Remove</button><button className="pg-button" onClick={() => setAsking(null)}>Cancel</button></div> : <>
+            {asking === i.name ? <div className="pg-choice-ask"><span>{`Remove ${i.name}?`}</span><button className="pg-act" onClick={() => { setAsking(null); picks.remove?.(i.name); }}>Remove</button><button className="pg-act" onClick={() => setAsking(null)}>Cancel</button></div> : <>
               {choice(i.name, i.name, i.note)}
               {i.kept && picks.remove && <button className="pg-remove" aria-label={`Remove ${i.name}`} onClick={() => setAsking(i.name)}>Remove</button>}
             </>}
@@ -133,7 +133,7 @@ export function FrameBar(props: FrameBarProps) {
     <header onKeyDown={(e) => {
       // Escape closes an open list alone; a presentation ends on it otherwise.
       if (e.key === "Escape" && e.currentTarget.querySelector('[aria-expanded="true"]')) e.stopPropagation();
-    }} className={props.loaded ? "pg-bar" : "pg-bar pg-bar-start"}>
+    }} className={props.loaded ? "pg-top" : "pg-top pg-bar-start"}>
       <button className="pg-name" title={props.nameTitle} onClick={props.onName}>{props.name}</button>
       {props.loaded && <nav className="pg-pages" aria-label="Pages">
         {PAGES.map((p) => <button key={p.id} ref={p === here ? intoRow : undefined} className={p === here ? "on" : undefined} aria-current={p === here ? "page" : undefined} onClick={() => go(pageTab(p.id))}>{p.name}</button>)}
