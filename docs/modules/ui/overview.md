@@ -11,7 +11,20 @@ flowchart LR
 ```
 
 The app opens on a visual landing page (your saved model, the two example airports as picture cards, templates). A model
-opens on **Home** (`src/app/home.ts`, `components/next/NextHome.tsx`): the model as boxes, each opening its page, beside
+opens in the **pages UI** (`src/app/pages/`, `components/pages/`; plan in `docs/plans/pages-ui.md`), unless the reader
+has chosen **Classic view** from its More menu (`src/app/pages/look.ts`, kept in the browser).
+
+The pages UI is six pages on one level, each laid out for one job: **Price** (what the price is and what it is made
+of), **Passengers**, **Costs**, **Projects** and **Rules** (each "change this, see the price move"), and **What moved
+it** (why two scenarios, or two periods, differ). "Showing A against B" sits in the top bar (`Frame.tsx`), so every
+page compares. Changes made on any page are one **trial** (`trial.ts`): one mixed run of the shown scenario, priced in
+one panel, "What it does to the price" (`Answer.tsx`), and kept as a scenario with `keepOption`. Every page is handed
+the same `Workspace` (`workspace.ts`) and is built from the same few parts (`Figure.tsx`, `parts.tsx`, `Stage.tsx`:
+card, figure with a cut-by switch, steps, table, stepper, receipt, tiles). Wash-up rules are the exception to the
+trial: a trial holds one scenario and a wash-up needs two, so a rule changed on Rules is an edit to the model, with
+Undo. Every classic page stays reachable from More, More detail (`MoreDetail.tsx`), drawn inside the new frame.
+
+The classic view is what the rest of this page describes. There a model opens on **Home** (`src/app/home.ts`, `components/next/NextHome.tsx`): the model as boxes, each opening its page, beside
 one graph. The top bar (`components/next/Shell.tsx`) holds eight places in the order the money flows (Home, Traffic,
 Costs, Assets, Pricing, Results, Compare, Pack) and a menu of settings and files; a light row under it holds the open place's
 pages, a list down the side the page's charts (a row on a narrower screen), and a bar along the foot holds the scenario shown and the one compared with, for every

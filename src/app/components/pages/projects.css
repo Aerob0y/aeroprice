@@ -1,0 +1,81 @@
+/* Projects (UI-PG-PROJ-002 to 016): the table fills the screen. */
+.app .pg-projects-page { display: flex; flex-direction: column; gap: 12px; height: calc(var(--pg-h, 100vh) - 40px); min-height: 480px; }
+.app .pg-projects-table { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.app .pg-projects-table > .pg-card > .pg-card-body { padding-block: 4px 0; }
+/* The heading: what the card is, then search, status and the new project, on one line where they fit. */
+.app .pg-projects-tools { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 10px; min-width: 0; }
+.app .pg-projects-tools input { flex: 0 1 220px; min-width: 130px; min-height: 36px; padding: 5px 12px; border: 1px solid #fff; border-radius: 8px; font-size: 14px; background: #fff; }
+.app .pg-projects-tools .pg-projects-new, .app .pg-projects-tools .pg-projects-new:hover:not(:disabled) { flex: none; min-height: 36px; border-color: #fff; background: #fff; color: var(--pg-cause); font-size: 14px; font-weight: 600; }
+.app .pg-projects-tools .pg-projects-new:hover:not(:disabled) { background: var(--pg-cause-tint); }
+.app .pg-projects-tools .pg-projects-new[aria-expanded="true"] { background: var(--pg-cause-tint); }
+/* The card's own corners stay round under the total. */
+.app .pg-projects-table .pg-table-box { border-radius: 0 0 11px 11px; }
+.app .pg-projects-page td.pg-num { transition: opacity .15s .15s; }
+.app .pg-projects-page[aria-busy="true"] td.pg-num { opacity: .5; }
+.app .pg-projects-code { font-size: 12px; color: var(--quiet); font-weight: 400; }
+.app .pg-projects-changed { display: inline-block; font-size: 13px; font-weight: 600; color: var(--pg-cause); }
+.app .pg-projects-same { color: var(--quiet); }
+/* A scenario's name folds in its heading and its cells, where it is longer than their column. */
+.app .pg-projects-table thead th:last-child { white-space: normal; }
+.app .pg-projects-table td > small { font-size: 13px; }
+.app .pg-projects-only { display: block; font-size: 12px; line-height: 16px; }
+.app .pg-projects-none { margin: 0; padding: 16px; color: var(--quiet); }
+/* A new project, over the table or opened in its row */
+.app .pg-projects-form { flex: none; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); align-items: start; gap: 10px 14px; }
+.app .pg-card-body > .pg-projects-form { margin: -4px -16px 0; padding: 12px 16px 14px; background: var(--pg-cause-tint); border-bottom: 1px solid #C7D5E8; }
+.app .pg-open-in > .pg-projects-form { padding-top: 6px; }
+.app .pg-projects-field { grid-column: span 2; min-width: 0; }
+.app .pg-projects-wide, .app .pg-projects-do { grid-column: span 3; }
+.app .pg-projects-field label { display: block; margin-bottom: 3px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+.app .pg-projects-field label small { font-size: 12px; font-weight: 400; color: var(--quiet); }
+.app .pg-projects-field :is(input, select) { display: block; width: 100%; min-width: 0; height: 36px; padding: 0 10px; border: 1px solid #7C93B5; border-radius: 8px; background: #fff; color: var(--ink); font-size: 14px; font-variant-numeric: tabular-nums; text-overflow: ellipsis; }
+.app .pg-projects-field select { padding-inline: 6px; }
+.app .pg-projects-field [aria-invalid="true"] { border-color: var(--bad); box-shadow: 0 0 0 1px var(--bad); }
+.app .pg-projects-field p { margin: 3px 0 0; font-size: 13px; line-height: 17px; color: var(--bad); }
+/* Level with the boxes, under where their names are. */
+.app .pg-projects-do { display: flex; gap: 8px; padding-top: 21px; }
+
+/* A narrower card: what to do with it under the fields, where there is room for both buttons. */
+@container (max-width: 920px) { .app .pg-projects-do { grid-column: 1 / -1; padding-top: 2px; } }
+
+/* A project opened in place */
+.app .pg-projects-open { display: grid; grid-template-columns: minmax(250px, 300px) minmax(0, 1fr) minmax(0, 1fr); gap: 20px; padding-top: 6px; }
+.app .pg-projects-steps { display: grid; gap: 8px; margin-bottom: 12px; }
+.app .pg-projects-about dl { display: grid; gap: 5px; margin: 0; font-size: 13px; line-height: 18px; }
+.app .pg-projects-about dl > div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px; }
+.app .pg-projects-about dt { color: var(--quiet); }
+.app .pg-projects-about dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+.app .pg-projects-figure { display: flex; min-width: 0; min-height: 250px; padding: 10px 12px 8px; border-radius: 10px; background: #fff; }
+.app .pg-projects-figure .pg-plot { min-height: 120px; }
+
+/* A tablet or small laptop: an opened project's figures go under its facts. */
+@media (min-width: 700px) and (max-width: 1399px) {
+  .app .pg-projects-open { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+  .app .pg-projects-about { grid-column: 1 / -1; display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 24px; }
+  .app .pg-projects-steps { align-content: start; margin: 0; }
+  .app .pg-projects-figure { min-height: 230px; }
+}
+@media (max-width: 699px) {
+  .app .pg-projects-page { height: auto; min-height: 0; gap: 10px; margin-inline: -12px; }
+  .app .pg-projects-table .pg-card-acts { flex: 1 1 100%; }
+  .app .pg-projects-tools { gap: 8px; }
+  .app .pg-projects-tools input { flex: 1 1 130px; min-height: 44px; font-size: 16px; }
+  .app .pg-projects-tools .pg-projects-new, .app .pg-projects-tools .pg-projects-new:hover:not(:disabled) { min-height: 44px; }
+  .app .pg-projects-tools .pg-seg-box { order: 1; flex: 1 1 100%; }
+  .app .pg-projects-tools .pg-seg { width: 100%; }
+  .app .pg-projects-tools .pg-seg button { flex: 1; min-height: 44px; }
+  .app .pg-projects-form { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .app .pg-card-body > .pg-projects-form { margin: -4px -12px 0; padding: 12px; }
+  .app .pg-projects-field, .app .pg-projects-wide, .app .pg-projects-do { grid-column: auto; }
+  .app .pg-projects-field label { font-size: 14px; }
+  .app .pg-projects-field :is(input, select) { height: 44px; font-size: 16px; }
+  .app .pg-projects-do { padding-top: 2px; }
+  .app .pg-projects-do button { flex: 1; min-height: 44px; }
+  .app .pg-projects-table .pg-table-box { border-radius: 0; }
+  .app .pg-projects-table .pg-num { padding-inline: 6px; }
+  /* Three periods stand beside the name, with a little of what is to the right of them: the fade lies on that alone. */
+  .app .pg-projects-table .pg-table::before { width: 16px; }
+  .app .pg-projects-open { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .app .pg-projects-figure { min-height: 220px; }
+}
+@media (min-width: 1800px) { .app .pg-projects-page { height: calc(var(--pg-h, 100vh) - 48px); } }
