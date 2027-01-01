@@ -1,4 +1,4 @@
-/* Rules (UI-PG-RULE-001 to 009): three questions, one under another; the page scrolls. */
+/* Rules (UI-PG-RULE-001 to 019): three questions, one under another; the page scrolls. */
 .app .pg-rules-page { display: flex; flex-direction: column; gap: 20px; }
 .app .pg-rules-page > .pg-card { flex: none; }
 .app .pg-rules-line { margin: 0; padding: 2px 0; font-size: 16px; line-height: 24px; color: var(--ink-2); }
@@ -22,25 +22,77 @@
 .app .pg-rules-return > .pg-stepper { justify-content: flex-start; }
 .app .pg-rules-moved .pg-tile strong { color: var(--pg-cause); }
 
-/* Wash-ups */
-.app .pg-rules-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 12px; }
-.app .pg-rules-rule { min-width: 0; padding: 12px 16px 6px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
-.app .pg-rules-rule h3 { margin: 0; font: 600 17px/22px var(--title-font); color: var(--pg-navy); }
-.app .pg-rules-rule > p { max-width: 90ch; margin: 2px 0 6px; font-size: 14px; line-height: 20px; color: var(--ink-2); text-wrap: pretty; }
-.app .pg-rules-rule > .pg-table { margin-inline: -12px; }
+/* Wash-ups: what is settled in all, then a rule a card that opens. */
+.app .pg-rules-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; min-height: 36px; }
+.app .pg-rules-undo { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+.app .pg-rules-problem { margin: 8px 0 0; padding: 9px 12px; border-radius: 8px; background: #F6E3E1; color: var(--bad); }
+.app .pg-rules-sums { margin-top: 10px; }
+.app .pg-rules-sums .pg-tile { line-height: 19px; }
+.app .pg-rules-sums .pg-tile > strong { white-space: normal; font-size: inherit; line-height: inherit; font-family: inherit; font-weight: 400; color: inherit; }
+.app .pg-rules-sums .pg-tile strong strong { font: 600 28px/36px var(--title-font); }
+.app .pg-rules-sums .pg-tile-line { margin-top: 5px; color: var(--ink-2); text-wrap: pretty; }
+.app .pg-rules-sums .pg-tile-line > span { display: inline-block; }
+.app .pg-rules-way { display: block; font-size: 15px; line-height: 20px; font-weight: 600; }
+.app .pg-rules-was { display: block; color: var(--quiet); font-size: 13px; line-height: 18px; font-weight: 400; }
+.app .pg-rules-all { margin: 10px 0 0; font-size: 14px; line-height: 22px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.app .pg-rules-all > span { white-space: nowrap; }
+.app .pg-rules-all b { font-weight: 600; color: var(--ink); }
+.app .pg-rules-sums > *, .app .pg-rules-marks, .app .pg-rules-sofar, .app .pg-rules-figures { transition: opacity .15s .15s; }
+.app .pg-rules-washups [aria-busy="true"]:is(.pg-rules-marks, .pg-rules-sofar, .pg-rules-figures), .app .pg-rules-sums[aria-busy="true"] > * { opacity: .45; }
+.app .pg-rules-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 16px; }
+.app .pg-rules-rule { min-width: 0; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.app .pg-rules-opened { border-color: var(--pg-cause); }
 .app .pg-rules-rule b { font-weight: 600; }
-.app .pg-rules-rule .pg-table .pg-first { min-width: 150px; white-space: nowrap; }
+/* The whole of a closed rule opens it. */
+.app .pg-rules-head { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 0 12px; padding: 11px 16px 12px; border-radius: 11px; }
+.app .pg-rules-head:hover { background: #F5F7FA; }
+.app .pg-rules-head h3 { grid-column: 1; grid-row: 1; margin: 0; font: 600 17px/24px var(--title-font); }
+.app .pg-rules-head h3 > button, .app .pg-rules-head h3 > button:hover:not(:disabled) { display: inline; min-height: 0; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--pg-navy); font: inherit; text-align: left; overflow-wrap: anywhere; }
+.app .pg-rules-head h3 > button::after { content: ""; position: absolute; inset: 0; border-radius: 11px; }
+.app .pg-rules-head h3 > button:focus-visible { outline: none; }
+.app .pg-rules-head h3 > button:focus-visible::after { outline: 2px solid var(--pg-cause); outline-offset: -2px; }
+.app .pg-rules-do { position: absolute; z-index: 1; right: 14px; top: 10px; padding: 4px 12px; border: 1px solid var(--pg-cause); border-radius: 8px; background: #fff; font: 600 13px/18px var(--body-font, Inter, Arial, sans-serif); color: var(--pg-cause); }
+.app .pg-rules-scope { grid-column: 2; grid-row: 1; padding-right: 84px; font-size: 13px; color: var(--quiet); }
+.app .pg-rules-head > :is(p, ul) { grid-column: 1 / -1; }
+.app .pg-rules-head > p { margin: 1px 0 0; font-size: 14px; line-height: 20px; color: var(--ink-2); text-wrap: pretty; max-width: 100ch; }
+.app .pg-rules-head > .pg-rules-twice { color: #9A5A12; }
+.app .pg-rules-head > .pg-rules-sofar { margin-top: 4px; color: var(--quiet); }
+.app .pg-rules-quiet .pg-rules-head h3 > button { color: var(--ink-2); }
+/* A column for each period, as the tiles over them have. */
+.app .pg-rules-marks { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 44px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 14px; line-height: 19px; font-variant-numeric: tabular-nums; }
+.app .pg-rules-marks small { display: block; font-size: 12px; line-height: 16px; color: var(--quiet); }
+.app .pg-rules-marks b { display: block; }
+.app .pg-rules-marks .pg-rules-nothing { font-weight: 400; }
+
+/* Opened */
+.app .pg-rules-body { border-top: 1px solid var(--line); }
+.app .pg-rules-settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 410px), 1fr)); gap: 14px 24px; min-width: 0; margin: 0; padding: 14px 16px 16px; border: 0; background: var(--pg-cause-tint); }
+.app .pg-rules-setting { min-width: 0; }
+.app .pg-rules-ask { display: block; margin-bottom: 4px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--ink); }
+.app .pg-rules-setting > b { font-weight: 400; }
+.app .pg-rules-with { display: flex; align-items: center; min-height: 38px; max-width: 490px; gap: 8px; min-width: 0; }
+.app .pg-rules-with .pg-seg-list > span { display: none; }
+.app .pg-rules-with .pg-seg button, .app .pg-rules-with .pg-seg button:hover:not(:disabled), .app .pg-rules-with .pg-seg-ghost span { padding-inline: 9px; }
+/* At the end of its line, so it stays under the pointer when an answer of its own joins the others. */
+.app .pg-rules-with .pg-stepper { flex: none; margin-left: auto; }
+.app .pg-rules-unit { font-size: 13px; color: var(--quiet); white-space: nowrap; }
+.app .pg-rules-figures { padding: 6px 16px 4px; }
+.app .pg-rules-table { margin-inline: -12px; }
+.app .pg-rules-table .pg-first { min-width: 150px; white-space: nowrap; }
 .app .pg-rules-years { color: var(--quiet); }
-.app .pg-rules-rule .pg-table td { white-space: nowrap; }
-.app .pg-rules-rule .pg-table td:last-child { white-space: normal; text-wrap: balance; }
+.app .pg-rules-table td { white-space: nowrap; }
+.app .pg-rules-table td:last-child { white-space: normal; text-wrap: balance; }
 .app .pg-rules-each { display: block; }
 .app .pg-rules-settled b { display: block; }
 .app .pg-rules-settled small { display: block; font-size: 12px; line-height: 16px; color: var(--quiet); }
-.app .pg-rules-back { color: var(--pg-effect); }
-.app .pg-rules-owed { color: #9A5A12; }
+.app .pg-rules-back, .app .pg-tile strong.pg-rules-back { color: var(--pg-effect); }
+.app .pg-rules-owed, .app .pg-tile strong.pg-rules-owed { color: #9A5A12; }
 .app .pg-rules-settled .pg-rules-nothing, .app .pg-rules-nothing { font-weight: 400; color: var(--quiet); }
-.app .pg-rules-price { margin-top: 14px; padding-bottom: 16px; }
-.app .pg-rules-price .pg-rules-nothing { font-size: 20px; }
+.app .pg-rules-sums .pg-tile strong.pg-rules-nothing { font-size: 22px; font-weight: 500; color: var(--quiet); }
+.app .pg-rules-acts, .app .pg-rules-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.app .pg-rules-acts { justify-content: space-between; padding: 8px 16px 14px; }
+.app .pg-rules-add { margin-top: 16px; }
+.app .pg-rules-add h3 { margin: 0 6px 0 0; font: 600 16px/22px var(--title-font); color: var(--pg-navy); }
 
 /* Periods listed, where a table has no room. */
 .app .pg-rules-periods { margin: 0; padding: 0; list-style: none; }
@@ -60,11 +112,6 @@
   .app .pg-rules-periods .pg-rules-planned { grid-column: 3; margin: 0; }
 }
 
-/* On a wide screen a rule's words stand beside its figures. */
-@media (min-width: 1800px) {
-  .app .pg-rules-list > .pg-rules-rule { display: grid; grid-template-columns: 360px minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 32px; }
-  .app .pg-rules-list > .pg-rules-rule > .pg-table { grid-column: 2; grid-row: 1 / 3; }
-}
 @media (max-width: 699px) {
   .app .pg-rules-page { gap: 12px; margin-inline: -12px; }
   .app .pg-rules-answers { flex-direction: column; gap: 8px; }
@@ -74,6 +121,29 @@
   .app .pg-rules-figure { height: 380px; margin: 8px -12px -12px; }
   .app .pg-rules-return > .pg-stepper { justify-content: space-between; }
   .app .pg-rules-page .pg-tiles { margin-inline: -12px; }
-  .app .pg-rules-rule { padding: 11px 12px 4px; }
-  .app .pg-rules-price { padding-bottom: 12px; }
+  /* A period to a row, its amount at the right. */
+  .app .pg-rules-sums .pg-tiles { grid-auto-flow: row; grid-auto-columns: auto; gap: 8px; margin: 0; padding: 0; }
+  .app .pg-rules-sums .pg-tiles > .pg-tile.pg-tile { display: grid; grid-template-columns: 92px minmax(0, 1fr); column-gap: 8px; align-items: baseline; padding: 8px 12px 9px; }
+  .app .pg-rules-sums .pg-tile-name { grid-row: 1 / span 2; }
+  .app .pg-rules-sums .pg-tile-name > span { display: block; }
+  .app .pg-rules-sums .pg-tile strong strong { display: inline; margin-right: 7px; font-size: 22px; line-height: 28px; }
+  .app .pg-rules-sums .pg-tile strong.pg-rules-nothing { font-size: 18px; }
+  .app .pg-rules-way { display: inline; }
+  .app .pg-rules-sums .pg-tile-line { grid-column: 2; margin-top: 2px; }
+  .app .pg-rules-head { padding: 11px 12px; grid-template-columns: minmax(0, 1fr); }
+  .app .pg-rules-head h3 { padding-right: 84px; }
+  .app .pg-rules-scope { grid-column: 1; grid-row: 2; padding: 0; margin-bottom: 4px; }
+  .app .pg-rules-marks { grid-auto-flow: row; gap: 2px; }
+  .app .pg-rules-marks li { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: baseline; }
+  .app .pg-rules-marks small { font-size: 13px; }
+  .app .pg-rules-marks .pg-rules-was { grid-column: 2; }
+  .app .pg-rules-nil { display: none !important; }
+  .app .pg-rules-settings { padding: 12px; }
+  .app .pg-rules-with > .pg-seg-box { flex: 1 1 110px; }
+  .app .pg-rules-with .pg-seg-list select { flex: 1 1 100%; }
+  .app .pg-rules-figures { padding: 2px 12px; }
+  .app .pg-rules-acts { padding: 8px 12px 12px; }
+  .app .pg-rules-page .pg-act { min-height: 44px; }
+  .app .pg-rules-add h3 { flex: 1 1 100%; }
+  .app .pg-rules-add .pg-act { flex: 1 1 100%; white-space: normal; }
 }
