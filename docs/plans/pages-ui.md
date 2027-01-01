@@ -209,17 +209,25 @@ pricing periods set to seven short ones.
 
 ## Milestones
 
-- [ ] 1. Frame and shared parts: look switch, top bar, pickers, trial and answer, figure, stage, table, More detail
-- [ ] 2. Price
-- [ ] 3. Projects
-- [ ] 4. Passengers and Costs
-- [ ] 5. Rules
-- [ ] 6. What moved it
+- [x] 1. Frame and shared parts: look switch, top bar, pickers, trial and answer, figure, stage, table, More detail
+- [x] 2. Price
+- [x] 3. Projects
+- [x] 4. Passengers and Costs
+- [x] 5. Rules
+- [x] 6. What moved it
 - [ ] 7. Checked on every size, full tests, STATUS.md, pull request
 
 ## Left for later
 
 - Wash-up rules as part of the trial (engine: a trial run that holds the scenario and the one it is washed up against).
+- A project's "adds per passenger" against the answer panel. The row is the engine's attribution (`project_impacts`:
+  the period's charged revenue requirement over its passengers); the panel is the price with the change less the price
+  without. They differ by a few cents (Ridgeway: 0.29 against +$0.26 for a $10m project) because prices are solved on
+  present values. Making the two agree is a calculation rule, so it is Michael's call.
+- Test projects are keyed by name across scenarios in the projects table; the page keeps names apart, but the root fix
+  is in the engine.
+- For the frame: a "recalculating" flag for a model edit (Rules infers it), and an edit addressed by a rule's name and
+  column rather than a cell position.
 - Running cost growth typed year by year (calculation rule).
 - A limit on yearly price rises (`Price cap`) as a fourth price path answer.
 - An Assets page with lives and revaluation as trial changes.
