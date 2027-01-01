@@ -4,7 +4,7 @@
  * without it.
  */
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { priceGap, priceStep, projectPlans, trialChips, emptyTrial, type AnswerRow, type TrialChip } from "../../pages/trial.js";
+import { chipContext, priceGap, priceStep, projectPlans, trialChips, emptyTrial, type AnswerRow, type TrialChip } from "../../pages/trial.js";
 import type { Workspace } from "../../pages/workspace.js";
 import { useMedia } from "./Frame.js";
 import { Sheet } from "./Sheet.js";
@@ -15,10 +15,10 @@ const way = (d: number) => (d > 0 ? "pg-up" : d < 0 ? "pg-down" : "");
 /** A chip's figures with a true minus sign, as the prices have. */
 const typeset = (label: string) => label.replace(/ -(?=\d)/g, " −");
 
-/** The trial's changes, a whole plan left out being one (UI-PG-008, UI-PG-016). */
+/** The trial's changes, a whole plan left out or a project brought in being one (UI-PG-008, UI-PG-016, UI-PG-050). */
 function useChanges({ results, shown, trial }: Pick<Workspace, "results" | "shown" | "trial">): TrialChip[] {
-  const plans = useMemo(() => projectPlans(results, shown), [results, shown]);
-  return useMemo(() => trialChips(trial, plans), [trial, plans]);
+  const plans = useMemo(() => projectPlans(results, shown), [results, shown]), context = useMemo(() => chipContext(results, shown), [results, shown]);
+  return useMemo(() => trialChips(trial, plans, context), [trial, plans, context]);
 }
 
 /** What is compared, as the quieter line under a title (UI-PG-011). */

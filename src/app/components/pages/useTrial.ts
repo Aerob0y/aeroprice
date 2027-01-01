@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RunMix } from "../../../contracts/run.js";
 import type { ModelState } from "../../../contracts/state.js";
 import type { Table } from "../../../contracts/table.js";
-import { answerRows, emptyTrial, isEmpty, ownPath, projectPlans, tidyTrial, trialMix, trialName, type AnswerRow, type Trial } from "../../pages/trial.js";
+import { answerRows, chipContext, emptyTrial, isEmpty, ownPath, projectPlans, tidyTrial, trialMix, trialName, type AnswerRow, type Trial } from "../../pages/trial.js";
 import type { Tried, Workspace } from "../../pages/workspace.js";
 import { TRIAL } from "../../tryIt.js";
 import type { RunMixes } from "../../useEngine.js";
@@ -39,6 +39,7 @@ export interface TrialArgs {
 
 export interface TrialState extends Pick<Workspace, "trial" | "setTrial" | "tried" | "want" | "keep" | "keeping" | "suggestName"> {
   answer: readonly AnswerRow[];
+  elsewhere: readonly string[];
   /** Forget every scenario's trial: another model is open. */
   reset: () => void;
 }
@@ -61,8 +62,9 @@ export function useTrial(a: TrialArgs): TrialState {
 
   const [keeping, setKeeping] = useState<{ name: string; from: string; model: ModelState } | null>(null);
   const asked = useMemo<{ mix: RunMix | null; error: string | null }>(() => {
-    try { return { mix: on ? trialMix(model, shown, trial) : null, error: null }; } catch (e) { return { mix: null, error: e instanceof Error ? e.message : String(e) }; }
-  }, [on, model, shown, trial]);
+    // Once kept, the model has the trial's projects too; until that scenario is in, the trial is what it was kept from.
+    try { return { mix: on ? trialMix(keeping?.model ?? model, shown, trial) : null, error: null }; } catch (e) { return { mix: null, error: e instanceof Error ? e.message : String(e) }; }
+  }, [on, model, shown, trial, keeping]);
   const key = useMemo(() => (asked.mix ? JSON.stringify(asked.mix) : ""), [asked]);
   const [held, setHeld] = useState<Held>(NONE);
   const has = (list: string) => { const got = new Set(held.tables.split("\n")); return list.split("\n").every((t) => got.has(t)); };
@@ -115,9 +117,11 @@ export function useTrial(a: TrialArgs): TrialState {
       return e instanceof Error ? e.message : String(e);
     }
   });
+  // Names typed in another scenario's trial, so no two of them meet once one is kept (UI-PG-051).
+  const elsewhere = useMemo(() => Object.entries(trials).flatMap(([v, t]) => (v === shown ? [] : t.tests.map((x) => x.project))), [trials, shown]);
   return {
-    trial, setTrial, tried, want, answer, keep, keeping: keeping?.name ?? null,
-    suggestName: () => trialName(shown, trial, a.taken(), projectPlans(results, shown)),
+    trial, setTrial, tried, want, answer, elsewhere, keep, keeping: keeping?.name ?? null,
+    suggestName: () => trialName(shown, trial, a.taken(), projectPlans(results, shown), chipContext(results, shown)),
     reset: () => { setTrials({}); setKeeping(null); setHeld(NONE); },
   };
 }

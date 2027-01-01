@@ -1,8 +1,9 @@
-/** The pages UI's trial (UI-PG-007 to 010, 013, 015), run on Ridgeway Alpine. */
+/** The pages UI's trial (UI-PG-007 to 010, 013, 015 to 017, 050, 051), run on Ridgeway Alpine. */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { actualYears } from "../src/app/actuals.js";
 import { tiltMixes } from "../src/app/next.js";
-import { answerRows, emptyTrial, isEmpty, ownPath, priceGap, priceStep, pricedPeriods, projectPlans, setDivision, setProject, tidyTrial, trialChips, trialMix, trialName, type Trial } from "../src/app/pages/trial.js";
+import { answerRows, broughtTests, chipContext, emptyTrial, isEmpty, ownPath, priceGap, priceStep, pricedPeriods, projectPlans, setBrought, setDivision, setProject, tidyTrial, trialChips, trialMix, trialName, type Trial } from "../src/app/pages/trial.js";
 import { testMixes } from "../src/app/projectTest.js";
 import { bundledAppState } from "../src/app/southlake.js";
 import { pricedYears, shiftGrowth, TRIAL, trialBase, trialMix as growthMix } from "../src/app/tryIt.js";
@@ -22,7 +23,7 @@ const HANGAR: TestProject = { project: "New hangar", classGroup: String(model.da
 const run = (mix: RunMix | null) => { const r = runMix(engine, model, mix!, mixState); expect(r.errors).toEqual({}); return r.results.average_price!; };
 const prices = (table: ReturnType<typeof run>, version = TRIAL) => pricedYears(table, version).map((p) => p.price);
 const of = (change: Partial<Trial>): Trial => ({ ...emptyTrial, ...change });
-const ALL: Trial = { growth: shiftGrowth(base, {}, 1), costs: 5, divisions: { Operations: -10 }, projects: { [PROJECT]: { off: true }, "2.1.02 Remote stand": { later: 1, size: 10 } }, tests: [HANGAR], path: { kind: "overall", steady: "Real price" }, wacc: 0.25 };
+const ALL: Trial = { growth: shiftGrowth(base, {}, 1), costs: 5, divisions: { Operations: -10 }, projects: { [PROJECT]: { off: true }, "2.1.02 Remote stand": { later: 1, size: 10 } }, tests: [HANGAR], brought: { Gate: { from: OTHER, tests: [{ ...HANGAR, project: "Gate" }], later: 1 } }, path: { kind: "overall", steady: "Real price" }, wacc: 0.25 };
 
 describe("the trial", () => {
   it("drops a change of nothing (covers UI-PG-007)", () => {
@@ -36,8 +37,8 @@ describe("the trial", () => {
 
   it("says each change in plain words and takes off that one alone (covers UI-PG-008)", () => {
     expect(trialChips(ALL).map((c) => c.label)).toEqual([
-      `Passengers: your growth (${base.open.length} years)`, "Running costs +5%", "Operations -10%", `Without ${PROJECT}`, "2.1.02 Remote stand 1 year later, cost +10%",
-      "Test: New hangar", "Price path: smooth over all periods", "Return +0.25 points",
+      `Passengers: your growth (${base.open.length} years)`, "Running costs +5%", "Operations -10%", `Without ${PROJECT}`, "2.1.02 Remote stand 1 year later, 110% of its cost",
+      "Test: New hangar", `With Gate, from ${OTHER}, 1 year later`, "Price path: smooth over all periods", "Return +0.25 points",
     ]);
     for (const c of trialChips(ALL)) expect(trialChips(c.without).map((x) => x.key)).toEqual(trialChips(ALL).map((x) => x.key).filter((k) => k !== c.key));
     const one = (t: Partial<Trial>) => trialChips(of(t))[0]!.label;
@@ -62,6 +63,65 @@ describe("the trial", () => {
     // It is priced as every one of its projects out, whatever it is called.
     expect(trialMix(model, SHOWN, none)!.capex).toHaveLength(104);
   });
+
+  const MAJOR = "Major redevelopment", part = (project: string, more: Partial<TestProject> = {}): TestProject => ({ ...HANGAR, project, ...more });
+  const results = { "input:capex": engine.result("input:capex")!, project_impacts: engine.result("project_impacts")! }, plans = projectPlans(results, SHOWN), context = chipContext(results, SHOWN);
+  it("says a project brought in, in however many parts, as one change (covers UI-PG-050)", () => {
+    const X = "4.2.02 Terminal extension", two = setBrought(of({ costs: 5, tests: [HANGAR] }), X, { from: MAJOR, tests: [part(X), part(`${X} \u00b7 Buildings`)] }), chips = trialChips(two, plans, context);
+    expect(chips.map((c) => c.label)).toEqual(["Running costs +5%", "Test: New hangar", `With ${X}, from ${MAJOR}`]);
+    expect(chips[2]!.without).toEqual(of({ costs: 5, tests: [HANGAR] }));
+    expect(trialMix(model, SHOWN, two)!.testProjects!.map((t) => t.project)).toEqual(["New hangar", X, `${X} \u00b7 Buildings`]);
+    const later = setBrought(emptyTrial, X, { ...two.brought[X]!, later: 1, size: -20 });
+    expect(trialChips(later).map((c) => c.label)).toEqual([`With ${X}, from ${MAJOR}, 1 year later, 80% of its cost`]);
+    expect(broughtTests(later.brought[X]!)[1]).toMatchObject({ commissioningFY: 2029, spend: [{ fy: 2028, amount: "16000" }] });
+    expect(setBrought(later, X, { ...later.brought[X]!, later: 0, size: 0 })).toEqual(setBrought(emptyTrial, X, two.brought[X]!));
+    expect([isEmpty(later), setBrought(later, X, null)]).toEqual([false, emptyTrial]);
+    expect(trialName(SHOWN, setBrought(emptyTrial, X, two.brought[X]!), [], plans, context)).toBe(`${SHOWN}, with ${X}`);
+  });
+  it("says a whole plan brought in as one change (covers UI-PG-050)", () => {
+    const list = context.lacked!(MAJOR).get("Terminal Programme")!, all = list.reduce((t, p) => setBrought(t, p, { from: MAJOR, tests: [part(p)] }), of({ wacc: 1 })), say = (t: Trial) => trialChips(t, plans, context).map((c) => c.label);
+    expect(list).toHaveLength(6);
+    expect(say(all)).toEqual([`With Terminal Programme, from ${MAJOR} (6 projects)`, "Return +1 points"]);
+    expect(trialChips(all, plans, context)[0]!.without).toEqual(of({ wacc: 1 }));
+    expect(trialName(SHOWN, { ...all, wacc: 0 }, [], plans, context)).toBe(`${SHOWN}, with Terminal Programme`);
+    // One of them moved is a change of its own, and taking that off leaves it in; one not in, and each is a change again.
+    const moved = setBrought(all, list[1]!, { ...all.brought[list[1]!]!, later: 2 });
+    expect(say(moved)).toEqual([`With Terminal Programme, from ${MAJOR} (6 projects)`, `${list[1]} 2 years later`, "Return +1 points"]);
+    expect(trialChips(moved, plans, context)[1]!.without).toEqual(all);
+    expect(say(setBrought(all, list[0]!, null))).toHaveLength(6);
+    // A plan the shown scenario has too is only more of it.
+    const back = chipContext(results, MAJOR), [plan, more] = [...back.lacked!(SHOWN)].find(([, l]) => l.length > 1)!;
+    expect(trialChips(more.reduce((t, p) => setBrought(t, p, { from: SHOWN, tests: [part(p)] }), emptyTrial), projectPlans(results, MAJOR), back).map((c) => c.label)).toEqual([`With ${more.length} more of ${plan}, from ${SHOWN}`]);
+  });
+  const keep = (from: typeof app, name: string, trial: Trial, version = SHOWN) => applyEdit(from, { kind: "keepOption", option: KeptOptionSchema.parse({ name, base: version, mix: trialMix(toModelState(from).model, version, trial, name) }) }, "2027-01-01T00:00:00Z");
+  it("says the parts of a project kept with a scenario as one change too (covers UI-PG-050)", () => {
+    const X = "4.2.02 Terminal extension", Y = "4.2.03 Gate lounge expansion", parts = [X, `${X} \u00b7 Buildings`, Y], kept = toModelState(keep(app, "Kept", [X, Y].reduce((t, p) => setBrought(t, p, { from: MAJOR, tests: parts.filter((n) => n.startsWith(p)).map((n) => part(n)) }), emptyTrial))).model;
+    const has = { "input:capex": kept.datasets.capex! }, out = (names: string[]) => names.reduce((t, n) => setProject(t, n, { off: true }), emptyTrial), say = (t: Trial) => trialChips(t, projectPlans(has, "Kept"), chipContext(has, "Kept"));
+    expect(say(out(parts.slice(0, 2))).map((c) => [c.label, c.without])).toEqual([[`Without ${X}`, emptyTrial]]);
+    expect(say(out(parts)).map((c) => c.label)).toEqual(["Without Terminal Programme (2 projects)"]);
+  });
+
+  it("refuses a name another scenario has taken, which would share its running cost (covers UI-PG-051)", () => {
+    const named = (opexAYear?: string): Trial => of({ tests: [part("Test project", opexAYear ? { opexAYear } : {})] }), kept = toModelState(keep(app, "Kept", named("500"), MAJOR)).model, clash = "Another scenario already has a project called \u201cTest project\u201d, so this one needs another name.";
+    // What it is refused for: the engine finds the name twice, or gives one project the other's running cost.
+    const e = new Engine(modelNodes(kept.datasets)), raw = (t: TestProject) => runMix(e, kept, { base: SHOWN, label: TRIAL, testProjects: [t] }, mixState);
+    e.run(kept);
+    expect(Object.values(raw(named("500").tests[0]!).errors).join()).toMatch(/Test project is listed twice/);
+    expect(prices(raw(named().tests[0]!).results.average_price!)).not.toEqual(prices(run(trialMix(model, SHOWN, named()))));
+    expect(() => trialMix(kept, SHOWN, named("500"))).toThrow(clash);
+    expect(() => trialMix(kept, SHOWN, named())).toThrow(clash);
+    // A part brought in takes the running cost the model already has for it, once, and is refused where that is another.
+    const brought = (opexAYear: string) => setBrought(emptyTrial, "Test project", { from: "Kept", tests: [part("Test project", { opexAYear })] }), mix = trialMix(kept, SHOWN, brought("500"))!;
+    expect(mix.testProjects![0]).not.toHaveProperty("opexAYear");
+    const r = runMix(e, kept, mix, mixState);
+    expect(r.errors).toEqual({});
+    expect(prices(r.results.average_price!)).toEqual(prices(run(trialMix(model, SHOWN, named("500")))));
+    expect(() => trialMix(kept, SHOWN, brought("800"))).toThrow(clash);
+    const src = readFileSync("src/app/components/pages/useTrial.ts", "utf8");
+    expect(src).toContain("trialMix(keeping?.model ?? model, shown, trial)");
+    expect(src).toMatch(/const elsewhere = [^\n]*v === shown \? \[\] : t\.tests\.map/);
+    expect(readFileSync("src/app/components/pages/ProjectsPage.tsx", "utf8")).toMatch(/const named = [^\n]*ws\.elsewhere/);
+  }, 120_000);
 
   it("takes the scenario's own price path as no change (covers UI-PG-017)", () => {
     const smooth: Trial["path"] = { kind: "overall", steady: "Real price" }, tidy = (path: Trial["path"], own: Trial["path"]) => tidyTrial(of({ path, costs: 5 }), own).path;

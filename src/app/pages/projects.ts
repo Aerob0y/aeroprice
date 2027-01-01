@@ -1,8 +1,8 @@
 /**
- * The Projects page's working-out (UI-PG-PROJ-001 to 013): each project's cost, opening year and share of the price, as
+ * The Projects page's working-out (UI-PG-PROJ-001 to 016): each project's cost, opening year and share of the price, as
  * the scenario has it or as the trial makes it, the plans' totals, how each differs in the compared scenario, and the
  * words for its facts; then the projects that are not the scenario's own: those typed on the page and those only the
- * compared scenario has, each carried by the trial as test projects. Totals are added exactly; the plain numbers are for drawing and sorting.
+ * compared scenario has, which the trial brings in as test projects. Totals are added exactly; the plain numbers are for drawing and sorting.
  */
 import { Decimal } from "../../calc/decimal.js";
 import { financialYearOf } from "../../calc/time.js";
@@ -11,7 +11,8 @@ import type { ModelState } from "../../contracts/state.js";
 import type { Table } from "../../contracts/table.js";
 import { projectCode, shortSpend, type ProjectLine, type ProjectRegister } from "../../graphing/projectRegister.js";
 import { blankForm, formProject } from "../projectTest.js";
-import { setProject, type ProjectChange, type Trial } from "./trial.js";
+import { broughtTests, changeWords, PART, planOf, setBrought, setProject, TEST_GROUP, WHAT_IF, wholeName as whole, type Brought, type ProjectChange, type Trial } from "./trial.js";
+export { changeWords };
 
 /** One row of the table: the scenario's own line, and the figures shown, which are the trial's where it has them. */
 export interface ProjectRow {
@@ -39,6 +40,8 @@ export interface ProjectRow {
   part: boolean;
   /** What the trial holds, or would hold, to have it: for a project of another scenario, or one typed. */
   tests: readonly TestProject[];
+  /** The scenario it is, or would be, brought in from. */
+  from?: string | undefined;
   /** The change in words: "1 year later, 80% of its cost"; "" for none. */
   changed: string;
   /** How it differs in the compared scenario; null with none. */
@@ -53,12 +56,6 @@ export const millions = (thousands: string | Decimal): string => new Decimal(tho
 export function opensWords(commissioned: string): string {
   const years = commissioned.split(", ").filter(Boolean);
   return years.length > 1 ? `${years[0]} to ${years[years.length - 1]}` : years[0] ?? "";
-}
-
-/** UI-PG-PROJ-004: a change in quiet words: "1 year later", "80% of its cost". */
-export function changeWords(c: ProjectChange): string {
-  const n = Math.abs(c.later ?? 0);
-  return [n ? `${n} year${n === 1 ? "" : "s"} ${c.later! > 0 ? "later" : "earlier"}` : "", c.size ? `${Number((100 + c.size).toFixed(2))}% of its cost` : ""].filter(Boolean).join(", ");
 }
 
 /** UI-PG-PROJ-003: the first thing that differs in the compared scenario, as the table would show it. */
@@ -106,12 +103,15 @@ export function totalsOf(rows: readonly ProjectRow[], periods: readonly string[]
   return { count: inIt.length, spend: sum(inIt.map((r) => r.spend)), adds: Object.fromEntries(periods.map((p) => [p, inIt.length ? sum(inIt.map((r) => r.adds[p])) : null])) };
 }
 
-/** UI-PG-PROJ-001: how many projects, what they cost and what they add in the period where that is most; null with none. */
-export function projectFact(reg: ProjectRegister | null): { count: number; cost: string; adds: string; period: string } | null {
-  if (!reg?.lines.length || !reg.periods.length) return null;
-  const sum = (vs: (string | null | undefined)[]) => vs.reduce<Decimal>((a, v) => a.plus(v ?? 0), new Decimal(0));
-  const by = reg.periods.map((period) => ({ period, v: sum(reg.lines.map((l) => l.perPassenger[period])) })), top = by.reduce((a, b) => (b.v.gt(a.v) ? b : a));
-  return { count: reg.lines.length, cost: millions(sum(reg.lines.map((l) => l.spend))), adds: top.v.toFixed(2), period: top.period };
+/**
+ * UI-PG-PROJ-001, 014: how many of the projects are in, what they cost and what they add in the period where that is most,
+ * as the trial has them: the figures of the table's own total. Null with none to count.
+ */
+export function projectFact(rows: readonly ProjectRow[], periods: readonly string[]): { count: number; of: number; cost: string; adds: string; period: string } | null {
+  const mine = counted(rows), t = totalsOf(mine, periods);
+  if (!mine.length || !periods.length) return null;
+  const at = (p: string) => new Decimal(t.adds[p] ?? 0), top = periods.reduce((a, b) => (at(b).gt(at(a)) ? b : a));
+  return { count: t.count, of: mine.length, cost: millions(t.spend), adds: at(top).toFixed(2), period: top };
 }
 
 /** UI-PG-PROJ-004: the trial with these projects all in or all out, whatever else is changed about each kept. */
@@ -151,12 +151,8 @@ export function projectYears(impacts: Table | undefined, version: string | null,
 const text = (v: unknown) => (v === null || v === undefined ? "" : String(v).trim());
 const fyOf = (v: unknown) => Number(/^FY(\d{4})$/.exec(text(v))?.[1] ?? NaN);
 const classKey = (r: Table["rows"][number]) => `${text(r["Class group"])} / ${text(r["Asset class"])}`;
-/** The plan and group the engine files every test project under, and the heading the page gives them. */
-const WHAT_IF = "What-if", TEST_GROUP = "Test projects";
+/** The heading the page gives the projects typed on it. */
 export const YOURS = "Your test projects";
-/** Between a project's name and the kind of asset, in the name of one of its parts. */
-export const PART = " \u00b7 ";
-const whole = (name: string) => { const at = name.lastIndexOf(PART); return at > 0 ? name.slice(0, at) : name; };
 const joined = (texts: readonly string[]) => [...new Set(texts.flatMap((t) => t.split(", ")).filter(Boolean))].sort((a, b) => a.localeCompare(b, "en", { numeric: true })).join(", ");
 
 /** Several lines as one: money and prices added exactly, the rest listed. */
@@ -170,13 +166,6 @@ function joinLines(name: string, lines: readonly JoinedLine[], plan: string): Jo
   };
 }
 
-/** The plan a project has in the scenario it is from; null where it was typed on the page. */
-export function planOf(capex: Table | undefined): (project: string) => string | null {
-  const plans = new Map<string, string>();
-  for (const r of capex?.rows ?? []) if (text(r.Plan) !== WHAT_IF && text(r.Group) !== TEST_GROUP && !plans.has(text(r.Project))) plans.set(text(r.Project), text(r.Plan));
-  return (project) => plans.get(project) ?? null;
-}
-
 /**
  * UI-PG-PROJ-011: a register with the projects of a kept trial where a reader looks for them: one typed on the page under
  * "Your test projects", and one brought in from another scenario whole again under its own plan.
@@ -188,14 +177,6 @@ export function keptRegister(reg: ProjectRegister | null, capex: Table | undefin
   for (const l of reg.lines) if (isTest(l)) parts.set(whole(l.project), [...(parts.get(whole(l.project)) ?? []), l]);
   return { ...reg, lines: [...reg.lines.filter((l) => !isTest(l)), ...[...parts].map(([name, lines]) => joinLines(name, lines, plans(name) ?? YOURS))] };
 }
-
-/** The trial's test projects, those that are parts of one project together; `known` are the projects some scenario has. */
-function testsByProject(trial: Trial, known: ReadonlySet<string>): Map<string, TestProject[]> {
-  const out = new Map<string, TestProject[]>();
-  for (const t of trial.tests) { const key = known.has(whole(t.project)) ? whole(t.project) : t.project; out.set(key, [...(out.get(key) ?? []), t]); }
-  return out;
-}
-const knownProjects = (capex: Table | undefined) => new Set((capex?.rows ?? []).flatMap((r) => [text(r.Project), whole(text(r.Project))]).filter(Boolean));
 
 /** A line for a project the trial holds, from what it holds, until (and beside) what the run says of it. */
 function testLine(name: string, tests: readonly TestProject[], plan: string, lives: ReadonlyMap<string, string>): JoinedLine {
@@ -249,20 +230,21 @@ export function testsFrom(capex: Table | undefined, from: string, line: JoinedLi
 export interface OtherArgs { trial: Trial; tried: ProjectRegister | null; own: ProjectRegister; other: ProjectRegister | null; shown: string; against: string | null; capex: Table | undefined; classes: Table | undefined; model: ModelState }
 
 /**
- * UI-PG-PROJ-010, 012: the projects typed on the page, then those only the compared scenario has and those brought in from
- * another, each with the trial's figures once they are in and, while it is out, those it has where it is from.
+ * UI-PG-PROJ-010, 012, 015: the projects typed on the page, then those only the compared scenario has and those brought in
+ * from another, each with the trial's figures once they are in and, until then and while it is out, those it has where
+ * it is from.
  */
 export function otherRows(a: OtherArgs): ProjectRow[] {
-  const known = knownProjects(a.capex), held = testsByProject(a.trial, known), plans = planOf(a.capex), mine = new Set(a.own.lines.map((l) => l.project));
+  const plans = planOf(a.capex), mine = new Set([...a.own.lines.map((l) => l.project), ...a.trial.tests.map((t) => t.project)]), { brought } = a.trial;
   const lives = new Map((a.classes?.rows ?? []).map((r) => [classKey(r), text(r["Life years"])])), theirs = new Map((a.other?.lines ?? []).filter((l) => !mine.has(l.project)).map((l) => [l.project, l]));
-  const row = (kind: "test" | "other", name: string): ProjectRow => {
-    const tests = held.get(name) ?? [], from = theirs.get(name), full = (from && testsFrom(a.capex, a.against!, from, a.shown, a.model)) || tests, off = !tests.length;
-    const asHeld = off ? null : testLine(name, tests, "", lives), ran = a.tried?.lines.filter((l) => tests.some((t) => t.project === l.project)) ?? [];
-    const own: JoinedLine = { ...(from ?? asHeld!), plan: kind === "test" ? YOURS : from?.plan || plans(name) || "No plan" }, now = ran.length ? joinLines(name, ran, own.plan) : asHeld ?? own;
-    const { code, name: title } = projectCode(name), there = a.against && a.other ? (off ? `Only in ${a.against}` : differsWords(asHeld!, from)) : null;
-    return { kind, name, names: tests.map((t) => t.project), code, title, plan: own.plan, own, spend: (asHeld ?? own).spend, opens: opensWords((asHeld ?? own).commissioned), spent: (asHeld ?? own).spent, adds: now.perPassenger, change: {}, off, part: !off && tests.length < full.length, tests: full, changed: "", differs: there };
+  const row = (kind: "test" | "other", name: string, held: Brought | null, from: JoinedLine | undefined): ProjectRow => {
+    const tests = held ? broughtTests(held) : [], off = !held, full = held?.tests ?? (from && testsFrom(a.capex, a.against!, from, a.shown, a.model)) ?? [];
+    const asHeld = held && testLine(name, tests, "", lives), ran = a.tried?.lines.filter((l) => tests.some((t) => t.project === l.project)) ?? [], change: ProjectChange = { ...(held?.later ? { later: held.later } : {}), ...(held?.size ? { size: held.size } : {}) };
+    const own: JoinedLine = { ...(from ?? asHeld!), plan: kind === "test" ? YOURS : (from?.plan ?? plans(name) ?? YOURS) || "No plan" }, now = ran.length ? joinLines(name, ran, own.plan) : own, as = asHeld ?? own, none = change.size === -100;
+    const { code, name: title } = projectCode(name), there = a.against && a.other ? (off ? `Only in ${a.against}` : differsWords(as, from)) : null;
+    return { kind, name, names: tests.map((t) => t.project), code, title, plan: own.plan, own, spend: as.spend, opens: opensWords(as.commissioned), spent: as.spent, adds: none && !ran.length ? {} : now.perPassenger, change, off, part: false, tests: full, from: held && kind === "other" ? held.from : a.against ?? undefined, changed: changeWords(change), differs: there };
   };
-  return [...[...held.keys()].filter((n) => !known.has(n)).map((n) => row("test", n)), ...[...new Set([...theirs.keys(), ...[...held.keys()].filter((n) => known.has(n))])].map((n) => row("other", n))];
+  return [...a.trial.tests.map((t) => row("test", t.project, { from: a.shown, tests: [t] }, undefined)), ...[...new Set([...theirs.keys(), ...Object.keys(brought)])].map((n) => row("other", n, brought[n] ?? null, theirs.get(n)))];
 }
 
 /**
@@ -280,9 +262,14 @@ export function arranged(own: readonly ProjectRow[], others: readonly ProjectRow
 export function withRows(trial: Trial, rows: readonly ProjectRow[], on: boolean): Trial {
   const own = withProjects(trial, rows.filter((r) => r.kind === "own").flatMap((r) => r.names), on);
   return rows.filter((r) => r.kind !== "own").reduce((t, r) => {
-    const gone = new Set([...r.names, ...r.tests.map((x) => x.project)]);
-    return on ? { ...t, tests: [...t.tests, ...r.tests.filter((x) => !t.tests.some((y) => y.project === x.project))] } : { ...t, tests: t.tests.filter((x) => !gone.has(x.project)) };
+    if (r.kind === "test") return { ...t, tests: [...t.tests.filter((x) => x.project !== r.name), ...(on ? r.tests : [])] };
+    return !on ? setBrought(t, r.name, null) : t.brought[r.name] || !r.tests.length ? t : setBrought(t, r.name, { from: r.from!, tests: r.tests });
   }, own);
+}
+/** UI-PG-PROJ-006, 015: the trial with one project moved or resized, whether it is the scenario's own or brought in. */
+export function withChange(trial: Trial, row: ProjectRow, next: { later?: number; size?: number }): Trial {
+  const held = trial.brought[row.name], change = { ...row.change, ...next };
+  return row.kind === "other" ? (held ? setBrought(trial, row.name, { ...held, ...next }) : trial) : row.names.reduce((t, name) => setProject(t, name, change), trial);
 }
 
 /** The rows a plan's tick stands for: those in the scenario or brought in, or where there are none all it could bring in. */
@@ -317,7 +304,8 @@ export interface TestChoices {
   first: number;
   /** Who pays for most projects of a kind of asset. */
   poolFor: (kind: string) => string;
-  blank: (trial: Trial) => TestForm;
+  /** The form it starts on, its name free of these too: those typed in another scenario's trial (UI-PG-051). */
+  blank: (trial: Trial, others?: readonly string[]) => TestForm;
   /** Names no new project may have: those of every scenario, and of the projects file. */
   taken: readonly string[];
 }
@@ -348,8 +336,8 @@ export function testChoices(results: Readonly<Record<string, Table>>, model: Mod
   const kind = commonest(mine.length ? mine : rows, classKey, offered.map(classKey));
   return {
     years, kinds: groups, pools, first, poolFor, taken,
-    blank: (trial) => {
-      const used = new Set([...taken, ...trial.tests.map((t) => t.project)].map((n) => n.toLowerCase())), named = (i: number) => (i > 1 ? `Test project ${i}` : "Test project");
+    blank: (trial, others = []) => {
+      const used = new Set([...taken, ...trial.tests.map((t) => t.project), ...others].map((n) => n.toLowerCase())), named = (i: number) => (i > 1 ? `Test project ${i}` : "Test project");
       let i = 1; while (used.has(named(i).toLowerCase())) i++;
       return { name: named(i), cost: "10", opens: String(open ? fyOf(open) : years[years.length - 1] ?? ""), built: "2", kind, pool: poolFor(kind), poolChosen: false, running: "" };
     },

@@ -1,4 +1,4 @@
-/** The pages' small parts (UI-PG-028 to UI-PG-038, 043, 045 to 049). */
+/** The pages' small parts (UI-PG-028 to UI-PG-038, 043, 045 to 049, 052 to 054). */
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup as html } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -123,6 +123,24 @@ describe("the table", () => {
     expect(out).toMatch(/One <small>4 projects<\/small>.*400.*2 smaller projects.*Two <small>1 project<\/small>/);
     expect(out).toContain('<td class="pg-lead"><label><input');
     expect(out).toContain('<button class="pg-row-name" aria-expanded="true">a</button>');
+  });
+  it("counts a group in the page's words, or not at all (covers UI-PG-052)", () => {
+    const out = html(<DataTable columns={columns} rows={rows} rowKey={(r) => r.name} group={{ of: (r) => r.plan, noun: "projects", count: (g, l) => (g === "One" ? `3 of ${l.length} in` : null) }} />);
+    expect(out).toContain("<span>One <small>3 of 4 in</small></span>");
+    expect(out).toContain("<span>Two</span>");
+  });
+  it("draws a row as left out or as quiet (covers UI-PG-053)", () => {
+    const out = html(<DataTable columns={columns} rows={rows.slice(0, 3)} rowKey={(r) => r.name} look={(r) => (r.name === "a" ? "out" : r.name === "b" ? "quiet" : undefined)} />);
+    expect(out).toMatch(/<tr class="pg-faded"><th[^>]*>a<.*<tr class="pg-quiet"><th[^>]*>b<.*<tr><th[^>]*>c</);
+    expect(css).toMatch(/\.pg-quiet > :not\(\.pg-lead\) \{ color: var\(--quiet\); \}/);
+  });
+  it("lets bars fill their column or lie under the number (covers UI-PG-054)", () => {
+    expect(html(<DataTable columns={columns} rows={rows} rowKey={(r) => r.name} bars="under" />)).toMatch(/class="pg-table pg-bars-under"/);
+    expect(html(<DataTable columns={columns} rows={rows} rowKey={(r) => r.name} />)).not.toContain("pg-bars");
+    expect(css).toMatch(/\.pg-bars-fill \.pg-bar \{ flex: 1 1 0/);
+    expect(css).toMatch(/\.pg-bars-under \.pg-bar \{ position: absolute/);
+    expect(html(<DataTable columns={[{ ...columns[0]!, width: 150 }, { ...columns[1]!, size: "clamp(60px, 10cqw, 90px)" }]} rows={rows} rowKey={(r) => r.name} />)).toContain('<col style="width:clamp(60px, 10cqw, 90px)"/>');
+    expect(css).toMatch(/\.pg-table-box \{[^}]*container-type: inline-size/);
   });
 });
 
