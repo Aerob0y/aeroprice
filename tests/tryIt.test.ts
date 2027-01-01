@@ -37,6 +37,17 @@ describe("Try it on Passengers", () => {
     expect(trialBase(model, "No such scenario", average, actuals)).toBeNull();
   });
 
+  it("stacks up over the figure and down under it on a phone, in narrow years (covers UI-TRY-001)", () => {
+    const source = readFileSync("src/app/components/next/TryIt.tsx", "utf8"), css = readFileSync("src/app/components/next/tryIt.css", "utf8");
+    const up = source.indexOf("up half a point"), box = source.indexOf("<input", up), down = source.indexOf("down half a point");
+    expect(up).toBeGreaterThan(0);
+    expect(box).toBeGreaterThan(up);
+    expect(down).toBeGreaterThan(box);
+    const phone = css.slice(css.indexOf("@media (max-width: 899px)"));
+    expect(phone).toMatch(/\.try-year \{[^}]*width: 50px/);
+    expect(phone).not.toContain("grid-template-columns");
+  });
+
   it("reads a typed %, keeps it in range and drops a year put back to its own (covers UI-TRY-001)", () => {
     expect(["5", "4.5%", " -2 % ", "−1", "3,5"].map(readGrowth)).toEqual([5, 4.5, -2, -1, 3.5]);
     expect(["", "-", "lots", "5%%", "1e3"].map(readGrowth)).toEqual([null, null, null, null, null]);

@@ -58,7 +58,9 @@ function TrialChart(props: { label: string; years: readonly number[]; bands: rea
   const every = Math.ceil(40 / each);
   // A price steps at a new pricing period, so its line starts afresh there.
   const runs = props.bars ? [{ from: 0, to: n - 1 }] : bands;
-  const path = (values: readonly (number | null)[]) => runs.map((r) => { let d = ""; for (let i = r.from; i <= r.to; i++) { const v = values[i]; if (v !== null && v !== undefined) d += `${d ? "L" : "M"}${x(i)},${y(v)}`; } return d; }).join("");
+  const path = (values: readonly (number | null)[]) => runs.map((r) => { let d = "";
+    // A period of one year has no line to draw between years, so it is a level across its year.
+    const only = values[r.from]; if (r.from === r.to && !props.bars) return only === null || only === undefined ? "" : `M${x(r.from) - each * 0.35},${y(only)}h${each * 0.7}`; for (let i = r.from; i <= r.to; i++) { const v = values[i]; if (v !== null && v !== undefined) d += `${d ? "L" : "M"}${x(i)},${y(v)}`; } return d; }).join("");
   return (
     <svg className="try-chart" width={w} height={h} role="img" aria-label={props.label}>
       {bands.map((b, i) => <g key={b.name}>{i % 2 === 0 && <rect x={left + each * b.from} y={top} width={each * (b.to - b.from + 1)} height={h - top - foot} fill={props.tint} />}{each * (b.to - b.from + 1) > b.name.length * 7 && <text x={left + (each * (b.from + b.to + 1)) / 2} y={15} textAnchor="middle">{b.name}</text>}</g>)}
@@ -92,18 +94,20 @@ const Key = (props: { colour: string; left: number; trial: boolean }) => <div cl
 /** One year's growth: typed, moved with the arrow keys, or on a phone pressed up and down. */
 function YearBox(props: { fy: number; value: number; own: number; changed: boolean; tight: boolean; set: (v: number) => void }) {
   const [text, setText] = useState<string | null>(null);
-  const shown = `${props.value.toFixed(1)}${props.tight ? "" : "%"}`, name = `Passenger growth in FY${props.fy}, %`;
+  // Where the boxes are narrow a long figure goes without its decimal.
+  const figure = (v: number) => (props.tight ? v.toFixed(v >= 99.95 || v <= -9.95 ? 0 : 1) : `${v.toFixed(1)}%`);
+  const shown = figure(props.value), name = `Passenger growth in FY${props.fy}, %`;
   const move = (by: number) => { setText(null); props.set(props.value + by); };
   return (<>
     <span className="try-fy">{`FY${props.fy}`}</span>
-    <button className="try-step" aria-label={`FY${props.fy} down half a point`} onClick={() => move(-0.5)}>−</button>
+    <button className="try-step" aria-label={`FY${props.fy} up half a point`} onClick={() => move(0.5)}>+</button>
     <input aria-label={name} className={props.changed ? "changed" : undefined} inputMode="text" autoComplete="off" value={text ?? shown}
       onFocus={(e) => { setText(props.value.toFixed(1)); const el = e.target; requestAnimationFrame(() => el.select()); }}
       onChange={(e) => { setText(e.target.value); const v = readGrowth(e.target.value); if (v !== null) props.set(v); }}
       onBlur={() => setText(null)}
       onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); else if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); move(e.key === "ArrowUp" ? 0.5 : -0.5); } }} />
-    <button className="try-step" aria-label={`FY${props.fy} up half a point`} onClick={() => move(0.5)}>+</button>
-    <small><span className="try-word">Saved </span>{props.own.toFixed(1)}%</small>
+    <button className="try-step" aria-label={`FY${props.fy} down half a point`} onClick={() => move(-0.5)}>−</button>
+    <small className={props.changed ? "moved" : undefined}><span className="next-unseen">Saved </span>{figure(props.own)}</small>
   </>);
 }
 
@@ -125,6 +129,15 @@ export function TryIt(props: { model: ModelState; version: string; average: Tabl
   if (fresh && wanted) last.current = { of: version, at: fresh };
   const busy = !!wanted && !failed && (wanted !== mix || run.busy);
   const tried = failed ? null : last.current.at;
+  // Rows longer than the screen start at this year, not at years gone by.
+  const yearsRow = useRef<HTMLDivElement>(null), periodsRow = useRef<HTMLDivElement>(null), ready = !!base;
+  useEffect(() => {
+    const now = new Date(), fy = now.getFullYear() + (now.getMonth() + 1 > Number(model.settings.yearEndMonth ?? 6) ? 1 : 0);
+    for (const row of [yearsRow.current, periodsRow.current]) {
+      const at = row?.querySelector<HTMLElement>(`[data-last="${fy}"]`) ?? [...(row?.querySelectorAll<HTMLElement>("[data-last]") ?? [])].find((e) => Number(e.dataset.last) >= fy);
+      if (row && at && row.scrollWidth > row.clientWidth) row.scrollLeft += at.getBoundingClientRect().left - row.getBoundingClientRect().left - 20;
+    }
+  }, [ready, version]); // eslint-disable-line react-hooks/exhaustive-deps
   const [causeRef, cause] = useSize(), [effectRef, effect] = useSize();
   const saved = useMemo(() => { const drawn = new Set(base?.years); return pricedYears(average, version).filter((p) => drawn.has(p.fy)); }, [average, version, base]);
   if (!base) return <p className="hint">{`${version} has no priced forecast years to try.`}</p>;
@@ -145,9 +158,9 @@ export function TryIt(props: { model: ModelState; version: string; average: Tabl
           <TrialChart label="Passengers by year, saved and your trial" years={base.years} bands={bands} saved={base.passengers} tried={changed ? passengers : null} bars colour={CAUSE} tint="#EEF3F9" axis={(v) => String(+(v / (most >= 1e6 ? 1e6 : most >= 1e4 ? 1e3 : 1)).toFixed(2))} value={(v) => count(v, most)} size={{ ...cause, left, right }} />
         </div>
         <Key colour={CAUSE} left={left} trial={changed} />
-        <div className="try-foot">
+        <div className={!phone && each < 40 ? "try-foot tight" : "try-foot"} ref={yearsRow}>
           <span className="try-lab">Growth</span><span className="try-lab try-lab-own">Saved</span>
-          <div className="try-years">{base.open.map((fy) => <div className="try-year" key={fy} style={phone ? undefined : { left: left + each * base.years.indexOf(fy) + 2, width: each - 4 }}>
+          <div className="try-years">{base.open.map((fy) => <div className="try-year" key={fy} data-last={fy} style={phone ? undefined : { left: left + each * base.years.indexOf(fy) + (each < 40 ? 1 : 2), width: each - (each < 40 ? 2 : 4) }}>
             <YearBox fy={fy} tight={!phone && each < 40} value={growthOf(base, growth, fy)} own={base.own[base.years.indexOf(fy)]!} changed={growth[fy] !== undefined} set={(v) => props.setGrowth(setGrowth(base, growth, fy, v))} />
           </div>)}</div>
           <div className="try-all">Every year<button onClick={() => props.setGrowth(shiftGrowth(base, growth, -1))}>−1%</button><button onClick={() => props.setGrowth(shiftGrowth(base, growth, 1))}>+1%</button></div>
@@ -162,10 +175,10 @@ export function TryIt(props: { model: ModelState; version: string; average: Tabl
           <TrialChart label={`${price ? "Average price per passenger" : "Revenue"} by year, saved and your trial`} years={base.years} bands={bands} saved={of(saved)} tried={tried && of(tried)} colour={RESULT} tint="#EDF5F4" axis={(v) => `$${+v.toFixed(2)}${m}`} value={(v) => dollars(v, places) + m} size={{ ...effect, left, right }} />
         </div>
         <Key colour={RESULT} left={left} trial={!!tried} />
-        <div className="try-foot try-periods" aria-live="polite">{periods.map((p) => {
+        <div className="try-foot try-periods" ref={periodsRow} aria-live="polite">{periods.map((p) => {
           // From the figures as shown, so the change is always their difference.
           const d = p.to === null ? 0 : Number(p.to.toFixed(places)) - Number(p.from.toFixed(places)), none = Math.abs(d) < 10 ** -places / 2;
-          return <div key={p.period} className={none ? "none" : undefined}><span>{p.period}</span><b>{none ? "No change" : `${d > 0 ? "+" : "−"}${dollars(Math.abs(d), places)}${m}`}</b><small>{dollars(p.from, places)}{m}{!none && ` to ${dollars(p.to!, places)}${m}`}</small></div>;
+          return <div key={p.period} data-last={base.years[bands.find((b) => b.name === p.period)!.to]} className={none ? "none" : undefined}><span>{p.period}</span><b>{none ? "No change" : `${d > 0 ? "+" : "−"}${dollars(Math.abs(d), places)}${m}`}</b><small>{dollars(p.from, places)}{m}{!none && ` to ${dollars(p.to!, places)}${m}`}</small></div>;
         })}</div>
       </section>
     </div>
