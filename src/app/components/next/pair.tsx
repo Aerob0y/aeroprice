@@ -84,6 +84,13 @@ interface PairValue {
 }
 /** Set round the graphs of a page's Overview (UI-NEXT-027): pictures to press, with no zoom, buttons or rows behind a value. */
 export const GlanceContext = createContext(false);
+/** There, the height of a card whose rows are sized to the screen (UI-NEXT-032); null where the graphs are one under the other. */
+export const GlanceCardContext = createContext<number | null>(null);
+/** What a card on an Overview holds over its graph (px). */
+export const aboveGraph = (frame: HTMLElement): number => {
+  const body = frame.closest(".next-glance > .next-card > div");
+  return body ? Math.round(frame.getBoundingClientRect().top - body.getBoundingClientRect().top) : 0;
+};
 export const PairContext = createContext<PairValue | null>(null);
 
 /** The first card's Chart and Table buttons, for a ready-made chart, which says here that it has numbers to show. */

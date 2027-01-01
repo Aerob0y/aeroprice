@@ -71,6 +71,32 @@ export function deskPairHeight(windowHeight: number, top: number, others: number
   return Math.max(least, Math.min(left, Math.round(width)));
 }
 
+/** Between two rows of cards on a page's Overview, and a card's edge and margin above and below its graph (px). next.css has the same numbers. */
+export const GLANCE_GAP = 16;
+export const GLANCE_EDGE = 30;
+/** A card on an Overview is never lower than this, however short the window, nor its graph than the second; the third is as tall as a card goes unless its width gives more. */
+export const MIN_GLANCE_CARD = 236;
+export const MIN_GLANCE_CHART = 160;
+export const MAX_GLANCE_CARD = 500;
+/** A graph lower than this on an Overview has its title and unit on one line, to leave room for its plot. */
+export const LOW_GLANCE_CHART = 340;
+
+/**
+ * The height of each card on an Overview of `cards` graphs, two to a row, so that the first two rows end at the foot
+ * bar (UI-NEXT-032). `top` is where the cards start on the page, `width` a card's own.
+ */
+export function glanceCardHeight(windowHeight: number, top: number, cards: number, width: number, settings = false): number {
+  const rows = cards > 2 ? 2 : 1;
+  const left = Math.floor((windowHeight - top - DESK_UNDER_PAIR - (settings ? DESK_SETTINGS_ROW : 0) - GLANCE_GAP * (rows - 1)) / rows);
+  return Math.max(MIN_GLANCE_CARD, Math.min(left, Math.max(MAX_GLANCE_CARD, drawingHeight(width) + GLANCE_EDGE)));
+}
+
+/** The height of the graph in such a card, under `above` px of its own; its usual height where that leaves too little to draw in. */
+export function glanceChartHeight(card: number, above: number, usual: number): number {
+  const left = card - GLANCE_EDGE - Math.round(above);
+  return left >= MIN_GLANCE_CHART ? Math.min(usual, left) : usual;
+}
+
 export interface ChartSize {
   width: number;
   height: number;

@@ -1,5 +1,5 @@
 # aeroprice status
-_Last updated: 2026-12-31 by Claude_
+_Last updated: 2027-01-01 by Claude_
 
 Issue and PR numbers before 2026-12-11 refer to the archived `Aerob0y/aeroprice-sha256`; this repo's numbers restarted (see `docs/handover.md`).
 
@@ -20,6 +20,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - [ ] 10. First full run of the four protocols; independent check against the existing engines
 
 ## Done recently
+- 2027-01-01: four graphs on a page's Overview fit on a computer's screen (Michael's ask, UI-NEXT-032): the first two rows end at the foot bar, with titles and long keys on one line where the window is low.
 - 2026-12-31: Try it on Traffic's Passengers page (Michael's ask, UI-TRY-001 to 004): type growth by year in a blue panel and see the price or revenue move in a teal one beside it, by year and pricing period; Keep saves it as a scenario. On a phone the plus sits over each year and the minus under it, so about six years fit across. Next: the same on opex, the capital plan, the return allowed and asset lives.
 - 2026-12-31: the menu shows what goes in and what comes out (Michael's ask, UI-NEXT-031): the inputs on slate blue ending in a point into Results on teal, and the rows and chart list below in a pale shade of the open place's colour.
 - 2026-12-31: a page's charts are a list down the left side on a computer, and the pages have the row under the menu to themselves (Michael's ask, UI-NEXT-030); on narrower screens each has its own row, as on a phone. The menu is evenly spaced and lines up with the page.

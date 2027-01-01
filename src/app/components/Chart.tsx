@@ -5,7 +5,7 @@
  * the legend below the plot so it never overlaps the data.
  */
 import { withDrawnSeries } from "../../graphing/mixed.js";
-import { GlanceContext, linesOf, PAIR, PairContext, pairTitle, rowsOf, sharedStep, usePairNeeds, wordsWidth, yearStep, type PairShared } from "./next/pair.js";
+import { aboveGraph, GlanceCardContext, GlanceContext, linesOf, PAIR, PairContext, pairTitle, rowsOf, sharedStep, usePairNeeds, wordsWidth, yearStep, type PairShared } from "./next/pair.js";
 import * as echarts from "echarts";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -26,7 +26,7 @@ import { copyImage } from "./TableCopy.js";
 import { categoryHeader, chartExcelFileName, chartSheet, chartWorkbookPlan, writeChartWorkbook } from "../../graphing/chartExcel.js";
 import { toCsv } from "../../graphing/aggregate.js";
 import { shortYears, shortYearsIn } from "../../graphing/years.js";
-import { chartSize, deskPairHeight, phonePairHeight } from "../../graphing/chartSize.js";
+import { chartSize, deskPairHeight, glanceChartHeight, LOW_GLANCE_CHART, phonePairHeight } from "../../graphing/chartSize.js";
 
 export const DownloadIcon = () => <span className="next-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" /></svg></span>;
 
@@ -484,6 +484,14 @@ export function slideKey<T>(option: T): T {
   return { ...option, ...(some ? { legend: { ...o.legend, show: false } } : {}), grid: { ...(o.grid ?? {}), bottom: some ? PHONE_KEY + 2 : 4 } };
 }
 
+/** A low graph on an Overview (UI-NEXT-032): title and unit on one line clear of the periods' names, and a key of over two lines as one that slides, so the plot keeps its room. */
+export const slides = (option: unknown, width: number): boolean => legendRows(keyNames(option), width - 16) > 2;
+export function lowGlanceOption<T>(option: T, width: number): T {
+  const low = lowOption(option, width) as T & { grid?: { top?: number } };
+  const clear = { ...low, grid: { ...low.grid, top: Number(low.grid?.top ?? 46) + 6 } };
+  return stepNames(evenPlot(slides(option, width) ? slideKey(clear) : fitLegend(clear, width)), width);
+}
+
 /** One name in a phone chart's key: the series, its words there, and how it is drawn. */
 export interface KeyMark { series: string; name: string; color: string; mark: "box" | "line" | "dash" }
 
@@ -674,7 +682,7 @@ export function Chart(props: {
   const phone = usePhone();
   // On a card that offers drill-through (UI-DRILL-001), a click also opens the rows behind the value.
   const periods = useContext(PeriodsContext);
-  const glance = useContext(GlanceContext), drills = useContext(DrillContext);
+  const glance = useContext(GlanceContext), glanceCard = useContext(GlanceCardContext), drills = useContext(DrillContext);
   const drillTo = glance ? null : drills;
   const drill = useRef(drillTo);
   drill.current = drillTo;
@@ -682,7 +690,7 @@ export function Chart(props: {
   const { style, sourceNote, share, names = FULL_NAMES, scenarios } = useContext(ChartExportContext);
   // The chart's size (GRA-SIZE-001 to 004): its height follows the width it has by the screen ratio, capped by the
   // window's height, and it is narrowed (centred) rather than drawn wider than the widest ratio.
-  const [space, setSpace] = useState<{ width: number; window: number; pair: number | null; desk: Desk | null }>({ width: 0, window: typeof window === "undefined" ? 900 : window.innerHeight, pair: null, desk: null });
+  const [space, setSpace] = useState<{ width: number; window: number; pair: number | null; desk: Desk | null; above: number }>({ width: 0, window: typeof window === "undefined" ? 900 : window.innerHeight, pair: null, desk: null, above: 0 });
   // The row of buttons over a chart that has a card to itself: its downloads and lock go there (UI-NEXT-004).
   const [row, setRow] = useState<Element | null>(null);
   // Before the page is painted, so a chart never shows at one height and then jumps to another.
@@ -697,7 +705,8 @@ export function Chart(props: {
       const alone = !!card && card.querySelectorAll(".chart-frame").length === 1;
       const desk = alone && !isPhone(window.innerWidth) ? deskOf(card) : null;
       const pair = card && alone ? phonePairHeight(document.documentElement.clientHeight, card.offsetHeight - f.offsetHeight, !!f.closest(".next-topic.with-row")) : null;
-      return s.width === width && s.window === win && s.pair === pair && JSON.stringify(s.desk) === JSON.stringify(desk) ? s : { width, window: win, pair, desk };
+      const above = aboveGraph(f);
+      return s.width === width && s.window === win && s.above === above && s.pair === pair && JSON.stringify(s.desk) === JSON.stringify(desk) ? s : { width, window: win, pair, desk, above };
     });
     const measureRow = () => { const card = f.closest(".next-pair > .next-card"); setRow(card && card.querySelectorAll(".chart-frame").length === 1 ? card.querySelector(":scope > .next-tools") : null); };
     const all = () => { measure(); measureRow(); };
@@ -716,7 +725,10 @@ export function Chart(props: {
   // A chart by several others keeps room for its words, so its plot is not squashed (UI-NEXT-009).
   const paired = phone && props.rows === undefined ? space.pair : null;
   const desk = pair?.side && !phone && props.rows === undefined ? space.desk : null;
-  const size = desk ? { width: space.width, height: deskPairHeight(desk.window, desk.top, desk.others, space.width, Math.max(fits.height, 330), desk.settings) } : paired !== null ? { ...fits, height: paired } : periods && !phone && props.rows === undefined ? { ...fits, height: Math.max(fits.height, 330) } : fits;
+  const usual = desk ? { width: space.width, height: deskPairHeight(desk.window, desk.top, desk.others, space.width, Math.max(fits.height, 330), desk.settings) } : paired !== null ? { ...fits, height: paired } : periods && !phone && props.rows === undefined ? { ...fits, height: Math.max(fits.height, 330) } : fits;
+  // On an Overview two to a row, no taller than its card, which leaves room for a second row (UI-NEXT-032).
+  const size = glanceCard === null || phone ? usual : { width: space.width, height: glanceChartHeight(glanceCard, space.above, usual.height) };
+  const lowGlance = glanceCard !== null && !phone && size.height < LOW_GLANCE_CHART;
   const ownSource = useRef<ChartImageSource | null>(null);
   const source = props.imageSource ?? ownSource;
   const [download, setDownload] = useState(false);
@@ -841,11 +853,11 @@ export function Chart(props: {
     const aligned = pair && !phone && pair.side && props.rows === undefined ? pair.shared : null;
     beside.current = !!aligned;
     // Last of all the key draws a line for a line and dashes for a dashed one (GRA-LEGEND-002).
-    fit.current = (o, w) => lineKeys(aligned ? pairOption(o, w, size.height, aligned).option : fitWidth(phone && paired === null ? phoneTitle(o, w) : o, w, phone, paired !== null));
+    fit.current = (o, w) => lineKeys(aligned ? pairOption(o, w, size.height, aligned).option : lowGlance ? lowGlanceOption(o, w) : fitWidth(phone && paired === null ? phoneTitle(o, w) : o, w, phone, paired !== null));
     const fitted = fit.current(shownOption, wide) as typeof shownOption;
     c.setOption(fitted, { notMerge: true });
     // On a phone the key is a line of the page's own under the plot, which slides (GRA-PHONE-004); drawn afresh, all show.
-    const marks = phone ? keyMarks(shownOption, (_, seriesIndex) => String(c.getVisual({ seriesIndex }, "color") ?? INK.muted)) : [];
+    const marks = phone || (lowGlance && slides(shownOption, wide)) ? keyMarks(shownOption, (_, seriesIndex) => String(c.getVisual({ seriesIndex }, "color") ?? INK.muted)) : [];
     setKey((k) => (JSON.stringify(k) === JSON.stringify(marks) ? k : marks));
     setOff((k) => (k.length ? [] : k));
     if (pair && props.rows === undefined) {
@@ -876,7 +888,7 @@ export function Chart(props: {
         return { start, end, from: shortYears(from), to: shortYears(to) };
       },
     };
-  }, [glance, props.data, props.type, props.title, props.unit, (props.context ?? []).join("\u0000"), props.fold, props.decorate, phone, style, names, scenarios, locked, periods, paired, pair, row, props.rows, props.decorate || pair ? size.height : 0, props.decorate ? space.width : 0]);
+  }, [glance, props.data, props.type, props.title, props.unit, (props.context ?? []).join("\u0000"), props.fold, props.decorate, phone, style, names, scenarios, locked, periods, paired, lowGlance, pair, row, props.rows, props.decorate || pair ? size.height : 0, props.decorate ? space.width : 0]);
 
   return (
     <>
