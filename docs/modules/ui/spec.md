@@ -239,3 +239,15 @@
 - **UI-EXPLAIN-002** Under the panels a worked table SHALL give, by year, the opening asset value, return, depreciation, revaluation, opex, tax and revenue needed (`building_blocks`, summed over end points), passengers, price and revenue (`prices`; for an airport's pricing with several charges, the passengers and average price per passenger from `average_price`), each the engine's own figure. Test: `tests/explainer.test.ts`.
 - **UI-EXPLAIN-003** Results SHALL list "Worked example" after How it works, with Back, Next and a step picker, a switch to show the same panels and table for the loaded airport's chosen pricing, and "Add to pack"; the Revenue story SHALL hold the same view as "Worked example", whose step and switch SHALL be kept with a view made from it (SavedView `options.step`, `options.source`). Test: `tests/explainer.test.ts`.
 - **UI-EXPLAIN-004** The worked example's panels SHALL be drawn in the app's series colours and text colours, and SHALL fit the width they are given (never wider than the screen, up to 760px), two by two, and one under the other under 700px wide, so a phone's page does not slide sideways and its words stay a size to read. Test: `tests/round2.test.ts`.
+
+### Pages UI: frame and trial
+
+_The look switch, the frame, the trial and the answer panel (docs/plans/pages-ui.md)._
+
+### Pages UI: figure and parts
+
+_The chart, the stage, the table and the small parts (docs/plans/pages-ui.md)._
+
+### Pages UI: the pages
+
+_Price, Passengers, Costs, Projects, Rules, What moved it (docs/plans/pages-ui.md)._
