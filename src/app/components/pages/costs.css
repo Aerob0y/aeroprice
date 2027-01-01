@@ -1,0 +1,51 @@
+/* Costs (UI-PG-COST-002 to 008): the figure and, at its right, the list that changes it, on one card the height of the screen. */
+.app .pg-costs { display: flex; flex-direction: column; gap: 12px; height: calc(var(--pg-h, 100vh) - 40px); min-height: 680px; }
+@media (min-width: 1800px) { .app .pg-costs { height: calc(var(--pg-h, 100vh) - 48px); gap: 16px; } }
+.pg-costs .pg-stage-main .pg-card-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(350px, 34%); grid-template-rows: minmax(0, 1fr); gap: 20px; padding-right: 0; padding-bottom: 0; }
+.pg-costs .pg-stage-main .pg-card-body > :first-child { padding-bottom: 12px; }
+/* Table in place of the chart: its box keeps to its own side. */
+.pg-costs .pg-card-body > .pg-table { margin-inline: -12px 0; }
+
+.pg-costs-list { min-width: 0; min-height: 0; display: flex; flex-direction: column; margin-top: -12px; padding: 10px 0 0; border-left: 1px solid #C7D5E8; border-radius: 0 0 11px 0; background: #F6F9FC; font-variant-numeric: tabular-nums; }
+.pg-costs-head, .pg-costs-row { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto 126px; align-items: center; column-gap: 12px; padding: 0 14px; }
+.pg-costs-head { padding-bottom: 7px; font-size: 13px; line-height: 18px; color: var(--quiet); }
+.pg-costs-head > :nth-child(3) { text-align: center; }
+.pg-costs-row { min-height: 64px; padding-block: 6px; border-top: 1px solid #DCE5F0; }
+.pg-costs-all { background: var(--pg-cause-tint); border-block: 1px solid #C7D5E8; }
+.pg-costs-all .pg-costs-name { font-weight: 600; }
+.pg-costs-all + .pg-costs-rows > :first-child { border-top: 0; }
+.pg-costs-rows { position: relative; flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain; }
+.pg-costs-name { min-width: 0; font-size: 15px; line-height: 20px; color: var(--ink); overflow-wrap: break-word; }
+.pg-costs-name > span { display: flex; align-items: baseline; gap: 8px; }
+.pg-costs-name > span > span { min-width: 0; }
+.pg-costs-name i { flex: none; width: 12px; height: 12px; border-radius: 2px; transform: translateY(1px); }
+.app .pg-costs-take, .app .pg-costs-take:hover:not(:disabled) { min-height: 24px; padding: 0; border: 0; background: none; color: var(--pg-cause); font-size: 13px; font-weight: 500; }
+.app .pg-costs-take:hover { text-decoration: underline; text-underline-offset: 3px; }
+.pg-costs-sum { min-width: 62px; text-align: right; white-space: nowrap; transition: opacity .15s .15s; }
+.pg-costs-sum b { display: block; font-size: 18px; line-height: 22px; font-weight: 600; color: var(--ink); }
+.pg-costs-sum b.pg-costs-now { color: var(--pg-cause); }
+.pg-costs-sum small { display: block; font-size: 13px; line-height: 17px; color: var(--quiet); }
+.pg-costs-out .pg-costs-name > span > span { color: var(--quiet); text-decoration: line-through; }
+.pg-costs-list .pg-stepper { justify-content: flex-end; }
+/* What the last answer gave waits, dimmed, for the next. */
+.pg-costs[aria-busy="true"] .pg-costs-now { opacity: .4; }
+
+/* Too narrow for the two side by side. */
+@media (max-width: 1099px) {
+  .app .pg-costs { height: auto; min-height: 0; }
+  .pg-costs .pg-stage-main .pg-card-body { display: flex; gap: 0; padding-right: 16px; }
+  .pg-costs .pg-stage-main .pg-plot { min-height: 300px; }
+  .pg-costs-list { margin: 0 -16px; border-left: 0; border-top: 1px solid #C7D5E8; border-radius: 0 0 11px 11px; }
+  .pg-costs-rows { overflow: visible; }
+}
+@media (max-width: 699px) {
+  .app .pg-costs { margin-inline: -12px; gap: 10px; }
+  .pg-costs .pg-stage-main .pg-card-body { padding-right: 12px; }
+  .pg-costs .pg-stage-main .pg-plot { min-height: 230px; }
+  .pg-costs-list { margin: 0 -12px; border-radius: 0; }
+  .pg-costs-head, .pg-costs-row { grid-template-columns: minmax(0, 1fr) auto 154px; column-gap: 8px; padding-inline: 12px; }
+  .pg-costs-row { min-height: 76px; padding-block: 4px; }
+  .app .pg-costs-take, .app .pg-costs-take:hover:not(:disabled) { min-height: 44px; padding-right: 12px; margin-bottom: -8px; font-size: 14px; }
+  .pg-costs-sum { min-width: 54px; }
+  .pg-costs-list .pg-act { min-height: 44px; }
+}

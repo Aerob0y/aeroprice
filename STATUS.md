@@ -21,6 +21,7 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 
 ## Done recently
 - 2027-01-01: four graphs on a page's Overview fit on a computer's screen (Michael's ask, UI-NEXT-032): the first two rows end at the foot bar, with titles and long keys on one line where the window is low.
+- 2027-01-01: a rebuilt UI, the **pages UI**, is what a model opens in (Michael's ask after a critical review: "full liberty to start from scratch", with a button back; UI-PG-001 to 054, UI-PG-PRICE, PAX, COST, PROJ, RULE, MOVED; plan in `docs/plans/pages-ui.md`). Six pages on one level, each laid out for one job: Price (what it is and what it is made of), Passengers, Costs, Projects, Rules and What moved it. "Showing A against B" is in the top bar, so every page compares. Changes on any page (growth by year, running costs by division, projects taken out, moved, resized, tested or brought in from the compared scenario, the price path, the return) are one trial, priced in one panel and kept as a scenario. Rules asks three plain questions, and a wash-up rule can be changed, added, removed and undone on screen with what it settles before and now. Buttons carry words. Every classic page is still there under More, More detail, and **Classic view** in the More menu brings the old UI back. No calculation changed.
 - 2026-12-31: Try it on Traffic's Passengers page (Michael's ask, UI-TRY-001 to 004): type growth by year in a blue panel and see the price or revenue move in a teal one beside it, by year and pricing period; Keep saves it as a scenario. On a phone the plus sits over each year and the minus under it, so about six years fit across. Next: the same on opex, the capital plan, the return allowed and asset lives.
 - 2026-12-31: the menu shows what goes in and what comes out (Michael's ask, UI-NEXT-031): the inputs on slate blue ending in a point into Results on teal, and the rows and chart list below in a pale shade of the open place's colour.
 - 2026-12-31: a page's charts are a list down the left side on a computer, and the pages have the row under the menu to themselves (Michael's ask, UI-NEXT-030); on narrower screens each has its own row, as on a phone. The menu is evenly spaced and lines up with the page.
@@ -218,12 +219,14 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - 2026-12-10: golden tests over the full chain (#18, PR #53), Windows CI and Node 24 Pages actions (#19, PR #54), tilt per version (#13, PR #55), older .aero files (#17, PR #56), versions never summed (#4, PR #57), engine cancel and per-node results (#16, PR #58)
 
 ## Left to do
+- Pages UI, next: Michael's review of each page; wash-ups inside the trial and running-cost growth by year (both need engine work, listed under "Left for later" in `docs/plans/pages-ui.md`); a check on his 19-year, 7-period model; then retiring the classic view.
 - Next for real airports: to reproduce an earlier engine's prices exactly: how prices are set from the same building blocks (an earlier engine may price on free cash flow with past revenue locked), optionally no revaluation of additions in their first year. Large asset registers run: a generated 10,000-line register (about 1.4 million allocated asset roll rows) hashes in bounded pieces (ENG-025); a full model run at that size takes about a minute.
 - Next: step 1 of the [simplify plan](docs/plans/simplify-and-framework.md): #170, #174 to #178 (tidy up, no new features)
 - Then: backlog #4 (ComCom disclosure schedules: needs the Commission's public pricing template saved where Claude can read it; comcom.govt.nz blocks the cloud)
 - Then: step 9 (licence server) and step 10 (protocol run and independent check)
 
 ## Blockers and decisions for Michael
+- Pages UI (2027-01-01), choices Claude made that are yours to overturn: the six page names; a kept set of changes is a full scenario; wash-up rule changes are edits to the model with Undo (a trial cannot hold a wash-up); Costs changes are a level by division, not growth by year (the engine cannot take that yet); a project's "adds per passenger" is the engine's attribution and can differ by a few cents from the answer panel's price change, which is solved on present values: say if the two should agree.
 - #5: WIP return is capitalised at commissioning (holding cost at the WACC from mid spend year to the end of the commissioning year), off by default; the alternative, WIP in the RAB earning a return as built, is not built.
 - Each lane PR has a "For Michael" section listing the choices made; the main ones:
 - Tilt is a parameter per version (`Tilt`, `Tilt: <charge>`) rather than a column in `charges.csv` (#13).
@@ -233,4 +236,9 @@ A browser-only airport aeronautical pricing app: load an airport's inputs, build
 - #31: the wash-up pairs each version with its comparison base (Southlake shows Washup against Board).
 
 ## Screenshots
+![Price](docs/status/price.png)
+![Projects](docs/status/projects.png)
+![Rules: wash-ups](docs/status/rules.png)
+![Passengers on a phone](docs/status/phone.png)
+
 Results for Southlake Regional are in `tests/golden/southlake.json` (hashes per node and a readable price sample).

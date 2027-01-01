@@ -1,0 +1,11 @@
+/* Price (UI-PG-PRICE-001 to 007): the periods across the top, the receipt under them to the foot of the screen. */
+.app .pg-price-page { display: flex; flex-direction: column; gap: 14px; height: calc(var(--pg-h, 100vh) - 40px); min-height: 600px; }
+.app .pg-price-page > * { min-width: 0; }
+.app .pg-price-up { color: var(--pg-up-ink); }
+.app .pg-price-down { color: var(--pg-effect); }
+.app .pg-price-none { margin: 8px 0; font-size: 16px; color: var(--quiet); }
+@media (min-width: 1800px) { .app .pg-price-page { height: calc(var(--pg-h, 100vh) - 48px); gap: 18px; } }
+@media (max-width: 699px) {
+  .app .pg-price-page { height: auto; min-height: 0; margin-inline: -12px; gap: 10px; }
+  .app .pg-price-page .pg-stage-small { grid-auto-columns: minmax(196px, 1fr); }
+}

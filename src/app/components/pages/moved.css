@@ -1,0 +1,17 @@
+/* What moved it (UI-PG-MOVED-001 to 006): what is compared, the periods, then the steps to the foot of the screen. */
+.app .pg-moved-page { display: flex; flex-direction: column; gap: 12px; height: calc(var(--pg-h, 100vh) - 40px); min-height: 600px; }
+.app .pg-moved-page > * { min-width: 0; }
+.app .pg-moved-choice { flex: none; }
+.app .pg-moved-up { color: var(--pg-up-ink); }
+.app .pg-moved-down { color: var(--pg-effect); }
+.app .pg-moved-none { margin: 8px 0; font-size: 16px; color: var(--quiet); }
+/* Between the two ends, where the steps will stand. */
+.app .pg-moved-page .pg-card-body:has(> .pg-moved-say) { position: relative; }
+.app .pg-moved-say { position: absolute; inset: 40% 0 auto; margin: 0; text-align: center; font: 600 17px/24px var(--title-font); color: var(--ink-2); pointer-events: none; }
+@media (min-width: 1800px) { .app .pg-moved-page { height: calc(var(--pg-h, 100vh) - 48px); gap: 16px; } }
+@media (max-width: 699px) {
+  .app .pg-moved-page { height: auto; min-height: 0; margin-inline: -12px; gap: 10px; }
+  .app .pg-moved-choice { padding-inline: 12px; }
+  .app .pg-moved-page > .pg-card { min-height: 330px; }
+  .app .pg-moved-say { position: static; padding: 12px 0; }
+}
