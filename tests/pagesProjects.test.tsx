@@ -1,10 +1,10 @@
-/** The Projects page (UI-PG-PROJ-001 to 007), run on Ridgeway Alpine. */
+/** The Projects page (UI-PG-PROJ-001 to 013), run on Ridgeway Alpine. */
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup as html } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ProjectsPage } from "../src/app/components/pages/ProjectsPage.js";
-import { changeWords, differsWords, isSmaller, opensWords, projectFact, projectFacts, projectRows, projectYears, statusesOf, totalsOf, withProjects } from "../src/app/pages/projects.js";
-import { answerRows, emptyTrial, pricedPeriods, setProject, trialChips, trialMix, type Trial } from "../src/app/pages/trial.js";
+import { arranged, changeWords, countWords, differsWords, formOf, isSmaller, keptRegister, opensWords, otherRows, projectFact, projectFacts, projectRows, projectYears, readTest, statusesOf, testChoices, testsFrom, totalsOf, withProjects, withRows, YOURS, type TestForm } from "../src/app/pages/projects.js";
+import { answerRows, emptyTrial, pricedPeriods, priceStep, setProject, trialChips, trialMix, type Trial } from "../src/app/pages/trial.js";
 import type { Workspace } from "../src/app/pages/workspace.js";
 import { bundledAppState } from "../src/app/southlake.js";
 import { TRIAL } from "../src/app/tryIt.js";
@@ -14,13 +14,13 @@ import type { Table } from "../src/contracts/table.js";
 import { Engine } from "../src/engine/engine.js";
 import { runMix } from "../src/engine/mix.js";
 import { filterRegister, projectRegister } from "../src/graphing/projectRegister.js";
-import { toModelState } from "../src/state/app.js";
+import { applyEdit, KeptOptionSchema, toModelState } from "../src/state/app.js";
 
 const A = "Minimal capex", B = "Last plan", MAJOR = "Major redevelopment", RUNWAY = "2.1.01 Runway and taxiway strengthening", BAGS = "2.2.01 Baggage hall and screening upgrade";
 const { model, raw } = toModelState(bundledAppState("ridgeway"));
 const engine = new Engine(modelNodes(model.datasets));
 engine.run(model);
-const results: Record<string, Table> = Object.fromEntries(["project_impacts", "input:capex", "input:asset_classes", "allocation", "average_price"].map((id) => [id, engine.result(id)]));
+const results: Record<string, Table> = Object.fromEntries(["project_impacts", "input:capex", "input:asset_classes", "allocation", "average_price", "prices", "input:opex"].map((id) => [id, engine.result(id)]));
 const register = (version: string) => projectRegister(results.project_impacts, results["input:capex"], results["input:asset_classes"], version, results.allocation)!;
 const mine = register(A), theirs = register(B), periods = mine.periods;
 const run = (trial: Trial) => runMix(engine, model, trialMix(model, A, trial)!, mixState).results;
@@ -128,5 +128,121 @@ describe("the projects page", () => {
     expect(draw({ results: {} })).toContain("has no priced projects.");
     const css = readFileSync("src/app/components/pages/projects.css", "utf8");
     expect(css).toMatch(/\.pg-projects-page \{[^}]*height: calc\(var\(--pg-h, 100vh\) - 40px\)/);
+  });
+
+  const choices = testChoices(results, model, A, pricedPeriods(results.average_price, A)), blank = choices.blank(emptyTrial);
+  const typed = (over: Partial<TestForm> = {}) => readTest({ ...blank, ...over }, choices);
+  const others = (trial: Trial, tried: Table | undefined, own = mine, shown = A, against: string | null = MAJOR) => otherRows({ trial, tried: projectRegister(tried, undefined, undefined, TRIAL), own, other: against ? register(against) : null, shown, against, capex: results["input:capex"], classes: results["input:asset_classes"], model });
+  const moved = (r: Record<string, Table>) => answerRows(results.average_price, A, r.average_price, null).map((x) => x.tried! - x.shown);
+
+  it("offers a new project in a form filled in with sensible values (covers UI-PG-PROJ-008)", () => {
+    // PSE4's prices are set, so the first year still open is PSE5's first.
+    expect(blank).toEqual({ name: "Test project", cost: "10", opens: "2029", built: "2", kind: "Airfield / Taxiways & Aprons", pool: "Airfield", poolChosen: false, running: "" });
+    expect(choices.poolFor("Buildings / Buildings")).toBe("Floorplate");
+    expect(choices.kinds.flatMap((k) => k.items).find((i) => i.id === "Buildings / Buildings")!.name).toBe("Buildings, 50 years");
+    expect(choices.kinds.flatMap((k) => k.items).some((i) => i.name.includes("(50 years)"))).toBe(false);
+    expect(choices.blank({ ...emptyTrial, tests: [typed().project!] }).name).toBe("Test project 2");
+    expect(testChoices(results, model, A, pricedPeriods(results.average_price, A), ["FY2029"]).blank(emptyTrial).opens).toBe("2030");
+    expect(typed({ cost: "$1,000.0001m", built: "3", running: "0.65" }).project).toEqual({
+      project: "Test project", classGroup: "Airfield", assetClass: "Taxiways & Aprons", pool: "Airfield", commissioningFY: 2029, opexAYear: "650",
+      spend: [{ fy: 2027, amount: "333333.366" }, { fy: 2028, amount: "333333.366" }, { fy: 2029, amount: "333333.368" }],
+    });
+    const out = draw(), src = readFileSync("src/app/components/pages/ProjectsPage.tsx", "utf8");
+    expect(out).toMatch(/<header>.*aria-label="Search projects".*>Test a new project<\/button>.*<\/header>/);
+    for (const label of ["Name", "Cost", "Opens", "Built over", "Kind of asset", "Who pays for it", "Cost to run"]) expect(src).toContain(`<Field label="${label}"`);
+    expect(src).toContain("form.poolChosen ? {} : { pool: choices.poolFor(e.target.value) }");
+  });
+
+  it("says what is wrong with each field in plain words (covers UI-PG-PROJ-009)", () => {
+    expect(typed().problems).toEqual({});
+    expect([typed({ name: " " }), typed({ name: BAGS.toUpperCase() }), readTest(blank, choices, ["test PROJECT"])].map((r) => [r.project, r.problems.name])).toEqual([[null, "Give it a name."], [null, `There is already a project called ${BAGS.toUpperCase()}.`], [null, "There is already a project called Test project."]]);
+    expect(["", "ten", "0", "-5", "12000000"].map((cost) => typed({ cost }).problems.cost)).toEqual(["Give its cost.", "Write a number, like 12.5.", "The cost must be more than zero.", "Write a number, like 12.5.", "That is $12,000,000 million. Write it in millions."]);
+    expect(typed({ running: "some" }).problems.running).toBe("Write a number, or leave it empty.");
+    expect(typed({ opens: "2026", built: "5" })).toEqual({ project: null, problems: { built: "Work would start in FY2022, but the model starts in FY2025." } });
+    expect(readFileSync("src/app/components/pages/ProjectsPage.tsx", "utf8")).toContain("disabled={!project || props.busy}");
+  });
+
+  it("shows a test project as a row like any other (covers UI-PG-PROJ-010)", () => {
+    const one = typed().project!, two = typed({ name: "New hangar", cost: "45", running: "0.8" }).project!, trial: Trial = { ...emptyTrial, tests: [one, two] }, ran = run({ ...emptyTrial, tests: [one] });
+    const row = others({ ...emptyTrial, tests: [one] }, ran.project_impacts, mine, A, null)[0]!;
+    expect(row).toMatchObject({ kind: "test", name: "Test project", plan: YOURS, spend: "10000", opens: "FY2029", off: false, differs: null });
+    // What it adds is the engine's figure for it. The answer's change is a little less, as it is for any project taken out: the price is set on present values.
+    const out = run(withProjects(emptyTrial, [BAGS], false)), bags = mine.lines.find((l) => l.project === BAGS)!;
+    expect(periods.map((p) => Number(row.adds[p]).toFixed(2))).toEqual(["0.00", "0.29", "0.27"]);
+    expect(answerRows(results.average_price, A, ran.average_price, null).map((x) => priceStep(x.shown, x.tried!).toFixed(2))).toEqual(["0.00", "0.26", "0.25"]);
+    expect(-moved(out)[1]!).toBeLessThan(Number(bags.perPassenger.PSE5));
+    expect(formOf(two)).toEqual({ ...blank, name: "New hangar", cost: "45", running: "0.8", poolChosen: true });
+    const rows = others(trial, undefined, mine, A, B);
+    expect(rows.map((r) => [r.name, r.differs])).toEqual([["Test project", "Not in it"], ["New hangar", "Not in it"]]);
+    expect(withRows(trial, [rows[0]!], false).tests).toEqual([two]);
+    expect(withRows(trial, rows, false)).toEqual(emptyTrial);
+    const html2 = draw({ trial: { ...emptyTrial, tests: [one] }, tried: { results: ran, busy: false, error: null } });
+    expect(html2).toMatch(/Your test projects <small>1 project<\/small>.*Test project.*10\.0.*FY29.*0\.29.*0\.27.*Aero Development Plan/);
+    expect(html2).toContain("All 109 projects");
+  });
+
+  it("shows a kept scenario's test projects as its own (covers UI-PG-PROJ-011)", () => {
+    const tests = [typed().project!, ...testsFrom(results["input:capex"], MAJOR, register(MAJOR).lines.find((l) => l.project === "4.2.01 Check-in hall upgrade")!, A, model)!], name = "Kept";
+    const kept = toModelState(applyEdit(bundledAppState("ridgeway"), { kind: "keepOption", option: KeptOptionSchema.parse({ name, base: A, mix: trialMix(model, A, { ...emptyTrial, tests }, name)! }) }, "2027-01-01T00:00:00Z")).model, e = new Engine(modelNodes(kept.datasets));
+    e.run(kept);
+    const capex = e.result("input:capex"), reg = keptRegister(projectRegister(e.result("project_impacts"), capex, e.result("input:asset_classes"), name, e.result("allocation")), capex)!;
+    expect(reg.lines.length).toBe(110);
+    expect(reg.lines.find((l) => l.project === "Test project")!.plan).toBe(YOURS);
+    const hall = reg.lines.find((l) => l.project === "4.2.01 Check-in hall upgrade")!, was = register(MAJOR).lines.find((l) => l.project === hall.project)!;
+    expect(hall).toMatchObject({ plan: "Terminal Programme", spend: was.spend, commissioned: was.commissioned, assetClass: was.assetClass, pool: was.pool, spent: was.spent });
+    expect(Number(hall.perPassenger.PSE5)).toBeCloseTo(Number(was.perPassenger.PSE5), 8);
+    const row = projectRows(reg, null, register(MAJOR), emptyTrial).find((r) => r.name === hall.project)!;
+    expect([row.names.length, row.differs]).toEqual([3, "Same"]);
+    // Out, it is out in all its parts.
+    expect(projectRows(reg, null, null, withRows(emptyTrial, [row], false)).find((r) => r.name === hall.project)!.off).toBe(true);
+    // The kept scenario compared, its test project can be brought into the one it came from.
+    const back = otherRows({ trial: emptyTrial, tried: null, own: mine, other: reg, shown: A, against: name, capex, classes: e.result("input:asset_classes"), model: kept });
+    expect(back.map((r) => [r.name, r.plan, r.tests.length])).toEqual(expect.arrayContaining([["Test project", YOURS, 1], ["4.2.01 Check-in hall upgrade", "Terminal Programme", 3]]));
+  });
+
+  it("shows the projects only the compared scenario has, out until ticked (covers UI-PG-PROJ-012)", () => {
+    const rows = others(emptyTrial, undefined), all = arranged(projectRows(mine, null, register(MAJOR), emptyTrial), rows, periods);
+    expect(rows.length).toBe(6);
+    expect(all[0]).toMatchObject({ name: "4.2.02 Terminal extension", kind: "other", off: true, plan: "Terminal Programme", differs: "Only in Major redevelopment", spend: "172000", opens: "FY2032" });
+    expect(totalsOf(all, periods)).toEqual(totalsOf(projectRows(mine, null, null, emptyTrial), periods));
+    expect(countWords(rows, MAJOR)).toBe("6 projects only in Major redevelopment");
+    const trial = withRows(emptyTrial, [all[0]!], true), ran = run(trial), now = others(trial, ran.project_impacts);
+    expect(now[0]).toMatchObject({ off: false, part: false, differs: "Same", spend: "172000" });
+    for (const p of periods) expect(Number(now[0]!.adds[p])).toBeCloseTo(Number(all[0]!.adds[p]), 8);
+    expect(countWords(now, MAJOR)).toBe("1 project, 5 more in Major redevelopment");
+    expect(withRows(trial, [now[0]!], false)).toEqual(emptyTrial);
+    // With some parts taken off by their chips it is partly in, and a tick makes it whole.
+    const some = { ...trial, tests: trial.tests.slice(1) }, part = others(some, undefined)[0]!;
+    expect(part.part).toBe(true);
+    expect(withRows(some, [part], true).tests.length).toBe(trial.tests.length);
+    // Still there when another scenario, or none, is compared.
+    expect(others(trial, undefined, mine, A, null)).toMatchObject([{ name: "4.2.02 Terminal extension", plan: "Terminal Programme", off: false, differs: null }]);
+    const out = draw({ against: MAJOR });
+    expect(out).toMatch(/aria-label="All of Terminal Programme"\/>.*Terminal Programme <small>6 projects only in Major redevelopment<\/small>.*Only in Major redevelopment/);
+    expect(out).toContain("All 108 projects");
+    expect(draw({ shown: MAJOR, against: A })).toContain("<small>93 projects, 11 more in Minimal capex</small>");
+    expect(draw({ against: MAJOR, trial, tried: { results: ran, busy: false, error: null } })).toContain("Brought in");
+  });
+
+  it("prices a project brought in as the compared scenario's own rows are (covers UI-PG-PROJ-013)", () => {
+    const capex = model.datasets.capex!, rowsOf = (v: string, p?: string) => capex.rows.filter((r) => r.Version === v && (!p || r.Project === p));
+    // Several kinds of asset and a running cost of its own; its own rise in value; its own life.
+    for (const [project, parts] of [["4.2.02 Terminal extension", 5], ["4.2.03 Gate lounge expansion", 2], ["4.1.01 Apron and taxiway link", 2]] as const) {
+      const tests = testsFrom(results["input:capex"], MAJOR, register(MAJOR).lines.find((l) => l.project === project)!, A, model)!;
+      expect(tests.length).toBe(parts);
+      expect(tests[0]!.project).toBe(project);
+      const real = runMix(engine, model, { base: A, label: TRIAL, tables: { capex: { version: A, rows: [...rowsOf(A), ...rowsOf(MAJOR, project)] } } }, mixState);
+      expect(real.errors).toEqual({});
+      const copy = moved(run({ ...emptyTrial, tests })), same = moved(real.results);
+      copy.forEach((v, i) => expect(v).toBeCloseTo(same[i]!, 8));
+    }
+    // A name the shown scenario already has, for no money, is left to it.
+    const roof = "1.2.08 Terminal roof renewal B", named = testsFrom(results["input:capex"], A, mine.lines.find((l) => l.project === roof)!, MAJOR, model)!;
+    expect(named.map((t) => t.project)).toEqual([`${roof} \u00b7 Buildings`]);
+    expect(runMix(engine, model, trialMix(model, MAJOR, { ...emptyTrial, tests: named })!, mixState).errors).toEqual({});
+    expect(others({ ...emptyTrial, tests: named }, undefined, register(MAJOR), MAJOR, A).find((r) => r.name === roof)).toMatchObject({ off: false, part: false });
+    const bad = { ...results["input:capex"]!, rows: results["input:capex"]!.rows.map((r) => (r.Project === roof ? { ...r, Amount: "-5" } : r)) };
+    expect(testsFrom(bad, A, mine.lines.find((l) => l.project === roof)!, MAJOR, model)).toBeNull();
+    expect(readFileSync("src/app/components/pages/ProjectsPage.tsx", "utf8")).toContain('rows.every((r) => r.off && r.kind === "other" && !r.tests.length)');
   });
 });
