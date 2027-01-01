@@ -1,5 +1,5 @@
 /**
- * What the Passengers page draws (UI-PG-PAX-001 to 008), worked out from `input:traffic` and the growth typed on the page,
+ * What the Passengers page draws (UI-PG-PAX-002 to 008), worked out from `input:traffic` and the growth typed on the page,
  * with no React and no browser. Its adding up by year serves the Costs page too. Numbers are for drawing; exact figures
  * stay the engine's.
  */
@@ -44,29 +44,6 @@ export function keyNames(shown: string, against: string | null, nameOf: (scenari
 /** A count's own scale: millions, or thousands for a small airport. */
 export interface Scale { by: number; unit: string; places: number }
 export const scaleOf = (values: readonly (number | null)[]): Scale => { const most = Math.max(0, ...values.map((v) => v ?? 0)); return most >= 1e6 || most === 0 ? { by: 1e6, unit: "million", places: 2 } : most >= 1e4 ? { by: 1e3, unit: "thousand", places: 1 } : { by: 1, unit: "", places: 0 }; };
-
-/** From one figure to another in words, by the figures as they are shown. */
-export const turn = (from: string, to: string): "rising to" | "falling to" | "and still" => (Number(to) > Number(from) ? "rising to" : Number(to) < Number(from) ? "falling to" : "and still");
-
-export interface PassengerFact {
-  from: { year: string; value: string };
-  /** Null where one year is all there is. */
-  to: { year: string; value: string; how: ReturnType<typeof turn> } | null;
-  unit: string;
-  /** Against the compared scenario in the last year: the difference of the two figures as they are shown. */
-  gap: { value: string; way: "more" | "fewer" | "same" } | null;
-}
-/** UI-PG-PAX-001: the page's headline: passengers in the first and last year drawn, and how many more than the compared scenario. */
-export function passengerFact(years: readonly string[], shown: readonly (number | null)[], against: readonly (number | null)[] | null): PassengerFact | null {
-  const at = shown.flatMap((v, i) => (v === null ? [] : [i])), first = at[0], last = at[at.length - 1];
-  if (first === undefined || last === undefined) return null;
-  const s = scaleOf(shown), say = (v: number) => (v / s.by).toFixed(s.places), a = say(shown[first]!), b = say(shown[last]!), theirs = against?.[last] ?? null;
-  const d = theirs === null ? 0 : Number(b) - Number(say(theirs));
-  return {
-    from: { year: years[first]!, value: a }, to: last === first ? null : { year: years[last]!, value: b, how: turn(a, b) }, unit: s.unit,
-    gap: theirs === null ? null : { value: Math.abs(d).toFixed(s.places), way: Number(d.toFixed(s.places)) === 0 ? "same" : d > 0 ? "more" : "fewer" },
-  };
-}
 
 export type PassengerCut = "total" | "market" | "airline";
 /** UI-PG-PAX-003: what the passengers can be cut by. */

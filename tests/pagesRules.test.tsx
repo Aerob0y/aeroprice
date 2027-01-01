@@ -161,7 +161,7 @@ describe("wash-ups", () => {
     expect(moveWords({ ...sums[1]!, moves: [] }, false)).toEqual(["Under a cent per passenger"]);
     const out = text(draw());
     expect(out).toMatch(/PSE5 FY29 to FY33 \$29\.3m back to airlines If paid: \$0\.04 less per passenger in PSE5, \$1\.93 less in PSE6/);
-    expect(out).toContain("The price before and after all of it is paid: PSE4 $15.83 to $15.77 , PSE5 $19.46 to $19.38 , PSE6 $16.82 to $14.86");
+    expect(out).not.toContain("all of it is paid");
     // Paid into the scenario's price already: the same change, back from the price it has.
     const paid: Table = { ...results.carried_amount!, rows: results.washup_payments!.rows.filter((r) => r.Version === A).map((r) => ({ Version: A, FY: r.FY!, Charge: r.Charge!, Paid: r.Payment! })) }, held = washupPrices({ ...results, carried_amount: paid }, A, periods);
     expect(held.inPrice).toBe(true);

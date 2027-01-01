@@ -406,9 +406,6 @@ export function ReceiptCard(props: ReceiptCardProps) {
   );
 }
 
-/** UI-PG-037: the page's one headline fact, its numbers in `<b>`. */
-export const Fact = (props: { children: ReactNode }) => <p className="pg-fact">{props.children}</p>;
-
 export interface PeriodTile { period: string; years: string; value: ReactNode; line?: ReactNode }
 export interface PeriodTilesProps {
   tiles: readonly PeriodTile[];

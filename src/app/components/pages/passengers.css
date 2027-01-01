@@ -1,7 +1,6 @@
-/* Passengers (UI-PG-PAX-001 to 008): the figure fills the screen's height, each year's growth under its own bar. */
+/* Passengers (UI-PG-PAX-002 to 008): the figure fills the screen's height, each year's growth under its own bar. */
 .app .pg-pax { display: flex; flex-direction: column; gap: 12px; height: calc(var(--pg-h, 100vh) - 40px); min-height: 740px; }
 @media (min-width: 1800px) { .app .pg-pax { height: calc(var(--pg-h, 100vh) - 48px); gap: 16px; } }
-.pg-pax > .pg-fact { flex: none; }
 
 /* One strip of touching boxes. */
 .pg-pax-year { position: relative; }

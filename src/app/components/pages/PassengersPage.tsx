@@ -1,13 +1,13 @@
 /**
- * Passengers (UI-PG-PAX-001 to 008): how many are expected, and what a different forecast does to the price. The growth of
+ * Passengers (UI-PG-PAX-002 to 008): how many are expected, and what a different forecast does to the price. The growth of
  * each year is typed right under its bar; the answer stands beside the page. What is drawn is in `pages/passengers.ts`.
  */
 import { useMemo, useRef, useState } from "react";
-import { compared, drawnYears, grown, growthRates, keyNames, packChart, passengerFact, passengerSeries, PASSENGER_CUTS, CUT_COLUMN, scaleOf, triedRates, yearSums, YOURS, type PassengerCut } from "../../pages/passengers.js";
+import { compared, drawnYears, grown, growthRates, keyNames, packChart, passengerSeries, PASSENGER_CUTS, CUT_COLUMN, scaleOf, triedRates, yearSums, YOURS, type PassengerCut } from "../../pages/passengers.js";
 import type { Workspace } from "../../pages/workspace.js";
 import { growthOf, readGrowth, setGrowth, shiftGrowth, trialBase, type Growth } from "../../tryIt.js";
 import type { FigureProps, UnderRow } from "./Figure.js";
-import { Fact, FigureCard, HoldButton } from "./parts.js";
+import { FigureCard, HoldButton } from "./parts.js";
 import { Stage } from "./Stage.js";
 import "./passengers.css";
 
@@ -41,7 +41,7 @@ export function PassengersPage(props: { ws: Workspace }) {
     const own = sums(shown, "Passengers"), theirs = against === null ? null : sums(against, "Passengers"), trying = grown(base, growth, years), scale = scaleOf([...own, ...(trying ?? [])]);
     const line = (values: (number | null)[]) => [{ name: pick.names.against, role: "against" as const, values }], rates = growthRates(traffic, shown, years);
     return {
-      fact: passengerFact(years, own, theirs), scale, passengers: passengerSeries(traffic, pick, years, cut, trying, scale.by),
+      scale, passengers: passengerSeries(traffic, pick, years, cut, trying, scale.by),
       growth: [{ name: pick.names.shown, role: "shown" as const, values: rates }, ...(against === null ? [] : line(growthRates(traffic, against, years))), ...(trying && base ? [{ name: YOURS, role: "trial" as const, values: triedRates(rates, growth, years, base) }] : [])],
       flights: [{ name: pick.names.shown, role: "shown" as const, values: sums(shown, "Movements") }, ...(against === null ? [] : line(sums(against, "Movements")))],
     };
@@ -66,10 +66,8 @@ export function PassengersPage(props: { ws: Workspace }) {
     </FigureCard>
   );
   // A figure and its "million" stay on one line.
-  const { fact } = d, say = (v: string) => (fact?.unit ? `${v}\u00a0${fact.unit}` : v);
   return (
     <div className="pg-pax">
-      {fact && <Fact><b>{say(fact.from.value)}</b> passengers in {fact.from.year}{fact.to && <>, {fact.to.how} <b>{say(fact.to.value)}</b> by {fact.to.year}</>}{fact.gap && against !== null && <>, {fact.gap.way === "same" ? "the same as" : <><b>{say(fact.gap.value)}</b> {fact.gap.way} than</>} {against}</>}.</Fact>}
       <Stage side="under" figures={[
         { id: "passengers", title: "Passengers", render: (small) => figure({ title: "Passengers", unit: unit(scale.unit), series: d.passengers, stacked: cut !== "total", fmt, axis }, { measure: "Passengers", series: CUT_COLUMN[cut] }, small, true) },
         { id: "growth", title: "Growth each year", render: (small) => figure({ title: "Growth each year", unit: "%", series: d.growth, fmt: percent, axis: (v) => `${v < 0 ? "−" : ""}${Math.abs(v)}%` }, null, small) },

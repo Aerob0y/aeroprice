@@ -1,9 +1,9 @@
-/** The Projects page (UI-PG-PROJ-001 to 016), run on Ridgeway Alpine. */
+/** The Projects page (UI-PG-PROJ-002 to 016), run on Ridgeway Alpine. */
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup as html } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ProjectsPage } from "../src/app/components/pages/ProjectsPage.js";
-import { arranged, changeWords, countWords, differsWords, formOf, isSmaller, keptRegister, opensWords, otherRows, projectFact, projectFacts, projectRows, projectYears, readTest, statusesOf, testChoices, testsFrom, totalsOf, withChange, withProjects, withRows, YOURS, type TestForm } from "../src/app/pages/projects.js";
+import { arranged, changeWords, countWords, differsWords, formOf, isSmaller, keptRegister, opensWords, otherRows, projectFacts, projectRows, projectYears, readTest, statusesOf, testChoices, testsFrom, totalsOf, withChange, withProjects, withRows, YOURS, type TestForm } from "../src/app/pages/projects.js";
 import { answerRows, emptyTrial, pricedPeriods, priceStep, setProject, trialChips, trialMix, type Trial } from "../src/app/pages/trial.js";
 import type { Workspace } from "../src/app/pages/workspace.js";
 import { bundledAppState } from "../src/app/southlake.js";
@@ -34,11 +34,6 @@ const workspace = (over: Partial<Workspace> = {}): Workspace => {
 const draw = (over: Partial<Workspace> = {}) => html(<ProjectsPage ws={workspace(over)} />);
 
 describe("the projects page", () => {
-  it("says how many projects, their cost and what they add where that is most (covers UI-PG-PROJ-001)", () => {
-    expect(projectFact(projectRows(mine, null, null, emptyTrial), periods)).toEqual({ count: 108, of: 108, cost: "115.7", adds: "2.70", period: "PSE5" });
-    expect(projectFact([], periods)).toBeNull();
-    expect(draw()).toContain("<b>108</b> projects costing <b>$115.7m</b> add up to <b>$2.70</b> a passenger, in PSE5.");
-  });
 
   it("lists the projects under their plans, largest effect first, with exact totals (covers UI-PG-PROJ-002)", () => {
     const rows = projectRows(mine, null, theirs, emptyTrial), most = rows.map((r) => Math.max(...periods.map((p) => Math.abs(Number(r.adds[p] ?? 0)))));
@@ -247,13 +242,11 @@ describe("the projects page", () => {
     expect(readFileSync("src/app/components/pages/ProjectsPage.tsx", "utf8")).toContain('rows.every((r) => r.off && r.kind === "other" && !r.tests.length)');
   });
 
-  it("opens on what is in as tried (covers UI-PG-PROJ-014)", () => {
+  it("totals what is in as tried, with no sentence over the table (covers UI-PG-PROJ-014)", () => {
     const plan = mine.lines.filter((l) => l.plan === "Renewals & Sustaining").map((l) => l.project), trial = withProjects(emptyTrial, plan, false), ran = run(trial), out = draw({ trial, tried: { results: ran, busy: false, error: null } });
-    expect(out).toContain("<b>4</b> projects costing <b>$65.7m</b> add up to <b>$2.28</b> a passenger, in PSE5.");
     expect(out).toMatch(/<tfoot>.*4 of 108 projects.*65\.7.*2\.28/);
-    const none = withProjects(emptyTrial, mine.lines.map((l) => l.project), false);
-    expect(draw({ trial: none })).toContain("None of the <b>108</b> projects is in the price.");
-    expect(draw({ trial: withProjects(none, [RUNWAY], true) })).toContain("<b>1</b> project costing <b>$37.7m</b> adds <b>$1.29</b> a passenger");
+    expect(draw()).toMatch(/<tfoot>.*All 108 projects.*115\.7.*2\.70/);
+    for (const page of [out, draw()]) { expect(page).not.toContain("pg-fact"); expect(page).not.toContain("a passenger, in PSE5"); }
   });
 
   it("moves and resizes a project brought in as its own rows would be (covers UI-PG-PROJ-015)", () => {

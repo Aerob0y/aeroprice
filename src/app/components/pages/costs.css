@@ -1,7 +1,6 @@
-/* Costs (UI-PG-COST-001 to 008): the figure and, at its right, the list that changes it, on one card the height of the screen. */
+/* Costs (UI-PG-COST-002 to 008): the figure and, at its right, the list that changes it, on one card the height of the screen. */
 .app .pg-costs { display: flex; flex-direction: column; gap: 12px; height: calc(var(--pg-h, 100vh) - 40px); min-height: 680px; }
 @media (min-width: 1800px) { .app .pg-costs { height: calc(var(--pg-h, 100vh) - 48px); gap: 16px; } }
-.pg-costs > .pg-fact { flex: none; }
 .pg-costs .pg-stage-main .pg-card-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(350px, 34%); grid-template-rows: minmax(0, 1fr); gap: 20px; padding-right: 0; padding-bottom: 0; }
 .pg-costs .pg-stage-main .pg-card-body > :first-child { padding-bottom: 12px; }
 /* Table in place of the chart: its box keeps to its own side. */

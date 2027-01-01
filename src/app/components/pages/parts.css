@@ -261,8 +261,6 @@ button.pg-receipt-row:hover:not(:disabled) { background: #F5F7FA; }
 .pg-receipt-mini .pg-receipt-bar { height: 8px; }
 .pg-receipt-mini .pg-receipt-bar i { top: 0; min-width: 1px; }
 
-.pg-fact { margin: 0; max-width: 60em; font: 400 19px/28px var(--title-font); color: var(--ink-2); text-wrap: pretty; }
-.pg-fact b, .pg-fact strong { font-weight: 600; color: var(--ink); }
 
 /* A tile for each pricing period: an even share of the row, and never less than its figures on one line, or a sentence on three. */
 .pg-tiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(min-content, 1fr); gap: 10px; margin: -3px; padding: 3px; overflow-x: auto; scrollbar-width: none; position: relative; flex: none; }
@@ -340,7 +338,6 @@ button.pg-tile:hover:not(:disabled) { border-color: var(--pg-effect); }
   .pg-receipt-total .pg-receipt-value { font-size: 19px; }
   .pg-receipt-mini { grid-template-columns: fit-content(76%) minmax(0, 1fr); column-gap: 6px; }
   .pg-receipt-page { font-size: 13px; }
-  .pg-fact { padding-inline: 12px; font-size: 17px; line-height: 24px; }
   .pg-tiles { gap: 8px; margin: 0; padding: 3px 12px; scroll-padding: 12px; }
   .pg-tile, .pg-tile:hover:not(:disabled) { padding: 8px 10px 9px; }
   .pg-tile-line:not(.pg-tile-whole) { min-width: 128px; }

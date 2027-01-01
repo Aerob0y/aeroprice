@@ -1,16 +1,16 @@
 /**
- * Costs (UI-PG-COST-001 to 008): what it costs to run the airport, and what costs do to the price. The figure and the list
+ * Costs (UI-PG-COST-002 to 008): what it costs to run the airport, and what costs do to the price. The figure and the list
  * that changes it stand on one card; the answer stands beside the page. What is drawn is in `pages/costs.ts`.
  */
 import { useMemo, useState } from "react";
-import { allCosts, average, chargedEach, chargedShare, costFact, costSeries, COST_CUTS, divisionLines, moved, type CostCut } from "../../pages/costs.js";
+import { allCosts, average, chargedEach, chargedShare, costSeries, COST_CUTS, divisionLines, moved, type CostCut } from "../../pages/costs.js";
 import { dollars, dollarTick, type FigSeries } from "../../pages/figure.js";
 import { compared, drawnYears, keyNames, packChart, yearSums, YOURS } from "../../pages/passengers.js";
 import { isEmpty, setDivision } from "../../pages/trial.js";
 import { BLOCK_NAMES, withTerm } from "../../pages/words.js";
 import type { Workspace } from "../../pages/workspace.js";
 import type { FigureProps } from "./Figure.js";
-import { Fact, FigureCard, Stepper } from "./parts.js";
+import { FigureCard, Stepper } from "./parts.js";
 import { Stage } from "./Stage.js";
 import { TRIAL, useTrialTables } from "./useTrial.js";
 import "./costs.css";
@@ -43,7 +43,7 @@ export function CostsPage(props: { ws: Workspace }) {
       return [{ name: names.shown, role: "shown", values: mine }, ...(other ? [{ name: names.against, role: "against" as const, values: other }] : []), ...(line ? [{ name: YOURS, role: "trial" as const, values: line }] : [])];
     };
     return {
-      fact: costFact(years, own.costs, own.passengers), costs: costSeries(forecast, shown, years, cut, divisions, own, theirs, trying),
+      costs: costSeries(forecast, shown, years, cut, divisions, own, theirs, trying),
       list: divisions.map((l) => ({ ...l, own: average(years.map((_, i) => l.values[i] ?? 0)), tried: after && (after.get(l.division) ?? 0) })),
       all: { own: average(own.costs), tried: trying && average(trying.costs) },
       charged: lines(chargedEach(each, shown, years), against === null ? null : chargedEach(each, against, years), trying && chargedEach(triedEach, TRIAL, years)),
@@ -82,10 +82,8 @@ export function CostsPage(props: { ws: Workspace }) {
       {list}
     </FigureCard>
   );
-  const { fact } = d;
   return (
     <div className="pg-costs" aria-busy={!empty && ws.tried.busy}>
-      {fact && <Fact>Running the airport costs <b>{`$${fact.from.value}m`}</b> in {fact.from.year}{fact.to && <>, {fact.to.how} <b>{`$${fact.to.value}m`}</b> by {fact.to.year}</>}{fact.each !== null && <>, <b>{money(fact.each)}</b> a passenger</>}.</Fact>}
       <Stage side="under" figures={[
         { id: "costs", title: "Running costs", render: (small) => figure({ title: per ? "Running costs per passenger" : cost, unit: per ? "$ per passenger" : "$ million", series: aged(d.costs), stacked: cut !== "total", fmt: per ? money : one, axis: per ? dollarTick : (v) => String(Number(v.toFixed(2))) }, per || !results.opex_forecast ? null : { node: "opex_forecast", measure: "Amount", series: cut === "total" ? null : cut === "pool" ? "Pool" : "Division" }, small, true) },
         { id: "charged", title: "Charged to airlines per passenger", render: (small) => figure({ title: "Charged to airlines per passenger", unit: "$ per passenger", series: aged(d.charged), fmt: money, axis: dollarTick }, { node: "opex_per_passenger", measure: "Opex per passenger", series: null }, small) },

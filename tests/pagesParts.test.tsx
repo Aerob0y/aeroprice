@@ -1,8 +1,8 @@
 /** The pages' small parts (UI-PG-028 to UI-PG-038, 043, 045 to 049, 052 to 054). */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { renderToStaticMarkup as html } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Card, DataTable, Fact, FigureCard, FigureNumbers, HoldButton, PeriodTiles, Receipt, ReceiptCard, Segmented, ShareMenu, Stepper, StepsCard, Tick, type Column } from "../src/app/components/pages/parts.js";
+import { Card, DataTable, FigureCard, FigureNumbers, HoldButton, PeriodTiles, Receipt, ReceiptCard, Segmented, ShareMenu, Stepper, StepsCard, Tick, type Column } from "../src/app/components/pages/parts.js";
 import { fileName } from "../src/app/components/pages/picture.js";
 import { Stage } from "../src/app/components/pages/Stage.js";
 import { dollars, drawReceipt, figureTable, heldStep, readStep, receiptAmount, receiptScale, receiptTable, sortRows, stepText, swapped, tableLines } from "../src/app/pages/figure.js";
@@ -182,9 +182,10 @@ describe("receipt, fact, tiles and stage", () => {
     expect(out).toContain('<div class="pg-stage-main">b:false</div>');
     expect(out.match(/aria-label="Show \w large"/g)).toEqual(['aria-label="Show A large"', 'aria-label="Show C large"', 'aria-label="Show D large"']);
   });
-  it("writes the fact as one sentence (covers UI-PG-037)", () => {
-    expect(html(<Fact>The price is <b>$19.46</b>.</Fact>)).toBe('<p class="pg-fact">The price is <b>$19.46</b>.</p>');
-    expect(css).toMatch(/\.pg-fact b[^{]*\{ font-weight: 600/);
+  it("has no headline sentence for a page to put over its content (covers UI-PG-037)", () => {
+    const dir = "src/app/components/pages", files = readdirSync(dir).filter((f) => /\.(tsx|css)$/.test(f)).map((f) => readFileSync(`${dir}/${f}`, "utf8"));
+    expect(files.length).toBeGreaterThan(10);
+    for (const f of files) expect(f).not.toMatch(/pg-fact|<Fact[ >]/);
   });
   it("gives each period a tile and marks the picked one (covers UI-PG-038)", () => {
     const out = html(<PeriodTiles label="Price" picked="PSE5" onPick={none} tiles={[{ period: "PSE4", years: "FY2026 to FY2028", value: "$15.83" }, { period: "PSE5", years: "FY2029 to FY2033", value: "$19.46", line: "B $20.96" }]} />);

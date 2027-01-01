@@ -1,10 +1,10 @@
-/** The Passengers page (UI-PG-PAX-001 to 008), on Ridgeway Alpine run through the engine. */
+/** The Passengers page (UI-PG-PAX-002 to 008), on Ridgeway Alpine run through the engine. */
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup as html } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { actualYears } from "../src/app/actuals.js";
 import { PassengersPage } from "../src/app/components/pages/PassengersPage.js";
-import { drawnYears, grown, growthRates, packChart, passengerFact, passengerSeries, triedRates, yearSums, YOURS } from "../src/app/pages/passengers.js";
+import { drawnYears, grown, growthRates, packChart, passengerSeries, triedRates, yearSums, YOURS } from "../src/app/pages/passengers.js";
 import { emptyTrial, pricedPeriods, trialMix, type Trial } from "../src/app/pages/trial.js";
 import type { Workspace } from "../src/app/pages/workspace.js";
 import { bundledAppState } from "../src/app/southlake.js";
@@ -28,16 +28,6 @@ const page = (over?: Partial<Workspace>) => html(<PassengersPage ws={ws(over)} /
 const css = readFileSync("src/app/components/pages/passengers.css", "utf8"), source = readFileSync("src/app/components/pages/PassengersPage.tsx", "utf8");
 
 describe("Passengers", () => {
-  it("opens with the forecast in one sentence (covers UI-PG-PAX-001)", () => {
-    expect(text(page())).toContain("2.40 million passengers in FY26, rising to 3.88 million by FY38, 1.12 million more than Last plan.");
-    expect(text(page({ against: null }))).toContain("rising to 3.88 million by FY38.");
-    expect(passengerFact(years, sums(DOWN), sums(SHOWN))).toMatchObject({ to: { how: "falling to" }, gap: { way: "fewer" } });
-    expect(passengerFact(["FY2026", "FY2027"], [80_000, 90_400], [80_000, null])).toEqual({ from: { year: "FY2026", value: "80.0" }, to: { year: "FY2027", value: "90.4", how: "rising to" }, unit: "thousand", gap: null });
-    // The gap is that of the figures as they are written: 3.00 less 2.00.
-    expect(passengerFact(["FY2026"], [3_004_999], [1_995_001])).toMatchObject({ to: null, gap: { value: "1.00", way: "more" } });
-    expect(passengerFact(years, [null], null)).toBeNull();
-  });
-
   it("draws the engine's passengers, and the trial's once a growth is changed (covers UI-PG-PAX-002)", () => {
     const own = pricedYears(average, SHOWN).map((p) => p.passengers);
     expect(years).toHaveLength(13);

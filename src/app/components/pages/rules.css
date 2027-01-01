@@ -34,9 +34,6 @@
 .app .pg-rules-sums .pg-tile-line > span { display: inline-block; }
 .app .pg-rules-way { display: block; font-size: 15px; line-height: 20px; font-weight: 600; }
 .app .pg-rules-was { display: block; color: var(--quiet); font-size: 13px; line-height: 18px; font-weight: 400; }
-.app .pg-rules-all { margin: 10px 0 0; font-size: 14px; line-height: 22px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.app .pg-rules-all > span { white-space: nowrap; }
-.app .pg-rules-all b { font-weight: 600; color: var(--ink); }
 .app .pg-rules-sums > *, .app .pg-rules-marks, .app .pg-rules-sofar, .app .pg-rules-figures { transition: opacity .15s .15s; }
 .app .pg-rules-washups [aria-busy="true"]:is(.pg-rules-marks, .pg-rules-sofar, .pg-rules-figures), .app .pg-rules-sums[aria-busy="true"] > * { opacity: .45; }
 .app .pg-rules-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 16px; }

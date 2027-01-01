@@ -33,8 +33,11 @@ rebuild is **pages designed for a job**. Each chart still exists; most of them m
 7. **Words on buttons.** "Chart | Table", "Share", "Keep as a scenario". No row of unlabelled icons.
 8. **Plain names first.** "Running costs (opex)", "Return on investment (WACC)". The pricing term follows in brackets
    the first time it appears on a page.
-9. **No captions that explain the screen.** The only prose on a page is one headline fact worked out from the numbers
-   ("114 projects costing $412m add $2.10 to the PSE5 price") and, on Rules, the questions themselves.
+9. **No captions and no written statements.** No sentence explains the screen, and none restates its figures. (The
+   first build put one headline sentence over Passengers, Costs and Projects; Michael, 2027-01-01: "I want to remove
+   all written statements like this." They are gone: UI-PG-037.) What stays in words is what a reader cannot get from
+   a figure: on Rules, which scenario is the plan and which is now expected, and each wash-up rule said from its
+   settings.
 10. **Numbers get the room.** Tables put the unit in the heading, line numbers up on the decimal point, write "–" for
     nothing, pin the first column and draw a small bar in a cell where size matters.
 11. **Graphs start from zero**, shade the pricing periods, and name no line beside the line (names go in the key).
@@ -62,7 +65,7 @@ Job: what is the price, and what is it made of.
 
 Job: how many passengers are expected, and what a different forecast does to the price.
 
-- One headline fact. Main: passengers by year as bars, the compared scenario dashed, the trial as a line, with the
+- Main: passengers by year as bars, the compared scenario dashed, the trial as a line, with the
   growth boxes under the years (the Try it pattern, reused as is: plus over, minus under, every year up or down).
   Cut by: total, market, airline.
 - Small graphs: growth each year, flights.
@@ -73,7 +76,6 @@ Job: how many passengers are expected, and what a different forecast does to the
 
 Job: what it costs to run the airport, and what costs do to the price.
 
-- One headline fact ("Running the airport costs $38.9m in FY29, $8.47 of the $18.63 price").
 - Main: running costs by year, stacked. Cut by: total, division, cost pool, per passenger.
 - Under it: "All running costs" with a stepper in 1% steps, and a row for each division with its own stepper. Taking a
   division to -100% shows what it adds to the price.
@@ -87,7 +89,7 @@ Job: what it costs to run the airport, and what costs do to the price.
 
 Job: what each project adds to the price, and what if one is taken out, moved, resized or added.
 
-- One headline fact. The table is the page, full width, with the answer panel beside it.
+- The table is the page, full width, with the answer panel beside it.
 - Columns: tick, project (code small, name), cost $m, year it opens, what it adds per passenger in each pricing
   period (with a bar), and how it differs in the compared scenario (same, not in it, cost or year different).
 - Rows under their plan, largest effect first, each plan with a total and a tick for the whole plan. Within a plan
@@ -157,7 +159,7 @@ components. The classic UI's files change only where the two meet (`App.tsx`, `n
 | Answer | `components/pages/Answer.tsx` | "What it does to the price": periods, chips, Keep, Clear |
 | Figure | `components/pages/Figure.tsx` | The one chart: bars, stacked bars, lines, steps; large or small |
 | Stage | `components/pages/Stage.tsx` | A main spot and small graphs that swap into it |
-| Parts | `components/pages/parts.tsx` | Card with a coloured header bar, Segmented (cut by, Chart \| Table), Stepper, ShareMenu, DataTable, Fact |
+| Parts | `components/pages/parts.tsx` | Card with a coloured header bar, Segmented (cut by, Chart \| Table), Stepper, ShareMenu, DataTable |
 
 ```ts
 interface Trial {

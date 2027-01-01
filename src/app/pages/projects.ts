@@ -1,5 +1,5 @@
 /**
- * The Projects page's working-out (UI-PG-PROJ-001 to 016): each project's cost, opening year and share of the price, as
+ * The Projects page's working-out (UI-PG-PROJ-002 to 016): each project's cost, opening year and share of the price, as
  * the scenario has it or as the trial makes it, the plans' totals, how each differs in the compared scenario, and the
  * words for its facts; then the projects that are not the scenario's own: those typed on the page and those only the
  * compared scenario has, which the trial brings in as test projects. Totals are added exactly; the plain numbers are for drawing and sorting.
@@ -103,16 +103,6 @@ export function totalsOf(rows: readonly ProjectRow[], periods: readonly string[]
   return { count: inIt.length, spend: sum(inIt.map((r) => r.spend)), adds: Object.fromEntries(periods.map((p) => [p, inIt.length ? sum(inIt.map((r) => r.adds[p])) : null])) };
 }
 
-/**
- * UI-PG-PROJ-001, 014: how many of the projects are in, what they cost and what they add in the period where that is most,
- * as the trial has them: the figures of the table's own total. Null with none to count.
- */
-export function projectFact(rows: readonly ProjectRow[], periods: readonly string[]): { count: number; of: number; cost: string; adds: string; period: string } | null {
-  const mine = counted(rows), t = totalsOf(mine, periods);
-  if (!mine.length || !periods.length) return null;
-  const at = (p: string) => new Decimal(t.adds[p] ?? 0), top = periods.reduce((a, b) => (at(b).gt(at(a)) ? b : a));
-  return { count: t.count, of: mine.length, cost: millions(t.spend), adds: at(top).toFixed(2), period: top };
-}
 
 /** UI-PG-PROJ-004: the trial with these projects all in or all out, whatever else is changed about each kept. */
 export function withProjects(trial: Trial, names: readonly string[], on: boolean): Trial {

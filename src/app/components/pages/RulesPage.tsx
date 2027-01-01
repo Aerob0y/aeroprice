@@ -280,7 +280,6 @@ function WashupCard({ ws }: { ws: Workspace }) {
   const wrong = read.wrong ?? (now.kind === "wrong" && !busy ? now.message : null), line = wrong ?? (!base ? `${shown || "This model"} is not measured against an earlier plan, so there is nothing to settle.` : null), nothing = "Nothing is settled: the airport bears any difference.";
   const [lead, mid, end] = base ? planWords(versions, base, shown) : ["", "", ""], edit = rules.free && !wrong, off = !!ws.keeping;
   const undo = edit && rules.steps > 0 && <span className="pg-rules-undo"><button className="pg-act" disabled={off} onClick={() => rules.back(1)}>Undo last change</button>{rules.steps > 1 && rules.steps <= MOST_BACK && <button className="pg-act" disabled={off} onClick={() => rules.back(rules.steps)}>{`Undo all ${rules.steps} changes`}</button>}</span>;
-  const moved = price.rows.filter((r) => r.change);
   return (
     <Card tone="cause" title="What if things turn out differently from the plan?" sub={isEmpty(ws.trial) || line ? "Wash-ups" : `Wash-ups, ${ws.nameOf(shown)} without your changes`}>
       {line ? <p className="pg-rules-line">{now.kind === "none" && !base && !wrong ? nothing : line}</p> : <div className="pg-rules-washups" ref={box}>
@@ -288,7 +287,6 @@ function WashupCard({ ws }: { ws: Workspace }) {
         {rules.problem && <p className="pg-rules-problem" role="alert">{rules.problem}</p>}
         {sums.length > 0 && <div className="pg-rules-sums" aria-busy={busy} aria-live="polite">
           <PeriodTiles label="Settled in each pricing period" tiles={sums.map((s) => { const o = old?.find((x) => x.period === s.period); return { period: s.period, years: s.years, value: <Amount now={s.settled} was={old ? o?.settled ?? 0 : undefined} busy={busy} />, line: moveWords(s, price.inPrice, old ? o ?? { ...s, settled: 0, moves: [] } : undefined).flatMap((t, i) => [" ", <span key={i}>{t}</span>]) }; })} />
-          {moved.length > 0 && <p className="pg-rules-all">{price.inPrice ? "The price without and with all of it: " : "The price before and after all of it is paid: "}{moved.flatMap((r, i) => [i ? " " : "", <span key={r.period}>{r.period} <b>{`${money(r.without)} to ${money(r.with)}`}</b>{i < moved.length - 1 ? "," : ""}</span>])}</p>}
         </div>}
         {mine.length === 0 && <p className="pg-rules-line">{file?.rows.length ? `No rule applies to ${shown}. ${nothing}` : nothing}</p>}
         <div className="pg-rules-list">{mine.map((v) => { const key = origin(v.rule.name); return <RuleCard key={key} view={v} open={open === key} toggle={() => setOpen(open === key ? null : key)} busy={busy} listed={ws.phone || narrow}

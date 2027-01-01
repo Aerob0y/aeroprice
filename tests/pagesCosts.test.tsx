@@ -1,9 +1,9 @@
-/** The Costs page (UI-PG-COST-001 to 008), on Ridgeway Alpine run through the engine. */
+/** The Costs page (UI-PG-COST-002 to 008), on Ridgeway Alpine run through the engine. */
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup as html } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { CostsPage } from "../src/app/components/pages/CostsPage.js";
-import { allCosts, average, chargedEach, chargedShare, costFact, costSeries, divisionLines, perPassenger, type CostCut } from "../src/app/pages/costs.js";
+import { allCosts, average, chargedEach, chargedShare, costSeries, divisionLines, perPassenger, type CostCut } from "../src/app/pages/costs.js";
 import { drawnYears, yearSums, YOURS } from "../src/app/pages/passengers.js";
 import { emptyTrial, pricedPeriods, setDivision, trialMix, type Trial } from "../src/app/pages/trial.js";
 import type { Workspace } from "../src/app/pages/workspace.js";
@@ -32,12 +32,6 @@ const page = (over?: Partial<Workspace>) => html(<CostsPage ws={ws(over)} />), t
 const css = readFileSync("src/app/components/pages/costs.css", "utf8"), source = readFileSync("src/app/components/pages/CostsPage.tsx", "utf8");
 
 describe("Costs", () => {
-  it("opens with what the airport costs to run in one sentence (covers UI-PG-COST-001)", () => {
-    expect(page().replace(/<[^>]+>/g, "")).toContain("Running the airport costs $33.2m in FY26, rising to $54.4m by FY38, $14.01 a passenger.");
-    expect(costFact(["FY2026", "FY2027"], [2, 1], [1e5, null])).toEqual({ from: { year: "FY2026", value: "2.0" }, to: { year: "FY2027", value: "1.0", how: "falling to" }, each: null });
-    expect(costFact([], [], [])).toBeNull();
-  });
-
   it("draws the engine's running costs with the compared total dashed (covers UI-PG-COST-002)", () => {
     const total = (v: string) => years.map((fy) => results.opex_share!.rows.filter((r) => r.Version === v && r.FY === fy).reduce((a, r) => a + Number(r["Total opex"]), 0) / 1e3);
     const [mine, other] = series("total");

@@ -1,4 +1,4 @@
-/* Projects (UI-PG-PROJ-001 to 016): the table fills what the headline leaves of the screen. */
+/* Projects (UI-PG-PROJ-002 to 016): the table fills the screen. */
 .app .pg-projects-page { display: flex; flex-direction: column; gap: 12px; height: calc(var(--pg-h, 100vh) - 40px); min-height: 480px; }
 .app .pg-projects-table { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .app .pg-projects-table > .pg-card > .pg-card-body { padding-block: 4px 0; }
@@ -10,8 +10,8 @@
 .app .pg-projects-tools .pg-projects-new[aria-expanded="true"] { background: var(--pg-cause-tint); }
 /* The card's own corners stay round under the total. */
 .app .pg-projects-table .pg-table-box { border-radius: 0 0 11px 11px; }
-.app .pg-projects-page :is(td.pg-num, .pg-fact b) { transition: opacity .15s .15s; }
-.app .pg-projects-page[aria-busy="true"] :is(td.pg-num, .pg-fact b) { opacity: .5; }
+.app .pg-projects-page td.pg-num { transition: opacity .15s .15s; }
+.app .pg-projects-page[aria-busy="true"] td.pg-num { opacity: .5; }
 .app .pg-projects-code { font-size: 12px; color: var(--quiet); font-weight: 400; }
 .app .pg-projects-changed { display: inline-block; font-size: 13px; font-weight: 600; color: var(--pg-cause); }
 .app .pg-projects-same { color: var(--quiet); }

@@ -1,5 +1,5 @@
 /**
- * Projects (UI-PG-PROJ-001 to 016): what each project adds to the price per passenger, and taking one out, moving it or
+ * Projects (UI-PG-PROJ-002 to 016): what each project adds to the price per passenger, and taking one out, moving it or
  * resizing it, testing a new one, and bringing one in from the compared scenario. The table is the page; the answer stands beside it (the frame draws it). The rules are in `pages/projects.ts`.
  */
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
@@ -9,14 +9,14 @@ import { filterRegister, projectRegister } from "../../../graphing/projectRegist
 import { useDemand } from "../../demand.js";
 import { dollars, dollarTick } from "../../pages/figure.js";
 import {
-  arranged, BUILT_OVER, counted, countWords, formOf, isSmaller, keptRegister, millions, otherRows, projectFact, projectFacts, projectRows, projectYears, readTest, statusesOf, testChoices, totalsOf, withChange, withRows, YOURS,
+  arranged, BUILT_OVER, counted, countWords, formOf, isSmaller, keptRegister, millions, otherRows, projectFacts, projectRows, projectYears, readTest, statusesOf, testChoices, totalsOf, withChange, withRows, YOURS,
   type ProjectRow, type TestChoices, type TestForm,
 } from "../../pages/projects.js";
 import { isEmpty } from "../../pages/trial.js";
 import type { Workspace } from "../../pages/workspace.js";
 import { Figure } from "./Figure.js";
 import { useNarrower } from "./Frame.js";
-import { Card, DataTable, Fact, Segmented, Stepper, Tick, type Column } from "./parts.js";
+import { Card, DataTable, Segmented, Stepper, Tick, type Column } from "./parts.js";
 import { TRIAL, useTrialTables } from "./useTrial.js";
 import "./projects.css";
 
@@ -136,7 +136,7 @@ export function ProjectsPage(props: { ws: Workspace }) {
 
   if (!own) return <p className="pg-projects-none">{!impacts && results["input:capex"] ? "Working out each project…" : `${shown || "This model"} has no priced projects.`}</p>;
   const only = ws.against ? ws.nameOf(ws.against) : null;
-  const fact = projectFact(all, periods), narrow = ws.phone, name = ws.nameOf(shown), versus = against && other ? ws.nameOf(against) : null;
+  const narrow = ws.phone, name = ws.nameOf(shown), versus = against && other ? ws.nameOf(against) : null;
   const cellsOf = (list: readonly ProjectRow[]) => { const t = totalsOf(list, periods); return { cost: t.count ? millions(t.spend) : null, ...Object.fromEntries(periods.map((p) => [p, cents(t.adds[p])])) }; };
   const tick = (list: readonly ProjectRow[], label: string) => <Tick state={stateOf(list)} label={label} disabled={!!ws.keeping || fixed(list)} onChange={(on) => ws.setTrial(withRows(trial, list, on))} />;
   const n = periods.length, many = n > 4, tight = many || small || narrow, lacks = all.some((r) => r.kind === "other"), inParts = rows.some((r) => r.opens.includes(" to "));
@@ -160,7 +160,6 @@ export function ProjectsPage(props: { ws: Workspace }) {
   const ticked = (list: readonly ProjectRow[]) => (list.some((r) => r.kind === "own") ? counted(list) : list);
   return (
     <div className="pg-projects-page" aria-busy={!isEmpty(trial) && ws.tried.busy}>
-      {fact && <Fact>{fact.count ? <><b>{fact.count}</b> project{fact.count === 1 ? "" : "s"} costing <b>{`$${fact.cost}m`}</b> add{fact.count === 1 ? "s" : " up to"} <b>{`$${fact.adds}`}</b> a passenger, in {fact.period}.</> : <>None of the <b>{fact.of}</b> projects is in the price.</>}</Fact>}
       <div className="pg-projects-table" ref={box}>
         <Card tone="cause" title="Each project's share of the price" sub={narrow && tried ? "$ per passenger, with your changes" : `$ per passenger, ${name}${tried ? " with your changes" : ""}${versus ? ` against ${versus}` : ""}`} actions={<div className="pg-projects-tools">
           <input type="search" aria-label="Search projects" placeholder="Search projects" value={search} onChange={(e) => setSearch(e.target.value)} />

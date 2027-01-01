@@ -1,23 +1,15 @@
 /**
- * What the Costs page draws (UI-PG-COST-001 to 008), worked out from `opex_forecast` and `opex_per_passenger`, the model's
+ * What the Costs page draws (UI-PG-COST-002 to 008), worked out from `opex_forecast` and `opex_per_passenger`, the model's
  * and the trial's, with no React and no browser. The engine's amounts are in thousands of dollars; the page's in millions.
  */
 import type { Table } from "../../contracts/table.js";
 import { PART_COLOURS, stackOrder, type FigSeries } from "./figure.js";
-import { namesIn, over, turn, yearSums, YOURS } from "./passengers.js";
+import { namesIn, over, yearSums, YOURS } from "./passengers.js";
 import { SPLIT_NAMES } from "./words.js";
 
 /** The division the engine puts a project's own running costs under (`PROJECT_OPEX_GROUP` in src/calc/projects.ts). */
 const PROJECT_COSTS = "Capex projects";
 
-export interface CostFact { from: { year: string; value: string }; to: { year: string; value: string; how: ReturnType<typeof turn> } | null; each: number | null }
-/** UI-PG-COST-001: the page's headline: all running costs ($m) in the first and last year drawn, and in the last a passenger ($). */
-export function costFact(years: readonly string[], costs: readonly (number | null)[], passengers: readonly (number | null)[]): CostFact | null {
-  const at = costs.flatMap((v, i) => (v === null ? [] : [i])), first = at[0], last = at[at.length - 1];
-  if (first === undefined || last === undefined) return null;
-  const a = costs[first]!.toFixed(1), b = costs[last]!.toFixed(1);
-  return { from: { year: years[first]!, value: a }, to: last === first ? null : { year: years[last]!, value: b, how: turn(a, b) }, each: passengers[last] ? (costs[last]! * 1e6) / passengers[last]! : null };
-}
 
 export type CostCut = "total" | "division" | "pool" | "per";
 /** UI-PG-COST-003: what the running costs can be cut by. */
