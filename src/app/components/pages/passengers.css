@@ -1,0 +1,48 @@
+/* Passengers (UI-PG-PAX-001 to 008): the figure fills the screen's height, each year's growth under its own bar. */
+.app .pg-pax { display: flex; flex-direction: column; gap: 12px; height: calc(var(--pg-h, 100vh) - 40px); min-height: 740px; }
+@media (min-width: 1800px) { .app .pg-pax { height: calc(var(--pg-h, 100vh) - 48px); gap: 16px; } }
+.pg-pax > .pg-fact { flex: none; }
+/* On a card of middling width the subtitle gives way to what it is cut by, not the other way round. */
+@container (min-width: 560px) and (max-width: 719px) { .pg-pax .pg-card > header > .pg-card-head { flex-shrink: 1; } .pg-pax .pg-card-acts { flex-shrink: 0; } .pg-pax .pg-card-acts > .pg-seg-box { flex: none; width: 172px; } }
+
+/* Room at the left for the words beside the boxes. Where the years need more width than there is, figure and boxes slide together. */
+.pg-pax .pg-stage-main .pg-figure { --each: 38px; display: grid; grid-template-columns: max(100%, calc(var(--years) * var(--each) + 50px)); grid-template-rows: minmax(190px, 1fr) auto auto; padding-left: 28px; overflow: auto hidden; overscroll-behavior-x: contain; }
+.pg-pax .pg-stage-main .pg-plot { touch-action: pan-x pan-y; }
+.pg-pax .pg-stage-main .pg-key { position: sticky; left: -28px; justify-self: start; margin-left: -28px; max-width: calc(100cqw - 36px); }
+
+/* One strip of touching boxes. */
+.pg-pax-boxes { position: relative; height: 54px; margin-top: 1px; font-variant-numeric: tabular-nums; }
+.pg-pax-label { position: absolute; left: -28px; top: 0; font-size: 12px; line-height: 34px; color: var(--ink-2); }
+.pg-pax-was { top: 35px; line-height: 18px; color: var(--quiet); }
+.pg-pax-year { position: absolute; top: 0; text-align: center; }
+.app .pg-pax-year input { display: block; width: calc(100% + 1px); height: 34px; min-height: 0; padding: 0; border: 1px solid #7C93B5; border-radius: 0; background: #fff; text-align: center; font-size: 15px; font-weight: 600; letter-spacing: -.2px; font-variant-numeric: tabular-nums; color: var(--ink); }
+.pg-pax-year:nth-of-type(1) input { border-radius: 8px 0 0 8px; }
+.pg-pax-year:last-child input { width: 100%; border-radius: 0 8px 8px 0; }
+.app .pg-pax-year input:hover { background: var(--pg-cause-tint); }
+.app .pg-pax-year input.pg-pax-changed { background: var(--pg-cause); border-color: var(--pg-cause); box-shadow: inset -1px 0 rgba(255, 255, 255, .55); color: #fff; }
+.app .pg-pax-year input:focus { position: relative; z-index: 1; outline: 2px solid var(--pg-cause); outline-offset: 1px; }
+.pg-pax-year input.pg-pax-changed::selection { background: #fff; color: var(--pg-cause); }
+.pg-pax-year small { display: block; height: 18px; font-size: 13px; line-height: 19px; color: var(--quiet); }
+.pg-pax-step { display: none; }
+.pg-pax-every { flex: none; display: flex; align-items: center; gap: 8px; margin: 10px -16px -12px; padding: 9px 16px; border-radius: 0 0 11px 11px; background: var(--pg-cause-tint); font-size: 14px; color: var(--ink); }
+.pg-pax-every > span { margin-right: 6px; }
+/* With the table in the chart's place the row stays at the card's foot. */
+.pg-pax .pg-table + .pg-pax-every { margin-top: auto; }
+.app .pg-pax-every .pg-act { min-width: 64px; }
+
+@media (max-width: 699px) {
+  .app .pg-pax { height: auto; min-height: 0; margin-inline: -12px; gap: 10px; }
+  .pg-pax .pg-stage-main .pg-figure { --each: 54px; padding-left: 0; }
+  .pg-pax .pg-stage-main .pg-plot { min-height: 210px; }
+  .pg-pax .pg-stage-main .pg-key { left: 0; margin-left: 0; max-width: calc(100cqw - 24px); }
+  /* Up over the figure and down under it, each box room enough for a thumb. */
+  .pg-pax-boxes { height: 142px; }
+  .pg-pax-label { display: none; }
+  .pg-pax-year { padding-inline: 2px; }
+  .app .pg-pax-step, .app .pg-pax-step:hover:not(:disabled) { display: block; width: 100%; height: 44px; min-height: 0; padding: 0; border: 1px solid #7C93B5; border-radius: 8px; background: #fff; color: var(--pg-cause); font-size: 22px; line-height: 1; }
+  .app .pg-pax-year input, .app .pg-pax-year:last-child input { width: 100%; height: 32px; border: 0; border-radius: 6px; font-size: 16px; letter-spacing: -.6px; }
+  .app .pg-pax-year input.pg-pax-changed { box-shadow: none; }
+  .pg-pax-every { margin: 10px -12px -12px; padding: 8px 12px; border-radius: 0; }
+  .pg-pax-every > span { margin-right: auto; font-size: 15px; }
+  .app .pg-pax-every .pg-act { min-width: 76px; min-height: 44px; font-size: 16px; }
+}

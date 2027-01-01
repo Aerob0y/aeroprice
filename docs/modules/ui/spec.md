@@ -302,10 +302,28 @@ _Why the price differs between two scenarios or two periods._
 
 _The forecast and what a different one does to the price._
 
+- **UI-PG-PAX-001** Passengers SHALL open with one sentence: the shown scenario's passengers in the first and last priced year, whether that is rising or falling, and how many more or fewer than the compared scenario in the last, as the difference of the two figures as shown; in thousands for an airport under a million. Without a compared scenario, or where it has no such year, that part SHALL be left out. Test: `tests/pagesPassengers.test.tsx`.
+- **UI-PG-PAX-002** The main figure SHALL draw the priced years' passengers as bars from `input:traffic`, the compared scenario dashed, and once a growth is changed the passengers that growth gives as the trial's line, the same as the engine's; a change elsewhere in the trial SHALL draw no such line. Test: `tests/pagesPassengers.test.tsx`.
+- **UI-PG-PAX-003** It SHALL be cut by Total, Market or Airline, the parts adding up to the total; the compared scenario, the trial and the growth boxes SHALL stay for every cut. Test: `tests/pagesPassengers.test.tsx`.
+- **UI-PG-PAX-004** Each year whose growth can be changed SHALL have a box under its bar with the scenario's own growth until changed; a changed box SHALL stand out with the scenario's own under it. A box SHALL be typed in or moved by half a point with the arrow keys, Escape putting back what it held, and on a phone with a plus over it and a minus under it. Test: `tests/pagesPassengers.test.tsx`.
+- **UI-PG-PAX-005** "Growth every year" SHALL move every year that can be changed up or down by a point. Test: `tests/pagesPassengers.test.tsx`.
+- **UI-PG-PAX-006** The small figures SHALL be growth each year (%, the scenario's own, the compared one's and the trial's) and flights (aircraft movements); either made large SHALL keep the growth boxes. Test: `tests/pagesPassengers.test.tsx`.
+- **UI-PG-PAX-007** The page SHALL fit a 1440 x 900 screen without scrolling. Where the years need more width than there is, the figure and its boxes SHALL slide together inside the card, starting at the first year that can be changed, and the page SHALL not slide. Test: `tests/pagesPassengers.test.tsx`.
+- **UI-PG-PAX-008** With no compared scenario, no prices or no passengers the page SHALL still draw, without boxes where no growth can be changed; Share SHALL offer Add to pack for passengers and flights, as the standard chart of the same numbers, except for a read-only file or while presenting. Test: `tests/pagesPassengers.test.tsx`.
+
 
 #### Costs
 
 _Running costs and what they do to the price._
+
+- **UI-PG-COST-001** Costs SHALL open with one sentence: all running costs in the first and last priced year ($ million), whether that is rising or falling, and the last year's cost a passenger. Test: `tests/pagesCosts.test.tsx`.
+- **UI-PG-COST-002** The main figure SHALL draw the running costs of `opex_forecast` by priced year with the compared scenario's total dashed. Test: `tests/pagesCosts.test.tsx`.
+- **UI-PG-COST-003** It SHALL open stacked by division and be cut by Total, Division, Cost pool or Per passenger (each division's cost a passenger), the parts adding up to the total, and a name that is both a division and a pool keeping its colour. Test: `tests/pagesCosts.test.tsx`.
+- **UI-PG-COST-004** Beside the figure, or under it on a narrow screen, a list SHALL give all running costs and each division, the largest first and in the figure's colours, with its cost averaged over the priced years and a stepper of 1% from -100% to +100%; once the trial moves a cost the list SHALL show the new one over the scenario's own. Every division SHALL have "Take out", which sets -100%, and then "Put back". The list SHALL scroll inside the card where it is long and stay whichever figure is large. Test: `tests/pagesCosts.test.tsx`.
+- **UI-PG-COST-005** When the trial moves running costs, by a cost, by passengers or by a project, its total SHALL be drawn as the trial's line, dimmed while a newer answer is on its way; a trial that leaves costs as they are SHALL draw none. Test: `tests/pagesCosts.test.tsx`.
+- **UI-PG-COST-006** The small figures SHALL be what airlines are charged for running costs per passenger (`opex_per_passenger`) and the share of running costs charged to airlines (%), each with the compared scenario dashed and the trial's line. Test: `tests/pagesCosts.test.tsx`.
+- **UI-PG-COST-007** Running costs that projects bring SHALL have their own row, named New projects, with a way to Projects in place of a stepper. Test: `tests/pagesCosts.test.tsx`.
+- **UI-PG-COST-008** The page SHALL fit a 1440 x 900 screen without scrolling, SHALL still draw with no compared scenario or no prices, and Share SHALL offer Add to pack where a standard chart has the same numbers, except for a read-only file or while presenting. Test: `tests/pagesCosts.test.tsx`.
 
 
 #### Projects
