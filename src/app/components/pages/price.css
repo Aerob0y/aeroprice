@@ -1,0 +1,50 @@
+/* Price (UI-PG-PRICE-001 to 007): the periods across the top, the receipt under them to the foot of the screen. */
+.app .pg-price-page { display: flex; flex-direction: column; gap: 14px; height: calc(var(--pg-h, 100vh) - 40px); min-height: 600px; }
+.app .pg-price-page > * { min-width: 0; }
+.app .pg-price-up { color: var(--pg-up-ink); }
+.app .pg-price-down { color: var(--pg-effect); }
+.app .pg-price-none { margin: 8px 0; font-size: 16px; color: var(--quiet); }
+/* The lines share the card's whole height. */
+.app .pg-price-page .pg-receipt { max-height: none; }
+/* A figure stays on one line with nothing compared too. */
+@media (min-width: 700px) { .app .pg-price-page .pg-receipt:not(.pg-two) { --cols: fit-content(var(--names, 330px)) minmax(80px, 1fr) minmax(110px, max-content) max-content; } }
+.app .pg-price-page .pg-receipt-value, .app .pg-price-page .pg-receipt-against { white-space: nowrap; }
+/* The figures are what the page is for, so they and the bars take more of a tall line. */
+@media (min-width: 1100px) and (min-height: 760px) {
+  .app .pg-price-page .pg-receipt { --name: 16px; --figure: 20px; --thick: 24px; }
+  .app .pg-price-page .pg-receipt-row { font-size: var(--name); }
+  .app .pg-price-page .pg-receipt-name small { font-size: calc(var(--name) - 1px); }
+  .app .pg-price-page .pg-receipt-value { font-size: var(--figure); }
+  .app .pg-price-page .pg-receipt-against { font-size: calc(var(--figure) - 3px); }
+  .app .pg-price-page .pg-receipt-total .pg-receipt-value { font-size: calc(var(--figure) + 6px); }
+  .app .pg-price-page .pg-receipt-bar { height: calc(var(--thick) + 10px); }
+  .app .pg-price-page .pg-receipt-bar i { height: var(--thick); }
+  .app .pg-price-page .pg-receipt-bar s { top: calc(var(--thick) + 6px); }
+}
+@media (min-width: 1800px) and (min-height: 900px) {
+  .app .pg-price-page .pg-receipt { --name: 18px; --figure: 24px; --thick: 32px; --names: 420px; }
+  .app .pg-price-page .pg-two { --cols: fit-content(var(--names)) minmax(80px, 1fr) minmax(84px, max-content) minmax(84px, max-content); }
+  .app .pg-price-page .pg-two.pg-go { --cols: fit-content(var(--names)) minmax(80px, 1fr) minmax(84px, max-content) minmax(84px, max-content) max-content; }
+  .app .pg-price-page .pg-receipt-head { font-size: 15px; }
+  .app .pg-price-page .pg-receipt-page { font-size: 16px; }
+}
+/* The receipt small: a name and its bar on each line. */
+.app .pg-price-mini { flex: 1 1 auto; min-height: 0; margin: 0; padding: 0; list-style: none; display: grid; grid-auto-rows: minmax(0, 20px); align-content: space-evenly; grid-template-columns: fit-content(70%) minmax(0, 1fr); column-gap: 8px; }
+.pg-price-mini li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; min-height: 0; font-size: 11px; line-height: 13px; color: var(--ink-2); }
+.pg-price-mini li > span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pg-price-mini i { display: block; height: 8px; min-width: 1px; }
+@media (min-width: 1800px) { .app .pg-price-page { height: calc(var(--pg-h, 100vh) - 48px); gap: 18px; } }
+@media (max-width: 699px) {
+  .app .pg-price-page { height: auto; min-height: 0; margin-inline: -12px; gap: 10px; }
+  .app .pg-price-page .pg-tiles { grid-auto-columns: minmax(150px, 1fr); }
+  .app .pg-price-page .pg-receipt { margin-inline: 0; }
+  .app .pg-price-page .pg-stage-small { grid-auto-columns: minmax(196px, 1fr); }
+  .app .pg-price-page .pg-price-mini { grid-template-columns: fit-content(76%) minmax(0, 1fr); column-gap: 6px; }
+  /* A long scenario name folds over its figures, so the parts keep their names. */
+  .app .pg-price-page .pg-two { --cols: minmax(0, 1fr) fit-content(92px) fit-content(84px); }
+  .app .pg-price-page .pg-receipt-head > * { text-wrap: balance; }
+  /* Room for a thumb. */
+  .app .pg-price-page .pg-seg button, .app .pg-price-page .pg-seg-ghost span { padding-inline: 10px; }
+  .app .pg-price-page .pg-seg button { min-height: 40px; line-height: 40px; }
+  .app .pg-price-page .pg-button, .app .pg-price-page .pg-seg-list select { min-height: 44px; }
+}

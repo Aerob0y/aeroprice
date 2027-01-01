@@ -292,11 +292,25 @@ _Price, Passengers, Costs, Projects, Rules, What moved it (docs/plans/pages-ui.m
 
 _What the price is and what it is made of._
 
+- **UI-PG-PRICE-001** Price SHALL have a tile for each pricing period of the shown scenario with its name, years and average price per passenger and, with a scenario compared, how much less or more that is and its price over the same years, in the answer panel's words and figures; a trial SHALL not change them. Test: `tests/pagesPrice.test.tsx`.
+- **UI-PG-PRICE-002** One tile SHALL be picked: at first the first period that is not all actual years, else the first; picking another SHALL show its receipt in the large spot. Test: `tests/pagesPrice.test.tsx`.
+- **UI-PG-PRICE-003** The price SHALL be cut by kind of cost, by old and new, or by charge, from the revenue of the passenger charges (that of `average_price`): each charge's revenue shared out as `price_build_up` shares its price, or as `revenue_split` shares what its end point needs, or whole; a part in two cuts SHALL be the same in both, and a cut whose parts do not make the price SHALL not be offered. Test: `tests/pagesPrice.test.tsx`.
+- **UI-PG-PRICE-004** The picked period's price SHALL be written as a receipt: a line for each part with its bar, its dollars and the compared scenario's over the same years, and a total. The lines SHALL be to the cent and add to the tile's price, with no line moved by more than a cent to do so; a part taken off SHALL say "Less"; a part of nothing in both SHALL be left out; and past nine charges the smaller ones SHALL share a line. Test: `tests/pagesPrice.test.tsx`.
+- **UI-PG-PRICE-005** A line whose part can be changed on a page SHALL open that page and name it. Test: `tests/pagesPrice.test.tsx`.
+- **UI-PG-PRICE-006** Beside the receipt SHALL stand the price each year (broken at each period), what it is made of each year by kind of cost in the receipt's colours, adding to that year's average price, and passengers, each able to take the large spot. Test: `tests/pagesPrice.test.tsx`.
+- **UI-PG-PRICE-007** The receipt's Share SHALL offer its picture and its numbers, the same as on the page. Test: `tests/pagesPrice.test.tsx`.
+- **UI-PG-PRICE-008** Price and What moved it SHALL fill the height under the bar without scrolling on a computer and be one column on a phone, and SHALL say so in words where a scenario has no prices. Test: `tests/pagesPrice.test.tsx`, `tests/pagesMoved.test.tsx`.
 
 #### What moved it
 
 _Why the price differs between two scenarios or two periods._
 
+- **UI-PG-MOVED-001** What moved it SHALL compare the two scenarios, or one pricing period and the next of the shown one, by a choice in words; with nothing compared only the second, and no choice. Test: `tests/pagesMoved.test.tsx`.
+- **UI-PG-MOVED-002** It SHALL have a tile for each pricing period, or for each period and the next, with the move and both prices, and SHALL open on the largest move, up or down. Test: `tests/pagesMoved.test.tsx`.
+- **UI-PG-MOVED-003** Between scenarios the picture SHALL step from the compared price to the shown one over the period's years, a step for each input swapped, with the steps, order and mixed runs of the classic bridge (GRA-PBRIDGE-001 to 003), each priced as revenue over passengers; picking another period SHALL ask for no run. Test: `tests/pagesMoved.test.tsx`.
+- **UI-PG-MOVED-004** Steps SHALL be to the cent and add from one price to the other as written; one that shows as nothing SHALL be left out; one whose input has a page SHALL open it. While the runs are on their way, and where they fail, the two prices SHALL stand with that said between them. Test: `tests/pagesMoved.test.tsx`.
+- **UI-PG-MOVED-005** Between periods the steps SHALL be the kinds of cost of the Price page's receipt, the later period's less the earlier's. Test: `tests/pagesMoved.test.tsx`.
+- **UI-PG-MOVED-006** Between scenarios, passengers, running costs and projects by opening year SHALL stand beside the picture, the shown scenario against the compared one, each able to take the large spot. Test: `tests/pagesMoved.test.tsx`.
 
 #### Passengers
 
