@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import { hasPage, OVERVIEW } from "../src/app/chartPage.js";
 import { itemTab, opensPage, PLACES } from "../src/app/next.js";
 import { storyTab } from "../src/app/story.js";
+import { glanceCardHeight, glanceChartHeight, GLANCE_EDGE } from "../src/graphing/chartSize.js";
+import { lowGlanceOption } from "../src/app/components/Chart.js";
 import { renderPage, southlakeResults } from "./pages.js";
 
 const results = southlakeResults();
@@ -44,5 +46,35 @@ describe("a page's Overview (covers UI-NEXT-027)", () => {
     expect(css).toContain(".next-glance { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));");
     expect(css).toContain("@media (max-width: 899px) { .next-glance { grid-template-columns: minmax(0, 1fr); } }");
     expect(readFileSync("src/app/components/Chart.tsx", "utf8")).toContain("glance ? { ...noLabels(worded), dataZoom: [], toolbox: { ...worded.toolbox, show: false } }");
+  });
+});
+
+describe("four graphs on one screen (covers UI-NEXT-032)", () => {
+  it("ends two rows of cards at the foot bar", () => {
+    for (const [win, settings, under] of [[1067, false, 64], [1067, true, 126], [780, false, 64]] as const) {
+      const card = glanceCardHeight(win, 97, 4, 810, settings), foot = 97 + card * 2 + 16 + under;
+      expect(foot).toBeLessThanOrEqual(win);
+      expect(foot).toBeGreaterThan(win - 2);
+    }
+    // Later rows are as tall; two graphs alone have the screen; a short window scrolls.
+    expect(glanceCardHeight(1067, 97, 7, 810)).toBe(glanceCardHeight(1067, 97, 4, 810));
+    expect(glanceCardHeight(1067, 97, 2, 810)).toBe(500);
+    expect(glanceCardHeight(500, 97, 4, 810)).toBe(236);
+  });
+
+  it("draws a graph no taller than its card", () => {
+    expect(glanceChartHeight(445, 0, 438)).toBe(445 - GLANCE_EDGE);
+    expect(glanceChartHeight(500, 0, 438)).toBe(438);
+    expect(glanceChartHeight(445, 30, 438)).toBe(385);
+    // Too far down its card to fit: its usual height, and the card shows its top.
+    expect(glanceChartHeight(300, 200, 330)).toBe(330);
+  });
+
+  it("keeps room for the plot of a low graph, its long key on one line", () => {
+    const option = (n: number) => ({ title: { text: "Each charge", subtext: "$ per passenger" }, legend: {}, grid: { top: 80, bottom: 40 }, series: Array.from({ length: n }, (_, i) => ({ name: `Airfield domestic jet passenger ${i}`, type: "line" })) });
+    const long = lowGlanceOption(option(6), 500) as unknown as { grid: { top: number; bottom: number }; legend: { show?: boolean } };
+    expect(long.legend.show).toBe(false);
+    expect(long.grid.top + long.grid.bottom).toBeLessThan(90);
+    expect((lowGlanceOption(option(2), 500) as unknown as { legend: { show?: boolean } }).legend.show).not.toBe(false);
   });
 });

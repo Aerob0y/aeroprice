@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import type { Table } from "../../contracts/table.js";
 import { naturalSort, toCsv } from "../../graphing/aggregate.js";
 import { chartSheet, chartWorkbookPlan, writeChartWorkbook } from "../../graphing/chartExcel.js";
-import { chartSize, deskPairHeight, phonePairHeight } from "../../graphing/chartSize.js";
+import { chartSize, deskPairHeight, glanceChartHeight, LOW_GLANCE_CHART, phonePairHeight } from "../../graphing/chartSize.js";
 import { exportFileName } from "../../graphing/context.js";
 import { arcPath, nodeAt, ringLevels, sunArcs, sunCredits, sunData, sunLayout, sunTree, type Arc, type SunNode } from "../../graphing/sunburst.js";
 import { distinctValues, pricedEndPoints, pricingPeriodYears, type VersionPick } from "../../graphing/views.js";
@@ -19,7 +19,7 @@ import { FONTS, INK } from "../theme.js";
 import { deskOf, DownloadIcon, groupColours, usePhone } from "./Chart.js";
 import { saveFile, today } from "./DownloadImage.js";
 import { Menu } from "./Menu.js";
-import { CardControls, GlanceContext, PairContext, ShowAsContext, usePairNeeds, wordsWidth } from "./next/pair.js";
+import { aboveGraph, CardControls, GlanceCardContext, GlanceContext, PairContext, ShowAsContext, usePairNeeds, wordsWidth } from "./next/pair.js";
 import type { ViewOptions } from "./PricingBridge.js";
 import { copyImage } from "./TableCopy.js";
 import { Numbers, Pick } from "./Views.js";
@@ -90,7 +90,7 @@ export function OpexSunburst({ results, pick, options, onOptions }: { results: R
 function Rings(props: { tree: SunNode; root: SunNode; open: (path: string[]) => void; groups: string[]; unit: string | null; data: ReturnType<typeof sunData>; title: string; words: string[]; version: string }) {
   const { tree, root, groups, unit } = props;
   const frame = useRef<HTMLDivElement>(null), svg = useRef<SVGSVGElement>(null);
-  const phone = usePhone(), glance = useContext(GlanceContext), pair = useContext(PairContext), say = usePairNeeds(), onPage = useContext(PeriodsContext) !== null;
+  const phone = usePhone(), glance = useContext(GlanceContext), glanceCard = useContext(GlanceCardContext), pair = useContext(PairContext), say = usePairNeeds(), onPage = useContext(PeriodsContext) !== null;
   const { style, sourceNote, share, names } = useContext(ChartExportContext);
   const [size, setSize] = useState({ width: 640, height: 400 });
   const [row, setRow] = useState<Element | null>(null);
@@ -109,6 +109,7 @@ function Rings(props: { tree: SunNode; root: SunNode; open: (path: string[]) => 
       let height = fits;
       if (card && phone) height = phonePairHeight(document.documentElement.clientHeight, card.offsetHeight - f.offsetHeight, !!f.closest(".next-topic.with-row"));
       else if (card && side) { const d = deskOf(card); height = deskPairHeight(d.window, d.top, d.others, width, Math.max(fits, 330), d.settings); }
+      else if (glanceCard !== null) height = glanceChartHeight(glanceCard, aboveGraph(f), fits);
       setSize((s) => (s.width === width && s.height === height ? s : { width, height }));
       setCompared(!!f.closest(".lab-right"));
       setRow(card?.querySelector(":scope > .next-tools") ?? null);
@@ -119,7 +120,7 @@ function Rings(props: { tree: SunNode; root: SunNode; open: (path: string[]) => 
     if (card) ro.observe(card);
     window.addEventListener("resize", read);
     return () => { ro.disconnect(); window.removeEventListener("resize", read); };
-  }, [phone, side, share, style]);
+  }, [phone, side, share, style, glanceCard]);
 
   const { width, height } = size;
   const total = Number(root.value), per = /000$/.test(unit ?? "") ? 1e3 : 1e6;
@@ -131,7 +132,7 @@ function Rings(props: { tree: SunNode; root: SunNode; open: (path: string[]) => 
   }, [tree, groups, style]);
   const fill = (a: Arc) => paler(colours.get(a.node.path[0]!) ?? INK.muted, PALER[Math.min(a.node.path.length - 1, PALER.length - 1)]!);
 
-  const titleSize = phone ? 15 : 20, head = phone ? 40 : 54;
+  const small = phone || (glanceCard !== null && height < LOW_GLANCE_CHART), titleSize = small ? 15 : 20, head = small ? 40 : 54;
   const credits = useMemo(() => sunCredits(root), [root]);
   // What has no slice of its own is named under the rings, on as many lines as it takes.
   const under = useMemo(() => {

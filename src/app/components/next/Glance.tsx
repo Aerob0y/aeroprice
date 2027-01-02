@@ -4,12 +4,13 @@
  * here and in the second space (UI-NEXT-015).
  */
 import type * as echarts from "echarts";
-import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import type { ChartData, ChartSpec, ChartView, SavedView } from "../../../contracts/chart.js";
 import type { Table } from "../../../contracts/table.js";
 import { aggregate, columnValues } from "../../../graphing/aggregate.js";
 import { periodFirstYears } from "../../../graphing/categoryPrices.js";
 import { chartContext, subtitleWords } from "../../../graphing/context.js";
+import { GLANCE_EDGE, glanceCardHeight, LOW_GLANCE_CHART } from "../../../graphing/chartSize.js";
 import { applyView, viewOf } from "../../../graphing/options.js";
 import { compareSpec, isOwnTitle, labStartSpec, mainSpec, type PageChart, type SpecChart, type TableItem } from "../../chartPage.js";
 import { isOnDemand, useDemand } from "../../demand.js";
@@ -19,7 +20,7 @@ import { viewDecorate } from "../ChartOptions.js";
 import { ChartTableView } from "../ChartTable.js";
 import { defaultSpec } from "../Explorer.js";
 import { StepChartView, type StoryContext } from "../Story.js";
-import { GlanceContext } from "./pair.js";
+import { GlanceCardContext, GlanceContext } from "./pair.js";
 
 export type Decorate = (option: echarts.EChartsOption, data: ChartData) => echarts.EChartsOption;
 
@@ -95,14 +96,20 @@ function SpecGlance({ chart, ctx, kept }: { chart: SpecChart; ctx: StoryContext;
 
 /**
  * One graph's card: a press anywhere on it opens it, but for its key and other buttons of its own. One longer than a
- * graph (a table, a form, several charts) shows its top, fading out, and is only a picture to press.
+ * graph (a table, a form) shows its top, fading out, and is only a picture to press; so is one whose graph fills it,
+ * without the fade, as what stands under that graph waits on its own page (UI-NEXT-032).
  */
 function GlanceCard(props: { name: string; open: () => void; children: ReactNode }) {
   const card = useRef<HTMLElement>(null), body = useRef<HTMLDivElement>(null);
-  const [tall, setTall] = useState(false);
+  const [tall, setTall] = useState(false), [filled, setFilled] = useState(false);
   useEffect(() => {
     if (!card.current || !body.current) return;
-    const read = () => { if (card.current && body.current) setTall(body.current.offsetHeight > card.current.clientHeight + 1); };
+    const read = () => {
+      if (!card.current || !body.current) return;
+      setTall(body.current.offsetHeight > card.current.clientHeight + 1);
+      const graph = card.current.closest(".fitted") && body.current.querySelector(".chart-frame");
+      setFilled(!!graph && graph.getBoundingClientRect().bottom <= card.current.getBoundingClientRect().bottom);
+    };
     const ro = new ResizeObserver(read);
     ro.observe(card.current);
     ro.observe(body.current);
@@ -110,11 +117,32 @@ function GlanceCard(props: { name: string; open: () => void; children: ReactNode
   }, []);
   const press = (e: MouseEvent<HTMLElement>) => { if (!(e.target as Element).closest("button, a, select, input, label, summary")) props.open(); };
   return (
-    <section ref={card} className={tall ? "next-card tall" : "next-card"} aria-label={props.name} onClick={press}>
+    <section ref={card} className={tall && !filled ? "next-card tall" : "next-card"} aria-label={props.name} onClick={press}>
       <button className="next-unseen" onClick={props.open}>Open {props.name}</button>
       <div ref={body} inert={tall}>{props.children}</div>
     </section>
   );
+}
+
+/** The height of each card, for two rows of them to end at the foot bar; null in one column (UI-NEXT-032). */
+function useCardHeight() {
+  const grid = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const g = grid.current;
+    if (!g) return;
+    const two = window.matchMedia("(min-width: 900px)");
+    const read = () => {
+      const cards = ([...g.children] as HTMLElement[]).filter((c) => c.offsetHeight > 0);
+      setHeight(two.matches && cards.length ? glanceCardHeight(document.documentElement.clientHeight, Math.round(g.getBoundingClientRect().top + window.scrollY), cards.length, cards[0]!.offsetWidth, !!g.closest(".next-topic.with-row")) : null);
+    };
+    read();
+    const ro = new ResizeObserver(read);
+    ro.observe(g);
+    window.addEventListener("resize", read);
+    return () => { ro.disconnect(); window.removeEventListener("resize", read); };
+  }, []);
+  return { grid, height };
 }
 
 /** The graphs of a page together. */
@@ -126,9 +154,10 @@ export function Glance(props: {
   table: (item: TableItem) => ReactNode;
   open: (id: string) => void;
 }) {
+  const { grid, height } = useCardHeight();
   return (
-    <GlanceContext.Provider value={true}>
-      <div className="next-glance">
+    <GlanceContext.Provider value={true}><GlanceCardContext.Provider value={height}>
+      <div ref={grid} className={height ? `next-glance fitted${height - GLANCE_EDGE < LOW_GLANCE_CHART ? " low" : ""}` : "next-glance"} style={height ? { "--card-h": `${height}px`, "--graph-h": `${height - GLANCE_EDGE}px` } as CSSProperties : undefined}>
         {props.charts.map((c) => (
           <GlanceCard key={c.id} name={c.name} open={() => props.open(c.id)}>
             {c.kind === "spec" ? <SpecGlance chart={c} ctx={props.ctx} kept={props.kept(c)} />
@@ -137,6 +166,6 @@ export function Glance(props: {
           </GlanceCard>
         ))}
       </div>
-    </GlanceContext.Provider>
+    </GlanceCardContext.Provider></GlanceContext.Provider>
   );
 }
