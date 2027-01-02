@@ -30,7 +30,7 @@ const TRIED: Trial = { ...emptyTrial, costs: 5, wacc: -0.5 };
 const workspace = (w: Partial<Workspace> = {}): Workspace => ({
   results: {}, model: { datasets: {}, settings: {} }, raw: { datasets: {}, settings: {} }, shown: "Minimal capex", against: "Last plan", nameOf: (n: string) => n, periods: [],
   trial: emptyTrial, setTrial: () => {}, tried: { results: null, busy: false, error: null }, want: () => () => {}, answer: ROWS.map((r) => ({ ...r, tried: null })),
-  keep: () => null, keeping: null, suggestName: () => "x", apply: () => {}, applyAll: () => null, undo: null, go: () => {}, pack: () => {}, ctx: {} as never, phone: false, readOnly: false, presenting: false, ...w,
+  keep: () => null, keeping: null, suggestName: () => "x", apply: () => {}, applyAll: () => null, undo: null, go: () => {}, pack: () => {}, ctx: {} as never, phone: false, readOnly: false, presenting: false, busy: false, source: "", step: 0, ...w,
 });
 const trying = (w: Partial<Workspace> = {}) => workspace({ trial: TRIED, answer: ROWS, ...w });
 

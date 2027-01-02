@@ -14,6 +14,7 @@ import { washupLines } from "../../graphing/washupViews.js";
 import { washupsMarking, type Edit } from "../../state/app.js";
 import { TILT_STEADY, washupEffect, type TiltSteady } from "../next.js";
 import { pricedYears } from "../tryIt.js";
+import { dollars } from "./figure.js";
 import { pricedPeriods, priceStep, tidyTrial, type PricePath, type Trial } from "./trial.js";
 
 export { ownPath } from "./trial.js";
@@ -250,7 +251,7 @@ export function settledSums(results: Results, rules: readonly SettledRule[], ver
     return { period, years, settled, moves, past: mine.some((r) => !priced.some((y) => `FY${y.fy}` === text(r.FY))) };
   });
 }
-const cents = (v: number) => `$${Math.abs(v).toFixed(2)} ${v < 0 ? "less" : "more"}`;
+const cents = (v: number) => `${dollars(2)(Math.abs(v))} ${v < 0 ? "less" : "more"}`;
 /** UI-PG-RULE-008: what paying it does, in parts that each stay whole: "If paid:", "$1.93 less per passenger in PSE6"; `was`, before the rules were changed. */
 export function moveWords(sum: SettledSum, inPrice: boolean, was?: SettledSum): string[] {
   const seen = (s: SettledSum | undefined) => (s?.moves ?? []).filter((m) => Math.abs(m.change) >= 0.005), moves = seen(sum), old = seen(was);
@@ -398,7 +399,7 @@ export interface Held { results: Results; file: Table | undefined }
 /** How many changes back the opening is after a move, and what each renamed rule was called then. */
 export interface Move { steps: number; names: Readonly<Record<string, string>> }
 /** UI-PG-RULE-017: the rules changed since something else in the model was: how they stood then, and the last results that are in. `behind` is the average price those results had, null once newer ones are in. */
-export interface Visit extends Move { held: Held; opening: Held; behind: Table | undefined | null }
+export interface Visit extends Move { held: Held; opening: Held; behind: Table | undefined | null; /** Taken up on coming back to the page (UI-PG-RULE-020). */ late?: boolean | undefined }
 /**
  * UI-PG-RULE-010, 017: the visit once the model is another: after a change made here (`move`) the opening stays and the last results
  * with their rules are held; after any other change, or at first, it starts afresh.
@@ -408,5 +409,19 @@ export function nextVisit(from: Visit | undefined, move: Move | null, average: T
   const held = from?.held ?? fresh;
   return { held, opening: held, steps: 0, names: {}, behind: from ? average : null };
 }
-/** UI-PG-RULE-010: results are behind until `average_price`, which the engine works out after the wash-ups, is a new table. */
-export const stillBehind = (visit: Visit, average: Table | undefined): boolean => visit.behind !== null && visit.behind === average;
+/**
+ * UI-PG-RULE-010: results are behind until `average_price`, which the engine works out after the wash-ups, is a new table. A
+ * change taken up on coming back (UI-PG-RULE-020) may have its results in already: it is behind only while the model is still
+ * being worked out (`running`).
+ */
+export const stillBehind = (visit: Visit, average: Table | undefined, running = true): boolean => visit.behind !== null && visit.behind === average && (!visit.late || running);
+
+/**
+ * UI-PG-RULE-020: a change made as the page was left, which the page was not there to see arrive: what it moved, the table it
+ * should give, and how many changes the model will have had once it is in.
+ */
+export interface Left extends Move { meant: Table | null; step: number }
+/** UI-PG-RULE-020: that change is still the last thing that happened to the model, so what it is taken back to still holds. */
+export const stillLast = (left: Pick<Left, "step"> | null, step: number): boolean => !!left && left.step === step;
+/** UI-PG-RULE-020: the visit on coming back to such a change: the opening and the steps to take back kept, as if the page had stayed. */
+export const visitBack = (from: Visit, left: Move, average: Table | undefined, running: boolean): Visit => ({ ...from, steps: left.steps, names: left.names, behind: running ? average : null, late: true });

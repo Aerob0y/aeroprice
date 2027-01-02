@@ -16,8 +16,7 @@ describe("cards and share", () => {
     expect(out).toContain('aria-haspopup="menu" aria-expanded="false" aria-label="Share Passengers"');
     expect(out).toContain(">Share</span>");
     expect(fileName("Price: FY2028/29?")).toBe("Price FY28 29");
-    const src = readFileSync("src/app/components/pages/parts.tsx", "utf8");
-    for (const w of ["Download picture", "Copy picture", "Download numbers", "Add to pack"]) expect(src).toContain(`name: "${w}"`);
+    // What the menu holds once it is open is tried in tests/pagesBehaviour.test.tsx.
   });
   it("puts the subtitle under the title, on the bar of its tone (covers UI-PG-029)", () => {
     expect(html(<Card tone="cause" title="Passengers" sub="million">x</Card>)).toBe('<section class="pg-card pg-cause" aria-label="Passengers"><header><div class="pg-card-head"><h2>Passengers</h2><p>million</p></div></header><div class="pg-card-body">x</div></section>');

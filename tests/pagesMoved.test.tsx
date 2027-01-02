@@ -25,7 +25,7 @@ const versioned = versionedDatasets(model.datasets), steps = bridgeSteps(version
 const runs = bridgeMixes(OTHER, SHOWN, steps).map((m) => runMix(engine, model, m, mixState));
 const workspace = (w: Partial<Workspace> = {}): Workspace => ({
   results, model, raw, shown: SHOWN, against: OTHER, nameOf: (n: string) => n, periods, trial: emptyTrial, setTrial: () => {}, tried: { results: null, busy: false, error: null }, want: () => () => {}, answer,
-  keep: null, keeping: null, suggestName: () => "x", apply: () => {}, applyAll: () => null, undo: null, go: () => {}, pack: () => {}, ctx: { versioned, runMixes: () => new Promise(() => {}) } as never, phone: false, readOnly: false, presenting: false, ...w,
+  keep: null, keeping: null, suggestName: () => "x", apply: () => {}, applyAll: () => null, undo: null, go: () => {}, pack: () => {}, ctx: { versioned, runMixes: () => new Promise(() => {}) } as never, phone: false, readOnly: false, presenting: false, busy: false, source: "", step: 0, ...w,
 });
 const words = (s: string) => s.replace(/<svg.*?<\/svg>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const cents = (v: number) => Math.round(v * 100), gapOf = (a: number, b: number) => cents(priceGap(a, b));

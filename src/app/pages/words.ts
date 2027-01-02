@@ -17,11 +17,13 @@ export interface PlainName {
 /** The building blocks of `price_build_up` and `building_blocks`, in the order a price is read. */
 export const BLOCK_NAMES: Readonly<Record<string, PlainName>> = {
   Opex: { name: "Running costs", term: "opex", page: "pg:costs" },
-  Depreciation: { name: "Assets wearing out", term: "depreciation", page: "pg:projects" },
-  "Return on capital": { name: "Return on investment", term: "WACC", page: "pg:rules" },
+  // UI-PG-PRICE-005: a line leads only to a page where what it is can be changed. Most of what wears out is already built, and no
+  // page changes a rise in asset values. The return is an amount here; WACC is the rate it is worked out from.
+  Depreciation: { name: "Assets wearing out", term: "depreciation" },
+  "Return on capital": { name: "Return on investment", term: "return on capital", page: "pg:rules" },
   Tax: { name: "Tax" },
   "Other revenue": { name: "Other income", less: true },
-  Revaluation: { name: "Rise in asset values", term: "revaluation", less: true, page: "pg:rules" },
+  Revaluation: { name: "Rise in asset values", term: "revaluation", less: true },
 };
 export const BLOCK_ORDER: readonly string[] = ["Opex", "Depreciation", "Return on capital", "Tax", "Other revenue", "Revaluation"];
 

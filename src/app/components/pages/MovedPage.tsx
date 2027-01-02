@@ -4,7 +4,7 @@
  */
 import { useMemo, useState } from "react";
 import { bridgeMixes, bridgeSteps } from "../../../graphing/pricingBridge.js";
-import { signed } from "../../pages/figure.js";
+import { signed, toCent } from "../../pages/figure.js";
 import { mostMoved, periodPairs, periodSteps, scenarioSteps, wentIn, type Between, type MoveStep } from "../../pages/moved.js";
 import { money, priceParts } from "../../pages/price.js";
 import { priceGap } from "../../pages/trial.js";
@@ -34,7 +34,7 @@ export function MovedPage(props: { ws: Workspace }) {
   const pairs = useMemo(() => periodPairs(answer), [answer]);
   const pick = (key: string) => { setPicked(key); setPresses(presses + 1); };
   const open = (list: readonly MoveStep[]) => list.map((s) => ({ name: s.name, value: s.value, onOpen: s.page ? () => ws.go(s.page!) : undefined }));
-  const cent = (v: number) => Number(v.toFixed(2));
+  const cent = toCent;
 
   let body: React.ReactNode;
   if (between === "scenarios" && against) {

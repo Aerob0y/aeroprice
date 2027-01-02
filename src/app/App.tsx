@@ -106,6 +106,9 @@ export function App() {
   const [loaded, setLoaded] = useState(() => !opensOnLanding(address.tab));
   const [history, setHistory] = useState<AppState[]>(() => [loaded ? southlakeAppState() : emptyState("No model loaded")]);
   const state = history[history.length - 1]!;
+  // UI-PG-RULE-020: how many times the model has changed, a change taken back counted too.
+  const changes = useRef({ state, n: 0 });
+  if (changes.current.state !== state) changes.current = { state, n: changes.current.n + 1 };
   // Addresses from before the stories ("views", "charts") open their new tabs (UI-STORY-005).
   // The pages UI or the classic one (UI-PG-001), kept in this browser.
   const lookStore = typeof window !== "undefined" ? window.localStorage : undefined;
@@ -148,7 +151,7 @@ export function App() {
   const chartNames = useMemo(() => chartNamesOf(nameLines), [nameLines]);
   const scenarioNames = useMemo(() => new Set(nameLines.flatMap((l) => [l.name, l.typed || l.auto])), [nameLines]);
   const chartExport = useMemo(() => ({ style: chartStyleOf(state.sources), sourceNote, names: chartNames, scenarios: scenarioNames, share: 0.58 }), [state.sources, sourceNote, chartNames, scenarioNames]);
-  const { result, busy, settled, runMixes, seed, demand } = useEngine(model);
+  const { result, busy, settled, runMixes, seed, demand, clear: clearResults } = useEngine(model);
   const versioned = useMemo(() => versionedDatasets(model.datasets), [model]);
 
   // A reviewer file (UI-SHARE-004) opens read-only: who sent it and their key id; null for an ordinary model.
@@ -195,6 +198,8 @@ export function App() {
   }, [presenting]);
   const replace = (s: AppState) => {
     setPresenting(false);
+    // Another file: nothing of the last one stays on screen while this one is priced (UI-PG-055).
+    clearResults();
     setHistory([s]);
     setReadOnly(null);
     setSandbox(emptyWhatIf());
@@ -310,7 +315,7 @@ export function App() {
     return applyAll([{ kind: "keepOption", option }]);
   };
   const trialState = useTrial({
-    on: pages && loaded, model, shown: pick.version, against: pick.baseline, results, priced: versionList.items.map((i) => i.label), settled, runMixes, taken: takenNames,
+    on: pages && loaded, model, shown: pick.version, against: pick.baseline, results, priced: versionList.items.map((i) => i.label), settled, ready: !busy, runMixes, taken: takenNames,
     save: readOnly || presenting ? null : keepMix,
     show: (version, baseline) => { setPick({ version, baseline }); setNotice(`Kept "${version}" as a scenario.`); },
     failed: setError,
@@ -457,8 +462,8 @@ export function App() {
     extraRows: unpriced, versionLines: versionLinesOf, actualYears: actualByNode,
     nzRegulation: nzRegulationOn(state.settings),
     onExplore: (s) => { setSpecs((x) => ({ ...x, [s.node]: s })); open(`ds:${s.node}`); },
-    onSave: (s) => { if (readOnly) { setNotice(READ_ONLY); return; } apply({ kind: "saveChart", chart: s }); setNotice(`Added "${s.title}" to Key charts.`); },
-    onSaveView: (kept) => { if (readOnly) { setNotice(READ_ONLY); return; } const v = vsLabel && kept.baseline === vsLabel ? { ...kept, baseline: null } : kept; apply({ kind: "saveChart", chart: v }); setNotice(`Added "${v.title}" (${v.baseline ? `${v.version} against ${v.baseline}` : v.version}) to Key charts.`); },
+    onSave: (s) => { if (readOnly) { setNotice(READ_ONLY); return; } apply({ kind: "saveChart", chart: s }); setNotice(`Added "${s.title}" to ${pages ? "the pack" : "Key charts"}.`); },
+    onSaveView: (kept) => { if (readOnly) { setNotice(READ_ONLY); return; } const v = vsLabel && kept.baseline === vsLabel ? { ...kept, baseline: null } : kept; apply({ kind: "saveChart", chart: v }); setNotice(`Added "${v.title}" (${v.baseline ? `${v.version} against ${v.baseline}` : v.version}) to ${pages ? "the pack" : "Key charts"}.`); },
     // A capex what-if kept as a new version, child of the one it came from (UI-CAPEX-WHATIF-002): one step, so one undo.
     onSaveWhatIf: (base, edits, name) => {
       if (readOnly) return READ_ONLY;
@@ -501,7 +506,7 @@ export function App() {
     results, model, raw, shown: pick.version, against: pick.baseline, nameOf: chartNames.of, periods: useMemo(() => pricedPeriods(results.average_price, pick.version), [results.average_price, pick.version]),
     ...trialState, apply, applyAll, undo: history.length > 1 && !readOnly && !presenting ? () => setHistory((h) => (h.length > 1 ? h.slice(0, -1) : h)) : null,
     go: (t, chart) => openPage(t as Tab, chart), pack: (item) => (isFreeChart(item) ? ctx.onSave(item) : ctx.onSaveView?.(item)),
-    ctx, phone, readOnly: !!readOnly, presenting,
+    ctx, phone, readOnly: !!readOnly, presenting, busy, source: sourceNote, step: changes.current.n,
   };
   // Under a dataset's own page (Explore): back to its topic's charts, and the topic's other datasets.
   const exploreBar = (id: TopicId) => (

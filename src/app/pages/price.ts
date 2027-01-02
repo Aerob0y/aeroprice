@@ -6,7 +6,7 @@
  */
 import type { Cell, Table } from "../../contracts/table.js";
 import { SERIES, WARM_GREY } from "../theme.js";
-import { dollars, PART_COLOURS, type FigSeries } from "./figure.js";
+import { centsOf, dollars, PART_COLOURS, type FigSeries } from "./figure.js";
 import { PAGES, pageTab } from "./pages.js";
 import { priceGap, type AnswerRow } from "./trial.js";
 import { BLOCK_NAMES, BLOCK_ORDER, SPLIT_NAMES, SPLIT_ORDER, type PlainName } from "./words.js";
@@ -70,7 +70,7 @@ const over = (m: ReadonlyMap<string, number>, years: readonly string[]) => years
 /** What one part adds to the price over some years, in $ per passenger. */
 export const partPrice = (p: PriceParts, part: PricePart, years: readonly string[]): number => (1000 * over(part.revenue, years)) / (over(p.passengers, years) || 1);
 
-const cents = (v: number) => Math.round(Number(v.toFixed(2)) * 100);
+const cents = centsOf;
 /**
  * UI-PG-PRICE-004: amounts to the cent that add to the total as it is written. What rounding each alone leaves over goes, a
  * cent each, to those it moves least. Null where they do not make the total, which rounding cannot mend.
@@ -134,7 +134,7 @@ export function openingPeriod(periods: readonly { period: string; years: readonl
 export function gapWords(row: Pick<AnswerRow, "shown" | "against">, against: string): { lead: string; rest: string; gap: number } {
   if (row.against === null) return { lead: "", rest: `${against} has no price for these years`, gap: 0 };
   const gap = priceGap(row.against, row.shown);
-  return gap ? { lead: `$${Math.abs(gap).toFixed(2)} ${gap < 0 ? "less" : "more"}`, rest: `than ${against} (${money(row.against)})`, gap } : { lead: "", rest: `The same as ${against} (${money(row.against)})`, gap: 0 };
+  return gap ? { lead: `${money(Math.abs(gap))} ${gap < 0 ? "less" : "more"}`, rest: `than ${against} (${money(row.against)})`, gap } : { lead: "", rest: `The same as ${against} (${money(row.against)})`, gap: 0 };
 }
 
 /** The name on the top bar of the page a tab opens (UI-PG-PRICE-005). */

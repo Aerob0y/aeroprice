@@ -2,7 +2,7 @@
  * The small parts the pages are built from (UI-PG-026 to UI-PG-049, 052 to 054): cards, the switch of words, the stepper, Share, a figure
  * on its card, the table, the tick, the receipt, the headline fact and the pricing periods' tiles. None knows which page it is on.
  */
-import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { createContext, Fragment, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { drawFigure, drawReceipt, drawSteps, figureKey, figureTable, heldStep, readStep, receiptAmount, receiptPair, receiptScale, receiptTable, signed, sortRows, stepsTable, stepText, subtitle, tableCsv, tableLines, taken, type FigureTable, type ReceiptData, type TableLine } from "../../pages/figure.js";
 import { SERIES } from "../../theme.js";
 import { Figure, StepsFigure, ToneContext, useSize, type FigureProps, type StepsFigureProps, type Tone, type UnderRow } from "./Figure.js";
@@ -97,11 +97,14 @@ export interface StepperProps {
   unsigned?: boolean | undefined;
   /** UI-PG-046: the value that changes nothing, 0 unless given; any other stands out. */
   unchanged?: number | undefined;
+  /** Only whole numbers: years a project moves by. */
+  whole?: boolean | undefined;
 }
 /** UI-PG-030, 046: a number between a minus and a plus: pressed, held, typed, or moved with the arrow keys. */
 export function Stepper(props: StepperProps) {
   const { value, step = 1, min, max, unit, unchanged = 0 } = props, write = (v: number, u = unit) => stepText(v, u, step, !props.unsigned), small = props.size === "small", id = useId(), [text, setText] = useState<string | null>(null), before = useRef(value);
-  const set = (v: number) => { const next = heldStep(v, min, max); if (next !== value) props.onChange(next); };
+  // UI-PG-062: a field of whole things takes a whole number: a part of one typed is the nearest whole once the field is left.
+  const set = (v: number) => { const next = heldStep(props.whole ? Math.round(v) : v, min, max); if (next !== value) props.onChange(next); };
   const move = (by: number) => { setText(null); set(value + by * step); };
   const done = () => { if (text !== null) { const v = readStep(text); if (v !== null) set(v); } setText(null); };
   return (
@@ -111,7 +114,7 @@ export function Stepper(props: StepperProps) {
         <HoldButton label={`${props.label}: down ${stepText(step, unit, step, false)}`} disabled={props.disabled || (min !== undefined && value <= min)} act={() => move(-1)}>−</HoldButton>
         <input id={id} inputMode="text" autoComplete="off" disabled={props.disabled} value={text ?? write(value)} style={{ width: `${small ? Math.max(unit === "%" || !unit ? 6 : unit.length + 5, write(value).length + 1) : Math.max(unit === "%" || !unit ? 7 : unit.length + 6, write(value).length + 2)}ch` }}
           onFocus={(e) => { before.current = value; setText(write(value, "")); const el = e.target; requestAnimationFrame(() => el.select()); }}
-          onChange={(e) => { setText(e.target.value); const v = readStep(e.target.value); if (v !== null && v === heldStep(v, min, max)) set(v); }}
+          onChange={(e) => { setText(e.target.value); const v = readStep(e.target.value); if (v !== null && v === heldStep(v, min, max) && (!props.whole || Number.isInteger(v))) set(v); }}
           onBlur={done}
           onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); else if (e.key === "Escape") { e.preventDefault(); setText(write(before.current, "")); set(before.current); } else if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); const by = e.key === "ArrowUp" ? step : -step; setText(write(heldStep(value + by, min, max), "")); set(value + by); } }} />
         <HoldButton label={`${props.label}: up ${stepText(step, unit, step, false)}`} disabled={props.disabled || (max !== undefined && value >= max)} act={() => move(1)}>+</HoldButton>
@@ -119,6 +122,19 @@ export function Stepper(props: StepperProps) {
     </div>
   );
 }
+
+/** What every part on a page is told of the page it is on (UI-PG-055 to 057); the defaults are a page at rest. */
+export interface PageState {
+  /** What is on screen is behind the model or the changes being tried, so nothing of it may be taken away. */
+  busy: boolean;
+  /** Where the figures come from, written on what is taken away. */
+  source: string;
+  /** Changes are being tried, which the pack does not hold. */
+  trying: boolean;
+  /** Whether anything may be added to the pack: not from a read-only file or a presentation. */
+  canPack: boolean;
+}
+export const PageContext = createContext<PageState>({ busy: false, source: "", trying: false, canPack: true });
 
 export interface ShareMenuProps {
   title: string;
@@ -129,7 +145,10 @@ export interface ShareMenuProps {
 }
 /** UI-PG-028: one button, "Share", with what can be done written out in words. */
 export function ShareMenu(props: ShareMenuProps) {
-  const [open, setOpen] = useState(false), [said, setSaid] = useState<string | null>(null), box = useRef<HTMLDivElement>(null), { picture, numbers, onPack } = props;
+  const [open, setOpen] = useState(false), [said, setSaid] = useState<string | null>(null), box = useRef<HTMLDivElement>(null), { picture, numbers } = props;
+  const { busy, source, trying, canPack } = useContext(PageContext), onPack = canPack ? props.onPack : undefined;
+  // UI-PG-055: nothing is taken away while what is on screen is behind the model or the changes tried.
+  useEffect(() => { if (busy) setOpen(false); }, [busy]);
   useEffect(() => {
     if (!open) return;
     const away = (e: Event) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
@@ -148,14 +167,15 @@ export function ShareMenu(props: ShareMenuProps) {
   };
   const act = (run: () => void | Promise<void>, done: string) => async () => { close(); try { await run(); setSaid(done); } catch { setSaid("Did not work"); } };
   const items = [
-    ...(picture ? [{ name: "Download picture", run: act(() => savePicture(picture()), "Saved") }, { name: "Copy picture", run: act(() => copyPicture(picture()), "Copied") }] : []),
-    ...(numbers ? [{ name: "Download numbers", run: act(() => { const t = numbers(); saveCsv(t.title, tableCsv(t)); }, "Saved") }] : []),
-    ...(onPack ? [{ name: "Add to pack", run: act(onPack, "Added") }] : []),
+    ...(picture ? [{ name: "Download picture", run: act(() => savePicture({ ...picture(), source }), "Saved") }, { name: "Copy picture", run: act(() => copyPicture({ ...picture(), source }), "Copied") }] : []),
+    ...(numbers ? [{ name: "Download numbers", run: act(() => { const t = numbers(); saveCsv(t.title, tableCsv(t, source)); }, "Saved") }] : []),
+    // UI-PG-057: the pack holds the scenarios, never the changes being tried, and says so before it is pressed.
+    ...(onPack ? [{ name: trying ? "Add to pack, without your changes" : "Add to pack", run: act(onPack, "Added") }] : []),
   ];
   return (
     <div className="pg-share" ref={box} onKeyDown={keys}>
-      <button className="pg-button" aria-haspopup="menu" aria-expanded={open} aria-label={said ? undefined : `Share ${props.title}`} onClick={() => setOpen(!open)}><span aria-live="polite">{said ?? "Share"}</span></button>
-      {open && <div className="pg-menu" role="menu" aria-label={`Share ${props.title}`}>{items.map((i) => <button key={i.name} role="menuitem" tabIndex={-1} onClick={() => void i.run()}>{i.name}</button>)}</div>}
+      <button className="pg-button" aria-haspopup="menu" aria-expanded={open && !busy} aria-label={said ? undefined : `Share ${props.title}`} disabled={busy} onClick={() => setOpen(!open)}><span aria-live="polite">{said ?? "Share"}</span></button>
+      {open && !busy && <div className="pg-menu" role="menu" aria-label={`Share ${props.title}`}>{items.map((i) => <button key={i.name} role="menuitem" tabIndex={-1} onClick={() => void i.run()}>{i.name}</button>)}</div>}
     </div>
   );
 }

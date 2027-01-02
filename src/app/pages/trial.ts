@@ -8,6 +8,7 @@ import { resolveVersion, VERSION_COLUMN } from "../../calc/versions.js";
 import type { CapexEdit, RunMix, TestProject } from "../../contracts/run.js";
 import type { ModelState } from "../../contracts/state.js";
 import type { Cell, Table } from "../../contracts/table.js";
+import { centsOf } from "./figure.js";
 import { hasOwnTilt, TILT_STEADY, tiltMixes, type TiltSteady } from "../next.js";
 import { periodChanges, pricedYears, TRIAL, trialMix as growthMix, trialName as growthName, type Growth } from "../tryIt.js";
 
@@ -256,6 +257,33 @@ export function trialMix(model: ModelState, version: string, trial: Trial, label
   };
 }
 
+/** UI-PG-058: the scenario priced alone with nothing changed: the run a trial's answer is checked against. */
+/**
+ * UI-PG-062: what went wrong, as words a reader can act on. What a validator or the engine writes for itself (a list of issues,
+ * a path into the data) is not shown.
+ */
+export const COULD_NOT_PRICE = "These changes could not be priced. Take the last one back and try another.";
+export const plainError = (message: string | null): string | null =>
+  message === null ? null : /^\s*[[{]|"code"\s*:|invalid_type|ZodError|\bat\s+\S+\s+\(/.test(message) ? COULD_NOT_PRICE : message;
+
+export const aloneMix = (version: string): RunMix => ({ base: version, label: TRIAL });
+
+/**
+ * UI-PG-058: whether a run of the scenario alone gives the prices the model has for it, year by year. Where it does not, the
+ * scenario's prices also depend on another's (prices it has already charged, amounts being settled between the two), which a
+ * run of one scenario does not hold: the difference would be put down to whatever was changed.
+ */
+export function pricesAlone(average: Table | undefined, version: string, alone: Table | null | undefined): boolean {
+  const own = pricedYears(average, version), theirs = new Map(pricedYears(alone ?? undefined, TRIAL).map((p) => [p.fy, p.price]));
+  return own.length > 0 && own.length === theirs.size && own.every((p) => { const t = theirs.get(p.fy); return t !== undefined && Math.abs(t - p.price) < 1e-6; });
+}
+
+/** UI-PG-058: why no change can be tried on such a scenario, in plain words, naming the scenario its prices depend on. */
+export function cannotTry(versions: Table | undefined, version: string): string {
+  const other = word(versions?.rows.find((r) => word(r.Version) === version)?.["Compare with"]);
+  return `A change cannot be tried on ${version} here yet. Its prices also depend on ${other || "another scenario"}: prices already charged, or amounts settled between the two.`;
+}
+
 /** One pricing period of the shown scenario: its average price per passenger, the trial's and the compared scenario's. */
 export interface AnswerRow { period: string; years: string; shown: number; tried: number | null; against: number | null }
 
@@ -288,10 +316,13 @@ export function answerRows(average: Table | undefined, shown: string, triedAvera
   }));
 }
 
-/** The difference of two prices as they are shown, to the cent, so it always agrees with the figures beside it (UI-PG-011). */
-export const priceGap = (from: number, to: number): number => (Number(to.toFixed(2)) * 100 - Number(from.toFixed(2)) * 100) / 100;
-/** What a trial does to a price (UI-PG-011): that difference, and nothing under half a cent. */
-export const priceStep = (from: number, to: number): number => (Math.abs(to - from) < 0.005 ? 0 : Math.round(priceGap(from, to) * 100) / 100);
+/** The difference of two prices as they are shown, to the cent, so it always agrees with the figures beside it (UI-PG-011, UI-PG-060). */
+export const priceGap = (from: number, to: number): number => (centsOf(to) - centsOf(from)) / 100;
+/**
+ * What a trial does to a price (UI-PG-011, UI-PG-060): the difference of the two prices as they are written. A move that takes the
+ * price to another cent is a cent, however small it is; one that leaves the cent as it was is no change.
+ */
+export const priceStep = priceGap;
 
 /** UI-PG-013: a name for the trial once kept that nothing else has: its one change, or "my changes". */
 export function trialName(version: string, trial: Trial, taken: readonly string[], plans?: ProjectPlans, context?: ChipContext): string {

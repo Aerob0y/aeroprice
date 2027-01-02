@@ -90,8 +90,10 @@ Job: what it costs to run the airport, and what costs do to the price.
 Job: what each project adds to the price, and what if one is taken out, moved, resized or added.
 
 - The table is the page, full width, with the answer panel beside it.
-- Columns: tick, project (code small, name), cost $m, year it opens, what it adds per passenger in each pricing
+- Columns: tick, project (code small, name), cost $m, year it opens, its allocated cost per passenger in each pricing
   period (with a bar), and how it differs in the compared scenario (same, not in it, cost or year different).
+- An opened project shows first what it does to the price: each period's price with it, without it and the difference,
+  from two runs that differ in that project alone (UI-PG-PROJ-017, added 2027-01-02 after the independent review).
 - Rows under their plan, largest effect first, each plan with a total and a tick for the whole plan. Within a plan
   the projects adding under a cent in every period fold into one row ("96 smaller projects") that opens on a click.
   Search and filters above (plan, status), as the register has today. A total row.
@@ -222,10 +224,13 @@ pricing periods set to seven short ones.
 ## Left for later
 
 - Wash-up rules as part of the trial (engine: a trial run that holds the scenario and the one it is washed up against).
-- A project's "adds per passenger" against the answer panel. The row is the engine's attribution (`project_impacts`:
-  the period's charged revenue requirement over its passengers); the panel is the price with the change less the price
-  without. They differ by a few cents (Ridgeway: 0.29 against +$0.26 for a $10m project) because prices are solved on
-  present values. Making the two agree is a calculation rule, so it is Michael's call.
+- A project's allocated cost per passenger against the answer panel. The row is the engine's attribution
+  (`project_impacts`: the period's charged revenue requirement over its passengers); the panel is the price with the
+  change less the price without. They can differ a lot, not by "a few cents" as this said before (Ridgeway's runway:
+  $0.58 allocated in a period whose price it does not move, since that period's years are locked at the prices
+  already charged, CALC-PAST-001). Since
+  2027-01-02 the column is headed "Allocated cost per passenger" and an opened project shows its real effect
+  (UI-PG-PROJ-017). Making the allocation itself agree is a calculation rule, so it is Michael's call.
 - Test projects are keyed by name across scenarios in the projects table; the page keeps names apart, but the root fix
   is in the engine.
 - For the frame: a "recalculating" flag for a model edit (Rules infers it), and an edit addressed by a rule's name and

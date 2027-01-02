@@ -27,7 +27,7 @@ const near = (a: readonly (number | null)[], b: readonly (number | null)[]) => a
 const tryOut = (trial: Trial) => { const r = runMix(engine, model, trialMix(model, SHOWN, trial)!, mixState); expect(r.errors).toEqual({}); return r.results as Record<string, Table>; };
 const after = (r: Record<string, Table>) => ({ costs: allCosts(r.opex_forecast, TRIAL, years), passengers: yearSums(r.opex_per_passenger, TRIAL, "Passengers", years) });
 const series = (cut: CostCut, trial: ReturnType<typeof after> | null = null) => costSeries(forecast, SHOWN, years, cut, divisions, own, theirs, trial);
-const ws = (over: Partial<Workspace> = {}): Workspace => ({ results, model, raw, shown: SHOWN, against: OTHER, nameOf: (s: string) => s, periods, trial: emptyTrial, setTrial: () => undefined, want: () => () => undefined, go: () => undefined, tried: { results: null, busy: false, error: null }, ctx: {}, readOnly: false, presenting: false, ...over }) as unknown as Workspace;
+const ws = (over: Partial<Workspace> = {}): Workspace => ({ results, model, raw, shown: SHOWN, against: OTHER, nameOf: (s: string) => s, periods, trial: emptyTrial, setTrial: () => undefined, want: () => () => undefined, go: () => undefined, tried: { results: null, busy: false, error: null }, ctx: {}, readOnly: false, presenting: false, busy: false, source: "", step: 0, ...over }) as unknown as Workspace;
 const page = (over?: Partial<Workspace>) => html(<CostsPage ws={ws(over)} />), text = (s: string) => s.replace(/<[^>]+>/g, "|").replace(/\|+/g, "|");
 const css = readFileSync("src/app/components/pages/costs.css", "utf8"), source = readFileSync("src/app/components/pages/CostsPage.tsx", "utf8");
 
