@@ -50,14 +50,14 @@ beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { unmount(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 // ---- The engine, stood in for: every run asked for waits here until the test answers it.
-interface Asked { mixes: RunMix[]; nodes: string[]; answer: (by: number, alone?: number) => Promise<void> }
+interface Asked { mixes: RunMix[]; nodes: string[]; answer: (by: number, alone?: number, third?: number) => Promise<void> }
 /** The scenario's own prices under the trial's name, each moved by so many dollars. */
-const moved = (by: number): Table => ({ ...average, rows: average.rows.filter((r) => r.Version === A).map((r) => ({ ...r, Version: TRIAL, "Average price": r["Average price"] === null || r["Average price"] === "" ? r["Average price"] : String(Number(r["Average price"]) + by) })) });
+const moved = (by: number): Table => ({ ...average, rows: average.rows.filter((r) => r.Version === A).map((r) => ({ ...r, Version: TRIAL, "Average price": r["Average price"] === null || r["Average price"] === "" ? r["Average price"] : String(Number(r["Average price"]) + by), Revenue: null })) });
 function engineStandIn() {
   const asked: Asked[] = [];
   const runMixes: RunMixes = (channel, mixes, nodes) => new Promise((resolve) => {
     const id = asked.length + 1;
-    asked.push({ mixes, nodes, answer: (by, alone = 0) => act(async () => { resolve({ type: "mixes", id, channel, ms: 0, runs: mixes.map((mix, i) => ({ label: TRIAL, mix, results: { average_price: moved(i === 0 ? by : alone) }, errors: {} }) as unknown as MixedRun) }); }) });
+    asked.push({ mixes, nodes, answer: (by, alone = 0, third = 0) => act(async () => { resolve({ type: "mixes", id, channel, ms: 0, runs: mixes.map((mix, i) => ({ label: TRIAL, mix, results: { average_price: moved(i === 0 ? by : i === 1 ? alone : third) }, errors: {} }) as unknown as MixedRun) }); }) });
   });
   return { asked, runMixes };
 }
@@ -392,7 +392,7 @@ const apply = (edits: readonly Edit[], from: AppState) => edits.reduce<AppState>
 const workspace = (over: Partial<Workspace>): Workspace => ({
   results, model, raw, shown: A, against: B, nameOf: (s) => s, periods: pricedPeriods(average, A), trial: emptyTrial, setTrial: () => undefined, tried: { results: null, busy: false, error: null }, want: () => () => undefined,
   answer: answerRows(average, A, null, B), keep: null, keeping: null, suggestName: () => "", apply: () => undefined, applyAll: () => null, undo: () => undefined, go: () => undefined, pack: () => undefined, ctx: {} as Workspace["ctx"],
-  phone: false, readOnly: false, presenting: false, busy: false, source: "", step: 0, ...over,
+  phone: false, readOnly: false, presenting: false, busy: false, source: "", step: 0, barred: null, period: null, pickPeriod: () => undefined, hold: null, setHold: () => undefined, ...over,
 });
 const words = (box: HTMLElement) => (box.textContent ?? "").replace(/\s+/g, " ");
 /** Opens the rule and presses one of its steppers once, leaving the change waiting on the stepper. */
@@ -471,7 +471,8 @@ describe("a project opened", () => {
     again(<ProjectsPage ws={{ ...p.ws, trial, tried: { results: null, busy: false, error: null } }} />);
     // Then both runs hold the other change: they differ in the runway alone.
     expect(p.asked.length).toBe(2);
-    expect(p.asked[1]!.mixes).toEqual([trialMix(model, A, trial), trialMix(model, A, without(trial))]);
+    // Neither is the scenario as it is, so the scenario alone is asked for with them, to check the pair against (UI-PG-058).
+    expect(p.asked[1]!.mixes).toEqual([trialMix(model, A, trial), trialMix(model, A, without(trial)), aloneMix(A)]);
     expect(words(p.box.querySelector(".pg-projects-effect")!)).toContain("with it against without it, your other changes kept");
     await p.asked[1]!.answer(0.5, -0.4);
     tiles(p.box).forEach((t) => expect(t).toContain("+$0.90"));

@@ -11,7 +11,7 @@ import { pricingBridge, type BridgeStep } from "../../graphing/pricingBridge.js"
 import { whyMovedPanels, type WhyPanelId } from "../../graphing/whyMoved.js";
 import type { FigSeries } from "./figure.js";
 import { receiptLines, toCents, type PriceParts } from "./price.js";
-import { priceGap, type AnswerRow } from "./trial.js";
+import { priceGap, priceOver, type AnswerRow } from "./trial.js";
 import { BLOCK_NAMES, bridgeName, BRIDGE_NAMES, withTerm, type PlainName } from "./words.js";
 
 /** What is compared (UI-PG-MOVED-001): the two scenarios, or one period and the next of the shown one. */
@@ -26,10 +26,7 @@ const filled = (v: unknown) => v !== null && v !== undefined && v !== "";
  * (`average_price`). `version` is null for a mixed run, which holds one. Null where a year has no price.
  */
 export function periodPrice(average: Table | undefined, version: string | null, years: readonly string[]): string | null {
-  const want = new Set(years), rows = (average?.rows ?? []).filter((r) => (version === null || String(r.Version) === version) && want.has(String(r.FY)) && filled(r["Average price"]));
-  if (!years.length || rows.length !== want.size) return null;
-  const sum = (col: string) => rows.reduce((t, r) => t.plus(String(r[col] ?? "0")), new Decimal(0)), passengers = sum("Passengers");
-  return passengers.isZero() ? null : sum("Revenue").times(1000).dividedBy(passengers).toString();
+  return priceOver(average, version, years)?.toString() ?? null;
 }
 
 const moved = (list: readonly { id: string; name: PlainName; value: number }[]): MoveStep[] =>

@@ -38,6 +38,17 @@ export interface Workspace {
   /** UI-PG-051: names of the projects typed in the other scenarios' trials, which one typed here may not have. */
   elsewhere?: readonly string[] | undefined;
   tried: Tried;
+  /** UI-PG-058: why no change can be tried on the shown scenario (its prices depend on another's), else null. Then the trial is empty and stays so. */
+  barred: string | null;
+  /**
+   * UI-PG-065: the pricing period the reader picked, by name, kept from page to page so one question keeps one answer; null until
+   * one is picked, and again where the shown scenario has no such period.
+   */
+  period: string | null;
+  pickPeriod: (period: string | null) => void;
+  /** UI-PG-066: a page's edits that are typed but not yet in the trial, in words; while there are any the trial is not kept. */
+  hold: string | null;
+  setHold: (why: string | null) => void;
   /** Ask for tables from the trial's run beside `average_price`; gives back how to stop. Pages use `useTrialTables`. */
   want: (tables: readonly string[]) => () => void;
   answer: readonly AnswerRow[];
@@ -75,7 +86,7 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
 /** "set 2025-05-01" as "Set 1 May 2025". */
 function noteOf(note: string | null): string | null {
   const m = /^set (\d{4})-(\d{2})-(\d{2})$/.exec(note ?? "");
-  return m && MONTHS[Number(m[2]) - 1] ? `Set ${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}` : null;
+  return m && MONTHS[Number(m[2]) - 1] ? `Set ${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}` : note === "outturn" ? "Outturn" : null;
 }
 
 /** UI-PG-006: the scenarios under the headings of the pickers' lists, a kept one under Your scenarios whatever else it is. */

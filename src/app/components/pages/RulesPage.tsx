@@ -33,7 +33,7 @@ function PathCard({ ws }: { ws: Workspace }) {
   return (
     <Card tone="cause" title="How should the price move over time?" sub="Price path">
       <div className="pg-rules-answers" role="group" aria-label="Price path">
-        {pathChoices(own, name).map((c) => <button key={c.id} aria-pressed={c.id === now.id} disabled={!!ws.keeping} onClick={() => ws.setTrial(withPath(trial, own, c.id))}>{c.name}{c.now && <small> (as now)</small>}</button>)}
+        {pathChoices(own, name).map((c) => <button key={c.id} aria-pressed={c.id === now.id} disabled={!!ws.keeping || !!ws.barred} onClick={() => ws.setTrial(withPath(trial, own, c.id))}>{c.name}{c.now && <small> (as now)</small>}</button>)}
       </div>
       {now.steady && <div className="pg-rules-level"><span aria-hidden="true">Keep level</span><Segmented label="Keep level" value={now.steady} onChange={(s) => ws.setTrial(withPath(trial, own, now.id, s))} options={LEVELS.map((id) => ({ id, name: LEVEL_NAMES[id] }))} /></div>}
       <div className="pg-rules-figure">
@@ -50,7 +50,7 @@ function ReturnCard({ ws }: { ws: Workspace }) {
     <Card tone="cause" title="What return may the airport earn on what it has invested?" sub="Return on investment (WACC)">
       {tiles.length === 0 ? <p className="pg-rules-line">{`${ws.shown || "This model"} has no return set.`}</p> : (
         <div className={trial.wacc ? "pg-rules-return pg-rules-moved" : "pg-rules-return"}>
-          <Stepper label="Higher or lower" value={trial.wacc} onChange={(wacc) => ws.setTrial({ ...trial, wacc })} unit="points" step={0.25} min={-3} max={3} disabled={!!ws.keeping} />
+          <Stepper label="Higher or lower" value={trial.wacc} onChange={(wacc) => ws.setTrial({ ...trial, wacc })} unit="points" step={0.25} min={-3} max={3} disabled={!!ws.keeping || !!ws.barred} />
           <PeriodTiles label="Return on investment" tiles={tiles.map((t) => ({ period: t.period, years: t.years, value: t.tried ?? t.now, line: t.tried ? `From ${t.now}` : "As now" }))} />
         </div>
       )}

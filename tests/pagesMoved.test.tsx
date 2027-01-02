@@ -25,7 +25,7 @@ const versioned = versionedDatasets(model.datasets), steps = bridgeSteps(version
 const runs = bridgeMixes(OTHER, SHOWN, steps).map((m) => runMix(engine, model, m, mixState));
 const workspace = (w: Partial<Workspace> = {}): Workspace => ({
   results, model, raw, shown: SHOWN, against: OTHER, nameOf: (n: string) => n, periods, trial: emptyTrial, setTrial: () => {}, tried: { results: null, busy: false, error: null }, want: () => () => {}, answer,
-  keep: null, keeping: null, suggestName: () => "x", apply: () => {}, applyAll: () => null, undo: null, go: () => {}, pack: () => {}, ctx: { versioned, runMixes: () => new Promise(() => {}) } as never, phone: false, readOnly: false, presenting: false, busy: false, source: "", step: 0, ...w,
+  keep: null, keeping: null, suggestName: () => "x", apply: () => {}, applyAll: () => null, undo: null, go: () => {}, pack: () => {}, ctx: { versioned, runMixes: () => new Promise(() => {}) } as never, phone: false, readOnly: false, presenting: false, busy: false, source: "", step: 0, barred: null, period: null, pickPeriod: () => undefined, hold: null, setHold: () => undefined, ...w,
 });
 const words = (s: string) => s.replace(/<svg.*?<\/svg>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const cents = (v: number) => Math.round(v * 100), gapOf = (a: number, b: number) => cents(priceGap(a, b));
@@ -33,7 +33,7 @@ const cents = (v: number) => Math.round(v * 100), gapOf = (a: number, b: number)
 describe("What moved it", () => {
   it("compares the scenarios, or the periods alone with nothing compared (covers UI-PG-MOVED-001)", () => {
     const both = html(<MovedPage ws={workspace()} />), alone = html(<MovedPage ws={workspace({ against: null })} />);
-    expect(both).toMatch(/aria-pressed="true">Last plan and Major redevelopment<.*aria-pressed="false">One period and the next</);
+    expect(both).toMatch(/aria-pressed="true">From Last plan to Major redevelopment<.*aria-pressed="false">One period and the next</);
     expect(words(both)).toContain("From Last plan to Major redevelopment");
     expect(alone).not.toContain('aria-label="Compare"');
     expect(words(alone)).toMatch(/PSE4 to PSE5.*From PSE\d to PSE\d \$ per passenger, Major redevelopment/);
@@ -74,7 +74,7 @@ describe("What moved it", () => {
     expect(list.find((s) => s.id === "traffic")).toMatchObject({ name: "Passengers", page: "pg:passengers" });
     expect(list.find((s) => s.id === "capex")).toMatchObject({ name: "Projects (capex)", page: "pg:projects" });
     expect(words(html(<MovedPage ws={workspace()} />))).toContain("Working out the steps…");
-    expect(html(<MovedPage ws={workspace()} />)).toMatch(/aria-label="From Last plan to Major redevelopment: Last plan \$[\d.]+, , Major redevelopment \$/);
+    expect(html(<MovedPage ws={workspace()} />)).toMatch(/aria-label="From Last plan to Major redevelopment: Last plan \$[\d.]+, Major redevelopment \$/);
     expect(words(html(<MovedPage ws={workspace({ ctx: {} as never })} />))).toContain("The steps could not be worked out");
   });
 

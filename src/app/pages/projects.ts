@@ -66,7 +66,10 @@ export const SAME = "No difference";
  */
 export function differsWords(mine: Pick<ProjectLine, "spend" | "commissioned">, other: Pick<ProjectLine, "spend" | "commissioned"> | undefined): string {
   if (!other) return "Not in it";
-  const cost = millions(other.spend) !== millions(mine.spend) ? `costs $${millions(other.spend)}m` : "";
+  // The costs themselves are compared, never their rounded figures: where both read the same in millions, the difference is said.
+  const gap = new Decimal(other.spend || 0).minus(mine.spend || 0), small = gap.abs();
+  const by = small.gte(1) ? `$${small.toDecimalPlaces(0).toString()}k` : `$${small.times(1000).toDecimalPlaces(0).toString()}`;
+  const cost = small.lt("0.0005") ? "" : millions(other.spend) !== millions(mine.spend) ? `costs $${millions(other.spend)}m` : `costs ${by} ${gap.gt(0) ? "more" : "less"}`;
   const opens = other.commissioned === mine.commissioned ? "" : other.commissioned ? `opens ${opensWords(other.commissioned)}` : "never opens";
   const words = [cost, opens].filter(Boolean).join(", ");
   return words ? words[0]!.toUpperCase() + words.slice(1) : SAME;
@@ -88,7 +91,9 @@ export function projectRows(reg: ProjectRegister, tried: ProjectRegister | null,
   return [...reg.lines].sort((a, b) => rank.get(b)! - rank.get(a)!).map((own) => {
     const names = namesOf(own), outs = names.filter((n) => trial.projects[n]?.off).length, off = outs === names.length;
     const { off: _, ...rest } = trial.projects[names.find((n) => !trial.projects[n]?.off) ?? own.project] ?? {}, change: ProjectChange = off ? { ...rest, off: true } : rest;
-    const now = (!off && after.get(own.project)) || own;
+    // A project kept in parts is its parts in the trial's run too: all of them, never the first alone.
+    const ran = off ? [] : names.flatMap((n) => after.get(n) ?? []);
+    const now = !ran.length ? own : names.length > 1 ? joinLines(own.project, ran, own.plan) : ran[0]!;
     // A project cut to none of its cost has no line in the trial's run.
     const gone = !off && change.size === -100;
     const { code, name: title } = projectCode(own.project);
@@ -142,6 +147,18 @@ export function projectYears(impacts: Table | undefined, version: string | null,
   if (!rows.length) return null;
   const of = (col: string, by: number) => years.map((fy) => { const vs = rows.filter((r) => r.FY === fy).map((r) => r[col]).filter((v) => v !== null && v !== undefined && v !== ""); return vs.length ? vs.reduce<number>((a, v) => a + Number(v), 0) / by : null; });
   return { spend: of("Spend", 1000), adds: of("Per passenger", 1) };
+}
+
+/**
+ * UI-PG-PROJ-019: the years an opened project's figures are drawn over: every priced year, and every year any line drawn has
+ * money in, the trial's too, so a project moved before the first priced year or past the last is still in the figure; and
+ * every year between, so a gap in the spend is a gap in the figure.
+ */
+export function figureYears(priced: readonly string[], names: readonly string[], impacts: Table | undefined, versions: readonly (string | null)[], tried: Table | undefined, trial: string): string[] {
+  const of = new Set(names);
+  const spentIn = (table: Table | undefined, which: readonly (string | null)[]) => (table?.rows ?? []).filter((r) => of.has(String(r.Project)) && which.includes(String(r.Version)) && Number(r.Spend)).map((r) => String(r.FY));
+  const found = [...new Set([...priced, ...spentIn(impacts, versions), ...spentIn(tried, [trial])])].sort(), first = Number(found[0]?.slice(2)), last = Number(found[found.length - 1]?.slice(2));
+  return found.length && Number.isFinite(first) && Number.isFinite(last) ? Array.from({ length: last - first + 1 }, (_, i) => `FY${first + i}`) : found;
 }
 
 // Projects that are not the scenario's own.
@@ -278,16 +295,22 @@ export function withChange(trial: Trial, row: ProjectRow, to: { later?: number; 
 export const ALLOCATED = "Allocated cost per passenger";
 
 /**
- * UI-PG-PROJ-017: the two runs that say what one project does to the price: everything being tried with the project in, and
- * the same with it out, so every other change is in both. `alone` is the one of the two, if either, that is the scenario with
- * nothing changed: it must give the scenario's own prices for the pair to be believed (UI-PG-058). Null for a project the
- * trial cannot carry.
+ * UI-PG-PROJ-017: the runs that say what one project does to the price: everything being tried with the project in, and
+ * the same with it out, so every other change is in both. `alone` is the run that is the scenario with nothing changed: one
+ * of the two where either is, else a third asked for with them. It must give the scenario's own prices for the pair to be
+ * believed (UI-PG-058), so no pair is shown unchecked. Null for a project the trial cannot carry.
  */
-export function effectMixes(model: ModelState, shown: string, trial: Trial, row: ProjectRow): { mixes: [RunMix, RunMix]; alone: 0 | 1 | null } | null {
+export function effectMixes(model: ModelState, shown: string, trial: Trial, row: ProjectRow): { mixes: RunMix[]; alone: 0 | 1 | 2 } | null {
   if (row.kind === "other" && !row.tests.length) return null;
   const withIt = withRows(trial, [row], true), without = withRows(trial, [row], false);
   const mix = (t: Trial) => trialMix(model, shown, t) ?? aloneMix(shown);
-  return { mixes: [mix(withIt), mix(without)], alone: isEmpty(withIt) ? 0 : isEmpty(without) ? 1 : null };
+  const alone = isEmpty(withIt) ? 0 : isEmpty(without) ? 1 : 2;
+  return { mixes: [mix(withIt), mix(without), ...(alone === 2 ? [aloneMix(shown)] : [])], alone };
+}
+/** The trial apart from one project: not ticked off, moved, resized, typed or brought in. What is left is "your other changes". */
+export function apartFrom(trial: Trial, row: ProjectRow): Trial {
+  const own = row.names.reduce((t, name) => setProject(t, name, {}), trial);
+  return setBrought({ ...own, tests: own.tests.filter((x) => x.project !== row.name) }, row.name, null);
 }
 
 /** One pricing period's price with a project and without it, $ per passenger, and the difference of the two as written. */

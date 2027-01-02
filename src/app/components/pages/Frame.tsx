@@ -81,14 +81,16 @@ export function ScenarioList(props: { picks: ScenarioPicks; side: "shown" | "aga
 
 /** A word and a scenario on the bar; the scenario is a button that opens its list (UI-PG-006). */
 function Picker(props: { picks: ScenarioPicks; side: "shown" | "against" }) {
-  const { picks, side } = props, [open, setOpen] = useState(false);
+  const { picks, side } = props, [open, setOpen] = useState(false), button = useRef<HTMLButtonElement>(null);
   const word = side === "shown" ? "Showing" : "against", value = side === "shown" ? picks.shown : picks.against;
+  // UI-PG-068: closed from the keyboard or by a choice, the focus goes back to the button that opened it.
+  const shut = () => { setOpen(false); button.current?.focus(); };
   return (
-    <div className="pg-pick" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
+    <div className="pg-pick" onKeyDown={(e) => { if (e.key === "Escape" && open) shut(); }}>
       <span aria-hidden="true">{word}</span>
-      <button className="pg-pick-button" aria-haspopup="dialog" aria-expanded={open} aria-label={`${word} ${value ?? "nothing"}`} title={value ?? undefined} onClick={() => setOpen(!open)}><b>{value ? picks.nameOf(value) : "nothing"}</b><i aria-hidden="true">▾</i></button>
+      <button ref={button} className="pg-pick-button" aria-haspopup="dialog" aria-expanded={open} aria-label={`${word} ${value ?? "nothing"}`} title={value ?? undefined} onClick={() => setOpen(!open)}><b>{value ? picks.nameOf(value) : "nothing"}</b><i aria-hidden="true">▾</i></button>
       {open && <div className="menu-back" onClick={() => setOpen(false)} />}
-      {open && <div className="pg-list" role="dialog" aria-label={side === "shown" ? "Scenario shown" : "Scenario compared with"}><ScenarioList picks={picks} side={side} done={() => setOpen(false)} /></div>}
+      {open && <div className="pg-list" role="dialog" aria-label={side === "shown" ? "Scenario shown" : "Scenario compared with"}><ScenarioList picks={picks} side={side} done={shut} /></div>}
     </div>
   );
 }

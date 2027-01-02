@@ -287,6 +287,8 @@ export interface FigureTable {
   unit: string;
   head: readonly string[];
   rows: readonly { name: string; values: readonly (number | null)[]; total?: boolean | undefined }[];
+  /** What the first column holds, where it is not the unit the other columns are in. */
+  first?: string | undefined;
 }
 /** UI-PG-026: a figure's numbers as a row for each series and a column for each year, with a total for a stack. */
 export function figureTable(p: FigureData): FigureTable {
@@ -302,7 +304,7 @@ export function tableCsv(t: FigureTable, source = ""): string {
   // A name a spreadsheet would run as a formula is kept as words.
   const cell = (s: string) => { const safe = /^[=+@\t]|^-(?![\d.])/.test(s) ? `'${s}` : s; return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe; };
   const over = [t.title, subtitle(t), source].filter(Boolean).map((line) => [line]);
-  return [...over, ...(over.length ? [[]] : []), [t.unit || t.title, ...t.head], ...t.rows.map((r) => [r.name, ...r.values.map((v) => (v === null ? "" : String(Number(v.toPrecision(12)))))])].map((r) => r.map(cell).join(",")).join("\n") + "\n";
+  return [...over, ...(over.length ? [[]] : []), [t.first ?? (t.unit || t.title), ...t.head], ...t.rows.map((r) => [r.name, ...r.values.map((v) => (v === null ? "" : String(Number(v.toPrecision(12)))))])].map((r) => r.map(cell).join(",")).join("\n") + "\n";
 }
 
 /** A figure with its sign always written: "+$1.29", "−$0.50", and neither for one that shows as nothing. */
@@ -380,7 +382,7 @@ export function drawSteps(p: StepsData, w: number, h: number): StepsDrawing {
   return { marks, w, h, side, boxes };
 }
 /** UI-PG-026, 027: the steps as a table of one column. */
-export const stepsTable = (p: StepsData): FigureTable => ({ title: p.title, sub: p.sub ?? "", unit: p.unit ?? "", head: [p.unit || "Value"], rows: [{ name: p.from.name, values: [p.from.value], total: true }, ...p.steps.map((s) => ({ name: s.name, values: [s.value] })), { name: p.to.name, values: [p.to.value], total: true }] });
+export const stepsTable = (p: StepsData): FigureTable => ({ title: p.title, sub: p.sub ?? "", unit: p.unit ?? "", first: "Item", head: [p.unit || "Value"], rows: [{ name: p.from.name, values: [p.from.value], total: true }, ...p.steps.map((s) => ({ name: s.name, values: [s.value] })), { name: p.to.name, values: [p.to.value], total: true }] });
 
 /** UI-PG-030: a typed step: "5", "5%", "+5", "-5", "−5", "2 years"; null for anything else. */
 export function readStep(text: string): number | null {

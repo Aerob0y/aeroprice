@@ -30,7 +30,7 @@ const TRIED: Trial = { ...emptyTrial, costs: 5, wacc: -0.5 };
 const workspace = (w: Partial<Workspace> = {}): Workspace => ({
   results: {}, model: { datasets: {}, settings: {} }, raw: { datasets: {}, settings: {} }, shown: "Minimal capex", against: "Last plan", nameOf: (n: string) => n, periods: [],
   trial: emptyTrial, setTrial: () => {}, tried: { results: null, busy: false, error: null }, want: () => () => {}, answer: ROWS.map((r) => ({ ...r, tried: null })),
-  keep: () => null, keeping: null, suggestName: () => "x", apply: () => {}, applyAll: () => null, undo: null, go: () => {}, pack: () => {}, ctx: {} as never, phone: false, readOnly: false, presenting: false, busy: false, source: "", step: 0, ...w,
+  keep: () => null, keeping: null, suggestName: () => "x", apply: () => {}, applyAll: () => null, undo: null, go: () => {}, pack: () => {}, ctx: {} as never, phone: false, readOnly: false, presenting: false, busy: false, source: "", step: 0, barred: null, period: null, pickPeriod: () => undefined, hold: null, setHold: () => undefined, ...w,
 });
 const trying = (w: Partial<Workspace> = {}) => workspace({ trial: TRIED, answer: ROWS, ...w });
 
@@ -146,7 +146,7 @@ describe("the answer", () => {
     for (const p of PAGES) expect(renderToStaticMarkup(createElement(PagesApp, { page: p, ws: workspace(), detail: { gear: [], shown: () => true } })).includes("pg-answer"), p.name).toBe(p.answer);
     const strip = (w: Workspace) => text(renderToStaticMarkup(createElement(AnswerStrip, { ws: w })));
     expect(strip(workspace())).toBe("What it does to the price See more PSE4 $15.83 PSE5 $19.46 PSE6 $16.82");
-    expect(strip(trying())).toBe("What it does to the price See 2 changes PSE5 +$0.55 PSE6 −$1.74");
+    expect(strip(trying())).toBe("What your changes do to the price See 2 changes PSE5 +$0.55 PSE6 −$1.74");
     expect(text(renderToStaticMarkup(createElement(TrialRow, { ws: trying() })))).toBe("Trying 2 changes PSE6 −$1.74 See changes Keep as a scenario Clear");
     expect(renderToStaticMarkup(createElement(TrialRow, { ws: workspace() }))).toBe("");
     expect(css).toMatch(/\.pg-aside \{ position: sticky/);
@@ -160,6 +160,11 @@ describe("the answer", () => {
     expect(css).toMatch(/\.pg-changes > \.pg-chips \{[^}]*overflow-y: auto/);
     expect(css).toMatch(/\.pg-sheet-body:has\(> \.pg-answer\) \{ display: flex; overflow: hidden/);
     expect(css).toMatch(/max-height: 560px\) \{\s+\.pg-sheet-body:has\(> \.pg-answer\) \{ display: block; overflow-y: auto/);
+    // Seven periods on a 360 by 675 phone and in a 900 by 675 window: the opened panel takes the screen, the panel beside a page tightens.
+    expect(css).toMatch(/\.pg-sheet:has\(\.pg-ans-most\) \{ max-height: calc\(100dvh - 12px\)/);
+    expect(css).toMatch(/max-height: 760px\) \{\s+\.pg-aside \.pg-answer:has\(\.pg-ans-most\) > header[^]*\.pg-aside \.pg-ans-most \.pg-ans-row \{ padding-block: 2px 3px/);
+    // That tightening has to come after the rule it loosens, or it does nothing.
+    expect(css.indexOf(".pg-aside .pg-ans-most .pg-ans-row")).toBeGreaterThan(css.indexOf(":is(.pg-answer, .pg-sheet) .pg-ans-most .pg-ans-row"));
     // A plan left out whole is one change here too (UI-PG-016).
     const capex = { columns: [], rows: ["a", "b"].map((Project) => ({ Version: "Minimal capex", Project, Plan: "Renewals" })) }, trial = { ...emptyTrial, projects: { a: { off: true as const }, b: { off: true as const } } };
     expect(text(renderToStaticMarkup(createElement(TrialRow, { ws: trying({ trial, results: { "input:capex": capex } as never }) })))).toMatch(/^Trying 1 change /);

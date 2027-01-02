@@ -8,7 +8,7 @@ import { SERIES } from "../../theme.js";
 import { dollarTick, toCent } from "../../pages/figure.js";
 import { averageSeries, CUTS, gapWords, money, openingPeriod, pageName, partSeries, priceParts, receiptLines, type Cut } from "../../pages/price.js";
 import { periodWords } from "../../pages/words.js";
-import type { AnswerRow } from "../../pages/trial.js";
+import { isEmpty, type AnswerRow } from "../../pages/trial.js";
 import type { Workspace } from "../../pages/workspace.js";
 import { savedViewOf } from "../../story.js";
 import { Card, FigureCard, PeriodTiles, ReceiptCard } from "./parts.js";
@@ -24,7 +24,8 @@ function Gap(props: { row: AnswerRow; against: string }) {
 
 export function PricePage(props: { ws: Workspace }) {
   const { ws } = props, { results, shown, against } = ws;
-  const [picked, setPicked] = useState<string | null>(null), [cut, setCut] = useState<Cut>("kind"), [presses, setPresses] = useState(0);
+  // UI-PG-065: the period picked is the workspace's, so it is the same one on What moved it and back here.
+  const picked = ws.period, setPicked = ws.pickPeriod, [cut, setCut] = useState<Cut>("kind"), [presses, setPresses] = useState(0);
   const mine = useMemo(() => Object.fromEntries(CUTS.map((c) => [c.id, priceParts(results, shown, c.id)])), [results, shown]);
   const theirs = useMemo(() => Object.fromEntries(CUTS.map((c) => [c.id, against ? priceParts(results, against, c.id) : null])), [results, against]);
   const years = useMemo(() => ws.periods.flatMap((p) => p.years), [ws.periods]);
@@ -45,7 +46,8 @@ export function PricePage(props: { ws: Workspace }) {
   const now = cuts.find((c) => c.id === cut) ?? cuts[0], lines = now?.lines ?? [], price = money(row.shown);
   const pair = against && row.against !== null ? against : null, sides = pair ? `${shown} against ${pair}` : shown;
   const title = now?.id === "charge" ? `The charges that make up ${price}` : `What ${price} pays for`;
-  const spread = now?.id === "charge" ? "spread over every passenger, " : "", sub = `${spread}${periodWords(period)}, ${sides}`;
+  // With changes being tried this page is still the scenario as it is kept, and says so where the figures are.
+  const spread = now?.id === "charge" ? "spread over every passenger, " : "", sub = `${spread}${periodWords(period)}, ${sides}${isEmpty(ws.trial) ? "" : ", without your changes"}`;
   const receipt = (small: boolean) => (
     <ReceiptCard tone="effect" small={small} title={title} unit="$ per passenger" sub={sub} subSmall={period.period} fmt={money} shown={ws.nameOf(shown)} against={pair ? ws.nameOf(pair) : undefined} fullNames={{ shown, against: pair ?? undefined }}
       cut={cuts.length > 1 ? { label: "Cut by", options: cuts, value: now!.id, onChange: (id) => setCut(id as Cut) } : undefined} total={{ name: "The price", value: cent(row.shown), against: pair ? cent(row.against!) : undefined }}

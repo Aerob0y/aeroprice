@@ -6,13 +6,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RunMix } from "../../../contracts/run.js";
 import type { ModelState } from "../../../contracts/state.js";
 import type { Table } from "../../../contracts/table.js";
-import { aloneMix, answerRows, cannotTry, chipContext, emptyTrial, isEmpty, ownPath, plainError, pricesAlone, projectPlans, tidyTrial, trialMix, trialName, type AnswerRow, type Trial } from "../../pages/trial.js";
+import { aloneMix, answerRows, barredFrom, cannotTry, chipContext, emptyTrial, isEmpty, ownPath, plainError, pricesAlone, projectPlans, tidyTrial, trialMix, trialName, type AnswerRow, type Trial } from "../../pages/trial.js";
 import type { Tried, Workspace } from "../../pages/workspace.js";
 import { TRIAL } from "../../tryIt.js";
 import type { RunMixes } from "../../useEngine.js";
 
 /** How long after the last change the run is asked for (UI-PG-009), in ms. */
 export const TRIAL_WAIT = 300;
+/** UI-PG-064: what Keep says while the changes are still being priced. */
+export const WAIT_TO_KEEP = "These changes are still being priced. Keep them once the price is in.";
 /** What every trial run gives; a page adds the tables it draws with `useTrialTables`. */
 export const TRIAL_TABLES: readonly string[] = ["average_price"];
 
@@ -39,7 +41,7 @@ export interface TrialArgs {
   failed: (message: string) => void;
 }
 
-export interface TrialState extends Pick<Workspace, "trial" | "setTrial" | "tried" | "want" | "keep" | "keeping" | "suggestName"> {
+export interface TrialState extends Pick<Workspace, "trial" | "setTrial" | "tried" | "want" | "keep" | "keeping" | "suggestName" | "barred" | "hold" | "setHold"> {
   answer: readonly AnswerRow[];
   elsewhere: readonly string[];
   /** Forget every scenario's trial: another model is open. */
@@ -52,12 +54,15 @@ const NONE: Held = { shown: "", model: null, key: "", tables: "", results: null,
 export function useTrial(a: TrialArgs): TrialState {
   const { on, model, shown, against, results, runMixes } = a, average = results.average_price, parameters = results["input:parameters"];
   const [trials, setTrials] = useState<Readonly<Record<string, Trial>>>({});
+  // UI-PG-058: a scenario whose prices depend on another's takes no change at all: nothing is held, run or kept for it.
+  const barred = useMemo(() => (on ? barredFrom(model.datasets.versions, shown) : null), [on, model, shown]);
   // However a page sets it, the scenario's own price path is no change (UI-PG-017).
-  const set = trials[shown] ?? emptyTrial, trial = useMemo(() => tidyTrial(set, ownPath(parameters, shown)), [set, parameters, shown]);
+  const set = (!barred && trials[shown]) || emptyTrial, trial = useMemo(() => tidyTrial(set, ownPath(parameters, shown)), [set, parameters, shown]);
   const setOf = useCallback((version: string, next: Trial) => setTrials(({ [version]: _, ...rest }) => (isEmpty(next) ? rest : { ...rest, [version]: next })), []);
   // UI-PG-059: while a trial is being kept it is what was kept, so nothing more is taken into it to be thrown away.
-  const frozen = useRef(false);
-  const setTrial = useCallback((next: Trial) => { if (!frozen.current) setOf(shown, next); }, [setOf, shown]);
+  const frozen = useRef(false), shut = useRef(false);
+  shut.current = !!barred;
+  const setTrial = useCallback((next: Trial) => { if (!frozen.current && !shut.current) setOf(shown, next); }, [setOf, shown]);
 
   // The tables the open pages ask for, beside the average price.
   const [wants, setWants] = useState<readonly (readonly string[])[]>([]);
@@ -65,6 +70,8 @@ export function useTrial(a: TrialArgs): TrialState {
   const tables = [...new Set([...TRIAL_TABLES, ...wants.flat()])].sort().join("\n");
 
   const [keeping, setKeeping] = useState<{ name: string; from: string; model: ModelState } | null>(null);
+  // UI-PG-066: what a page has typed and not yet put into the trial; while there is any, what would be kept is not what is on screen.
+  const [hold, setHold] = useState<string | null>(null);
   frozen.current = !!keeping;
   // UI-PG-058: whether the scenario shown, run alone, gives its own prices; found out with the first answer for each model.
   const alone = useRef<{ model: ModelState; shown: string; ok: boolean } | null>(null);
@@ -124,10 +131,14 @@ export function useTrial(a: TrialArgs): TrialState {
     if (!as) return "Give the scenario a name.";
     if (as.length > 120) return "Use a name of 120 characters or fewer.";
     if (a.taken().some((t) => t.toLowerCase() === as.toLowerCase())) return `There is already a scenario called "${as}".`;
+    if (barred) return barred;
+    if (hold) return hold;
     if (alone.current?.model === model && alone.current.shown === shown && !alone.current.ok) return cannotTry(model.datasets.versions, shown);
     try {
       const mix = trialMix(model, shown, trial, as);
       if (!mix) return "There are no changes to keep.";
+      // UI-PG-064: only what has been priced, and checked, is kept: never a change whose answer is still on its way.
+      if (!fresh || held.error || !held.results) return held.error && fresh ? plainError(held.error)! : WAIT_TO_KEEP;
       const problem = save(as, mix);
       if (!problem) setKeeping({ name: as, from: shown, model });
       return problem;
@@ -138,9 +149,9 @@ export function useTrial(a: TrialArgs): TrialState {
   // Names typed in another scenario's trial, so no two of them meet once one is kept (UI-PG-051).
   const elsewhere = useMemo(() => Object.entries(trials).flatMap(([v, t]) => (v === shown ? [] : t.tests.map((x) => x.project))), [trials, shown]);
   return {
-    trial, setTrial, tried, want, answer, elsewhere, keep, keeping: keeping?.name ?? null,
+    trial, setTrial, tried, want, answer, elsewhere, keep, keeping: keeping?.name ?? null, barred, hold, setHold,
     suggestName: () => trialName(shown, trial, a.taken(), projectPlans(results, shown), chipContext(results, shown)),
-    reset: () => { setTrials({}); setKeeping(null); setHeld(NONE); alone.current = null; },
+    reset: () => { setTrials({}); setKeeping(null); setHeld(NONE); setHold(null); alone.current = null; },
   };
 }
 

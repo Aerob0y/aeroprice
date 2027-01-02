@@ -20,7 +20,7 @@ const results = Object.fromEntries(["average_price", "prices", "price_build_up",
 const periods = pricedPeriods(results.average_price, SHOWN), answer = answerRows(results.average_price, SHOWN, null, OTHER);
 const workspace = (w: Partial<Workspace> = {}): Workspace => ({
   results, model, raw, shown: SHOWN, against: OTHER, nameOf: (n: string) => n, periods, trial: emptyTrial, setTrial: () => {}, tried: { results: null, busy: false, error: null }, want: () => () => {}, answer,
-  keep: null, keeping: null, suggestName: () => "x", apply: () => {}, applyAll: () => null, undo: null, go: () => {}, pack: () => {}, ctx: {} as never, phone: false, readOnly: false, presenting: false, busy: false, source: "", step: 0, ...w,
+  keep: null, keeping: null, suggestName: () => "x", apply: () => {}, applyAll: () => null, undo: null, go: () => {}, pack: () => {}, ctx: {} as never, phone: false, readOnly: false, presenting: false, busy: false, source: "", step: 0, barred: null, period: null, pickPeriod: () => undefined, hold: null, setHold: () => undefined, ...w,
 });
 const words = (s: string) => s.replace(/<svg.*?<\/svg>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const cents = (v: number) => Math.round(v * 100);
@@ -37,7 +37,10 @@ describe("Price", () => {
     expect(page).toContain("$1.50 less than Last plan ($20.96)");
     expect(gapWords({ shown: 2, against: null }, OTHER).rest).toBe("Last plan has no price for these years");
     expect(gapWords({ shown: 2, against: 2.001 }, OTHER).rest).toBe("The same as Last plan ($2.00)");
-    expect(html(<PricePage ws={workspace({ answer: answer.map((r) => ({ ...r, tried: 1 })), trial: { ...emptyTrial, costs: 5 } })} />)).toBe(html(<PricePage ws={workspace()} />));
+    // With changes being tried the page is still the scenario as it is kept, and its receipt says so; nothing else differs.
+    const trying = html(<PricePage ws={workspace({ answer: answer.map((r) => ({ ...r, tried: 1 })), trial: { ...emptyTrial, costs: 5 } })} />);
+    expect(trying).toContain(", without your changes");
+    expect(trying.replaceAll(", without your changes", "")).toBe(html(<PricePage ws={workspace()} />));
     expect(words(html(<PricePage ws={workspace({ against: null })} />))).not.toMatch(/than|against/);
   });
 

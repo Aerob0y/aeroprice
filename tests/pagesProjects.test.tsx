@@ -28,7 +28,7 @@ const workspace = (over: Partial<Workspace> = {}): Workspace => {
   const shown = over.shown ?? A, against = over.against === undefined ? B : over.against;
   return {
     results, model, raw, shown, against, nameOf: (s) => s, periods: pricedPeriods(results.average_price, shown), trial: emptyTrial, setTrial: () => undefined, tried: { results: null, busy: false, error: null }, want: () => () => undefined,
-    answer: answerRows(results.average_price, shown, null, against), keep: null, keeping: null, suggestName: () => "", apply: () => undefined, applyAll: () => null, undo: null, go: () => undefined, pack: () => undefined, ctx: {} as Workspace["ctx"], phone: false, readOnly: false, presenting: false, busy: false, source: "", step: 0, ...over,
+    answer: answerRows(results.average_price, shown, null, against), keep: null, keeping: null, suggestName: () => "", apply: () => undefined, applyAll: () => null, undo: null, go: () => undefined, pack: () => undefined, ctx: {} as Workspace["ctx"], phone: false, readOnly: false, presenting: false, busy: false, source: "", step: 0, barred: null, period: null, pickPeriod: () => undefined, hold: null, setHold: () => undefined, ...over,
   };
 };
 const draw = (over: Partial<Workspace> = {}) => html(<ProjectsPage ws={workspace(over)} />);
@@ -57,7 +57,7 @@ describe("the projects page", () => {
     expect(rows.find((r) => r.name === RUNWAY)!.differs).toBe("Costs $32.0m");
     expect(rows.filter((r) => r.differs === SAME).length).toBeGreaterThan(90);
     const line = { spend: "1000", commissioned: "FY2028" };
-    expect(differsWords(line, { spend: "1010", commissioned: "FY2029" })).toBe("Opens FY2029");
+    expect(differsWords(line, { spend: "1010", commissioned: "FY2029" })).toBe("Costs $10k more, opens FY2029");
     expect(differsWords(line, { spend: "2000", commissioned: "FY2029" })).toBe("Costs $2.0m, opens FY2029");
     expect(differsWords(line, { spend: "2000", commissioned: "" })).toBe("Costs $2.0m, never opens");
     expect(differsWords(line, undefined)).toBe("Not in it");
@@ -295,7 +295,7 @@ describe("the projects page", () => {
 
     // With another change being tried, both runs hold it: the two differ in the runway alone.
     const bagsOut = withProjects(emptyTrial, [BAGS], false), held = effect(bagsOut, own(bagsOut).find((r) => r.name === RUNWAY)!);
-    expect(held.asked).toEqual({ mixes: [trialMix(model, A, bagsOut), trialMix(model, A, withProjects(bagsOut, [RUNWAY], false))], alone: null });
+    expect(held.asked).toEqual({ mixes: [trialMix(model, A, bagsOut), trialMix(model, A, withProjects(bagsOut, [RUNWAY], false)), aloneMix(A)], alone: 2 });
     expect(price(held.with)).toEqual(price(run(bagsOut)));
     expect(held.rows.map((e) => cents(e.with))).toEqual(price(run(bagsOut)));
     expect(held.rows.map((e) => cents(e.without))).toEqual(price(run(withProjects(bagsOut, [RUNWAY], false))));
@@ -308,7 +308,8 @@ describe("the projects page", () => {
     // Moved or resized, it is priced as moved or resized.
     const later = setProject(emptyTrial, RUNWAY, { later: 2 }), shifted = effect(later, own(later).find((r) => r.name === RUNWAY)!);
     expect(shifted.asked.mixes[0]).toEqual(trialMix(model, A, later));
-    expect(shifted.asked.alone).toBeNull();
+    // Neither run is the scenario as it is, so it is asked for with them, to check the pair against (UI-PG-058).
+    expect([shifted.asked.alone, shifted.asked.mixes[2]]).toEqual([2, aloneMix(A)]);
     expect(shifted.rows.map((e) => cents(e.with))).toEqual(price(run(later)));
     expect(shifted.rows.map((e) => cents(e.without))).toEqual(alone.rows.map((e) => cents(e.without)));
 
@@ -321,6 +322,12 @@ describe("the projects page", () => {
     const added = { ...emptyTrial, tests: [typed().project!] }, row = others(added, undefined).find((r) => r.kind === "test")!;
     expect(row.name).toBe("Test project");
     expect(effectMixes(model, A, added, row)).toEqual({ mixes: [trialMix(model, A, added), aloneMix(A)], alone: 1 });
+
+    // On a phone a period to a row; six or more take one line each, so all of them are in view with the controls under them.
+    const css = readFileSync("src/app/components/pages/projects.css", "utf8"), phone = css.slice(css.indexOf("/* UI-PG-PROJ-017: a period to a row"));
+    expect(phone).toMatch(/\.pg-projects-effect \.pg-tiles \{ grid-auto-flow: row/);
+    expect(phone).toMatch(/\.pg-tiles-many > \.pg-tile\.pg-tile \{ grid-template-columns: minmax\(34px, max-content\) auto minmax\(0, 1fr\)/);
+    expect(phone).toMatch(/\.pg-tiles-many \.pg-tile-name > span \{ display: none/);
   });
 
   it("keeps its columns still, and three periods in view on a phone (covers UI-PG-PROJ-016)", () => {

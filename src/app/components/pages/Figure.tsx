@@ -180,7 +180,7 @@ export function StepsFigure(props: StepsFigureProps) {
     <div className={small ? "pg-figure pg-small" : "pg-figure"}>
       {!props.bare && <Head title={props.title} sub={sub} />}
       <div className="pg-plot" ref={box} style={stepsLieDown(data, size.w) ? { minHeight: rows * 46 } : undefined}>
-        <svg className="pg-drawing" width={size.w} height={size.h} viewBox={`0 0 ${size.w} ${size.h}`} role="img" aria-label={`${props.title}: ${props.from.name} ${props.fmt(props.from.value)}, ${props.steps.map((s) => `${s.name} ${signed(s.value, props.fmt)}`).join(", ")}, ${props.to.name} ${props.fmt(props.to.value)}`}>
+        <svg className="pg-drawing" width={size.w} height={size.h} viewBox={`0 0 ${size.w} ${size.h}`} role="img" aria-label={`${props.title}: ${[`${props.from.name} ${props.fmt(props.from.value)}`, ...props.steps.map((s) => `${s.name} ${signed(s.value, props.fmt)}`), `${props.to.name} ${props.fmt(props.to.value)}`].join(", ")}`}>
           <Marks marks={d.marks} />
         </svg>
         {!small && props.steps.map((s, i) => { const b = d.boxes[i + 1]!; return s.onOpen && <button key={s.name} className="pg-step-open" style={{ left: b.x, top: b.y, width: b.w, height: b.h }} aria-label={`Open ${s.name}, ${signed(s.value, props.fmt)}`} title={`Open ${s.name}`} onClick={s.onOpen} />; })}

@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { allCosts, average, chargedEach, chargedShare, costSeries, COST_CUTS, divisionLines, moved, type CostCut } from "../../pages/costs.js";
 import { dollars, dollarTick, type FigSeries } from "../../pages/figure.js";
 import { compared, drawnYears, keyNames, packChart, yearSums, YOURS } from "../../pages/passengers.js";
-import { isEmpty, setDivision } from "../../pages/trial.js";
+import { isEmpty, isOut, setDivision, setOut } from "../../pages/trial.js";
 import { BLOCK_NAMES, withTerm } from "../../pages/words.js";
 import type { Workspace } from "../../pages/workspace.js";
 import type { FigureProps } from "./Figure.js";
@@ -54,21 +54,24 @@ export function CostsPage(props: { ws: Workspace }) {
   const aged = (list: FigSeries[]) => (ws.tried.busy ? list.map((s) => (s.role === "trial" ? { ...s, stale: true } : s)) : list);
   const sub = compared(shown, against), cost = withTerm(BLOCK_NAMES.Opex!), per = cut === "per", span = years.length > 1 ? `${years[0]} to ${years[years.length - 1]}` : years[0] ?? "";
 
+  // UI-PG-058, 059: nothing is taken into the trial while it is being kept, or where no change can be tried on the scenario.
+  const shut = !!ws.keeping || !!ws.barred;
   const list = (
     <div className="pg-costs-list" role="group" aria-label="Change the running costs">
       <div className="pg-costs-head"><span>{`Average, ${span}`}</span><span>$m a year</span><span>Change</span></div>
-      <div className="pg-costs-row pg-costs-all"><span className="pg-costs-name"><span>All running costs</span></span><Cost {...d.all} /><Stepper bare size="small" label="All running costs" value={trial.costs} onChange={(costs) => ws.setTrial({ ...trial, costs })} unit="%" min={LEAST} max={MOST} /></div>
+      <div className="pg-costs-row pg-costs-all"><span className="pg-costs-name"><span>All running costs</span></span><Cost {...d.all} /><Stepper bare size="small" label="All running costs" value={trial.costs} onChange={(costs) => ws.setTrial({ ...trial, costs })} unit="%" min={LEAST} max={MOST} disabled={shut} /></div>
       <div className="pg-costs-rows">
         {d.list.map((l) => {
-          const at = trial.divisions[l.division] ?? 0, set = (v: number) => ws.setTrial(setDivision(trial, l.division, v)), out = at === LEAST;
+          // UI-PG-COST-009: taken out, what it was changed by is kept, and is there again when it is put back.
+          const at = trial.divisions[l.division] ?? 0, set = (v: number) => ws.setTrial(setDivision(trial, l.division, v)), taken = !!trial.out?.includes(l.division), out = isOut(trial, l.division);
           return (
             <div key={l.division} className={out ? "pg-costs-row pg-costs-out" : "pg-costs-row"}>
               <span className="pg-costs-name">
                 <span>{(cut === "division" || per) && <i style={{ background: l.color }} aria-hidden="true" />}<span>{l.name}</span></span>
-                {!l.fromProjects && <button className="pg-costs-take" aria-label={`${out ? "Put back" : "Take out"} ${l.name}`} onClick={() => set(out ? 0 : LEAST)}>{out ? "Put back" : "Take out"}</button>}
+                {!l.fromProjects && <button className="pg-costs-take" aria-label={`${out ? "Put back" : "Take out"} ${l.name}`} disabled={shut} onClick={() => (taken ? ws.setTrial(setOut(trial, l.division, false)) : out ? set(0) : ws.setTrial(setOut(trial, l.division, true)))}>{out ? "Put back" : "Take out"}</button>}
               </span>
               <Cost own={l.own} tried={l.tried} />
-              {l.fromProjects ? <button className="pg-act" onClick={() => ws.go("pg:projects")}>Projects</button> : <Stepper bare size="small" label={l.name} value={at} onChange={set} unit="%" min={LEAST} max={MOST} />}
+              {l.fromProjects ? <button className="pg-act" onClick={() => ws.go("pg:projects")}>Projects</button> : <Stepper bare size="small" label={l.name} value={at} onChange={set} unit="%" min={LEAST} max={MOST} disabled={shut || taken} />}
             </div>
           );
         })}

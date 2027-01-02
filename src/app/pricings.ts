@@ -18,21 +18,22 @@ export interface PickGroup {
 
 /**
  * The version picker's groups when the versions are pricings (a versions list with a Status column), each holding
- * only the versions shown; null otherwise. Shown versions the list does not hold go last under "Other".
+ * only the versions shown; null otherwise. Outturns have a group of their own, and a shown version no group holds goes last under "Other".
  */
 export function pricingGroups(versions: Table | undefined, shown: readonly string[]): PickGroup[] | null {
   if (!versions?.columns.some((c) => c.name === "Status")) return null;
   const rows = versions.rows.filter((r) => shown.includes(String(r.Version)));
   const of = (status: string) => rows.filter((r) => r.Status === status);
   const set = of("Set").map((r, i) => ({ v: String(r.Version), on: String(r["Set on"] ?? ""), i })).sort((a, b) => (a.on === b.on ? b.i - a.i : a.on < b.on ? 1 : -1));
-  const listed = new Set(rows.map((r) => String(r.Version)));
   const groups: PickGroup[] = [
     { label: "Base case", options: of("Base case").map((r) => String(r.Version)) },
     { label: "Options", options: of("Option").map((r) => String(r.Version)) },
     { label: "Past pricings", options: set.map((s) => s.v) },
-    { label: "Other", options: shown.filter((v) => !listed.has(v)) },
+    { label: "Outturns", options: of("Outturn").map((r) => String(r.Version)) },
   ];
-  return groups.filter((g) => g.options.length);
+  // Every shown version is somewhere: one of a status no group above is for goes last, with those the list does not hold.
+  const placed = new Set(groups.flatMap((g) => g.options));
+  return [...groups, { label: "Other", options: shown.filter((v) => !placed.has(v)) }].filter((g) => g.options.length);
 }
 
 /** The pricings of the model before pricing, or null when it has none or they cannot be read. */
