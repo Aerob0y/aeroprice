@@ -48,6 +48,13 @@ describe("Try it on Passengers", () => {
     expect(phone).not.toContain("grid-template-columns");
   });
 
+  it("puts the years' boxes in one strip on a computer, the % on the row's name (covers UI-TRY-001)", () => {
+    const source = readFileSync("src/app/components/next/TryIt.tsx", "utf8"), css = readFileSync("src/app/components/next/tryIt.css", "utf8");
+    expect(source).toContain("Growth %");
+    expect(source).toContain("width: each + 1 }");
+    expect(css).toMatch(/\n\.try-year input \{[^}]*padding: 0;[^}]*border-radius: 0;/);
+  });
+
   it("reads a typed %, keeps it in range and drops a year put back to its own (covers UI-TRY-001)", () => {
     expect(["5", "4.5%", " -2 % ", "−1", "3,5"].map(readGrowth)).toEqual([5, 4.5, -2, -1, 3.5]);
     expect(["", "-", "lots", "5%%", "1e3"].map(readGrowth)).toEqual([null, null, null, null, null]);

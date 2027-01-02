@@ -34,14 +34,13 @@
 .try-key i { display: inline-block; width: 20px; height: 3px; margin-right: 7px; vertical-align: middle; }
 .try-foot { position: relative; flex: none; height: 126px; background: var(--p); }
 .try-arrow { align-self: center; width: 34px; height: 64px; background: linear-gradient(90deg, #2F5488, #0E6B6B); clip-path: polygon(0 0, 40% 0, 100% 50%, 40% 100%, 0 100%); }
-.try-lab { position: absolute; left: 12px; top: 36px; font-size: 12px; color: #5F6267; }
+.try-lab { position: absolute; left: 8px; top: 37px; font-size: 11.5px; color: #5F6267; }
 .try-lab-own { top: 66px; }
 .try-year { position: absolute; top: 8px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; color: #5F6267; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.try-year input { width: 100%; max-width: 54px; height: 32px; min-height: 0; box-sizing: border-box; padding: 0; text-align: center; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; border: 1.5px solid #4C6C9C; border-radius: 6px; background: #fff; }
-.try-year input.changed { background: #2F5488; border-color: #2F5488; color: #fff; }
-.try-year small { font-size: 12px; }
-.tight .try-year, .tight .try-year small, .tight .try-year input { font-size: 11px; }
-.tight .try-year input { border-width: 1px; }
+/* The years are one strip of boxes that touch, so the room goes to the figures. */
+.try-year input { width: 100%; height: 32px; min-height: 0; box-sizing: border-box; padding: 0; text-align: center; font-size: var(--figure, 13px); font-weight: 600; letter-spacing: -.2px; font-variant-numeric: tabular-nums; border: 1px solid #4C6C9C; border-radius: 0; background: #fff; }
+.try-year input.changed { background: #2F5488; border-color: #2F5488 #8FA9CF; color: #fff; }
+.try-year small { font-size: var(--figure, 13px); letter-spacing: -.2px; color: #3B3D41; }
 .try-step { display: none; }
 .try-all { position: absolute; left: 12px; bottom: 7px; display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .try-all button { min-height: 28px; padding: 0 11px; font-size: 13px; background: #fff; }
@@ -80,7 +79,8 @@
   .try-step { display: block; height: 32px; min-height: 0; padding: 0; border: 1px solid #4C6C9C; border-radius: 7px; background: #fff; color: #2F5488; font-size: 20px; line-height: 1; }
   .try-year input, .try-year input.changed { max-width: none; height: 28px; border: 0; background: none; font-size: 16px; letter-spacing: -.4px; color: var(--ink); }
   .try-year input.changed { color: #2F5488; }
-  .try-year small { visibility: hidden; line-height: 14px; }
+  .try-year input.long { font-size: 13px; }
+  .try-year small { visibility: hidden; font-size: 12px; line-height: 14px; }
   .try-year small.moved { visibility: visible; }
   .try-effect .try-foot { height: 72px; }
   .try-periods > div { padding: 6px 12px; }

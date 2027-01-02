@@ -92,16 +92,16 @@ function useSize() {
 const Key = (props: { colour: string; left: number; trial: boolean }) => <div className="try-key" style={{ paddingLeft: props.left }}><span><i style={{ background: SAVED }} />Saved</span>{props.trial && <span><i style={{ background: props.colour }} />{TRIAL}</span>}</div>;
 
 /** One year's growth: typed, moved with the arrow keys, or on a phone pressed up and down. */
-function YearBox(props: { fy: number; value: number; own: number; changed: boolean; tight: boolean; set: (v: number) => void }) {
+function YearBox(props: { fy: number; value: number; own: number; changed: boolean; room: number | null; set: (v: number) => void }) {
   const [text, setText] = useState<string | null>(null);
-  // Where the boxes are narrow a long figure goes without its decimal.
-  const figure = (v: number) => (props.tight ? v.toFixed(v >= 99.95 || v <= -9.95 ? 0 : 1) : `${v.toFixed(1)}%`);
+  // In a row under the years (`room` px each) the % is on the row's name; where that is narrow a long figure goes without its decimal.
+  const figure = (v: number) => (props.room === null ? `${v.toFixed(1)}%` : v.toFixed(props.room < 36 && (v >= 99.95 || v <= -9.95) ? 0 : 1));
   const shown = figure(props.value), name = `Passenger growth in FY${props.fy}, %`;
   const move = (by: number) => { setText(null); props.set(props.value + by); };
   return (<>
-    <span className="try-fy">{`FY${props.fy}`}</span>
+    <span className="try-fy" style={props.room !== null && props.room < 36 ? { fontSize: 10.5 } : undefined}>{`FY${props.fy}`}</span>
     <button className="try-step" aria-label={`FY${props.fy} up half a point`} onClick={() => move(0.5)}>+</button>
-    <input aria-label={name} className={props.changed ? "changed" : undefined} inputMode="text" autoComplete="off" value={text ?? shown}
+    <input aria-label={name} className={[props.changed && "changed", props.room === null && (text ?? shown).length > 5 && "long"].filter(Boolean).join(" ") || undefined} inputMode="text" autoComplete="off" value={text ?? shown}
       onFocus={(e) => { setText(props.value.toFixed(1)); const el = e.target; requestAnimationFrame(() => el.select()); }}
       onChange={(e) => { setText(e.target.value); const v = readGrowth(e.target.value); if (v !== null) props.set(v); }}
       onBlur={() => setText(null)}
@@ -158,10 +158,10 @@ export function TryIt(props: { model: ModelState; version: string; average: Tabl
           <TrialChart label="Passengers by year, saved and your trial" years={base.years} bands={bands} saved={base.passengers} tried={changed ? passengers : null} bars colour={CAUSE} tint="#EEF3F9" axis={(v) => String(+(v / (most >= 1e6 ? 1e6 : most >= 1e4 ? 1e3 : 1)).toFixed(2))} value={(v) => count(v, most)} size={{ ...cause, left, right }} />
         </div>
         <Key colour={CAUSE} left={left} trial={changed} />
-        <div className={!phone && each < 40 ? "try-foot tight" : "try-foot"} ref={yearsRow}>
-          <span className="try-lab">Growth</span><span className="try-lab try-lab-own">Saved</span>
-          <div className="try-years">{base.open.map((fy) => <div className="try-year" key={fy} data-last={fy} style={phone ? undefined : { left: left + each * base.years.indexOf(fy) + (each < 40 ? 1 : 2), width: each - (each < 40 ? 2 : 4) }}>
-            <YearBox fy={fy} tight={!phone && each < 40} value={growthOf(base, growth, fy)} own={base.own[base.years.indexOf(fy)]!} changed={growth[fy] !== undefined} set={(v) => props.setGrowth(setGrowth(base, growth, fy, v))} />
+        <div className="try-foot" ref={yearsRow} style={{ ["--figure" as string]: `${each < 36 ? 12 : Math.min(15, (each - 3) / 2.85).toFixed(1)}px` }}>
+          <span className="try-lab">Growth %</span><span className="try-lab try-lab-own">Saved %</span>
+          <div className="try-years">{base.open.map((fy) => <div className="try-year" key={fy} data-last={fy} style={phone ? undefined : { left: left + each * base.years.indexOf(fy), width: each + 1 }}>
+            <YearBox fy={fy} room={phone ? null : each} value={growthOf(base, growth, fy)} own={base.own[base.years.indexOf(fy)]!} changed={growth[fy] !== undefined} set={(v) => props.setGrowth(setGrowth(base, growth, fy, v))} />
           </div>)}</div>
           <div className="try-all">Every year<button onClick={() => props.setGrowth(shiftGrowth(base, growth, -1))}>−1%</button><button onClick={() => props.setGrowth(shiftGrowth(base, growth, 1))}>+1%</button></div>
         </div>
