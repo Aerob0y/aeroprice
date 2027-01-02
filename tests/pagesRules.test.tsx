@@ -31,7 +31,7 @@ const workspace = (over: Partial<Workspace> = {}): Workspace => {
   const shown = over.shown ?? A, against = over.against === undefined ? B : over.against;
   return {
     results, model, raw, shown, against, nameOf: (s) => s, periods: pricedPeriods(results.average_price, shown), trial: emptyTrial, setTrial: () => undefined, tried: { results: null, busy: false, error: null }, want: () => () => undefined,
-    answer: answerRows(results.average_price, shown, null, against), keep: null, keeping: null, suggestName: () => "", apply: () => undefined, applyAll: () => null, undo: null, go: () => undefined, pack: () => undefined, ctx: {} as Workspace["ctx"], phone: false, readOnly: false, presenting: false, ...over,
+    answer: answerRows(results.average_price, shown, null, against), keep: null, keeping: null, suggestName: () => "", apply: () => undefined, applyAll: () => null, undo: null, go: () => undefined, pack: () => undefined, ctx: {} as Workspace["ctx"], phone: false, readOnly: false, presenting: false, busy: false, source: "", step: 0, ...over,
   };
 };
 const draw = (over: Partial<Workspace> = {}) => html(<RulesPage ws={workspace(over)} />);

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { renderToStaticMarkup as html } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ProjectsPage } from "../src/app/components/pages/ProjectsPage.js";
-import { arranged, changeWords, countWords, differsWords, formOf, isSmaller, keptRegister, opensWords, otherRows, projectFacts, projectRows, projectYears, readTest, statusesOf, testChoices, testsFrom, totalsOf, withChange, withProjects, withRows, YOURS, type TestForm } from "../src/app/pages/projects.js";
+import { arranged, changeWords, countWords, differsWords, formOf, isSmaller, keptRegister, opensWords, otherRows, projectFacts, projectRows, projectYears, readTest, SAME, statusesOf, testChoices, testsFrom, totalsOf, withChange, withProjects, withRows, YOURS, type TestForm } from "../src/app/pages/projects.js";
 import { answerRows, emptyTrial, pricedPeriods, priceStep, setProject, trialChips, trialMix, type Trial } from "../src/app/pages/trial.js";
 import type { Workspace } from "../src/app/pages/workspace.js";
 import { bundledAppState } from "../src/app/southlake.js";
@@ -28,7 +28,7 @@ const workspace = (over: Partial<Workspace> = {}): Workspace => {
   const shown = over.shown ?? A, against = over.against === undefined ? B : over.against;
   return {
     results, model, raw, shown, against, nameOf: (s) => s, periods: pricedPeriods(results.average_price, shown), trial: emptyTrial, setTrial: () => undefined, tried: { results: null, busy: false, error: null }, want: () => () => undefined,
-    answer: answerRows(results.average_price, shown, null, against), keep: null, keeping: null, suggestName: () => "", apply: () => undefined, applyAll: () => null, undo: null, go: () => undefined, pack: () => undefined, ctx: {} as Workspace["ctx"], phone: false, readOnly: false, presenting: false, ...over,
+    answer: answerRows(results.average_price, shown, null, against), keep: null, keeping: null, suggestName: () => "", apply: () => undefined, applyAll: () => null, undo: null, go: () => undefined, pack: () => undefined, ctx: {} as Workspace["ctx"], phone: false, readOnly: false, presenting: false, busy: false, source: "", step: 0, ...over,
   };
 };
 const draw = (over: Partial<Workspace> = {}) => html(<ProjectsPage ws={workspace(over)} />);
@@ -52,15 +52,22 @@ describe("the projects page", () => {
     expect(draw({ phone: true })).toMatch(/PSE4<small>\$<\/small>.*PSE6<small>\$<\/small>.*Cost<small>/);
   });
 
-  it("says the first thing that differs in the compared scenario (covers UI-PG-PROJ-003)", () => {
+  it("says everything that differs in the compared scenario from the row as it is shown (covers UI-PG-PROJ-003)", () => {
     const rows = projectRows(mine, null, theirs, emptyTrial);
     expect(rows.find((r) => r.name === RUNWAY)!.differs).toBe("Costs $32.0m");
-    expect(rows.filter((r) => r.differs === "Same").length).toBeGreaterThan(90);
+    expect(rows.filter((r) => r.differs === SAME).length).toBeGreaterThan(90);
     const line = { spend: "1000", commissioned: "FY2028" };
     expect(differsWords(line, { spend: "1010", commissioned: "FY2029" })).toBe("Opens FY2029");
-    expect(differsWords(line, { spend: "2000", commissioned: "FY2029" })).toBe("Costs $2.0m");
+    expect(differsWords(line, { spend: "2000", commissioned: "FY2029" })).toBe("Costs $2.0m, opens FY2029");
+    expect(differsWords(line, { spend: "2000", commissioned: "" })).toBe("Costs $2.0m, never opens");
     expect(differsWords(line, undefined)).toBe("Not in it");
-    expect(differsWords(line, line)).toBe("Same");
+    expect(differsWords(line, line)).toBe("No difference");
+    // A row changed by what is being tried is compared as it then stands, not as the scenario has it behind the change.
+    const same = rows.find((r) => r.differs === SAME && Number(r.spend) >= 1000)!, alike = (trial: typeof emptyTrial) => projectRows(mine, null, theirs, trial).find((r) => r.name === same.name)!;
+    expect([alike(setProject(emptyTrial, same.name, { size: -100 })).spend, alike(setProject(emptyTrial, same.name, { size: -100 })).differs]).toEqual(["0", `Costs $${(Number(same.spend) / 1000).toFixed(1)}m`]);
+    // Left out of what is tried, it is only in the compared scenario.
+    expect(alike(setProject(emptyTrial, same.name, { off: true })).differs).toBe("In it");
+    expect(draw({ against: B })).toContain(`<span class="pg-projects-same">${SAME}</span>`);
     expect(projectRows(register(MAJOR), null, mine, emptyTrial)[0]!.differs).toBe("Not in it");
     expect(projectRows(mine, null, null, emptyTrial)[0]!.differs).toBeNull();
     expect(draw({ against: null })).not.toMatch(/In Last plan|against/);
@@ -189,7 +196,7 @@ describe("the projects page", () => {
     expect(hall).toMatchObject({ plan: "Terminal Programme", spend: was.spend, commissioned: was.commissioned, assetClass: was.assetClass, pool: was.pool, spent: was.spent });
     expect(Number(hall.perPassenger.PSE5)).toBeCloseTo(Number(was.perPassenger.PSE5), 8);
     const row = projectRows(reg, null, register(MAJOR), emptyTrial).find((r) => r.name === hall.project)!;
-    expect([row.names.length, row.differs]).toEqual([3, "Same"]);
+    expect([row.names.length, row.differs]).toEqual([3, SAME]);
     // Out, it is out in all its parts.
     expect(projectRows(reg, null, null, withRows(emptyTrial, [row], false)).find((r) => r.name === hall.project)!.off).toBe(true);
     // The kept scenario compared, its test project can be brought into the one it came from.
@@ -204,7 +211,7 @@ describe("the projects page", () => {
     expect(totalsOf(all, periods)).toEqual(totalsOf(projectRows(mine, null, null, emptyTrial), periods));
     expect(countWords(rows, MAJOR)).toBe("6 projects only in Major redevelopment");
     const trial = withRows(emptyTrial, [all[0]!], true), ran = run(trial), now = others(trial, ran.project_impacts);
-    expect(now[0]).toMatchObject({ off: false, part: false, differs: "Same", spend: "172000" });
+    expect(now[0]).toMatchObject({ off: false, part: false, differs: SAME, spend: "172000" });
     for (const p of periods) expect(Number(now[0]!.adds[p])).toBeCloseTo(Number(all[0]!.adds[p]), 8);
     expect(countWords(now, MAJOR)).toBe("1 project, 5 more in Major redevelopment");
     expect(withRows(trial, [now[0]!], false)).toEqual(emptyTrial);
@@ -257,7 +264,7 @@ describe("the projects page", () => {
       expect(real.errors).toEqual({});
       moved(ran).forEach((v, i) => expect(v, `${later} ${size}`).toBeCloseTo(moved(real.results)[i]!, 8));
       if (later !== 1) continue;
-      expect(others(trial, ran.project_impacts).find((r) => r.name === project)).toMatchObject({ spend: "137600", opens: "FY2033", changed: "1 year later, 80% of its cost", differs: "Costs $172.0m", off: false });
+      expect(others(trial, ran.project_impacts).find((r) => r.name === project)).toMatchObject({ spend: "137600", opens: "FY2033", changed: "1 year later, 80% of its cost", differs: "Costs $172.0m, opens FY2032", off: false });
       expect(draw({ against: MAJOR, trial, tried: { results: ran, busy: false, error: null } })).toContain("Brought in, 1 year later, 80% of its cost");
       expect(withChange(trial, others(trial, undefined).find((r) => r.name === project)!, { later: 0, size: 0 })).toEqual(inIt);
     }

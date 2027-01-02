@@ -9,7 +9,7 @@ import { filterRegister, projectRegister } from "../../../graphing/projectRegist
 import { useDemand } from "../../demand.js";
 import { dollars, dollarTick } from "../../pages/figure.js";
 import {
-  arranged, BUILT_OVER, counted, countWords, formOf, isSmaller, keptRegister, millions, otherRows, projectFacts, projectRows, projectYears, readTest, statusesOf, testChoices, totalsOf, withChange, withRows, YOURS,
+  arranged, BUILT_OVER, counted, countWords, formOf, isSmaller, keptRegister, millions, otherRows, projectFacts, projectRows, projectYears, readTest, SAME, statusesOf, testChoices, totalsOf, withChange, withRows, YOURS,
   type ProjectRow, type TestChoices, type TestForm,
 } from "../../pages/projects.js";
 import { isEmpty } from "../../pages/trial.js";
@@ -47,7 +47,7 @@ function Opened(props: { row: ProjectRow; ws: Workspace; years: readonly string[
     <div className="pg-projects-open">
       <div className="pg-projects-about">
         {(row.kind === "own" || !row.off) && <div className="pg-projects-steps">
-          <Stepper label="Later by" value={change.later ?? 0} onChange={(later) => set({ later })} unit="years" min={-3} max={5} disabled={held} />
+          <Stepper label="Later by" value={change.later ?? 0} onChange={(later) => set({ later })} unit="years" min={-3} max={5} whole disabled={held} />
           <Stepper label="Cost" value={100 + (change.size ?? 0)} onChange={(of) => set({ size: of - 100 })} unit="%" step={5} min={0} max={200} unsigned unchanged={100} disabled={held} />
         </div>}
         <dl>{projectFacts({ ...row.own, spent: row.spent }).map((f) => <div key={f.name}><dt>{f.name}</dt><dd>{f.value}</dd></div>)}</dl>
@@ -153,7 +153,7 @@ export function ProjectsPage(props: { ws: Workspace }) {
     // Opened, its steppers say what is changed, so the row keeps its height while they are pressed.
     // A phone has room for the name and little more, so what each adds comes first there.
     ...(narrow ? [...adds, ...costs] : [...costs, ...adds]),
-    ...(versus ? [{ key: "other", head: `In ${versus}`, ...(narrow ? { size: 150 } : fit(112, lacks ? (many ? 19 : 20) : many ? 14 : 17, 260)), cell: (r: ProjectRow) => (r.kind === "other" && r.off ? <small>Only in {versus}</small> : r.differs === "Same" ? <span className="pg-projects-same">Same</span> : r.differs), sort: (r: ProjectRow) => r.differs }] : []),
+    ...(versus ? [{ key: "other", head: `In ${versus}`, ...(narrow ? { size: 150 } : fit(112, lacks ? (many ? 19 : 20) : many ? 14 : 17, 260)), cell: (r: ProjectRow) => (r.kind === "other" && r.off ? <small>Only in {versus}</small> : r.differs === SAME ? <span className="pg-projects-same">{SAME}</span> : r.differs), sort: (r: ProjectRow) => r.differs }] : []),
   ];
   const mine = counted(rows), whole = countWords(mine, only), foot = mine.length && mine.every((r) => !r.off) && mine.length === counted(all).length ? `All ${whole}` : whole || "No projects";
   // A plan's tick is for what is in the scenario; where it holds only another's projects, for bringing them all in.

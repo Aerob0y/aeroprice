@@ -20,7 +20,7 @@ const results = Object.fromEntries(["average_price", "prices", "price_build_up",
 const periods = pricedPeriods(results.average_price, SHOWN), answer = answerRows(results.average_price, SHOWN, null, OTHER);
 const workspace = (w: Partial<Workspace> = {}): Workspace => ({
   results, model, raw, shown: SHOWN, against: OTHER, nameOf: (n: string) => n, periods, trial: emptyTrial, setTrial: () => {}, tried: { results: null, busy: false, error: null }, want: () => () => {}, answer,
-  keep: null, keeping: null, suggestName: () => "x", apply: () => {}, applyAll: () => null, undo: null, go: () => {}, pack: () => {}, ctx: {} as never, phone: false, readOnly: false, presenting: false, ...w,
+  keep: null, keeping: null, suggestName: () => "x", apply: () => {}, applyAll: () => null, undo: null, go: () => {}, pack: () => {}, ctx: {} as never, phone: false, readOnly: false, presenting: false, busy: false, source: "", step: 0, ...w,
 });
 const words = (s: string) => s.replace(/<svg.*?<\/svg>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const cents = (v: number) => Math.round(v * 100);
@@ -95,12 +95,22 @@ describe("Price", () => {
     const page = words(html(<PricePage ws={workspace()} />));
     expect(page).toContain("What $15.83 pays for $ per passenger, PSE4, FY26 to FY28, Minimal capex against Last plan");
     expect(page).toContain("The price $15.83 $15.82");
+    // Where the compared scenario's parts do not make its price, its lines are left blank: never written as nothing.
+    const apart = answer.map((r) => ({ ...r, against: r.against === null ? null : r.against + 1 }));
+    expect(receiptLines(priceParts(results, SHOWN, "kind"), apart[0]!, priceParts(results, OTHER, "kind"), periods[0]!.years, "kind")!.map((l) => l.against)).toEqual([null, null, null, null, null, null]);
+    const blank = html(<PricePage ws={workspace({ answer: apart })} />), theirs = [...blank.matchAll(/<span class="pg-receipt-against">(.*?)<\/span>/g)].map((m) => words(m[1]!));
+    expect(theirs).toEqual([...Array.from({ length: theirs.length - 1 }, () => "–"), "$16.82"]);
+    expect(theirs.length).toBeGreaterThan(4);
   });
 
   it("opens the page a part is changed on, by name (covers UI-PG-PRICE-005)", () => {
-    expect(lines(1, "kind").map((l) => l.page)).toEqual(["pg:costs", "pg:projects", "pg:rules", undefined, undefined, "pg:rules"]);
+    // Only to a page where the part itself is changed: most of what wears out is already built, and no page changes a rise in asset values.
+    expect(lines(1, "kind").map((l) => l.page)).toEqual(["pg:costs", undefined, "pg:rules", undefined, undefined, undefined]);
     const out = html(<PricePage ws={workspace()} />), rows = out.match(/<button class="pg-receipt-row">.*?<\/button>/g)!.map(words);
-    expect(rows.map((r) => r.split(" ").at(-1))).toEqual(["Costs", "Projects", "Rules", "Rules"]);
+    expect(rows.map((r) => r.split(" ").at(-1))).toEqual(["Costs", "Rules"]);
+    // The return is an amount here, so it is not called by the name of the rate.
+    expect(lines(1, "kind").find((l) => l.name === "Return on investment")!.term).toBe("return on capital");
+    expect(words(out)).not.toContain("WACC");
   });
 
   it("stands the years beside it, made of the receipt's parts (covers UI-PG-PRICE-006)", () => {

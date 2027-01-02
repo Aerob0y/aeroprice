@@ -58,11 +58,18 @@ export function opensWords(commissioned: string): string {
   return years.length > 1 ? `${years[0]} to ${years[years.length - 1]}` : years[0] ?? "";
 }
 
-/** UI-PG-PROJ-003: the first thing that differs in the compared scenario, as the table would show it. */
+/** UI-PG-PROJ-003: what a project with the cost and the opening of the row beside it reads as in the compared scenario: short enough to stay on one line. */
+export const SAME = "No difference";
+/**
+ * UI-PG-PROJ-003: everything that differs in the compared scenario from the row as it is shown, its cost and when it opens both,
+ * each as the table would show it.
+ */
 export function differsWords(mine: Pick<ProjectLine, "spend" | "commissioned">, other: Pick<ProjectLine, "spend" | "commissioned"> | undefined): string {
   if (!other) return "Not in it";
-  if (millions(other.spend) !== millions(mine.spend)) return `Costs $${millions(other.spend)}m`;
-  return other.commissioned === mine.commissioned ? "Same" : other.commissioned ? `Opens ${opensWords(other.commissioned)}` : "Never opens";
+  const cost = millions(other.spend) !== millions(mine.spend) ? `costs $${millions(other.spend)}m` : "";
+  const opens = other.commissioned === mine.commissioned ? "" : other.commissioned ? `opens ${opensWords(other.commissioned)}` : "never opens";
+  const words = [cost, opens].filter(Boolean).join(", ");
+  return words ? words[0]!.toUpperCase() + words.slice(1) : SAME;
 }
 
 /** A line that stands for several of the engine's projects, where one was brought in from another scenario in parts. */
@@ -88,7 +95,8 @@ export function projectRows(reg: ProjectRegister, tried: ProjectRegister | null,
     return {
       kind: "own", name: own.project, names, off, part: outs > 0 && !off, tests: [], code, title, plan: own.plan || "No plan", own,
       spend: gone ? "0" : now.spend, opens: opensWords(now.commissioned), spent: now.spent, adds: gone ? {} : now.perPassenger,
-      change, changed: changeWords(change), differs: other ? differsWords(own, theirs.get(own.project)) : null,
+      // UI-PG-PROJ-003: against the row as it stands with the changes being tried, never the scenario's own behind it.
+      change, changed: changeWords(change), differs: other ? (off && theirs.has(own.project) ? "In it" : differsWords({ spend: gone ? "0" : now.spend, commissioned: now.commissioned }, theirs.get(own.project))) : null,
     };
   });
 }
@@ -257,7 +265,9 @@ export function withRows(trial: Trial, rows: readonly ProjectRow[], on: boolean)
   }, own);
 }
 /** UI-PG-PROJ-006, 015: the trial with one project moved or resized, whether it is the scenario's own or brought in. */
-export function withChange(trial: Trial, row: ProjectRow, next: { later?: number; size?: number }): Trial {
+export function withChange(trial: Trial, row: ProjectRow, to: { later?: number; size?: number }): Trial {
+  // UI-PG-062: a project moves by whole years, whatever was typed.
+  const next = to.later === undefined ? to : { ...to, later: Math.round(to.later) };
   const held = trial.brought[row.name], change = { ...row.change, ...next };
   return row.kind === "other" ? (held ? setBrought(trial, row.name, { ...held, ...next }) : trial) : row.names.reduce((t, name) => setProject(t, name, change), trial);
 }

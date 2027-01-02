@@ -127,7 +127,7 @@ describe("the figure's table (covers UI-PG-026)", () => {
   });
   it("writes CSV with years in full, blanks for nothing and names kept as words", () => {
     const csv = tableCsv({ title: "T", sub: "", unit: "$m", head: ["FY2028", "FY2029"], rows: [{ name: "Fees, \"other\"", values: [0.1 + 0.2, null] }, { name: "=SUM(A1)", values: [-1, 2] }] });
-    expect(csv).toBe("$m,FY2028,FY2029\n\"Fees, \"\"other\"\"\",0.3,\n'=SUM(A1),-1,2\n");
+    expect(csv).toBe("T\n$m\n\n$m,FY2028,FY2029\n\"Fees, \"\"other\"\"\",0.3,\n'=SUM(A1),-1,2\n");
   });
 });
 

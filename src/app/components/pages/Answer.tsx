@@ -4,13 +4,15 @@
  * without it.
  */
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { dollars as money } from "../../pages/figure.js";
 import { chipContext, priceGap, priceStep, projectPlans, trialChips, emptyTrial, type AnswerRow, type TrialChip } from "../../pages/trial.js";
 import type { Workspace } from "../../pages/workspace.js";
 import { useMedia } from "./Frame.js";
 import { Sheet } from "./Sheet.js";
 
-const dollars = (v: number) => `${v < 0 && Math.abs(v) >= 0.005 ? "−" : ""}$${Math.abs(v).toFixed(2)}`;
-const change = (d: number) => `${d > 0 ? "+" : "−"}$${Math.abs(d).toFixed(2)}`;
+// UI-PG-060: every price here is written by the one conversion.
+const dollars = money(2);
+const change = (d: number) => `${d > 0 ? "+" : "−"}${dollars(Math.abs(d))}`;
 const way = (d: number) => (d > 0 ? "pg-up" : d < 0 ? "pg-down" : "");
 /** A chip's figures with a true minus sign, as the prices have. */
 const typeset = (label: string) => label.replace(/ -(?=\d)/g, " −");
@@ -35,7 +37,7 @@ export function PeriodAnswer(props: { row: AnswerRow; against: string | null; tr
       <div className="pg-ans-when"><b>{row.period || "All years"}</b><span>{row.years}</span></div>
       <strong className={step === null ? "pg-ans-big" : step ? `pg-ans-big ${way(step)}` : "pg-ans-big pg-ans-none"}>{step === null ? dollars(row.shown) : step ? change(step) : "No change"}</strong>
       {step !== null && <span className="pg-ans-from">{step ? `${dollars(row.shown)} to ${dollars(now)}` : dollars(row.shown)}</span>}
-      {against && row.against !== null && <span className="pg-ans-vs">{gap ? <><b className={way(gap)}>{`$${Math.abs(gap).toFixed(2)} ${gap < 0 ? "less" : "more"}`}</b>{` than ${against} (${dollars(row.against)})`}</> : `The same as ${against} (${dollars(row.against)})`}</span>}
+      {against && row.against !== null && <span className="pg-ans-vs">{gap ? <><b className={way(gap)}>{`${dollars(Math.abs(gap))} ${gap < 0 ? "less" : "more"}`}</b>{` than ${against} (${dollars(row.against)})`}</> : `The same as ${against} (${dollars(row.against)})`}</span>}
       {against && row.against === null && <span className="pg-ans-vs">{`${against} has no price for these years`}</span>}
     </div>
   );

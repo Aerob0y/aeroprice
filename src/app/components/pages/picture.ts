@@ -18,6 +18,8 @@ export interface Picture {
   h: number;
   marks: readonly Mark[];
   key?: { at: string | null; items: readonly KeyItem[]; fmt: (v: number) => string } | undefined;
+  /** UI-PG-056: where it came from, written small at its foot: the model's name and the engine. */
+  source?: string | undefined;
 }
 /** A picture's drawing is this size, shown at twice as many dots: 16:9 with its words. */
 export const PICTURE = { w: 960, h: 440, edge: 28, scale: 2 };
@@ -54,7 +56,7 @@ export function paint(p: Picture): HTMLCanvasElement {
     key.push({ k, x, row, value });
     x += long;
   }
-  const h = top + p.h + (key.length ? 18 + (row + 1) * 22 : 0) + edge - 8;
+  const keyed = key.length ? 18 + (row + 1) * 22 : 0, h = top + p.h + keyed + (p.source ? 24 : 0) + edge - 8;
   canvas.width = w * scale; canvas.height = h * scale;
   c.scale(scale, scale);
   c.fillStyle = INK.white; c.fillRect(0, 0, w, h);
@@ -75,6 +77,7 @@ export function paint(p: Picture): HTMLCanvasElement {
     const wide = c.measureText(`${shortYears(k.name)} `).width;
     c.fillStyle = INK.offBlack; c.font = font(13, 600); c.fillText(value, words + wide, y(r));
   }
+  if (p.source) { c.fillStyle = INK.muted; c.font = font(11); c.fillText(p.source, 0, top + p.h + keyed + 26); }
   return canvas;
 }
 

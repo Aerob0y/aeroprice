@@ -5,7 +5,7 @@
  */
 import { useMemo, useState } from "react";
 import { SERIES } from "../../theme.js";
-import { dollarTick } from "../../pages/figure.js";
+import { dollarTick, toCent } from "../../pages/figure.js";
 import { averageSeries, CUTS, gapWords, money, openingPeriod, pageName, partSeries, priceParts, receiptLines, type Cut } from "../../pages/price.js";
 import { periodWords } from "../../pages/words.js";
 import type { AnswerRow } from "../../pages/trial.js";
@@ -15,7 +15,7 @@ import { Card, FigureCard, PeriodTiles, ReceiptCard } from "./parts.js";
 import { Stage, type StageFigure } from "./Stage.js";
 import "./price.css";
 
-const cent = (v: number) => Number(v.toFixed(2));
+const cent = toCent;
 /** A price beside the compared one, under it on its tile (UI-PG-PRICE-001). */
 function Gap(props: { row: AnswerRow; against: string }) {
   const { lead, rest, gap } = gapWords(props.row, props.against);
@@ -49,7 +49,7 @@ export function PricePage(props: { ws: Workspace }) {
   const receipt = (small: boolean) => (
     <ReceiptCard tone="effect" small={small} title={title} unit="$ per passenger" sub={sub} subSmall={period.period} fmt={money} shown={ws.nameOf(shown)} against={pair ? ws.nameOf(pair) : undefined} fullNames={{ shown, against: pair ?? undefined }}
       cut={cuts.length > 1 ? { label: "Cut by", options: cuts, value: now!.id, onChange: (id) => setCut(id as Cut) } : undefined} total={{ name: "The price", value: cent(row.shown), against: pair ? cent(row.against!) : undefined }}
-      rows={lines.map((l) => ({ name: l.name, term: l.term, value: l.value, against: pair ? l.against ?? 0 : undefined, color: l.color, page: pageName(l.page), onOpen: l.page ? () => ws.go(l.page!) : undefined }))} />
+      rows={lines.map((l) => ({ name: l.name, term: l.term, value: l.value, against: pair ? l.against : undefined, color: l.color, page: pageName(l.page), onOpen: l.page ? () => ws.go(l.page!) : undefined }))} />
   );
   const common = { x: years, bands: ws.periods }, both = against ? `${shown} against ${against}` : shown;
   const figures: StageFigure[] = [

@@ -88,6 +88,16 @@ export function useEngine(model: ModelState) {
     worker.current.postMessage(req);
   }, []);
 
+  /**
+   * Forget every result (UI-PG-055): another file is about to be priced, and nothing of the last one may stay on screen
+   * while it is. Messages of the run under way are for the last file, so they are passed over from here on.
+   */
+  const clear = useCallback(() => {
+    latest.current += 1;
+    setView(emptyView);
+    setSettled(false);
+  }, []);
+
   const result = useMemo(() => currentResult(view), [view]);
-  return { result, busy, settled, runMixes, seed, demand };
+  return { result, busy, settled, runMixes, seed, demand, clear };
 }

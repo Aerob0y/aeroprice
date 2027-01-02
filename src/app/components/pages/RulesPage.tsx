@@ -10,7 +10,7 @@ import { appliesTo, washupRules, type WashupRule } from "../../../calc/washups.j
 import { dollars, dollarTick, EFFECT, signed } from "../../pages/figure.js";
 import {
   addRule, changeRule, LEVEL_NAMES, LEVELS, moveWords, NEW_RULES, nextVisit, ownPath, PATH_NAMES, pathChoices, pathNow, planWords, pricesOver, readsAs, removeRule, renamed, returnTiles, ruleSettings, ruleWords, scopeWords,
-  settledSums, settledTwice, settledWords, stillBehind, washupPrices, washupsOf, withCells, withPath, type Cells, type Held, type Measure, type Move, type RuleChange, type RuleSetting, type SettledPeriod, type SettledRule, type Visit,
+  settledSums, settledTwice, settledWords, stillBehind, stillLast, visitBack, washupPrices, washupsOf, withCells, withPath, type Cells, type Held, type Left, type Measure, type Move, type RuleChange, type RuleSetting, type SettledPeriod, type SettledRule, type Visit,
 } from "../../pages/rules.js";
 import { isEmpty, pricedPeriods, trialChips } from "../../pages/trial.js";
 import type { Workspace } from "../../pages/workspace.js";
@@ -178,6 +178,8 @@ const MOST_BACK = 45;
 const SETTLES = 450;
 /** A change on its way into the model, and the table it should give. */
 interface Going extends Move { from: ModelState; visit: Visit; meant: Table | null }
+// UI-PG-RULE-020: the change made as the page was left, kept here because nothing of the page was there to see it arrive.
+let LEFT: (Going & Left) | null = null;
 
 /**
  * UI-PG-RULE-010, 017: the rules changed in the model itself. Until a change's results are in, the last ones stay with the rules they came from;
@@ -188,19 +190,24 @@ function useRules(ws: Workspace) {
   const fresh = (): Held => ({ file, results: Object.fromEntries(READ.map((id) => [id, ws.results[id]])) });
   let visit = VISITS.get(ws.model);
   if (!visit) {
-    const g = going.current, from = last.current ? VISITS.get(last.current) : undefined;
-    visit = nextVisit(from, g && g.from === last.current ? g : null, average, fresh());
+    // UI-PG-RULE-020: come back to after a change made on the way out: taken up as it was, unless the model has changed again since.
+    const left = !last.current && LEFT && stillLast(LEFT, ws.step) ? LEFT : null, before = left && VISITS.get(left.from);
+    if (left && before) { visit = visitBack(before, left, average, ws.busy); going.current = left; } else {
+      const g = going.current, from = last.current ? VISITS.get(last.current) : undefined;
+      visit = nextVisit(from, g && g.from === last.current ? g : null, average, fresh());
+    }
     VISITS.set(ws.model, visit);
   }
+  if (!last.current) LEFT = null;
   last.current = ws.model;
   // The results come in a few at a time, so they are read afresh until the next change.
-  const now = visit, busy = stillBehind(now, average);
-  if (!busy) { now.behind = null; if (READ.some((id) => now.held.results[id] !== ws.results[id]) || now.held.file !== file) now.held = fresh(); if (!now.steps) now.opening = now.held; }
+  const now = visit, busy = stillBehind(now, average, ws.busy);
+  if (!busy) { now.behind = null; now.late = false; if (READ.some((id) => now.held.results[id] !== ws.results[id]) || now.held.file !== file) now.held = fresh(); if (!now.steps) now.opening = now.held; }
 
   const [draft, setDraft] = useState<{ name: string; cells: Cells } | null>(null), [problem, setProblem] = useState<string | null>(null), timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const free = !ws.readOnly && !ws.presenting, origin = (name: string) => now.names[name] ?? name;
   /** Makes what waits on a stepper and then `more` in one step. */
-  const commit = (wait: typeof draft, more?: (file: Table | undefined) => RuleChange, names: (was: Visit["names"]) => Visit["names"] = (n) => n) => {
+  const commit = (wait: typeof draft, more?: (file: Table | undefined) => RuleChange, names: (was: Visit["names"]) => Visit["names"] = (n) => n): Going | null => {
     clearTimeout(timer.current);
     setDraft(null);
     try {
@@ -208,17 +215,19 @@ function useRules(ws: Workspace) {
       const edits: RuleChange["edits"] = [], take = (c: RuleChange) => { edits.push(...c.edits); next = c.file; };
       if (wait && file) { const cells = renamed(file.rows, wait.name, wait.cells), to = cells["Wash-up"]; take(changeRule(file, wait.name, cells)); if (to) called = { ...called, [to]: origin(wait.name) }; }
       if (more) { take(more(next)); called = names(called); }
-      if (!edits.length) return;
-      going.current = { from: ws.model, visit: now, steps: now.steps + 1, names: called, meant: next ?? null };
+      if (!edits.length) return null;
+      const made: Going = { from: ws.model, visit: now, steps: now.steps + 1, names: called, meant: next ?? null };
+      going.current = made;
       const wrong = ws.applyAll(edits);
       if (wrong) going.current = null;
       setProblem(wrong);
-    } catch (e) { going.current = null; setProblem(e instanceof Error ? e.message : String(e)); }
+      return wrong ? null : made;
+    } catch (e) { going.current = null; setProblem(e instanceof Error ? e.message : String(e)); return null; }
   };
   const act = useRef({ commit, draft, ws });
   act.current = { commit, draft, ws };
-  // Leaving the page makes what is still waiting.
-  useEffect(() => () => { const { commit: make, draft: waits } = act.current; if (waits) make(waits); }, []);
+  // Leaving the page makes what is still waiting, and leaves word of it for coming back (UI-PG-RULE-020).
+  useEffect(() => () => { const { commit: make, draft: waits, ws: at } = act.current, made = waits && make(waits); if (made) LEFT = { ...made, step: at.step + 1 }; }, []);
   // A file laid out in a way the page does not know would have another cell changed: that is taken back at once.
   useEffect(() => {
     const g = going.current;
