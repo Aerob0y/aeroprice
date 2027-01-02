@@ -23,7 +23,7 @@ const traffic = engine.result("input:traffic"), average = engine.result("average
 const base = trialBase(model, SHOWN, average, actuals)!, periods = pricedPeriods(average, SHOWN), years = drawnYears(periods, traffic, SHOWN);
 const pick = { shown: SHOWN, against: OTHER, names: { shown: SHOWN, against: OTHER } }, sums = (v: string) => yearSums(traffic, v, "Passengers", years);
 const near = (a: readonly (number | null)[], b: readonly (number | null)[]) => a.forEach((v, i) => expect(v!).toBeCloseTo(b[i]!, 6));
-const ws = (over: Partial<Workspace> = {}): Workspace => ({ results: { "input:traffic": traffic, average_price: average }, model, raw, shown: SHOWN, against: OTHER, nameOf: (s: string) => s, periods, trial: emptyTrial, setTrial: () => undefined, tried: { results: null, busy: false, error: null }, ctx: { actualYears: { "input:traffic": actuals } }, readOnly: false, presenting: false, busy: false, source: "", step: 0, ...over }) as unknown as Workspace;
+const ws = (over: Partial<Workspace> = {}): Workspace => ({ results: { "input:traffic": traffic, average_price: average }, model, raw, shown: SHOWN, against: OTHER, nameOf: (s: string) => s, periods, trial: emptyTrial, setTrial: () => undefined, tried: { results: null, busy: false, error: null }, ctx: { actualYears: { "input:traffic": actuals } }, readOnly: false, presenting: false, busy: false, source: "", step: 0, barred: null, period: null, pickPeriod: () => undefined, hold: null, setHold: () => undefined, ...over }) as unknown as Workspace;
 const page = (over?: Partial<Workspace>) => html(<PassengersPage ws={ws(over)} />), text = (s: string) => s.replace(/<[^>]+>/g, "").replace(/\u00a0/g, " ");
 const css = readFileSync("src/app/components/pages/passengers.css", "utf8"), source = readFileSync("src/app/components/pages/PassengersPage.tsx", "utf8");
 
@@ -71,7 +71,8 @@ describe("Passengers", () => {
     const up = shiftGrowth(base, {}, 1);
     expect(Object.keys(up)).toHaveLength(base.open.length);
     expect(shiftGrowth(base, up, -1)).toEqual({});
-    expect(page()).toMatch(/aria-label="Growth every year".*>−1%<.*>\+1%</);
+    // What it moves is passenger growth, by a percentage point: said in full to a screen reader, short on the button.
+    expect(page()).toMatch(/aria-label="Passenger growth every year".*aria-label="Passenger growth every year: down 1 percentage point">−1 pt<.*>\+1 pt</);
     expect(source).toMatch(/shiftGrowth\(base, growth, -1\)[\s\S]*shiftGrowth\(base, growth, 1\)/);
   });
 

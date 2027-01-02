@@ -314,6 +314,7 @@ export function App() {
     withKeptOptions(model, [option]);
     return applyAll([{ kind: "keepOption", option }]);
   };
+  const [pickedPeriod, setPickedPeriod] = useState<string | null>(null);
   const trialState = useTrial({
     on: pages && loaded, model, shown: pick.version, against: pick.baseline, results, priced: versionList.items.map((i) => i.label), settled, ready: !busy, runMixes, taken: takenNames,
     save: readOnly || presenting ? null : keepMix,
@@ -502,8 +503,11 @@ export function App() {
     ...(readOnly ? {} : { onTimeline: (steps: TimelineStep[]) => { apply({ kind: "setTimeline", steps }); setNotice(steps.length ? "Saved the consultation timeline." : "Cleared the consultation timeline."); } }),
   };
   // What every page is handed (UI-PG-005).
+  const pricedNow = useMemo(() => pricedPeriods(results.average_price, pick.version), [results.average_price, pick.version]);
   const ws: Workspace = {
-    results, model, raw, shown: pick.version, against: pick.baseline, nameOf: chartNames.of, periods: useMemo(() => pricedPeriods(results.average_price, pick.version), [results.average_price, pick.version]),
+    results, model, raw, shown: pick.version, against: pick.baseline, nameOf: chartNames.of, periods: pricedNow,
+    // UI-PG-065: the period picked is kept from page to page, for as long as the scenario shown has it.
+    period: pickedPeriod !== null && pricedNow.some((p) => p.period === pickedPeriod) ? pickedPeriod : null, pickPeriod: setPickedPeriod,
     ...trialState, apply, applyAll, undo: history.length > 1 && !readOnly && !presenting ? () => setHistory((h) => (h.length > 1 ? h.slice(0, -1) : h)) : null,
     go: (t, chart) => openPage(t as Tab, chart), pack: (item) => (isFreeChart(item) ? ctx.onSave(item) : ctx.onSaveView?.(item)),
     ctx, phone, readOnly: !!readOnly, presenting, busy, source: sourceNote, step: changes.current.n,
@@ -519,7 +523,7 @@ export function App() {
   return (
     <div className={`${presenting ? "app presenting" : "app"}${pages ? " pg-app" : ""}`} style={presenting ? brandVars(state.branding) : undefined}>
       {/* One bar on top (UI-HEAD-001): name, the eight places, the settings and files menu. The scenarios sit at the bottom. */}
-      {pages ? <FrameBar tab={tab} loaded={loaded} phone={phone} go={(t) => open(t as Tab)}
+      {pages ? <FrameBar tab={tab} loaded={loaded} phone={phone} go={(t) => { setNotice(null); open(t as Tab); }}
         name={presenting ? <>{state.branding?.logo && <img src={state.branding.logo} alt="" />}{presentedName(state.branding, state.name)}</> : "aeroprice"} nameTitle={presenting ? "Price" : "Start page"} onName={() => (presenting ? open(openingTab("open")) : setTab("start"))}
         picks={{ groups: scenarioGroups(versionList.items, (state.kept ?? []).map((k) => k.name)), shown: pick.version, against: pick.baseline, nameOf: chartNames.of, show: (v) => { setVersus(null); versionList.choose(v); }, compare: (v) => { setVersus(null); versionList.compare(v); }, remove: readOnly || presenting ? null : removeKept }}
         more={[

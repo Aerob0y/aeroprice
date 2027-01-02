@@ -56,17 +56,23 @@ export function PeriodAnswers(props: { ws: Workspace; trial?: boolean }) {
   );
 }
 
+/** The panel's name: with changes it says whose answer this is, apart from one project's own (UI-PG-PROJ-017). */
+export const ANSWER = "What it does to the price", ANSWER_TRIED = "What your changes do to the price";
+/** UI-PG-064, UI-PG-066: a trial can be kept once what is on screen is its own answer, priced and checked, with nothing typed and not yet in it. */
+export const canKeep = (ws: Pick<Workspace, "tried" | "keeping" | "hold" | "barred">) => !ws.keeping && !ws.barred && !ws.hold && !ws.tried.busy && !ws.tried.error && !!ws.tried.results;
+
 /** The name a trial is kept under (UI-PG-013). */
 function KeepForm(props: { ws: Workspace; close: () => void }) {
-  const { ws } = props, id = useId();
+  const { ws } = props, id = useId(), ready = canKeep(ws);
   const [name, setName] = useState(ws.suggestName), [problem, setProblem] = useState<string | null>(null), form = useRef<HTMLFormElement>(null);
   useEffect(() => { form.current?.scrollIntoView?.({ block: "nearest" }); }, [problem]);
   return (
-    <form ref={form} className="pg-keep-form" onSubmit={(e) => { e.preventDefault(); const p = ws.keep?.(name) ?? null; setProblem(p); if (!p) props.close(); }} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); props.close(); } }}>
+    <form ref={form} className="pg-keep-form" data-own-escape onSubmit={(e) => { e.preventDefault(); if (!ready) return; const p = ws.keep?.(name) ?? null; setProblem(p); if (!p) props.close(); }} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); props.close(); } }}>
       <label htmlFor={id}>Scenario name</label>
       <input id={id} autoFocus value={name} autoComplete="off" aria-invalid={!!problem} onFocus={(e) => e.target.select()} onChange={(e) => { setName(e.target.value); setProblem(null); }} />
       {problem && <p role="alert">{problem}</p>}
-      <div className="pg-keep-acts"><button className="pg-act pg-primary" type="submit" disabled={!name.trim()}>Save</button><button className="pg-act" type="button" onClick={props.close}>Cancel</button></div>
+      {ws.hold && <p className="pg-waits">{ws.hold}</p>}
+      <div className="pg-keep-acts"><button className="pg-act pg-primary" type="submit" disabled={!name.trim() || !ready}>{ws.tried.busy ? "Working it out…" : "Save"}</button><button className="pg-act" type="button" onClick={props.close}>Cancel</button></div>
     </form>
   );
 }
@@ -77,7 +83,8 @@ function TrialActs(props: { ws: Workspace }) {
   if (naming && ws.keep) return <KeepForm ws={ws} close={() => setNaming(false)} />;
   return (
     <div className="pg-acts">
-      {ws.keep && <button className="pg-act pg-primary" disabled={!!ws.keeping || !!ws.tried.error} onClick={() => setNaming(true)}>{ws.keeping ? "Saving…" : "Keep as a scenario"}</button>}
+      {ws.hold && <p className="pg-waits">{ws.hold}</p>}
+      {ws.keep && <button className="pg-act pg-primary" disabled={!canKeep(ws)} onClick={() => setNaming(true)}>{ws.keeping ? "Saving…" : "Keep as a scenario"}</button>}
       <button className="pg-act" disabled={!!ws.keeping} onClick={() => ws.setTrial(emptyTrial)}>Clear</button>
     </div>
   );
@@ -96,11 +103,13 @@ function Chips(props: { ws: Workspace; changes: readonly TrialChip[] }) {
 export function Answer(props: { ws: Workspace }) {
   const { ws } = props, changes = useChanges(ws);
   return (
-    <section className="pg-answer" aria-label="What it does to the price">
-      <header><h2>What it does to the price</h2><ComparedLine ws={ws} /></header>
+    <section className="pg-answer" aria-label={ANSWER}>
+      <header><h2 className={changes.length ? "pg-answer-tried" : undefined}>{changes.length ? ANSWER_TRIED : ANSWER}</h2><ComparedLine ws={ws} /></header>
       <div className="pg-answer-body">
         {ws.tried.error && <p className="pg-problem" role="alert">{ws.tried.error}</p>}
         <PeriodAnswers ws={ws} />
+        {/* UI-PG-058: said before anything is changed, so no control is pressed to find out. */}
+        {ws.barred && <p className="pg-barred" role="note">{ws.barred}</p>}
       </div>
       {changes.length > 0 && <div className="pg-changes"><h3>Your changes</h3><Chips ws={ws} changes={changes} /><TrialActs ws={ws} /></div>}
     </section>
@@ -116,14 +125,14 @@ export function AnswerStrip(props: { ws: Workspace }) {
   const moving = steps.some((s) => s.step !== null), tiles = moving ? steps.filter((s) => s.step) : steps;
   return (<>
     <button className="pg-strip" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
-      <span className="pg-strip-head"><b>What it does to the price</b><span>{n ? `See ${countOf(n)}` : "See more"}</span></span>
+      <span className="pg-strip-head"><b>{n ? ANSWER_TRIED : ANSWER}</b><span>{n ? `See ${countOf(n)}` : ws.barred ? "Cannot be changed here" : "See more"}</span></span>
       <span className={tiles.length > 5 ? "pg-strip-tiles pg-strip-tiles-many" : "pg-strip-tiles"} aria-busy={ws.tried.busy}>
         {ws.tried.error ? <span className="pg-tile-none">Could not be worked out</span>
           : tiles.length ? tiles.map(({ row, step }) => <span key={row.period} className="pg-strip-tile"><small>{row.period || row.years}</small><b className={step ? way(step) : undefined}>{step ? change(step) : dollars(row.shown)}</b></span>)
           : <span className="pg-tile-none">{moving ? "No change" : "No prices yet"}</span>}
       </span>
     </button>
-    {open && <Sheet title="What it does to the price" close={() => setOpen(false)}><Answer ws={ws} /></Sheet>}
+    {open && <Sheet title={n ? ANSWER_TRIED : ANSWER} close={() => setOpen(false)}><Answer ws={ws} /></Sheet>}
   </>);
 }
 

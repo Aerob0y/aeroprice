@@ -10,7 +10,7 @@ import type { ModelState } from "../../contracts/state.js";
 import type { Cell, Table } from "../../contracts/table.js";
 import { centsOf } from "./figure.js";
 import { hasOwnTilt, TILT_STEADY, tiltMixes, type TiltSteady } from "../next.js";
-import { periodChanges, pricedYears, TRIAL, trialMix as growthMix, trialName as growthName, type Growth } from "../tryIt.js";
+import { pricedYears, TRIAL, trialMix as growthMix, trialName as growthName, type Growth } from "../tryIt.js";
 
 /** A change to one project: out, moved by whole years (later is above zero), or its cost changed by so many %. */
 export interface ProjectChange { off?: true; later?: number; size?: number }
@@ -26,6 +26,8 @@ export interface Trial {
   costs: number;
   /** One division's running costs, in % more or less. */
   divisions: Readonly<Record<string, number>>;
+  /** UI-PG-COST-009: divisions taken out whole. What each was changed by stays in `divisions`, for when it is put back. */
+  out?: readonly string[] | undefined;
   projects: Readonly<Record<string, ProjectChange>>;
   /** Projects typed on the page. */
   tests: readonly TestProject[];
@@ -58,6 +60,13 @@ export function broughtTests(b: Brought): TestProject[] {
 }
 /** A trial with one division's running costs changed (UI-PG-007); 0% takes its entry out. */
 export const setDivision = (trial: Trial, division: string, percent: number): Trial => ({ ...trial, divisions: percent ? { ...trial.divisions, [division]: percent } : without(trial.divisions, division) });
+/** UI-PG-COST-009: a trial with one division taken out whole, or put back as it was changed before. */
+export function setOut(trial: Trial, division: string, out: boolean): Trial {
+  const { out: was = [], ...rest } = trial, list = [...was.filter((d) => d !== division), ...(out ? [division] : [])];
+  return list.length ? { ...rest, out: list } : rest;
+}
+/** Whether a division is out of the trial: taken out, or cut by all of its cost. */
+export const isOut = (trial: Trial, division: string): boolean => !!trial.out?.includes(division) || trial.divisions[division] === -100;
 
 const word = (v: unknown) => (v === null || v === undefined ? "" : String(v).trim());
 /** UI-PG-RULE-001: how the scenario's own price moves: one of the answers, or null for a mix none of them describes. */
@@ -183,7 +192,9 @@ export function trialChips(trial: Trial, plans?: ProjectPlans, context: ChipCont
   return [
     ...(grown ? [{ key: "growth", label: `Passengers: your growth (${years(grown)})`, without: { ...trial, growth: {} } }] : []),
     ...(trial.costs ? [{ key: "costs", label: `Running costs ${signed(trial.costs)}%`, without: { ...trial, costs: 0 } }] : []),
-    ...Object.entries(trial.divisions).flatMap(([d, v]) => (v ? [{ key: `division:${d}`, label: `${d} ${signed(v)}%`, without: setDivision(trial, d, 0) }] : [])),
+    // A division taken out is one change; what it was changed by before waits under it, and is back when it is put back.
+    ...(trial.out ?? []).map((d) => ({ key: `out:${d}`, label: `Without ${d}`, without: setOut(trial, d, false) })),
+    ...Object.entries(trial.divisions).flatMap(([d, v]) => (v && !trial.out?.includes(d) ? [{ key: `division:${d}`, label: `${d} ${signed(v)}%`, without: setDivision(trial, d, 0) }] : [])),
     ...projects,
     ...trial.tests.map((t, i) => ({ key: `test:${t.project}`, label: `Test: ${t.project}`, without: { ...trial, tests: trial.tests.filter((_, j) => j !== i) } })),
     ...broughtChips(trial, plans, context.lacked),
@@ -204,13 +215,13 @@ const scaled = (v: Cell, by: Decimal): Cell => {
 };
 
 /** The version's own opex rows with each changed division's Amount scaled. */
-function divisionOpex(model: ModelState, version: string, divisions: Trial["divisions"]): Table["rows"] {
+function divisionOpex(model: ModelState, version: string, divisions: Trial["divisions"], out: readonly string[] = []): Table["rows"] {
   const opex = model.datasets.opex;
   if (!opex) throw new Error("The model has no running costs to change");
   const { versions } = model.datasets, tagged = opex.columns.some((c) => c.name === VERSION_COLUMN);
   // With no versions list none has a parent, so a version's rows are those that name it.
   const rows = !tagged ? opex.rows : versions ? resolveVersion(opex, versions, version).rows : opex.rows.filter((r) => String(r.Version) === version);
-  return rows.map((r) => { const by = divisions[String(r.Division)]; return by ? { ...r, Amount: scaled(r.Amount ?? null, share(by).plus(1)) } : r; });
+  return rows.map((r) => { const by = out.includes(String(r.Division)) ? -100 : divisions[String(r.Division)]; return by ? { ...r, Amount: scaled(r.Amount ?? null, share(by).plus(1)) } : r; });
 }
 
 /**
@@ -244,11 +255,11 @@ export function trialMix(model: ModelState, version: string, trial: Trial, label
     column: "Project", name,
     ...(c.off ? { remove: true } : { ...(c.later ? { shiftYears: c.later } : {}), ...(c.size ? { scale: share(c.size).plus(1).toFixed() } : {}) }),
   }));
-  const divisions = Object.values(trial.divisions).some(Boolean), tests = testProjects(model, version, trial);
+  const divisions = Object.values(trial.divisions).some(Boolean) || !!trial.out?.length, tests = testProjects(model, version, trial);
   const path = trial.path && tiltMixes(version, trial.path.kind === "none" ? "own" : trial.path.kind, trial.path.kind === "none" ? "Real price" : trial.path.steady).at(-1)!.switch;
   return {
     base: version, label,
-    ...(divisions ? { tables: { opex: { version, rows: divisionOpex(model, version, trial.divisions) } } } : {}),
+    ...(divisions ? { tables: { opex: { version, rows: divisionOpex(model, version, trial.divisions, trial.out) } } } : {}),
     ...(path ? { switch: path } : {}),
     ...(trial.costs || trial.wacc ? { shift: { ...(trial.costs ? { opex: share(trial.costs).toFixed() } : {}), ...(trial.wacc ? { wacc: share(trial.wacc).toFixed() } : {}) } } : {}),
     ...(capex.length ? { capex } : {}),
@@ -278,10 +289,45 @@ export function pricesAlone(average: Table | undefined, version: string, alone: 
   return own.length > 0 && own.length === theirs.size && own.every((p) => { const t = theirs.get(p.fy); return t !== undefined && Math.abs(t - p.price) < 1e-6; });
 }
 
-/** UI-PG-058: why no change can be tried on such a scenario, in plain words, naming the scenario its prices depend on. */
+/**
+ * UI-PG-058: what the model itself says a scenario's prices depend on beside its own inputs: it is what happened against
+ * another (an outturn: that one's prices at first, and the difference settled), or it is charged another's prices up to a year.
+ * A run of one scenario holds neither, so it cannot say what a change to such a scenario does. Null for a scenario priced
+ * on its own inputs alone.
+ */
+export interface Depends { on: string; how: "outturn" | "charged"; to: string }
+export function dependsOn(versions: Table | undefined, version: string): Depends | null {
+  const row = versions?.rows.find((r) => word(r.Version) === version);
+  if (!row) return null;
+  const on = word(row["Compare with"]), to = word(row["Charged to"]);
+  if (word(row.Status) === "Outturn") return { on, how: "outturn", to: "" };
+  return to ? { on, how: "charged", to: to.replace(/^\s*(?:FY)?\s*(\d{4})\s*$/i, "FY$1") } : null;
+}
+
+/**
+ * UI-PG-058: why no change can be tried on a scenario, in plain words, naming the scenario its prices depend on: from what
+ * the model says of it (`dependsOn`), else what a run of it alone showed.
+ */
 export function cannotTry(versions: Table | undefined, version: string): string {
-  const other = word(versions?.rows.find((r) => word(r.Version) === version)?.["Compare with"]);
-  return `A change cannot be tried on ${version} here yet. Its prices also depend on ${other || "another scenario"}: prices already charged, or amounts settled between the two.`;
+  const d = dependsOn(versions, version), other = d?.on || word(versions?.rows.find((r) => word(r.Version) === version)?.["Compare with"]) || "another scenario";
+  if (d?.how === "outturn") return `A change cannot be tried on ${version} here yet. It is what happened against ${other}: it is charged that scenario's prices at first, and the difference is settled between the two.`;
+  if (d?.how === "charged") return `A change cannot be tried on ${version} here yet. It is charged the prices of ${other} up to ${d.to}.`;
+  return `A change cannot be tried on ${version} here yet. Its prices also depend on ${other}: prices already charged, or amounts settled between the two.`;
+}
+/**
+ * UI-PG-058: the one decision every page goes by: null where a change to the scenario can be priced in a run of its own, else
+ * why not. A trial, a project's own effect, keeping, and the steps between two scenarios all ask this, so none says more
+ * than another.
+ */
+export const barredFrom = (versions: Table | undefined, version: string): string | null => (dependsOn(versions, version) ? cannotTry(versions, version) : null);
+/** UI-PG-MOVED-007: why the steps between two scenarios are not given, where either cannot be priced in a run of its own. */
+export function cannotStep(versions: Table | undefined, from: string, to: string): string | null {
+  const at = [from, to].find((v) => dependsOn(versions, v));
+  if (!at) return null;
+  const d = dependsOn(versions, at)!, other = d.on || "another scenario";
+  return d.how === "outturn"
+    ? `The steps between these cannot be worked out here yet. ${at} is what happened against ${other}, and is charged that scenario's prices at first.`
+    : `The steps between these cannot be worked out here yet. ${at} is charged the prices of ${other} up to ${d.to}.`;
 }
 
 /** One pricing period of the shown scenario: its average price per passenger, the trial's and the compared scenario's. */
@@ -303,17 +349,31 @@ export function pricedPeriods(average: Table | undefined, version: string): { pe
  * compared scenario's over the same years; null where a year of the period has no price to take.
  */
 export function answerRows(average: Table | undefined, shown: string, triedAverage: Table | null | undefined, against: string | null): AnswerRow[] {
-  const own = pricedYears(average, shown);
-  const over = (table: Table | null | undefined, version: string | null) => {
-    const theirs = table && version !== null ? pricedYears(table, version) : [], has = new Set(theirs.map((p) => p.fy));
-    const changes = periodChanges(own, theirs, "price");
-    return (period: string) => (own.every((p) => p.period !== period || has.has(p.fy)) ? changes.find((c) => c.period === period)?.to ?? null : null);
-  };
-  const tried = over(triedAverage, TRIAL), theirs = over(average, against);
   return pricedPeriods(average, shown).map(({ period, years: ys }) => ({
     period, years: ys.length > 1 ? `${ys[0]} to ${ys[ys.length - 1]}` : ys[0]!,
-    shown: periodChanges(own, null, "price").find((c) => c.period === period)!.from, tried: tried(period), against: theirs(period),
+    shown: exactPrice(average, shown, ys) ?? 0, tried: exactPrice(triedAverage, TRIAL, ys), against: exactPrice(average, against, ys),
   }));
+}
+
+const filled = (v: unknown) => v !== null && v !== undefined && v !== "";
+/**
+ * UI-PG-067: a scenario's average price over some years, $ per passenger: the passenger charges' revenue over the passengers,
+ * added up and divided in decimal, so a price on the half cent is written as the model has it and never a cent under. Null
+ * where a year of them has no price.
+ */
+export function exactPrice(average: Table | null | undefined, version: string | null, years: readonly string[]): number | null {
+  const price = version === null ? null : priceOver(average, version, years);
+  return price === null ? null : Number(price.toString());
+}
+/** UI-PG-067: the same, as the exact decimal; `version` null takes every row, for a mixed run, which holds one scenario. */
+export function priceOver(average: Table | null | undefined, version: string | null, years: readonly string[]): Decimal | null {
+  if (!average || !years.length) return null;
+  const want = new Set(years), rows = average.rows.filter((r) => (version === null || String(r.Version) === version) && want.has(String(r.FY)) && filled(r["Average price"]) && Number(r.Passengers));
+  if (rows.length !== want.size) return null;
+  const all = (of: (r: Table["rows"][number]) => Decimal) => rows.reduce((t, r) => t.plus(of(r)), new Decimal(0)), passengers = all((r) => new Decimal(String(r.Passengers)));
+  // The table's own revenue ($000) where it gives it; else what each year's price and passengers make.
+  const revenue = rows.every((r) => filled(r.Revenue)) ? all((r) => new Decimal(String(r.Revenue))).times(1000) : all((r) => new Decimal(String(r["Average price"])).times(String(r.Passengers)));
+  return revenue.dividedBy(passengers);
 }
 
 /** The difference of two prices as they are shown, to the cent, so it always agrees with the figures beside it (UI-PG-011, UI-PG-060). */

@@ -165,16 +165,18 @@ export function ShareMenu(props: ShareMenuProps) {
     else if (e.key === "Tab") setOpen(false);
     else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus(); }
   };
-  const act = (run: () => void | Promise<void>, done: string) => async () => { close(); try { await run(); setSaid(done); } catch { setSaid("Did not work"); } };
+  const act = (run: () => void | Promise<void>, done: string, failed: string) => async () => { close(); try { await run(); setSaid(done); } catch { setSaid(failed); } };
   const items = [
-    ...(picture ? [{ name: "Download picture", run: act(() => savePicture({ ...picture(), source }), "Saved") }, { name: "Copy picture", run: act(() => copyPicture({ ...picture(), source }), "Copied") }] : []),
-    ...(numbers ? [{ name: "Download numbers", run: act(() => { const t = numbers(); saveCsv(t.title, tableCsv(t, source)); }, "Saved") }] : []),
+    ...(picture ? [{ name: "Download picture", run: act(() => savePicture({ ...picture(), source }), "Saved", "Not saved") }, { name: "Copy picture", run: act(() => copyPicture({ ...picture(), source }), "Copied", "Not copied") }] : []),
+    ...(numbers ? [{ name: "Download numbers", run: act(() => { const t = numbers(); saveCsv(t.title, tableCsv(t, source)); }, "Saved", "Not saved") }] : []),
     // UI-PG-057: the pack holds the scenarios, never the changes being tried, and says so before it is pressed.
-    ...(onPack ? [{ name: trying ? "Add to pack, without your changes" : "Add to pack", run: act(onPack, "Added") }] : []),
+    ...(onPack ? [{ name: trying ? "Add to pack, without your changes" : "Add to pack", run: act(onPack, "Added", "Not added") }] : []),
   ];
   return (
     <div className="pg-share" ref={box} onKeyDown={keys}>
-      <button className="pg-button" aria-haspopup="menu" aria-expanded={open && !busy} aria-label={said ? undefined : `Share ${props.title}`} disabled={busy} onClick={() => setOpen(!open)}><span aria-live="polite">{said ?? "Share"}</span></button>
+      <button className="pg-button" aria-haspopup="menu" aria-expanded={open && !busy} aria-label={`Share ${props.title}`} disabled={busy} onClick={() => setOpen(!open)}><span aria-hidden="true">{said ?? "Share"}</span></button>
+      {/* What came of it is said apart from the button, whose name stays what it does. */}
+      <span className="pg-unseen" role="status">{said ? `${said}: ${props.title}` : ""}</span>
       {open && !busy && <div className="pg-menu" role="menu" aria-label={`Share ${props.title}`}>{items.map((i) => <button key={i.name} role="menuitem" tabIndex={-1} onClick={() => void i.run()}>{i.name}</button>)}</div>}
     </div>
   );

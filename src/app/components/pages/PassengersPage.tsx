@@ -47,7 +47,8 @@ export function PassengersPage(props: { ws: Workspace }) {
     };
   }, [traffic, shown, against, ws.nameOf, years, base, growth, cut]);
   const set = (g: Growth) => ws.setTrial({ ...trial, growth: g }), sub = compared(shown, against), unit = (u: string) => u || "passengers";
-  const canType = !!base?.open.length, { scale } = d;
+  // UI-PG-058: where no change can be tried on the scenario, there is no box to type growth in.
+  const canType = !!base?.open.length && !ws.barred, { scale } = d;
   const fmt = useMemo(() => (v: number) => (scale.places ? v.toFixed(scale.places) : whole(v)), [scale.places]), axis = useMemo(() => (v: number) => (scale.places ? String(Number(v.toFixed(2))) : whole(v)), [scale.places]);
 
   const open = base?.open.filter((fy) => years.includes(`FY${fy}`)) ?? [], yearOf = (i: number) => Number(years[i]!.slice(2));
@@ -62,7 +63,7 @@ export function PassengersPage(props: { ws: Workspace }) {
     <FigureCard tone="cause" {...f} small={small} sub={sub} x={years} bands={periods} {...(cuts ? { cut: { label: "Cut by", options: PASSENGER_CUTS, value: cut, onChange: (id: string) => setCut(id as PassengerCut) } } : {})}
       onPack={chart && !ws.readOnly && !ws.presenting ? () => ws.pack(packChart(`pages:${chart.measure}:${chart.series ?? ""}:${shown}:${against ?? ""}`, f.title, { node: "input:traffic", ...chart }, ws, years)) : undefined}
       under={boxes} minSlot={ws.phone ? 54 : 38} startAt={canType ? Math.max(0, years.indexOf(`FY${base.open[0]}`)) : 0}>
-      {canType && <div className="pg-pax-every" role="group" aria-label="Growth every year"><span>Growth every year</span><button className="pg-act" onClick={() => set(shiftGrowth(base, growth, -1))}>−1%</button><button className="pg-act" onClick={() => set(shiftGrowth(base, growth, 1))}>+1%</button></div>}
+      {canType && <div className="pg-pax-every" role="group" aria-label="Passenger growth every year"><span>Passenger growth every year</span><button className="pg-act" aria-label="Passenger growth every year: down 1 percentage point" onClick={() => set(shiftGrowth(base, growth, -1))}>−1 pt</button><button className="pg-act" aria-label="Passenger growth every year: up 1 percentage point" onClick={() => set(shiftGrowth(base, growth, 1))}>+1 pt</button></div>}
     </FigureCard>
   );
   // A figure and its "million" stay on one line.

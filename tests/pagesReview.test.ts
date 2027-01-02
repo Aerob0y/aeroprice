@@ -103,7 +103,9 @@ describe("a scenario whose prices depend on another", () => {
     const price = (t: Table | undefined, version: string) => t!.rows.filter((r) => r.Version === version).map((r) => Number(r["Average price"]));
     const full = price(settled.average, OUT), bare = price(settled.alone(OUT), "Your trial");
     expect(Math.max(...full.map((p, i) => Math.abs(p - bare[i]!)))).toBeGreaterThan(0.05);
-    expect(cannotTry(settled.model.datasets.versions, OUT)).toBe(`A change cannot be tried on ${OUT} here yet. Its prices also depend on Major redevelopment: prices already charged, or amounts settled between the two.`);
+    expect(cannotTry(settled.model.datasets.versions, OUT)).toBe(`A change cannot be tried on ${OUT} here yet. It is what happened against Major redevelopment: it is charged that scenario's prices at first, and the difference is settled between the two.`);
+    // Where the model does not say why, the words are the general ones.
+    expect(cannotTry(own.model.datasets.versions, A)).toBe(`A change cannot be tried on ${A} here yet. Its prices also depend on Last plan: prices already charged, or amounts settled between the two.`);
     // Prices missing, or for other years, are not the scenario either.
     expect([pricesAlone(own.average, A, undefined), pricesAlone(own.average, A, { ...own.alone(A)!, rows: own.alone(A)!.rows.slice(1) }), pricesAlone(undefined, A, own.alone(A))]).toEqual([false, false, false]);
   }, 120000);

@@ -94,5 +94,13 @@
   .app .pg-projects-effect .pg-tile-name > span { display: block; }
   .app .pg-projects-effect .pg-tile strong { font-size: 22px; line-height: 28px; }
   .app .pg-projects-effect .pg-tile-line { grid-column: 2; min-width: 0; white-space: normal; }
+  /* Six periods or more: each on a line or two, so all of them and the controls under them are in view together (UI-PG-018). */
+  .app .pg-projects-effect .pg-tiles-many { gap: 4px; }
+  .app .pg-projects-effect .pg-tiles-many > .pg-tile.pg-tile { grid-template-columns: minmax(34px, max-content) auto minmax(0, 1fr); column-gap: 10px; align-items: center; padding: 3px 10px 4px; border-radius: 9px; }
+  .app .pg-projects-effect .pg-tiles-many .pg-tile-name { grid-row: 1; line-height: 18px; overflow-wrap: anywhere; }
+  .app .pg-projects-effect .pg-tiles-many .pg-tile-name > span { display: none; }
+  .app .pg-projects-effect .pg-tiles-many .pg-tile strong { font-size: 17px; line-height: 22px; }
+  .app .pg-projects-effect .pg-tiles-many .pg-tile-line { grid-column: 3; grid-row: 1; justify-self: end; text-align: right; font-size: 12px; line-height: 15px; }
 }
 @media (min-width: 1800px) { .app .pg-projects-page { height: calc(var(--pg-h, 100vh) - 48px); } }
+.app .pg-projects-effect-head p.pg-projects-before { color: var(--ink); font-weight: 600; }

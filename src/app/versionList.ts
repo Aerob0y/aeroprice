@@ -66,6 +66,7 @@ export function pricingList(groups: readonly PickGroup[] | null, versions: reado
     "Base case": () => null,
     Options: () => "option",
     "Past pricings": (v) => (setOn(v) ? `set ${setOn(v)}` : "past pricing"),
+    Outturns: () => "outturn",
     Other: () => null,
   };
   const items: VersionItem[] = groups

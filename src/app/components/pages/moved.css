@@ -15,3 +15,5 @@
   .app .pg-moved-page > .pg-card { min-height: 330px; }
   .app .pg-moved-say { position: static; padding: 12px 0; }
 }
+/* Why there are no steps: a few lines, on a ground of their own so they read over the two bars. */
+.app .pg-moved-say.pg-moved-withheld { inset: 34% 0 auto; width: fit-content; max-width: min(46ch, 84%); margin-inline: auto; padding: 10px 16px; border: 1px solid #D5DCE4; border-radius: 10px; background: #fff; font: 500 15px/22px var(--body-font, Inter, Arial, sans-serif); color: var(--ink); }
