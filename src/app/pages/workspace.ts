@@ -49,6 +49,8 @@ export interface Workspace {
   suggestName: () => string;
   apply: (edit: Edit) => void;
   applyAll: (edits: readonly Edit[]) => string | null;
+  /** How many times the model has changed while the app is open, so a page can tell its own last change from any other (UI-PG-RULE-020). */
+  step: number;
   undo: (() => void) | null;
   /** Open a page ("pg:costs") or a classic tab, at one of its charts when given. */
   go: (tab: string, chart?: string) => void;
@@ -57,6 +59,10 @@ export interface Workspace {
   ctx: StoryContext;
   /** Under 700px wide. */
   phone: boolean;
+  /** UI-PG-055: the model is being priced again, so what is on screen is behind it. */
+  busy: boolean;
+  /** Where a figure comes from, written on what is taken away from the app: the model's name and the engine. */
+  source: string;
   readOnly: boolean;
   presenting: boolean;
 }

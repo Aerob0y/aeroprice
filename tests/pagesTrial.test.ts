@@ -176,7 +176,8 @@ describe("the trial", () => {
     const short = { ...average, rows: average.rows.filter((r) => !(r.Version === OTHER && r.FY === "FY2031")) };
     expect(answerRows(short, SHOWN, null, OTHER).map((r) => r.against === null)).toEqual([false, true, false]);
     expect(answerRows(undefined, SHOWN, null, OTHER)).toEqual([]);
-    expect([priceStep(19.463, 20.006), priceStep(15.8249, 15.8251), priceGap(20.96, 19.46)]).toEqual([0.55, 0, -1.5]);
+    // A change is the difference of the two prices as written: a cent where the cent written moves, nothing where it does not.
+    expect([priceStep(19.463, 20.006), priceStep(15.8249, 15.8251), priceStep(15.8251, 15.8349), priceGap(20.96, 19.46)]).toEqual([0.55, 0.01, 0, -1.5]);
   });
 
   it("carries one trial over the pages, two chips and one answer (covers UI-PG-015)", () => {

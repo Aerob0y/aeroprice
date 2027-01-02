@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RunMix } from "../../../contracts/run.js";
 import type { ModelState } from "../../../contracts/state.js";
 import type { Table } from "../../../contracts/table.js";
-import { answerRows, chipContext, emptyTrial, isEmpty, ownPath, projectPlans, tidyTrial, trialMix, trialName, type AnswerRow, type Trial } from "../../pages/trial.js";
+import { aloneMix, answerRows, cannotTry, chipContext, emptyTrial, isEmpty, ownPath, plainError, pricesAlone, projectPlans, tidyTrial, trialMix, trialName, type AnswerRow, type Trial } from "../../pages/trial.js";
 import type { Tried, Workspace } from "../../pages/workspace.js";
 import { TRIAL } from "../../tryIt.js";
 import type { RunMixes } from "../../useEngine.js";
@@ -26,6 +26,8 @@ export interface TrialArgs {
   /** Every scenario with prices, to know when a kept one is in, and whether the run that would bring it is over. */
   priced: readonly string[];
   settled: boolean;
+  /** The model's own prices are in: until then a trial's answer has nothing true to stand against, so none is asked for. */
+  ready: boolean;
   runMixes: RunMixes;
   /** Names a kept scenario cannot have. */
   taken: () => string[];
@@ -53,7 +55,9 @@ export function useTrial(a: TrialArgs): TrialState {
   // However a page sets it, the scenario's own price path is no change (UI-PG-017).
   const set = trials[shown] ?? emptyTrial, trial = useMemo(() => tidyTrial(set, ownPath(parameters, shown)), [set, parameters, shown]);
   const setOf = useCallback((version: string, next: Trial) => setTrials(({ [version]: _, ...rest }) => (isEmpty(next) ? rest : { ...rest, [version]: next })), []);
-  const setTrial = useCallback((next: Trial) => setOf(shown, next), [setOf, shown]);
+  // UI-PG-059: while a trial is being kept it is what was kept, so nothing more is taken into it to be thrown away.
+  const frozen = useRef(false);
+  const setTrial = useCallback((next: Trial) => { if (!frozen.current) setOf(shown, next); }, [setOf, shown]);
 
   // The tables the open pages ask for, beside the average price.
   const [wants, setWants] = useState<readonly (readonly string[])[]>([]);
@@ -61,6 +65,9 @@ export function useTrial(a: TrialArgs): TrialState {
   const tables = [...new Set([...TRIAL_TABLES, ...wants.flat()])].sort().join("\n");
 
   const [keeping, setKeeping] = useState<{ name: string; from: string; model: ModelState } | null>(null);
+  frozen.current = !!keeping;
+  // UI-PG-058: whether the scenario shown, run alone, gives its own prices; found out with the first answer for each model.
+  const alone = useRef<{ model: ModelState; shown: string; ok: boolean } | null>(null);
   const asked = useMemo<{ mix: RunMix | null; error: string | null }>(() => {
     // Once kept, the model has the trial's projects too; until that scenario is in, the trial is what it was kept from.
     try { return { mix: on ? trialMix(keeping?.model ?? model, shown, trial) : null, error: null }; } catch (e) { return { mix: null, error: e instanceof Error ? e.message : String(e) }; }
@@ -71,19 +78,28 @@ export function useTrial(a: TrialArgs): TrialState {
   const fresh = held.shown === shown && held.model === model && held.key === key && has(tables);
   useEffect(() => {
     // A trial being kept is about to be a scenario of its own, so the changed model is not asked for it again.
-    if (!asked.mix || fresh || keeping) return;
+    if (!asked.mix || fresh || keeping || !a.ready) return;
+    const known = alone.current?.model === model && alone.current.shown === shown ? alone.current.ok : null;
+    const refuse = () => setHeld({ shown, model, key, tables, results: null, error: cannotTry(model.datasets.versions, shown) });
+    if (known === false) { refuse(); return; }
     let live = true;
     const mix = asked.mix, list = tables.split("\n");
-    const timer = setTimeout(() => void runMixes("trial", [mix], list).then((m) => {
+    // The first answer for a model comes with the scenario run alone, unchanged, to check it against (UI-PG-058).
+    const timer = setTimeout(() => void runMixes("trial", known === null ? [mix, aloneMix(shown)] : [mix], list).then((m) => {
       if (!live || m.cancelled) return;
       const run = m.runs[0], errors = run?.errors ?? {};
       const failed = list.map((t) => errors[t]).find(Boolean) ?? (run?.results.average_price ? null : Object.values(errors)[0] ?? "The price could not be worked out");
+      if (known === null && !m.error && !failed) {
+        const ok = pricesAlone(average, shown, m.runs[1]?.results.average_price);
+        alone.current = { model, shown, ok };
+        if (!ok) { refuse(); return; }
+      }
       setHeld({ shown, model, key, tables, results: m.error || failed ? null : run!.results, error: m.error ?? failed });
     }), TRIAL_WAIT);
     return () => { live = false; clearTimeout(timer); };
-  }, [key, model, shown, tables, fresh, keeping, runMixes]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, model, shown, tables, fresh, keeping, runMixes, a.ready]); // eslint-disable-line react-hooks/exhaustive-deps
   const active = !!asked.mix, mine = held.shown === shown;
-  const error = asked.error ?? (active && fresh ? held.error : null);
+  const error = plainError(asked.error ?? (active && fresh ? held.error : null));
   const answered = active && mine && !error ? held.results : null;
   const busy = active && !fresh;
   const tried = useMemo<Tried>(() => ({ results: answered, busy, error }), [answered, busy, error]);
@@ -99,7 +115,8 @@ export function useTrial(a: TrialArgs): TrialState {
       setTrials(({ [keeping.from]: _from, [keeping.name]: _name, ...rest }) => rest);
       setKeeping(null);
     } else if (!a.settled) started.current = true;
-    else if (started.current) { setKeeping(null); a.failed(`"${keeping.name}" was kept but could not be priced.`); }
+    // Taken back before it was priced (Undo): the trial stays as it was, and nothing failed.
+    else if (started.current) { setKeeping(null); if (a.taken().some((t) => t === keeping.name)) a.failed(`"${keeping.name}" was kept but could not be priced.`); }
   }, [keeping, arrived, a.settled]); // eslint-disable-line react-hooks/exhaustive-deps
   const { save } = a;
   const keep = save && ((name: string): string | null => {
@@ -107,6 +124,7 @@ export function useTrial(a: TrialArgs): TrialState {
     if (!as) return "Give the scenario a name.";
     if (as.length > 120) return "Use a name of 120 characters or fewer.";
     if (a.taken().some((t) => t.toLowerCase() === as.toLowerCase())) return `There is already a scenario called "${as}".`;
+    if (alone.current?.model === model && alone.current.shown === shown && !alone.current.ok) return cannotTry(model.datasets.versions, shown);
     try {
       const mix = trialMix(model, shown, trial, as);
       if (!mix) return "There are no changes to keep.";
@@ -114,7 +132,7 @@ export function useTrial(a: TrialArgs): TrialState {
       if (!problem) setKeeping({ name: as, from: shown, model });
       return problem;
     } catch (e) {
-      return e instanceof Error ? e.message : String(e);
+      return plainError(e instanceof Error ? e.message : String(e));
     }
   });
   // Names typed in another scenario's trial, so no two of them meet once one is kept (UI-PG-051).
@@ -122,7 +140,7 @@ export function useTrial(a: TrialArgs): TrialState {
   return {
     trial, setTrial, tried, want, answer, elsewhere, keep, keeping: keeping?.name ?? null,
     suggestName: () => trialName(shown, trial, a.taken(), projectPlans(results, shown), chipContext(results, shown)),
-    reset: () => { setTrials({}); setKeeping(null); setHeld(NONE); },
+    reset: () => { setTrials({}); setKeeping(null); setHeld(NONE); alone.current = null; },
   };
 }
 

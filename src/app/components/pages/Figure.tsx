@@ -54,7 +54,7 @@ export function FigureKey(props: { at: string | null; items: readonly KeyItem[];
       {props.at && <li className="pg-key-at">{props.at}</li>}
       {items.map((k) => {
         const inside = <><Swatch mark={k.mark} color={k.color} /><span>{k.name}</span> {props.at && <b>{k.value === null ? "–" : props.fmt(k.value)}</b>}{k.at && <small>{k.at}</small>}</>;
-        return <li key={`${k.mark}|${k.name}`}>{onPick && k.mark !== "none" ? <button onClick={() => onPick(k.name)}>{inside}</button> : inside}</li>;
+        return <li key={k.series}>{onPick && k.mark !== "none" ? <button onClick={() => onPick(k.name)}>{inside}</button> : inside}</li>;
       })}
     </ul>
   );
@@ -84,8 +84,8 @@ export interface FigureProps {
   breaks?: boolean | undefined;
   /** Without its title and subtitle, where the card it stands on carries them. */
   bare?: boolean | undefined;
-  /** UI-PG-044: under the years: labelled rows, which a card's table carries too, or the page's own drawing. */
-  under?: readonly UnderRow[] | ((at: { x: (i: number) => number; slot: number; left: number; right: number }) => ReactNode) | undefined;
+  /** UI-PG-044: under the years: labelled rows, which a card's table carries too. */
+  under?: readonly UnderRow[] | undefined;
   /** UI-PG-039: the least width of a year, px; where the years need more than there is they slide, and what is under them with them. */
   minSlot?: number | undefined;
   /** The year (its place in `x`) the slide starts at. */
@@ -98,7 +98,7 @@ export interface FigureProps {
 const LABEL = 12;
 /** UI-PG-020 to UI-PG-025, UI-PG-039: a figure filling the box it is given, or sliding in it where its years need more. */
 export function Figure(props: FigureProps) {
-  const { small, onPick, fmt, under, minSlot = 0, startAt = 0 } = props, n = props.x.length, rows = typeof under === "object" ? under : null;
+  const { small, onPick, fmt, under, minSlot = 0, startAt = 0 } = props, n = props.x.length, rows = under ?? null;
   const gutter = rows ? Math.ceil(Math.max(0, ...rows.map((r) => wordsWidth(r.label, LABEL)))) + 10 : 0, words = rows?.map((r) => r.label).join("\n");
   const data = useMemo<FigureData>(() => ({ ...props, gutter }), [props.x, props.series, props.stacked, props.bands, props.fmt, props.axis, props.small, props.breaks, props.keyed, words]); // eslint-disable-line react-hooks/exhaustive-deps
   const tint = BANDS[useContext(ToneContext)];
@@ -152,7 +152,7 @@ export function Figure(props: FigureProps) {
               <ul>{read.map((k) => <li key={`${k.mark}|${k.name}`} className={k.mark === "none" ? "pg-read-total" : undefined}><Swatch mark={k.mark} color={k.color} /><span>{k.name}</span><b>{say(k)}</b></li>)}</ul>
             </div>}
           </div>
-          {under && <div className="pg-under">{rows ? rows.map((r, k) => <div key={k} className="pg-under-row"><span>{r.label}</span>{props.x.map((x, i) => <div key={x} style={{ width: d.slot }}>{r.cell(i, d.slot)}</div>)}</div>) : typeof under === "function" && under({ x: d.x, slot: d.slot, left: d.left, right: d.right })}</div>}
+          {rows && <div className="pg-under">{rows.map((r, k) => <div key={k} className="pg-under-row"><span>{r.label}</span>{props.x.map((x, i) => <div key={x} style={{ width: d.slot }}>{r.cell(i, d.slot)}</div>)}</div>)}</div>}
         </div>
       </div>
       {named}

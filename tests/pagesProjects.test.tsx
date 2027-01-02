@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import { renderToStaticMarkup as html } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ProjectsPage } from "../src/app/components/pages/ProjectsPage.js";
-import { arranged, changeWords, countWords, differsWords, formOf, isSmaller, keptRegister, opensWords, otherRows, projectFacts, projectRows, projectYears, readTest, statusesOf, testChoices, testsFrom, totalsOf, withChange, withProjects, withRows, YOURS, type TestForm } from "../src/app/pages/projects.js";
-import { answerRows, emptyTrial, pricedPeriods, priceStep, setProject, trialChips, trialMix, type Trial } from "../src/app/pages/trial.js";
+import { ALLOCATED, effectMixes, projectEffect, arranged, changeWords, countWords, differsWords, formOf, isSmaller, keptRegister, opensWords, otherRows, projectFacts, projectRows, projectYears, readTest, SAME, statusesOf, testChoices, testsFrom, totalsOf, withChange, withProjects, withRows, YOURS, type TestForm } from "../src/app/pages/projects.js";
+import { aloneMix, answerRows, emptyTrial, pricedPeriods, pricesAlone, priceStep, setProject, trialChips, trialMix, type Trial } from "../src/app/pages/trial.js";
 import type { Workspace } from "../src/app/pages/workspace.js";
 import { bundledAppState } from "../src/app/southlake.js";
 import { TRIAL } from "../src/app/tryIt.js";
@@ -28,7 +28,7 @@ const workspace = (over: Partial<Workspace> = {}): Workspace => {
   const shown = over.shown ?? A, against = over.against === undefined ? B : over.against;
   return {
     results, model, raw, shown, against, nameOf: (s) => s, periods: pricedPeriods(results.average_price, shown), trial: emptyTrial, setTrial: () => undefined, tried: { results: null, busy: false, error: null }, want: () => () => undefined,
-    answer: answerRows(results.average_price, shown, null, against), keep: null, keeping: null, suggestName: () => "", apply: () => undefined, applyAll: () => null, undo: null, go: () => undefined, pack: () => undefined, ctx: {} as Workspace["ctx"], phone: false, readOnly: false, presenting: false, ...over,
+    answer: answerRows(results.average_price, shown, null, against), keep: null, keeping: null, suggestName: () => "", apply: () => undefined, applyAll: () => null, undo: null, go: () => undefined, pack: () => undefined, ctx: {} as Workspace["ctx"], phone: false, readOnly: false, presenting: false, busy: false, source: "", step: 0, ...over,
   };
 };
 const draw = (over: Partial<Workspace> = {}) => html(<ProjectsPage ws={workspace(over)} />);
@@ -52,15 +52,22 @@ describe("the projects page", () => {
     expect(draw({ phone: true })).toMatch(/PSE4<small>\$<\/small>.*PSE6<small>\$<\/small>.*Cost<small>/);
   });
 
-  it("says the first thing that differs in the compared scenario (covers UI-PG-PROJ-003)", () => {
+  it("says everything that differs in the compared scenario from the row as it is shown (covers UI-PG-PROJ-003)", () => {
     const rows = projectRows(mine, null, theirs, emptyTrial);
     expect(rows.find((r) => r.name === RUNWAY)!.differs).toBe("Costs $32.0m");
-    expect(rows.filter((r) => r.differs === "Same").length).toBeGreaterThan(90);
+    expect(rows.filter((r) => r.differs === SAME).length).toBeGreaterThan(90);
     const line = { spend: "1000", commissioned: "FY2028" };
     expect(differsWords(line, { spend: "1010", commissioned: "FY2029" })).toBe("Opens FY2029");
-    expect(differsWords(line, { spend: "2000", commissioned: "FY2029" })).toBe("Costs $2.0m");
+    expect(differsWords(line, { spend: "2000", commissioned: "FY2029" })).toBe("Costs $2.0m, opens FY2029");
+    expect(differsWords(line, { spend: "2000", commissioned: "" })).toBe("Costs $2.0m, never opens");
     expect(differsWords(line, undefined)).toBe("Not in it");
-    expect(differsWords(line, line)).toBe("Same");
+    expect(differsWords(line, line)).toBe("No difference");
+    // A row changed by what is being tried is compared as it then stands, not as the scenario has it behind the change.
+    const same = rows.find((r) => r.differs === SAME && Number(r.spend) >= 1000)!, alike = (trial: typeof emptyTrial) => projectRows(mine, null, theirs, trial).find((r) => r.name === same.name)!;
+    expect([alike(setProject(emptyTrial, same.name, { size: -100 })).spend, alike(setProject(emptyTrial, same.name, { size: -100 })).differs]).toEqual(["0", `Costs $${(Number(same.spend) / 1000).toFixed(1)}m`]);
+    // Left out of what is tried, it is only in the compared scenario.
+    expect(alike(setProject(emptyTrial, same.name, { off: true })).differs).toBe("In it");
+    expect(draw({ against: B })).toContain(`<span class="pg-projects-same">${SAME}</span>`);
     expect(projectRows(register(MAJOR), null, mine, emptyTrial)[0]!.differs).toBe("Not in it");
     expect(projectRows(mine, null, null, emptyTrial)[0]!.differs).toBeNull();
     expect(draw({ against: null })).not.toMatch(/In Last plan|against/);
@@ -189,7 +196,7 @@ describe("the projects page", () => {
     expect(hall).toMatchObject({ plan: "Terminal Programme", spend: was.spend, commissioned: was.commissioned, assetClass: was.assetClass, pool: was.pool, spent: was.spent });
     expect(Number(hall.perPassenger.PSE5)).toBeCloseTo(Number(was.perPassenger.PSE5), 8);
     const row = projectRows(reg, null, register(MAJOR), emptyTrial).find((r) => r.name === hall.project)!;
-    expect([row.names.length, row.differs]).toEqual([3, "Same"]);
+    expect([row.names.length, row.differs]).toEqual([3, SAME]);
     // Out, it is out in all its parts.
     expect(projectRows(reg, null, null, withRows(emptyTrial, [row], false)).find((r) => r.name === hall.project)!.off).toBe(true);
     // The kept scenario compared, its test project can be brought into the one it came from.
@@ -204,7 +211,7 @@ describe("the projects page", () => {
     expect(totalsOf(all, periods)).toEqual(totalsOf(projectRows(mine, null, null, emptyTrial), periods));
     expect(countWords(rows, MAJOR)).toBe("6 projects only in Major redevelopment");
     const trial = withRows(emptyTrial, [all[0]!], true), ran = run(trial), now = others(trial, ran.project_impacts);
-    expect(now[0]).toMatchObject({ off: false, part: false, differs: "Same", spend: "172000" });
+    expect(now[0]).toMatchObject({ off: false, part: false, differs: SAME, spend: "172000" });
     for (const p of periods) expect(Number(now[0]!.adds[p])).toBeCloseTo(Number(all[0]!.adds[p]), 8);
     expect(countWords(now, MAJOR)).toBe("1 project, 5 more in Major redevelopment");
     expect(withRows(trial, [now[0]!], false)).toEqual(emptyTrial);
@@ -257,12 +264,63 @@ describe("the projects page", () => {
       expect(real.errors).toEqual({});
       moved(ran).forEach((v, i) => expect(v, `${later} ${size}`).toBeCloseTo(moved(real.results)[i]!, 8));
       if (later !== 1) continue;
-      expect(others(trial, ran.project_impacts).find((r) => r.name === project)).toMatchObject({ spend: "137600", opens: "FY2033", changed: "1 year later, 80% of its cost", differs: "Costs $172.0m", off: false });
+      expect(others(trial, ran.project_impacts).find((r) => r.name === project)).toMatchObject({ spend: "137600", opens: "FY2033", changed: "1 year later, 80% of its cost", differs: "Costs $172.0m, opens FY2032", off: false });
       expect(draw({ against: MAJOR, trial, tried: { results: ran, busy: false, error: null } })).toContain("Brought in, 1 year later, 80% of its cost");
       expect(withChange(trial, others(trial, undefined).find((r) => r.name === project)!, { later: 0, size: 0 })).toEqual(inIt);
     }
     // The scenario's own are changed as before.
     expect(withChange(emptyTrial, projectRows(mine, null, null, emptyTrial)[0]!, { later: 1 })).toEqual(setProject(emptyTrial, RUNWAY, { later: 1 }));
+  });
+
+  it("prices one project in and out with everything else held, and calls the table's figure what it is (covers UI-PG-PROJ-017)", () => {
+    const cents = (v: number) => Math.round(v * 100), price = (r: Record<string, Table>) => answerRows(results.average_price, A, r.average_price, null).map((x) => cents(Number(x.tried!.toFixed(2))));
+    const ran = (mix: ReturnType<typeof aloneMix>) => { const r = runMix(engine, model, mix, mixState); expect(r.errors).toEqual({}); return r.results; };
+    const effect = (trial: Trial, row: ReturnType<typeof projectRows>[number]) => { const asked = effectMixes(model, A, trial, row)!; const [a, b] = asked.mixes.map(ran); return { asked, rows: projectEffect(results.average_price, A, a!.average_price, b!.average_price), with: a!, without: b! }; };
+    const own = (trial: Trial) => projectRows(mine, null, theirs, trial), runway = own(emptyTrial).find((r) => r.name === RUNWAY)!;
+
+    // With nothing else tried: the scenario as it is, against the scenario without the runway.
+    const alone = effect(emptyTrial, runway);
+    expect(alone.asked).toEqual({ mixes: [aloneMix(A), trialMix(model, A, withProjects(emptyTrial, [RUNWAY], false))], alone: 0 });
+    expect(pricesAlone(results.average_price, A, alone.with.average_price)).toBe(true);
+    expect(alone.rows.map((e) => [e.period, e.years])).toEqual([["PSE4", "FY2026 to FY2028"], ["PSE5", "FY2029 to FY2033"], ["PSE6", "FY2034 to FY2038"]]);
+    expect(alone.rows.map((e) => [e.with, e.without, e.adds].map(cents))).toEqual([[1583, 1583, 0], [1946, 1831, 115], [1682, 1596, 86]]);
+    // What is written agrees with itself: the difference is of the two prices as written.
+    for (const e of alone.rows) expect(cents(e.adds)).toBe(cents(Number(e.with.toFixed(2))) - cents(Number(e.without.toFixed(2))));
+    // The table's figure is the project's allocated cost, which is not that: so it is not called what the project adds.
+    expect(periods.map((p) => Number(runway.adds[p]).toFixed(2))).toEqual(["0.58", "1.29", "0.98"]);
+    expect(ALLOCATED).toBe("Allocated cost per passenger");
+    const out = draw();
+    expect(out).toContain(`>${ALLOCATED}<`);
+    expect(out.toLowerCase()).not.toContain("adds per passenger");
+
+    // With another change being tried, both runs hold it: the two differ in the runway alone.
+    const bagsOut = withProjects(emptyTrial, [BAGS], false), held = effect(bagsOut, own(bagsOut).find((r) => r.name === RUNWAY)!);
+    expect(held.asked).toEqual({ mixes: [trialMix(model, A, bagsOut), trialMix(model, A, withProjects(bagsOut, [RUNWAY], false))], alone: null });
+    expect(price(held.with)).toEqual(price(run(bagsOut)));
+    expect(held.rows.map((e) => cents(e.with))).toEqual(price(run(bagsOut)));
+    expect(held.rows.map((e) => cents(e.without))).toEqual(price(run(withProjects(bagsOut, [RUNWAY], false))));
+
+    // Left out, it is priced as put back: what the panel says taking it out did, the other way round.
+    const out1 = withProjects(emptyTrial, [RUNWAY], false), back = effect(out1, own(out1).find((r) => r.name === RUNWAY)!);
+    expect(back.asked).toEqual({ mixes: [aloneMix(A), trialMix(model, A, out1)], alone: 0 });
+    expect(back.rows.map((e) => cents(e.adds))).toEqual(answerRows(results.average_price, A, run(out1).average_price, null).map((x) => 0 - cents(priceStep(x.shown, x.tried!))));
+
+    // Moved or resized, it is priced as moved or resized.
+    const later = setProject(emptyTrial, RUNWAY, { later: 2 }), shifted = effect(later, own(later).find((r) => r.name === RUNWAY)!);
+    expect(shifted.asked.mixes[0]).toEqual(trialMix(model, A, later));
+    expect(shifted.asked.alone).toBeNull();
+    expect(shifted.rows.map((e) => cents(e.with))).toEqual(price(run(later)));
+    expect(shifted.rows.map((e) => cents(e.without))).toEqual(alone.rows.map((e) => cents(e.without)));
+
+    // One only the compared scenario has is priced as brought in; one that cannot be carried is not priced.
+    const lounge = others(emptyTrial, undefined).find((r) => r.name === "4.2.03 Gate lounge expansion")!, brought = effectMixes(model, A, emptyTrial, lounge)!;
+    expect(brought).toEqual({ mixes: [trialMix(model, A, withRows(emptyTrial, [lounge], true)), aloneMix(A)], alone: 1 });
+    expect(effectMixes(model, A, emptyTrial, { ...lounge, tests: [] })).toBeNull();
+
+    // A test project: with it is the trial as it stands.
+    const added = { ...emptyTrial, tests: [typed().project!] }, row = others(added, undefined).find((r) => r.kind === "test")!;
+    expect(row.name).toBe("Test project");
+    expect(effectMixes(model, A, added, row)).toEqual({ mixes: [trialMix(model, A, added), aloneMix(A)], alone: 1 });
   });
 
   it("keeps its columns still, and three periods in view on a phone (covers UI-PG-PROJ-016)", () => {

@@ -4,6 +4,7 @@
  * sorted and grouped. One drawing is a list of marks, so the screen and the saved picture are made from the same list.
  * Figures here are plain numbers, for drawing; the engine's exact ones stay in its tables.
  */
+import { Decimal } from "../../calc/decimal.js";
 import { BAND_FILL } from "../../graphing/periodBands.js";
 import { shortYears } from "../../graphing/years.js";
 import { BACKGROUND_GREYS, FONTS, INK, SERIES, WARM_GREY } from "../theme.js";
@@ -117,10 +118,21 @@ export const stackOrder = <S extends { values: readonly (number | null)[] }>(par
 
 const isLine = (s: FigSeries) => s.kind === "line" || s.role === "against" || s.role === "trial";
 const isPart = (p: FigureData, s: FigSeries) => !isLine(s) && !!p.stacked && (s.role ?? "part") === "part";
-/** Each series' colour, by its place among those given, so cutting a figure another way or sorting it repaints nothing. */
-export function colours(p: FigureData): Map<string, string> {
+/**
+ * Each series' colour, by its place among those given, so cutting a figure another way or sorting it repaints nothing. Kept by the
+ * series itself, never by its name (UI-PG-061): a scenario may be called what the trial is called.
+ */
+export function colours(p: FigureData): Map<FigSeries, string> {
   const own = p.series.filter((s) => s.role !== "against" && s.role !== "trial"), one = own.length === 1;
-  return new Map(p.series.map((s) => [s.name, s.color ?? (s.role === "against" ? WARM_GREY : s.role === "trial" ? CAUSE : one ? (isLine(s) ? SERIES.navy : SHOWN_BAR) : /^other$/i.test(s.name) ? WARM_GREY : PART_COLOURS[own.indexOf(s) % PART_COLOURS.length]!)]));
+  return new Map(p.series.map((s) => [s, s.color ?? (s.role === "against" ? WARM_GREY : s.role === "trial" ? CAUSE : one ? (isLine(s) ? SERIES.navy : SHOWN_BAR) : /^other$/i.test(s.name) ? WARM_GREY : PART_COLOURS[own.indexOf(s) % PART_COLOURS.length]!)]));
+}
+/**
+ * UI-PG-061: each series' name as it is written in a key, a reading, a table and a download. Two with one name are told apart by
+ * what they are: the changes being tried, or the scenario compared with.
+ */
+export function seriesNames(p: Pick<FigureData, "series">): string[] {
+  const twice = new Set(p.series.map((s) => s.name).filter((n, i, all) => all.indexOf(n) !== i));
+  return p.series.map((s) => (!twice.has(s.name) ? s.name : s.role === "trial" ? `${s.name} (being tried)` : s.role === "against" ? `${s.name} (compared)` : s.name));
 }
 
 const isYear = (s: string) => /^(FY)?\d{4}$/.test(s);
@@ -209,12 +221,12 @@ export function drawFigure(p: FigureData, w: number, h: number, tint: string = B
       if (v > 0) up += v; else down += v;
       const a = y(Math.max(from, from + v)), b = y(Math.min(from, from + v));
       // A hairline of white between the parts, where a part is tall enough to spare it.
-      marks.push({ k: "rect", x: x0, y: n1(a), w: n1(x1 - x0), h: n1(Math.max(0.5, b - a - (b - a > 3 ? 1 : 0))), fill: colour.get(s.name)!, series: s.name });
+      marks.push({ k: "rect", x: x0, y: n1(a), w: n1(x1 - x0), h: n1(Math.max(0.5, b - a - (b - a > 3 ? 1 : 0))), fill: colour.get(s)!, series: s.name });
     }
     singles.forEach((s, k) => {
       const v = s.values[i], each = (x1 - x0) / singles.length;
       if (!v) return;
-      marks.push({ k: "rect", x: n1(x0 + each * k), y: n1(y(Math.max(0, v))), w: n1(Math.max(1, each - (singles.length > 1 ? 1 : 0))), h: n1(Math.max(0.5, Math.abs(y(v) - y(0)))), fill: colour.get(s.name)!, series: s.name });
+      marks.push({ k: "rect", x: n1(x0 + each * k), y: n1(y(Math.max(0, v))), w: n1(Math.max(1, each - (singles.length > 1 ? 1 : 0))), h: n1(Math.max(0.5, Math.abs(y(v) - y(0)))), fill: colour.get(s)!, series: s.name });
     });
   });
   marks.push({ k: "line", x1: left, x2: n1(right), y1: n1(y(0)), y2: n1(y(0)), stroke: WARM_GREY });
@@ -222,7 +234,7 @@ export function drawFigure(p: FigureData, w: number, h: number, tint: string = B
   const runs = !years ? p.x.map((_, i) => ({ from: i, to: i })) : p.breaks && bands.length ? bands : [{ from: 0, to: n - 1 }], over = parts.length + singles.length > 0;
   const rank = (s: FigSeries) => (s.role === "trial" ? 2 : s.role === "against" ? 0 : 1);
   for (const s of [...lines].sort((a, b) => rank(a) - rank(b))) {
-    const trial = s.role === "trial", d = lineOf(s.values, runs, x, y, slot), width = small ? (trial ? 2.5 : 2) : trial ? 3 : s.role === "against" ? 2 : 2.75, color = colour.get(s.name)!, stale = s.stale || undefined;
+    const trial = s.role === "trial", d = lineOf(s.values, runs, x, y, slot), width = small ? (trial ? 2.5 : 2) : trial ? 3 : s.role === "against" ? 2 : 2.75, color = colour.get(s)!, stale = s.stale || undefined;
     if (!d) continue;
     // Over bars a line has a white edge, so it reads on any colour, the trial's a wide one; among lines alone it is thin, or it would hide one that runs close (UI-PG-040).
     if (over || trial) marks.push({ k: "path", d, stroke: INK.white, width: width + (trial && over ? (small ? 3.5 : 6) : 2.5) });
@@ -242,6 +254,8 @@ export function drawFigure(p: FigureData, w: number, h: number, tint: string = B
 }
 
 export interface KeyItem {
+  /** UI-PG-061: which series it is, by its place among the figure's; -1 for a stack's total. */
+  series: number;
   name: string;
   /** How its swatch is drawn: a box for bars, a line, a dashed line for the compared scenario, a line with a dot for the trial. */
   mark: "box" | "line" | "dash" | "dot" | "none";
@@ -254,16 +268,17 @@ export interface KeyItem {
 export function figureKey(p: FigureData): { at: string | null; items: KeyItem[] } {
   const colour = colours(p), last = (v: readonly (number | null)[]) => { let i = v.length - 1; while (i >= 0 && typeof v[i] !== "number") i--; return i; };
   const at = p.keyed !== "names" && p.x.every(isYear) ? Math.max(-1, ...p.series.map((s) => last(s.values))) : -1;
-  const item = (s: FigSeries): KeyItem => { const i = last(s.values); return { name: s.name, mark: s.role === "against" ? "dash" : s.role === "trial" ? "dot" : isLine(s) ? "line" : "box", color: colour.get(s.name)!, value: i < 0 || at < 0 ? null : s.values[i]!, at: i >= 0 && at >= 0 && i !== at ? p.x[i] : undefined }; };
+  const names = seriesNames(p), place = new Map(p.series.map((s, k) => [s, k]));
+  const item = (s: FigSeries): KeyItem => { const i = last(s.values); return { series: place.get(s)!, name: names[place.get(s)!]!, mark: s.role === "against" ? "dash" : s.role === "trial" ? "dot" : isLine(s) ? "line" : "box", color: colour.get(s)!, value: i < 0 || at < 0 ? null : s.values[i]!, at: i >= 0 && at >= 0 && i !== at ? p.x[i] : undefined }; };
   const parts = stackOrder(p.series.filter((s) => isPart(p, s))), totals = stackTotals(p);
-  return { at: at < 0 ? null : p.x[at]!, items: [...parts, ...p.series.filter((s) => !isPart(p, s) && !isLine(s))].map(item).concat(totals ? [{ name: "Total", mark: "none", color: INK.offBlack, value: at < 0 ? null : totals[at]! }] : [], p.series.filter(isLine).map(item)) };
+  return { at: at < 0 ? null : p.x[at]!, items: [...parts, ...p.series.filter((s) => !isPart(p, s) && !isLine(s))].map(item).concat(totals ? [{ series: -1, name: "Total", mark: "none", color: INK.offBlack, value: at < 0 ? null : totals[at]! }] : [], p.series.filter(isLine).map(item)) };
 }
 
 /** UI-PG-025: what the guide says at one year: every series in the order it stands in the plot, a stack from its top down, with its total. */
 export function readAt(p: FigureData, i: number): KeyItem[] {
-  const { items } = figureKey(p), parts = new Set(p.series.filter((s) => isPart(p, s)).map((s) => s.name)), totals = stackTotals(p);
-  const value = (k: KeyItem): KeyItem => ({ ...k, at: undefined, value: k.name === "Total" && k.mark === "none" ? totals?.[i] ?? null : p.series.find((s) => s.name === k.name)?.values[i] ?? null });
-  return [...items.filter((k) => parts.has(k.name)).reverse(), ...items.filter((k) => !parts.has(k.name))].map(value);
+  const { items } = figureKey(p), part = (k: KeyItem) => k.series >= 0 && isPart(p, p.series[k.series]!), totals = stackTotals(p);
+  const value = (k: KeyItem): KeyItem => ({ ...k, at: undefined, value: k.series < 0 ? totals?.[i] ?? null : p.series[k.series]!.values[i] ?? null });
+  return [...items.filter(part).reverse(), ...items.filter((k) => !part(k))].map(value);
 }
 
 export interface FigureTable {
@@ -276,21 +291,37 @@ export interface FigureTable {
 /** UI-PG-026: a figure's numbers as a row for each series and a column for each year, with a total for a stack. */
 export function figureTable(p: FigureData): FigureTable {
   const totals = stackTotals(p), parts = stackOrder(p.series.filter((s) => isPart(p, s))), rest = p.series.filter((s) => !isPart(p, s));
-  const row = (s: FigSeries) => ({ name: s.name, values: p.x.map((_, i) => s.values[i] ?? null) });
+  const names = seriesNames(p), row = (s: FigSeries) => ({ name: names[p.series.indexOf(s)]!, values: p.x.map((_, i) => s.values[i] ?? null) });
   return { title: p.title, sub: p.sub ?? "", unit: p.unit ?? "", head: p.x, rows: [...parts.map(row), ...(totals ? [{ name: "Total", values: totals, total: true }] : []), ...rest.map(row)] };
 }
-/** UI-PG-026: a table as CSV: names in full, figures to twelve places without the crumbs of adding up, nothing where there is none. */
-export function tableCsv(t: FigureTable): string {
+/**
+ * UI-PG-026, UI-PG-056: a table as CSV: names in full, figures to twelve places without the crumbs of adding up, nothing where there is
+ * none. Over the table, a line each, what it is: its title, its unit and what is compared, and where it came from.
+ */
+export function tableCsv(t: FigureTable, source = ""): string {
   // A name a spreadsheet would run as a formula is kept as words.
   const cell = (s: string) => { const safe = /^[=+@\t]|^-(?![\d.])/.test(s) ? `'${s}` : s; return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe; };
-  return [[t.unit || t.title, ...t.head], ...t.rows.map((r) => [r.name, ...r.values.map((v) => (v === null ? "" : String(Number(v.toPrecision(12)))))])].map((r) => r.map(cell).join(",")).join("\n") + "\n";
+  const over = [t.title, subtitle(t), source].filter(Boolean).map((line) => [line]);
+  return [...over, ...(over.length ? [[]] : []), [t.unit || t.title, ...t.head], ...t.rows.map((r) => [r.name, ...r.values.map((v) => (v === null ? "" : String(Number(v.toPrecision(12)))))])].map((r) => r.map(cell).join(",")).join("\n") + "\n";
 }
 
 /** A figure with its sign always written: "+$1.29", "−$0.50", and neither for one that shows as nothing. */
 export const signed = (v: number, fmt: (v: number) => string): string => { const size = fmt(Math.abs(v)); return size === fmt(0) ? size : `${v > 0 ? "+" : "−"}${size}`; };
 
 /** Dollars with the minus before the sign: `dollars(2)` for a price ("−$3.20"), and `dollarTick` for an axis ("$7.50", "$10"). */
-export const dollars = (places: number) => (v: number): string => `${Number(v.toFixed(places)) < 0 ? "−" : ""}$${Math.abs(v).toLocaleString("en-NZ", { minimumFractionDigits: places, maximumFractionDigits: places })}`;
+export const dollars = (places: number) => (v: number): string => {
+  const d = rounded(v, places), [whole, part] = d.abs().toFixed(places).split(".");
+  return `${d.isNegative() && !d.isZero() ? "−" : ""}$${whole!.replace(/\B(?=(\d{3})+$)/g, ",")}${part ? `.${part}` : ""}`;
+};
+/**
+ * UI-PG-060: a figure to so many places, a half rounding away from nothing, taken from the figure as it is written in decimal, so
+ * no browser and no two places on a page round the same figure two ways.
+ */
+const rounded = (v: number, places: number): Decimal => (Number.isFinite(v) ? new Decimal(String(v)).toDecimalPlaces(places, Decimal.ROUND_HALF_UP) : new Decimal(0));
+/** UI-PG-060: a price as whole cents: the one conversion every price on the pages goes through. */
+export const centsOf = (v: number): number => rounded(v, 2).times(100).toNumber() + 0;
+/** UI-PG-060: a price as it is written, a number to the cent. */
+export const toCent = (v: number): number => centsOf(v) / 100;
 export const dollarTick = (v: number): string => dollars(Number.isInteger(v) ? 0 : 2)(v);
 
 export interface StepsData {

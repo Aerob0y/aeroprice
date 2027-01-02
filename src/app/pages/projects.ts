@@ -6,12 +6,12 @@
  */
 import { Decimal } from "../../calc/decimal.js";
 import { financialYearOf } from "../../calc/time.js";
-import type { TestProject } from "../../contracts/run.js";
+import type { RunMix, TestProject } from "../../contracts/run.js";
 import type { ModelState } from "../../contracts/state.js";
 import type { Table } from "../../contracts/table.js";
 import { projectCode, shortSpend, type ProjectLine, type ProjectRegister } from "../../graphing/projectRegister.js";
 import { blankForm, formProject } from "../projectTest.js";
-import { broughtTests, changeWords, PART, planOf, setBrought, setProject, TEST_GROUP, WHAT_IF, wholeName as whole, type Brought, type ProjectChange, type Trial } from "./trial.js";
+import { aloneMix, answerRows, broughtTests, changeWords, isEmpty, PART, planOf, priceGap, setBrought, setProject, TEST_GROUP, trialMix, WHAT_IF, wholeName as whole, type Brought, type ProjectChange, type Trial } from "./trial.js";
 export { changeWords };
 
 /** One row of the table: the scenario's own line, and the figures shown, which are the trial's where it has them. */
@@ -31,7 +31,7 @@ export interface ProjectRow {
   opens: string;
   /** The years its money is spent. */
   spent: string;
-  /** What it adds per passenger in each pricing period, $; null where it has none. */
+  /** Its allocated cost per passenger in each pricing period, $; null where it has none. What leaving it out would take off the price is `projectEffect`. */
   adds: Readonly<Record<string, string | null>>;
   change: ProjectChange;
   /** Not in the scenario as tried: counted in no total. */
@@ -58,11 +58,18 @@ export function opensWords(commissioned: string): string {
   return years.length > 1 ? `${years[0]} to ${years[years.length - 1]}` : years[0] ?? "";
 }
 
-/** UI-PG-PROJ-003: the first thing that differs in the compared scenario, as the table would show it. */
+/** UI-PG-PROJ-003: what a project with the cost and the opening of the row beside it reads as in the compared scenario: short enough to stay on one line. */
+export const SAME = "No difference";
+/**
+ * UI-PG-PROJ-003: everything that differs in the compared scenario from the row as it is shown, its cost and when it opens both,
+ * each as the table would show it.
+ */
 export function differsWords(mine: Pick<ProjectLine, "spend" | "commissioned">, other: Pick<ProjectLine, "spend" | "commissioned"> | undefined): string {
   if (!other) return "Not in it";
-  if (millions(other.spend) !== millions(mine.spend)) return `Costs $${millions(other.spend)}m`;
-  return other.commissioned === mine.commissioned ? "Same" : other.commissioned ? `Opens ${opensWords(other.commissioned)}` : "Never opens";
+  const cost = millions(other.spend) !== millions(mine.spend) ? `costs $${millions(other.spend)}m` : "";
+  const opens = other.commissioned === mine.commissioned ? "" : other.commissioned ? `opens ${opensWords(other.commissioned)}` : "never opens";
+  const words = [cost, opens].filter(Boolean).join(", ");
+  return words ? words[0]!.toUpperCase() + words.slice(1) : SAME;
 }
 
 /** A line that stands for several of the engine's projects, where one was brought in from another scenario in parts. */
@@ -88,7 +95,8 @@ export function projectRows(reg: ProjectRegister, tried: ProjectRegister | null,
     return {
       kind: "own", name: own.project, names, off, part: outs > 0 && !off, tests: [], code, title, plan: own.plan || "No plan", own,
       spend: gone ? "0" : now.spend, opens: opensWords(now.commissioned), spent: now.spent, adds: gone ? {} : now.perPassenger,
-      change, changed: changeWords(change), differs: other ? differsWords(own, theirs.get(own.project)) : null,
+      // UI-PG-PROJ-003: against the row as it stands with the changes being tried, never the scenario's own behind it.
+      change, changed: changeWords(change), differs: other ? (off && theirs.has(own.project) ? "In it" : differsWords({ spend: gone ? "0" : now.spend, commissioned: now.commissioned }, theirs.get(own.project))) : null,
     };
   });
 }
@@ -128,7 +136,7 @@ export function projectFacts(l: ProjectLine): { name: string; value: string }[] 
 }
 
 export interface ProjectYears { spend: (number | null)[]; adds: (number | null)[] }
-/** UI-PG-PROJ-006: one project's spend ($ million) and what it adds per passenger ($) in each of the years; null where it is not in the scenario. */
+/** UI-PG-PROJ-006: one project's spend ($ million) and its allocated cost per passenger ($) in each of the years; null where it is not in the scenario. */
 export function projectYears(impacts: Table | undefined, version: string | null, project: string | readonly string[], years: readonly string[]): ProjectYears | null {
   const rows = (impacts?.rows ?? []).filter((r) => r.Version === version && (typeof project === "string" ? r.Project === project : project.includes(String(r.Project))));
   if (!rows.length) return null;
@@ -257,9 +265,40 @@ export function withRows(trial: Trial, rows: readonly ProjectRow[], on: boolean)
   }, own);
 }
 /** UI-PG-PROJ-006, 015: the trial with one project moved or resized, whether it is the scenario's own or brought in. */
-export function withChange(trial: Trial, row: ProjectRow, next: { later?: number; size?: number }): Trial {
+export function withChange(trial: Trial, row: ProjectRow, to: { later?: number; size?: number }): Trial {
+  // UI-PG-062: a project moves by whole years, whatever was typed.
+  const next = to.later === undefined ? to : { ...to, later: Math.round(to.later) };
   const held = trial.brought[row.name], change = { ...row.change, ...next };
   return row.kind === "other" ? (held ? setBrought(trial, row.name, { ...held, ...next }) : trial) : row.names.reduce((t, name) => setProject(t, name, change), trial);
+}
+
+// ---- One project's own effect on the price
+
+/** UI-PG-PROJ-017: what the table gives for each project in each period: its allocated cost, which is not what leaving it out would take off the price. */
+export const ALLOCATED = "Allocated cost per passenger";
+
+/**
+ * UI-PG-PROJ-017: the two runs that say what one project does to the price: everything being tried with the project in, and
+ * the same with it out, so every other change is in both. `alone` is the one of the two, if either, that is the scenario with
+ * nothing changed: it must give the scenario's own prices for the pair to be believed (UI-PG-058). Null for a project the
+ * trial cannot carry.
+ */
+export function effectMixes(model: ModelState, shown: string, trial: Trial, row: ProjectRow): { mixes: [RunMix, RunMix]; alone: 0 | 1 | null } | null {
+  if (row.kind === "other" && !row.tests.length) return null;
+  const withIt = withRows(trial, [row], true), without = withRows(trial, [row], false);
+  const mix = (t: Trial) => trialMix(model, shown, t) ?? aloneMix(shown);
+  return { mixes: [mix(withIt), mix(without)], alone: isEmpty(withIt) ? 0 : isEmpty(without) ? 1 : null };
+}
+
+/** One pricing period's price with a project and without it, $ per passenger, and the difference of the two as written. */
+export interface ProjectEffect { period: string; years: string; with: number; without: number; adds: number }
+/**
+ * UI-PG-PROJ-017: each pricing period's average price from the run with the project and from the run without it, over the
+ * period's own years; a period either run has no price for is left out.
+ */
+export function projectEffect(average: Table | undefined, shown: string, withIt: Table | null | undefined, without: Table | null | undefined): ProjectEffect[] {
+  const a = answerRows(average, shown, withIt, null), b = answerRows(average, shown, without, null);
+  return a.flatMap((r, i) => { const w = r.tried, o = b[i]?.tried ?? null; return w === null || o === null ? [] : [{ period: r.period, years: r.years, with: w, without: o, adds: priceGap(o, w) }]; });
 }
 
 /** The rows a plan's tick stands for: those in the scenario or brought in, or where there are none all it could bring in. */
