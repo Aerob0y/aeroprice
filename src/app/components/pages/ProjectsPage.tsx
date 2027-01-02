@@ -1,5 +1,5 @@
 /**
- * Projects (UI-PG-PROJ-002 to 016): what each project adds to the price per passenger, and taking one out, moving it or
+ * Projects (UI-PG-PROJ-002 to 017): what each project adds to the price per passenger, and taking one out, moving it or
  * resizing it, testing a new one, and bringing one in from the compared scenario. The table is the page; the answer stands beside it (the frame draws it). The rules are in `pages/projects.ts`.
  */
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
@@ -7,16 +7,17 @@ import type { TestProject } from "../../../contracts/run.js";
 import type { Table } from "../../../contracts/table.js";
 import { filterRegister, projectRegister } from "../../../graphing/projectRegister.js";
 import { useDemand } from "../../demand.js";
-import { dollars, dollarTick } from "../../pages/figure.js";
+import { dollars, dollarTick, signed } from "../../pages/figure.js";
 import {
-  arranged, BUILT_OVER, counted, countWords, formOf, isSmaller, keptRegister, millions, otherRows, projectFacts, projectRows, projectYears, readTest, SAME, statusesOf, testChoices, totalsOf, withChange, withRows, YOURS,
-  type ProjectRow, type TestChoices, type TestForm,
+  ALLOCATED, arranged, BUILT_OVER, counted, countWords, effectMixes, formOf, isSmaller, keptRegister, millions, otherRows, projectEffect, projectFacts, projectRows, projectYears, readTest, SAME, statusesOf, testChoices, totalsOf, withChange, withRows, YOURS,
+  type ProjectEffect, type ProjectRow, type TestChoices, type TestForm,
 } from "../../pages/projects.js";
-import { isEmpty } from "../../pages/trial.js";
+import { cannotTry, isEmpty, pricesAlone } from "../../pages/trial.js";
 import type { Workspace } from "../../pages/workspace.js";
+import { useMixRuns } from "../Views.js";
 import { Figure } from "./Figure.js";
 import { useNarrower } from "./Frame.js";
-import { Card, DataTable, Segmented, Stepper, Tick, type Column } from "./parts.js";
+import { Card, DataTable, PeriodTiles, Segmented, Stepper, Tick, type Column } from "./parts.js";
 import { TRIAL, useTrialTables } from "./useTrial.js";
 import "./projects.css";
 
@@ -27,6 +28,47 @@ const cents = (v: string | null | undefined) => (v === null || v === undefined |
 const stateOf = (rows: readonly ProjectRow[]) => { const on = rows.filter((r) => !r.off && !r.part).length; return on === rows.length ? "on" : rows.some((r) => !r.off) ? "part" : "off"; };
 /** No tick can bring in a project the trial cannot carry (UI-PG-PROJ-013). */
 const fixed = (rows: readonly ProjectRow[]) => rows.every((r) => r.off && r.kind === "other" && !r.tests.length);
+
+/**
+ * UI-PG-PROJ-017: what the project itself does to the price: each pricing period's price with it and without it, everything
+ * else being tried kept in both. Worked out once the changes tried are priced; the last figures stay, dimmed, until then.
+ */
+function Effect({ row, ws }: { row: ProjectRow; ws: Workspace }) {
+  const { model, shown, trial } = ws, average = ws.results.average_price, refused = ws.tried.error;
+  const asked = useMemo(() => { if (refused) return null; try { return effectMixes(model, shown, trial, row); } catch { return null; } }, [model, shown, trial, row, refused]);
+  // The changes tried are priced first: until they are, the runs asked for last stand.
+  const wait = ws.busy || ws.tried.busy || !!ws.keeping, held = useRef<typeof asked>(null);
+  if (!wait) held.current = asked;
+  const now = held.current, runs = useMixRuns(ws.ctx.runMixes, "pages-project", now?.mixes ?? null, ["average_price"]);
+  const found = useMemo(() => {
+    if (!now || !runs.runs) return null;
+    const [withIt, without] = runs.runs.map((r) => r.results.average_price);
+    // Run alone the scenario must be itself, or its price with nothing changed is not its price (UI-PG-058).
+    if (now.alone !== null && !pricesAlone(average, shown, now.alone === 0 ? withIt : without)) return { effect: null, say: cannotTry(model.datasets.versions, shown) };
+    const effect = projectEffect(average, shown, withIt, without);
+    return effect.length ? { effect, say: null } : { effect: null, say: "The price without it could not be worked out." };
+  }, [now, runs.runs, average, shown, model]);
+  const last = useRef<readonly ProjectEffect[] | null>(null);
+  if (found) last.current = found.effect;
+  if (!asked && !wait) last.current = null;
+  const effect = found ? found.effect : last.current, behind = wait || !found;
+  const say = !ws.ctx.runMixes || runs.error ? "The price without it could not be worked out." : found?.say ?? null;
+  if (refused || (!asked && !effect)) return null;
+  // Until the first figures are in, the tiles stand empty in their places, so nothing under them moves when they come.
+  const tiles = effect ? effect.map((e) => ({
+    period: e.period, years: e.years,
+    value: <span className={e.adds > 0 ? "pg-projects-up" : e.adds < 0 ? "pg-projects-down" : "pg-projects-nil"}>{e.adds ? signed(e.adds, money) : "No change"}</span>,
+    line: `${money(e.with)} with it, ${money(e.without)} without`,
+  })) : ws.answer.map((r) => ({ period: r.period, years: r.years, value: <span className="pg-projects-nil">…</span>, line: "Working it out…" }));
+  return (
+    <div className="pg-projects-effect" aria-busy={behind && !say}>
+      <div className="pg-projects-effect-head"><h4>What this project does to the price</h4><p>{`$ per passenger, with it against without it${isEmpty(withRows(trial, [row], true)) ? "" : ", your other changes kept"}`}</p></div>
+      {say ? <p className="pg-projects-say" role="status">{say}</p> : (
+        <div className={behind && effect ? "pg-projects-behind" : undefined}><PeriodTiles label="The price with this project against without it, in each pricing period" tiles={tiles} /></div>
+      )}
+    </div>
+  );
+}
 
 /** UI-PG-PROJ-006, 015: a project opened in its row: its two changes and facts, then its spend and what it adds, year by year. */
 function Opened(props: { row: ProjectRow; ws: Workspace; years: readonly string[]; tried: Table | undefined }) {
@@ -45,6 +87,7 @@ function Opened(props: { row: ProjectRow; ws: Workspace; years: readonly string[
   ];
   return (
     <div className="pg-projects-open">
+      <Effect row={row} ws={ws} />
       <div className="pg-projects-about">
         {(row.kind === "own" || !row.off) && <div className="pg-projects-steps">
           <Stepper label="Later by" value={change.later ?? 0} onChange={(later) => set({ later })} unit="years" min={-3} max={5} whole disabled={held} />
@@ -53,7 +96,7 @@ function Opened(props: { row: ProjectRow; ws: Workspace; years: readonly string[
         <dl>{projectFacts({ ...row.own, spent: row.spent }).map((f) => <div key={f.name}><dt>{f.name}</dt><dd>{f.value}</dd></div>)}</dl>
       </div>
       <div className="pg-projects-figure"><Figure title="Money spent" unit="$ million" sub={sub} x={years} bands={ws.periods} series={series("spend")} keyed="names" fmt={(v) => v.toFixed(1)} axis={(v) => String(+v.toFixed(2))} /></div>
-      <div className="pg-projects-figure"><Figure title="Adds per passenger" unit="$" sub={sub} x={years} bands={ws.periods} series={series("adds")} keyed="names" fmt={money} axis={dollarTick} /></div>
+      <div className="pg-projects-figure"><Figure title={ALLOCATED} unit="$" sub={sub} x={years} bands={ws.periods} series={series("adds")} keyed="names" fmt={money} axis={dollarTick} /></div>
     </div>
   );
 }
@@ -147,7 +190,7 @@ export function ProjectsPage(props: { ws: Workspace }) {
     { key: "cost", head: "Cost", ...few(64), unit: "$m", align: "right", cell: (r) => millions(r.spend), sort: (r) => Number(r.spend) },
     { key: "opens", head: "Opens", ...(inParts ? { size: 114 } : few(66)), align: "right", cell: (r) => r.opens, sort: (r) => r.opens },
   ];
-  const adds = periods.map((p): Column<ProjectRow> => ({ key: p, head: p, unit: "$", over: "Adds per passenger", ...per, align: "right", cell: (r) => cents(r.adds[p]), bar: (r) => { const v = Math.abs(Number(r.adds[p] ?? 0)); return v < 0.005 ? null : v / biggest; }, sort: (r) => Number(r.adds[p] ?? 0) }));
+  const adds = periods.map((p): Column<ProjectRow> => ({ key: p, head: p, unit: "$", over: ALLOCATED, ...per, align: "right", cell: (r) => cents(r.adds[p]), bar: (r) => { const v = Math.abs(Number(r.adds[p] ?? 0)); return v < 0.005 ? null : v / biggest; }, sort: (r) => Number(r.adds[p] ?? 0) }));
   const columns: Column<ProjectRow>[] = [
     { key: "name", head: "Project", ...(narrow ? { size: many ? 150 : `clamp(126px, calc(100cqw - ${54 + n * 56}px), 210px)` } : { width: 150 }), sort: (r) => r.name, cell: (r) => <>{r.code && <small className="pg-projects-code">{r.code} </small>}{r.title}{r.off ? r.kind === "other" && narrow && <small className="pg-projects-only">Only in {only}</small> : <Changed words={[r.kind === "other" ? "Brought in" : "", open === r.name ? "" : r.changed]} />}</> },
     // Opened, its steppers say what is changed, so the row keeps its height while they are pressed.
@@ -171,7 +214,7 @@ export function ProjectsPage(props: { ws: Workspace }) {
             <DataTable columns={columns} rows={rows} rowKey={(r) => r.name} tall={narrow ? "calc(var(--pg-h, 100svh) - 70px)" : "none"} total={{ name: foot, ...cellsOf(rows) }} dense={tight} bars={tight ? "under" : "fill"}
               lead={(r) => tick([r], r.name)} look={(r) => (!r.off ? undefined : r.kind === "other" ? "quiet" : "out")} open={open} onRow={(r) => { setAdding(false); setOpen(open === r.name ? null : r.name); }}
               renderOpen={(r) => (r.kind === "test"
-                ? <ProjectForm start={formOf(r.tests[0]!)} choices={choices} others={named(r.name)} label={r.name} done="Update" busy={!!ws.keeping} onDone={(test) => { ws.setTrial({ ...trial, tests: trial.tests.map((t) => (t.project === r.name ? test : t)) }); setOpen(null); }} other={{ name: "Remove", run: () => { ws.setTrial(withRows(trial, [r], false)); setOpen(null); } }} />
+                ? <><Effect row={r} ws={ws} /><ProjectForm start={formOf(r.tests[0]!)} choices={choices} others={named(r.name)} label={r.name} done="Update" busy={!!ws.keeping} onDone={(test) => { ws.setTrial({ ...trial, tests: trial.tests.map((t) => (t.project === r.name ? test : t)) }); setOpen(null); }} other={{ name: "Remove", run: () => { ws.setTrial(withRows(trial, [r], false)); setOpen(null); } }} /></>
                 : <Opened row={r} ws={ws} years={years} tried={after} />)}
               group={{
                 of: (r) => r.plan, count: (_, list) => countWords(list, only), lead: (g, list) => tick(ticked(list), g === YOURS ? g : `All of ${g}`), cells: (_, list) => cellsOf(list),

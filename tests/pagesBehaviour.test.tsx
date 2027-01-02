@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * What the pages do when they are used (UI-PG-009, 013, 028, 055, 057 to 059, 062, 063, UI-PG-RULE-020), tried in a browser's
+ * What the pages do when they are used (UI-PG-009, 013, 028, 055, 057 to 059, 062, 063, UI-PG-RULE-020, UI-PG-PROJ-017), tried in a browser's
  * document with the clock held: presses, waits, answers that come late, and a page left and come back to. Nothing here reads
  * the source as text.
  */
@@ -10,12 +10,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PagesApp } from "../src/app/components/pages/PagesApp.js";
 import { PageContext, ShareMenu, Stepper, type PageState } from "../src/app/components/pages/parts.js";
 import { PICTURE } from "../src/app/components/pages/picture.js";
+import { ProjectsPage } from "../src/app/components/pages/ProjectsPage.js";
 import { RulesPage } from "../src/app/components/pages/RulesPage.js";
 import { Sheet, tabWithin } from "../src/app/components/pages/Sheet.js";
 import { TRIAL_WAIT, useTrial, type TrialArgs, type TrialState } from "../src/app/components/pages/useTrial.js";
 import { tableCsv } from "../src/app/pages/figure.js";
 import { PAGES } from "../src/app/pages/pages.js";
-import { aloneMix, answerRows, cannotTry, emptyTrial, isEmpty, pricedPeriods, trialMix } from "../src/app/pages/trial.js";
+import { withProjects } from "../src/app/pages/projects.js";
+import { aloneMix, answerRows, cannotTry, emptyTrial, isEmpty, pricedPeriods, trialMix, type Trial } from "../src/app/pages/trial.js";
 import type { Workspace } from "../src/app/pages/workspace.js";
 import { bundledAppState } from "../src/app/southlake.js";
 import { TRIAL } from "../src/app/tryIt.js";
@@ -34,7 +36,7 @@ class Watch { observe() {} unobserve() {} disconnect() {} }
 // Ridgeway Alpine, priced once.
 const A = "Minimal capex", B = "Last plan";
 const app = bundledAppState("ridgeway"), { model, raw } = toModelState(app);
-const IDS = ["average_price", "prices", "washups", "washup_payments", "carried_amount", "input:parameters", "input:capex"];
+const IDS = ["average_price", "prices", "washups", "washup_payments", "carried_amount", "input:parameters", "input:capex", "project_impacts", "input:asset_classes", "allocation", "input:opex"];
 const priced = (m: ModelState): Record<string, Table> => { const e = new Engine(modelNodes(m.datasets)); e.run(m); return Object.fromEntries(IDS.filter((id) => e.has(id)).map((id) => [id, e.result(id)])); };
 const results = priced(model), average = results.average_price!;
 
@@ -433,4 +435,74 @@ describe("a rule changed as the page is left", () => {
     const later = mount(<RulesPage ws={workspace({ applyAll, model: next.model, raw: next.raw, results: after, periods: pricedPeriods(after.average_price, A), answer: answerRows(after.average_price, A, null, B), step: 2 })} />);
     expect(words(later)).not.toContain("Undo last change");
   }, 120000);
+});
+
+// ---- One project's own effect on the price
+
+const RUNWAY = "2.1.01 Runway and taxiway strengthening";
+describe("a project opened", () => {
+  const openRunway = (box: HTMLElement) => press([...box.querySelectorAll("button.pg-row-name")].find((b) => (b.textContent ?? "").includes("Runway and taxiway strengthening"))!);
+  const tiles = (box: HTMLElement) => [...box.querySelectorAll(".pg-projects-effect .pg-tile")].map((t) => (t.textContent ?? "").replace(/\s+/g, " "));
+  const page = (over: Partial<Workspace> = {}) => { const engine = engineStandIn(), ws = workspace({ ctx: { runMixes: engine.runMixes } as Workspace["ctx"], ...over }); return { ...engine, ws, box: mount(<ProjectsPage ws={ws} />) }; };
+  const without = (trial: Trial) => withProjects(trial, [RUNWAY], false);
+
+  it("shows the price with it, without it and the difference, from two runs that differ in it alone (covers UI-PG-PROJ-017)", async () => {
+    const p = page();
+    expect([p.asked.length, p.box.querySelector(".pg-projects-effect")]).toEqual([0, null]);
+    openRunway(p.box);
+    // One ask, for the pair: the scenario as it is, and the scenario without the runway.
+    expect(p.asked.map((a) => a.mixes)).toEqual([[aloneMix(A), trialMix(model, A, without(emptyTrial))]]);
+    expect(words(p.box.querySelector(".pg-projects-effect")!)).toContain("What this project does to the price$ per passenger, with it against without it");
+    // Until they are in, a tile for each period stands empty in its place.
+    expect(tiles(p.box).length).toBe(answerRows(average, A, null, B).length);
+    expect(tiles(p.box).every((t) => t.includes("Working it out"))).toBe(true);
+    await p.asked[0]!.answer(0, -1.15);
+    const own = answerRows(average, A, null, B).map((r) => r.shown), money = (v: number) => `$${v.toFixed(2)}`;
+    expect(tiles(p.box).length).toBe(own.length);
+    tiles(p.box).forEach((t, i) => expect(t).toContain(`+$1.15${money(own[i]!)} with it, ${money(Math.round(own[i]! * 100) / 100 - 1.15)} without`));
+    expect(p.box.querySelector(".pg-projects-behind")).toBeNull();
+
+    // Another change is tried: nothing is asked for until that change is priced, and the last figures stand, dimmed.
+    const trial: Trial = { ...emptyTrial, costs: 5 };
+    again(<ProjectsPage ws={{ ...p.ws, trial, tried: { results: null, busy: true, error: null } }} />);
+    expect(p.asked.length).toBe(1);
+    expect(p.box.querySelector(".pg-projects-behind")).not.toBeNull();
+    expect(tiles(p.box)[0]).toContain("+$1.15");
+    again(<ProjectsPage ws={{ ...p.ws, trial, tried: { results: null, busy: false, error: null } }} />);
+    // Then both runs hold the other change: they differ in the runway alone.
+    expect(p.asked.length).toBe(2);
+    expect(p.asked[1]!.mixes).toEqual([trialMix(model, A, trial), trialMix(model, A, without(trial))]);
+    expect(words(p.box.querySelector(".pg-projects-effect")!)).toContain("with it against without it, your other changes kept");
+    await p.asked[1]!.answer(0.5, -0.4);
+    tiles(p.box).forEach((t) => expect(t).toContain("+$0.90"));
+    expect(p.box.querySelector(".pg-projects-behind")).toBeNull();
+
+    // Taken out, the runway is priced as put back: the same two runs, so nothing more is asked for and the figures stand.
+    again(<ProjectsPage ws={{ ...p.ws, trial: without(trial), tried: { results: null, busy: false, error: null } }} />);
+    expect(p.asked.length).toBe(2);
+    tiles(p.box).forEach((t) => expect(t).toContain("+$0.90"));
+    expect(p.box.querySelector(".pg-projects-behind")).toBeNull();
+  });
+
+  it("gives no figure where the scenario run alone is not the scenario, or the trial cannot be priced (covers UI-PG-PROJ-017)", async () => {
+    // Alone, the scenario does not give its own prices: what a settlement or prices already charged would do.
+    const p = page();
+    openRunway(p.box);
+    await p.asked[0]!.answer(1.88, 0.06);
+    expect(tiles(p.box)).toEqual([]);
+    expect(words(p.box.querySelector(".pg-projects-effect [role=status]")!)).toBe(cannotTry(model.datasets.versions, A));
+    unmount();
+    // The changes being tried could not be priced: the panel says so, and the row says nothing and asks for nothing.
+    const q = page({ trial: { ...emptyTrial, costs: 5 }, tried: { results: null, busy: false, error: "That could not be priced." } });
+    openRunway(q.box);
+    expect([q.asked.length, q.box.querySelector(".pg-projects-effect")]).toEqual([0, null]);
+    expect(q.box.querySelector(".pg-projects-open")).not.toBeNull();
+    unmount();
+    // Nor while the model itself is being priced, or a trial is being kept.
+    const r = page({ busy: true });
+    openRunway(r.box);
+    expect(r.asked.length).toBe(0);
+    again(<ProjectsPage ws={{ ...r.ws, busy: false }} />);
+    expect(r.asked.length).toBe(1);
+  });
 });

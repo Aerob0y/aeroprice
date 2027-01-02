@@ -40,6 +40,16 @@
 
 /* A project opened in place */
 .app .pg-projects-open { display: grid; grid-template-columns: minmax(250px, 300px) minmax(0, 1fr) minmax(0, 1fr); gap: 20px; padding-top: 6px; }
+/* UI-PG-PROJ-017: what the project itself does to the price, across the top of its opened row. */
+.app .pg-projects-effect { grid-column: 1 / -1; display: grid; gap: 8px; min-width: 0; }
+.app .pg-projects-effect-head h4 { margin: 0; font: 600 17px/22px var(--title-font); color: var(--ink); }
+.app .pg-projects-effect-head p { margin: 0; font-size: 13px; line-height: 18px; color: var(--quiet); }
+.app .pg-projects-effect .pg-tile strong.pg-projects-nil, .app .pg-projects-nil { color: var(--quiet); }
+.app .pg-projects-up { color: var(--pg-up-ink); }
+.app .pg-projects-down { color: var(--pg-effect); }
+.app .pg-projects-behind { opacity: .45; transition: opacity .15s .15s; }
+.app .pg-projects-say { margin: 0; font-size: 14px; line-height: 20px; color: var(--quiet); }
+.app .pg-open-in > .pg-projects-effect { margin-bottom: 12px; }
 .app .pg-projects-steps { display: grid; gap: 8px; margin-bottom: 12px; }
 .app .pg-projects-about dl { display: grid; gap: 5px; margin: 0; font-size: 13px; line-height: 18px; }
 .app .pg-projects-about dl > div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px; }
@@ -77,5 +87,12 @@
   .app .pg-projects-table .pg-table::before { width: 16px; }
   .app .pg-projects-open { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .app .pg-projects-figure { min-height: 220px; }
+  /* UI-PG-PROJ-017: a period to a row, so every period is in view without sliding. */
+  .app .pg-projects-effect .pg-tiles { grid-auto-flow: row; grid-auto-columns: auto; gap: 6px; margin: 0; padding: 0; overflow: visible; }
+  .app .pg-projects-effect .pg-tiles > .pg-tile.pg-tile { display: grid; grid-template-columns: 84px minmax(0, 1fr); column-gap: 8px; align-items: baseline; padding: 7px 12px 8px; }
+  .app .pg-projects-effect .pg-tile-name { grid-row: 1 / span 2; }
+  .app .pg-projects-effect .pg-tile-name > span { display: block; }
+  .app .pg-projects-effect .pg-tile strong { font-size: 22px; line-height: 28px; }
+  .app .pg-projects-effect .pg-tile-line { grid-column: 2; min-width: 0; white-space: normal; }
 }
 @media (min-width: 1800px) { .app .pg-projects-page { height: calc(var(--pg-h, 100vh) - 48px); } }
